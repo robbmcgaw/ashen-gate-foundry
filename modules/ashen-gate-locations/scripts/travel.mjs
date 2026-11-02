@@ -38,7 +38,7 @@ export function travelOptions(uuids, {resolve, user}) {
 export const travelLabel = count => (count > 1 ? 'Travel to scene…' : 'Travel');
 
 /**
- * 0.45.1: is this a saved, top-level Scene document (not a temporary copy, a compendium entry or an index row)? Used to guard embedded-document writes.
+ * 0.46.0: is this a saved, top-level Scene document (not a temporary copy, a compendium entry or an index row)? Used to guard embedded-document writes.
  * Permissive for objects that simply do not carry the Foundry markers (a missing field never counts against a scene).
  */
 export function isPersistedScene(scene) {
@@ -48,7 +48,7 @@ export function isPersistedScene(scene) {
 }
 
 /**
- * 0.45.1: ONE structured line for a failed Scene#view (console.warn only; ids and flags, no secrets, no world data).
+ * 0.46.0: ONE structured line for a failed Scene#view (console.warn only; ids and flags, no secrets, no world data).
  * `state` is deps.sceneState() (viewingId, loading, ready); `inFlight` tells whether another view was already running.
  */
 export function viewDiagnostics(scene, err, {state = null, inFlight = false, collection = globalThis.game?.scenes} = {}) {

@@ -1,4 +1,4 @@
-/** 0.45.1: Travel views the collection's scene, one view at a time; the Note sync skips unsaved scenes; a failed view logs one structured line.
+/** 0.46.0: Travel views the collection's scene, one view at a time; the Note sync skips unsaved scenes; a failed view logs one structured line.
  *  Mocked Foundry: proves the logic and the line shape, not the live canvas or Foundry's own notification. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +15,7 @@ const mk = (id, {delay = 0, fail = null, extra = {}} = {}) => ({documentName: 'S
 
 async function boot(scenes, resolveScene) {
   const game = installFoundry(); log.length = 0; Object.assign(canvasState, {viewingId: null, loading: false, ready: true});
-  const api = createApi({version: '0.45.1', isGM: () => true, playerAccessEnabled: () => true, setPlayerAccess: async () => {}, readAll, writeAll, readViews, placeNote,
+  const api = createApi({version: '0.46.0', isGM: () => true, playerAccessEnabled: () => true, setPlayerAccess: async () => {}, readAll, writeAll, readViews, placeNote,
     open: () => {}, openLocation: () => {}, resolveScene, currentUser: () => game.user, sceneState: () => ({...canvasState})});
   const a = await api.saveLocation({id: 'LOC-TEST-A', name: '[TEST] A', sceneUuids: scenes.map(s => s.uuid)});
   return {api, ref: a.id};

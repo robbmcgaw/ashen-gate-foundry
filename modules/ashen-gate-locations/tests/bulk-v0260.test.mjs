@@ -328,7 +328,8 @@ test('window: Archive… previews, then archives; Undo restores; the Archived (n
   let html = await app._renderHTML();
   assert.match(html, /Archived \(2\)/);
   assert.match(html, /Archived <strong>2<\/strong> locations\.[\s\S]*data-action="undo-bulk"/);
-  assert.deepEqual(rowNames(html).sort(), ['Frontier', 'Frontier Outpost', 'Frontier Watchtower', 'Millbrook', 'Old Keep']);
+  assert.deepEqual(rowNames(html).sort(), ['Frontier Outpost', // 0.46.0: a Region's tick sits in its header, not in a second row
+    'Frontier Watchtower', 'Millbrook', 'Old Keep']);
   await app.undoBulk();
   assert.equal(api.countArchived(), 0);
   // Cancel does nothing.
@@ -435,4 +436,131 @@ test('Manager hand-off: archiveLocations(ids, {source}) skips a parent with unli
   await assert.rejects(() => api.archiveLocations([ids.mill], opts), /Only the GM/);
   await assert.rejects(() => api.restoreLocations([ids.mill], opts), /Only the GM/);
   g.user = gm;
+});
+
+// ---- 0.46.0: Delete / Duplicate one location, Select-mode headers ----
+test('0.46.0 Delete one: same plan as Select mode, labelled with the name, Cancel default, editor closes, backup first, draft without id has nothing', async () => {
+  const { api, ids } = await world();
+  const app = gmApp();
+  const downloads = [];
+  app.downloadPackage = (pkg, name) => downloads.push({pkg, name});
+  app.select(ids.fort);
+  assert.equal(app.draft.id, ids.fort);
+  const planned = api.previewBulk('delete', [ids.fort]).targets;
+  const seen = dialogs((o, n) => ({1: 'backup', 2: 'confirm'})[n]);
+  await app.deleteOne(ids.fort);
+  assert.deepEqual(seen.map(o => o.window.title), ['Delete Frontier Fort?', 'Delete Frontier Fort?']);
+  assert.deepEqual(planned, [{id: ids.fort, name: 'Frontier Fort'}], 'the plan is the one Select mode uses');
+  assert.deepEqual(downloads[0].pkg.records.map(r => r.id), [ids.fort], 'a backup of exactly that location');
+  assert.deepEqual(seen[1].buttons.map(b => [b.label, b.default]), [['Cancel', true], ['Delete Frontier Fort', false]]);
+  assert.match(seen[0].content, /created again if a later General Manager import/);
+  assert.ok(!readAll().some(l => l.id === ids.fort));
+  assert.equal(app.selectedId, null); assert.equal(app.draft, null, 'the editor closed');
+  // children are offered
+  app.select(ids.outpost);
+  const s2 = dialogs((o, n) => ({1: 'add', 2: 'backup', 3: 'confirm'})[n]);
+  await app.deleteOne(ids.outpost);
+  assert.equal(s2[0].window.title, 'Places inside are not selected');
+  assert.equal(s2[2].buttons[1].label, 'Delete 2 locations');
+  assert.ok(!readAll().some(l => l.id === ids.watch));
+  // Cancel keeps it; an unsaved draft has nothing to delete
+  dialogs([null]); await app.deleteOne(ids.camp); assert.ok(readAll().some(l => l.id === ids.camp));
+  said.length = 0; const s3 = dialogs([]); await app.deleteOne(''); assert.equal(s3.length, 0); assert.ok(said.some(m => /nothing to delete/.test(m)));
+  app.select(null); app.draft = normalizeLocation({name: 'Unsaved'}); assert.doesNotMatch(app.editorHtml(), /data-action="delete-one"|data-action="duplicate-one"/);
+  app.select(ids.camp); assert.match(app.editorHtml(), /data-action="delete-one"[\s\S]*Delete location…/);
+  assert.match(app.editorHtml(), /ag-btn--danger[^>]*data-action="delete-one"|data-action="delete-one"[^>]*ag-btn--danger|danger/);
+});
+
+test('0.46.0 Delete/Duplicate one are GM only in the API and the player window', async () => {
+  const { g, api, ids } = await world();
+  g.user = player;
+  for (const call of [() => api.deleteLocations([ids.mill]), () => api.duplicateLocation(ids.mill)]) {
+    let err; try { await call(); } catch (e) { err = e; }
+    assert.match(err?.message ?? '', /Only the GM/);
+  }
+  const app = gmApp();
+  await app.deleteOne(ids.mill); await app.duplicateOne(ids.mill);
+  g.user = gm;
+  assert.equal(readAll().length, 7);
+});
+
+test('0.46.0 Duplicate: new id in the New location style, unique name, Hidden, fields copied and not copied', async () => {
+  const { api, ids, g } = await world();
+  const src0 = await api.saveLocation({id: ids.mill, name: 'Millbrook', region: 'Core', type: 'Town', threat: 'high', description: 'Mill by the river.', teaser: 'A mill.', unidentifiedLabel: 'A village',
+    img: 'modules/x/mill.webp', placeable: true, pinKeepProportions: true, overlandConditions: {'harsh-weather': 2}, sceneUuids: ['Scene.abc123'], travelSceneUuids: ['Scene.abc123'],
+    loot: [{key: 'oldkey1', label: '[TEST] Millstone', visible: true}], pin: {size: 64},
+    details: [{key: 'dk1', title: 'Secret', text: 'GM hook', visible: false}], layout: ['detail:dk1']});
+  await api.setLocationState(ids.mill, 'revealed'); await api.publishLocation(ids.mill); await api.setLocationActive(ids.mill, true);
+  await api.setAudience(ids.mill, {mode: 'selected', userIds: ['p1']});
+  const src = readAll().find(l => l.id === ids.mill);
+  const r = await api.duplicateLocation(ids.mill);
+  assert.equal(r.ids.length, 1); assert.deepEqual(r.names, ['Millbrook (copy)']);
+  assert.match(r.ids[0], /^LOC-MILLBROOK-COPY(-\d+)?$/); assert.ok(!all().filter(l => l.id === r.ids[0]).slice(1).length);
+  const c = readAll().find(l => l.id === r.ids[0]);
+  for (const f of ['type', 'region', 'threat', 'description', 'teaser', 'unidentifiedLabel', 'img', 'placeable', 'pinKeepProportions', 'overlandConditions', 'sceneUuids', 'travelSceneUuids', 'parentLocationId', 'pin'])
+    assert.deepEqual(c[f], src[f], `${f} is copied`);
+  assert.equal(c.loot[0].label, '[TEST] Millstone'); assert.notEqual(c.loot[0].key, 'oldkey1', 'entry keys regenerated');
+  assert.equal(c.details[0].text, 'GM hook'); assert.notEqual(c.details[0].key, 'dk1'); assert.ok(c.layout.includes(`detail:${c.details[0].key}`) && !c.layout.includes('detail:dk1'));
+  assert.equal(c.state, 'hidden'); assert.equal(c.revealed, false); assert.equal(c.active, false); assert.equal(c.archived, false);
+  assert.equal(c.published, null); assert.equal(c.audience.mode, 'everyone'); assert.deepEqual(c.audience.userIds, []);
+  assert.notEqual(c.pinKey, src.pinKey); assert.equal(c.companionKey, undefined); assert.equal(c.convertedFromRoute, '');
+  assert.equal(c.pack, undefined); assert.equal(c.source, undefined);
+  assert.equal(readAll().find(l => l.id === ids.mill).state, 'revealed', 'the original is untouched');
+  // players never see it
+  g.user = player; assert.ok(!api.listLocations({includeUnidentified: true}).some(l => l.id === c.id || l.name === 'Millbrook (copy)')); g.user = gm;
+  // unique names and ids, archived ones included
+  await api.archiveLocations([r.ids[0]]);
+  const r2 = await api.duplicateLocation(ids.mill); assert.deepEqual(r2.names, ['Millbrook (copy 2)']); assert.notEqual(r2.ids[0], r.ids[0]);
+  assert.equal(new Set(readAll().map(l => l.id)).size, readAll().length);
+  await assert.rejects(() => api.duplicateLocation('LOC-NOPE'), /No such location/);
+  function all() { return readAll(); }
+});
+
+test('0.46.0 Duplicate with places inside: only this one by default, or the whole tree with new ids and the same structure', async () => {
+  const { api, ids } = await world();
+  const one = await api.duplicateLocation(ids.region);
+  assert.equal(one.ids.length, 1);
+  assert.equal(readAll().filter(l => l.parentLocationId === ids.region).length, 3, 'children stay with the original');
+  const tree = await api.duplicateLocation(ids.outpost, {withChildren: true});
+  assert.equal(tree.ids.length, 2); assert.deepEqual(tree.names, ['Frontier Outpost (copy)', 'Frontier Watchtower']);
+  const [root, kid] = tree.ids.map(id => readAll().find(l => l.id === id));
+  assert.equal(root.parentLocationId, ids.region, 'the copy sits beside the original'); assert.equal(kid.parentLocationId, root.id);
+  assert.ok(![ids.outpost, ids.watch].includes(kid.id));
+  assert.ok(readAll().find(l => l.id === ids.watch).parentLocationId === ids.outpost);
+  for (const l of [root, kid]) assert.equal(l.state, 'hidden');
+});
+
+test('0.46.0 window: Duplicate… offers one or the tree, selects the copy; row menu entries for the GM only', async () => {
+  const { api, ids } = await world();
+  const app = gmApp();
+  const seen = dialogs(['tree']);
+  await app.duplicateOne(ids.outpost);
+  assert.deepEqual(seen[0].buttons.map(b => b.label), ['Cancel', 'Duplicate only this location', 'Duplicate with everything inside it']);
+  assert.equal(seen[0].buttons.find(b => b.default).label, 'Duplicate only this location');
+  assert.equal(app.draft.name, 'Frontier Outpost (copy)'); assert.equal(app.selectedId, app.draft.id);
+  const s2 = dialogs(['one']); await app.duplicateOne(ids.mill); assert.deepEqual(s2[0].buttons.map(b => b.label), ['Cancel', 'Duplicate only this location']);
+  dialogs([null]); const n = readAll().length; await app.duplicateOne(ids.mill); assert.equal(readAll().length, n);
+  const src = (await import('node:fs')).readFileSync(new URL('../scripts/app.mjs', import.meta.url), 'utf8');
+  assert.match(src, /this\.gm \? \{extra: \[\{label: 'Duplicate…'[\s\S]*label: 'Delete…'[\s\S]*\} : \{\}\)/, 'players get no extra entries');
+});
+
+test('0.46.0 row menu: extra entries open a menu with no Travel scene, run on click; no extras and no scene -> no menu', async () => {
+  const {showTravelMenu, onRowContextMenu} = await import('../scripts/travel-ui.mjs');
+  const mkEl = () => ({children: [], listeners: {}, style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, append(...c) { this.children.push(...c); }, remove() {}, addEventListener(t, f) { this.listeners[t] = f; }, focus() {}, contains: () => false});
+  const doc = {body: mkEl(), createElement: () => mkEl(), addEventListener() {}, removeEventListener() {}};
+  const ran = [];
+  const menu = showTravelMenu({ref: 'LOC-X', count: 0, doc, extra: [{label: 'Delete…', icon: 'fa-solid fa-trash', danger: true, run: r => ran.push(r)}]});
+  assert.equal(menu.children.length, 1); assert.match(menu.children[0].innerHTML, /Delete…/);
+  menu.children[0].listeners.click({preventDefault() {}}); assert.deepEqual(ran, ['LOC-X']);
+  assert.equal(onRowContextMenu({preventDefault() {}}, 'LOC-X', {api: {travelScenes: () => []}}), false);
+});
+
+test('0.46.0 Select mode: a Region header keeps its title and gets only a tick box column; one header per Region', async () => {
+  const { ids } = await world();
+  const app = gmApp(); app.picking = true; app.picked = new Set([ids.region]);
+  const html = listPane(await app._renderHTML());
+  assert.match(html, /<h3 class="agl-group__title agl-rgroup__title agl-rgroup__title--pick"><label class="agl-pick-box"><input type="checkbox" data-pick="LOC-FRONTIER" checked aria-label="Select Frontier"><\/label><button type="button" class="agl-group__head ag-eyebrow agl-rgroup__toggle"/);
+  assert.doesNotMatch(html.slice(html.indexOf('agl-rgroup__title'), html.indexOf('</h3>')), /ag-row|agl-row__name|ag-badge/, 'no full row inside the heading');
+  const css = (await import('node:fs')).readFileSync(new URL('../styles/locations.css', import.meta.url), 'utf8');
+  assert.match(css, /\.agl-pick-box \{ flex: 0 0 /);
 });

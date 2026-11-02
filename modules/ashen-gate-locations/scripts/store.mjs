@@ -240,7 +240,7 @@ export function syncSceneNotes(scene, locations, opts = presentationOptions()) {
   sceneQueue.set(key, run);
   return run;
 }
-/** 0.45.1: resolves once the canvas is not mid-draw (Hooks 'canvasReady', or after a few seconds); at once when there is no canvas. Never rejects. */
+/** 0.46.0: resolves once the canvas is not mid-draw (Hooks 'canvasReady', or after a few seconds); at once when there is no canvas. Never rejects. */
 function whenCanvasSettled(timeoutMs = 8000) {
   const c = globalThis.canvas;
   if (!c?.loading || !globalThis.Hooks?.once) return Promise.resolve();
@@ -250,8 +250,8 @@ function whenCanvasSettled(timeoutMs = 8000) {
   });
 }
 async function syncSceneNow(scene, locations, opts) {
-  if (!isPersistedScene(scene)) return; // 0.45.1: never write embedded Notes to a temporary, compendium or id-less scene
-  await whenCanvasSettled(); // 0.45.1: not while a scene is being drawn (a Travel in progress)
+  if (!isPersistedScene(scene)) return; // 0.46.0: never write embedded Notes to a temporary, compendium or id-less scene
+  await whenCanvasSettled(); // 0.46.0: not while a scene is being drawn (a Travel in progress)
   const byKey = new Map(locations.map(l => [l.pinKey, l]));
   const keyById = new Map(locations.map(l => [l.id, l.pinKey]));
   const updates = [], creates = [], removes = [];

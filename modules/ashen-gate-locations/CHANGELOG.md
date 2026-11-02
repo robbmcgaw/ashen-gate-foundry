@@ -1,13 +1,13 @@
-## 0.45.1 — 2026-11-02
+## 0.46.0 — 2026-11-02
 
-Fixed: Travel could show Foundry's yellow "A nonpersisted Document cannot be updated." even though the scene opened. Travel now views the Scenes collection's own scene, one view at a time, and the module's Note syncing stays away from unsaved scenes and from a canvas that is mid-draw. If Foundry still raises it, Travel writes one diagnostic line to the console.
+Added: Delete and Duplicate for a single location. Fixed: the yellow "A nonpersisted Document cannot be updated." after Travel, and the Region headers in Select mode.
 
-- **Which scene is viewed.** Travel resolves a linked scene through the Scenes collection first (the document Foundry's Scenes bar views) and only then by uuid. The "open scene" button in the Locations editor does the same.
-- **One view at a time.** A second Travel waits for the first view to finish drawing, then checks again ("already here" / "still loading" answers are unchanged).
-- **Guards.** The Map Note sync skips a scene that is temporary, from a compendium, or has no id, and waits for `canvasReady` when the canvas is drawing.
-- **Diagnostics.** When a view fails, one console warning lists the scene id, whether it is the collection's document, its collection, pack, embedded/parent state, canvas loading/ready, the scene on screen, whether another view was running, and the error message. No secrets or world text.
-- Not changed: Travel for the GM and players, the failure message shown, saved data (no migration). This module creates and edits no Foundry Regions (its "Region" is the place hierarchy).
-- Tests are mocked Foundry: they prove the logic, not the live canvas, and the cause could not be proven offline. To check: update Locations, travel between two scenes linked to location pins several times as GM and as a player, expect no yellow warning. If it shows, open the console (F12) and send the single `ashen-gate-locations | Travel could not view the scene` line.
+- **Delete location… (GM).** In the editor (beside Publish) and as **Delete…** in a list row's right-click menu. It runs the same flow as Select mode on that location: preview of exactly what is removed (the dialog offers to add places inside it), the one-click JSON backup, then the labelled confirm **Delete <name>** / **Delete N locations**, Cancel as default. The editor closes if it showed that location. An unsaved draft has no button. The dialog now also says a pack location is created again by a later Manager import (archive keeps it out). GM only, enforced in the API as before.
+- **Duplicate location… (GM).** In the editor and as **Duplicate…** in the row menu; `api.duplicateLocation(id, {withChildren})` → `{ids, names}`, GM only. The copy is saved at once, Hidden, with a new id, named "<name> (copy)" (then "(copy 2)"), selected and scrolled into view. Copied: content, look, parent, conditions, all section entries, details, Placeable, pin look and linked scenes (with their travel switches). Not copied: state, audience, Active, archive status, published copy, Party Notes, map pins, provenance; entry and detail keys are regenerated. For a location with places inside, the dialog offers only this one (default) or everything inside it.
+- **Select mode, Region headers.** Ticking Regions no longer squeezes their header into a narrow column of huge letters. The tick is a small fixed box at the left of the header and the title keeps its normal size and wraps by word.
+- **Travel (the yellow warning).** Travel now views the Scenes collection's own scene (the one Foundry's Scenes bar views), one view at a time; the Map Note sync skips unsaved scenes and waits while the canvas draws. If Foundry still raises the warning, Travel writes one diagnostic console line (scene id, whether it is the collection's document, collection/pack/embedded/parent, canvas loading/ready, scene on screen, another view in flight, error). The cause could not be proven offline.
+- Not changed: Travel for GM and players, the failure message, saved data (no migration). This module creates no Foundry Regions.
+- Tests are mocked Foundry: they prove logic, markup and permission checks, not the live window or canvas. To check in Forge: travel between two linked scenes several times as GM and as a player (no yellow warning; if it shows, send the single `Travel could not view the scene` console line); click Select with Regions in the list (headers readable); delete one location from the editor and from the row menu; duplicate one with and without places inside.
 
 ## 0.45.0 — 2026-11-01
 
@@ -486,7 +486,7 @@ UI cleanup from the October UI audit (no new mechanics).
 
 - Version renumbered from 1.18.0 to 0.18.0. Foundry will not offer this as an update because the number is lower: uninstall and reinstall Locations from its manifest URL (`https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-locations/module.json`); your world data is kept (it lives in the world, not the module).
 - No other change: 0.18.0 is the same code as 1.18.0. The entries below keep their old 1.x numbers.
-- Other Ashen Gate modules detect Locations features by its API, not its version number, so they keep working with 0.18.0 (General Manager 0.45.1 stopped comparing Locations versions in its Pre-session check).
+- Other Ashen Gate modules detect Locations features by its API, not its version number, so they keep working with 0.18.0 (General Manager 0.46.0 stopped comparing Locations versions in its Pre-session check).
 - Saved data: unchanged. No migration.
 
 ## 1.18.0 — 2026-10-22
