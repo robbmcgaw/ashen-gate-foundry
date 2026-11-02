@@ -13,7 +13,7 @@ export function focusSelector(el) {
   const esc = s => globalThis.CSS?.escape ? globalThis.CSS.escape(s) : String(s).replace(/["\\]/g, '\\$&');
   const id = el.getAttribute('id');
   if (id) return `#${esc(id)}`;
-  const attrs = ['data-action', 'data-id', 'data-group', 'data-tab', 'data-key', 'data-bind', 'data-filter', 'data-toggle', 'data-open', 'data-section', 'data-state'];
+  const attrs = ['data-action', 'data-id', 'data-uuid', 'data-group', 'data-tab', 'data-key', 'data-bind', 'data-filter', 'data-toggle', 'data-open', 'data-section', 'data-state'];
   const found = attrs.filter(a => el.getAttribute(a) !== null && el.getAttribute(a) !== undefined);
   if (!found.some(a => a === 'data-action' || a === 'data-bind' || a === 'data-filter' || a === 'data-toggle' || a === 'data-tab')) return null;
   const tag = (el.tagName ?? '').toLowerCase();
