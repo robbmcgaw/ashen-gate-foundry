@@ -1,3 +1,14 @@
+## 0.102.0 — 2026-11-02
+
+**World backup: your portrait and token art now reaches GitHub.** The backup gains a **Portrait and token art** box that writes `world-backup/art.json` (schema `ag-art-export/0.1`) beside the existing files. It lists, for each imported Actor, Item and Journal whose art you changed, the portrait path and (for Actors) the prototype token's image, size, scale and dynamic ring, so the content pack and a fresh world can learn the art you linked in Items > Assets.
+
+- **Why `manager-edits.json` never had it.** "Art is always yours": edit detection skips every art path, and an unedited field is written from the import baseline, which holds the package's art. So every record showed the stock image. That file's shape is unchanged; the art lives in the new file.
+- **File shape.** `{schema, world, rows:[{id, document_type, name, img, token?:{src, ring?, width, height, scale}, prototype:true, changed:[...]}]}`, rows sorted by id, no timestamps (a rerun on an unchanged world is identical), paths as stored (Forge URLs and `%20` kept). Full description in `docs/world-backup.md`.
+- **Only what you changed.** A row appears only when the art differs from the record's stored default. Left out: player characters, scene tokens (only the prototype token), icons Manager picked itself, placeholder icons, Roll Tables and Macros, documents Manager did not import.
+- **GM only, read-only.** New `api.exportArt()` (GM only, throws for anyone else) returns the same object; nothing is downloaded and nothing in the world is written. New box starts ticked (a saved choice keeps its other ticks).
+- Saved data: none; no migration. Docs: README, `docs/world-backup.md`, Help (Back up world to GitHub). Tests are mocked Foundry; they prove the logic and file shape, not a live backup.
+- Check in Forge: update Manager, Items > Export > Back up world now… (leave Portrait and token art ticked), then open `world-backup/art.json` on the backup branch; an Actor you linked art to should list its `img` and `token.src`.
+
 ## 0.101.0 — 2026-11-02
 
 **Player dock: the combat tracker pop-out comes back where you left it.** When you drag or resize the combat tracker that the dock opens, close it and open it again from the dock, it now returns to the same spot and size instead of Foundry's default place. The same applies to any other sidebar tab the dock opens as a pop-out window.
