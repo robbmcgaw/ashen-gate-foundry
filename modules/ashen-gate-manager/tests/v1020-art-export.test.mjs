@@ -1,4 +1,4 @@
-/** 0.102.1: art export (ag-art-export/0.1). Mocked Foundry documents: proves the logic and file shape, not a live backup. */
+/** 0.103.0: art export (ag-art-export/0.1). Mocked Foundry documents: proves the logic and file shape, not a live backup. */
 import test from 'node:test';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
@@ -142,7 +142,7 @@ test('the backup writes world-backup/art.json, offers the box ticked, and leaves
   assert.equal(JSON.parse(plan.files[0].text).rows[0].id, 'CRE-TEST-A');
   const all = collectBackup(w);
   assert.ok(all.files.some(f => f.path === 'world-backup/art.json') && all.files.some(f => f.path === 'world-backup/manager-edits.json'));
-  // A choice saved before 0.102.1 does not know the box, so it starts ticked.
+  // A choice saved before 0.103.0 does not know the box, so it starts ticked.
   const store = {get: () => ({types: ['Item'], seen: ['Item', 'JournalEntry', 'Actor', 'RollTable', 'Macro', 'locations', 'quests', 'factions', 'shops', 'standings', 'party', 'skilltrees', 'cinders', 'ledger', 'headquarters']})};
   assert.ok(loadBackupSelection({isGM: true}, {store}).selection.includes('art'));
   assert.equal(collectBackup(world({gm: false}), {selection: ['art']}).ok, false);
@@ -151,7 +151,7 @@ test('the backup writes world-backup/art.json, offers the box ticked, and leaves
 test('api and version wiring', () => {
   assert.match(read('../scripts/main.js'), /exportArt:\(\)=>buildArtExport\(game\)/);
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.102.1'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.102.1/ashen-gate-manager.zip'));
+  assert.equal(m.version, '0.103.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.103.0/ashen-gate-manager.zip'));
   assert.match(read('../CHANGELOG.md'), /^## 0\.102\.0 /m);
   assert.match(read('../../../docs/world-backup.md'), /art\.json/);
 });

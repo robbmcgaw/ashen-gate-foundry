@@ -197,8 +197,8 @@ test('dock: hidden for GM and when off, drawn for players, live corner change, i
 });
 test('dock: buttons are real buttons with tooltips; Combat and Settings open their tabs; failures notify',()=>{
   const e=dockEnv();const dock=e.apply();
-  const btns=dock.querySelectorAll('button');assert.equal(btns.length,7);
-  for(const b of btns){assert.equal(b.getAttribute('type'),'button');assert.ok(b.getAttribute('data-tooltip')||b.getAttribute('aria-label'));if(b.getAttribute('data-agm-dock')!=='minimize')assert.ok(b.querySelector('span').textContent);}
+  const btns=dock.querySelectorAll('button');assert.equal(btns.length,9);
+  for(const b of btns){assert.equal(b.getAttribute('type'),'button');assert.ok(b.getAttribute('data-tooltip')||b.getAttribute('aria-label'));if(!['minimize','music','macros'].includes(b.getAttribute('data-agm-dock')))assert.ok(b.querySelector('span').textContent);}
   dock.querySelector('[data-agm-dock="settings"]').click();assert.deepEqual(e.ui.calls.at(-1),['changeTab','settings','primary']);
   const pops=[];e.ui.combat={renderPopout:()=>pops.push(1)};dock.querySelector('[data-agm-dock="combat"]').click();assert.equal(pops.length,1);
   const bare=dockEnv();bare.ui.sidebar=undefined;bare.apply().querySelector('[data-agm-dock="combat"]').click();assert.equal(bare.notes.length,1);
@@ -246,7 +246,7 @@ test('wiring: settings in GM Setup > Player screen, Help, stylesheet, no core ov
   assert.match(main,/startSidebarCollapsed\(/);assert.match(main,/installPlayerDock\(\{game,hooks:Hooks/);
   assert.match(main,/<em>Show the player dock<\/em>/);
   assert.ok(man.styles.includes('styles/player-dock.css'));
-  assert.ok(man.version==='0.102.1'&&man.download.endsWith('/ashen-gate-manager-v0.102.1/ashen-gate-manager.zip'));
+  assert.ok(man.version==='0.103.0'&&man.download.endsWith('/ashen-gate-manager-v0.103.0/ashen-gate-manager.zip'));
   for(const f of ['scene-controls','sidebar-collapse','player-dock','sidebar-tabs']){
     const src=read(`../scripts/${f}.js`).replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/.*$/gm,'');
     assert.doesNotMatch(src,/\.prototype|libWrapper|Object\.defineProperty|ownership|setFlag|updateDocuments|settings\.set/,f);

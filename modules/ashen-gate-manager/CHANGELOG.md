@@ -1,3 +1,15 @@
+## 0.103.0 — 2026-11-02
+
+**Player dock: Music and Macros buttons.** A small round music-note button now sits on the Ashen Gate row, to its right. It opens Foundry's Playlists tab (what is playing, and your own volume sliders) and a second press puts things back.
+
+- **True toggle.** Pressing it opens the sidebar on Playlists (expanding it if it was collapsed); pressing it again returns to the tab that was open before and re-collapses the sidebar if the dock had expanded it. If you change tab or collapse the sidebar yourself, the button follows (it shows as pressed only while Playlists is showing).
+- **Same rules as the rest of the dock.** Players only, only while the dock is on, even if the Playlists tab is hidden from players in the sidebar checklist. Round, 44px, icon only with the name "Music" for screen readers and a tooltip, a heavier border when pressed, keyboard order right after Ashen Gate.
+- **Macros button too.** A matching round button (code icon) sits right of **Combat** and shows or hides the Macros tab with the same toggle rules, gating and fail-soft notice ("The macros could not be opened from here.").
+- **Locations from the dock.** The Ashen Gate menu's Locations entry already calls the Locations module's own `open()`; it never went through the Character Hub, and a test now pins that.
+- **Fails soft.** If this Foundry cannot open the tab you get "The music controls could not be opened from here."; the other dock buttons and popout position memory are unchanged.
+- Saved data: none; no migration. Docs: README, Help (Player screen), Player dock setting hint. Tests are mocked Foundry; they prove the markup, aria state and toggle logic, not the live layout.
+- Check in Forge: as a player (or a Test player) with the dock on, press the round note beside **Ashen Gate**: the sidebar opens on Playlists and the button shows a heavier border. Press it again: back to the previous tab. Collapse the sidebar yourself and the button un-presses. Tab from Ashen Gate lands on it.
+
 ## 0.102.1 — 2026-11-02
 
 **Fixed: "Weather agBlightWarpedShimmer is not available in this world".** Red rain, Blight haze and Warped shimmer were never added to the weather list (only Ash fall, Spore drift and Glass motes were), because their shader classes were looked up before the canvas existed. They are now found at start-up, and added again once the game is ready if they were missing. Scenes that already picked them keep their choice.

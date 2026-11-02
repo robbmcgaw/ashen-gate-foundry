@@ -41,7 +41,7 @@ export const PLAYER_SCREEN_FLAGS = Object.freeze([
     hint:'When a player loads the game the sidebar starts collapsed, so the scene fills the screen. They can expand and collapse it as usual afterwards. Applied once when the game loads, not live. GMs are never collapsed.'}),
   Object.freeze({key:'playerDock',state:'playerDock',setter:'setPlayerDock',who:'whether players see the player dock',
     name:'Show the player dock',
-    hint:'Players get a small group of buttons in a corner of the screen: Combat, Conditions and Quest Log (each only while its module is on and the player may open it), User Settings, Foundry Settings, an Ashen Gate menu of the windows they may open, and a button to minimize the dock. It pairs well with a short list of sidebar tabs: Combat and Foundry Settings open from the dock even when their tabs are hidden. GMs never see it.'}),
+    hint:'Players get a small group of buttons in a corner of the screen: Combat (with a round Macros button beside it), Conditions and Quest Log (each only while its module is on and the player may open it), User Settings, Foundry Settings, an Ashen Gate menu of the windows they may open with a round Music button beside it (the Playlists tab), and a button to minimize the dock. It pairs well with a short list of sidebar tabs: Combat and Foundry Settings open from the dock even when their tabs are hidden. GMs never see it.'}),
   // 0.82.0, both off by default, visual only, never for the GM (see player-dock.js, dock-controls.js).
   Object.freeze({key:'hidePlayersList',state:'hidePlayersList',setter:'setHidePlayersList',who:'whether players see the players list',
     name:'Hide the players list from players',
