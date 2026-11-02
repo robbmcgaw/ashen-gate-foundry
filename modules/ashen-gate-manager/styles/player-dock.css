@@ -151,6 +151,15 @@ body.agm-controls-docked .agm-dock[data-corner="bottom-right"] {
   bottom: calc(var(--agm-dock-bottom) + var(--agm-controls-h, 0px) + var(--ag-space-2, 0.5rem));
 }
 
+/* ---- 0.103.0 ---- */
+/* Music (beside Ashen Gate) and Macros (beside Combat): a round icon-only toggle right of the Ashen Gate button, on the same row (the menu stays anchored to the slot). The pressed
+   look is the shared heavier border (see [aria-pressed="true"] above), so colour is not the only signal. */
+.agm-dock__slot[data-agm-dock-slot="ashen-gate"],
+.agm-dock__slot[data-agm-dock-slot="combat"] { display: flex; align-items: center; gap: var(--ag-space-2); }
+.agm-dock__slot[data-agm-dock-slot="ashen-gate"] > [data-agm-dock="ashen-gate"],
+.agm-dock__slot[data-agm-dock-slot="combat"] > [data-agm-dock="combat"] { flex: 1 1 auto; min-width: max-content; }
+.agm-dock__btn.agm-dock__round { flex: none; width: 2.75rem; height: 2.75rem; min-width: 2.75rem; padding: 0; justify-content: center; border-radius: 50%; }
+
 /* ---- 0.85.4 ---- */
 /* Reserved scene-controls column. Core's #ui-left sets --control-columns inline (SceneControls#setPosition: ceil(tools*40/toolsHeight)+1,
    foundry.mjs 14.367) and #ui-left-column-1 is (n*32px + (n-1)*8px) wide; the scene navigation sits in #ui-left-column-2 after it.

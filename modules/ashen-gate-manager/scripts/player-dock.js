@@ -12,7 +12,9 @@
  *   50 user-config    (0.82.0; labelled User Settings since 0.85.2) the player's own User Configuration window (always shown; 0.83.0: a pill like the others;
  *                     0.85.0: a real toggle, the second press closes it)
  *   60 settings       (labelled Foundry Settings since 0.85.2) toggles the sidebar Settings tab (Configure Settings, Manage Modules, Players, Log Out)
- *   70 ashen-gate     a menu of the Ashen Gate windows this player may open
+ *   70 ashen-gate     a menu of the Ashen Gate windows this player may open. (0.103.0) A small round Music button sits in the same
+ *                     slot, right of it: it toggles Foundry's Playlists sidebar tab (what is playing, the volume sliders).
+ *   20 combat         (0.103.0) a round Macros button sits in this slot, right of Combat: it toggles Foundry's Macros sidebar tab.
  *
  * SLOT CONTRACT (stable; the Character Hub adds its portrait button here): `[data-agm-dock-slot="portrait"]` is a <span>. Since
  * 0.83.0 it is the first child of `.agm-dock__head`, the top row of the dock (directly under `#agm-player-dock`), with the
@@ -210,13 +212,18 @@ export function buildDock(doc, { corner = 'top-left', actions, minimized = false
   const settings = iconButton(doc, { action: 'settings', icon: 'fa-solid fa-gears', label: 'Foundry Settings', tooltip: 'Show or hide Foundry settings, modules, players and log out', extra: { 'aria-pressed': 'false' } });
   const ashen = iconButton(doc, { action: 'ashen-gate', icon: 'fa-solid fa-book-skull', label: 'Ashen Gate', tooltip: 'Open an Ashen Gate window',
     extra: { 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-controls': `${DOCK_ID}-menu` } });
+  // 0.103.0: icon-only round toggles for the Playlists tab (Music, beside Ashen Gate) and the Macros tab (beside Combat); same pressed styling as the other toggles.
+  const roundToggle = (action, icon, label, tooltip) => make(doc, 'button', { type: 'button', class: 'ag-btn agm-dock__btn agm-dock__round', 'data-agm-dock': action, 'aria-label': label, 'data-tooltip': tooltip, 'aria-pressed': 'false' },
+    [make(doc, 'i', { class: icon, 'aria-hidden': 'true' })]);
+  const music = roundToggle('music', 'fa-solid fa-music', 'Music', 'Show or hide music and volume');
+  const macros = roundToggle('macros', 'fa-solid fa-code', 'Macros', 'Show or hide your macros');
   const menu = make(doc, 'div', { id: `${DOCK_ID}-menu`, class: 'agm-dock__menu', role: 'menu', 'aria-label': 'Ashen Gate windows' });
   menu.hidden = true;
   const quest = iconButton(doc, { action: 'quest-tracker', icon: 'fa-solid fa-bullseye', label: 'Quest Log', tooltip: 'Show or hide the tracked quest objectives', extra: { 'aria-pressed': 'false' } });
   const conditions = iconButton(doc, { action: 'conditions', icon: 'fa-solid fa-heart-pulse', label: 'Conditions', tooltip: 'Show or hide the conditions window', extra: { 'aria-pressed': 'false' } });
   const userConfig = iconButton(doc, { action: 'user-config', icon: 'fa-solid fa-user-gear', label: 'User Settings', tooltip: 'Show or hide your user settings', extra: { 'aria-pressed': 'false' } });
   for (const extra of [quest, conditions]) extra.hidden = true; // shown only once the owning module is confirmed
-  slots.combat.append(combat); slots.settings.append(settings); slots['ashen-gate'].append(ashen, menu);
+  slots.combat.append(combat, macros); slots.settings.append(settings); slots['ashen-gate'].append(ashen, music, menu);
   slots['quest-tracker'].append(quest); slots.conditions.append(conditions); slots['user-config'].append(userConfig);
 
   let open = false, token = 0;
@@ -253,7 +260,7 @@ export function buildDock(doc, { corner = 'top-left', actions, minimized = false
     if (focus) items()[0]?.focus();
   };
   ashen.addEventListener('click', event => { event.preventDefault?.(); if (open) close({ refocus: true }); else void show(); });
-  const toggles = { combat, settings, 'quest-tracker': quest, conditions, 'user-config': userConfig };
+  const toggles = { combat, settings, music, macros, 'quest-tracker': quest, conditions, 'user-config': userConfig };
   /** Sets aria-pressed on each toggle from the real open state (actions.isOpen(id), sync or async). Never throws. */
   let pressedToken = 0;
   async function syncPressed() {
@@ -271,6 +278,8 @@ export function buildDock(doc, { corner = 'top-left', actions, minimized = false
   userConfig.addEventListener('click', event => { event.preventDefault?.(); close(); run(actions.userConfig, true); });
   combat.addEventListener('click', event => { event.preventDefault?.(); close(); actions.combat(); syncPressed(); });
   settings.addEventListener('click', event => { event.preventDefault?.(); close(); actions.settings(); syncPressed(); });
+  macros.addEventListener('click', event => { event.preventDefault?.(); close(); actions.macros?.(); void syncPressed(); });
+  music.addEventListener('click', event => { event.preventDefault?.(); close(); actions.music?.(); void syncPressed(); });
   menu.addEventListener('keydown', event => {
     const list = [...items()], at = list.indexOf(doc.activeElement);
     const move = i => { event.preventDefault?.(); list[(i + list.length) % list.length]?.focus(); };
@@ -378,11 +387,13 @@ export function applyPlayerDock({ game, doc, appearance, getUi = () => globalThi
   const dock = buildDock(doc, { corner, minimized: readDockMinimized(storage, userId), actions: {
     combat: () => toggleTab('combat', 'popout', 'The combat tracker'),
     settings: () => toggleTab('settings', 'tab', 'Settings'),
+    music: () => toggleTab('playlists', 'tab', 'The music controls'),
+    macros: () => toggleTab('macros', 'tab', 'The macros'),
     questTracker: () => toggleQuestTracker({ modules: game.modules }),
     conditions: () => toggleConditions({ modules: game.modules }),
     userConfig: () => toggleConfig({ game }),
     isOpen: id => {
-      if (id === 'combat' || id === 'settings') return isSidebarTabOpen(id, { ui: getUi() });
+      if (id === 'combat' || id === 'settings' || id === 'music' || id === 'macros') return isSidebarTabOpen(id === 'music' ? 'playlists' : id, { ui: getUi() });
       if (id === 'quest-tracker') return questTrackerOpen({ modules: game.modules });
       if (id === 'conditions') return conditionsOpen({ modules: game.modules });
       if (id === 'user-config') return configOpen({ game });
