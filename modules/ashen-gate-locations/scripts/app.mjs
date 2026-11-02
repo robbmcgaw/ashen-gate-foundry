@@ -15,6 +15,7 @@ import {confirmDialog, confirmDanger, choiceDialog, formDialog, infoDialog, guar
 import {travel, travelCount, onRowContextMenu} from './travel-ui.mjs';
 import {hereMarks, hereMarkHtml} from './here-marker.mjs';
 import {travelLabel} from './travel.mjs';
+import {describeScene, markLinks, pickerModel, SORTS as SCENE_SORTS, GROUPS as SCENE_GROUPS} from './scene-match.mjs';
 import {windowSize, uiState, subTabs, tabPanelAttrs, bindTablist, bindSplitNav, fold, bindFolds, fileButton, bindFileButtons, linkButton} from './ag-html.mjs';
 import {confirmPlacement} from './pin-verify.mjs';
 import {setDragging} from './canvas-drop.mjs';
@@ -257,6 +258,9 @@ export class LocationsApp extends Base {
     // 0.19.0: the editor sub-tab and whether the filter row is open, remembered per user (kit uiState).
     this.editorTab = uiMem().get('editorTab', 'content', EDITOR_TABS.map(t => t.id));
     this.filtersOpen = uiMem().get('filtersOpen', false, [true, false]);
+    // 0.47.0: the scene picker's sort, grouping and search are remembered per user (kit uiState), never saved on the location. Suggestions are per window.
+    this.sceneSort = uiMem().get('scenes:sort', 'az', Object.keys(SCENE_SORTS)); this.sceneGroup = uiMem().get('scenes:group', 'folder', Object.keys(SCENE_GROUPS));
+    this.sceneQuery = String(uiMem().get('scenes:q', '') ?? ''); this.sceneSuggest = false;
     // 0.32.0: the Region headers folded in the list, remembered per user (kit uiState) and kept live here.
     this.folds = readFolds(uiMem());
     // 0.32.2: the selection the folders were last arranged for (arrangement runs only when it changes), and the headers the user
@@ -1024,7 +1028,7 @@ export class LocationsApp extends Base {
         ${this.overlandConditionsHtml(d, all)}
         <div class="agl-add agl-add-detail">${btn('add-detail', 'Add detail', {kind: 'sm', icon: 'fa-solid fa-plus', title: 'A custom block on this location: a title, text and an optional linked document'})}
           <span class="agl-hint">Drag the grip, or use the arrows (Alt+Up / Alt+Down on a grip), to reorder blocks and the entries in them. Players see published blocks in this order.</span></div>`,
-      visibility: `${this.audienceHtml(d)}${this.placeHtml(d, all, pins)}${this.markerHtml(d, all)}${this.scenesHtml(d)}`,
+      visibility: `${this.audienceHtml(d)}${this.placeHtml(d, all, pins)}${this.markerHtml(d, all)}${this.scenesHtml(d, all)}`,
       party: d.id ? this.partyNotesHtml(d.id, {gmHint: d.state === 'hidden' ? ' Players cannot see or edit them while this location is hidden.' : ''})
         : '<p class="agl-hint">Party Notes appear here once the location is saved. Players write them; Save Changes never changes them.</p>'
     };
@@ -1251,16 +1255,83 @@ export class LocationsApp extends Base {
       <p class="agl-hint">Each place is shown to players on its own state; this list follows them.</p>`, '', '');
   }
   /** Linked scenes: GM only, never in any player view. 0.19.0: on the Visibility & map sub-tab, not a reorderable block. */
-  scenesHtml(d) {
-    const linked = new Set(d.sceneUuids), travelOn = new Set(d.travelSceneUuids ?? []);
+  scenesHtml(d, all = []) {
+    const travelOn = new Set(d.travelSceneUuids ?? []);
     const sceneRows = d.sceneUuids.length ? `<ul class="ag-list agl-entries">${d.sceneUuids.map(u => `<li><span class="agl-entry">${esc(sceneName(u) ?? 'Linked scene (missing)')}</span>
       <label class="ag-field ag-field--inline agl-switch"><input type="checkbox" data-travel-scene="${esc(u)}" ${travelOn.has(u) ? 'checked' : ''}> Players can travel here</label>
       <span class="agl-tools">${btn('open-scene', 'Open scene', {kind: 'sm', icon: 'fa-solid fa-map', data: {uuid: u}, title: 'Views the scene for you only. Players are not moved.'})}${btn('remove-scene', '', {kind: 'ghost sm', icon: 'fa-solid fa-trash', data: {uuid: u}, title: `Unlink ${sceneName(u) ?? 'this scene'}`})}</span></li>`).join('')}</ul>` : '';
-    const sceneOpts = [...(game.scenes ?? [])].filter(sc => !linked.has(sc.uuid)).sort((a, b) => a.name.localeCompare(b.name))
-      .map(sc => `<option value="${esc(sc.uuid)}">${esc(sc.name)}</option>`).join('');
     return `<section class="ag-card agl-section"><header class="ag-card__head"><h3>Linked Scenes</h3><span class="agl-hint">GM only</span></header>${sceneRows}
-      <div class="agl-add"><select id="agl-add-scene" aria-label="Scene to link"><option value="">Choose a scene…</option>${sceneOpts}</select>${btn('add-scene', 'Link', {kind: 'sm', icon: 'fa-solid fa-link'})}</div>
+      ${this.scenePickerHtml(d, all)}
       <p class="agl-hint">Players never see this card. Open scene never switches players. <em>Players can travel here</em> (off by default) lets players right-click this location's pin, or use <em>Travel</em> in the Locations window, to view that scene for themselves; it reaches them at Publish, only while the location is Revealed, and only for scenes Foundry lets them view (a scene's Navigation or Observer permission is yours to set in the scene's settings). You can always travel to any linked scene.</p></section>`;
+  }
+
+  /**
+   * 0.47.0 (GM only): the scene picker. Every scene in the world, A to Z (or Z to A), grouped by Foundry folder or not, with search and
+   * Suggest matches. Scenes already linked here carry a "Linked" badge; scenes linked to other locations say so (GM-only data, this card
+   * is never in a player view). Rows only offer Link: nothing is ever linked automatically.
+   */
+  sceneRows(d, all) {
+    if (!this.gm) return [];
+    const rows = [...(game.scenes ?? [])].map(describeScene).filter(r => r.uuid);
+    return markLinks(rows, {locations: all, thisId: d.id, linked: d.sceneUuids ?? []});
+  }
+  scenePickerModel(d, all) {
+    return pickerModel(this.sceneRows(d, all), {query: this.sceneQuery, sort: this.sceneSort, group: this.sceneGroup, suggest: this.sceneSuggest, loc: {name: d.name, region: d.region, type: d.type}});
+  }
+  sceneRowHtml(r, sug) {
+    const thumb = r.thumb ? `<img class="agl-scene__thumb" src="${esc(r.thumb)}" alt="" loading="lazy" decoding="async" width="48" height="32">` : '<span class="agl-scene__thumb agl-scene__thumb--none" aria-hidden="true"></span>';
+    const sub = [r.folderPath, r.artName].filter(Boolean).join(' · ');
+    const notes = [r.linkedHere ? '<span class="ag-badge ag-badge--ok"><i class="fa-solid fa-check" aria-hidden="true"></i> Linked here</span>' : '',
+      sug ? `<span class="ag-badge ag-badge--accent">Suggested: ${esc(sug.reasons.join(', '))}</span>` : '',
+      r.elsewhere.length ? `<span class="agl-hint">Linked to ${esc(r.elsewhere.join(', '))}</span>` : ''].filter(Boolean).join(' ');
+    return `<li class="agl-scene">${thumb}<span class="agl-scene__text"><span class="agl-scene__name">${esc(r.name)}</span>${sub ? `<small class="agl-scene__sub">${esc(sub)}</small>` : ''}${notes ? `<span class="agl-scene__notes">${notes}</span>` : ''}</span>
+      ${r.linkedHere ? '' : btn('add-scene', 'Link', {kind: 'sm', icon: 'fa-solid fa-link', data: {uuid: r.uuid}, title: `Link ${r.name}`})}</li>`;
+  }
+  /** The list under the toolbar: Suggested first, then the groups (kit folds, remembered per user; open while searching). */
+  sceneListInner(m) {
+    if (!m.total) return '<p class="agl-hint">This world has no scenes yet.</p>';
+    const out = [];
+    if (this.sceneSuggest) out.push(m.none ? '<p class="agl-hint agl-scene__none">No close match.</p>'
+      : `<h4 class="agl-scene__head">Suggested</h4><ul class="ag-list agl-scenes">${m.suggested.map(s => this.sceneRowHtml(s.row, s)).join('')}</ul>`);
+    if (!m.count) out.push('<p class="agl-hint">No scene matches your search.</p>');
+    const searching = this.sceneQuery.trim() !== '';
+    for (const g of m.groups) {
+      const list = `<ul class="ag-list agl-scenes">${g.rows.map(r => this.sceneRowHtml(r)).join('')}</ul>`;
+      out.push(g.label ? fold({key: searching ? undefined : `scenes:${g.key}`, title: g.label, count: g.rows.length, open: searching || m.groups.length <= 3, body: list}) : list);
+    }
+    return out.join('');
+  }
+  scenePickerHtml(d, all) {
+    if (!this.gm) return '';
+    return `<div class="agl-scenepick" id="agl-scene-picker">${this.scenePickerInner(d, all)}</div>`;
+  }
+  scenePickerInner(d, all) {
+    const m = this.scenePickerModel(d, all);
+    const opts = (map, cur) => Object.entries(map).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${v}</option>`).join('');
+    return `<div class="ag-toolbar agl-scenepick__bar">
+        <input type="search" id="agl-scene-q" class="agl-scenepick__q" aria-label="Search scenes" placeholder="Search scene, folder or art file…" value="${esc(this.sceneQuery)}" autocomplete="off">
+        ${btn('scene-q-clear', 'Clear', {kind: 'ghost sm', icon: 'fa-solid fa-xmark', title: 'Clear the scene search'}).replace('<button', `<button id="agl-scene-clear"${this.sceneQuery ? '' : ' hidden'}`)}
+        <label class="ag-field ag-field--inline">Sort<select id="agl-scene-sort">${opts(SCENE_SORTS, this.sceneSort)}</select></label>
+        <label class="ag-field ag-field--inline">Group by<select id="agl-scene-group">${opts(SCENE_GROUPS, this.sceneGroup)}</select></label>
+        <button type="button" class="ag-btn ag-btn--sm" id="agl-scene-suggest" data-action="scene-suggest" aria-pressed="${this.sceneSuggest}"${tip('Ranks scenes by this location\'s name. Nothing is linked until you click Link.')}><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> ${this.sceneSuggest ? 'Clear suggestions' : 'Suggest matches'}</button>
+      </div>
+      <p class="agl-hint" id="agl-scene-count" role="status" aria-live="polite">${this.sceneCountText(m)}</p>
+      <div class="agl-scenelist" id="agl-scene-list" role="region" aria-label="Scenes to link" tabindex="0">${this.sceneListInner(m)}</div>`;
+  }
+  sceneCountText(m) { return `${m.count} of ${m.total} scenes`; }
+  /** Redraws the picker (or just its list while typing) in place: the window, its scroll positions and the focused control stay put. */
+  redrawScenePicker({listOnly = false} = {}) {
+    const wrap = this.element?.querySelector?.('#agl-scene-picker');
+    if (!wrap || !this.draft) return this.render();
+    const m = this.scenePickerModel(this.draft, api().listLocations({archived: 'include'}));
+    if (listOnly) {
+      const list = wrap.querySelector('#agl-scene-list'), count = wrap.querySelector('#agl-scene-count');
+      if (count) count.textContent = this.sceneCountText(m);
+      const clr = wrap.querySelector('#agl-scene-clear'); if (clr) clr.hidden = this.sceneQuery === '';
+      keepScroll(list, () => { list.innerHTML = this.sceneListInner(m); try { this.bind(list); } catch (err) { console.warn(`${MODULE_ID} | Scene list bind`, err); } });
+      return;
+    }
+    keepScroll(wrap, () => { wrap.innerHTML = this.scenePickerInner(this.draft, api().listLocations({archived: 'include'})); try { this.bind(wrap); } catch (err) { console.warn(`${MODULE_ID} | Scene picker bind`, err); } });
   }
 
   /** A node's status for its summary row: Exhausted, Available or Unavailable, always as text. */
@@ -1552,6 +1623,9 @@ export class LocationsApp extends Base {
       await this.render(); this.focusBack('#agl-filters-toggle');
     });
     bindFileButtons(root, ([file]) => this.importFile(file).catch(notifyError));
+    root.querySelector('#agl-scene-q')?.addEventListener('input', e => { this.sceneQuery = uiMem().set('scenes:q', e.target.value); this.redrawScenePicker({listOnly: true}); });
+    root.querySelector('#agl-scene-sort')?.addEventListener('change', e => { this.sceneSort = uiMem().set('scenes:sort', e.target.value); this.redrawScenePicker(); });
+    root.querySelector('#agl-scene-group')?.addEventListener('change', e => { this.sceneGroup = uiMem().set('scenes:group', e.target.value); this.redrawScenePicker(); });
     root.querySelector('#agl-groupby')?.addEventListener('change', e => { this.groupBy = e.target.value; this.arrangedFor = undefined; this.render(); });
     root.querySelector('#agl-sort')?.addEventListener('change', e => { this.sort = e.target.value; this.render(); });
     root.querySelector('#agl-sortdir')?.addEventListener('click', () => { this.sortDesc = !this.sortDesc; this.render(); });
@@ -1973,10 +2047,15 @@ export class LocationsApp extends Base {
         return this.move(m.id, m.from, {undo: true});
       }
       case 'add-scene': {
-        const uuid = root.querySelector('#agl-add-scene')?.value;
-        if (!uuid || this.draft.sceneUuids.includes(uuid)) return;
-        this.draft.sceneUuids.push(uuid); this.dirty = true; return this.render();
+        const uuid = el.dataset.uuid;
+        if (!this.gm || !uuid || this.draft.sceneUuids.includes(uuid)) return;
+        // Focus moves to the next Link button in the list (or the search box), so keyboard users keep their place.
+        const next = el.closest?.('li')?.nextElementSibling?.querySelector?.('[data-action="add-scene"]')?.dataset?.uuid;
+        this.draft.sceneUuids.push(uuid); this.dirty = true; await this.render();
+        return this.focusBack(next ? `[data-action="add-scene"][data-uuid="${CSS.escape(next)}"]` : '#agl-scene-q');
       }
+      case 'scene-suggest': this.sceneSuggest = !this.sceneSuggest; return this.redrawScenePicker();
+      case 'scene-q-clear': this.sceneQuery = uiMem().set('scenes:q', ''); this.redrawScenePicker(); return this.focusBack('#agl-scene-q');
       case 'oc-set': {
         const oc = {...(this.draft.overlandConditions ?? {})};
         if (el.dataset.val === '') delete oc[el.dataset.cond]; else oc[el.dataset.cond] = Number(el.dataset.val);
@@ -1984,7 +2063,7 @@ export class LocationsApp extends Base {
         this.dirty = true; await this.render();
         return this.focusBack(`[data-action="oc-set"][data-cond="${el.dataset.cond}"][data-val="${el.dataset.val}"]`);
       }
-      case 'remove-scene': this.draft.sceneUuids = this.draft.sceneUuids.filter(u => u !== el.dataset.uuid); this.draft.travelSceneUuids = (this.draft.travelSceneUuids ?? []).filter(u => u !== el.dataset.uuid); this.dirty = true; return this.render();
+      case 'remove-scene': this.draft.sceneUuids = this.draft.sceneUuids.filter(u => u !== el.dataset.uuid); this.draft.travelSceneUuids = (this.draft.travelSceneUuids ?? []).filter(u => u !== el.dataset.uuid); this.dirty = true; await this.render(); return this.focusBack(`[data-action="add-scene"][data-uuid="${CSS.escape(el.dataset.uuid)}"]`);
       case 'open-scene': {
         // 0.46.0: the Scenes collection's own document first, as Foundry's Scenes bar does.
         const sid = /^Scene\.([A-Za-z0-9]+)$/.exec(String(el.dataset.uuid))?.[1];
@@ -2363,6 +2442,7 @@ export class LocationsApp extends Base {
         '<strong>Active</strong> (editor head, GM only) marks where the party is now; several places can be active. It applies at once (no Publish), shows a <em>Here now</em> badge to players who can see the place and tells them "The party is now at …". A hidden place asks <em>Reveal and make active?</em> first. Filters → Status → Active lists them. Other modules read the active places through the Locations API.',
         '<strong>Show to Players</strong> (editor head, GM only) opens the location in every other connected player\'s Locations window, like Foundry\'s Show to Players for journals. Players see only what they could already see: an unidentified place opens its unidentified card, and a Selected-players place goes only to those players. A hidden place asks <em>Reveal and show</em> first. Players\' windows switch to it rather than stacking, and a player who is typing or has unsaved Party Notes is not interrupted. GM Setup → Show to Players can turn the automatic opening off (they then get a notification).',
         '<strong>Pin look</strong> (GM Setup → Map Pins): <em>Framed</em> is Foundry\'s own square pin. <em>Image only</em> shows just the picture, without the square or the shaded backing, on every player\'s screen; the frame still shows while you hover or select a pin. <em>Name under the pin</em> chooses <em>Always shown</em> or <em>Only when hovering</em> (Foundry\'s own behaviour), and <em>Name size</em> (8 to 48 pixels, default 14) sets how large it is, <em>Name distance from the pin</em> (negative = closer), and <em>Wrap the name after</em> breaks a long name into lines of that many characters (0 = off). To size one pin on its own, activate the Notes layer, right-click or double-click the note, and change <em>Font Size</em> in its configuration: a Font Size other than Foundry\'s default 32 overrides the module setting for that pin. Hidden pins never show a name and unidentified pins show only their unidentified label. It changes how pins are drawn, not the pins, so switch back any time.',
+        '<strong>Linking scenes</strong> (<em>Visibility &amp; map &rarr; Linked Scenes</em>): search by scene, folder or art file name, sort A to Z or Z to A, group by folder. <strong>Suggest matches</strong> ranks scenes against this location\'s name and marks the best few <em>Suggested</em>; it never links by itself, click <strong>Link</strong>. A scene already used by another location says so.',
         '<strong>Travel</strong>: link scenes on <em>Visibility &amp; map &rarr; Linked Scenes</em>. Right-click a location\'s pin on the map, or a row in the list, and choose <strong>Travel</strong> (the button in the location\'s header does the same; it reads <strong>Travel to scene&hellip;</strong> when several scenes are linked and asks which). It views the scene for you only; nobody else moves and no scene is activated. You can travel to any linked scene. Tick <strong>Players can travel here</strong> beside a scene (off by default) and <strong>Publish</strong> so players get Travel too, but only while the location is Revealed and only for scenes Foundry lets them view: set the scene\'s <em>Navigation</em> on, or give players Observer permission on it, in the scene\'s own settings. A scene a player cannot view is never offered or named.',
         '<strong>Placeable on a map</strong>: untick it for places that only group others. They are left out of Place on Scene and dragging onto the map unless you tick <em>Show representative-only too</em> (under <strong>Filters</strong>). The <em>Placeable</em> filter finds either kind.']),
       topic('List, tree and moving', [

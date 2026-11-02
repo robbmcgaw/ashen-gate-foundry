@@ -285,3 +285,17 @@
 /* ----- Reset travel day… dialog (0.40.1) ----- */
 .agl-reset-opts { display: grid; gap: var(--ag-space-2); }
 .agl-reset-opts > .checkbox { display: flex; align-items: center; gap: var(--ag-space-2); font-weight: 400; color: var(--ag-text); }
+
+/* 0.47.0 scene picker (GM): toolbar, count, a scrolling list of rows with a small thumbnail, name, folder path and link notes. */
+.agl-scenepick { margin-top: var(--ag-space-3); }
+.agl-scenepick__bar { flex-wrap: wrap; gap: var(--ag-space-2); align-items: center; }
+.agl-scenepick__q { flex: 1; min-width: 10rem; }
+.agl-scenelist { max-height: 22rem; overflow: auto; border: 1px solid var(--ag-border); border-radius: var(--ag-radius); padding: var(--ag-space-2); }
+.agl-scenes { margin: 0; padding: 0; list-style: none; }
+.agl-scene { display: flex; align-items: center; gap: var(--ag-space-3); padding-block: var(--ag-space-1); }
+.agl-scene__text { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.agl-scene__sub { color: var(--ag-muted); }
+.agl-scene__notes { display: flex; flex-wrap: wrap; gap: var(--ag-space-2); align-items: center; }
+.agl-scene__thumb { width: 3rem; height: 2rem; flex: none; object-fit: cover; border-radius: var(--ag-radius); background: var(--ag-surface-raised); }
+.agl-scene__head { margin: var(--ag-space-1) 0; }
+@media (prefers-reduced-motion: reduce) { .agl-scenelist { scroll-behavior: auto; } }

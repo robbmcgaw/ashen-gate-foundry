@@ -1,3 +1,14 @@
+## 0.47.0 — 2026-11-02
+
+Added: a scene picker for linking scenes to a location (GM only).
+
+- **Sort, group, search.** Linked Scenes now lists every scene A to Z (or Z to A), grouped by Foundry folder (nested path as the label, collapsible folds remembered per user) or ungrouped. Rows show a small thumbnail (local or Forge asset images only, lazy, skipped when missing), the name, folder path and art file name. The search box matches scene name, folder, background art file name and navigation name, ignoring case and accents, and shows "N of M scenes" with a Clear button.
+- **Already linked.** A scene linked to this location carries a **Linked here** badge; one linked to other locations says **Linked to <names>** (GM only; this card is never in a player view).
+- **Suggest matches.** Ranks scenes against the location's name: name 1.0, art file 0.95, navigation name 0.9, folder 0.5 (weights), exact and prefix matches first, near misses by spelling similarity, stop words (map, scene, the, of...) ignored; +0.08 per extra agreeing field, +0.05 when the folder matches the location's region. Score 0.55 or more is Suggested (best three, with the reason: name, art file, navigation name or folder matches), shown at the top; otherwise "No close match". It never links on its own and never browses the Assets folder. `scripts/scene-match.mjs`.
+- Sort, group, search and folds are remembered per user in the browser, not saved on the location. The picker keeps its scroll position and focus after search, sort, group, Link and Unlink; typing redraws only the list.
+- Not changed: link and unlink, **Players can travel here**, publishing rules, saved data (no migration).
+- Tests are mocked Foundry: they prove the matching, markup and permission logic, not the live window, thumbnails or Forge asset URLs. To check in Forge: open a location, Visibility & map, Linked Scenes; try sort, Group by, search (a folder name, an art file name); click Suggest matches and Link one; open another location and see "Linked to ...".
+
 ## 0.46.0 — 2026-11-02
 
 Added: Delete and Duplicate for a single location. Fixed: the yellow "A nonpersisted Document cannot be updated." after Travel, and the Region headers in Select mode.
