@@ -153,7 +153,7 @@ test('the new boxes start ticked: no saved choice, a choice saved before 0.97.0,
   for (const id of ids) assert.ok(bk.loadBackupSelection(GM, {store: mkStore()}).selection.includes(id));
   // Saved by 0.90-0.96 (seen without the four): the old ticks stay, the four are ticked.
   const older = mkStore({backupTypes: {types: ['Item', 'party'], seen: ['Item', 'JournalEntry', 'Actor', 'RollTable', 'Macro', 'locations', 'quests', 'factions', 'shops', 'standings', 'party']}});
-  assert.deepEqual(bk.loadBackupSelection(GM, {store: older}).selection, ['Item', 'party', ...ids]);
+  assert.deepEqual(bk.loadBackupSelection(GM, {store: older}).selection, ['Item', 'party', 'art', ...ids]);
   // Saved by this version with one unticked: it stays unticked.
   const store = mkStore();
   await bk.saveBackupSelection(GM, {store, selection: ['Item', 'cinders']});
@@ -164,8 +164,8 @@ test('the new boxes start ticked: no saved choice, a choice saved before 0.97.0,
 test('version 0.97.0, 0.x only, download URL, changelog, README and the GPT docs mention the four files', () => {
   const read = p => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.101.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.101.0/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
-  assert.match(read('../CHANGELOG.md'), /^## 0\.101\.0 /);
+  assert.equal(m.version, '0.102.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.102.0/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
+  assert.match(read('../CHANGELOG.md'), /^## 0\.102\.0 /);
   const docs = read('../../../docs/world-backup.md'), gpt = read('../../../docs/perks-and-modifiers-for-gpt.md'), readme = read('../README.md');
   for (const t of TYPES) {
     assert.match(docs, new RegExp(`\\| \`${t.file.replace('.', '\\.')}\` \\| \`${t.schema.replace(/[/.]/g, '\\$&')}\``));

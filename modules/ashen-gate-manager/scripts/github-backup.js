@@ -26,6 +26,8 @@
  *  - Party characters (0.93.0, `party.json`) are PLAY STATE too: a slim copy of the players' character sheets in the schema
  *    `ag-party-sheets-export/0.1` (see party-sheets.js), also skipped by the reconcile script. GM only; Ashen Gate module state is read
  *    through public apis, feature-detected.
+ *  - Portrait and token art (0.102.0, `art.json`, `ag-art-export/0.1`, art-export.js): the art paths the GM set on imported Actors, Items and
+ *    Journals (prototype tokens only), which the edits file never carries. Sorted, no timestamp, read-only, GM only.
  *  - Each module's data comes from its public api (`game.modules.get(id)?.api`), feature-detected. A module that is missing,
  *    inactive or has no such api is skipped with a reason; nothing reaches into another module's internals.
  *
@@ -33,6 +35,7 @@
  */
 import {parseRepo, parseBranch, encodePath, isSha, maskToken, cleanToken, tokenProblem, scrub, mapGithubError} from './github-paths.js';
 import {scanWorldEdits, buildEditsFile, EDIT_TYPES} from './world-edits.js';
+import {buildArtExport, ART_FILE} from './art-export.js';
 import {buildPartySheets} from './party-sheets.js';
 import {createCodexService} from './codex-service.js';
 import {MODULE_ID} from './core.js';
@@ -130,6 +133,7 @@ export const BACKUP_TYPES = Object.freeze([
   {id: 'shops', label: 'Shops', source: 'shops'},
   {id: 'standings', label: 'Renown standings and claims', source: 'standings'},
   {id: 'party', label: 'Party characters', source: 'party'},
+  {id: 'art', label: 'Portrait and token art', source: 'art'},
   {id: 'skilltrees', label: 'Skill Trees layouts and progress', source: 'skilltrees'},
   {id: 'cinders', label: 'Cinders instances and Strain', source: 'cinders'},
   {id: 'ledger', label: 'Profession Ledger state', source: 'ledger'},
@@ -137,7 +141,7 @@ export const BACKUP_TYPES = Object.freeze([
 ]);
 export const ALL_TYPE_IDS = Object.freeze(BACKUP_TYPES.map(t => t.id));
 /** The types that existed before 0.90.0. A selection remembered before then did not know the newer ones (standings 0.90.0, party 0.93.0, the four partner play-state types 0.97.0), so they start ticked. */
-const LEGACY_TYPE_IDS = Object.freeze(ALL_TYPE_IDS.filter(id => !['standings', 'party', 'skilltrees', 'cinders', 'ledger', 'headquarters'].includes(id)));
+const LEGACY_TYPE_IDS = Object.freeze(ALL_TYPE_IDS.filter(id => !['standings', 'party', 'art', 'skilltrees', 'cinders', 'ledger', 'headquarters'].includes(id)));
 const cleanSelection = list => ALL_TYPE_IDS.filter(id => Array.isArray(list) && list.includes(id));
 
 /** The types ticked last time on this device; every type when nothing was remembered. */
@@ -237,6 +241,10 @@ const SOURCES = [
   {id: 'party', ids: ['party'], path: 'party.json', label: 'Party characters (character sheets), play state',
     note: 'Holds character sheets; play state, not content.',
     build: game => ({data: buildPartySheets(game)})},
+  // 0.102.0: the portrait and token art the GM set (ag-art-export/0.1). Content, not play state; separate from manager-edits.json, whose shape is unchanged.
+  {id: 'art', ids: ['art'], path: ART_FILE, label: 'Portrait and token art (General Manager)',
+    note: 'Art paths only; no images are copied.',
+    build: game => ({data: buildArtExport(game)})},
   // 0.97.0: partner play state, each the module's own GM-only api.exportState() in its own schema, written as returned. Not content; never imported.
   ...[
     ['skilltrees', 'skill-trees.json', 'Skill Trees layouts and progress (Skill Trees), play state', 'ashen-gate-skill-trees', 'Skill Trees'],

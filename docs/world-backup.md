@@ -1,4 +1,4 @@
-# World backup to GitHub (General Manager 0.97.0)
+# World backup to GitHub (General Manager 0.102.0)
 
 General Manager, Items > Export > **Back up world now…** (GM only). It writes the GM's current state to a branch of a **private** repository (default branch `world-backup`) in one commit, so it can be read from GitHub without pasting exports. Settings (repository, branch, write token) are in GM Setup > General > World backup; the token stays on the GM's browser. A public repository or the repository's default branch is refused before anything is sent. Unticked types are not written and their earlier file stays on the branch.
 
@@ -7,6 +7,7 @@ General Manager, Items > Export > **Back up world now…** (GM only). It writes 
 | Tick box | File | Schema | Kind |
 |---|---|---|---|
 | Edited Items, Journals, Actors, Roll Tables, Macros | `manager-edits.json` | `ag-world-edits/0.1` (see `docs/world-edits-export.md`) | content |
+| Portrait and token art | `art.json` | `ag-art-export/0.1` (built by Manager from world Actors, Items and Journals; Manager 0.102.0+; shape in "Art" below) | content |
 | Locations | `locations.json` | Locations export package | content |
 | Quests, Orders and Contracts | `quests.json` | `ag-quest-source/0.1` (Quest Log `api.exportSource()`) | content |
 | Factions and deities | `factions.json` | `ag-factions-source-export/0.4` (Renown `api.exportDefinitions()`), definitions only | content |
@@ -17,6 +18,38 @@ General Manager, Items > Export > **Back up world now…** (GM only). It writes 
 | Cinders instances and Strain | `cinders.json` | `ag-cinders-state-export/0.1` (Cinders `api.exportState()`, Cinders 0.17.0+; shape in "Cinders state" below) | **play state** |
 | Profession Ledger state | `ledger.json` | `ag-ledger-state-export/0.1` (Profession Ledger `api.exportState()`, Ledger 0.44.0+; shape in "Profession Ledger state" below) | **play state** |
 | Headquarters state | `headquarters.json` | `ag-headquarters-state-export/0.1` (Headquarters `api.exportState()`, Headquarters 0.16.0+; shape in "Headquarters state" above) | **play state** |
+
+## Art (`art.json`, `ag-art-export/0.1`, Manager 0.102.0)
+
+GM-only, read-only content from Manager's `api.exportArt()` (returns the object; nothing is downloaded or written). The backup job writes it as `world-backup/art.json` (the **Portrait and token art** tick box, ticked by default; `api.exportArt()` and the file are the same object).
+
+**Why it is separate.** `manager-edits.json` (`ag-world-edits/0.1`) deliberately never reports art: "art is always yours" (`art-fields.js`), so edit detection skips every art path and an unedited field is written from the import baseline, which holds the package's art. A record there shows the stock image whatever the world holds. That file's shape is unchanged; this one carries the live art.
+
+```json
+{
+  "schema": "ag-art-export/0.1",
+  "world": "my-world",
+  "rows": [
+    {
+      "id": "CRE-TEST-MAULER",
+      "document_type": "Actor",
+      "name": "[TEST] Mauler",
+      "img": "worlds/test/art/CRE-TEST-MAULER.webp",
+      "token": {"src": "https://assets.forge-vtt.com/0000/Token%20Art/CRE-TEST-MAULER.webp", "ring": {"enabled": true, "colors": {"ring": "#aa0000", "background": "#000000"}, "subject": {"scale": 1.2, "texture": null}, "effects": 1}, "width": 1, "height": 1, "scale": 1},
+      "prototype": true,
+      "changed": ["img", "token.ring", "token.src"]
+    },
+    {"id": "ITEM-TEST-LAMP", "document_type": "Item", "name": "[TEST] Lamp", "img": "worlds/test/art/ITEM-TEST-LAMP.webp", "prototype": true, "changed": ["img"]}
+  ]
+}
+```
+
+- **Rows.** One per Manager-imported Actor, Item or JournalEntry (a document with Manager's source flag; the row `id` is its permanent source id, never a Foundry uuid) whose art differs from the record's own stored default (the import baseline). Rows with nothing changed are left out. Sorted by `id`, then `document_type`. No timestamps, so a rerun on an unchanged world gives identical text.
+- **`img`** is the document image as stored, always present in a row (it may equal the default when only the token changed; read `changed`). **`token`** exists for Actors only, only when a token field changed, and is the **prototype** token (`prototype: true`), never a token placed on a scene. It holds `src`, `width`, `height`, `scale` (the texture's `scaleX`) and, when the dynamic ring changed, `ring` `{enabled, colors:{ring, background}, subject:{scale, texture}, effects}`.
+- **`changed`** lists which parts differ from the default: any of `img`, `token.src`, `token.width`, `token.height`, `token.scale`, `token.ring`.
+- **Paths** are as stored, trimmed: Forge asset URLs and `%20` are kept, a query parameter that looks like a secret (`key`, `token`, `sig`, `auth` and similar) is dropped. Image files are not copied.
+- **Left out.** Player characters (and groups); scene tokens; Roll Tables and Macros; an icon Manager picked itself (smart icons) that the GM has not replaced; a placeholder icon where the record stores no art; embedded Items on Actors; documents Manager did not import.
+- Nothing is written to the world: no document, flag or setting.
 
 ## Headquarters state (`ag-headquarters-state-export/0.1`, Headquarters 0.16.0)
 
@@ -48,7 +81,7 @@ GM-only, read-only play state from Headquarters `api.exportState()` (optional: f
 
 The edits file also carries, from Manager 0.96.0, an additive top-level `npc_codex` array (written with the Edited Actors tick): the NPC Codex layer per NPC with saved state, `{id, name, pack_name, status, edits, learned, notes, links, discovery, reveals, actor_names}` (see `docs/npc-codex-schema.md`). The schema string stays `ag-world-edits/0.1`; the layer is world-local play and edit state, so a reader that merges content should ignore `npc_codex` unless it knows it.
 
-The content files are formats the content pack's reconcile script reads. **`standings.json`, `party.json`, `skill-trees.json`, `cinders.json`, `ledger.json` and `headquarters.json` are play state** and deliberately use their own schema strings: the reconcile lists unknown formats and skips them, so they are never merged into content. Skipped with the reason "update Renown" when Renown is missing, off or older than 0.27.0. The four partner files (0.97.0) are skipped the same way, with a plain reason ("update Skill Trees", "update Cinders", "update Profession Ledger", "update Headquarters") when that module is missing, off or too old to offer `exportState`; a module that is present but throws (not a GM, say) is skipped as "it could not be read just now". The partner shapes are described once, in their own sections below; they are not repeated here.
+The content files are formats the content pack's reconcile script reads, except **`art.json`** (`ag-art-export/0.1`), which has its own schema string so the existing reconcile skips and lists it until it gets its own reader. **`standings.json`, `party.json`, `skill-trees.json`, `cinders.json`, `ledger.json` and `headquarters.json` are play state** and deliberately use their own schema strings: the reconcile lists unknown formats and skips them, so they are never merged into content. Skipped with the reason "update Renown" when Renown is missing, off or older than 0.27.0. The four partner files (0.97.0) are skipped the same way, with a plain reason ("update Skill Trees", "update Cinders", "update Profession Ledger", "update Headquarters") when that module is missing, off or too old to offer `exportState`; a module that is present but throws (not a GM, say) is skipped as "it could not be read just now". The partner shapes are described once, in their own sections below; they are not repeated here.
 
 ## Profession Ledger state (`ag-ledger-state-export/0.1`, Profession Ledger 0.44.0)
 
