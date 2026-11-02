@@ -1,3 +1,14 @@
+## 0.45.1 — 2026-11-02
+
+Fixed: Travel could show Foundry's yellow "A nonpersisted Document cannot be updated." even though the scene opened. Travel now views the Scenes collection's own scene, one view at a time, and the module's Note syncing stays away from unsaved scenes and from a canvas that is mid-draw. If Foundry still raises it, Travel writes one diagnostic line to the console.
+
+- **Which scene is viewed.** Travel resolves a linked scene through the Scenes collection first (the document Foundry's Scenes bar views) and only then by uuid. The "open scene" button in the Locations editor does the same.
+- **One view at a time.** A second Travel waits for the first view to finish drawing, then checks again ("already here" / "still loading" answers are unchanged).
+- **Guards.** The Map Note sync skips a scene that is temporary, from a compendium, or has no id, and waits for `canvasReady` when the canvas is drawing.
+- **Diagnostics.** When a view fails, one console warning lists the scene id, whether it is the collection's document, its collection, pack, embedded/parent state, canvas loading/ready, the scene on screen, whether another view was running, and the error message. No secrets or world text.
+- Not changed: Travel for the GM and players, the failure message shown, saved data (no migration). This module creates and edits no Foundry Regions (its "Region" is the place hierarchy).
+- Tests are mocked Foundry: they prove the logic, not the live canvas, and the cause could not be proven offline. To check: update Locations, travel between two scenes linked to location pins several times as GM and as a player, expect no yellow warning. If it shows, open the console (F12) and send the single `ashen-gate-locations | Travel could not view the scene` line.
+
 ## 0.45.0 — 2026-11-01
 
 Changed: in the player Locations list, an unidentified place ("Unknown location") now sits under its parent's Region headers (for example Fosstryn Frontier > Fosstryn) when the player can see that parent. No other change for the GM.

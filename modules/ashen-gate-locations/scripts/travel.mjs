@@ -36,3 +36,36 @@ export function travelOptions(uuids, {resolve, user}) {
 
 /** Button/menu text: "Travel" for one scene, "Travel to scene…" when the user has to choose. */
 export const travelLabel = count => (count > 1 ? 'Travel to scene…' : 'Travel');
+
+/**
+ * 0.45.1: is this a saved, top-level Scene document (not a temporary copy, a compendium entry or an index row)? Used to guard embedded-document writes.
+ * Permissive for objects that simply do not carry the Foundry markers (a missing field never counts against a scene).
+ */
+export function isPersistedScene(scene) {
+  if (!scene || !scene.id) return false;
+  if (scene.isTemporary === true || scene.pack || scene.isEmbedded === true) return false;
+  return true;
+}
+
+/**
+ * 0.45.1: ONE structured line for a failed Scene#view (console.warn only; ids and flags, no secrets, no world data).
+ * `state` is deps.sceneState() (viewingId, loading, ready); `inFlight` tells whether another view was already running.
+ */
+export function viewDiagnostics(scene, err, {state = null, inFlight = false, collection = globalThis.game?.scenes} = {}) {
+  let same = null;
+  try { same = scene?.id ? collection?.get?.(scene.id) === scene : null; } catch { same = null; }
+  const safe = fn => { try { return fn(); } catch { return null; } };
+  return {
+    sceneId: scene?.id ?? null,
+    isCollectionDocument: same,
+    collection: safe(() => scene?.collection?.name ?? null),
+    pack: safe(() => scene?.pack ?? null),
+    isEmbedded: safe(() => scene?.isEmbedded ?? null),
+    parent: safe(() => scene?.parent ? String(scene.parent.documentName ?? scene.parent.id ?? 'parent') : null),
+    canvasLoading: state ? !!state.loading : null,
+    canvasReady: state ? !!state.ready : null,
+    viewingSceneId: state?.viewingId ?? null,
+    viewInFlight: !!inFlight,
+    error: String(err?.message ?? err ?? '')
+  };
+}

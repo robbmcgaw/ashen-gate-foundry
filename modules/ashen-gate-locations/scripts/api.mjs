@@ -12,7 +12,7 @@
 import {MODULE_ID, GATHERING, STATES, PARTY_NOTES, ROUTES_RETIRED, notesLockHolder, clone, newLocation, normalizeLocation, parseImport, exportPackage, importRecords, resourcesOf,
   nodeForGM, nodeMatch, publishable, hasUnpublishedChanges, previewView, wouldCycle, parentMap, normalizeAudience, AUDIENCE_MODES, isPlaceable, resolvePassConditions, effectivePin} from './model.mjs';
 import {checkMove} from './tree.mjs';
-import {travelOptions, TRAVEL_UNAVAILABLE} from './travel.mjs';
+import {travelOptions, viewDiagnostics, TRAVEL_UNAVAILABLE} from './travel.mjs';
 import {planRouteConversion} from './route-convert.mjs';
 import {buildListModel, LIST_CONTRACT} from './list-model.mjs';
 import {OVERLAND_CONTRACT} from './overland.mjs';
@@ -115,6 +115,28 @@ export function createApi(deps) {
       archivedParents: plan.archivedParents, partyNotes: plan.partyNotes, active: plan.active, pins, ok: plan.ok};
   }
 
+  // 0.45.1: Travel views are serialised per API (one Scene#view at a time), so a second Travel never starts while the first canvas is still drawing.
+  let viewChain = Promise.resolve(), viewsInFlight = 0;
+  const viewNow = async pick => {
+    // 0.36.0: never a silent no-op. Foundry's Scene#view() returns without switching while the canvas is still loading, and does nothing visible when
+    // the scene is already the one on screen, so both are answered here; after the call the canvas must really show the scene (when there is a canvas).
+    const before = deps.sceneState?.() ?? null;
+    if (before?.loading) return {ok: false, reason: 'Wait for the current scene to finish loading, then try again.'};
+    if (before?.viewingId && before.viewingId === pick.scene.id) return {ok: true, sceneUuid: pick.uuid, already: true};
+    const inFlight = viewsInFlight > 0;
+    viewsInFlight++;
+    try { await pick.scene.view(); }
+    catch (err) {
+      // 0.45.1: one structured line (ids and flags only) so a Foundry-side failure can be traced; the player-facing result is unchanged.
+      let diag = null; try { diag = viewDiagnostics(pick.scene, err, {state: deps.sceneState?.() ?? null, inFlight}); } catch { /* diagnostics never break Travel */ }
+      console.warn('ashen-gate-locations | Travel could not view the scene', diag ?? err);
+      return {ok: false, reason: err?.message || 'That scene could not be opened right now.'};
+    } finally { viewsInFlight--; }
+    const after = deps.sceneState?.() ?? null;
+    if (before?.ready && after && after.viewingId !== pick.scene.id) return {ok: false, reason: 'That scene could not be opened right now.'};
+    return {ok: true, sceneUuid: pick.uuid};
+  };
+
   // 0.33.0 Travel: the scenes this user may go to. GM: every linked scene that resolves. Player: only a Revealed location they can read, only
   // the scenes the GM switched on at Publish (`travelScenes` in their view), and only those this client may view. Never names anything else.
   const travelFor = ref => {
@@ -165,14 +187,12 @@ export function createApi(deps) {
       if (!pick) return {ok: false, reason: TRAVEL_UNAVAILABLE};
       // 0.36.0: never a silent no-op. Foundry's Scene#view() returns without switching while the canvas is still loading, and does nothing visible when
       // the scene is already the one on screen, so both are answered here; after the call the canvas must really show the scene (when there is a canvas).
-      const before = deps.sceneState?.() ?? null;
-      if (before?.loading) return {ok: false, reason: 'Wait for the current scene to finish loading, then try again.'};
-      if (before?.viewingId && before.viewingId === pick.scene.id) return {ok: true, sceneUuid: pick.uuid, already: true};
-      try { await pick.scene.view(); } catch (err) { console.warn('ashen-gate-locations | Travel could not view the scene', err); return {ok: false, reason: err?.message || 'That scene could not be opened right now.'}; }
-      const after = deps.sceneState?.() ?? null;
-      if (before?.ready && after && after.viewingId !== pick.scene.id) return {ok: false, reason: 'That scene could not be opened right now.'};
-      return {ok: true, sceneUuid: pick.uuid};
+      // 0.45.1: views run one at a time. A second Travel waits for the first view (and its canvas draw) to finish, then re-checks the state below.
+      const run = viewChain.then(() => viewNow(pick));
+      viewChain = run.catch(() => {});
+      return run;
     },
+
     /**
      * GM: all (or revealed only; `placeableOnly` (1.8.0): only those marked Placeable on a map). Player: revealed only,
      * sanitized; with includeUnidentified also the unidentified ones ({key, state, name: generic label, teaser?}, no id).

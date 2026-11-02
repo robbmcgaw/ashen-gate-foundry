@@ -1948,7 +1948,9 @@ export class LocationsApp extends Base {
       }
       case 'remove-scene': this.draft.sceneUuids = this.draft.sceneUuids.filter(u => u !== el.dataset.uuid); this.draft.travelSceneUuids = (this.draft.travelSceneUuids ?? []).filter(u => u !== el.dataset.uuid); this.dirty = true; return this.render();
       case 'open-scene': {
-        const scene = await fromUuid(el.dataset.uuid);
+        // 0.45.1: the Scenes collection's own document first, as Foundry's Scenes bar does.
+        const sid = /^Scene\.([A-Za-z0-9]+)$/.exec(String(el.dataset.uuid))?.[1];
+        const scene = (sid && game.scenes?.get(sid)) || await fromUuid(el.dataset.uuid);
         if (!scene) return ui.notifications.warn('That scene no longer exists.');
         return scene.view();
       }
