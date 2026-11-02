@@ -12,6 +12,7 @@ import {buildTree, withAncestors, breadcrumb, regionChoices, regionNames, region
 import {idPrefix, previewHtml, BULK_VERBS} from './bulk.mjs';
 import {buildRegionSections, arrangeFolds, readFolds, toggleFold, GM_ACCESS, VIEW_ACCESS} from './region-groups.mjs';
 import {confirmDialog, confirmDanger, choiceDialog, formDialog, infoDialog, guardDirty} from './ag-dialogs.mjs';
+import {scrollHtml, SCROLL_WINDOW_CLASSES} from './dialog-scroll.mjs';
 import {travel, travelCount, onRowContextMenu} from './travel-ui.mjs';
 import {hereMarks, hereMarkHtml} from './here-marker.mjs';
 import {travelLabel} from './travel.mjs';
@@ -649,18 +650,18 @@ export class LocationsApp extends Base {
     // Delete never leaves a place behind: offer to add the places inside, until none is left outside the selection.
     while (kind === 'delete' && plan.blocked.length) {
       const list = plan.blocked.map(b => `<li><strong>${esc(b.name)}</strong> has ${b.children.length} ${b.children.length === 1 ? 'place' : 'places'} inside it: ${esc(b.children.slice(0, 6).join(', '))}${b.children.length > 6 ? `, and ${b.children.length - 6} more` : ''}</li>`).join('');
-      const choice = await choiceDialog('Places inside are not selected', `<p>A location cannot be deleted while places inside it stay behind.</p><ul>${list}</ul>`,
+      const choice = await choiceDialog('Places inside are not selected', scrollHtml(`<p>A location cannot be deleted while places inside it stay behind.</p><ul>${list}</ul>`),
         [{action: 'add', label: 'Also select the places inside', icon: 'fa-solid fa-sitemap', default: true}], {cancel: 'Cancel'});
       if (choice !== 'add') return;
       for (const b of plan.blocked) for (const id of b.childIds) sel.add(id);
       plan = api().previewBulk(kind, [...sel]);
     }
-    if (!plan.targets.length) return infoDialog('Nothing to change', `<ul>${plan.skipped.map(s => `<li><strong>${esc(s.name)}</strong>: ${esc(s.reason)}</li>`).join('')}</ul>`);
+    if (!plan.targets.length) return infoDialog('Nothing to change', scrollHtml(`<ul>${plan.skipped.map(s => `<li><strong>${esc(s.name)}</strong>: ${esc(s.reason)}</li>`).join('')}</ul>`));
     const n = plan.targets.length, what = single && n === 1 ? plan.targets[0].name : `${n} ${n === 1 ? 'location' : 'locations'}`, verb = BULK_VERBS[kind];
     if (this.draft?.id && plan.targets.some(t => t.id === this.draft.id) && !(await this.confirmDiscard())) return;
     const targetIds = plan.targets.map(t => t.id);
     if (kind === 'delete') {
-      const ok = await choiceDialog(`Delete ${what}?`, previewHtml(plan), [{action: 'backup', label: 'Download backup, then continue…', icon: 'fa-solid fa-file-arrow-down', default: true}]);
+      const ok = await choiceDialog(`Delete ${what}?`, scrollHtml(previewHtml(plan)), [{action: 'backup', label: 'Download backup, then continue…', icon: 'fa-solid fa-file-arrow-down', default: true}]);
       if (ok !== 'backup') return;
       this.downloadPackage(api().exportPackage({ids: targetIds}), `ashen-gate-locations-backup-${targetIds.length}.json`);
       const sure = await confirmDanger(`The backup file was downloaded. ${what} will be deleted for good, with their map pins${plan.pins.some(p => p.managed) ? '' : ' (there are none placed)'}. This cannot be undone except by importing the backup.`,
@@ -669,11 +670,11 @@ export class LocationsApp extends Base {
       const r = await api().deleteLocations(targetIds);
       this.picked = new Set([...this.picked].filter(id => !r.deleted.includes(id)));
       if (r.deleted.includes(this.selectedId)) this.select(null);
-      if (r.pins.kept.length) await infoDialog('Some map pins were left', `<p>These pins were changed by hand in Foundry, so they were not removed. Delete them on the scene if you no longer need them.</p><ul>${r.pins.kept.map(k => `<li>${esc(k.name || 'Scene')}: ${k.count} ${k.count === 1 ? 'pin' : 'pins'}</li>`).join('')}</ul>`);
+      if (r.pins.kept.length) await infoDialog('Some map pins were left', scrollHtml(`<p>These pins were changed by hand in Foundry, so they were not removed. Delete them on the scene if you no longer need them.</p><ul>${r.pins.kept.map(k => `<li>${esc(k.name || 'Scene')}: ${k.count} ${k.count === 1 ? 'pin' : 'pins'}</li>`).join('')}</ul>`));
       ui.notifications.info(`Deleted ${r.deleted.length} ${r.deleted.length === 1 ? 'location' : 'locations'}${r.pins.removed ? ` and ${r.pins.removed} map ${r.pins.removed === 1 ? 'pin' : 'pins'}` : ''}. The backup file was downloaded.`);
       return this.render();
     }
-    const go = await choiceDialog(`${verb[0]} ${what}?`, previewHtml(plan), [{action: 'go', label: `${verb[0]} ${what}`, icon: kind === 'archive' ? 'fa-solid fa-box-archive' : 'fa-solid fa-box-open', default: true}]);
+    const go = await choiceDialog(`${verb[0]} ${what}?`, scrollHtml(previewHtml(plan)), [{action: 'go', label: `${verb[0]} ${what}`, icon: kind === 'archive' ? 'fa-solid fa-box-archive' : 'fa-solid fa-box-open', default: true}]);
     if (go !== 'go') return;
     const r = await (kind === 'archive' ? api().archiveLocations(targetIds) : api().restoreLocations(targetIds));
     const done = r.archived ?? r.restored;
@@ -1124,8 +1125,8 @@ export class LocationsApp extends Base {
       ${li(plan.convert.map(c => `<li><strong>${esc(c.name)}</strong> → inside ${esc(names.get(c.parentId) ?? 'the top level')}${c.notes.map(n => ` <small>${esc(n)}</small>`).join('')}</li>`))}`);
     if (plan.skipped.length) parts.push(`<p>Skipped (convert these by hand: New location, type Route):</p>${li(plan.skipped.map(s => `<li><strong>${esc(s.name)}</strong>: ${esc(s.reason)}</li>`))}`);
     if (plan.done.length) parts.push(`<p>Already converted:</p>${li(plan.done.map(d => `<li>${esc(d.name)} → ${esc(names.get(d.locationId) ?? 'a deleted location')}</li>`))}`);
-    if (!plan.convert.length) return infoDialog('Convert routes to locations', parts.join('') || '<p>There are no stored routes.</p>');
-    const choice = await choiceDialog('Convert routes to locations?', parts.join(''), [{action: 'apply', label: `Convert ${plan.convert.length} route${plan.convert.length === 1 ? '' : 's'}`, default: true}]);
+    if (!plan.convert.length) return infoDialog('Convert routes to locations', scrollHtml(parts.join('') || '<p>There are no stored routes.</p>'));
+    const choice = await choiceDialog('Convert routes to locations?', scrollHtml(parts.join('')), [{action: 'apply', label: `Convert ${plan.convert.length} route${plan.convert.length === 1 ? '' : 's'}`, default: true}]);
     if (choice !== 'apply') return;
     const r = await api().convertRoutes({apply: true});
     ui.notifications.info(`Made ${r.convert.length} Route location(s). They start Hidden; reveal them when you are ready.`);
@@ -2398,8 +2399,8 @@ export class LocationsApp extends Base {
   /** What players would see after Publish. Built by the API from the draft; nothing is written. */
   preview() {
     const content = this.previewHtml(LocationsApp.previewOthers());
-    // Stays a custom DialogV2 window for its 560px width; same kit classes and single Close button as infoDialog.
-    return foundry.applications.api.DialogV2.wait({classes: ['ag-app', 'ag-dialog'], window: {title: `Player Preview: ${this.draft.name}`}, position: {width: 560}, content, // ag-lint-allow: custom dialog, has ag-dialog classes
+    // Stays a custom DialogV2 window for its 560px width (0.47.1: resizable, and its body scrolls between the header and the Close button); same kit classes and single Close button as infoDialog.
+    return foundry.applications.api.DialogV2.wait({classes: ['ag-app', 'ag-dialog', ...SCROLL_WINDOW_CLASSES], window: {title: `Player Preview: ${this.draft.name}`, resizable: true}, position: {width: 560}, content, // ag-lint-allow: custom dialog, has ag-dialog classes
       render: (_event, dialog) => bindPreviewToggle(dialog?.element ?? _event?.target?.element),
       buttons: [{action: 'close', label: 'Close', default: true}], rejectClose: false});
   }
@@ -2483,6 +2484,6 @@ export class LocationsApp extends Base {
         '<strong>Party Notes</strong> are written by the players, one at a time, on any location they can see. They are not your <em>Notes</em> section and are never published, exported or changed by an import. They have their own <strong>Save Party Notes</strong>; Save Changes never touches them. You can edit, take over or clear them. Hiding a location hides its Party Notes until it is visible again.'])
     ].join('')
       : '<p>These are the places your GM has revealed, under the Regions they are in (click a Region\'s name to fold or unfold it; it is remembered for you). An unidentified pin on the map always shows its label. Places under <em>Unidentified</em>, or marked unidentified inside a folder, show only what you have heard so far. A <i class="fa-solid fa-location-dot"></i> pin after a folder\'s number means your party is somewhere inside it. Click a linked quest, faction, person, document or place to open it (a name with no link is one you may not open). Where your GM has allowed it, right-click a place\'s pin (or its row in the list) and choose <strong>Travel</strong>, or use the <strong>Travel</strong> button under the place\'s name, to view its scene; only you move. A <strong>Shops</strong> card appears when your GM has shown you a shop at that place; <strong>Open shop</strong> opens it.</p><p><strong>Party Notes</strong> are shared by the whole party. Click <em>Edit</em>, type, then <em>Save Party Notes</em>. One person edits at a time; everyone else sees who is editing. Saving works whether or not a GM is connected.</p><p>When your GM has turned on <strong>Travel for players</strong>, the <strong>Travel</strong> tab shows the day, the actions the party has left and the journal. <strong>Travel</strong>, <strong>Scout</strong> and <strong>Explore</strong> ask the GM for that action (one request each); the GM decides and writes what the party learns on a journal card.</p><p>A place marked with <i class="fa-solid fa-user-lock"></i> is known only to some players. If the GM allows it, <em>Share with…</em> lets other players see it too (a GM must be connected).</p>';
-    return infoDialog('Locations Help', gm);
+    return infoDialog('Locations Help', scrollHtml(gm));
   }
 }
