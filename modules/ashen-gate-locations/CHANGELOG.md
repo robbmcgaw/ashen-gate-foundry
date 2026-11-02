@@ -1,3 +1,13 @@
+## 0.47.1 — 2026-11-02
+
+Fixed: the Player Preview window (and other long dialogs) could not be scrolled, so long text was cut off at the bottom.
+
+- **Player Preview.** The window is now capped to the screen height, can be resized, and its content scrolls between the title bar and the Close button, which stay in view. A long description (several long paragraphs) can be read to the end. "Also show the other states" still changes the cards in place, so your scroll position and focus stay where they are.
+- **Other long dialogs.** The Delete, Archive and Unarchive previews, "Places inside are not selected", "Nothing to change", "Some map pins were left", Convert routes to locations and Locations Help now scroll inside the window with their buttons in view.
+- Cause: the shared dialog window is clipped (overflow hidden) and grows to fit its content with no height limit. Fixed in this module only (`scripts/dialog-scroll.mjs`, `styles/locations.css`); the shared kit files are unchanged.
+- Not changed: dialog wording, buttons, saved data (no migration). Short confirmations were not affected.
+- Tests are mocked Foundry: they check the markup and CSS rules, not the live layout. To check in Forge: open a long location (the Goanna Region), Player Preview, scroll to the end of the last card, drag the window corner to resize, tick and untick "Also show the other states" (scroll position and focus stay); then Help (the ? button) and a Delete preview on a location with places inside.
+
 ## 0.47.0 — 2026-11-02
 
 Added: a scene picker for linking scenes to a location (GM only).
