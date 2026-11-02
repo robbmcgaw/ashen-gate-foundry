@@ -58,14 +58,14 @@ test('player: everything open -> no folder pin (the place row has its Here now b
   assert.equal(marks(html), 0); assert.match(html, /Here now/); assert.match(html, /\[TEST\] Muster/);
 });
 
-test('player: inside a folded folder the pin sits on that folder, after the count and before the open arrow; accessible name, tooltip, no colour-only signal', async () => {
+test('player: inside a folded folder the pin sits on that folder, after the name and count; accessible name, tooltip, no colour-only signal', async () => {
   const { game, api } = boot(); const ids = await seed(api);
   const app = playerApp(game); await app._renderHTML();
   app.folds.add(keyOf('Fosstryn'));
   const html = pane(await app._renderHTML());
   assert.equal(marks(html), 1);
   const head = headOf(html, '[TEST] Fosstryn');
-  assert.match(head, /<span class="agl-count"[^>]*>\d+<\/span><\/button><span class="agl-here" role="img" aria-label="Your party is here" data-tooltip="Your party is here"[^>]*><i class="fa-solid fa-location-dot" aria-hidden="true"><\/i><\/span><button/);
+  assert.match(head, /<span class="agl-count"[^>]*>\d+<\/span><\/button><span class="agl-here" role="img" aria-label="Your party is here" data-tooltip="Your party is here"[^>]*><i class="fa-solid fa-location-dot" aria-hidden="true"><\/i><\/span>/);
   assert.doesNotMatch(html, /Muster/, 'the folded folder hides the place, so the folder carries the answer');
 });
 

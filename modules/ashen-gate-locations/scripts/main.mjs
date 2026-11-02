@@ -20,7 +20,7 @@ import {createTravelChannel} from './overland-socket.mjs';
 import {createEmbed, EMBED_MODES, EMBED_CONTRACT} from './embed.mjs';
 import {isTestPlayer} from './ag-test-players.mjs';
 
-const VERSION = '0.48.0';
+const VERSION = '0.49.0';
 const playerAccessEnabled = () => game.settings.get(MODULE_ID, 'playerAccessEnabled') === true;
 /** Player Access as `user` (default: this client) sees it: the world setting, or ON for a Test player (ag-test-players/1, set in General Manager). */
 const playerAccessFor = (user = game.user) => playerAccessEnabled() || isTestPlayer(user, game);
@@ -122,6 +122,10 @@ Hooks.once('init', () => {
     name: 'Locations — Travel for players', scope: 'world', config: false, type: Boolean, default: false, restricted: true,
     onChange: () => { const app = LocationsApp.instance; if (app?.rendered) app.render().catch(notifyError); }
   });
+  // 0.49.0: apply a place's saved Travel conditions automatically when the day's destination is set or the party moves. Off by default.
+  game.settings.register(MODULE_ID, 'travelAutoConditions', {
+    name: 'Locations — Apply place conditions automatically', scope: 'world', config: false, type: Boolean, default: false, restricted: true
+  });
   registerPinLook();
   registerPinTravel(); // 0.33.0: right-click > Travel on a pin
   // 0.20.0: the route settings (defaultLegKm, trackerPosition, trackerOpacity) are no longer registered; stored values stay unused.
@@ -153,7 +157,12 @@ Hooks.once('ready', () => {
   const overland = createOverland({
     isGM, playerTravel: travelOn, read: () => game.settings.get(MODULE_ID, 'overland'), write: state => game.settings.set(MODULE_ID, 'overland', state),
     readSecret: () => (isGM() ? readOverlandSecret() : {}), writeSecret: writeOverlandSecret, locations: () => (isGM() ? readAll() : []),
-    sendDeclare: action => travel.send(action),
+    sendDeclare: action => travel.send(action), sendPropose: locId => travel.propose(locId),
+    userId: () => game.user?.id ?? '', autoConditions: () => game.settings.get(MODULE_ID, 'travelAutoConditions') === true,
+    isPlayer: id => { const u = game.users.get(id); return !!u && !u.isGM; },
+    userLabel: id => { const u = game.users.get(id); return u ? (u.character?.name || u.name || '') : ''; },
+    players: () => [...game.users].filter(u => !u.isGM).map(u => ({id: u.id, name: u.name, character: u.character?.name ?? ''})),
+    canSee: (userId, loc) => loc.state === 'revealed' && (loc.audience?.mode !== 'selected' || (loc.audience.userIds ?? []).includes(userId)),
     actors: () => [...(game.actors ?? [])].filter(a => a?.type === 'character' && a.hasPlayerOwner === true),
     mountItems: actor => { const companions = hubCompanions(); if (!companions) return null; const m = companions(actor)?.mount;
       return m ? new Set([...(m.perkItemIds ?? []), ...(m.gearItemIds ?? [])]) : new Set(); },

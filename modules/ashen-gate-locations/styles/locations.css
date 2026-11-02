@@ -217,7 +217,6 @@
    --ag-radius-control is 999px (a pill) and belongs to buttons, inputs, chips and segmented controls only: on a tall multi-line box it clips the corners. */
 .agl-tile { box-sizing: border-box; min-width: 0; padding: var(--ag-space-3); border: 1px solid var(--ag-border); border-radius: var(--ag-radius); background: var(--ag-surface-sunken); color: var(--ag-text); font-weight: 400; }
 .agl-tile :where(p, dl, dd, ul) { margin: 0; }
-.agl-ov-day { margin: 0; font-weight: 600; }
 .agl-ov-left { margin: var(--ag-space-1) 0 var(--ag-space-2); }
 .agl-ov-actions { display: flex; flex-wrap: wrap; gap: var(--ag-space-2); margin: var(--ag-space-2) 0; }
 .agl-ov-requests, .agl-ov-entries { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ag-space-2); }
@@ -236,12 +235,7 @@
 .agl-ov-conds { list-style: none; margin: 0 0 var(--ag-space-3); padding: 0; display: grid; gap: var(--ag-space-2); }
 /* One condition: name and one-line description on the left, the 0 to 3 control beside it (wrapping under it when narrow), the math line full width below. */
 .agl-ov-cond { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--ag-space-2) var(--ag-space-4); }
-.agl-ov-cond__name { flex: 1 1 14rem; min-width: 0; display: grid; gap: var(--ag-space-1); }
-.agl-ov-cond__label { color: var(--ag-text); font-weight: 650; }
-.agl-ov-cond__hits { color: var(--ag-muted); font-size: var(--ag-text-sm); font-weight: 400; line-height: 1.4; overflow-wrap: anywhere; }
 .agl-ov-cond > .ag-segmented { flex: 0 0 auto; }
-.agl-ov-cond__math { flex: 1 1 100%; margin: 0; color: var(--ag-muted); font-size: var(--ag-text-sm); font-weight: 400; line-height: 1.45; overflow-wrap: anywhere; }
-.agl-ov-cond__math strong { color: var(--ag-text); font-weight: 650; }
 .agl-ov-sources { margin: 0; padding-left: var(--ag-space-4); }
 .agl-ov-table th[scope="row"] { font-weight: 600; text-align: left; }
 
@@ -310,3 +304,33 @@
 .application.agl-scroll-window > .window-header { flex: 0 0 auto; }
 .application.agl-scroll-window > .window-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .application.agl-scroll-window .form-footer { position: sticky; bottom: 0; flex: 0 0 auto; background: var(--ag-surface); padding-top: var(--ag-space-2); }
+/* 0.49.0: a Region header is a chevron button (folds) plus its name button (opens the place). */
+.agl-rgroup__chev { flex: 0 0 var(--ag-control-h-sm); width: var(--ag-control-h-sm); height: var(--ag-control-h-sm); min-height: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: var(--ag-radius-sm); color: inherit; cursor: pointer; }
+.agl-rgroup__chev:hover { background: var(--ag-surface-hover); }
+.agl-rgroup__title .agl-rgroup__name { flex: 1; min-width: 0; }
+.agl-rgroup__name.is-selected { background: var(--ag-surface-hover); color: var(--ag-text); }
+/* 0.49.0: a condition row is the name on its own line and the description always below it, left-aligned, at reading size (list rows, Player Preview, Travel). */
+.agl-condrow { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ag-space-1); text-align: left; }
+.agl-condrow__name { font-weight: 650; color: var(--ag-text); }
+.agl-condrow__name small { margin-left: 0; }
+.agl-condrow__text { margin: 0; color: var(--ag-muted); font-size: var(--ag-text-base, 1em); line-height: 1.45; overflow-wrap: anywhere; text-align: left; }
+.agl-entries .agl-condrow__text { margin-left: 0; }
+/* 0.49.0: Travel. Sub-tabs sit above the scrolling body; the Today card puts the Modifiers card in its top-right corner (stacked on a narrow window). */
+.agl-overland > .ag-tabs--sub { margin: 0; padding-inline: var(--ag-space-4); }
+.agl-ov-todaygrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--ag-space-4); align-items: start; }
+.agl-ov-todaymain { display: grid; gap: var(--ag-space-2); min-width: 0; }
+.agl-ov-todaymain > * { margin: 0; }
+.agl-ov-fields { display: grid; gap: var(--ag-space-2); }
+.agl-ov-fact { display: flex; flex-wrap: wrap; gap: var(--ag-space-1) var(--ag-space-2); }
+.agl-ov-fact > span:first-child { color: var(--ag-muted); }
+.agl-ov-modcard { margin: 0; min-width: 0; }
+.agl-ov-modcard h3 { margin-top: 0; }
+.agl-ov-modcard h4 { margin: var(--ag-space-3) 0 var(--ag-space-1); }
+.agl-ov-modcard .agl-ov-conds { margin: 0; }
+.agl-ov-modcard .agl-ov-cond { align-items: center; justify-content: space-between; }
+.agl-ov-modcard .agl-condrow { flex: 1 1 10rem; min-width: 0; }
+.agl-ov-bonuses { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ag-space-1); }
+.agl-ov-bonuses li { display: flex; justify-content: space-between; gap: var(--ag-space-3); }
+.agl-ov-apply { margin-top: var(--ag-space-2); }
+.agl-ov-proposal { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-space-2) var(--ag-space-3); }
+.agl-ov-propose { display: flex; flex-wrap: wrap; gap: var(--ag-space-2); align-items: center; }

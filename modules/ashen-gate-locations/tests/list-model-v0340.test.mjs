@@ -37,7 +37,7 @@ async function seed(api) {
   await save({name: '[TEST] Real Crypt Name', parentLocationId: fosstryn.id, unidentifiedLabel: 'A dark doorway'}, 'unidentified');
   return {frontier, approaches, fosstryn, muster, market};
 }
-const headers = html => [...html.matchAll(/agl-group__head[^>]*>\s*<i[^>]*><\/i><span>([^<]*)<\/span>/g)].map(m => m[1]);
+const headers = html => [...html.matchAll(/agl-group__head[^>]*>\s*(?:<i[^>]*><\/i>)?<span>([^<]*)<\/span>/g)].map(m => m[1]);
 const rowNames = html => { const pane = html.slice(html.indexOf('<aside'), html.indexOf('</aside>')); return [...pane.matchAll(/agl-row__name">([^<]*)</g)].map(m => m[1]); };
 const flat = (sections, out = {labels: [], rows: []}) => {
   for (const s of sections) { out.labels.push(s.label); flat(s.sections, out); }

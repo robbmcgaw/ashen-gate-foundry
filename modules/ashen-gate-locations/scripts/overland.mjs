@@ -9,8 +9,8 @@
  * A world saved before 0.39.0 holds the secret keys (and a short `log`) in the public setting; planMigration() moves them.
  */
 import {CONDITION_IDS, OVERLAND_CONDITIONS, normalizeConditions, stepsRemaining, effectiveLocationConditions} from './overland-conditions.mjs';
-import {blockModifiers, combine, SCOUT_LADDER, MODIFIER_SCOPE, TERRAINS} from './travel-modifiers.mjs';
-import {ACTION_LABEL, calculateAction, cleanOverride, mergeSeverities} from './overland-preview.mjs';
+import {blockModifiers, combine, SCOUT_LADDER, MODIFIER_SCOPE, TERRAINS, TARGETS} from './travel-modifiers.mjs';
+import {ACTION_LABEL, calculateAction, cleanOverride} from './overland-preview.mjs';
 import {DEFAULT_UNIDENTIFIED_LABEL} from './model.mjs';
 
 export const OVERLAND_CONTRACT = 'ag-overland/1';
@@ -23,6 +23,7 @@ export const ACTIONS = Object.freeze({travel: 'Travel', scout: 'Scout', explore:
 export const SECRET_KEYS = Object.freeze(['mounted', 'announce', 'conditions']);
 export const COST_MAX = 5;
 const MOVES_MAX = 20;
+const TERRAIN_NAME = Object.freeze({'difficult-terrain': 'Difficult terrain', marsh: 'Marsh', forest: 'Forest', hills: 'Hills', grassland: 'Grassland', road: 'Road'});
 const LOC_ID = /^LOC-[A-Z0-9]+(?:-[A-Z0-9]+)*$/;
 const TERRAIN_BY_TYPE = Object.freeze({'difficult terrain': 'difficult-terrain', marsh: 'marsh', forest: 'forest', hills: 'hills', grassland: 'grassland', road: 'road'});
 const whole = (v, min, max) => Number.isSafeInteger(v) && v >= min ? Math.min(v, max) : min;
@@ -40,9 +41,54 @@ export function normalizePublic(raw) {
   const journal = (Array.isArray(r.journal) ? r.journal : []).filter(e => e && typeof e.id === 'string' && e.id && e.id.length <= 64 && ACTIONS[e.kind] && Number.isSafeInteger(e.day) && e.day >= 1 && !seenIds.has(e.id) && seenIds.add(e.id))
     .map(e => ({id: e.id, day: e.day, kind: e.kind, text: body(e.text), by: short(e.by, 60) || null,
       ...(Number.isSafeInteger(e.cost) && e.cost >= 0 && e.cost <= COST_MAX ? {cost: e.cost} : {}), ...(short(e.area, 80) ? {area: short(e.area, 80)} : {})})).slice(-JOURNAL_MAX);
-  return {day: whole(r.day, 1, 99999), used: whole(r.used, 0, 99), total: whole(r.total, BASE_ACTIONS, BASE_ACTIONS + 2), requests, journal, area: short(r.area, 80)};
+  return {day: whole(r.day, 1, 99999), used: whole(r.used, 0, 99), total: whole(r.total, BASE_ACTIONS, BASE_ACTIONS + 2), requests, journal, area: short(r.area, 80),
+    pathfinder: short(r.pathfinder, 64), destination: short(r.destination, 80), proposalBy: short(r.proposalBy, 64), mods: normalizePubMods(r.mods)};
+}
+/**
+ * 0.49.0: what players may read about the party's modifiers, written by the GM's client into the public setting: the conditions in play ({id: 1..3}, the GM's manual
+ * levers) and the party's own totals. Totals only: never item names, characters, sources, guidance or the Mounted switch.
+ */
+export function normalizePubMods(raw) {
+  const r = obj(raw), c = obj(r.conditions), p = obj(r.party);
+  const conditions = Object.fromEntries(CONDITION_IDS.filter(id => Number.isSafeInteger(c[id]) && c[id] > 0).map(id => [id, Math.min(3, c[id])]));
+  const n = (v, max) => Number.isSafeInteger(v) && v > 0 ? Math.min(v, max) : 0;
+  const efficiency = Object.fromEntries([...TERRAINS, '*'].filter(t => n(obj(p.efficiency)[t], 2)).map(t => [t, n(obj(p.efficiency)[t], 2)]));
+  const mitigation = Object.fromEntries(CONDITION_IDS.filter(id => n(obj(p.mitigation)[id], 3)).map(id => [id, n(obj(p.mitigation)[id], 3)]));
+  return {conditions, party: {actions: n(p.actions, 2), explore: n(p.explore, 2), scout: n(p.scout, 2), efficiency, mitigation}};
+}
+/** The party totals worth publishing, from combine()'s result. */
+export function pubPartyOf(mods) {
+  const rows = Array.isArray(mods?.rows) ? mods.rows : [];
+  const efficiency = {}, mitigation = {};
+  for (const r of rows) {
+    if (r.target === 'travel.efficiency' && r.total > 0) efficiency[r.terrain || '*'] = r.total;
+    if (r.target === 'condition.mitigation' && r.condition && r.total > 0) mitigation[r.condition] = r.total;
+  }
+  return {actions: mods?.bonus?.actions ?? 0, explore: mods?.bonus?.explore ?? 0, scout: mods?.bonus?.scout ?? 0, efficiency, mitigation};
+}
+/**
+ * The Modifiers card's data, for the GM and for players alike: built from NAMED fields only (levels and totals), so nothing else can ride along.
+ * levels: {id: 0..3}; party: normalizePubMods().party. Returns {conditions: [{id, label, meaning, level, mitigation, remaining}] (in play only, unless `all`),
+ * bonuses: [{id, label, value, unit}]}.
+ */
+export function modifiersView(levels, party, {all = false} = {}) {
+  const lv = normalizeConditions(levels), p = obj(party), mit = obj(p.mitigation);
+  const conditions = OVERLAND_CONDITIONS.filter(c => all || lv[c.id] > 0).map(c => {
+    const m = Number.isSafeInteger(mit[c.id]) ? Math.min(3, mit[c.id]) : 0;
+    return {id: c.id, label: c.label, meaning: c.hits, level: lv[c.id], mitigation: m, remaining: stepsRemaining(lv[c.id], m)};
+  });
+  const bonuses = [];
+  if (p.actions > 0) bonuses.push({id: 'actions', label: TARGETS['travel.actions'].label, value: p.actions, unit: 'a day'});
+  if (p.explore > 0) bonuses.push({id: 'explore', label: TARGETS['explore.range'].label, value: p.explore, unit: 'extra rings of tiles'});
+  if (p.scout > 0) bonuses.push({id: 'scout', label: TARGETS['scout.precision'].label, value: p.scout, unit: 'steps'});
+  for (const [t, v] of Object.entries(obj(p.efficiency))) if (v > 0) bonuses.push({id: `efficiency:${t}`, label: `${TARGETS['travel.efficiency'].label}: ${t === '*' ? 'any terrain' : TERRAIN_NAME[t] ?? t}`, value: v, unit: 'steps of terrain cost removed'});
+  for (const c of OVERLAND_CONDITIONS) if (mit[c.id] > 0) bonuses.push({id: `mitigation:${c.id}`, label: `${c.label} mitigation`, value: Math.min(3, mit[c.id]), unit: 'steps reduced'});
+  return {conditions, bonuses};
 }
 const areaRefOf = v => { const o = obj(v); return LOC_ID.test(o.id ?? '') ? {id: o.id, name: short(o.name, 120)} : null; };
+/** 0.49.0: the day's destination: a Location or Region ({id, name}) or the "Other area" marker ({id: '', name: 'Other area'}). */
+const destRefOf = v => { const o = obj(v); return o.id === '' && o.name === 'Other area' ? {id: '', name: 'Other area'} : areaRefOf(v); };
+const proposalOf = v => { const o = obj(v); return typeof o.userId === 'string' && o.userId && LOC_ID.test(o.locId ?? '') ? {userId: o.userId.slice(0, 64), name: short(o.name, 60), locId: o.locId, locName: short(o.locName, 120)} : null; };
 /** The SECRET part: {mounted, announce, conditions: {id: 0..3} (daily, all areas), areaConditions: {LOC id: {id: 1..3}} (daily, one area), areaRef: {id, name} | null (the party's current area), moves: [{entryId, prevRef}] (for Undo)}. */
 export function normalizeSecret(raw) {
   const r = obj(raw), areaConditions = {};
@@ -52,7 +98,8 @@ export function normalizeSecret(raw) {
     if (Object.keys(c).length) areaConditions[id] = c;
   }
   const moves = (Array.isArray(r.moves) ? r.moves : []).filter(m => m && typeof m.entryId === 'string').map(m => ({entryId: m.entryId.slice(0, 64), prevRef: areaRefOf(m.prevRef)})).slice(-MOVES_MAX);
-  return {mounted: r.mounted === true, announce: r.announce === true, conditions: normalizeConditions(r.conditions), areaConditions, areaRef: areaRefOf(r.areaRef), moves};
+  return {mounted: r.mounted === true, announce: r.announce === true, conditions: normalizeConditions(r.conditions), areaConditions, areaRef: areaRefOf(r.areaRef), moves,
+    destRef: destRefOf(r.destRef), proposal: proposalOf(r.proposal)};
 }
 const hasSecret = raw => Object.keys(obj(raw)).length > 0;
 /** The whole working state: the public setting plus the GM-only store. A world not yet migrated still has the secret keys in the public setting; they are read from there until planMigration moves them. */
@@ -60,9 +107,10 @@ export function joinState(publicRaw, secretRaw) {
   return {...normalizePublic(publicRaw), ...normalizeSecret(hasSecret(secretRaw) ? secretRaw : publicRaw)};
 }
 export const splitState = state => ({
-  public: {day: state.day, used: state.used, total: state.total, requests: state.requests.map(q => ({...q})), journal: state.journal.map(e => ({...e})), area: state.area ?? ''},
+  public: {day: state.day, used: state.used, total: state.total, requests: state.requests.map(q => ({...q})), journal: state.journal.map(e => ({...e})), area: state.area ?? '',
+    pathfinder: state.pathfinder ?? '', destination: state.destination ?? '', proposalBy: state.proposal?.userId ?? '', mods: structuredClone(state.mods ?? normalizePubMods(null))},
   secret: {mounted: state.mounted, announce: state.announce, conditions: {...state.conditions}, areaConditions: structuredClone(state.areaConditions ?? {}),
-    areaRef: state.areaRef ? {...state.areaRef} : null, moves: (state.moves ?? []).map(m => ({entryId: m.entryId, prevRef: m.prevRef ? {...m.prevRef} : null}))}
+    areaRef: state.areaRef ? {...state.areaRef} : null, destRef: state.destRef ? {...state.destRef} : null, proposal: state.proposal ? {...state.proposal} : null, moves: (state.moves ?? []).map(m => ({entryId: m.entryId, prevRef: m.prevRef ? {...m.prevRef} : null}))}
 });
 
 /**
@@ -106,7 +154,7 @@ export function undo(state) {
     ...(move ? {areaRef: move.prevRef, moves: state.moves.filter(m => m !== move)} : {})};
 }
 /** A new day gives the actions back, adds one to the day and clears the DAILY conditions (all areas and per area) back to 0. Persistent conditions on Locations and Regions are untouched; the journal and waiting requests stay. */
-export const newDay = state => ({...state, day: state.day + 1, used: 0, conditions: normalizeConditions(null), areaConditions: {}, moves: []});
+export const newDay = state => ({...state, day: state.day + 1, used: 0, conditions: normalizeConditions(null), areaConditions: {}, moves: [], destRef: null, destination: '', proposal: null});
 /**
  * Testing aid (0.40.1): sets the day number (a whole number from 1; anything else reads as 1) and, per option, restores today's actions (`clearUsed`),
  * empties the journal (`clearJournal`), drops the waiting requests (`clearRequests`) and clears the daily condition overlay, all areas and per area (`clearDaily`).
@@ -118,26 +166,23 @@ export function resetDay(state, {day = 1, clearJournal = false, clearUsed = true
   if (clearUsed) next.used = 0;
   if (clearJournal) { next.journal = []; next.moves = []; }
   if (clearRequests) next.requests = [];
-  if (clearDaily) { next.conditions = normalizeConditions(null); next.areaConditions = {}; }
+  if (clearDaily) { next.conditions = normalizeConditions(null); next.areaConditions = {}; next.destRef = null; next.destination = ''; next.proposal = null; }
   return next;
 }
 /** Sets one DAILY condition (one of the six) to severity 0 to 3, for all areas (default) or for one area (`scope: 'area'` with `areaId`). */
 export function setCondition(state, id, severity, {scope = 'all', areaId = ''} = {}) {
   if (!CONDITION_IDS.includes(id)) throw new Error(`Unknown condition "${id}". Use one of: ${CONDITION_IDS.join(', ')}.`);
   if (!Number.isSafeInteger(severity) || severity < 0 || severity > 3) throw new Error('Severity is a whole number from 0 to 3.');
-  if (scope !== 'area') return {...state, conditions: {...state.conditions, [id]: severity}};
-  if (!LOC_ID.test(areaId)) throw new Error('Choose a current area first.');
-  const mine = {...(state.areaConditions?.[areaId] ?? {}), [id]: severity};
-  if (!severity) delete mine[id];
-  const all = {...(state.areaConditions ?? {})};
-  if (Object.keys(mine).length) all[areaId] = mine; else delete all[areaId];
-  return {...state, areaConditions: all};
+  if (scope === 'area') throw new Error('Conditions for one area were retired in 0.49.0. Set the condition for the whole day.');
+  return {...state, conditions: {...state.conditions, [id]: severity}};
 }
+export const onlyMessage = name => `Only ${name || 'the Pathfinder'} can ask.`;
 /** One waiting request per user: a second one from the same user replaces the first. */
 export function addRequest(state, user, action) {
   if (!ACTIONS[action]) throw new Error(`Unknown action "${action}". Use one of: ${Object.keys(ACTIONS).join(', ')}.`);
   if (!user?.id || user.isGM) throw new Error('Only players can ask for an action.');
   if (state.used >= state.total) throw new Error('No actions left today.');
+  if (state.pathfinder && state.pathfinder !== user.id) throw new Error(onlyMessage(state.pathfinderName));
   const others = state.requests.filter(q => q.userId !== user.id);
   return {...state, requests: [...others, {userId: user.id, name: short(user.name, 60), action}].slice(-REQUESTS_MAX)};
 }
@@ -248,26 +293,43 @@ export function createOverland(deps) {
     const marker = all.find(l => l.active === true && !l.archived);
     return marker ? {...refOf(marker), source: 'marker'} : null;
   };
-  const dailyFor = (state, areaId) => mergeSeverities(state.conditions, state.areaConditions?.[areaId]);
+  // 0.49.0: the six conditions are the GM's manual levers (state.conditions). What a place saved is only offered ("Apply conditions from"), never mixed in.
+  const persistentOf = areaId => areaId ? effectiveLocationConditions(areaId, locs()) : {severities: normalizeConditions(null), sources: Object.fromEntries(CONDITION_IDS.map(id => [id, null]))};
   const hereOf = (state, area) => {
-    const persist = area?.id ? effectiveLocationConditions(area.id, locs()) : {severities: normalizeConditions(null), sources: Object.fromEntries(CONDITION_IDS.map(id => [id, null]))};
-    const daily = area?.id ? dailyFor(state, area.id) : normalizeConditions(state.conditions);
-    return {persistent: persist.severities, sources: persist.sources, daily, effective: mergeSeverities(persist.severities, daily)};
+    const persist = persistentOf(area?.id);
+    const daily = normalizeConditions(state.conditions);
+    return {persistent: persist.severities, sources: persist.sources, daily, effective: daily};
   };
+  const destOf = state => { const d = state.destRef; if (!d) return null; if (!d.id) return {id: '', name: 'Other area', kind: 'other'}; const l = locs().find(x => x.id === d.id && !x.archived); return l ? refOf(l) : {id: d.id, name: d.name, kind: 'location'}; };
+  const applyFromOf = (state, area) => { const place = destOf(state)?.id ? destOf(state) : area?.id ? area : null; if (!place) return null; const sev = persistentOf(place.id).severities; return {id: place.id, name: place.name, any: CONDITION_IDS.some(id => sev[id] > 0), severities: sev}; };
+  const playersList = () => { try { return gm() ? deps.players?.() ?? [] : []; } catch { return []; } };
+  const nameOfUser = id => { try { return id ? deps.userLabel?.(id) ?? '' : ''; } catch { return ''; } };
+  const meId = () => { try { return deps.userId?.() ?? ''; } catch { return ''; } };
+  const pubParty = state => state.mods?.party ?? normalizePubMods(null).party;
   const party = state => combine(collectSources(deps.actors(), {mountItems: deps.mountItems}), {mounted: state.mounted});
   const publicView = state => ({contract: OVERLAND_CONTRACT, enabled: enabled(), day: state.day, total: state.total, used: state.used, left: Math.max(0, state.total - state.used),
-    area: state.area ?? '',
+    area: state.area ?? '', destination: state.destination ?? '',
+    pathfinder: state.pathfinder ? {userId: state.pathfinder, name: nameOfUser(state.pathfinder)} : null, proposalBy: state.proposalBy ?? '',
+    canAsk: !state.pathfinder || state.pathfinder === meId() || gm(),
+    modifiers: modifiersView(state.mods?.conditions, pubParty(state)),
     requests: state.requests.map(q => ({userId: q.userId, name: q.name, action: q.action})),
     journal: state.journal.map(e => ({...e}))});
+  const autoOn = () => { try { return deps.autoConditions?.() === true; } catch { return false; } };
   const gmView = (state, mods) => { const area = currentArea(state); return ({contract: OVERLAND_CONTRACT, enabled: enabled(), day: state.day, used: state.used, base: BASE_ACTIONS, bonus: mods.bonus.actions,
     total: totalActions(mods.bonus.actions), left: actionsLeft(state, mods.bonus.actions), mounted: state.mounted, announce: state.announce, conditions: {...state.conditions},
     requests: state.requests.map(q => ({...q})), journal: state.journal.map(e => ({...e})),
     log: state.journal.slice(-20).map(e => ({kind: e.kind, day: e.day, text: logLine(e)})),
-    area, areaConditions: structuredClone(state.areaConditions ?? {}), here: hereOf(state, area)}); };
+    area, areaConditions: structuredClone(state.areaConditions ?? {}), here: hereOf(state, area),
+    destination: destOf(state), pathfinder: state.pathfinder ? {userId: state.pathfinder, name: nameOfUser(state.pathfinder)} : null,
+    proposal: state.proposal ? {...state.proposal} : null, players: playersList(), applyFrom: (a => a && {id: a.id, name: a.name, any: a.any})(applyFromOf(state, area)),
+    modifiers: modifiersView(state.conditions, pubPartyOf(mods), {all: true}), autoConditions: autoOn()}); };
   /** Writes what changed: the GM-only store first, then the public setting (with the live total of actions). */
   const commit = async next => {
     const mods = party(next), area = next.areaRef ? locs().find(l => l.id === next.areaRef.id) : null;
-    const state = {...next, total: totalActions(mods.bonus.actions), area: publicAreaName(area)}, parts = splitState(state);
+    const destLoc = next.destRef?.id ? locs().find(l => l.id === next.destRef.id) : null;
+    const state = {...next, total: totalActions(mods.bonus.actions), area: publicAreaName(area),
+      destination: next.destRef ? (next.destRef.id ? publicAreaName(destLoc) : 'Other area') : '', proposalBy: next.proposal?.userId ?? '',
+      mods: normalizePubMods({conditions: next.conditions, party: pubPartyOf(mods)})}, parts = splitState(state);
     const rawSecret = deps.readSecret();
     if (!same(rawSecret, parts.secret)) await deps.writeSecret(parts.secret);
     if (!same(deps.read(), parts.public)) await deps.write(parts.public);
@@ -285,17 +347,16 @@ export function createOverland(deps) {
     const r = obj(req);
     if (!ACTIONS[r.action]) throw new Error(`Unknown action "${r.action}". Use one of: ${Object.keys(ACTIONS).join(', ')}.`);
     const area = r.area === undefined ? currentArea(state) : resolveArea(r.area);
-    const destination = r.action === 'travel' ? resolveArea(r.destination, {allowOther: true}) : null;
+    const destination = r.action === 'travel' ? (r.destination === undefined ? destOf(state) : resolveArea(r.destination, {allowOther: true})) : null;
     const all = locs(), destLoc = destination?.id ? all.find(l => l.id === destination.id) : null, areaLoc = area?.id ? all.find(l => l.id === area.id) : null;
-    const here = hereOf(state, area), there = destination ? hereOf(state, destination.id ? destination : null) : here;
-    // Travel: Difficult Terrain is the destination's; everything else is where the party stands.
-    const severities = r.action === 'travel' && destination ? {...here.effective, 'hard-ground': there.effective['hard-ground']} : here.effective;
+    const severities = hereOf(state, area).effective;
     const terrain = TERRAINS.includes(r.terrain) ? r.terrain : terrainOfLocation(destLoc);
     const left = actionsLeft(state, mods.bonus.actions);
     const calc = calculateAction({action: r.action, area, destination, severities, party: mods, left, terrain, override: cleanOverride(r.override)});
     return {contract: OVERLAND_CONTRACT, ...calc, day: state.day, total: totalActions(mods.bonus.actions), left, terrain,
       shortcuts: areaShortcuts(r.action === 'travel' ? destLoc ?? areaLoc : areaLoc), requestUserId: typeof r.requestUserId === 'string' ? r.requestUserId : null};
   };
+  const withAuto = (next, placeId) => (autoOn() && placeId ? {...next, conditions: normalizeConditions(persistentOf(placeId).severities)} : next);
   const api = {
     /** GM: {contract, enabled, day, used, base, bonus, total, left, mounted, announce, conditions, requests, journal, log}. */
     state() { requireGM(); const s = stored(); return gmView(s, party(s)); },
@@ -309,6 +370,7 @@ export function createOverland(deps) {
       requireView();
       if (!ACTIONS[action]) throw new Error(`Unknown action "${action}". Use one of: ${Object.keys(ACTIONS).join(', ')}.`);
       const pub = normalizePublic(deps.read());
+      if (pub.pathfinder && pub.pathfinder !== meId()) throw new Error(onlyMessage(nameOfUser(pub.pathfinder)));
       if (pub.used >= pub.total) throw new Error('No actions left today.');
       if (!deps.sendDeclare) throw new Error('Travel is unavailable.');
       await deps.sendDeclare(action);
@@ -318,7 +380,37 @@ export function createOverland(deps) {
     async receiveDeclare(user, action) {
       requireGM();
       if (!enabled()) throw new Error('Travel is not open to players.');
-      return serial(async () => { await commit(addRequest(stored(), user, action)); return {requested: true}; });
+      return serial(async () => { await commit(addRequest({...stored(), pathfinderName: nameOfUser(stored().pathfinder)}, user, action)); return {requested: true}; });
+    },
+    /**
+     * 0.49.0, the Pathfinder only (a player's client): proposes the day's destination from the places they can see; the GM confirms. Resolves {contract, proposed: true}.
+     * The check is here and again on the GM's client (receivePropose), not only in the window.
+     */
+    async propose(locId) {
+      if (gm()) throw new Error('The GM sets the destination directly.');
+      requireView();
+      const pub = normalizePublic(deps.read());
+      if (!pub.pathfinder) throw new Error('The GM has not picked a Pathfinder yet.');
+      if (pub.pathfinder !== meId()) throw new Error(`Only ${nameOfUser(pub.pathfinder) || 'the Pathfinder'} can propose a destination.`);
+      if (!LOC_ID.test(locId ?? '')) throw new Error('Choose a place to propose.');
+      if (!deps.sendPropose) throw new Error('Travel is unavailable.');
+      await deps.sendPropose(locId);
+      return {contract: OVERLAND_CONTRACT, proposed: true};
+    },
+    /** The primary GM's client, for a Pathfinder's proposal: the sender must be the Pathfinder and the place must be one that player can see. */
+    async receivePropose(user, locId) {
+      requireGM();
+      if (!enabled()) throw new Error('Travel is not open to players.');
+      return serial(async () => {
+        const st = stored();
+        if (!user?.id || user.isGM) throw new Error('Only a player can propose a destination.');
+        if (!st.pathfinder) throw new Error('The GM has not picked a Pathfinder yet.');
+        if (st.pathfinder !== user.id) throw new Error(`Only ${nameOfUser(st.pathfinder) || 'the Pathfinder'} can propose a destination.`);
+        const loc = locs().find(l => l.id === locId && !l.archived);
+        if (!loc || !(deps.canSee ? deps.canSee(user.id, loc) : loc.state === 'revealed')) throw new Error('That place is not one you can see.');
+        await commit({...st, proposal: {userId: user.id, name: short(nameOfUser(user.id) || user.name, 60), locId: loc.id, locName: loc.name}});
+        return {proposed: true};
+      });
     },
     /** GM: spends one action and adds a journal card with the optional text. */
     async act(kind, {text = ''} = {}) {
@@ -356,7 +448,7 @@ export function createOverland(deps) {
         const all = locs();
         let areaRef = s.areaRef, here = pv.area?.id ? all.find(l => l.id === pv.area.id) : null;
         if (pv.action === 'travel') {
-          const reachedRef = resolveArea(r.reached === undefined ? r.destination : r.reached, {allowOther: true});
+          const reachedRef = resolveArea(r.reached !== undefined ? r.reached : r.destination !== undefined ? r.destination : (pv.destination?.kind === 'other' ? 'other' : pv.destination?.id), {allowOther: true});
           here = reachedRef?.id ? all.find(l => l.id === reachedRef.id) : null;
           areaRef = reachedRef?.id ? {id: reachedRef.id, name: reachedRef.name} : areaRef;
         } else if (pv.area?.id) areaRef = {id: pv.area.id, name: pv.area.name};
@@ -364,6 +456,7 @@ export function createOverland(deps) {
         const id = deps.id?.() ?? newEntryId(), areaName = publicAreaName(here);
         let next = spend(taken.state, pv.action, mods.bonus.actions, {text: r.text, by: taken.request?.name ?? null, id, cost, area: areaName});
         if (moved) next = {...next, areaRef, moves: [...(next.moves ?? []), {entryId: id, prevRef: s.areaRef}].slice(-MOVES_MAX)};
+        if (moved && pv.action === 'travel') next = withAuto(next, areaRef?.id);   // 0.49.0: only with the GM Setup switch on
         const done = await commit(next);
         await speak(pv.action, done, cost);
         const entry = done.state.journal.at(-1);
@@ -373,8 +466,26 @@ export function createOverland(deps) {
     },
     /** GM: the Locations and Regions the party can be in, for the area pickers: [{id, name, kind, parent, active}]. */
     areas() { requireGM(); const all = locs().filter(l => !l.archived); return all.map(l => ({...refOf(l), parent: all.find(p => p.id === l.parentLocationId)?.name ?? '', active: l.active === true, type: l.type ?? ''})).sort((a, b) => a.name.localeCompare(b.name)); },
-    /** GM: sets the party's current area (a Location or Region id, or null). */
-    setArea: ref => edit(s => { const a = resolveArea(ref); return {...s, areaRef: a ? {id: a.id, name: a.name} : null}; }),
+    /** GM: sets the party's current area (a Location or Region id, or null). With the GM Setup switch on, the area's saved conditions are applied. */
+    setArea: ref => edit(s => { const a = resolveArea(ref); return withAuto({...s, areaRef: a ? {id: a.id, name: a.name} : null}, a?.id); }),
+    /** GM (0.49.0): the day's destination, set once: a Location or Region id, 'other', or null to clear. Never changes the conditions unless the GM Setup switch is on. */
+    setDestination: ref => edit(s => { const a = resolveArea(ref, {allowOther: true}); return withAuto({...s, destRef: a ? {id: a.id, name: a.name} : null, proposal: null}, a?.id); }),
+    /** GM (0.49.0): one player account is the day's Pathfinder (userId), or null for none (then any player can ask). Kept across days. */
+    setPathfinder: userId => edit(s => {
+      if (userId === null || userId === undefined || userId === '') return {...s, pathfinder: '', proposal: null};
+      if (typeof userId !== 'string' || (deps.isPlayer && !deps.isPlayer(userId))) throw new Error('Choose one of the players.');
+      return {...s, pathfinder: userId, proposal: s.proposal?.userId === userId ? s.proposal : null};
+    }),
+    /** GM (0.49.0): accepts the Pathfinder's proposed destination. */
+    confirmProposal: () => edit(s => { if (!s.proposal) throw new Error('There is no proposal to confirm.'); const a = resolveArea(s.proposal.locId); return withAuto({...s, destRef: {id: a.id, name: a.name}, proposal: null}, a.id); }),
+    dismissProposal: () => edit(s => ({...s, proposal: null})),
+    /** GM (0.49.0): sets the six levers from what the destination (else the current area) saves. Nothing else changes. */
+    applyPlaceConditions: () => edit(s => { const from = applyFromOf(s, currentArea(s)); if (!from) throw new Error('Choose a destination or an area first.'); return {...s, conditions: normalizeConditions(from.severities)}; }),
+    /** GM: refreshes the player-readable copy of the party totals and the conditions (run when the Travel tab opens). Resolves true when it wrote. */
+    async syncPublic() {
+      requireGM();
+      return serial(async () => { const s = stored(), before = JSON.stringify(deps.read()); await commit(s); return JSON.stringify(deps.read()) !== before; });
+    },
     dismiss: userId => edit(s => takeRequest(s, userId).state),
     undo: () => edit(undo),
     newDay: () => edit(newDay),
