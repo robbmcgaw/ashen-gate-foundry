@@ -10,9 +10,9 @@
  * returns only pages Foundry lets this user open, so for anyone else it answers exactly as for a hidden location.
  */
 import {MODULE_ID, GATHERING, STATES, PARTY_NOTES, ROUTES_RETIRED, notesLockHolder, clone, newLocation, normalizeLocation, parseImport, exportPackage, importRecords, resourcesOf,
-  nodeForGM, nodeMatch, publishable, hasUnpublishedChanges, previewView, wouldCycle, parentMap, normalizeAudience, AUDIENCE_MODES, isPlaceable, resolvePassConditions, effectivePin} from './model.mjs';
+  nodeForGM, nodeMatch, makeLocationId, newKey, SECTIONS, publishable, hasUnpublishedChanges, previewView, wouldCycle, parentMap, normalizeAudience, AUDIENCE_MODES, isPlaceable, resolvePassConditions, effectivePin} from './model.mjs';
 import {checkMove} from './tree.mjs';
-import {travelOptions, TRAVEL_UNAVAILABLE} from './travel.mjs';
+import {travelOptions, viewDiagnostics, TRAVEL_UNAVAILABLE} from './travel.mjs';
 import {planRouteConversion} from './route-convert.mjs';
 import {buildListModel, LIST_CONTRACT} from './list-model.mjs';
 import {OVERLAND_CONTRACT} from './overland.mjs';
@@ -115,6 +115,28 @@ export function createApi(deps) {
       archivedParents: plan.archivedParents, partyNotes: plan.partyNotes, active: plan.active, pins, ok: plan.ok};
   }
 
+  // 0.46.0: Travel views are serialised per API (one Scene#view at a time), so a second Travel never starts while the first canvas is still drawing.
+  let viewChain = Promise.resolve(), viewsInFlight = 0;
+  const viewNow = async pick => {
+    // 0.36.0: never a silent no-op. Foundry's Scene#view() returns without switching while the canvas is still loading, and does nothing visible when
+    // the scene is already the one on screen, so both are answered here; after the call the canvas must really show the scene (when there is a canvas).
+    const before = deps.sceneState?.() ?? null;
+    if (before?.loading) return {ok: false, reason: 'Wait for the current scene to finish loading, then try again.'};
+    if (before?.viewingId && before.viewingId === pick.scene.id) return {ok: true, sceneUuid: pick.uuid, already: true};
+    const inFlight = viewsInFlight > 0;
+    viewsInFlight++;
+    try { await pick.scene.view(); }
+    catch (err) {
+      // 0.46.0: one structured line (ids and flags only) so a Foundry-side failure can be traced; the player-facing result is unchanged.
+      let diag = null; try { diag = viewDiagnostics(pick.scene, err, {state: deps.sceneState?.() ?? null, inFlight}); } catch { /* diagnostics never break Travel */ }
+      console.warn('ashen-gate-locations | Travel could not view the scene', diag ?? err);
+      return {ok: false, reason: err?.message || 'That scene could not be opened right now.'};
+    } finally { viewsInFlight--; }
+    const after = deps.sceneState?.() ?? null;
+    if (before?.ready && after && after.viewingId !== pick.scene.id) return {ok: false, reason: 'That scene could not be opened right now.'};
+    return {ok: true, sceneUuid: pick.uuid};
+  };
+
   // 0.33.0 Travel: the scenes this user may go to. GM: every linked scene that resolves. Player: only a Revealed location they can read, only
   // the scenes the GM switched on at Publish (`travelScenes` in their view), and only those this client may view. Never names anything else.
   const travelFor = ref => {
@@ -165,14 +187,12 @@ export function createApi(deps) {
       if (!pick) return {ok: false, reason: TRAVEL_UNAVAILABLE};
       // 0.36.0: never a silent no-op. Foundry's Scene#view() returns without switching while the canvas is still loading, and does nothing visible when
       // the scene is already the one on screen, so both are answered here; after the call the canvas must really show the scene (when there is a canvas).
-      const before = deps.sceneState?.() ?? null;
-      if (before?.loading) return {ok: false, reason: 'Wait for the current scene to finish loading, then try again.'};
-      if (before?.viewingId && before.viewingId === pick.scene.id) return {ok: true, sceneUuid: pick.uuid, already: true};
-      try { await pick.scene.view(); } catch (err) { console.warn('ashen-gate-locations | Travel could not view the scene', err); return {ok: false, reason: err?.message || 'That scene could not be opened right now.'}; }
-      const after = deps.sceneState?.() ?? null;
-      if (before?.ready && after && after.viewingId !== pick.scene.id) return {ok: false, reason: 'That scene could not be opened right now.'};
-      return {ok: true, sceneUuid: pick.uuid};
+      // 0.46.0: views run one at a time. A second Travel waits for the first view (and its canvas draw) to finish, then re-checks the state below.
+      const run = viewChain.then(() => viewNow(pick));
+      viewChain = run.catch(() => {});
+      return run;
     },
+
     /**
      * GM: all (or revealed only; `placeableOnly` (1.8.0): only those marked Placeable on a map). Player: revealed only,
      * sanitized; with includeUnidentified also the unidentified ones ({key, state, name: generic label, teaser?}, no id).
@@ -402,6 +422,41 @@ export function createApi(deps) {
     previewBulk(action, ids) {
       requireGM();
       return bulkPreview(action, ids);
+    },
+    /**
+     * 0.46.0 GM: duplicates a location as a plain, Hidden world location with a new local id and the name "<name> (copy)" (made unique). `withChildren`
+     * also copies every place inside it, keeping their structure under new ids (their names stay as they are). Returns {ids, names}, the copy of `id` first.
+     * Copied: content, look and GM-only setup (see README). Not copied: state, audience, Active, archive status, published copy, Party Notes, map pins/Notes,
+     * the converted-from-route marker; every entry/detail key is regenerated.
+     */
+    async duplicateLocation(id, {withChildren = false} = {}) {
+      requireGM();
+      const all = deps.readAll(), src = all.find(l => l.id === id);
+      if (!src) throw new Error('No such location.');
+      const set = [src];
+      if (withChildren === true) for (let i = 0; i < set.length; i++) for (const c of all) if (c.parentLocationId === set[i].id && !set.includes(c)) set.push(c);
+      const used = new Set(all.map(l => l.id)), idMap = new Map();
+      const taken = new Set(all.map(l => l.name.toLowerCase()));
+      let rootName = `${src.name} (copy)`;
+      for (let n = 2; taken.has(rootName.toLowerCase()); n++) rootName = `${src.name} (copy ${n})`;
+      for (const l of set) { const nid = makeLocationId(l === src ? rootName : l.name, used); used.add(nid); idMap.set(l.id, nid); }
+      const re = x => idMap.get(x) ?? x;
+      const strip = list => (Array.isArray(list) ? list : []).map(e => { const o = clone(e); delete o.key; return o; });
+      const copies = set.map(l => {
+        const raw = clone(l);
+        for (const k of ['id', 'pinKey', 'companionKey', 'archivedAt', 'convertedFromRoute', 'revealed', 'published']) delete raw[k];
+        Object.assign(raw, {state: 'hidden', active: false, archived: false, audience: normalizeAudience({}), published: null, name: l === src ? rootName : l.name});
+        for (const k of [...SECTIONS.map(x => x.key), 'beasts', 'hazards', 'rollTables']) if (Array.isArray(raw[k])) raw[k] = strip(raw[k]);
+        raw.related = (raw.related ?? []).map(e => ({...e, locationId: re(e.locationId)}));
+        raw.conditionOverrides = strip(raw.conditionOverrides).map(e => ({...e, from: re(e.from)}));
+        const keyMap = new Map();
+        raw.details = (raw.details ?? []).map(e => { const nk = newKey(); keyMap.set(e.key, nk); return {...e, key: nk}; });
+        raw.layout = (raw.layout ?? []).map(k => k.startsWith('detail:') && keyMap.has(k.slice(7)) ? `detail:${keyMap.get(k.slice(7))}` : k);
+        raw.parentLocationId = l === src ? l.parentLocationId : re(l.parentLocationId);
+        return {...normalizeLocation(raw), id: idMap.get(l.id)};
+      });
+      await deps.writeAll([...all, ...copies]);
+      return {ids: copies.map(c => c.id), names: copies.map(c => c.name)};
     },
     /** 0.26.0 GM: archives these locations: off the list, invisible to players, nothing lost. Reversible with restoreLocations. Returns {archived: [id], skipped}. */
     async archiveLocations(ids, {source = 'window', reason = ''} = {}) {

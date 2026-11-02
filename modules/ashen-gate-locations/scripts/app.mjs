@@ -531,8 +531,11 @@ export class LocationsApp extends Base {
           <i class="fa-solid ${folded ? 'fa-chevron-right' : 'fa-chevron-down'}" aria-hidden="true"></i><span>${name}</span><span class="agl-count"${tip(`${s.count} ${s.count === 1 ? 'place' : 'places'} inside${s.unidentified ? `, and ${s.unidentified} unidentified` : ''}`)}>${s.count}</span></button>${hereAt(s.id)}`;
       // In Select mode a Region that matches the list gets its tick box, so it can be picked like any row; otherwise a button opens it.
       const tick = this.pickMode && s.item && (!path || path.has(access.idOf(s.item)));
-      const openBtn = tick ? this.pickRow(s.item) : s.item ? btn('select', '', {kind: 'ghost sm', icon: 'fa-solid fa-arrow-right', data: {id: this.rid(s.item)}, title: `Open ${s.label}`}) : '';
-      return `<li class="agl-group agl-rgroup" data-depth="${depth}"><h3 class="agl-group__title agl-rgroup__title">${head}${openBtn}</h3>
+      // 0.46.0: the tick is only a box in its own fixed column at the left of the header (the header keeps its normal title size; the old full row inside the <h3>
+      // squeezed the title into a narrow column). The Region's badges stay on its own row in the editor.
+      const tickBox = tick ? `<label class="agl-pick-box"><input type="checkbox" data-pick="${esc(s.item.id)}"${this.picked.has(s.item.id) ? ' checked' : ''} aria-label="Select ${esc(s.label)}"></label>` : '';
+      const openBtn = tick ? '' : s.item ? btn('select', '', {kind: 'ghost sm', icon: 'fa-solid fa-arrow-right', data: {id: this.rid(s.item)}, title: `Open ${s.label}`}) : '';
+      return `<li class="agl-group agl-rgroup" data-depth="${depth}"><h3 class="agl-group__title agl-rgroup__title${tick ? ' agl-rgroup__title--pick' : ''}">${tickBox}${head}${openBtn}</h3>
         ${folded ? '' : `<ul class="agl-rgroup__body">${kids}${plain}${nodes ? `<li><ul class="agl-tree agl-tree--root">${nodes}</ul></li>` : ''}</ul>`}</li>`;
     };
     return sections.map(s => section(s, 0)).join('');
@@ -626,7 +629,7 @@ export class LocationsApp extends Base {
   }
   bindPrefix(input) { input?.addEventListener('input', e => { this.idPrefix = e.target.value; this.searchSoon('#agl-prefix'); }); }
   /** A tick box changed. */
-  onPick(el, root) { el.checked ? this.picked.add(el.dataset.pick) : this.picked.delete(el.dataset.pick); el.closest('.agl-row')?.classList?.toggle('is-picked', el.checked); this.paintBar(root); }
+  onPick(el, root) { el.checked ? this.picked.add(el.dataset.pick) : this.picked.delete(el.dataset.pick); el.closest('.agl-row, .agl-rgroup__title')?.classList?.toggle('is-picked', el.checked); this.paintBar(root); }
   /** Downloads the JSON file for these locations (the same package Export writes). */
   downloadPackage(pkg, name) {
     const blob = new Blob([JSON.stringify(pkg, null, 2)], {type: 'application/json'});
@@ -634,30 +637,32 @@ export class LocationsApp extends Base {
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   /** Archive…, Restore… and Delete… on the ticked locations: preview first, one action, nothing written until the labelled button. */
-  async bulkAction(kind) {
-    if (!this.picked.size) return ui.notifications.warn('Tick one or more locations first.');
-    let plan = api().previewBulk(kind, [...this.picked]);
+  async bulkAction(kind, ids = null, {single = false} = {}) {
+    // 0.46.0: `ids` (a single location from its editor or row menu) runs the very same flow on that selection; without it, the ticked locations.
+    const sel = ids ? new Set(ids) : this.picked;
+    if (!sel.size) return ui.notifications.warn('Tick one or more locations first.');
+    let plan = api().previewBulk(kind, [...sel]);
     // Delete never leaves a place behind: offer to add the places inside, until none is left outside the selection.
     while (kind === 'delete' && plan.blocked.length) {
       const list = plan.blocked.map(b => `<li><strong>${esc(b.name)}</strong> has ${b.children.length} ${b.children.length === 1 ? 'place' : 'places'} inside it: ${esc(b.children.slice(0, 6).join(', '))}${b.children.length > 6 ? `, and ${b.children.length - 6} more` : ''}</li>`).join('');
       const choice = await choiceDialog('Places inside are not selected', `<p>A location cannot be deleted while places inside it stay behind.</p><ul>${list}</ul>`,
         [{action: 'add', label: 'Also select the places inside', icon: 'fa-solid fa-sitemap', default: true}], {cancel: 'Cancel'});
       if (choice !== 'add') return;
-      for (const b of plan.blocked) for (const id of b.childIds) this.picked.add(id);
-      plan = api().previewBulk(kind, [...this.picked]);
+      for (const b of plan.blocked) for (const id of b.childIds) sel.add(id);
+      plan = api().previewBulk(kind, [...sel]);
     }
     if (!plan.targets.length) return infoDialog('Nothing to change', `<ul>${plan.skipped.map(s => `<li><strong>${esc(s.name)}</strong>: ${esc(s.reason)}</li>`).join('')}</ul>`);
-    const n = plan.targets.length, what = `${n} ${n === 1 ? 'location' : 'locations'}`, verb = BULK_VERBS[kind];
+    const n = plan.targets.length, what = single && n === 1 ? plan.targets[0].name : `${n} ${n === 1 ? 'location' : 'locations'}`, verb = BULK_VERBS[kind];
     if (this.draft?.id && plan.targets.some(t => t.id === this.draft.id) && !(await this.confirmDiscard())) return;
-    const ids = plan.targets.map(t => t.id);
+    const targetIds = plan.targets.map(t => t.id);
     if (kind === 'delete') {
       const ok = await choiceDialog(`Delete ${what}?`, previewHtml(plan), [{action: 'backup', label: 'Download backup, then continue…', icon: 'fa-solid fa-file-arrow-down', default: true}]);
       if (ok !== 'backup') return;
-      this.downloadPackage(api().exportPackage({ids}), `ashen-gate-locations-backup-${ids.length}.json`);
+      this.downloadPackage(api().exportPackage({ids: targetIds}), `ashen-gate-locations-backup-${targetIds.length}.json`);
       const sure = await confirmDanger(`The backup file was downloaded. ${what} will be deleted for good, with their map pins${plan.pins.some(p => p.managed) ? '' : ' (there are none placed)'}. This cannot be undone except by importing the backup.`,
         {title: `Delete ${what}?`, yes: `Delete ${what}`});
       if (!sure) return;
-      const r = await api().deleteLocations(ids);
+      const r = await api().deleteLocations(targetIds);
       this.picked = new Set([...this.picked].filter(id => !r.deleted.includes(id)));
       if (r.deleted.includes(this.selectedId)) this.select(null);
       if (r.pins.kept.length) await infoDialog('Some map pins were left', `<p>These pins were changed by hand in Foundry, so they were not removed. Delete them on the scene if you no longer need them.</p><ul>${r.pins.kept.map(k => `<li>${esc(k.name || 'Scene')}: ${k.count} ${k.count === 1 ? 'pin' : 'pins'}</li>`).join('')}</ul>`);
@@ -666,7 +671,7 @@ export class LocationsApp extends Base {
     }
     const go = await choiceDialog(`${verb[0]} ${what}?`, previewHtml(plan), [{action: 'go', label: `${verb[0]} ${what}`, icon: kind === 'archive' ? 'fa-solid fa-box-archive' : 'fa-solid fa-box-open', default: true}]);
     if (go !== 'go') return;
-    const r = await (kind === 'archive' ? api().archiveLocations(ids) : api().restoreLocations(ids));
+    const r = await (kind === 'archive' ? api().archiveLocations(targetIds) : api().restoreLocations(targetIds));
     const done = r.archived ?? r.restored;
     this.picked = new Set([...this.picked].filter(id => !done.includes(id)));
     if (kind === 'archive' && done.includes(this.selectedId)) this.select(null);
@@ -675,6 +680,37 @@ export class LocationsApp extends Base {
     this.bulkTimer = setTimeout(() => { this.lastBulk = null; if (this.rendered) this.render().catch(notifyError); }, 30000);
     ui.notifications.info(`${verb[1]} ${done.length} ${done.length === 1 ? 'location' : 'locations'}.`);
     return this.render();
+  }
+  /**
+   * 0.46.0 (GM): Delete… for one location, from its editor or its row's right-click menu. The same preview, backup and labelled confirm as Select mode
+   * (bulkAction), on just this location (plus the places inside it, which the dialog offers to add). A draft that was never saved has nothing to delete.
+   */
+  async deleteOne(id) {
+    if (!this.gm) return;
+    if (!id) return ui.notifications.warn('This location has not been saved yet, so there is nothing to delete.');
+    await this.bulkAction('delete', [id], {single: true});
+    if (this.rendered) this.focusBack('.agl-row, #agl-select');
+  }
+  /**
+   * 0.46.0 (GM): Duplicate… from the editor or a row's right-click menu. The copy is saved at once, Hidden, under a new id (New location saves only at Save
+   * Changes; a copy is saved straight away so the API can return its ids). It is selected in the editor, ready to rename, and scrolled into view.
+   */
+  async duplicateOne(id) {
+    if (!this.gm || !id) return;
+    const src = api().getLocation(id);
+    if (!src) return;
+    const inside = api().listLocations({archived: 'include'}).filter(l => l.parentLocationId === id).length;
+    const choices = [{action: 'one', label: 'Duplicate only this location', icon: 'fa-solid fa-copy', default: true}];
+    if (inside) choices.push({action: 'tree', label: 'Duplicate with everything inside it', icon: 'fa-solid fa-sitemap'});
+    const pick = await choiceDialog(`Duplicate ${src.name}?`, `<p>The copy is a plain, <strong>Hidden</strong> location with a new id, named <em>${esc(src.name)} (copy)</em>. It keeps the content, look, parent and linked scenes, and starts with no audience, Party Notes or map pins.${inside ? ` This location has places inside it.` : ''}</p>`, choices);
+    if (pick !== 'one' && pick !== 'tree') return;
+    if (this.draft?.id === id && !(await this.confirmDiscard())) return;
+    const r = await api().duplicateLocation(id, {withChildren: pick === 'tree'});
+    if (this.notesEdit) this.stopNotesEdit();
+    this.select(r.ids[0]);
+    ui.notifications.info(`Duplicated as ${r.names[0]}${r.ids.length > 1 ? ` and ${r.ids.length - 1} ${r.ids.length === 2 ? 'place' : 'places'} inside it` : ''}. It is Hidden; rename it when you are ready.`);
+    await this.render();
+    this.element?.querySelector?.(`.agl-row[data-id="${CSS.escape(r.ids[0])}"]`)?.scrollIntoView?.({block: 'nearest'});
   }
   /** Undo for the last Archive or Restore. */
   async undoBulk() {
@@ -1007,6 +1043,8 @@ export class LocationsApp extends Base {
         <p class="agl-hint">${d.id ? esc(STATE_HINTS[d.state]) : 'New locations start hidden.'} Save Changes keeps edits private${d.state === 'hidden' ? '' : ' until you publish'}.</p>
         ${unpublished ? '<span class="ag-badge ag-badge--warn">Players see an older version</span>' : ''}
         ${d.id ? btn('preview', 'Player Preview', {kind: 'sm', icon: 'fa-solid fa-user', title: 'What players would see after Publish. Nothing is changed.'}) : ''}
+        ${d.id ? btn('duplicate-one', 'Duplicate location…', {kind: 'sm', icon: 'fa-solid fa-copy', title: 'Make a Hidden copy of this location to rename and change'}) : ''}
+        ${d.id ? btn('delete-one', 'Delete location…', {kind: 'danger sm', icon: 'fa-solid fa-trash', title: 'Preview what is removed, download a backup, then delete this location for good'}) : ''}
         ${d.id && d.state !== 'hidden' ? btn('publish', 'Publish', {kind: 'sm', icon: 'fa-solid fa-bullhorn', title: 'Save, then show players the current content'}) : ''}
       </div>
       ${d.id ? `<div class="agl-id">${fold({key: 'details', title: 'Details', body: `<p class="agl-hint">Internal id <code>${esc(d.id)}</code>: made from the name when first saved; it never changes. Pins and player pages never carry it.</p>${btn('copy-id', 'Copy id', {kind: 'ghost sm', icon: 'fa-solid fa-copy', data: {value: d.id}})}`})}</div>` : ''}
@@ -1528,7 +1566,7 @@ export class LocationsApp extends Base {
     for (const el of root.querySelectorAll('[data-action]')) el.addEventListener('click', ev => { ev.preventDefault(); this.onAction(el).catch(notifyError); });
     root.querySelector('#agl-party-text')?.addEventListener('input', e => { if (this.notesEdit) { this.notesEdit.text = e.target.value; this.renewNotesLock(); } });
     // 0.33.0: right-click (or the context-menu key) on a row offers Travel when the API says there is a scene to go to. The button under the name in the detail is the always-visible way.
-    for (const row of root.querySelectorAll('.agl-row[data-action="select"]')) row.addEventListener('contextmenu', ev => onRowContextMenu(ev, row.dataset.id));
+    for (const row of root.querySelectorAll('.agl-row[data-action="select"]')) row.addEventListener('contextmenu', ev => onRowContextMenu(ev, row.dataset.id, this.gm ? {extra: [{label: 'Duplicate…', icon: 'fa-solid fa-copy', run: () => this.duplicateOne(row.dataset.id).catch(notifyError)}, {label: 'Delete…', icon: 'fa-solid fa-trash', danger: true, run: () => this.deleteOne(row.dataset.id).catch(notifyError)}]} : {}));
     root.querySelector('#agl-ov-mounted')?.addEventListener('change', e => this.travelDo('#agl-ov-mounted', s => s.setMounted(e.target.checked)));
     root.querySelector('#agl-ov-announce')?.addEventListener('change', e => this.travelDo('#agl-ov-announce', s => s.setAnnounce(e.target.checked)));
     root.querySelector('#agl-ov-text')?.addEventListener('input', e => { this.travelText = e.target.value; });
@@ -1948,7 +1986,9 @@ export class LocationsApp extends Base {
       }
       case 'remove-scene': this.draft.sceneUuids = this.draft.sceneUuids.filter(u => u !== el.dataset.uuid); this.draft.travelSceneUuids = (this.draft.travelSceneUuids ?? []).filter(u => u !== el.dataset.uuid); this.dirty = true; return this.render();
       case 'open-scene': {
-        const scene = await fromUuid(el.dataset.uuid);
+        // 0.46.0: the Scenes collection's own document first, as Foundry's Scenes bar does.
+        const sid = /^Scene\.([A-Za-z0-9]+)$/.exec(String(el.dataset.uuid))?.[1];
+        const scene = (sid && game.scenes?.get(sid)) || await fromUuid(el.dataset.uuid);
         if (!scene) return ui.notifications.warn('That scene no longer exists.');
         return scene.view();
       }
@@ -1970,6 +2010,8 @@ export class LocationsApp extends Base {
       case 'bulk-archive': return this.bulkAction('archive');
       case 'bulk-restore': return this.bulkAction('restore');
       case 'bulk-delete': return this.bulkAction('delete');
+      case 'delete-one': return this.deleteOne(this.draft?.id);
+      case 'duplicate-one': return this.duplicateOne(this.draft?.id);
       case 'undo-bulk': return this.undoBulk();
       case 'show-live': return this.setArchivedView(false);
       case 'delete': {
@@ -2332,6 +2374,10 @@ export class LocationsApp extends Base {
         '<strong>People</strong> (Content sub-tab) links NPC Actors or Journals to this place. Drop one on the block, or choose one and click <strong>Link</strong>. A link is only a link: nothing is copied, and players never see anything from the Actor itself. Each person has an eye (hidden by default), the <em>Name shown to players</em> and an optional note, both written by you. Turn on the eye and <em>Show section to players</em>, then Publish: players get a <strong>People</strong> card where a name opens the Actor or Journal only if Foundry lets them.',
         'If General Manager imported your NPCs, People suggests the ones whose record names this place, each with <strong>Link &lt;name&gt;</strong>. A record that places the NPC here is listed first; one that only mentions the place (a plain <em>related</em> link) is listed after and says so. If you delete an NPC and import it again, the row offers <strong>Re-link to &lt;name&gt;</strong>; Save Changes and Publish keep it.',
         '<strong>Shops here</strong> lists the shops and services linked to this place in Ashen Gate | Utilities (set a shop\'s place in the shop\'s editor). <em>Include places inside</em> adds the places below this one. <strong>Present…</strong> shows a shop to all players or chosen ones, <strong>Stop showing</strong> ends it, <strong>Open</strong> shows it as players see it. These act at once; Save Changes is not needed. Players see a <strong>Shops</strong> card with <strong>Open shop</strong> only for shops you have presented to them (and only while <em>Shops on for players</em> is on in Utilities\' GM Setup). Without Utilities, or with an older one, the card tells you to activate or update it.']),
+      topic('Delete or duplicate one location', [
+        '<strong>Delete location…</strong> (editor, next to Publish) and <strong>Delete…</strong> (right-click a list row) run the same Delete as Select mode on just that location: a preview of what goes, a JSON backup download, then <em>Delete &lt;name&gt;</em> (Cancel is the default). Places inside it are offered too, because a location is never deleted with places left inside it. A location from a pack is created again by a later General Manager import that still has it; archive it to keep it out. A location you have not saved yet has nothing to delete.',
+        '<strong>Duplicate location…</strong> (editor) and <strong>Duplicate…</strong> (right-click a row) make a <em>Hidden</em> copy named <em>&lt;name&gt; (copy)</em> with a new id and select it so you can rename it. If the location has places inside it you can copy those too. The copy keeps content, look, parent, linked scenes and conditions; it starts with no audience, Party Notes or map pins.'
+      ]),
       topic('Select, Archive and Delete', [
         '<strong>Select</strong> (toolbar) puts a tick box on every row. Tick locations one by one, or narrow the list first and click <strong>Select all N shown</strong>: use <em>Region</em>, the other Filters, the search box, or <em>Id starts with</em> (for example <code>LOC-FRONTIER-</code>; the one place an id is typed). The bar above the list counts what is selected and what is shown.',
         '<strong>Archive…</strong> is the safe way to clear the list. It shows exactly which locations it will archive, then moves them out of the Locations list and hides them from players, as if Hidden. Nothing is lost: content, state, audience, Party Notes and map pins are kept (the pins stay on the scene for you and vanish for players). <strong>Undo</strong> appears for 30 seconds, and <strong>Archived (n)</strong> lists them any time: tick some and choose <strong>Restore…</strong>. Places inside an archived Region are not archived with it unless you select them too.',

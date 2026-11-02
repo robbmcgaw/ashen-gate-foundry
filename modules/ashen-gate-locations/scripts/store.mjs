@@ -42,6 +42,7 @@ import {MODULE_ID, DEFAULT_UNIDENTIFIED_LABEL, normalizeLocation, playerView, vi
   normalizeNotes, notesMirror, reconcileNotes, inAudience, resolvePassConditions, pinOverridden,
   companionActive, companionView, companionNoteData, companionPatch, stripGmOnly} from './model.mjs';
 import {nodePlayerView} from './ledger-nodes.mjs';
+import {isPersistedScene} from './travel.mjs';
 import {folderIdOrNull} from './ag-folders.mjs';
 
 const ROLE_GM = 'gm-data';
@@ -239,7 +240,18 @@ export function syncSceneNotes(scene, locations, opts = presentationOptions()) {
   sceneQueue.set(key, run);
   return run;
 }
+/** 0.46.0: resolves once the canvas is not mid-draw (Hooks 'canvasReady', or after a few seconds); at once when there is no canvas. Never rejects. */
+function whenCanvasSettled(timeoutMs = 8000) {
+  const c = globalThis.canvas;
+  if (!c?.loading || !globalThis.Hooks?.once) return Promise.resolve();
+  return new Promise(resolve => {
+    const t = setTimeout(resolve, timeoutMs);
+    try { Hooks.once('canvasReady', () => { clearTimeout(t); resolve(); }); } catch { clearTimeout(t); resolve(); }
+  });
+}
 async function syncSceneNow(scene, locations, opts) {
+  if (!isPersistedScene(scene)) return; // 0.46.0: never write embedded Notes to a temporary, compendium or id-less scene
+  await whenCanvasSettled(); // 0.46.0: not while a scene is being drawn (a Travel in progress)
   const byKey = new Map(locations.map(l => [l.pinKey, l]));
   const keyById = new Map(locations.map(l => [l.id, l.pinKey]));
   const updates = [], creates = [], removes = [];

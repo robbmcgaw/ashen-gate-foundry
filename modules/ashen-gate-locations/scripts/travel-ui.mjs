@@ -60,7 +60,7 @@ export function closeTravelMenu() { openMenu?.close(); }
  * A one-item menu at (x, y) in the page: a plain button (no menu role, so no arrow-key promise), focused on open; Escape, a click elsewhere,
  * scrolling or the window losing focus close it, and focus returns to `returnFocus`. Resolves nothing; the click runs travel(ref).
  */
-export function showTravelMenu({ref, x = 0, y = 0, count, doc = globalThis.document, returnFocus = null, run = travel} = {}) {
+export function showTravelMenu({ref, x = 0, y = 0, count, doc = globalThis.document, returnFocus = null, run = travel, extra = []} = {}) {
   closeTravelMenu();
   const body = doc?.body;
   if (!body) return null;
@@ -68,11 +68,22 @@ export function showTravelMenu({ref, x = 0, y = 0, count, doc = globalThis.docum
   menu.className = 'agl-ctx ag-app';
   menu.setAttribute('role', 'group');
   menu.setAttribute('aria-label', 'Location actions');
+  const n = count ?? travelCount(ref);
   const item = doc.createElement('button');
   item.type = 'button';
   item.className = 'ag-btn ag-btn--sm agl-ctx__item';
-  item.innerHTML = `<i class="fa-solid fa-map" aria-hidden="true"></i><span>${esc(travelLabel(count ?? travelCount(ref)))}</span>`;
-  menu.append(item);
+  item.innerHTML = `<i class="fa-solid fa-map" aria-hidden="true"></i><span>${esc(travelLabel(n))}</span>`;
+  if (n) menu.append(item);
+  // 0.46.0: extra entries (the GM's Delete…): [{label, icon, danger, run}]. A verb label that ends with … opens a dialog.
+  const extras = (Array.isArray(extra) ? extra : []).map(e => {
+    const b = doc.createElement('button');
+    b.type = 'button';
+    b.className = `ag-btn ag-btn--sm agl-ctx__item${e.danger ? ' ag-btn--danger' : ''}`;
+    b.innerHTML = `<i class="${esc(e.icon || 'fa-solid fa-ellipsis')}" aria-hidden="true"></i><span>${esc(e.label)}</span>`;
+    menu.append(b);
+    return {b, e};
+  });
+  const first = n ? item : extras[0]?.b;
   menu.style.left = `${Math.max(0, Math.round(x))}px`;
   menu.style.top = `${Math.max(0, Math.round(y))}px`;
   const onDown = ev => { if (!menu.contains(ev.target)) close(); };
@@ -86,11 +97,12 @@ export function showTravelMenu({ref, x = 0, y = 0, count, doc = globalThis.docum
     if (restore) returnFocus?.focus?.();
   };
   item.addEventListener('click', ev => { ev.preventDefault(); close(); Promise.resolve(run(ref)).catch(err => console.error(`${MODULE_ID} |`, err)); });
+  for (const {b, e} of extras) b.addEventListener('click', ev => { ev.preventDefault(); close(); Promise.resolve(e.run?.(ref)).catch(err => console.error(`${MODULE_ID} |`, err)); });
   doc.addEventListener('pointerdown', onDown, true);
   doc.addEventListener('keydown', onKey, true);
   doc.addEventListener('wheel', onDown, true);
   body.append(menu);
-  item.focus?.();
+  first?.focus?.();
   openMenu = {menu, close};
   return menu;
 }
@@ -98,7 +110,7 @@ export function showTravelMenu({ref, x = 0, y = 0, count, doc = globalThis.docum
 /** Right-click (or the keyboard's context-menu key) on a list row: the same menu, only where the API offers a scene. Returns true if it opened. */
 export function onRowContextMenu(ev, ref, deps = {}) {
   const count = travelCount(ref, deps.api);
-  if (!count) return false;
+  if (!count && !deps.extra?.length) return false;
   ev.preventDefault?.();
   let {clientX: x, clientY: y} = ev;
   if (!x && !y) { const r = ev.currentTarget?.getBoundingClientRect?.(); x = r?.left ?? 0; y = (r?.bottom ?? 0); } // keyboard: under the row

@@ -99,6 +99,7 @@ export function previewHtml(plan, {limit = 40} = {}) {
   if (plan.action === 'restore') out.push('<p>They return to the Locations list with the state they had. None becomes the active location.</p>');
   if (plan.action === 'delete') {
     out.push('<p>Deleting removes the records for good. The backup file you download next can bring them back through Import.</p>');
+    out.push('<p>A location that came from a pack is created again if a later General Manager import still contains it. To keep one out of the world for good, archive it instead.</p>');
     out.push(managed ? `<p>${managed} map ${pin(managed)} placed by this module will be removed (${sceneList(plan.pins.filter(p => p.managed))}).</p>` : '<p>No map pins are placed for them.</p>');
     if (custom) out.push(`<p>${custom} map ${pin(custom)} you changed by hand in Foundry will <strong>stay</strong> on the scene (${sceneList(plan.pins.filter(p => p.overridden))}); delete them there yourself.</p>`);
     if (plan.partyNotes) out.push(`<p>${plan.partyNotes} of them ${plan.partyNotes === 1 ? 'has' : 'have'} Party Notes. They stay stored privately and return if the same location is imported again.</p>`);

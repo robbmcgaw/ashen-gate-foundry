@@ -26,10 +26,10 @@ async function world() {
     ['p2', {id: 'p2', name: '[TEST] Bram', isGM: false, active: true}]]);
   g.users = users; g.user = users.get('gm'); g.scenes = [new Scene()];
   const apis = new Map();
-  for (const u of users.values()) apis.set(u.id, createApi({version: '0.45.0', isGM: () => u.isGM, playerAccessEnabled: () => true, setPlayerAccess: async () => {},
+  for (const u of users.values()) apis.set(u.id, createApi({version: '0.46.0', isGM: () => u.isGM, playerAccessEnabled: () => true, setPlayerAccess: async () => {},
     readAll: () => as(u, readAll), writeAll: list => as(u, () => writeAll(list)), readViews: () => as(u, readViews), placeNote: (loc, o) => as(u, () => placeNote(loc, o)),
     open: () => {}, openLocation: () => {}, playerIds: () => players().map(x => x.id)}));
-  g.modules = {get: id => id === MOD ? {version: '0.45.0', active: true, api: apis.get(game.user.id)} : null};
+  g.modules = {get: id => id === MOD ? {version: '0.46.0', active: true, api: apis.get(game.user.id)} : null};
   const gm = apis.get('gm');
   const ids = {};
   const make = async (key, name, extra = {}) => { ids[key] = (await gm.saveLocation({id: `LOC-TEST-${key.toUpperCase()}`, name, description: ['frontier', 'fosstryn', 'muster', 'private', 'lonely'].includes(key) ? `[TEST] open text of ${name}` : `[TEST] secret text of ${name}`, teaser: `teaser ${key}`, ...extra})).id; };
@@ -146,7 +146,7 @@ test('GM view is unchanged: records, tree and Region grouping with real names', 
 
 test('Test player (Player Access off in the world): the same views and the same rules', async () => {
   const w = await world();
-  const t = createApi({version: '0.45.0', isGM: () => false, playerAccessEnabled: () => true, playerAccessSetting: () => false, setPlayerAccess: async () => {},
+  const t = createApi({version: '0.46.0', isGM: () => false, playerAccessEnabled: () => true, playerAccessSetting: () => false, setPlayerAccess: async () => {},
     readAll: () => [], writeAll: async () => {}, readViews: () => readViewsAs(w, 'p1'), placeNote: async () => ({}), open: () => {}, openLocation: () => {}});
   const out = t.listLocations({includeUnidentified: true});
   assert.deepEqual(out.filter(v => v.state === 'unidentified' && v.parent).map(v => v.parent.name).sort(), ['[TEST] Fosstryn', '[TEST] Lonely Region']);
