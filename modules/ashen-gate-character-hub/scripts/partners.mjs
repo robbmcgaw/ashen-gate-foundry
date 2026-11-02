@@ -14,7 +14,7 @@ import {cindersSummary, skillTreeBtn, boundCinders} from './cinders.mjs';
 import {toggleButton, bodyAttrs, sectionKey} from './collapse.mjs';
 import {lockedNeed, treeVisibility, applyVisibility, cindersTabHtml} from './tree-tabs.mjs';
 import {linkButton, subTabs, tabPanelAttrs} from './ag-html.mjs';
-import {LOCATIONS_ID, listModelApi, locationsPanelState} from './locations-list.mjs';
+import {LOCATIONS_ID, locationsSummary, missingHtml as locationsMissing} from './locations-card.mjs';
 
 /** The active module's API, or null. */
 export function partnerApi(id) {
@@ -268,14 +268,6 @@ function quests(actor, api) {
   return list(rows, 'No active quests for this character.');
 }
 
-function locations(actor, api) {
-  const user = globalThis.game?.user;
-  const all = api.listLocations?.(user?.isGM ? {revealedOnly: true} : {}) ?? [];
-  // 0.33.0 (CH-24): every location is listed (it was cut at 8, hiding links).
-  const rows = all.map(l => `<li>${linkButton(l.name, {data: {action: 'partner-open', partner: 'ashen-gate-locations', ref: l.id ?? l.key, agAlways: true}})}${l.region ? ` <span class="agch-muted">${esc(l.region)}</span>` : ''}</li>`);
-  return list(rows, 'No locations revealed yet.');
-}
-
 /** Headquarters' player-safe playerView (0.9.0+): facilities this character may see. Without it, a pointer to the module. */
 function headquarters(actor, api) {
   if (typeof api.playerView !== 'function') return '<p class="agch-muted">Open Headquarters to see details.</p>';
@@ -320,8 +312,8 @@ export const PANELS = [
   {id: 'ashen-gate-factions', embedMode: 'character', tab: 'Renown', label: 'Renown', icon: 'fa-solid fa-flag', summary: factions, open: api => api.open()},
   {id: 'ashen-gate-quest-manager', embedMode: 'character', tab: 'Quest Log', label: 'Quest Log', icon: 'fa-solid fa-scroll', summary: quests,
     open: (api, actor, ref) => ref ? api.openObjective(ref) : api.open()},
-  {id: 'ashen-gate-locations', embedMode: 'character', tab: 'Locations', label: 'Locations', icon: 'fa-solid fa-map-location-dot', summary: locations,
-    open: (api, actor, ref) => ref ? api.openLocation(ref) : api.open(), missing: 'the party\'s current or recent location'},
+  {id: 'ashen-gate-locations', noEmbed: true, tab: 'Locations', label: 'Locations', icon: 'fa-solid fa-map-location-dot', summary: locationsSummary, bodyOpen: true,
+    open: (api, actor, ref) => ref ? api.openLocation(ref) : api.open()},
   {id: 'ashen-gate-headquarters', embedMode: 'character', tab: 'Headquarters', label: 'Headquarters', icon: 'fa-solid fa-chess-rook', summary: headquarters,
     open: api => api.open()},
   {id: 'ashen-gate-utilities', embedMode: 'stash', label: 'Utilities', icon: 'fa-solid fa-toolbox', summary: utilities,
@@ -331,7 +323,7 @@ export const PANELS = [
 /** One panel's state: 'missing' (not active), 'error' (API threw or is absent), or 'ok' with its summary HTML. */
 export function panelState(panel, actor) {
   const api = partnerApi(panel.id);
-  if (!api) return {state: 'missing', html: '<p class="agch-muted">Not installed or not active.</p>'};
+  if (!api) return {state: 'missing', html: panel.id === LOCATIONS_ID ? locationsMissing() : '<p class="agch-muted">Not installed or not active.</p>'};
   if (!panel.summary) return {state: 'ok', html: `<p class="agch-muted">Open ${esc(panel.label)} to see details.</p>`};
   try { return {state: 'ok', html: panel.summary(actor, api)}; } catch (err) {
     console.warn(`ashen-gate-character-hub | ${panel.id} summary unavailable`, err);
@@ -347,7 +339,7 @@ export function panelState(panel, actor) {
 export function panelHtml(panel, actor, s = panelState(panel, actor)) {
   const extra = s.state === 'ok' && panel.headActions ? panel.headActions(actor) : '';
   return `<section class="ag-card agch-panel" data-partner="${panel.id}" data-state="${s.state}"><header class="agch-panel__head"><span class="agch-panel__title"><h3><i class="${panel.icon}" aria-hidden="true"></i> ${esc(panel.label)}${panel.badge ?? ''}</h3>${extra}</span>
-    ${s.state === 'missing' ? '' : btn('partner-open', panel.openLabel ?? `Open ${panel.label}`, {kind: 'sm', icon: 'fa-solid fa-up-right-from-square', data: {partner: panel.id}, always: true})}</header>${s.html}</section>`;
+    ${s.state === 'missing' || panel.bodyOpen ? '' : btn('partner-open', panel.openLabel ?? `Open ${panel.label}`, {kind: 'sm', icon: 'fa-solid fa-up-right-from-square', data: {partner: panel.id}, always: true})}</header>${s.html}</section>`;
 }
 
 /** Panels shown as Ashen Gate sub-tabs (Utilities lives in Inventory → Party stash). */
@@ -365,14 +357,11 @@ export const agPanelsFor = (user = globalThis.game?.user) => AG_PANELS.filter(p 
  */
 export function ashenGateTab({actor, sheet}) {
   const gm = globalThis.game?.user?.isGM === true;
-  let panels = agPanelsFor(), current = null, state = null, embedded = null, ownList = false;
+  let panels = agPanelsFor(), current = null, state = null, embedded = null;
   while (panels.length) {
     current = panels.find(p => p.id === sheet?.agTab) ?? panels[0];
-    // 0.63.0: Locations offers its list as data (api.listModel): the Hub draws it with its own markup. Older Locations: its embed, else the summary.
-    ownList = current.id === LOCATIONS_ID && !!sheet && !!listModelApi(partnerApi);
-    embedded = ownList ? null : embedApi(current.id, current.embedMode);
-    state = ownList ? locationsPanelState(sheet, listModelApi(partnerApi), globalThis.game?.user, actor)
-      : embedded ? {state: 'ok', html: embedSlot(current.id, current.embedMode, actor)} : panelState(current, actor);
+    embedded = current.noEmbed ? null : embedApi(current.id, current.embedMode);
+    state = embedded ? {state: 'ok', html: embedSlot(current.id, current.embedMode, actor)} : panelState(current, actor);
     if (gm || !state.refused) break;
     panels = panels.filter(p => p !== current); current = null;
   }
@@ -386,7 +375,7 @@ export function ashenGateTab({actor, sheet}) {
     .replace('class="ag-tabs ag-tabs--sub"', 'class="ag-tabs ag-tabs--sub agch-agtabs"').replaceAll('role="tab" ', 'role="tab" data-action="ag-subtab" data-ag-always ');
   return `${tabs}<div ${tabPanelAttrs(group, current.id)} class="agch-agpanel">
     ${panelHtml({...current, badge: hiddenBadge(partForPartner(current.id))}, actor, state)}</div>
-    <p class="agch-muted agch-hint">${ownList ? 'The folders, filters and sorting come from Locations, and a place opens in Locations: it keeps its own records and permissions.' : embedded ? `This is ${esc(current.label)}'s own view: it keeps its own records and permissions.` : current.id === 'ashen-gate-cinders' ? 'Cinders keeps its own records: Push and socket changes go through it and it checks them again.' : 'Each module keeps its own records; this is a read-only summary. Open the module to make changes there.'}</p>`;
+    <p class="agch-muted agch-hint">${current.id === LOCATIONS_ID ? 'Locations keeps its own records and permissions: this shows only what it lets you see, and a place opens in Locations.' : embedded ? `This is ${esc(current.label)}'s own view: it keeps its own records and permissions.` : current.id === 'ashen-gate-cinders' ? 'Cinders keeps its own records: Push and socket changes go through it and it checks them again.' : 'Each module keeps its own records; this is a read-only summary. Open the module to make changes there.'}</p>`;
 }
 
 // ---------- Embedded partner views (api.embed.mount) ----------

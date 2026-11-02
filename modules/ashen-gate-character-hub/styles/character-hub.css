@@ -507,37 +507,16 @@
 .agch-app .agch-sec--parent > .agch-sec__body > .agch-sec { margin-inline-start: var(--ag-space-2); }
 .agch-app .agch-objectives { margin: var(--ag-space-1) 0 0 var(--ag-space-5); padding: 0; color: var(--ag-muted); font-size: var(--ag-text-sm); }
 .agch-app .agch-embed { min-width: 0; }
+/* 0.73.0: Ashen Gate → Locations: the current-location card and the Open Locations… button. */
+.agch-app .agch-loccard { display: grid; gap: var(--ag-space-1); min-width: 0; }
+.agch-app .agch-loccard__name { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-2); overflow-wrap: anywhere; }
+.agch-app .agch-loccard h5 { margin: var(--ag-space-1) 0 0; }
+.agch-app .agch-loccard p { margin: 0; overflow-wrap: anywhere; }
+.agch-app .agch-loc-open { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--ag-space-2); margin-block-start: var(--ag-space-2); }
 /* An embedded partner view brings its own cards: the panel around it drops its own card look */
 .agch-app .agch-panel:has(> .agch-embed) { background: transparent; border-color: transparent; padding: 0; box-shadow: none; }
 /* 0.63.0: an older Locations still draws its own Open Locations button in its embed; the panel header already has the one. */
 .agch-app .agch-embed [data-agl-embed="open-all"] { display: none; }
-/* 0.63.0 Ashen Gate → Locations: Locations' own folders, drawn with kit parts. Folders nest; a folder folds from its header button. */
-.agch-app .agch-loc { display: grid; gap: var(--ag-space-2); min-width: 0; }
-.agch-app .agch-loc__tools { flex-wrap: wrap; align-items: center; gap: var(--ag-space-2); }
-.agch-app .agch-loc__filters { display: flex; flex-wrap: wrap; gap: var(--ag-space-2); }
-.agch-app .agch-loc__count-line { margin-inline-start: auto; font-size: var(--ag-text-sm); }
-/* 0.69.0: the tree. Region / city / ward headings are heavier than place rows; nested groups and rows get an indent guide; rows are plain buttons (no underline). */
-.agch-app .agch-loc__groups, .agch-app .agch-loc__rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ag-space-1); }
-.agch-app .agch-loc__groups--root { gap: var(--ag-space-2); }
-.agch-app .agch-loc__groups .agch-loc__groups, .agch-app .agch-loc__body > .agch-loc__rows { margin-inline-start: var(--ag-space-2); padding-inline-start: var(--ag-space-3); border-inline-start: .125rem solid var(--ag-border); }
-.agch-app .agch-loc__rows .agch-loc__rows { margin-inline-start: var(--ag-space-2); margin-top: var(--ag-space-1); padding-inline-start: var(--ag-space-3); border-inline-start: .0625rem solid var(--ag-border); }
-.agch-app .agch-loc__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-1) var(--ag-space-2); overflow-wrap: anywhere; font-size: var(--ag-text-sm); font-weight: 400; }
-.agch-app .agch-loc__rows { gap: var(--ag-space-1); }
-.agch-app .agch-loc__row > .agch-loc__rows { flex: 1 0 100%; }
-.agch-app .agch-loc__row--path > .agch-loc__place { opacity: .7; }
-.agch-app .agch-loc__place { display: inline; width: auto; min-height: 0; margin: 0; padding: var(--ag-space-1) var(--ag-space-2); border: 0; border-radius: var(--ag-radius-sm); background: none; color: var(--ag-text); font: inherit; font-weight: 400; text-align: start; text-decoration: none; cursor: pointer; }
-.agch-app .agch-loc__place:hover { background: var(--ag-surface-hover); text-decoration: none; }
-.agch-app .agch-loc__place:focus-visible { background: var(--ag-surface-hover); outline: .125rem solid var(--ag-focus, var(--ag-accent)); outline-offset: -.125rem; text-decoration: none; }
-.agch-app .agch-loc__head { display: flex; align-items: center; gap: var(--ag-space-2); margin: 0; padding-block: var(--ag-space-1); border-block-end: .0625rem solid var(--ag-border); font-size: var(--ag-text-md, var(--ag-text-lg)); font-weight: 700; }
-.agch-app .agch-loc__toggle { flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--ag-space-2); background: none; border: 0; padding: var(--ag-space-1) 0; color: inherit; font: inherit; font-weight: 700; cursor: pointer; text-align: start; }
-.agch-app .agch-loc__toggle .agch-loc__name { overflow-wrap: anywhere; }
-.agch-app .agch-loc__count { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
-.agch-app .agch-loc__head > .ag-btn, .agch-app .agch-loc__head > .agch-loc__here { flex: none; }
-.agch-app .agch-loc__toggle:hover .agch-loc__name { color: var(--ag-accent); }
-.agch-app .agch-loc__toggle[aria-expanded="false"] .agch-sec__chev { transform: rotate(-90deg); }
-.agch-app .agch-loc__toggle:focus-visible { outline: 2px solid var(--ag-focus, currentColor); outline-offset: 2px; }
-.agch-app .agch-loc__body { display: grid; gap: var(--ag-space-1); padding-block-start: var(--ag-space-1); }
-.agch-app .agch-loc__body[hidden] { display: none; }
 /* Cinders: powers and sockets as kit rows (read only, except Push) */
 /* 0.24.0 Cinders sub-tab: one compact orb card per Cinder (Cinders 0.6.0's orb, ring and socket look at a smaller size): mini orb left,
    Push lines and socket rows right; the orb goes above the lines in a narrow panel. Sizes come from kit tokens, so both sizes scale. */
@@ -1128,8 +1107,6 @@
 .agch-app .agch-rowmenu__item.is-danger { color: var(--ag-danger-ink, var(--ag-danger, inherit)); }
 .agch-app .agch-rowmenu__item[aria-disabled="true"] { opacity: .6; cursor: not-allowed; }
 .agch-app .agch-rowmenu__why { margin: 0; padding: var(--ag-space-1) var(--ag-space-2); font-size: var(--ag-text-sm); overflow-wrap: break-word; }
-.agch-app .agch-loc__here { display: inline-flex; align-items: center; flex: none; padding: 0 var(--ag-space-1); color: var(--ag-accent, currentColor); }
-.agch-app .agch-loc__here[hidden] { display: none; }
 
 /* 0.64.0: the player-portrait button in General Manager's player dock (scripts/dock-portrait.mjs). Manager owns the dock and its
    slot; these rules only shape what the Hub puts inside. Kit tokens, with fallbacks for when the kit is not on the page. */
