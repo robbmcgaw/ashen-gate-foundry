@@ -123,7 +123,7 @@ test('changing the setting asks only bound Notes on the scene to refresh', () =>
 
 test('GM Setup offers the Map Pins card and saves both settings', () => {
   const src = fs.readFileSync(new URL('../scripts/app.mjs', import.meta.url), 'utf8');
-  assert.match(src, /<h3>Map Pins<\/h3>/); assert.match(src, /id="agl-set-pinlook"/); assert.match(src, /id="agl-set-pinname"/);
+  assert.match(src, /<h3>Map Pins<\/h3>/); assert.match(src, /'agl-set-pinlook'/); assert.match(src, /'agl-set-pinname'/);
   assert.match(src, /set\(MODULE_ID, 'pinLook'/); assert.match(src, /set\(MODULE_ID, 'pinNameMode'/);
 });
 
@@ -161,7 +161,7 @@ test('main.mjs registers pinNameSize as a world Number; GM Setup saves it', () =
   const main = fs.readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8');
   assert.match(main, /register\(MODULE_ID, 'pinNameSize',[^]*?scope: 'world'[^]*?type: Number, default: NAME_SIZE.default, restricted: true/);
   const app = fs.readFileSync(new URL('../scripts/app.mjs', import.meta.url), 'utf8');
-  assert.match(app, /id="agl-set-pinsize" type="number"/); assert.match(app, /set\(MODULE_ID, 'pinNameSize'/);
+  assert.match(app, /num\('agl-set-pinsize'/); assert.match(app, /set\(MODULE_ID, 'pinNameSize'/);
 });
 
 import {wrapLabel, wrapOf, WRAP} from '../scripts/pin-look.mjs';
@@ -210,7 +210,7 @@ test('main.mjs registers pinNameWrap (world Number, default 0); GM Setup saves i
   const main = fs.readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8');
   assert.match(main, /register\(MODULE_ID, 'pinNameWrap',[^]*?scope: 'world'[^]*?type: Number, default: 0, restricted: true/);
   const app = fs.readFileSync(new URL('../scripts/app.mjs', import.meta.url), 'utf8');
-  assert.match(app, /id="agl-set-pinwrap" type="number"/); assert.match(app, /set\(MODULE_ID, 'pinNameWrap'/);
+  assert.match(app, /num\('agl-set-pinwrap'/); assert.match(app, /set\(MODULE_ID, 'pinNameWrap'/);
 });
 
 import {legacyNameMode, nameModeOf, NAME_MODES, DEFAULT_NAME_MODE} from '../scripts/pin-look.mjs';
@@ -244,7 +244,7 @@ test('label style (size, outline, wrap) applies in hover mode too, to our labels
 });
 test('GM Setup offers a Name under the pin choice and saves pinNameMode', () => {
   const app = fs.readFileSync(new URL('../scripts/app.mjs', import.meta.url), 'utf8');
-  assert.match(app, /<select id="agl-set-pinname">/); assert.match(app, /set\(MODULE_ID, 'pinNameMode'/);
+  assert.match(app, /pick\('agl-set-pinname', 'Name under the pin'/); assert.match(app, /set\(MODULE_ID, 'pinNameMode'/);
 });
 
 import {OFFSET, offsetOf} from '../scripts/pin-look.mjs';
@@ -284,5 +284,5 @@ test('main.mjs registers pinNameOffset (world Number, default 0); GM Setup saves
   const main = fs.readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8');
   assert.match(main, /register\(MODULE_ID, 'pinNameOffset',[^]*?scope: 'world'[^]*?type: Number, default: 0, restricted: true/);
   const app = fs.readFileSync(new URL('../scripts/app.mjs', import.meta.url), 'utf8');
-  assert.match(app, /id="agl-set-pinoffset" type="number"/); assert.match(app, /set\(MODULE_ID, 'pinNameOffset'/); assert.match(app, /Negative numbers move the name closer to the pin|negative numbers move the name closer to the pin/i);
+  assert.match(app, /num\('agl-set-pinoffset'/); assert.match(app, /set\(MODULE_ID, 'pinNameOffset'/); assert.match(app, /Negative numbers move the name closer to the pin|negative numbers move the name closer to the pin/i);
 });

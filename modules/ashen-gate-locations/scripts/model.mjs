@@ -307,11 +307,13 @@ function normalizeBody(r, id) {
   // it only at Publish. Scene uuids only; no name is stored. normalizeLocation and publishable keep it to scenes that are still linked.
   body.travelSceneUuids = uuidList(r.travelSceneUuids);
   // size 0 = the default (PIN_DEFAULTS.size).
-  body.pin = {img: safePath(r.pin?.img), unidentifiedImg: safePath(r.pin?.unidentifiedImg), size: int(r.pin?.size, 0, 16, 256)};
+  body.pin = {img: safePath(r.pin?.img), unidentifiedImg: safePath(r.pin?.unidentifiedImg), size: int(r.pin?.size, 0, 16, 256),
+    // 0.48.0: the size of this place's pin while it is unidentified; 0 = not set.
+    unidentifiedSize: int(r.pin?.unidentifiedSize, 0, 16, 256)};
   return body;
 }
-/** 0.25.0: {img, unidentifiedImg, size}; '' / 0 = not set here. */
-export const normalizeChildPin = raw => ({img: safePath(raw?.img), unidentifiedImg: safePath(raw?.unidentifiedImg), size: int(raw?.size, 0, 16, 256)});
+/** 0.25.0: {img, unidentifiedImg, size}; '' / 0 = not set here. 0.48.0: plus unidentifiedSize. */
+export const normalizeChildPin = raw => ({img: safePath(raw?.img), unidentifiedImg: safePath(raw?.unidentifiedImg), size: int(raw?.size, 0, 16, 256), unidentifiedSize: int(raw?.unidentifiedSize, 0, 16, 256)});
 const BODY_KEYS = Object.keys(normalizeBody({}, ''));
 /** Distinct, safe Foundry uuids (at most 20). */
 function uuidList(list) { return [...new Set((Array.isArray(list) ? list : []).map(safeUuid).filter(Boolean))].slice(0, 20); }
@@ -645,34 +647,45 @@ export function previewView(draft, all = [], state, opts) {
  * Map Note presentation for a location's state. Hidden and unidentified pins use the unidentified
  * image, so a pin's art never gives the place away. Revealed/unidentified use the published content.
  */
-export function pinPresentation(raw, {label = '', unknownImg = '', all = null} = {}) {
+export function pinPresentation(raw, {label = '', unknownImg = '', all = null, pinSizes = null} = {}) {
   const loc = normalizeLocation(raw);
   const src = loc.state !== 'hidden' && loc.published ? loc.published : loc;
   // 0.25.0: a value the location does not set comes from the nearest ancestor's "default pin for places inside" (inheritedPin).
   const inh = inheritedPin(src.parentLocationId, all, loc.id);
-  const size = src.pin.size || inh.size || PIN_DEFAULTS.size;
+  // 0.48.0: the size follows the pin's state. `pinSizes` = the world size per state {revealed, unidentified, hidden} (0 = unset; GM Setup).
+  // Revealed: own, inherited, world Revealed, default. Unidentified: own unidentified size, inherited one, world Unidentified, then the Revealed chain.
+  // Hidden (and archived): own size, inherited, world Hidden, world Revealed, default. A size set by hand on the Note still wins (notePatch).
+  const ws = pinSizes ?? {};
+  const regular = src.pin.size || inh.size || ws.revealed || PIN_DEFAULTS.size;
+  const state = loc.archived || loc.state === 'hidden' ? 'hidden' : loc.state === 'unidentified' ? 'unidentified' : 'revealed';
+  const size = state === 'unidentified' ? src.pin.unidentifiedSize || inh.unidentifiedSize || ws.unidentified || regular
+    : state === 'hidden' ? src.pin.size || inh.size || ws.hidden || regular : regular;
   const revealedImg = src.pin.img || inh.img || PIN_DEFAULTS.img;
   const unknown = src.pin.unidentifiedImg || inh.unidentifiedImg || safePath(unknownImg) || PIN_DEFAULTS.unidentifiedImg;
   // 0.26.0: an archived location's pin is drawn and labelled like a hidden one (players cannot open it either way).
   const keep = loc.pinKeepProportions ? {keep: true, ...(loc.pinShowNameWithProportions ? {showName: true} : {}), ...(loc.pinBannerWidth ? {width: loc.pinBannerWidth} : {})} : {};
-  if (loc.archived) return {text: '', src: unknown, size, ...keep};
+  const st = {state};
+  if (loc.archived) return {text: '', src: unknown, size, ...keep, ...st};
   // 1.8.0: a "Selected players" pin carries no label of its own. Foundry then labels it with its page's name,
   // which only the players who may open that page are shown (the Note is invisible to everyone else).
-  if (loc.audience.mode === 'selected') return {text: '', src: loc.state === 'revealed' ? revealedImg : unknown, size, ...keep};
-  if (loc.state === 'revealed') return {text: src.name, src: revealedImg, size, ...keep};
-  return {text: loc.state === 'unidentified' ? src.unidentifiedLabel || line(label, 80) || DEFAULT_UNIDENTIFIED_LABEL : '', src: unknown, size, ...keep};
+  if (loc.audience.mode === 'selected') return {text: '', src: loc.state === 'revealed' ? revealedImg : unknown, size, ...keep, ...st};
+  if (loc.state === 'revealed') return {text: src.name, src: revealedImg, size, ...keep, ...st};
+  return {text: loc.state === 'unidentified' ? src.unidentifiedLabel || line(label, 80) || DEFAULT_UNIDENTIFIED_LABEL : '', src: unknown, size, ...keep, ...st};
 }
 
 /** 0.25.0: where each pin value of a location comes from. Same order as pinPresentation (which this mirrors for the editor and API). */
-export function effectivePin(raw, all = [], unknownImg = '') {
+export function effectivePin(raw, all = [], unknownImg = '', pinSizes = null) {
   const loc = normalizeLocation(raw);
   const src = loc.state !== 'hidden' && loc.published ? loc.published : loc;
   const inh = inheritedPin(src.parentLocationId, all, loc.id);
   const pick = (own, k, world, builtIn) => own ? [own, 'own'] : inh[k] ? [inh[k], inh.from[k]] : world ? [world, 'world'] : [builtIn, 'built-in'];
   const [img, fImg] = pick(src.pin.img, 'img', '', PIN_DEFAULTS.img);
   const [unidentifiedImg, fUnk] = pick(src.pin.unidentifiedImg, 'unidentifiedImg', safePath(unknownImg), PIN_DEFAULTS.unidentifiedImg);
-  const [size, fSize] = pick(src.pin.size, 'size', 0, PIN_DEFAULTS.size);
-  return {img, unidentifiedImg, size, from: {img: fImg, unidentifiedImg: fUnk, size: fSize}};
+  const [size, fSize] = pick(src.pin.size, 'size', pinSizes?.revealed || 0, PIN_DEFAULTS.size);
+  // 0.48.0: the size while unidentified: own, inherited, world Unidentified, else the pin size above.
+  const [unidentifiedSize, fUnSize] = src.pin.unidentifiedSize ? [src.pin.unidentifiedSize, 'own'] : inh.unidentifiedSize ? [inh.unidentifiedSize, inh.from.unidentifiedSize]
+    : pinSizes?.unidentified ? [pinSizes.unidentified, 'world'] : [size, fSize];
+  return {img, unidentifiedImg, size, unidentifiedSize, from: {img: fImg, unidentifiedImg: fUnk, size: fSize, unidentifiedSize: fUnSize}};
 }
 
 /**
@@ -682,7 +695,7 @@ export function effectivePin(raw, all = [], unknownImg = '') {
  * `all` is the world's locations (any shape; read-only). GM-side only: the result is never sent to players as a record.
  */
 export function inheritedPin(parentId, all, selfId = '') {
-  const out = {img: '', unidentifiedImg: '', size: 0, from: {img: '', unidentifiedImg: '', size: ''}};
+  const out = {img: '', unidentifiedImg: '', size: 0, unidentifiedSize: 0, from: {img: '', unidentifiedImg: '', size: '', unidentifiedSize: ''}};
   if (!parentId || !Array.isArray(all)) return out;
   const seen = new Set([selfId]);
   for (let id = parentId; id && !seen.has(id); ) {
@@ -690,7 +703,7 @@ export function inheritedPin(parentId, all, selfId = '') {
     const anc = all.find(l => l?.id === id);
     if (!anc) break;
     const c = normalizeChildPin(anc.childPin);
-    for (const k of ['img', 'unidentifiedImg', 'size']) if (!out[k] && c[k]) { out[k] = c[k]; out.from[k] = id; }
+    for (const k of ['img', 'unidentifiedImg', 'size', 'unidentifiedSize']) if (!out[k] && c[k]) { out[k] = c[k]; out.from[k] = id; }
     id = anc.parentLocationId;
   }
   return out;
@@ -769,11 +782,13 @@ export function notePatch(note, pinKey, pres) {
   if (pres.keep === true && pres.showName === true) pin.showName = true; else if (last?.showName === true) pin.showName = false;
   // 0.27.1: banner width (0 clears it, as flag updates merge).
   if (pres.keep === true && pres.width > 0) pin.width = pres.width; else if (last?.width > 0) pin.width = 0;
+  // 0.48.0: the pin's state, so the right Map Pins settings are used; written only when not revealed (a pin that had one gets 'revealed' back, as flag updates merge).
+  if (pres.state === 'hidden' || pres.state === 'unidentified') pin.state = pres.state; else if (last?.state) pin.state = 'revealed';
   const patch = {};
   if (note.text !== pres.text) patch.text = pres.text;
   if (ownSrc && src !== pres.src) patch.texture = {src: pres.src};
   if (ownSize && note.iconSize !== pres.size) patch.iconSize = pres.size;
-  if (ours.pinKey !== pinKey || last?.src !== pin.src || last?.size !== pin.size || (last?.keep === true) !== (pin.keep === true) || (last?.showName === true) !== (pin.showName === true) || (last?.width || 0) !== (pin.width || 0) || ours.locationId != null)
+  if (ours.pinKey !== pinKey || last?.src !== pin.src || last?.size !== pin.size || (last?.keep === true) !== (pin.keep === true) || (last?.showName === true) !== (pin.showName === true) || (last?.width || 0) !== (pin.width || 0) || (last?.state || 'revealed') !== (pin.state || 'revealed') || ours.locationId != null)
     patch.flags = {[MODULE_ID]: {pinKey, pin, ...(ours.locationId != null ? {locationId: null} : {})}};
   return Object.keys(patch).length ? patch : null;
 }

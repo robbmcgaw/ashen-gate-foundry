@@ -86,7 +86,7 @@ test('pinPresentation carries keep for every state, and is unchanged when off', 
     assert.deepEqual({...on, keep: undefined}, {...off, keep: undefined});
     assert.equal(on.keep, true, `${state} ${JSON.stringify(extra)}`);
   }
-  assert.deepEqual(pinPresentation({id: 'LOC-A', name: 'A', state: 'hidden', pin: {img: 'secret.webp'}}), {text: '', src: PIN_DEFAULTS.unidentifiedImg, size: 48});
+  assert.deepEqual(pinPresentation({id: 'LOC-A', name: 'A', state: 'hidden', pin: {img: 'secret.webp'}}), {text: '', src: PIN_DEFAULTS.unidentifiedImg, size: 48, state: 'hidden'});
 });
 
 test('a region\'s default pin (childPin) does not carry the toggle', () => {

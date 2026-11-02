@@ -533,13 +533,13 @@ export function createApi(deps) {
     },
     /**
      * GM (0.25.0): the pin art and size this location resolves to: its own value, else the nearest ancestor's "default pin for
-     * places inside", else the world's unidentified-pin setting, else Foundry's icons. {img, unidentifiedImg, size, from: {img,
-     * unidentifiedImg, size}} where `from` is 'own', 'default' (LOC id of the ancestor), 'world' or 'built-in'. Null for an unknown reference.
+     * places inside", else the world's unidentified-pin setting, else Foundry's icons. {img, unidentifiedImg, size, unidentifiedSize, from: {img,
+     * unidentifiedImg, size, unidentifiedSize}} where `from` is 'own', 'default' (LOC id of the ancestor), 'world' or 'built-in'. Null for an unknown reference.
      */
     effectivePin(ref) {
       requireGM();
       const loc = find(ref);
-      return loc ? effectivePin(loc, deps.readAll(), deps.viewOptions?.().unknownImg) : null;
+      return loc ? effectivePin(loc, deps.readAll(), deps.viewOptions?.().unknownImg, deps.viewOptions?.().pinSizes) : null;
     },
     /**
      * GM (1.8.0): moves a location inside another (parentId '' = top level). Refuses a move that would put it inside

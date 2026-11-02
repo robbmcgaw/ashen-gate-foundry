@@ -20,10 +20,10 @@ test('data: an unidentified location is labelled with its generic label, a hidde
   assert.equal(pinPresentation({...loc, state: 'unidentified'}).text, 'Abandoned Hamlet');
   assert.equal(pinPresentation({...loc, state: 'hidden'}).text, '');
   assert.equal(pinPresentation({...loc, state: 'revealed'}).text, '[TEST] Real Name');
-  assert.equal(pinPresentation({...loc, state: 'unidentified'}).text, 'Abandoned Hamlet', 'unchanged by 0.32.0: no new data on the Note');
+  assert.equal(pinPresentation({...loc, state: 'unidentified'}).text, 'Abandoned Hamlet', 'unchanged by 0.32.0: the label text is the same');
   // The Note needs no new flag: nothing about the label changes the patch of an up-to-date pin.
   const key = 'k'.repeat(16), pres = pinPresentation({...loc, state: 'unidentified'});
-  const settled = {text: pres.text, iconSize: pres.size, texture: {src: pres.src}, flags: {[MODULE_ID]: {pinKey: key, pin: {src: pres.src, size: pres.size}}}};
+  const settled = {text: pres.text, iconSize: pres.size, texture: {src: pres.src}, flags: {[MODULE_ID]: {pinKey: key, pin: {src: pres.src, size: pres.size, state: 'unidentified'}}}};   // 0.48.0: the pin state is on the Note
   assert.equal(notePatch(settled, key, pres), null);
 });
 

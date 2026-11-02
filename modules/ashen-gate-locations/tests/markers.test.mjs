@@ -219,7 +219,7 @@ test('notePatch: 1.2.x notes with the old default icon are managed; custom ones 
   assert.equal(notePatch(custom, 'k'.repeat(16), pres).texture, undefined);
   const settled = {text: 'L', texture: {src: 'new.webp'}, iconSize: 48, flags: {[MOD]: {pinKey: 'k'.repeat(16), pin: {src: 'new.webp', size: 48}}}};
   assert.equal(notePatch(settled, 'k'.repeat(16), pres), null);
-  assert.deepEqual(pinPresentation({id: 'LOC-A', name: 'A', state: 'hidden', pin: {img: 'secret.webp'}}), {text: '', src: PIN_DEFAULTS.unidentifiedImg, size: 48});
+  assert.deepEqual(pinPresentation({id: 'LOC-A', name: 'A', state: 'hidden', pin: {img: 'secret.webp'}}), {text: '', src: PIN_DEFAULTS.unidentifiedImg, size: 48, state: 'hidden'});
 });
 
 test('world migration from 1.2.x: pages and notes lose locationId, gain pinKey; second run writes nothing', async () => {
