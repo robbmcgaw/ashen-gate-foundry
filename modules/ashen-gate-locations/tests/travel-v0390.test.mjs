@@ -153,7 +153,7 @@ test('GM only: every read and write other than publicState and declare refuses a
     ['editEntry', 'e1', 'x'], ['deleteEntry', 'e1'], ['clearJournal'], ['migrate'], ['receiveDeclare', PIA, 'travel'], ['resetDay', {day: 2}], ['setPathfinder', 'p1'], ['setDestination', 'LOC-X'], ['confirmProposal'], ['dismissProposal'], ['applyPlaceConditions'], ['syncPublic'], ['receivePropose', PIA, 'LOC-X']]) await assert.rejects(playerSvc[fn](a, b), /Only the GM/, fn);
   assert.deepEqual([world.writes, world.secretWrites], [0, 0]);
   assert.equal(Object.isFrozen(playerApi.overland), true);
-  assert.deepEqual(Object.keys(playerApi.overland).sort(), ['applyPlaceConditions', 'confirmProposal', 'contract', 'declare', 'dismissProposal', 'partyModifiers', 'previewAction', 'propose', 'publicState', 'resetDay', 'resolveAction', 'setCondition', 'setDestination', 'setPathfinder', 'state']);
+  assert.deepEqual(Object.keys(playerApi.overland).sort(), ['applyPlaceConditions', 'confirmProposal', 'contract', 'declare', 'dismissProposal', 'partyModifiers', 'places', 'previewAction', 'propose', 'publicState', 'resetDay', 'resolveAction', 'setCondition', 'setDestination', 'setPathfinder', 'setTravelList', 'state', 'travelList']);
   const none = createApi({version: '0.39.0', isGM: () => true, playerAccessEnabled: () => true});
   assert.throws(() => none.overland.state(), /unavailable/); assert.throws(() => none.overland.publicState(), /unavailable/); await assert.rejects(none.overland.declare('travel'), /unavailable/);
 });
@@ -203,7 +203,7 @@ test('no leaks: a public setting that still holds the old secret keys (not yet m
 test('no leaks: the player\'s Travel markup carries no condition, modifier, guidance or GM control', () => {
   const html = travelHtml({state: {modifiers: {conditions: [], bonuses: []}, pathfinder: null, destination: '', contract: 'ag-overland/1', enabled: true, day: 2, total: 3, used: 1, left: 2, requests: [{userId: 'p1', name: '[TEST] Pia', action: 'scout'}], journal: [{id: 'e1', day: 1, kind: 'travel', text: 'A road.', by: '[TEST] Pia'}]}, gm: false, userId: 'p1'}, H);
   assert.doesNotMatch(html, /Party modifiers in detail|Mounted|Announce|GM only|Difficult Terrain|Harsh Weather|guidance|severity|data-action="ov-(resolve|dismiss|undo|newday|cond|edit|delete|clear|travel|scout|explore)"|<textarea|<footer/i);
-  assert.equal((html.match(/data-action="ov-declare"/g) ?? []).length, 3);
+  assert.equal((html.match(/data-action="ov-card"/g) ?? []).length, 3, '0.50.0: the buttons open the action card');
 });
 
 // ---- migration ----
@@ -343,13 +343,14 @@ test('player markup: day, actions left, three declare buttons, the viewer\'s own
   await gmSvc.act('scout', {text: 'A <script> tag.'}); await playerSvc.declare('travel');
   const html = travelHtml({state: playerSvc.publicState(), gm: false, userId: 'p1'}, H);
   assert.match(html, /Day 1/); assert.match(html, /2 of 3<\/strong> actions left/);
-  assert.deepEqual([...html.matchAll(/data-action="ov-declare" data-kind="(\w+)"/g)].map(m => m[1]), ['travel', 'scout', 'explore']);
+  assert.deepEqual([...html.matchAll(/data-action="ov-card" data-kind="(\w+)"/g)].map(m => m[1]), ['travel', 'scout', 'explore']);
   assert.match(html, /You asked to Travel\. Waiting for the GM\./); assert.match(html, /Waiting requests<\/h4>/);
   const journal = travelHtml({state: playerSvc.publicState(), gm: false, userId: 'p1', sub: 'journal'}, H);
   assert.match(journal, /A &lt;script&gt; tag\./); assert.doesNotMatch(journal, /<script>/);
   assert.doesNotMatch(html + journal, /ov-edit|ov-delete|ov-clear|ov-resolve|data-tab="settings"/);
-  const spent = travelHtml({state: {...playerSvc.publicState(), left: 0, used: 3}, gm: false, userId: 'p9'}, H);
-  assert.equal((spent.match(/<button type="button" disabled/g) ?? []).length, 3, 'declare buttons are disabled with none left');
+  const spent = travelHtml({state: {...playerSvc.publicState(), left: 0, used: 3}, gm: false, userId: 'p9', card: 'scout'}, H);
+  assert.equal((spent.match(/<button type="button" disabled/g) ?? []).length, 1, '0.50.0: the buttons stay open; the card says why and disables Take Action');
+  assert.match(spent, /No actions are left today\./);
 });
 
 // ---- the window ----
@@ -398,7 +399,7 @@ test('window: a player sees Travel second only while Travel for players is on; o
   let html = await appOf()._renderHTML();
   assert.deepEqual(tabsOf(html).map(t => t.tab), ['locations', 'travel']); assert.ok(!/ag-tab--gm/.test(html));
   const view = await appOf('travel')._renderHTML();
-  assert.match(view, /3 of 3<\/strong> actions left/); assert.match(view, /data-action="ov-declare"/);
+  assert.match(view, /3 of 3<\/strong> actions left/); assert.match(view, /data-action="ov-card"/);
   assert.doesNotMatch(view, /Party modifiers in detail|Mounted|Announce|GM only|ov-resolve|data-tab="settings"/);
   w.settings.set('travelForPlayers', false);
   html = await appOf('travel')._renderHTML();
@@ -519,9 +520,9 @@ test('window (0.40.0): a direct button opens the Action preview, Adjust cost cha
   await app.onAction({dataset: {action: 'ov-scout'}});
   assert.equal(w.settings.get('overland').used ?? 0, 0);
   let html = await app._renderHTML();
-  assert.match(html, /<h3 id="agl-pv-h">Scout/); assert.match(html, /Resolve Scout · 1 action/);
+  assert.match(html, /<h3 id="agl-pv-h">Scout/); assert.match(html, /Take Action · 1 action/);
   await app.onAction({dataset: {action: 'ov-pv-cost', delta: '1'}});
-  html = await app._renderHTML(); assert.match(html, /Resolve Scout · 2 actions/); assert.match(html, /Calculated 1/);
+  html = await app._renderHTML(); assert.match(html, /Take Action · 2 actions/); assert.match(html, /Calculated 1/);
   await app.onAction({dataset: {action: 'ov-pv-cancel'}});
   assert.equal(app.travelPreview, null); assert.doesNotMatch(await app._renderHTML(), /agl-pv-h/);
   assert.equal(w.settings.get('overland').used ?? 0, 0, 'Cancel spends nothing');

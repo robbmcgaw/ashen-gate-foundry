@@ -54,8 +54,8 @@ test('LOC-CR-01: the GM editor has Content / Visibility & map / Party Notes sub-
   const visibility = html.slice(html.indexOf('id="agl-editor-panel-visibility"'), html.indexOf('id="agl-editor-panel-party"'));
   assert.ok(panel('content'));
   assert.match(content, /data-bind="type"[\s\S]*data-block="description"/, 'Content: the fields, then the blocks');
-  assert.doesNotMatch(content, /Who Can See It|Unidentified Marker|data-bind="parentLocationId"|Linked Scenes/);
-  assert.match(visibility, /Who Can See It[\s\S]*Applies now[\s\S]*<h3>Place<\/h3>[\s\S]*Unidentified Marker &amp; Pin[\s\S]*Linked Scenes/);
+  assert.doesNotMatch(content, /Who Can See It|Map pin|data-bind="parentLocationId"|Linked Scenes/);
+  assert.match(visibility, /Who Can See It[\s\S]*Applies now[\s\S]*<h3>Place<\/h3>[\s\S]*Map pin[\s\S]*Linked Scenes/);
   assert.match(html, /id="agl-editor-panel-party" role="tabpanel"[^>]*hidden>/);
   assert.equal((html.match(/<footer class="ag-footer agl-footer">/g) ?? []).length, 1, 'one shared footer');
   // The head keeps the crumbs, Place on Scene, Move to… and Delete; the image is a thumbnail beside its field.

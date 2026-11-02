@@ -376,9 +376,9 @@ test('Action preview card: header, three headline numbers, chips, Calculated, GM
   assert.match(html, /Poor Visibility 2<\/li>/);
   assert.match(html, /<strong>Calculated:<\/strong>.*current tile only/); assert.match(html, /<strong>GM guidance:<\/strong>.*reduced encounter warning/);
   assert.match(html, /<textarea id="agl-ov-text"[^>]*>a &lt;b&gt;<\/textarea>/);
-  assert.equal((html.match(/ag-btn primary/g) ?? []).length, 1); assert.match(html, /data-action="ov-pv-resolve">Resolve Explore · 1 action<\/button>/);
+  assert.equal((html.match(/ag-btn primary/g) ?? []).length, 1); assert.match(html, /data-action="ov-pv-resolve">Take Action · 1 action<\/button>/);
   assert.match(html, /data-action="ov-pv-cancel"/); assert.match(html, /Adjust cost/); assert.match(html, /Override a condition for this action/);
-  const adj = previewCard(pv, {cost: 2}, {...H}); assert.match(adj, /Resolve Explore · 2 actions/); assert.match(adj, /Calculated 1/);
+  const adj = previewCard(pv, {cost: 2}, {...H}); assert.match(adj, /Take Action · 2 actions/); assert.match(adj, /Calculated 1/);
   const blocked = previewCard({...pv, left: 0, blocked: {reason: 'No actions are left today. Start a New day, or adjudicate this one at the table.'}}, {}, H);
   assert.match(blocked, /<button type="button" disabled class="ag-btn primary"|disabled/); assert.match(blocked, /role="alert">No actions are left today/);
   const travel = previewCard(gmApi.overland.previewAction({action: 'travel', area: 'LOC-TEST-CAMP', destination: 'LOC-TEST-FAR'}), {}, {...H, areas: gmApi.overland.previewAction ? [{id: 'LOC-TEST-FAR', name: '[TEST] Far Marsh', kind: 'location'}] : []});

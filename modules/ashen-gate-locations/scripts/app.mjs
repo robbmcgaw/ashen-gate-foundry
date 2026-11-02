@@ -1,6 +1,6 @@
 /** The Locations window: GM builder (list + editor + GM Setup) and the player viewer, one class. */
 import {MODULE_ID, THREATS, FIELDS, SECTIONS, BLOCKS, GM_ONLY_BLOCKS, DETAIL_PREFIX, LOOT_STATUSES, LOOT_STATUS_LABELS, NOTE_DOC_TYPES, FACTION_DOC_TYPES, NPC_DOC_TYPES, GATHERING, STATES, STATE_LABELS,
-  DEFAULT_UNIDENTIFIED_LABEL, PIN_DEFAULTS, inheritedPin, esc, clone, threatLabel, normalizeLocation, normalizeLayout, reorder, effectiveConditions, newKey, newNode, nodeName, materialIdOf,
+  DEFAULT_UNIDENTIFIED_LABEL, PIN_DEFAULTS, inheritedPin, esc, clone, threatLabel, normalizeLocation, normalizeLayout, reorder, effectiveConditions, mergeChildren, layoutWithChildren, newKey, newNode, nodeName, materialIdOf,
   hasUnpublishedChanges, parentMap, PARTY_NOTES, isPlaceable, passesConditions, EXOTIC_MODES, EXOTIC_CONDITIONS, normalizeExotics, isTierDefaultDc,
   isNodeRef, activityLabel, ACTIVITY_LABELS, TYPE_SUGGESTIONS, ROUTES_RETIRED} from './model.mjs';
 import {BANNER_WIDTH, BEAST_ID} from './model.mjs';
@@ -23,7 +23,9 @@ import {setDragging} from './canvas-drop.mjs';
 import {captureView, restoreView, keepScroll} from './keep-view.mjs';
 import {readDrop, resolveItemDrop, itemIdOf} from './ag-item-drop.mjs';
 import {overland, ACTIONS as ACTION_NAMES} from './overland.mjs';
-import {travelHtml} from './overland-view.mjs';
+import {testPlayerIds} from './ag-test-players.mjs';
+import {travelHtml, travelListHtml} from './overland-view.mjs';
+import {listGroups} from './travel-places.mjs';
 import {resetDayDialog} from './overland-reset.mjs';
 import {namesForUsers} from './who-names.mjs';
 import {OVERLAND_CONDITIONS, effectiveLocationConditions} from './overland-conditions.mjs';
@@ -209,6 +211,13 @@ export function listContext() {
 const Base = foundry.applications.api.ApplicationV2;
 /** In-place toggle for the Player Preview: shows or hides the cards of the other states. No re-render, so focus stays on the checkbox. */
 export function bindPreviewToggle(root) {
+  // 0.50.0: "Preview as" (Everyone, or a Test player from General Manager): Places Here follows what that player can open. Redraws the preview body only.
+  const as = root?.querySelector?.('#agl-preview-as');
+  as?.addEventListener('change', () => {
+    LocationsApp.previewAs = as.value;
+    const wrap = root.querySelector('.agl-preview');
+    if (wrap && LocationsApp.instance) { wrap.outerHTML = LocationsApp.instance.previewHtml(LocationsApp.previewOthers()); bindPreviewToggle(root); root.querySelector('#agl-preview-as')?.focus({preventScroll: true}); }
+  });
   const box = root?.querySelector?.('#agl-preview-others');
   if (!box) return;
   box.addEventListener('change', () => {
@@ -219,6 +228,7 @@ export function bindPreviewToggle(root) {
 export class LocationsApp extends Base {
   static DEFAULT_OPTIONS = {id: 'ag-locations', classes: ['ag-app', 'agl-app'], window: {title: 'Ashen Gate | Locations', resizable: true}, position: {width: 980, height: 720}};
   static instance = null;
+  static previewAs = '';
   /** Tree mode folders the GM (or player) opened. Kept while the game is open, across closing and reopening the window. */
   static treeOpen = new Set();
   static async show(id = null) {
@@ -768,6 +778,8 @@ export class LocationsApp extends Base {
       ${v.teaser ? `<p class="agl-desc">${esc(v.teaser).replace(/\n/g, '<br>')}</p>` : '<p class="agl-hint">Nothing more is known about this place yet.</p>'}
       ${partyNotes ? this.partyNotesHtml(v.key) : ''}
     </article>`;
+    // 0.50.0: a child with a narrower audience is not in the shared copy; this reader's own views add it (a preview already merged it for the previewed player).
+    const kids = !preview && !this.gm ? mergeChildren(v, api().listLocations({includeUnidentified: true})) : v.children ?? [];
     const quests = questChoices();
     const link = (label, uuid) => uuid ? go(label, 'open-doc', {uuid}) : esc(label);
     const card = (title, body) => body ? `<section class="ag-card"><h3>${title}</h3>${body}</section>` : '';
@@ -781,7 +793,7 @@ export class LocationsApp extends Base {
     const blocks = {
       description: v.description ? `<p class="agl-desc">${paras(v.description)}</p>` : '',
       conditions: card('Conditions', ul((v.conditions ?? []).map(c => `<span class="agl-entry agl-condrow"><strong class="agl-condrow__name">${esc(c.label)}</strong>${c.text ? `<span class="agl-condrow__text">${esc(c.text)}</span>` : ''}</span>`))),
-      children: card('Places Here', ul((v.children ?? []).map(place))),
+      children: card('Places Here', ul(kids.map(place))),
       resources: card('Gathering Resources', ul((v.resources ?? []).map(r => `<span class="agl-entry${r.exhausted ? ' agl-exhausted' : ''}">${link(nodeName(r), r.uuid)}${r.quantity > 1 ? ` ×${r.quantity}` : ''}
         <small>${[r.skill, `Tier ${r.tier}`, r.dc && `DC ${r.dc}`].filter(Boolean).map(esc).join(' · ')}</small></span>
         ${r.exhausted ? '<span class="ag-badge">Exhausted</span>' : `<span class="ag-badge ${r.available ? 'ag-badge--ok' : ''}">${r.available ? 'Available' : 'Unavailable'}</span>`}${r.note ? `<small>${esc(r.note)}</small>` : ''}`))),
@@ -807,7 +819,7 @@ export class LocationsApp extends Base {
       ${v.type || v.region ? `<p class="agl-meta">${[v.type, v.region].filter(Boolean).map(esc).join(' · ')}</p>` : ''}
       ${v.parent && !crumbs.length ? `<p class="agl-meta">Part of ${place(v.parent)}</p>` : ''}
       ${v.img ? `<img class="agl-img" src="${esc(v.img)}" alt="">` : ''}
-      ${(v.layout ?? normalizeLayout([], v.details ?? [])).map(k => blocks[k] ?? '').join('')}
+      ${(kids.length ? layoutWithChildren(v.layout, v.details ?? []) : v.layout ?? normalizeLayout([], v.details ?? [])).map(k => blocks[k] ?? '').join('')}
       ${partyNotes && !this.gm ? this.shopsCardHtml(v) : ''}
       ${partyNotes ? this.partyNotesHtml(v.key) : ''}
     </article>`;
@@ -976,11 +988,12 @@ export class LocationsApp extends Base {
       const o = ovOf(c.source.id, c.key);
       const ov = f => `data-ov="${esc(`${c.source.id}|${c.key}|${f}`)}"`;
       return `<li class="agl-inherited${c.disabled ? ' agl-off' : ''}"><span class="agl-entry agl-condrow"><span class="agl-condrow__name"><strong>${esc(c.original.label)}</strong> <small>from ${esc(c.source.name)}</small>
-          ${c.disabled ? '<span class="ag-badge">Off here</span>' : c.overridden ? '<span class="ag-badge ag-badge--warn">Changed here</span>' : ''}</span>
+          ${c.disabled ? `<span class="ag-badge">${c.decidedBy === 'above' ? `Off by ${esc(c.by.name)}` : 'Off here'}</span>` : c.overridden ? '<span class="ag-badge ag-badge--warn">Changed here</span>' : ''}</span>
           ${c.original.text ? `<span class="agl-condrow__text">${esc(c.original.text)}</span>` : ''}</span>
         <input type="text" ${ov('label')} value="${esc(o?.label ?? '')}" placeholder="Label here (optional)" aria-label="Override label for ${esc(c.original.label)}">
         <input type="text" ${ov('text')} value="${esc(o?.text ?? '')}" placeholder="Text here (optional)" aria-label="Override text for ${esc(c.original.label)}">
-        ${btn('cond-off', c.disabled ? 'Turn back on' : 'Turn off here', {kind: 'sm', data: {from: c.source.id, ckey: c.key}, title: `Only this location. ${c.source.name} is not changed.`})}</li>`;
+        ${btn('cond-off', c.disabled ? (c.decidedBy === 'above' ? 'Show again here' : 'Turn back on') : 'Turn off here', {kind: 'sm', data: {from: c.source.id, ckey: c.key, off: c.disabled ? '1' : '0'}, title: `This place and the places inside it. ${c.source.name} is not changed.`})}
+        <small class="agl-hint">${c.disabled && c.decidedBy === 'above' ? `Showing it again here also shows it for places inside ${esc(d.name || 'this place')}.` : `Also ${c.disabled ? 'off' : 'turned off'} for places inside ${esc(d.name || 'this place')}.`}</small></li>`;
     });
     const ownConditions = rows('conditions', e => `<span class="agl-entry agl-cond">${text(`conditions.${e.key}.label`, e.label, 'Condition', 'Condition name')}${text(`conditions.${e.key}.text`, e.text, 'Effect / description', 'Condition text')}</span>`);
     const conditions = inherited.length || ownConditions ? `${inherited.length ? `<ul class="ag-list agl-entries">${inherited.join('')}</ul>` : ''}${ownConditions}` : '';
@@ -1164,16 +1177,18 @@ export class LocationsApp extends Base {
     // 0.25.0: what this place gets from the Regions above it when it sets nothing itself (then the world setting, then Foundry's icons).
     const inh = inheritedPin(d.parentLocationId, all, d.id);
     const fallbackImg = inh.img || PIN_DEFAULTS.img, fallbackUnk = inh.unidentifiedImg || setting('unknownPinImage', '') || PIN_DEFAULTS.unidentifiedImg, fallbackSize = inh.size || PIN_DEFAULTS.size, fallbackUnkSize = inh.unidentifiedSize || fallbackSize;
+    const regionSize = d.isRegion ? normalizeStateLooks(setting('pinStateLooks', {})).revealed?.regionSize || 0 : 0;
     const path = (f, label, placeholder, scope = 'pin') => `<div class="ag-field agl-field"><label for="agl-${scope}-${f}">${label}</label><div class="agl-field__row">
       <input id="agl-${scope}-${f}" type="text" data-bind="${scope}.${f}" value="${esc(d[scope][f])}" placeholder="${esc(placeholder)}">${btn('browse-pin', '', {icon: 'fa-solid fa-folder-open', title: `Browse for the ${label.toLowerCase()}`, data: {field: f, scope}})}</div></div>`;
     return `<section class="ag-card agl-section">
-      <header class="ag-card__head"><h3>Unidentified Marker &amp; Pin</h3></header>
+      <header class="ag-card__head"><h3>Map pin</h3></header>
+      <h4 class="agl-subhead">Pin size</h4>
       <div class="ag-form-grid">
-        <div class="ag-field agl-field"><label for="agl-unid">Unidentified label</label><input id="agl-unid" type="text" data-bind="unidentifiedLabel" value="${esc(d.unidentifiedLabel)}" placeholder="${esc(world)} (world default)"></div>
-        <div class="ag-field agl-field"><label for="agl-pin-size">Pin size</label><input id="agl-pin-size" type="number" min="16" max="256" step="1" data-bind="pin.size" value="${d.pin.size || ''}" placeholder="${fallbackSize}" ${d.pinKeepProportions && d.pinBannerWidth ? 'disabled' : ''}>
-          <small class="agl-hint" id="agl-pin-size-note" ${d.pinKeepProportions && d.pinBannerWidth ? '' : 'hidden'}>Using Banner width</small></div>
+        <div class="ag-field agl-field"><label for="agl-pin-size">Revealed pin size (pixels)</label><input id="agl-pin-size" type="number" min="16" max="256" step="1" data-bind="pin.size" value="${d.pin.size || ''}" placeholder="${regionSize || fallbackSize}" ${d.pinKeepProportions && d.pinBannerWidth ? 'disabled' : ''}>
+          <small class="agl-hint" id="agl-pin-size-note" ${d.pinKeepProportions && d.pinBannerWidth ? '' : 'hidden'}>Banner width is set, so the size follows it. Clear Banner width to set a size.</small>
+          <small class="agl-hint">${d.isRegion ? 'This Region\'s own size beats the world Regions size (GM Setup). It does not change the places inside; use the defaults below for those. ' : ''}Blank uses ${regionSize ? 'the world Regions size' : 'the size from above or the default'}. A pin whose size you changed in Foundry's Note settings keeps your change.</small></div>
         <div class="ag-field agl-field"><label for="agl-pin-unsize">Unidentified pin size (pixels)</label><input id="agl-pin-unsize" type="number" min="16" max="256" step="1" data-bind="pin.unidentifiedSize" value="${d.pin.unidentifiedSize || ''}" placeholder="${fallbackUnkSize}">
-          <small class="agl-hint">Leave blank to use the pin size</small></div>
+          <small class="agl-hint">Leave blank to use the revealed size.</small></div>
       </div>
       <label class="ag-field ag-field--inline agl-switch"><input type="checkbox" data-toggle="pinKeepProportions" ${d.pinKeepProportions ? 'checked' : ''}> Keep pin art proportions</label>
       <p class="agl-hint">Draws the pin wider or taller to match the image. Pin size sets the height.</p>
@@ -1183,17 +1198,19 @@ export class LocationsApp extends Base {
       <p class="agl-hint">Leave empty to use Pin size as the height. With a width, the pin is that wide and the height follows the image. <span id="agl-banner-drawn" data-size="${d.pin.size || fallbackSize}" data-img="${esc(d.pin.img || fallbackImg)}"></span></p>
       <label class="ag-field ag-field--inline agl-switch"><input type="checkbox" data-toggle="pinShowNameWithProportions" ${d.pinShowNameWithProportions ? 'checked' : ''}> Show the name under the pin</label>
       <p class="agl-hint">The wide art usually carries the name, so it is hidden by default.</p>` : ''}
+      <h4 class="agl-subhead">While unidentified</h4>
+      <div class="ag-field agl-field"><label for="agl-unid">Unidentified label</label><input id="agl-unid" type="text" data-bind="unidentifiedLabel" value="${esc(d.unidentifiedLabel)}" placeholder="${esc(world)} (world default)"></div>
       <div class="ag-field agl-field"><label for="agl-teaser">Teaser (players see this while unidentified)</label><textarea id="agl-teaser" rows="2" data-bind="teaser" placeholder="Optional, e.g. Smoke rises beyond the ridge.">${esc(d.teaser)}</textarea></div>
       <div class="ag-form-grid">
         ${path('img', 'Pin image (revealed)', fallbackImg)}
         ${path('unidentifiedImg', 'Pin image (hidden / unidentified)', fallbackUnk)}
       </div>
-      <h4 class="agl-subhead">Default pin for places inside this one</h4>
+      <h4 class="agl-subhead">Pin defaults for places inside this one</h4>
       <p class="agl-hint">Any place inside this one (and inside those) uses these when it has no pin image or size of its own. A place's own value always wins, and the nearest place above it that sets one is used. GM only; players never receive these.</p>
       <div class="ag-form-grid">
         ${path('img', 'Default pin image (revealed)', fallbackImg, 'childPin')}
         ${path('unidentifiedImg', 'Default pin image (hidden / unidentified)', fallbackUnk, 'childPin')}
-        <div class="ag-field agl-field"><label for="agl-childPin-size">Default pin size</label><input id="agl-childPin-size" type="number" min="16" max="256" step="1" data-bind="childPin.size" value="${d.childPin.size || ''}" placeholder="${fallbackSize}"></div>
+        <div class="ag-field agl-field"><label for="agl-childPin-size">Default revealed pin size (pixels)</label><input id="agl-childPin-size" type="number" min="16" max="256" step="1" data-bind="childPin.size" value="${d.childPin.size || ''}" placeholder="${fallbackSize}"></div>
         <div class="ag-field agl-field"><label for="agl-childPin-unsize">Default unidentified pin size (pixels)</label><input id="agl-childPin-unsize" type="number" min="16" max="256" step="1" data-bind="childPin.unidentifiedSize" value="${d.childPin.unidentifiedSize || ''}" placeholder="Leave blank to use the pin size"></div>
       </div>
       <p class="agl-hint">Players can read a pin's label and image path, never its name or ID. Don't name image files after secrets. Changing a placed pin's image or size in Foundry's Note settings keeps that pin as you set it.</p>
@@ -1572,18 +1589,36 @@ export class LocationsApp extends Base {
         // The player-readable copy of the party totals is refreshed from here (gear changes between actions); it writes only when something differs.
         if (!this.travelSyncing) { this.travelSyncing = true; overland().syncPublic().catch(() => {}).finally(() => { this.travelSyncing = false; }); }
         return travelHtml({state: o.state(), mods: o.partyModifiers(), gm: true, userId: game.user?.id ?? '', text: this.travelText ?? '', preview, pv: this.travelPreview ?? {},
-          areas: overland().areas(), sub: this.travelSub()}, {esc, btn});
+          areas: overland().areas(), sub: this.travelSub(),
+          listHtml: this.travelSub() === 'settings' ? travelListHtml(listGroups(api().listLocations({archived: 'exclude'}), o.travelList().entries, this.travelListQ ?? ''), o.travelList(), this.travelListQ ?? '', {esc, btn}) : ''}, {esc, btn});
       }
       const st = o.publicState();
-      let places = [];
-      if (st.pathfinder?.userId === game.user?.id) { try { places = api().listLocations({revealedOnly: true}).filter(v => v.id && v.state === 'revealed').map(v => ({id: v.id, name: v.name})).sort((a, b) => a.name.localeCompare(b.name)); } catch { places = []; } }
-      return travelHtml({state: st, gm: false, userId: game.user?.id ?? '', sub: this.travelSub(), places}, {esc, btn});
+      let groups = [];
+      if (st.pathfinder?.userId === game.user?.id) { try { groups = o.places().groups; } catch { groups = []; } }
+      // 0.50.0: the picker keeps what was chosen while the day's destination is unchanged; once the GM confirms (or New day), it shows the day's destination.
+      const pick = this.travelPick && this.travelPick.base === (st.destKey ?? '') ? this.travelPick.ref : '';
+      return travelHtml({state: st, gm: false, userId: game.user?.id ?? '', sub: this.travelSub(), groups, pick, card: this.travelSub() === 'today' ? this.travelCard ?? null : null}, {esc, btn});
     } catch (err) {
       return `<div class="ag-empty"><i class="fa-solid fa-person-hiking" aria-hidden="true"></i><p class="ag-empty__title">Travel can't be shown</p><p class="ag-empty__text">${esc(err?.message ?? String(err))}</p></div>`;
     }
   }
   /** 0.49.0: the Travel sub-tab showing (Today, Journal, Settings for the GM); remembered per user. */
   travelSub() { const v = uiMem().get('travelSub', 'today'); return v === 'journal' || (v === 'settings' && this.gm) ? v : 'today'; }
+  /** The day's destination key as a player reads it (what the picker is based on). */
+  travelBaseKey() { try { return api().overland.publicState().destKey ?? ''; } catch { return ''; } }
+  /** Closes the player's action card; focus goes back to the button that opened it (not when a click elsewhere closed it). */
+  travelCardClose(refocus = true) {
+    const kind = this.travelCard; this.travelCard = null;
+    return this.redrawTravel(refocus && kind ? `[data-action="ov-card"][data-kind="${kind}"]` : '#agl-none');
+  }
+  /** GM: changes the Travel list at once (like Mounted). `change(list)` gets [{id, rumor}] and returns the new list, or null for "every revealed place". */
+  async travelListChange(change, selector) {
+    try {
+      const o = api().overland, res = await o.setTravelList(change(o.travelList().entries.map(e => ({id: e.id, rumor: e.rumor}))));
+      if (res.droppedProposal) ui.notifications?.info(`The Pathfinder's proposal for ${res.droppedProposal} was dropped: it is no longer on the list.`);
+    } catch (err) { ui.notifications?.warn(err?.message ?? String(err)); }
+    await this.redrawTravel(selector);
+  }
   /** The request the open Action preview stands for (same shape previewAction and resolveAction take). */
   travelPreviewRequest() {
     const p = this.travelPreview;
@@ -1679,7 +1714,7 @@ export class LocationsApp extends Base {
     });
     // 0.49.0: Travel sub-tabs (Today, Journal, Settings): only the Travel pane redraws, so the scroll position and focus stay.
     for (const b of root.querySelectorAll('.agl-overland .ag-tabs--sub [data-tab]')) b.addEventListener('click', () => {
-      uiMem().set('travelSub', b.dataset.tab);
+      uiMem().set('travelSub', b.dataset.tab); this.travelCard = null;
       this.redrawTravel(`.agl-overland .ag-tabs--sub [data-tab="${b.dataset.tab}"]`);
     });
     // 0.19.0 (LOC-A11Y-06): typing in the search box re-renders once the typing pauses, not on every key.
@@ -1715,6 +1750,22 @@ export class LocationsApp extends Base {
     root.querySelector('#agl-ov-text')?.addEventListener('input', e => { this.travelText = e.target.value; });
     root.querySelector('#agl-ov-area')?.addEventListener('change', e => this.travelDo('#agl-ov-area', s => s.setArea(e.target.value || null)));
     root.querySelector('#agl-ov-dest')?.addEventListener('change', e => this.travelDo('#agl-ov-dest', s => s.setDestination(e.target.value || null)));
+    root.querySelector('#agl-ov-prop')?.addEventListener('change', e => { this.travelPick = {ref: e.target.value, base: this.travelBaseKey()}; });
+    // 0.50.0: the action card closes with Esc or a click outside it; focus goes back to the button that opened it.
+    root.querySelector('#agl-ov-card')?.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); this.travelCardClose(); } });
+    root.querySelector('.agl-overland')?.addEventListener('click', e => {
+      if (this.travelCard && !e.target.closest?.('#agl-ov-card, [data-action="ov-card"]')) this.travelCardClose(false);
+    });
+    // 0.50.0: Travel > Settings > Places players can travel to: search only hides rows (no redraw), so typing never loses focus.
+    const tlQ = root.querySelector('#agl-tl-q');
+    const tlFilter = () => {
+      const q = (tlQ?.value ?? '').trim().toLowerCase();
+      for (const row of root.querySelectorAll('[data-tl-row]')) row.hidden = !!q && !row.dataset.name.includes(q);
+      for (const reg of root.querySelectorAll('[data-tl-region]')) reg.hidden = !!q && ![...reg.querySelectorAll('[data-tl-row]')].some(r => !r.hidden);
+    };
+    if (tlQ) { tlFilter(); tlQ.addEventListener('input', () => { this.travelListQ = tlQ.value; tlFilter(); }); }
+    for (const c of root.querySelectorAll('[data-action="tl-toggle"]')) c.addEventListener('change', () => this.travelListChange(list => (c.checked ? [...list.filter(e => e.id !== c.dataset.id), {id: c.dataset.id}] : list.filter(e => e.id !== c.dataset.id)), `[data-action="tl-toggle"][data-id="${c.dataset.id}"]`));
+    for (const r of root.querySelectorAll('[data-action="tl-rumor"]')) r.addEventListener('change', () => this.travelListChange(list => list.map(e => (e.id === r.dataset.id ? {...e, rumor: r.value.trim()} : e)), `[data-action="tl-rumor"][data-id="${r.dataset.id}"]`));
     root.querySelector('#agl-ov-pf')?.addEventListener('change', e => this.travelDo('#agl-ov-pf', s => s.setPathfinder(e.target.value || null)));
     root.querySelector('#agl-pv-terrain')?.addEventListener('change', e => this.travelPreviewSet({terrain: e.target.value, cost: null}, '#agl-pv-terrain'));
     root.querySelector('#agl-pv-reached')?.addEventListener('change', e => this.travelPreviewSet({reached: e.target.value}, '#agl-pv-reached'));
@@ -1822,7 +1873,7 @@ export class LocationsApp extends Base {
   /** The child's override of an inherited condition, created when first needed. */
   override(from, conditionKey) {
     let o = this.draft.conditionOverrides.find(x => x.from === from && x.conditionKey === conditionKey);
-    if (!o) this.draft.conditionOverrides.push(o = {key: newKey(), visible: true, from, conditionKey, disabled: false, label: '', text: ''});
+    if (!o) this.draft.conditionOverrides.push(o = {key: newKey(), visible: true, from, conditionKey, disabled: false, reenable: false, label: '', text: ''});
     return o;
   }
   /** 0.27.1: keeps the Banner width number and slider in step, greys Pin size while a width is set, and refreshes the 'Draws about' text. No re-render, so focus stays. */
@@ -1946,7 +1997,25 @@ export class LocationsApp extends Base {
   async onAction(el) {
     const action = el.dataset.action;
     if (action === 'help') return this.help();
-    if (action === 'ov-declare') return this.travelDo('[data-action="ov-declare"][data-kind="' + el.dataset.kind + '"]', async () => { await api().overland.declare(el.dataset.kind); ui.notifications?.info('Asked the GM.'); });
+    if (action === 'ov-card') {
+      const kind = el.dataset.kind;
+      if (this.travelCard === kind) return this.travelCardClose();
+      this.travelCard = kind;
+      await this.redrawTravel(`#agl-ov-card [data-action="ov-declare"]:not([disabled]), #agl-ov-card [data-action="ov-card-close"]`);
+      return;
+    }
+    if (action === 'ov-card-close') return this.travelCardClose();
+    // Take Action: the same call the old button made. The card closes and focus goes back to the button that opened it.
+    if (action === 'ov-declare') {
+      const kind = el.dataset.kind; this.travelCard = null;
+      return this.travelDo(`[data-action="ov-card"][data-kind="${kind}"]`, async () => { await api().overland.declare(kind); ui.notifications?.info('Asked the GM.'); });
+    }
+    if (action === 'tl-add' || action === 'tl-remove') {
+      const ids = (el.dataset.ids ?? '').split(' ').filter(Boolean);
+      return this.travelListChange(list => (action === 'tl-add' ? [...list, ...ids.filter(id => !list.some(e => e.id === id)).map(id => ({id}))] : list.filter(e => !ids.includes(e.id))), `[data-action="${action}"][data-ids="${el.dataset.ids}"]`);
+    }
+    if (action === 'tl-clear') return this.travelListChange(() => [], '#agl-tl-q');
+    if (action === 'tl-off') return this.travelListChange(() => null, '#agl-tl-q');
     // Spending actions: the optional text box goes on the journal card, then empties.
     const spent = async run => { const text = this.travelText ?? ''; await run(text); this.travelText = ''; };
     if (/^ov-(travel|scout|explore)$/.test(action)) return this.travelPreviewSet({action: action.slice(3), terrain: '', reached: '', override: null, requestUserId: null, cost: null}, `[data-action="${action}"]`);
@@ -1975,9 +2044,10 @@ export class LocationsApp extends Base {
     if (action === 'ov-propose') {
       const pick = this.element?.querySelector('#agl-ov-prop')?.value;
       if (!pick) return ui.notifications?.warn('Choose a place to propose.');
+      this.travelPick = {ref: pick, base: this.travelBaseKey()};
       return this.travelDo('[data-action="ov-propose"]', async () => { await api().overland.propose(pick); ui.notifications?.info('Proposed to the GM.'); });
     }
-    if (action === 'ov-prop-ok') return this.travelDo('[data-action="ov-prop-ok"]', s => s.confirmProposal());
+    if (action === 'ov-prop-ok') return this.travelDo('#agl-ov-dest', s => s.confirmProposal());
     if (action === 'ov-prop-no') return this.travelDo('#agl-ov-dest', s => s.dismissProposal());
     if (action === 'ov-apply') return this.travelDo('[data-action="ov-apply"]', s => s.applyPlaceConditions());
     if (action === 'ov-open') {
@@ -2229,7 +2299,11 @@ export class LocationsApp extends Base {
         this.element.querySelector(`[data-bind="details.${CSS.escape(key)}.title"]`)?.focus();
         return;
       }
-      case 'cond-off': { const o = this.override(el.dataset.from, el.dataset.ckey); o.disabled = !o.disabled; this.touch(); return this.render(); }
+      case 'cond-off': {
+        // 0.50.0: off here also turns it off for the places inside; "Turn back on" / "Show again here" turns it on for this place and those inside (an explicit re-enable beats an ancestor's off).
+        const o = this.override(el.dataset.from, el.dataset.ckey), nowOff = o.disabled || el.dataset.off === '1';
+        o.disabled = !nowOff; o.reenable = nowOff; this.touch(); return this.render();
+      }
       case 'add-note': return this.addEntry('notes', {title: '', text: '', uuid: '', docType: ''});
       case 'add-hazard': return this.hazardDialog();
       case 'edit-hazard': { const h = this.draft.hazards.find(x => x.id === el.dataset.id); return h && this.hazardDialog(h); }
@@ -2388,8 +2462,10 @@ export class LocationsApp extends Base {
   /** The Player Preview body. Shows the current state's card; the other states' cards are present but hidden until the toggle is on. */
   previewHtml(showOthers = false) {
     const d = normalizeLocation(this.draft), cur = this.draft.state;
+    const asOptions = testPlayerIds().map(id => game.users?.get?.(id)).filter(u => u && !u.isGM).map(u => ({id: u.id, name: u.character?.name || u.name}));
+    if (!asOptions.some(u => u.id === LocationsApp.previewAs)) LocationsApp.previewAs = '';
     const part = st => {
-      const v = api().previewLocation(d, st);
+      const v = api().previewLocation(d, st, {asUserId: LocationsApp.previewAs || ''});
       const current = cur === st;
       return `<section class="agl-preview__part" data-state="${st}"${current ? ' data-current="1"' : showOthers ? '' : ' hidden'}><h3>${STATE_LABELS[st]}${current ? ' (current)' : ''}</h3>${this.viewerHtml(v, {partyNotes: false, preview: true})}</section>`;
     };
@@ -2397,6 +2473,7 @@ export class LocationsApp extends Base {
       ? `<section class="agl-preview__part" data-state="hidden" data-current="1"><h3>${STATE_LABELS.hidden} (current)</h3><p>Hidden: players see nothing.${isPlaceable(d) ? ' Its pins on a map are invisible to them too.' : ''}</p></section>` : '';
     return `<div class="agl-app agl-preview">
       <p class="agl-hint">This is what players would see after you publish your current edits. Quest names follow Quest Log's own visibility.</p>
+      ${asOptions.length ? `<div class="ag-field agl-field"><label for="agl-preview-as">Preview as</label><select id="agl-preview-as"><option value="">Everyone</option>${asOptions.map(u => `<option value="${esc(u.id)}"${u.id === LocationsApp.previewAs ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>` : ''}
       ${hiddenCard}${part('unidentified')}${part('revealed')}
       <label class="ag-field ag-field--inline agl-preview__toggle"><input type="checkbox" id="agl-preview-others" ${showOthers ? 'checked' : ''}> Also show the other states</label></div>`;
   }
@@ -2506,15 +2583,16 @@ export class LocationsApp extends Base {
         '<strong>Reorder:</strong> drag a grip, or use the arrows (Alt+Up / Alt+Down on a grip), to move a block or an entry. Players see published blocks in your order.',
         '<strong>Beasts</strong> (Content sub-tab, next to People) lists the creature Actors that may roam here. It is for you only: drop a creature Actor on the block, or choose one and click <strong>Link</strong>, and add a note for yourself. Players never see this list, whatever else you turn on: it is not published, not in Player Preview, and not in anything a player can read.',
         '<strong>Loot &amp; Rewards:</strong> drag an Item in (world or compendium) or add a plain reward. It is a link only: nothing is given to anyone. Set <em>Available / Discovered / Taken</em> yourself.',
-        'Quests come from Quest Log. Clicking one opens the Quest Log.']),
+        'Quests come from Quest Log. Clicking one opens the Quest Log.',
+        '<strong>Inherited conditions:</strong> <em>Turn off here</em> also turns the condition off for every place inside this one (the row says <em>Off by &lt;name&gt;</em> there). <em>Show again here</em> brings it back for that place and the places inside it.']),
       topic('Visibility', [
         'Each location is <strong>Hidden</strong> (players see nothing), <strong>Unidentified</strong> (players see only its label and teaser) or <strong>Revealed</strong>. The buttons next to the name change it at once.',
         '<strong>Save Changes</strong> is private. Players see edits only after <strong>Publish</strong> (or Reveal). <strong>Publish all changes…</strong> (top of the list, GM) publishes every revealed or unidentified location that has saved changes in one step, after asking; Hidden and archived locations are skipped. <strong>Player Preview</strong> shows what they would see in the location\'s current state; tick <em>Also show the other states</em> to compare (your choice is remembered on this computer). A state change or Place on Scene with unsaved edits asks <em>Save and …</em> first.',
         'The <i class="fa-solid fa-eye"></i> toggles decide what players see once revealed, and each section has its own switch.',
         '<strong>Who Can See It</strong> (<em>Applies now</em>): <em>Everyone</em>, or <em>Selected players</em> only. Other players get nothing, not even its pin, exactly as if it were Hidden, unless you tick <em>Everyone else sees it as unidentified</em>: they then see an unidentified marker at the same spot (a second, generic pin that follows the real one; you see both on the scene) and cannot open the real page. Players who can see it may <em>Share with…</em> others (you can turn that off); you see who shared with whom and can untick anyone. Players are named by their characters\' first names (a player with no character shows by user name); <em>Also known to</em> on a player\'s card lists only names that player may already see.']),
       topic('Map pins', [
-        '<strong>Place on Scene</strong> (in the editor head) or drag a location from the list onto the map to add a Map Note. Double-click the note to open the location. The pin shows the unidentified label and image until the location is revealed, and an unidentified pin\'s label is always drawn under it (not only on hover); set pin art under <em>Unidentified Marker &amp; Pin</em>.',
-        '<strong>Default pin for places inside this one</strong> (Visibility &amp; map, GM only): give a Region such as a country or a town a pin image for revealed places, one for hidden / unidentified places, and a pin size, and every place inside it (and inside those) uses them. Order: the place\'s own value, then the nearest place above it that sets one, then <em>GM Setup</em>\'s default unidentified image, then Foundry\'s icons. A place\'s own value is never changed. Placed pins update when you Save; a pin whose image or size you changed in Foundry\'s Note settings keeps your change. The empty boxes show what the place would use now.',
+        '<strong>Place on Scene</strong> (in the editor head) or drag a location from the list onto the map to add a Map Note. Double-click the note to open the location. The pin shows the unidentified label and image until the location is revealed, and an unidentified pin\'s label is always drawn under it (not only on hover); set pin art under <em>Map pin</em>.',
+        '<strong>Pin defaults for places inside this one</strong> (Visibility &amp; map, GM only): give a Region such as a country or a town a pin image for revealed places, one for hidden / unidentified places, and a pin size, and every place inside it (and inside those) uses them. Order: the place\'s own value, then the nearest place above it that sets one, then <em>GM Setup</em>\'s default unidentified image, then Foundry\'s icons. A place\'s own value is never changed. Placed pins update when you Save; a pin whose image or size you changed in Foundry\'s Note settings keeps your change. The empty boxes show what the place would use now.',
         '<strong>Keep pin art proportions</strong> (Visibility &amp; map, next to Pin size, per location): off by default, so a pin is Foundry\'s square. Tick it and Save Changes and that location\'s pin is drawn wider or taller to match its image, e.g. a wide banner for a district label. <em>Pin size</em> sets the height; the width follows the picture, up to 4 times the height (a taller picture is limited the same way; anything more extreme is shown whole, smaller, inside that limit). The frame, shading, click and drag follow the new shape. <strong>Banner width</strong> (appears while this is on; empty = off) draws the pin that many pixels wide (48 to 1024) and the height follows the image, with the same 4:1 limit; <em>Pin size</em> is greyed while a width is set, and \'Draws about W x H\' shows the result. A pin whose size you changed in Foundry\'s own Note settings ignores the Banner width and uses that size as its height, as before. The name under the pin is hidden (the art usually carries the name); tick <em>Show the name under the pin</em> beside it to bring it back. It applies to whichever image the pin shows, needs no Publish, and is not inherited by places inside a Region.',
         '<strong>Active</strong> (editor head, GM only) marks where the party is now; several places can be active. It applies at once (no Publish), shows a <em>Here now</em> badge to players who can see the place and tells them "The party is now at …". A hidden place asks <em>Reveal and make active?</em> first. Filters → Status → Active lists them. Other modules read the active places through the Locations API.',
         '<strong>Show to Players</strong> (editor head, GM only) opens the location in every other connected player\'s Locations window, like Foundry\'s Show to Players for journals. Players see only what they could already see: an unidentified place opens its unidentified card, and a Selected-players place goes only to those players. A hidden place asks <em>Reveal and show</em> first. Players\' windows switch to it rather than stacking, and a player who is typing or has unsaved Party Notes is not interrupted. GM Setup → Show to Players can turn the automatic opening off (they then get a notification).',
@@ -2554,12 +2632,13 @@ export class LocationsApp extends Base {
         '<strong>Today</strong> shows the day, the actions left, the <strong>Destination today</strong> (you choose it once; Travel, Scout and Explore use it), the <strong>Pathfinder</strong>, <strong>Party is in</strong>, the three action buttons, waiting requests and the <strong>Modifiers</strong> card. Each action button, or <strong>Resolve…</strong> on a request, opens an <strong>Action preview</strong> with the cost, the survey range or Scout precision, the encounter pressure, the conditions that apply, a <em>Calculated</em> line and <em>GM guidance</em>. <strong>Resolve</strong> spends the cost, adds a card to the Journal and clears the request; <strong>Adjust cost</strong> and <strong>Override a condition</strong> change that one action only. <strong>Undo last</strong> gives back the cost and the previous area. <strong>New day…</strong> asks first, then gives the actions back, adds a day, sets the six conditions to 0 and clears the destination (the Pathfinder and the journal stay). <strong>Reset travel day…</strong> is for testing.',
         '<strong>Conditions</strong> are six levers you set yourself, 0 to 3, on the Modifiers card: Harsh Weather, Difficult Terrain, Poor Visibility, Warped Paths, Blight Taint, Ashen Menace. Choosing a destination never changes them. A place can save conditions (location editor, <strong>Travel conditions here</strong>); <strong>Apply conditions from &lt;place&gt;</strong> copies them onto the levers when you want, and a switch in GM Setup (off by default) does it for you when you set the destination or the party moves. The party\'s mitigation protects the party only.',
         '<strong>Players</strong> (when <strong>Travel for players</strong> is on in GM Setup) see the same Today and Journal. Their Modifiers card shows each condition in play with its level, what it means and how many steps are left after the party\'s gear, plus the party\'s bonuses. They never see your guidance, overrides, Mounted or Announce. <strong>Pathfinder:</strong> pick one player; their character\'s name shows to everyone. Only the Pathfinder can ask for Travel, Scout or Explore and propose the day\'s destination from places they can see (you confirm it); others see the buttons as read only. With no Pathfinder, any player can ask. It stays across days until you change it.',
+        '<strong>Places players can travel to</strong> (Settings): tick the places players may choose, in any state. Players see Known places by name, Heard of (unidentified) places by their label and Rumored (hidden) places only by the rumor label you type. With nothing ticked players choose from every revealed place. <strong>Use every revealed place</strong> removes the list. <strong>Travel, Scout, Explore</strong> open a card; <strong>Take Action</strong> asks the GM (or, for you, spends the action).',
         '<strong>Journal</strong>: one card per day, newest first. <strong>Edit…</strong>, <strong>Delete entry</strong> and <strong>Clear journal…</strong> each ask first. <strong>Settings</strong>: <strong>Mounted</strong> counts modifiers that need a mount; <strong>Announce actions in chat</strong> posts a short line per action; the party modifiers table lists every source.'
       ]),
       topic('Party Notes', [
         '<strong>Party Notes</strong> are written by the players, one at a time, on any location they can see. They are not your <em>Notes</em> section and are never published, exported or changed by an import. They have their own <strong>Save Party Notes</strong>; Save Changes never touches them. You can edit, take over or clear them. Hiding a location hides its Party Notes until it is visible again.'])
     ].join('')
-      : '<p>These are the places your GM has revealed, under the Regions they are in (click a Region\'s name to open it, or its arrow button to fold or unfold it; folds are remembered for you). An unidentified pin on the map always shows its label. Places under <em>Unidentified</em>, or marked unidentified inside a folder, show only what you have heard so far. A <i class="fa-solid fa-location-dot"></i> pin after a folder\'s number means your party is somewhere inside it. Click a linked quest, faction, person, document or place to open it (a name with no link is one you may not open). Where your GM has allowed it, right-click a place\'s pin (or its row in the list) and choose <strong>Travel</strong>, or use the <strong>Travel</strong> button under the place\'s name, to view its scene; only you move. A <strong>Shops</strong> card appears when your GM has shown you a shop at that place; <strong>Open shop</strong> opens it.</p><p><strong>Party Notes</strong> are shared by the whole party. Click <em>Edit</em>, type, then <em>Save Party Notes</em>. One person edits at a time; everyone else sees who is editing. Saving works whether or not a GM is connected.</p><p>When your GM has turned on <strong>Travel for players</strong>, the <strong>Travel</strong> tab shows <em>Today</em> (the day, the actions left, the destination and the party\'s modifiers: the conditions in play and what your gear does about them) and the <em>Journal</em>. <strong>Travel</strong>, <strong>Scout</strong> and <strong>Explore</strong> ask the GM for that action; if your GM picked a <strong>Pathfinder</strong>, only that player can ask (and propose where to go). The GM decides and writes what the party learns on a journal card.</p><p>A place marked with <i class="fa-solid fa-user-lock"></i> is known only to some players. If the GM allows it, <em>Share with…</em> lets other players see it too (a GM must be connected).</p>';
+      : '<p>These are the places your GM has revealed, under the Regions they are in (click a Region\'s name to open it, or its arrow button to fold or unfold it; folds are remembered for you). An unidentified pin on the map always shows its label. Places under <em>Unidentified</em>, or marked unidentified inside a folder, show only what you have heard so far. A <i class="fa-solid fa-location-dot"></i> pin after a folder\'s number means your party is somewhere inside it. Click a linked quest, faction, person, document or place to open it (a name with no link is one you may not open). Where your GM has allowed it, right-click a place\'s pin (or its row in the list) and choose <strong>Travel</strong>, or use the <strong>Travel</strong> button under the place\'s name, to view its scene; only you move. A <strong>Shops</strong> card appears when your GM has shown you a shop at that place; <strong>Open shop</strong> opens it.</p><p><strong>Party Notes</strong> are shared by the whole party. Click <em>Edit</em>, type, then <em>Save Party Notes</em>. One person edits at a time; everyone else sees who is editing. Saving works whether or not a GM is connected.</p><p>When your GM has turned on <strong>Travel for players</strong>, the <strong>Travel</strong> tab shows <em>Today</em> (the day, the actions left, the destination and the party\'s modifiers: the conditions in play and what your gear does about them) and the <em>Journal</em>. <strong>Travel</strong>, <strong>Scout</strong> and <strong>Explore</strong> open a card; <strong>Take Action</strong> asks the GM for that action; if your GM picked a <strong>Pathfinder</strong>, only that player can ask (and propose where to go). The GM decides and writes what the party learns on a journal card.</p><p>A place marked with <i class="fa-solid fa-user-lock"></i> is known only to some players. If the GM allows it, <em>Share with…</em> lets other players see it too (a GM must be connected).</p>';
     return infoDialog('Locations Help', scrollHtml(gm));
   }
 }

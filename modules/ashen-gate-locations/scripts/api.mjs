@@ -10,12 +10,13 @@
  * returns only pages Foundry lets this user open, so for anyone else it answers exactly as for a hidden location.
  */
 import {MODULE_ID, GATHERING, STATES, PARTY_NOTES, ROUTES_RETIRED, notesLockHolder, clone, newLocation, normalizeLocation, parseImport, exportPackage, importRecords, resourcesOf,
-  nodeForGM, nodeMatch, makeLocationId, newKey, SECTIONS, publishable, hasUnpublishedChanges, previewView, wouldCycle, parentMap, normalizeAudience, AUDIENCE_MODES, isPlaceable, resolvePassConditions, effectivePin} from './model.mjs';
+  nodeForGM, nodeMatch, makeLocationId, newKey, SECTIONS, publishable, hasUnpublishedChanges, previewView, wouldCycle, mergeChildren, parentMap, normalizeAudience, AUDIENCE_MODES, isPlaceable, resolvePassConditions, effectivePin} from './model.mjs';
 import {checkMove} from './tree.mjs';
 import {travelOptions, viewDiagnostics, TRAVEL_UNAVAILABLE} from './travel.mjs';
 import {planRouteConversion} from './route-convert.mjs';
 import {buildListModel, LIST_CONTRACT} from './list-model.mjs';
 import {OVERLAND_CONTRACT} from './overland.mjs';
+import {playerPlaces} from './travel-places.mjs';
 import {MODIFIER_CONTRACT, MODIFIER_SCOPE, TARGET_IDS, validateModifiers} from './travel-modifiers.mjs';
 import {planBulk, applyArchive, applyRestore, applyDelete, idsWithPrefix} from './bulk.mjs';
 
@@ -219,10 +220,10 @@ export function createApi(deps) {
         personalUserIds: typeof actorId === 'string' && actorId ? deps.playersOfActor?.(actorId) ?? [] : []});
     },
     LIST_CONTRACT,
-    /** GM: child records. Player: the revealed/unidentified children of a revealed location, as {id?, key, name}. */
+    /** GM: child records. Player: the revealed/unidentified children of a revealed location, as {id?, key, name}, including children only this user can open (0.50.0). */
     childrenOf(ref) {
       requireAccess();
-      if (!gm()) return clone(findView(ref)?.children ?? []);
+      if (!gm()) return clone(mergeChildren(findView(ref), deps.readViews()));   // 0.50.0: also children with a narrower audience that this user can open
       const parent = find(ref);
       return parent ? clone(live().filter(l => l.parentLocationId === parent.id)) : [];
     },
@@ -352,9 +353,9 @@ export function createApi(deps) {
       return hasUnpublishedChanges(findGM(id).loc);
     },
     /** GM: the player view a draft would give after Publish (or after switching to `state`). Nothing is written. */
-    previewLocation(draft, state) {
+    previewLocation(draft, state, {asUserId = ''} = {}) {
       requireGM();
-      return previewView(draft, deps.readAll(), state, deps.viewOptions?.());
+      return previewView(draft, deps.readAll(), state, deps.viewOptions?.(), {asUserId: typeof asUserId === 'string' ? asUserId : ''});
     },
     /** 0.42.1, GM: how many scenes the Player Preview's Travel chip stands for, given a previewed view's `travelScenes`. Names nothing. */
     previewTravelCount(uuids) {
@@ -677,6 +678,23 @@ export function createApi(deps) {
       setCondition(id, severity) { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.setCondition(id, severity); },
       applyPlaceConditions() { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.applyPlaceConditions(); },
       publicState() { if (!deps.overland) throw new Error('Travel is unavailable.'); return deps.overland.publicState(); },
+      /**
+       * 0.50.0, GM only: the Travel list. travelList() -> {configured, ids, entries: [{id, rumor, key}]}; not configured = players choose from every revealed place they can see.
+       * setTravelList(list) takes ids or {id, rumor?} (any state; a hidden place shows to players only as its rumor label), or null to remove the list. Resolves {contract, configured, ids, entries, droppedProposal}.
+       * Feature-detect: `typeof api.overland.travelList === 'function'`.
+       */
+      travelList() { requireGM(); if (!deps.overland) throw new Error('Travel is unavailable.'); return deps.overland.travelList(); },
+      setTravelList(list) { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.setTravelList(list); },
+      /**
+       * 0.50.0, a player (while Travel for players is on): the places the Pathfinder may propose: {limited, groups: [{id: 'known' | 'heard' | 'rumor', label, places: [{ref, name}]}]}. `ref` is what propose() takes:
+       * a LOC id with no list, else an opaque key. Heard of places carry the label the player already sees, Rumored ones only the GM's rumor label. The GM chooses any place directly.
+       */
+      places() {
+        if (!deps.overland) throw new Error('Travel is unavailable.');
+        if (gm()) throw new Error('The GM can choose any place.');
+        const pub = deps.overland.publicState();
+        return {limited: Array.isArray(pub.travelPlaces), groups: playerPlaces(pub.travelPlaces, deps.readViews())};
+      },
       /** 0.49.0, the Pathfinder only (a player, while Travel for players is on): proposes the day's destination (a LOC id of a place they can see) for the GM to confirm. */
       propose(locId) { if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.propose(locId); },
       declare(action) { if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.declare(action); }

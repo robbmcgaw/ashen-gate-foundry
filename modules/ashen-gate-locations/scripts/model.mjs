@@ -299,7 +299,9 @@ function normalizeBody(r, id) {
   // A child's changes to a conditions it inherits: {from: Region LOC id, conditionKey, disabled, label?, text?}.
   body.conditionOverrides = (Array.isArray(r.conditionOverrides) ? r.conditionOverrides : []).map(e => entry(e, o => ({
     from: LOCATION_ID.test(o.from ?? '') ? o.from : '', conditionKey: line(o.conditionKey, 40), disabled: bool(o.disabled, false),
-    label: line(o.label), text: text(o.text, 2000)}))).filter(o => o.from && o.conditionKey && (o.disabled || o.label || o.text));
+    // 0.50.0: `reenable` = "Show again here": turns an inherited condition back on below a place that turned it off. Only a disabled or reenable override decides on/off.
+    reenable: bool(o.reenable, false) && !bool(o.disabled, false),
+    label: line(o.label), text: text(o.text, 2000)}))).filter(o => o.from && o.conditionKey && (o.disabled || o.reenable || o.label || o.text));
   body.parentLocationId = LOCATION_ID.test(r.parentLocationId ?? '') && r.parentLocationId !== id ? r.parentLocationId : '';
   body.unidentifiedLabel = line(r.unidentifiedLabel, 80);
   body.teaser = text(r.teaser, 2000);
@@ -531,7 +533,6 @@ export function effectiveConditions(raw, all = [], {player = false, normalized =
   const body = player ? loc.published : loc;
   if (!body) return [];
   const byId = new Map((normalized ?? all.map(normalizeLocation)).filter(l => l.id).map(l => [l.id, l]));
-  const overrides = new Map(body.conditionOverrides.map(o => [`${o.from}\n${o.conditionKey}`, o]));
   const chain = [], seen = new Set([loc.id]);
   const reader = player ? loc : null;
   for (let id = body.parentLocationId; id && !seen.has(id);) {
@@ -541,16 +542,31 @@ export function effectiveConditions(raw, all = [], {player = false, normalized =
     chain.unshift(a);
     id = (player ? a.published : a)?.parentLocationId ?? a.parentLocationId;
   }
+  // 0.50.0: an override cascades down. For one inherited condition (from a Region, by key) the nearest override on this place or any place between it and
+  // that Region decides whether it is off, and the nearest non-empty label/text rewrite wins. Computed here at read time; nothing stored changes. `chain` is
+  // outermost first, so the path from nearest to farthest is this place, then the chain reversed. A place's own list is read at most once per condition.
+  const path = [{node: loc, ovs: body.conditionOverrides}, ...[...chain].reverse().map(n => ({node: n, ovs: (player ? n.published : n)?.conditionOverrides ?? []}))];
+  const ovIndex = path.map(p => { const m = new Map(); for (const o of p.ovs) { const k = `${o.from}\n${o.conditionKey}`; if (!m.has(k)) m.set(k, o); } return m; });
   const out = [];
   for (const a of chain) {
     const src = player ? (a.state !== 'hidden' && covers(a, reader) ? a.published : null) : a;
     if (!passesConditions(src) || (player && !src.sections.conditions)) continue;
     for (const c of src.conditions) {
       if (player && !c.visible) continue;
-      const o = overrides.get(`${a.id}\n${c.key}`);
-      if (player && o?.disabled) continue;
-      out.push({key: c.key, label: o?.label || c.label, text: o?.text || c.text, original: {label: c.label, text: c.text}, visible: c.visible, inherited: true,
-        source: {id: a.id, name: a.name}, disabled: !!o?.disabled, overridden: !!(o && (o.label || o.text))});
+      const k = `${a.id}\n${c.key}`;
+      let off = null, label = '', text = '';
+      for (let i = 0; i < path.length && path[i].node.id !== a.id; i++) {
+        const o = ovIndex[i].get(k);
+        if (!o) continue;
+        if (off === null && (o.disabled || o.reenable)) off = {by: path[i].node, disabled: !!o.disabled};
+        if (!label && o.label) label = o.label;
+        if (!text && o.text) text = o.text;
+      }
+      if (player && off?.disabled) continue;
+      out.push({key: c.key, label: label || c.label, text: text || c.text, original: {label: c.label, text: c.text}, visible: c.visible, inherited: true,
+        source: {id: a.id, name: a.name}, disabled: !!off?.disabled, overridden: !!(label || text),
+        // 0.50.0: where the deciding on/off came from: this place ('self'), a place above it ('above', named in `by`), or nowhere (inherited as is).
+        decidedBy: !off ? 'none' : off.by.id === loc.id ? 'self' : 'above', by: off && off.by.id !== loc.id ? {id: off.by.id, name: off.by.name} : null});
     }
   }
   for (const c of body.conditions) if (!player || c.visible) out.push({key: c.key, label: c.label, text: c.text, visible: c.visible, inherited: false, source: null, disabled: false, overridden: false});
@@ -636,11 +652,60 @@ export function playerView(raw, all = [], {label = '', normalized = null, nodeVi
   return view;
 }
 
+/**
+ * 0.50.0: "Places Here" as THIS reader sees it. A parent's published view is one shared copy, so it lists only children everyone who can read the parent can also read
+ * (`covers`). A child with a narrower audience is therefore never in `view.children`. The reading client adds them itself from the views Foundry already lets this user
+ * open (`views`: readViews(), permission-enforced): every view whose `parent` is this place. Revealed children by name, unidentified ones by their label (no id), hidden ones never
+ * (they have no view). De-duplicated by key, sorted by name. Nothing narrower is ever written into the shared copy.
+ */
+export function mergeChildren(view, views = []) {
+  if (!view) return [];
+  const out = new Map();
+  for (const c of view.children ?? []) out.set(c.key || c.id, c);
+  for (const v of views) {
+    const up = v?.parent;
+    if (!up || !v.key || !((view.id && up.id === view.id) || (view.key && up.key === view.key))) continue;
+    if (v.key === view.key || out.has(v.key)) continue;
+    out.set(v.key, v.state === 'revealed' && v.id ? {id: v.id, key: v.key, name: v.name} : {key: v.key, name: v.name});
+  }
+  return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+/** The block order for a view whose "Places Here" is only known on the reading client: `children` goes where the default order puts it (before the next block that is present). */
+export function layoutWithChildren(layout, details = []) {
+  const base = Array.isArray(layout) ? layout : normalizeLayout([], details);
+  if (base.includes('children')) return base;
+  const order = normalizeLayout([], details), at = order.indexOf('children');
+  const next = base.findIndex(k => order.indexOf(k) > at);
+  return next < 0 ? [...base, 'children'] : [...base.slice(0, next), 'children', ...base.slice(next)];
+}
+/**
+ * 0.50.0, GM Player Preview: the extra children a previewed reader would get. `userId` is a player (children whose audience includes them, plus everyone-visible ones) or '' for
+ * "everyone" (only children open to Everyone). A narrower child the reader is outside of shows as the generic label only when "Everyone else sees it as unidentified" is on.
+ * Uses the saved, published content of the children; hidden and archived ones never appear.
+ */
+export function previewChildren(parentId, all = [], {userId = '', label = '', normalized = null} = {}) {
+  const fallback = line(label, 80) || DEFAULT_UNIDENTIFIED_LABEL, out = [];
+  for (const l of normalized ?? all.map(normalizeLocation)) {
+    if (!l.id || l.archived || l.state === 'hidden' || !l.published || l.published.parentLocationId !== parentId) continue;
+    const sees = userId ? inAudience(l, userId) : l.audience.mode !== 'selected';
+    if (sees) out.push(l.state === 'revealed' ? {id: l.id, key: l.pinKey, name: l.published.name} : {key: l.pinKey, name: l.published.unidentifiedLabel || fallback});
+    else if (companionActive(l)) out.push({key: l.companionKey, name: l.published.unidentifiedLabel || fallback});
+  }
+  return out;
+}
+
 /** What the GM's preview shows: the player view this draft would give after Publish in `state`. */
-export function previewView(draft, all = [], state, opts) {
+export function previewView(draft, all = [], state, opts, {asUserId = ''} = {}) {
   const loc = normalizeLocation(draft);
   const next = {...loc, state: state ?? loc.state, published: publishable(loc)};
-  return playerView(next, all.filter(l => l.id !== loc.id).concat(next), opts);
+  const others = all.filter(l => l.id !== loc.id), view = playerView(next, others.concat(next), opts);
+  // 0.50.0: Places Here as the previewed reader sees it (see mergeChildren); everyone-visible children are already in the view.
+  if (view && view.state === 'revealed' && loc.id) {
+    const seen = new Set((view.children ?? []).map(c => c.key)), extra = previewChildren(loc.id, others, {userId: asUserId, label: opts?.label}).filter(c => !seen.has(c.key));
+    const kids = [...(view.children ?? []), ...extra].sort((a, b) => a.name.localeCompare(b.name));
+    if (kids.length) { view.children = kids; view.layout = layoutWithChildren(view.layout, view.details ?? []); }
+  }
+  return view;
 }
 
 /**

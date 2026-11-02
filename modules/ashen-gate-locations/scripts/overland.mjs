@@ -11,8 +11,9 @@
 import {CONDITION_IDS, OVERLAND_CONDITIONS, normalizeConditions, stepsRemaining, effectiveLocationConditions} from './overland-conditions.mjs';
 import {blockModifiers, combine, SCOUT_LADDER, MODIFIER_SCOPE, TERRAINS, TARGETS} from './travel-modifiers.mjs';
 import {ACTION_LABEL, calculateAction, cleanOverride} from './overland-preview.mjs';
-import {DEFAULT_UNIDENTIFIED_LABEL} from './model.mjs';
+import {DEFAULT_UNIDENTIFIED_LABEL, PIN_KEY} from './model.mjs';
 
+export const NOT_LISTED = "That place isn't on the Travel list.";
 export const OVERLAND_CONTRACT = 'ag-overland/1';
 export const BASE_ACTIONS = 3;
 export const JOURNAL_MAX = 400;
@@ -24,6 +25,9 @@ export const SECRET_KEYS = Object.freeze(['mounted', 'announce', 'conditions']);
 export const COST_MAX = 5;
 const MOVES_MAX = 20;
 const TERRAIN_NAME = Object.freeze({'difficult-terrain': 'Difficult terrain', marsh: 'Marsh', forest: 'Forest', hills: 'Hills', grassland: 'Grassland', road: 'Road'});
+export const RUMOR_DEFAULT = 'Rumored place';
+export const TRAVEL_LIST_MAX = 400;
+const TRAVEL_KEY = /^tk[a-z0-9]{8,24}$/;
 const LOC_ID = /^LOC-[A-Z0-9]+(?:-[A-Z0-9]+)*$/;
 const TERRAIN_BY_TYPE = Object.freeze({'difficult terrain': 'difficult-terrain', marsh: 'marsh', forest: 'forest', hills: 'hills', grassland: 'grassland', road: 'road'});
 const whole = (v, min, max) => Number.isSafeInteger(v) && v >= min ? Math.min(v, max) : min;
@@ -42,8 +46,34 @@ export function normalizePublic(raw) {
     .map(e => ({id: e.id, day: e.day, kind: e.kind, text: body(e.text), by: short(e.by, 60) || null,
       ...(Number.isSafeInteger(e.cost) && e.cost >= 0 && e.cost <= COST_MAX ? {cost: e.cost} : {}), ...(short(e.area, 80) ? {area: short(e.area, 80)} : {})})).slice(-JOURNAL_MAX);
   return {day: whole(r.day, 1, 99999), used: whole(r.used, 0, 99), total: whole(r.total, BASE_ACTIONS, BASE_ACTIONS + 2), requests, journal, area: short(r.area, 80),
-    pathfinder: short(r.pathfinder, 64), destination: short(r.destination, 80), proposalBy: short(r.proposalBy, 64), mods: normalizePubMods(r.mods)};
+    pathfinder: short(r.pathfinder, 64), destination: short(r.destination, 80), proposalBy: short(r.proposalBy, 64), mods: normalizePubMods(r.mods),
+    ...(Array.isArray(r.travelPlaces) ? {travelPlaces: normalizeTravelPlaces(r.travelPlaces)} : {}), ...(TRAVEL_KEY.test(r.destKey ?? '') ? {destKey: r.destKey} : {})};
 }
+/**
+ * 0.50.0: the Travel list as players may read it (null = no list, the old behaviour). Entries are {key: opaque 'tk...', views: [pin keys of the place's player views]} for a place
+ * that is revealed or unidentified (the player's own views decide whether and how it shows), or {key, rumor: label} for a hidden place. Never a LOC id or a real name.
+ */
+export function normalizeTravelPlaces(raw) {
+  if (!Array.isArray(raw)) return null;
+  const seen = new Set();
+  return raw.filter(e => e && typeof e.key === 'string' && TRAVEL_KEY.test(e.key) && !seen.has(e.key) && seen.add(e.key)).slice(0, TRAVEL_LIST_MAX).map(e => {
+    const views = (Array.isArray(e.views) ? e.views : []).filter(k => typeof k === 'string' && PIN_KEY.test(k)).slice(0, 2);
+    return views.length ? {key: e.key, views} : {key: e.key, rumor: short(e.rumor, 80) || RUMOR_DEFAULT};
+  });
+}
+/** The GM-only list: [{id, key, rumor}] from ids or {id, rumor?} items; the first of a repeated id wins. `key` is kept when valid (the caller gives new entries one). */
+export function normalizeTravelList(raw) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set(), out = [];
+  for (const it of raw) {
+    const o = typeof it === 'string' ? {id: it} : obj(it);
+    if (typeof o.id !== 'string' || !LOC_ID.test(o.id) || seen.has(o.id)) continue;
+    seen.add(o.id);
+    out.push({id: o.id, key: TRAVEL_KEY.test(o.key ?? '') ? o.key : '', rumor: short(o.rumor, 80)});
+  }
+  return out.slice(0, TRAVEL_LIST_MAX);
+}
+export const newTravelKey = () => `tk${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}${Date.now().toString(36).slice(-4)}`;
 /**
  * 0.49.0: what players may read about the party's modifiers, written by the GM's client into the public setting: the conditions in play ({id: 1..3}, the GM's manual
  * levers) and the party's own totals. Totals only: never item names, characters, sources, guidance or the Mounted switch.
@@ -88,7 +118,7 @@ export function modifiersView(levels, party, {all = false} = {}) {
 const areaRefOf = v => { const o = obj(v); return LOC_ID.test(o.id ?? '') ? {id: o.id, name: short(o.name, 120)} : null; };
 /** 0.49.0: the day's destination: a Location or Region ({id, name}) or the "Other area" marker ({id: '', name: 'Other area'}). */
 const destRefOf = v => { const o = obj(v); return o.id === '' && o.name === 'Other area' ? {id: '', name: 'Other area'} : areaRefOf(v); };
-const proposalOf = v => { const o = obj(v); return typeof o.userId === 'string' && o.userId && LOC_ID.test(o.locId ?? '') ? {userId: o.userId.slice(0, 64), name: short(o.name, 60), locId: o.locId, locName: short(o.locName, 120)} : null; };
+const proposalOf = v => { const o = obj(v); return typeof o.userId === 'string' && o.userId && LOC_ID.test(o.locId ?? '') ? {userId: o.userId.slice(0, 64), name: short(o.name, 60), locId: o.locId, locName: short(o.locName, 120), shownAs: short(o.shownAs, 80)} : null; };
 /** The SECRET part: {mounted, announce, conditions: {id: 0..3} (daily, all areas), areaConditions: {LOC id: {id: 1..3}} (daily, one area), areaRef: {id, name} | null (the party's current area), moves: [{entryId, prevRef}] (for Undo)}. */
 export function normalizeSecret(raw) {
   const r = obj(raw), areaConditions = {};
@@ -99,18 +129,19 @@ export function normalizeSecret(raw) {
   }
   const moves = (Array.isArray(r.moves) ? r.moves : []).filter(m => m && typeof m.entryId === 'string').map(m => ({entryId: m.entryId.slice(0, 64), prevRef: areaRefOf(m.prevRef)})).slice(-MOVES_MAX);
   return {mounted: r.mounted === true, announce: r.announce === true, conditions: normalizeConditions(r.conditions), areaConditions, areaRef: areaRefOf(r.areaRef), moves,
-    destRef: destRefOf(r.destRef), proposal: proposalOf(r.proposal)};
+    destRef: destRefOf(r.destRef), proposal: proposalOf(r.proposal), ...(r.travelOn === true ? {travelOn: true, travelList: normalizeTravelList(r.travelList)} : {})};
 }
 const hasSecret = raw => Object.keys(obj(raw)).length > 0;
 /** The whole working state: the public setting plus the GM-only store. A world not yet migrated still has the secret keys in the public setting; they are read from there until planMigration moves them. */
 export function joinState(publicRaw, secretRaw) {
-  return {...normalizePublic(publicRaw), ...normalizeSecret(hasSecret(secretRaw) ? secretRaw : publicRaw)};
+  return {travelPlaces: null, destKey: '', travelOn: false, travelList: [], ...normalizePublic(publicRaw), ...normalizeSecret(hasSecret(secretRaw) ? secretRaw : publicRaw)};
 }
 export const splitState = state => ({
   public: {day: state.day, used: state.used, total: state.total, requests: state.requests.map(q => ({...q})), journal: state.journal.map(e => ({...e})), area: state.area ?? '',
-    pathfinder: state.pathfinder ?? '', destination: state.destination ?? '', proposalBy: state.proposal?.userId ?? '', mods: structuredClone(state.mods ?? normalizePubMods(null))},
+    pathfinder: state.pathfinder ?? '', destination: state.destination ?? '', proposalBy: state.proposal?.userId ?? '', mods: structuredClone(state.mods ?? normalizePubMods(null)),
+    ...(state.travelPlaces ? {travelPlaces: state.travelPlaces} : {}), ...(state.destKey ? {destKey: state.destKey} : {})},
   secret: {mounted: state.mounted, announce: state.announce, conditions: {...state.conditions}, areaConditions: structuredClone(state.areaConditions ?? {}),
-    areaRef: state.areaRef ? {...state.areaRef} : null, destRef: state.destRef ? {...state.destRef} : null, proposal: state.proposal ? {...state.proposal} : null, moves: (state.moves ?? []).map(m => ({entryId: m.entryId, prevRef: m.prevRef ? {...m.prevRef} : null}))}
+    areaRef: state.areaRef ? {...state.areaRef} : null, destRef: state.destRef ? {...state.destRef} : null, proposal: state.proposal ? {...state.proposal} : null, ...(state.travelOn === true ? {travelOn: true, travelList: (state.travelList ?? []).map(e => ({...e}))} : {}), moves: (state.moves ?? []).map(m => ({entryId: m.entryId, prevRef: m.prevRef ? {...m.prevRef} : null}))}
 });
 
 /**
@@ -305,15 +336,32 @@ export function createOverland(deps) {
   const playersList = () => { try { return gm() ? deps.players?.() ?? [] : []; } catch { return []; } };
   const nameOfUser = id => { try { return id ? deps.userLabel?.(id) ?? '' : ''; } catch { return ''; } };
   const meId = () => { try { return deps.userId?.() ?? ''; } catch { return ''; } };
+  /** What players may read as a place's name: a Revealed place by name, an Unidentified one by its label, a Hidden one on the Travel list by its rumor label, else "Unknown area". */
+  const maskedName = (loc, st) => {
+    if (!loc) return '';
+    if (loc.state !== 'hidden') return publicAreaName(loc);
+    const e = st?.travelOn ? st.travelList.find(x => x.id === loc.id) : null;
+    return e ? e.rumor || RUMOR_DEFAULT : 'Unknown area';
+  };
+  /** The opaque key a player's picker uses for the destination (0.50.0): its Travel list entry's key, or '' (no list: the picker matches the destination's name instead). */
+  const placeKey = (loc, st) => (loc && st.travelOn ? st.travelList.find(x => x.id === loc.id)?.key ?? '' : '');
+  const pubPlaces = (st, all) => st.travelOn ? st.travelList.map(e => {
+    const l = all.find(x => x.id === e.id);
+    if (!l || l.archived || !e.key) return null;
+    if (l.state === 'hidden') return {key: e.key, rumor: e.rumor || RUMOR_DEFAULT};
+    return {key: e.key, views: [l.pinKey, ...(l.state === 'unidentified' && l.companionKey ? [l.companionKey] : [])]};
+  }).filter(Boolean) : null;
   const pubParty = state => state.mods?.party ?? normalizePubMods(null).party;
   const party = state => combine(collectSources(deps.actors(), {mountItems: deps.mountItems}), {mounted: state.mounted});
   const publicView = state => ({contract: OVERLAND_CONTRACT, enabled: enabled(), day: state.day, total: state.total, used: state.used, left: Math.max(0, state.total - state.used),
     area: state.area ?? '', destination: state.destination ?? '',
     pathfinder: state.pathfinder ? {userId: state.pathfinder, name: nameOfUser(state.pathfinder)} : null, proposalBy: state.proposalBy ?? '',
+    ...(state.travelPlaces ? {travelPlaces: state.travelPlaces.map(e => ({...e, ...(e.views ? {views: [...e.views]} : {})}))} : {}), ...(state.destKey ? {destKey: state.destKey} : {}),
     canAsk: !state.pathfinder || state.pathfinder === meId() || gm(),
     modifiers: modifiersView(state.mods?.conditions, pubParty(state)),
     requests: state.requests.map(q => ({userId: q.userId, name: q.name, action: q.action})),
     journal: state.journal.map(e => ({...e}))});
+  const travelListOf = st => ({configured: st.travelOn === true, ids: st.travelList.map(e => e.id), entries: st.travelList.map(e => ({id: e.id, rumor: e.rumor, key: e.key}))});
   const autoOn = () => { try { return deps.autoConditions?.() === true; } catch { return false; } };
   const gmView = (state, mods) => { const area = currentArea(state); return ({contract: OVERLAND_CONTRACT, enabled: enabled(), day: state.day, used: state.used, base: BASE_ACTIONS, bonus: mods.bonus.actions,
     total: totalActions(mods.bonus.actions), left: actionsLeft(state, mods.bonus.actions), mounted: state.mounted, announce: state.announce, conditions: {...state.conditions},
@@ -321,14 +369,15 @@ export function createOverland(deps) {
     log: state.journal.slice(-20).map(e => ({kind: e.kind, day: e.day, text: logLine(e)})),
     area, areaConditions: structuredClone(state.areaConditions ?? {}), here: hereOf(state, area),
     destination: destOf(state), pathfinder: state.pathfinder ? {userId: state.pathfinder, name: nameOfUser(state.pathfinder)} : null,
-    proposal: state.proposal ? {...state.proposal} : null, players: playersList(), applyFrom: (a => a && {id: a.id, name: a.name, any: a.any})(applyFromOf(state, area)),
+    proposal: state.proposal ? {...state.proposal} : null, travelList: travelListOf(state), players: playersList(), applyFrom: (a => a && {id: a.id, name: a.name, any: a.any})(applyFromOf(state, area)),
     modifiers: modifiersView(state.conditions, pubPartyOf(mods), {all: true}), autoConditions: autoOn()}); };
   /** Writes what changed: the GM-only store first, then the public setting (with the live total of actions). */
   const commit = async next => {
     const mods = party(next), area = next.areaRef ? locs().find(l => l.id === next.areaRef.id) : null;
     const destLoc = next.destRef?.id ? locs().find(l => l.id === next.destRef.id) : null;
-    const state = {...next, total: totalActions(mods.bonus.actions), area: publicAreaName(area),
-      destination: next.destRef ? (next.destRef.id ? publicAreaName(destLoc) : 'Other area') : '', proposalBy: next.proposal?.userId ?? '',
+    const state = {...next, total: totalActions(mods.bonus.actions), area: maskedName(area, next),
+      destination: next.destRef ? (next.destRef.id ? maskedName(destLoc, next) : 'Other area') : '', proposalBy: next.proposal?.userId ?? '',
+      destKey: next.destRef?.id ? placeKey(destLoc, next) : '', travelPlaces: pubPlaces(next, locs()),
       mods: normalizePubMods({conditions: next.conditions, party: pubPartyOf(mods)})}, parts = splitState(state);
     const rawSecret = deps.readSecret();
     if (!same(rawSecret, parts.secret)) await deps.writeSecret(parts.secret);
@@ -392,7 +441,8 @@ export function createOverland(deps) {
       const pub = normalizePublic(deps.read());
       if (!pub.pathfinder) throw new Error('The GM has not picked a Pathfinder yet.');
       if (pub.pathfinder !== meId()) throw new Error(`Only ${nameOfUser(pub.pathfinder) || 'the Pathfinder'} can propose a destination.`);
-      if (!LOC_ID.test(locId ?? '')) throw new Error('Choose a place to propose.');
+      if (!LOC_ID.test(locId ?? '') && !TRAVEL_KEY.test(locId ?? '')) throw new Error('Choose a place to propose.');
+      if (pub.travelPlaces && !pub.travelPlaces.some(e => e.key === locId)) throw new Error(NOT_LISTED);
       if (!deps.sendPropose) throw new Error('Travel is unavailable.');
       await deps.sendPropose(locId);
       return {contract: OVERLAND_CONTRACT, proposed: true};
@@ -406,9 +456,19 @@ export function createOverland(deps) {
         if (!user?.id || user.isGM) throw new Error('Only a player can propose a destination.');
         if (!st.pathfinder) throw new Error('The GM has not picked a Pathfinder yet.');
         if (st.pathfinder !== user.id) throw new Error(`Only ${nameOfUser(st.pathfinder) || 'the Pathfinder'} can propose a destination.`);
-        const loc = locs().find(l => l.id === locId && !l.archived);
-        if (!loc || !(deps.canSee ? deps.canSee(user.id, loc) : loc.state === 'revealed')) throw new Error('That place is not one you can see.');
-        await commit({...st, proposal: {userId: user.id, name: short(nameOfUser(user.id) || user.name, 60), locId: loc.id, locName: loc.name}});
+        let loc;
+        if (st.travelOn) {
+          // 0.50.0: with a Travel list a player names an entry by its opaque key; a LOC id (even a real, listed one) is refused.
+          const entry = TRAVEL_KEY.test(locId ?? '') ? st.travelList.find(e => e.key === locId) : null;
+          loc = entry ? locs().find(l => l.id === entry.id && !l.archived) : null;
+          if (!loc) throw new Error(NOT_LISTED);
+          // Known places keep the audience rule: a place this player cannot see is never offered.
+          if (loc.state === 'revealed' && deps.canSee && !deps.canSee(user.id, loc)) throw new Error(NOT_LISTED);
+        } else {
+          loc = LOC_ID.test(locId ?? '') ? locs().find(l => l.id === locId && !l.archived) : null;
+          if (!loc || !(deps.canSee ? deps.canSee(user.id, loc) : loc.state === 'revealed')) throw new Error('That place is not one you can see.');
+        }
+        await commit({...st, proposal: {userId: user.id, name: short(nameOfUser(user.id) || user.name, 60), locId: loc.id, locName: loc.name, shownAs: maskedName(loc, st)}});
         return {proposed: true};
       });
     },
@@ -453,7 +513,7 @@ export function createOverland(deps) {
           areaRef = reachedRef?.id ? {id: reachedRef.id, name: reachedRef.name} : areaRef;
         } else if (pv.area?.id) areaRef = {id: pv.area.id, name: pv.area.name};
         const moved = JSON.stringify(areaRef) !== JSON.stringify(s.areaRef);
-        const id = deps.id?.() ?? newEntryId(), areaName = publicAreaName(here);
+        const id = deps.id?.() ?? newEntryId(), areaName = maskedName(here, s);
         let next = spend(taken.state, pv.action, mods.bonus.actions, {text: r.text, by: taken.request?.name ?? null, id, cost, area: areaName});
         if (moved) next = {...next, areaRef, moves: [...(next.moves ?? []), {entryId: id, prevRef: s.areaRef}].slice(-MOVES_MAX)};
         if (moved && pv.action === 'travel') next = withAuto(next, areaRef?.id);   // 0.49.0: only with the GM Setup switch on
@@ -476,6 +536,29 @@ export function createOverland(deps) {
       if (typeof userId !== 'string' || (deps.isPlayer && !deps.isPlayer(userId))) throw new Error('Choose one of the players.');
       return {...s, pathfinder: userId, proposal: s.proposal?.userId === userId ? s.proposal : null};
     }),
+    /** GM (0.50.0): the Travel list: {configured, ids, entries: [{id, rumor, key}]}. Not configured = players choose from every revealed place they can see. */
+    travelList() { requireGM(); return travelListOf(stored()); },
+    /**
+     * GM (0.50.0): sets the Travel list from ids or {id, rumor?} items (any state: revealed, unidentified or hidden), or null to go back to "every revealed place".
+     * A hidden place shows to players only as its rumor label (default "Rumored place"). A pending proposal for a place that left the list is dropped; the day's destination stays.
+     * Resolves {contract, ...travelList(), droppedProposal: the real place name | ''}.
+     */
+    async setTravelList(list) {
+      requireGM();
+      return serial(async () => {
+        const s = stored();
+        if (list === null || list === undefined) { await commit({...s, travelOn: false, travelList: []}); return {contract: OVERLAND_CONTRACT, ...travelListOf({travelOn: false, travelList: []}), droppedProposal: ''}; }
+        if (!Array.isArray(list)) throw new Error('The Travel list is a list of places.');
+        const all = locs(), want = normalizeTravelList(list);
+        if (want.length !== new Set(list.map(i => (typeof i === 'string' ? i : i?.id))).size) throw new Error('The Travel list can only hold Locations or Regions.');
+        for (const e of want) if (!all.some(l => l.id === e.id && !l.archived)) throw new Error('That place is not one of your Locations or Regions.');
+        const old = new Map(s.travelList.map(e => [e.id, e]));
+        const next = want.map(e => ({id: e.id, rumor: e.rumor, key: old.get(e.id)?.key || e.key || newTravelKey()}));
+        const dropped = s.proposal && !next.some(e => e.id === s.proposal.locId) ? s.proposal : null;
+        await commit({...s, travelOn: true, travelList: next, proposal: dropped ? null : s.proposal});
+        return {contract: OVERLAND_CONTRACT, ...travelListOf({travelOn: true, travelList: next}), droppedProposal: dropped?.locName ?? ''};
+      });
+    },
     /** GM (0.49.0): accepts the Pathfinder's proposed destination. */
     confirmProposal: () => edit(s => { if (!s.proposal) throw new Error('There is no proposal to confirm.'); const a = resolveArea(s.proposal.locId); return withAuto({...s, destRef: {id: a.id, name: a.name}, proposal: null}, a.id); }),
     dismissProposal: () => edit(s => ({...s, proposal: null})),

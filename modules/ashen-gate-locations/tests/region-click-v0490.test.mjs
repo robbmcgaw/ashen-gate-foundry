@@ -11,8 +11,8 @@ const {LocationsApp} = await import('../scripts/app.mjs');
 
 async function seed() {
   const game = installFoundry();
-  const mod = {version: '0.49.0', active: true};
-  mod.api = createApi({version: '0.49.0', isGM: () => game.user.isGM, playerAccessEnabled: () => true, setPlayerAccess: async () => {}, readAll, writeAll, readViews, placeNote, open: () => {}, openLocation: () => {}});
+  const mod = {version: '0.50.0', active: true};
+  mod.api = createApi({version: '0.50.0', isGM: () => game.user.isGM, playerAccessEnabled: () => true, setPlayerAccess: async () => {}, readAll, writeAll, readViews, placeNote, open: () => {}, openLocation: () => {}});
   game.modules = {get: id => id === 'ashen-gate-locations' ? mod : null};
   const api = mod.api, ids = {};
   for (const [k, name, extra] of [['north', 'North', {isRegion: true}], ['keep', 'Keep', {isRegion: true}], ['hall', 'Hall', {}], ['pier', 'Pier', {}]]) ids[k] = (await api.saveLocation({id: `LOC-${k.toUpperCase()}`, name: `[TEST] ${name}`, ...extra})).id;
