@@ -1,3 +1,13 @@
+## 0.73.0 — 2026-11-02
+
+Ashen Gate → Locations is now the current-location card and a button.
+
+- **Current location card.** The tab shows where the party is now: the place's name, the description and conditions your GM has shared, and Places Here. An unidentified place shows only its label and teaser; a hidden place never shows. With no current place it says so. Names open that place in Locations' own window. The Hub reads only Locations' public player view (`activeLocations`, `getLocation`, `childrenOf`).
+- **Open Locations…** is one primary button that opens Locations' own window (it checks Player Access itself). It is disabled with a short reason when Locations is not active; if Locations refuses a player, the tab drops out as before.
+- **Removed:** the Hub-drawn Locations list (folders, search, filters, sort and their folds). Nothing saved is deleted; the old keys are just unused. A remembered Locations sub-tab or any unknown sub-tab falls back to the first available one. The sub-tabs and their order are unchanged (seven).
+- **Unchanged:** `partner-open` links from other cards still open the location's own record window; the Hub redraws when Locations announces a change.
+- Check in Forge: see the click-steps in the pull request.
+
 ## 0.72.1 — 2026-11-02
 
 Help rewrite. Text only; no behaviour changes.

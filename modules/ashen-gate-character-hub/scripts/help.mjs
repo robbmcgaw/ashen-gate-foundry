@@ -84,6 +84,7 @@ export const HELP_SECTIONS = [
   ['Ashen Gate modules', [
     'The <strong>Ashen Gate</strong> tab has one sub-tab for each active module: <strong>Professions</strong>, <strong>Skill Trees</strong>, <strong>Cinders</strong>, <strong>Renown</strong>, <strong>Quest Log</strong>, <strong>Locations</strong> and <strong>Headquarters</strong>.',
     'Each shows that module\'s own view when it offers one. Otherwise you get a summary and an <strong>Open</strong> button for its window.',
+    '<strong>Locations</strong> shows a card for the place the party is in now: its name, what your GM has told you about it, its conditions and the places inside it. Click a name to open that place. <strong>Open Locations…</strong> opens the full Locations window. If the GM has not set a place, the tab says so.',
     'The thin bar along the bottom edge has the same buttons. Each opens that sub-tab. It is hidden in Compact.',
     '<strong>Skill Trees</strong> has two tabs. <strong>Professions</strong> shows your profession trees. <strong>Cinders</strong> lists each Cinder you bear with its tree progress and <strong>Open Skill Trees…</strong>.',
     '<strong>Cinders:</strong> a small orb for each Cinder you bear sits at the top of the character column. Click it to open Ashen Gate → Cinders.',

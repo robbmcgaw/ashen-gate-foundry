@@ -46,7 +46,9 @@ test('every panel shows "not installed" to the GM when its module is missing, an
   for (const p of AG_PANELS) {
     const html = ashenGateTab({actor: makeActor(), sheet: {agTab: p.id}});
     assert.match(html, new RegExp(`data-partner="${p.id}" data-state="missing"`));
-    assert.doesNotMatch(html, /data-action="partner-open"/, 'no Open button for a missing module');
+    // 0.73.0: Locations shows its Open Locations… button disabled with a reason; every other missing module has no Open button.
+    if (p.id === 'ashen-gate-locations') assert.match(html, /data-action="partner-open"[^>]*disabled/);
+    else assert.doesNotMatch(html, /data-action="partner-open"/, 'no Open button for a missing module');
   }
   assert.match(partyStashHtml(makeActor()), /data-state="missing"/);
   // Players get no sub-tab (and no empty shell) for a missing module.
@@ -77,15 +79,9 @@ test('present partners: summaries come only from their public APIs', () => {
   assert.doesNotMatch(quests, /Done bit/, 'completed objectives hidden');
   assert.doesNotMatch(quests, /Someone Else/, 'another character\'s personal quest is left out');
   assert.doesNotMatch(quests, /Finished/, 'completed quests left out');
-  assert.match(state('ashen-gate-locations').html, /Millbrook/);
+  assert.match(state('ashen-gate-locations').html, /Open Locations/);
   assert.match(state('ashen-gate-headquarters').html, /Open Headquarters to see details/);
   assert.match(state('ashen-gate-utilities').html, /42 gp<\/span>[\s\S]*5 sp<\/span>/);
-});
-
-test('a GM sees only revealed locations in the hub', () => {
-  installGlobals({user: users.gm, modules: partners()});
-  state('ashen-gate-locations');
-  assert.deepEqual(calls.at(-1), ['loc.list', {revealedOnly: true}]);
 });
 
 test('an erroring partner shows "unavailable" and never breaks the sheet', async () => {
@@ -120,7 +116,7 @@ test('the Hub never writes to partner modules or the Actor while summarising', (
   partyStashHtml(actor);
   assert.equal(actor.calls.length, 0);
   assert.deepEqual(actor.flags, {}, 'no mirrored progress on the Actor');
-  assert.ok(calls.every(c => c[0] === 'loc.list'), 'only read calls were made');
+  assert.ok(calls.every(c => c[0] === 'loc.list' || c[0] === 'loc.active'), 'only read calls were made');
 });
 
 test('Open buttons deep-link to the owning module with the character or record', async () => {
@@ -213,9 +209,8 @@ test('Ashen Gate tab: one sub-tab per module, only the chosen one is read; Utili
   assert.doesNotMatch(first, /Party purse/);
   calls.length = 0;
   const loc = ashenGateTab({actor: makeActor(), sheet: {agTab: 'ashen-gate-locations'}});
-  assert.match(loc, /Millbrook/);
-  assert.match(loc, /<button type="button" class="ag-link" data-action="partner-open" data-partner="ashen-gate-locations" data-ref="[^"]+" data-ag-always="">/, 'kit link buttons');
-  assert.deepEqual(calls.map(c => c[0]), ['loc.list'], 'only the shown module is read');
+  assert.match(loc, /Open Locations…/);
+  assert.deepEqual(calls.map(c => c[0]), [], 'the Locations card reads only through activeLocations (absent in this mock)');
 });
 
 test('Inventory Party stash: Utilities purse and every stash item', () => {
@@ -339,7 +334,7 @@ test('0.31.1: Locations renumbered to 0.18.0 still gets its panel, Open and embe
   mods['ashen-gate-locations'].api.embed = {modes: ['character'], mount: () => ({unmount() {}, refresh() {}})};
   installGlobals({user: users.gm, modules: mods});
   assert.equal(state('ashen-gate-locations').state, 'ok');
-  assert.match(state('ashen-gate-locations').html, /Millbrook/);
+  assert.match(state('ashen-gate-locations').html, /Open Locations/);
   assert.ok(embedApi('ashen-gate-locations', 'character'), 'embed offered by a 0.18.0 Locations is used');
   await openPartner(makeActor(), 'ashen-gate-locations', 'LOC-TEST-MILL');
   assert.deepEqual(calls.at(-1), ['loc.openLocation', 'LOC-TEST-MILL']);

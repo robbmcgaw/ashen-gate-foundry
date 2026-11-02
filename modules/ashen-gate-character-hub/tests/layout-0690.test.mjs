@@ -1,10 +1,9 @@
-/** 0.69.0: Effects tab layout and the Locations tree. Mocked Foundry: proves markup, options and CSS text, not how the live Hub looks. */
+/** 0.69.0: Effects tab layout (the Locations tree it once covered was replaced by the current-location card in 0.73.0; see locations-card-0730.test.mjs). Mocked Foundry: proves markup, options and CSS text, not how the live Hub looks. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {installGlobals, makeActor, users} from './foundry-mock.mjs';
 import * as fx from '../scripts/effects.mjs';
-import * as locs from '../scripts/locations-list.mjs';
 import {ashenGateTab} from '../scripts/partners.mjs';
 import {toggleSection, collapsedState} from '../scripts/collapse.mjs';
 import {fieldKey} from '../scripts/redraw.mjs';
@@ -82,49 +81,4 @@ test('radius guard: no container rule uses the pill radius; the Effects row uses
   assert.match(row.body, /border-radius: var\(--ag-radius\)/);
   const anyContainer = rules(CSS).filter(r => /\{?/.test(r.body) && /border-radius: *(var\(--ag-radius-control\)|999px)/.test(r.body) && /(__row|__card|__box|__panel|row\b|list)/.test(r.sel) && !pillOk.test(r.sel));
   assert.deepEqual(anyContainer.map(r => r.sel), [], 'no other row / list / panel container has a pill');
-});
-
-const row = (ref, name, extra = {}) => ({ref, name, state: 'revealed', active: false, isRegion: false, restricted: false, match: true, children: [], ...extra});
-const sec = (id, label, over = {}) => ({id, label, count: 1, flat: false, container: false, ref: null, rows: [], sections: [], ...over});
-const model = sections => ({contract: 'ag-locations-list/1', audience: 'player', query: '', filtering: false, total: 3, shown: 3, empty: '',
-  controls: {search: {placeholder: 'Search locations'}, filters: [], sorts: [{value: 'name', label: 'Name'}], sort: 'name', sortDesc: false, canReverse: false}, filters: {}, sort: 'name', sortDesc: false, sections});
-function partner(listModel) {
-  return {'ashen-gate-locations': {active: true, api: {listModel, openLocation() {}, open() {}}}};
-}
-test('Locations: actorId is passed, restrictedLabel is printed, older Locations falls back to Selected players', () => {
-  const seen = [];
-  const rows = [row('LOC-TEST-A', '[TEST] Mine', {restricted: true, restrictedLabel: 'Personal'}), row('LOC-TEST-B', '[TEST] Shared', {restricted: true, restrictedLabel: 'Selected players'}), row('LOC-TEST-C', '[TEST] Old', {restricted: true}), row('LOC-TEST-D', '[TEST] Open')];
-  installGlobals({user: users.owner, modules: partner(o => { seen.push(o); return model([sec('LOC-TEST-R', '[TEST] Region', {ref: 'LOC-TEST-R', count: 4, rows})]); })});
-  const html = ashenGateTab({actor: makeActor(), sheet: {agTab: 'ashen-gate-locations'}});
-  assert.equal(seen[0].actorId, 'actor1');
-  assert.equal(seen[0].revealedOnly, false);
-  const li = ref => html.match(new RegExp(`<li class="agch-loc__row[^"]*"><button[^>]*data-ref="${ref}"[\\s\\S]*?</li>`))[0];
-  assert.match(li('LOC-TEST-A'), /<span class="ag-badge">Personal<\/span>/);
-  assert.match(li('LOC-TEST-B'), /<span class="ag-badge">Selected players<\/span>/);
-  assert.match(li('LOC-TEST-C'), /<span class="ag-badge">Selected players<\/span>/, 'older Locations: no label, same wording as before');
-  assert.doesNotMatch(li('LOC-TEST-D'), /ag-badge/);
-  assert.equal(locs.restrictedText({restrictedLabel: '<b>'}), '<b>'); // escaped where it is printed
-  const xss = locs.locationsListHtml(model([sec('x', 'X', {rows: [row('R', 'n', {restricted: true, restrictedLabel: '<i>'})]})]), {query: '', filters: {}, filtersOpen: false});
-  assert.doesNotMatch(xss, /<i>/); assert.match(xss, /&lt;i&gt;/);
-});
-
-test('Locations tree: headings heavier than rows, indent guides, plain row buttons with hover and focus background, no pill containers', () => {
-  const kid = sec('LOC-TEST-W', '[TEST] Ward', {ref: 'LOC-TEST-W', rows: [row('LOC-TEST-P', '[TEST] Place', {type: 'Yard', active: true, children: [row('LOC-TEST-Q', '[TEST] Nested')]})]});
-  const html = locs.locationsListHtml(model([sec('LOC-TEST-R', '[TEST] Region', {ref: 'LOC-TEST-R', count: 2, sections: [kid]})]), {query: '', filters: {}, filtersOpen: false});
-  assert.match(html, /<h4 class="agch-loc__head">/);
-  assert.equal((html.match(/<h4 /g) ?? []).length, 2, 'region and ward are headings');
-  assert.match(html, /<button type="button" class="agch-loc__place"/);
-  assert.doesNotMatch(html, /class="ag-link"/, 'places are not underlined link buttons');
-  assert.match(html, /Here now/); assert.match(html, /<span class="agch-muted">Yard<\/span>/);
-  assert.match(html, /aria-expanded="true"/); assert.match(html, /data-action="partner-open" data-partner="ashen-gate-locations" data-ref="LOC-TEST-R"/, 'folder Open button kept');
-  const all = rules(CSS), by = re => all.filter(r => re.test(r.sel));
-  const head = by(/agch-loc__head$/)[0].body, rowRule = by(/agch-loc__row$/)[0].body;
-  const w = b => Number((b.match(/font-weight: (\d+)/) ?? [])[1] ?? 400);
-  assert.ok(w(head) >= 700 && w(rowRule) <= 400, 'headings are heavier than rows');
-  assert.ok(by(/agch-loc__place:hover$/).some(r => /background: var\(--ag-surface-hover\)/.test(r.body)), 'hover background');
-  const focus = by(/agch-loc__place:focus-visible$/);
-  assert.ok(focus.some(r => /background: var\(--ag-surface-hover\)/.test(r.body) && /outline:/.test(r.body)), 'focus-visible background and outline');
-  assert.ok(by(/^\.agch-app \.agch-loc__place$/).every(r => /text-decoration: none/.test(r.body)), 'no underline');
-  assert.ok(all.some(r => /agch-loc__groups \.agch-loc__groups/.test(r.sel) && /border-inline-start/.test(r.body)), 'indent guide on nested groups');
-  assert.ok(all.some(r => /agch-loc__rows \.agch-loc__rows/.test(r.sel) && /border-inline-start/.test(r.body)), 'indent guide on nested rows');
 });
