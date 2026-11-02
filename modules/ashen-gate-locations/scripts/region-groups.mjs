@@ -134,6 +134,8 @@ export function toggleFold(mem, folds, id) {
 export function arrangeFolds(mem, folds, sections, selectedId, access = GM_ACCESS) {
   if (!selectedId) return folds;
   for (const {section} of flattenSections(sections)) {
+    // 0.49.0: selecting a Region by its name never folds or unfolds it (the chevron does that); its ancestors still open and the others still fold.
+    if (section.item && ({...GM_ACCESS, ...access}).idOf(section.item) === selectedId) continue;
     if (sectionHas(section, selectedId, access)) folds.delete(section.id); else folds.add(section.id);
   }
   try { mem.set(FOLD_KEY, [...folds].slice(0, 500)); } catch { /* the arrangement lasts only until the window closes */ }

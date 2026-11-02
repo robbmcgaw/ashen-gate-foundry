@@ -656,10 +656,12 @@ export function pinPresentation(raw, {label = '', unknownImg = '', all = null, p
   // Revealed: own, inherited, world Revealed, default. Unidentified: own unidentified size, inherited one, world Unidentified, then the Revealed chain.
   // Hidden (and archived): own size, inherited, world Hidden, world Revealed, default. A size set by hand on the Note still wins (notePatch).
   const ws = pinSizes ?? {};
-  const regular = src.pin.size || inh.size || ws.revealed || PIN_DEFAULTS.size;
+  // 0.49.0: a Region's OWN pin: hand-set Note size > own size > world Regions size for the state > the chain above. Other locations never read `ws.regions`.
+  const wr = loc.isRegion ? ws.regions ?? {} : {};
+  const regular = src.pin.size || wr.revealed || inh.size || ws.revealed || PIN_DEFAULTS.size;
   const state = loc.archived || loc.state === 'hidden' ? 'hidden' : loc.state === 'unidentified' ? 'unidentified' : 'revealed';
-  const size = state === 'unidentified' ? src.pin.unidentifiedSize || inh.unidentifiedSize || ws.unidentified || regular
-    : state === 'hidden' ? src.pin.size || inh.size || ws.hidden || regular : regular;
+  const size = state === 'unidentified' ? src.pin.unidentifiedSize || wr.unidentified || inh.unidentifiedSize || ws.unidentified || regular
+    : state === 'hidden' ? src.pin.size || wr.hidden || inh.size || ws.hidden || regular : regular;
   const revealedImg = src.pin.img || inh.img || PIN_DEFAULTS.img;
   const unknown = src.pin.unidentifiedImg || inh.unidentifiedImg || safePath(unknownImg) || PIN_DEFAULTS.unidentifiedImg;
   // 0.26.0: an archived location's pin is drawn and labelled like a hidden one (players cannot open it either way).
@@ -678,12 +680,13 @@ export function effectivePin(raw, all = [], unknownImg = '', pinSizes = null) {
   const loc = normalizeLocation(raw);
   const src = loc.state !== 'hidden' && loc.published ? loc.published : loc;
   const inh = inheritedPin(src.parentLocationId, all, loc.id);
-  const pick = (own, k, world, builtIn) => own ? [own, 'own'] : inh[k] ? [inh[k], inh.from[k]] : world ? [world, 'world'] : [builtIn, 'built-in'];
+  const pick = (own, k, world, builtIn, regions = 0) => own ? [own, 'own'] : regions ? [regions, 'world-regions'] : inh[k] ? [inh[k], inh.from[k]] : world ? [world, 'world'] : [builtIn, 'built-in'];
+  const wr = loc.isRegion ? pinSizes?.regions ?? {} : {};   // 0.49.0: the world Regions size, for a Region's own pin only
   const [img, fImg] = pick(src.pin.img, 'img', '', PIN_DEFAULTS.img);
   const [unidentifiedImg, fUnk] = pick(src.pin.unidentifiedImg, 'unidentifiedImg', safePath(unknownImg), PIN_DEFAULTS.unidentifiedImg);
-  const [size, fSize] = pick(src.pin.size, 'size', pinSizes?.revealed || 0, PIN_DEFAULTS.size);
+  const [size, fSize] = pick(src.pin.size, 'size', pinSizes?.revealed || 0, PIN_DEFAULTS.size, wr.revealed || 0);
   // 0.48.0: the size while unidentified: own, inherited, world Unidentified, else the pin size above.
-  const [unidentifiedSize, fUnSize] = src.pin.unidentifiedSize ? [src.pin.unidentifiedSize, 'own'] : inh.unidentifiedSize ? [inh.unidentifiedSize, inh.from.unidentifiedSize]
+  const [unidentifiedSize, fUnSize] = src.pin.unidentifiedSize ? [src.pin.unidentifiedSize, 'own'] : wr.unidentified ? [wr.unidentified, 'world-regions'] : inh.unidentifiedSize ? [inh.unidentifiedSize, inh.from.unidentifiedSize]
     : pinSizes?.unidentified ? [pinSizes.unidentified, 'world'] : [size, fSize];
   return {img, unidentifiedImg, size, unidentifiedSize, from: {img: fImg, unidentifiedImg: fUnk, size: fSize, unidentifiedSize: fUnSize}};
 }

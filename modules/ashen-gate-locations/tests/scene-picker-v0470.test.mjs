@@ -117,8 +117,8 @@ const ids = {};
 async function world(gmMode = true) {
   const game = installFoundry();
   game.scenes = SCENES.map(s => ({...s, documentName: 'Scene'}));
-  const mod = {version: '0.48.0', active: true};
-  mod.api = createApi({version: '0.48.0', isGM: () => game.user.isGM, playerAccessEnabled: () => true, setPlayerAccess: async () => {}, readAll, writeAll, readViews, placeNote, open: () => {}, openLocation: () => {}});
+  const mod = {version: '0.49.0', active: true};
+  mod.api = createApi({version: '0.49.0', isGM: () => game.user.isGM, playerAccessEnabled: () => true, setPlayerAccess: async () => {}, readAll, writeAll, readViews, placeNote, open: () => {}, openLocation: () => {}});
   game.modules = {get: id => id === 'ashen-gate-locations' ? mod : null};
   const me = await mod.api.saveLocation({name: 'Greyhand Post', region: 'Fosstryn', sceneUuids: []});
   await mod.api.saveLocation({name: '[TEST] Other Place', sceneUuids: ['Scene.b']});

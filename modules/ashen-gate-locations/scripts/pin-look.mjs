@@ -226,8 +226,8 @@ export const legacyNameMode = get => {
   return chosen === 'always' || chosen === 'hover' ? chosen : (get('pinShowName') === true ? 'always' : DEFAULT_NAME_MODE);
 };
 /**
- * 0.48.0: the per-state overrides World setting `pinStateLooks`: {revealed: {size}, unidentified: {same, look, nameMode, size, nameSize, wrap,
- * nameOffset}, hidden: {...}}. Everything is optional. The Revealed values themselves stay in the older settings (pinLook, pinNameMode, ...);
+ * 0.48.0: the per-state overrides World setting `pinStateLooks`: {revealed: {size, regionSize}, unidentified: {same, look, nameMode, size, regionSize, nameSize, wrap,
+ * nameOffset}, hidden: {...}} (regionSize 0.49.0: the world pin size for Regions). Everything is optional. The Revealed values themselves stay in the older settings (pinLook, pinNameMode, ...);
  * a state with `same` not false follows Revealed. A key a state leaves out falls through to the Revealed value. Never throws.
  */
 export function normalizeStateLooks(raw) {
@@ -237,6 +237,7 @@ export function normalizeStateLooks(raw) {
   for (const st of PIN_STATES) {
     const r = src[st] && typeof src[st] === 'object' ? src[st] : {}, e = {};
     if (size(r.size)) e.size = size(r.size);
+    if (size(r.regionSize)) e.regionSize = size(r.regionSize);   // 0.49.0: the world pin size for Regions in this state
     if (st !== 'revealed') {
       e.same = r.same !== false;
       if (r.look === 'framed' || r.look === 'image') e.look = r.look;
@@ -252,7 +253,13 @@ export function normalizeStateLooks(raw) {
 /** The world pin size for each state (0 = not set; a state that follows Revealed has none of its own). */
 export function stateSizes(raw) {
   const n = normalizeStateLooks(raw);
-  return {revealed: n.revealed.size || 0, unidentified: n.unidentified.same ? 0 : n.unidentified.size || 0, hidden: n.hidden.same ? 0 : n.hidden.size || 0};
+  // 0.49.0: `regions` = the world size for a Region's OWN pin in each state. A state that follows Revealed, or leaves its Regions size blank, uses Revealed's.
+  const rv = n.revealed.regionSize || 0;
+  const own = k => (n[k].same ? 0 : n[k].regionSize || 0) || rv;
+  const out = {revealed: n.revealed.size || 0, unidentified: n.unidentified.same ? 0 : n.unidentified.size || 0, hidden: n.hidden.same ? 0 : n.hidden.size || 0};
+  const regions = {revealed: rv, unidentified: own('unidentified'), hidden: own('hidden')};
+  if (regions.revealed || regions.unidentified || regions.hidden) out.regions = regions;   // absent = nothing set = the old behaviour
+  return out;
 }
 const rawStateLooks = get => { try { return get('pinStateLooks'); } catch { return {}; } };
 export const readPinLook = (get = key => game.settings.get(MODULE_ID, key)) => {

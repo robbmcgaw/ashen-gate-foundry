@@ -648,6 +648,10 @@ export function createApi(deps) {
      * sources: [{name, character, label, value, counted, note}]}]}. `kind` is always 'condition' (kept for compatibility, never shown).
      * publicState() (0.39.0; the GM always, a player only while Travel for players is on) -> {contract, enabled, day, total, used, left, requests: [{userId, name, action}], journal: [{id, day, kind, text, by}]}:
      * the PUBLIC part only, never conditions, Mounted, Announce, party modifiers or guidance.
+     * 0.49.0: publicState() also carries destination (a name, or "Unknown area"), pathfinder {userId, name} | null (the character's name), canAsk, proposalBy and modifiers
+     * {conditions: [{id, label, meaning, level, mitigation, remaining}] (those in play), bonuses: [{id, label, value, unit}]}, all built from named fields (the party's totals and levels, nothing else).
+     * With a Pathfinder set, declare() and propose() are refused for every other player. state() adds destination, pathfinder, proposal, players, applyFrom and modifiers (all six conditions).
+     * The six conditions are the GM's manual levers: choosing a destination never changes them (unless the GM Setup switch is on).
      * declare(action) (0.39.0; a player only, while Travel for players is on; 'travel' | 'scout' | 'explore') -> {contract, requested: true, action}: asks the GM; one waiting request per user.
      * resetDay({day, clearJournal, clearUsed, clearRequests, clearDaily}) (0.40.1, GM only, for testing): see the method.
      * previewAction(req) and resolveAction(req) (0.40.0, GM only): the calculator and the single atomic resolve. Players are refused here and again in the service.
@@ -664,7 +668,17 @@ export function createApi(deps) {
       /** GM only (0.40.1), for testing: sets the day (whole number, 1 or more; default 1) and, by option, restores today's actions (clearUsed, default true), empties the journal (clearJournal, false),
        *  drops waiting requests (clearRequests, false) and clears the daily condition overlay (clearDaily, true). Location records and persistent conditions are never touched. Resolves state(). */
       resetDay(opts) { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.resetDay(opts); },
+      /** GM only (0.49.0): the day's Pathfinder (a player's user id, or null for none), the day's destination (LOC id, 'other' or null), and the Pathfinder's proposal. Each resolves the GM state(). */
+      setPathfinder(userId) { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.setPathfinder(userId); },
+      setDestination(ref) { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.setDestination(ref); },
+      confirmProposal() { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.confirmProposal(); },
+      dismissProposal() { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.dismissProposal(); },
+      /** GM only (0.49.0): one of the six conditions to 0..3 (the GM's manual lever), and "Apply conditions from <place>". */
+      setCondition(id, severity) { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.setCondition(id, severity); },
+      applyPlaceConditions() { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.applyPlaceConditions(); },
       publicState() { if (!deps.overland) throw new Error('Travel is unavailable.'); return deps.overland.publicState(); },
+      /** 0.49.0, the Pathfinder only (a player, while Travel for players is on): proposes the day's destination (a LOC id of a place they can see) for the GM to confirm. */
+      propose(locId) { if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.propose(locId); },
       declare(action) { if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.declare(action); }
     }),
 

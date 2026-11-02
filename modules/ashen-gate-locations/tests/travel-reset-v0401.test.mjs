@@ -37,7 +37,7 @@ async function busy() {
   await b.gmSvc.newDay(); await b.gmSvc.newDay(); await b.gmSvc.newDay();
   await b.gmSvc.act('travel', {text: 'one'}); await b.gmSvc.act('scout', {text: 'two'});
   await b.playerSvc.declare('explore');
-  await b.gmSvc.setCondition('warped-paths', 2); await b.gmSvc.setCondition('harsh-weather', 1, {scope: 'area'});
+  await b.gmSvc.setCondition('warped-paths', 2); await b.gmSvc.setCondition('harsh-weather', 1);
   await b.gmSvc.setMounted(true); await b.gmSvc.setAnnounce(true);
   return b;
 }
@@ -67,7 +67,7 @@ test('defaults: day 1, actions restored, daily overlay cleared; the journal and 
 test('each option works on its own', async () => {
   let b = await busy(), st = await b.gmApi.overland.resetDay({day: 7, clearUsed: false, clearDaily: false});
   assert.deepEqual([st.day, st.used, st.conditions['warped-paths'], st.journal.length, st.requests.length], [7, 2, 2, 2, 1], 'nothing but the day');
-  assert.deepEqual(st.areaConditions, {'LOC-TEST-CAMP': {'harsh-weather': 1}});
+  assert.equal(st.conditions['harsh-weather'], 1);
   b = await busy(); st = await b.gmApi.overland.resetDay({clearUsed: true, clearDaily: false});
   assert.deepEqual([st.used, st.conditions['warped-paths'], st.journal.length], [0, 2, 2], 'clearUsed only');
   b = await busy(); st = await b.gmApi.overland.resetDay({clearUsed: false, clearDaily: true});
@@ -94,8 +94,10 @@ test('it leaves the place records, persistent conditions, current area, Mounted 
   assert.equal(JSON.stringify(world.locations), locations);
   assert.equal(gmApi.overland.state().here.persistent['harsh-weather'], 2, 'the Reach keeps its persistent condition');
   assert.equal(st.area.id, 'LOC-TEST-CAMP'); assert.equal(st.mounted, true); assert.equal(st.announce, true);
-  assert.doesNotMatch(JSON.stringify(world.pub), SECRET_WORDS);
-  assert.deepEqual(Object.keys(world.pub).sort(), ['area', 'day', 'journal', 'requests', 'total', 'used']);
+  const {mods, ...rest} = world.pub;   // 0.49.0: `mods` is the player-readable levels and totals (named fields only)
+  assert.doesNotMatch(JSON.stringify(rest), SECRET_WORDS);
+  assert.deepEqual(Object.keys(mods).sort(), ['conditions', 'party']);
+  assert.deepEqual(Object.keys(rest).sort(), ['area', 'day', 'destination', 'journal', 'pathfinder', 'proposalBy', 'requests', 'total', 'used']);
 });
 test('resetDay posts nothing to players: no chat announcement even with Announce on', async () => {
   const announced = [], pub = {}, sec = {};
@@ -187,7 +189,7 @@ test('styles: no container in locations.css takes the pill radius; the shared .a
 test('markup: every Travel box carries the shared agl-tile class', async () => {
   const {gmSvc} = await busy();
   const mods = gmSvc.partyModifiers(), pvReq = gmSvc.previewAction({action: 'scout'});
-  const html = travelHtml({state: gmSvc.state(), mods, gm: true, areas: gmSvc.areas(), preview: pvReq}, H);
+  const html = travelHtml({state: gmSvc.state(), mods, gm: true, areas: gmSvc.areas(), preview: pvReq}, H) + travelHtml({state: gmSvc.state(), mods, gm: true, areas: gmSvc.areas(), sub: 'journal'}, H);
   for (const re of [/<li class="agl-tile agl-ov-cond"/, /<div class="agl-tile agl-pv__stat"/, /<fieldset class="agl-tile agl-pv__override"/, /<li class="agl-tile agl-ov-request"/, /<li class="agl-tile agl-ov-entry"/]) assert.match(html, re);
   assert.doesNotMatch(html, /<li class="agl-ov-cond"|<div class="agl-pv__stat"|<li class="agl-ov-entry"/);
   assert.match(fs.readFileSync(new URL('../scripts/app.mjs', import.meta.url), 'utf8'), /<li class="agl-tile agl-oc">/);

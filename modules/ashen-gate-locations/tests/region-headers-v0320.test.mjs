@@ -127,7 +127,7 @@ test('GM Group by Region: nested collapsible headers with counts, aria-expanded 
   assert.deepEqual(heads.map(h => h[0]), [ids.frontier, ids.approaches, ids.fosstryn, ids.hidden], 'outermost first, siblings by name');
   assert.ok(heads.every(h => h[1] === 'true'));
   assert.match(html, /<span>\[TEST\] Frontier<\/span><span class="agl-count"[^>]*>2<\/span>/, 'counts places inside, not Regions');
-  assert.match(html, new RegExp(`data-action="select" data-id="${ids.frontier}"[^>]*aria-label="Open \\[TEST\\] Frontier"`), 'the Region itself opens from its header');
+  assert.match(html, new RegExp(`data-action="select" data-id="${ids.frontier}"[^>]*><span>\\[TEST\\] Frontier</span>`), 'the Region itself opens from its name');
   assert.match(html, /<span>North<\/span><span class="agl-count">1<\/span>/, 'places with no Region above keep their free-text region group');
   assert.ok(html.indexOf('Muster') > html.indexOf('[TEST] Fosstryn'));
   // Fold one: remembered, rows hidden, focus selector data intact.
@@ -179,7 +179,7 @@ test('players: nested Region headers over what they can see; a hidden Region is 
   const app = new LocationsApp(); app.render = async () => {};
   const html = await app._renderHTML();
   const pane = listPane(html);
-  const labels = [...pane.matchAll(/class="agl-group__head[^"]*"[^>]*data-action="region-fold"[^>]*>\s*<i[^>]*><\/i><span>([^<]*)<\/span><span class="agl-count"[^>]*>(\d+)</g)].map(m => [m[1], Number(m[2])]);
+  const labels = [...pane.matchAll(/class="agl-group__head[^"]*"[^>]*data-action="(?:region-fold|select)"[^>]*>\s*(?:<i[^>]*><\/i>)?<span>([^<]*)<\/span><span class="agl-count"[^>]*>(\d+)</g)].map(m => [m[1], Number(m[2])]);
   assert.deepEqual(labels, [['[TEST] Frontier', 2], ['[TEST] Fosstryn', 1], ['Trackless Country', 1], ['No region', 1]]); // 0.45.0: the unidentified Region now sits under Frontier, so its Road counts there
   assert.match(pane, /\[TEST\] Frontier/); assert.match(pane, /\[TEST\] Fosstryn/); assert.match(pane, /\[TEST\] Muster/);
   assert.match(pane, /Trackless Country/, 'an unidentified Region shows its generic label');

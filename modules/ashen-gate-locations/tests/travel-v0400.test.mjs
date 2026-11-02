@@ -183,13 +183,13 @@ test('calculator: blocked when the actions left are fewer than the cost; overrid
 });
 
 // ---- the service ----
-function boot({actors = [], locations = LOCS, pub = {}, sec = {}} = {}) {
+function boot({actors = [], locations = LOCS, pub = {}, sec = {}, auto = false} = {}) {
   const world = {pub, sec, announced: [], n: 0, locations};
   const make = isGM => createOverland({
     isGM: () => isGM, playerTravel: () => true, read: () => structuredClone(world.pub), write: async v => { world.pub = structuredClone(v); },
     readSecret: () => { if (!isGM) throw new Error('Only the GM can do that.'); return structuredClone(world.sec); },
     writeSecret: async v => { if (!isGM) throw new Error('Only the GM can do that.'); world.sec = structuredClone(v); },
-    actors: () => actors, announce: async t => world.announced.push(t), id: () => `e${++world.n}`, locations: () => (isGM ? structuredClone(world.locations) : []),
+    actors: () => actors, announce: async t => world.announced.push(t), id: () => `e${++world.n}`, locations: () => (isGM ? structuredClone(world.locations) : []), autoConditions: () => auto,
     sendDeclare: async action => gmSvc.receiveDeclare(PIA, action)
   });
   const gmSvc = make(true), playerSvc = make(false);
@@ -197,27 +197,38 @@ function boot({actors = [], locations = LOCS, pub = {}, sec = {}} = {}) {
   return {world, gmSvc, playerSvc, gmApi: apiFor(gmSvc, true), playerApi: apiFor(playerSvc, false)};
 }
 
-test('daily conditions overlay the places: effective = max(place, daily) per condition; per-area daily; New day clears only the daily ones', async () => {
+test('the six conditions are manual levers: a place\'s saved ones are only offered (Apply conditions from), never mixed in; New day clears the levers and the destination', async () => {
   const {gmSvc, gmApi, world} = boot();
   await gmSvc.setArea('LOC-TEST-TOWN');
   let pv = gmApi.overland.previewAction({action: 'explore'});
   assert.equal(pv.area.id, 'LOC-TEST-TOWN');
-  assert.deepEqual(pv.conditions.map(c => [c.id, c.severity]), [['hard-ground', 3], ['poor-visibility', 1]], 'persistent only');
-  await gmSvc.setCondition('poor-visibility', 3);
+  assert.deepEqual(pv.conditions, [], 'the Town saves Difficult Terrain 3 and Poor Visibility 1, but the levers are all 0');
+  assert.deepEqual([gmSvc.state().here.persistent['hard-ground'], gmSvc.state().applyFrom.any], [3, true], 'offered');
+  await gmSvc.setDestination('LOC-TEST-FAR'); await gmSvc.setArea('LOC-TEST-CAMP');
+  assert.deepEqual(gmSvc.state().conditions, sev(), 'choosing a destination or an area never changes the levers');
+  let st = await gmSvc.applyPlaceConditions();
+  assert.equal(st.applyFrom.id, 'LOC-TEST-FAR', 'the destination wins over the current area');
+  await gmSvc.setDestination('LOC-TEST-TOWN'); st = await gmSvc.applyPlaceConditions();
+  assert.deepEqual(st.conditions, sev({'hard-ground': 3, 'poor-visibility': 1}));
   pv = gmApi.overland.previewAction({action: 'explore'});
-  assert.equal(pv.severities['poor-visibility'], 3, 'daily 3 beats place 1');
-  await gmSvc.setCondition('poor-visibility', 0); await gmSvc.setCondition('poor-visibility', 2, {scope: 'area'});
-  assert.equal(gmApi.overland.previewAction({action: 'explore'}).severities['poor-visibility'], 2, 'an area-only daily value');
-  await gmSvc.setArea('LOC-TEST-FAR');
-  assert.equal(gmApi.overland.previewAction({action: 'explore'}).severities['poor-visibility'], 0, 'the area-only value stays with its area');
-  await gmSvc.setCondition('harsh-weather', 1);
-  assert.equal(gmApi.overland.previewAction({action: 'explore', area: 'LOC-TEST-TOWN'}).severities['harsh-weather'], 1, 'an all-areas value covers a place whose own value is 0');
-  const st = await gmSvc.newDay();
-  assert.deepEqual(st.conditions, sev()); assert.deepEqual(st.areaConditions, {});
-  assert.equal(gmApi.overland.previewAction({action: 'explore', area: 'LOC-TEST-TOWN'}).severities['hard-ground'], 3, 'the place keeps its persistent condition');
-  assert.equal(world.locations.find(l => l.id === 'LOC-TEST-TOWN').overlandConditions, undefined, 'daily values are never written onto a place');
-  const bare = boot({locations: LOCS.map(l => ({...l, active: false}))});
-  await assert.rejects(bare.gmSvc.setCondition('harsh-weather', 1, {scope: 'area'}), /Choose a current area/);
+  assert.deepEqual(pv.conditions.map(c => [c.id, c.severity]), [['hard-ground', 3], ['poor-visibility', 1]]);
+  await gmSvc.setCondition('poor-visibility', 3);
+  assert.equal(gmApi.overland.previewAction({action: 'explore'}).severities['poor-visibility'], 3, 'a lever is what it is set to');
+  await gmSvc.setCondition('poor-visibility', 0);
+  assert.equal(gmApi.overland.previewAction({action: 'explore'}).severities['poor-visibility'], 0, 'even below what the place saves');
+  st = await gmSvc.newDay();
+  assert.deepEqual(st.conditions, sev()); assert.equal(st.destination, null);
+  assert.equal(world.locations.find(l => l.id === 'LOC-TEST-TOWN').overlandConditions, undefined, 'levers are never written onto a place');
+  await assert.rejects(gmSvc.setCondition('harsh-weather', 1, {scope: 'area'}), /retired/);
+});
+test('GM Setup switch (off by default): on, setting the destination and moving the party apply the place\'s saved conditions', async () => {
+  const off = boot();
+  await off.gmSvc.setDestination('LOC-TEST-TOWN'); assert.deepEqual(off.gmSvc.state().conditions, sev());
+  const on = boot({auto: true});
+  const st = await on.gmSvc.setDestination('LOC-TEST-TOWN');
+  assert.deepEqual(st.conditions, sev({'hard-ground': 3, 'poor-visibility': 1}));
+  await on.gmSvc.setCondition('hard-ground', 0); await on.gmSvc.setArea('LOC-TEST-TOWN');
+  assert.equal(on.gmSvc.state().conditions['hard-ground'], 3, 'moving applies too');
 });
 test('areas: the current area defaults to the place marked as where the party is, then the last area used; "Other area" uses only daily conditions and overrides', async () => {
   const {gmSvc, gmApi} = boot();
@@ -229,10 +240,10 @@ test('areas: the current area defaults to the place marked as where the party is
   await gmSvc.setCondition('hard-ground', 2);
   const to = gmApi.overland.previewAction({action: 'travel', destination: 'other'});
   assert.equal(to.destination.kind, 'other');
-  assert.equal(to.severities['hard-ground'], 2, 'only the daily value');
-  assert.equal(to.severities['blight-taint'], 2, 'the current area still counts for the rest');
+  assert.equal(to.severities['hard-ground'], 2, 'the lever');
+  assert.equal(to.severities['blight-taint'], 0, 'the current area saves Blight Taint, but a place never changes the levers');
   const dest = gmApi.overland.previewAction({action: 'travel', destination: 'LOC-TEST-SUB'});
-  assert.equal(dest.severities['hard-ground'], 3, 'Difficult Terrain is the destination\'s'); assert.equal(dest.cost, 2);
+  assert.equal(dest.severities['hard-ground'], 2, 'the lever'); assert.equal(dest.cost, 2);
   assert.equal(gmApi.overland.previewAction({action: 'travel', destination: 'LOC-TEST-CAMP'}).terrain, 'forest', 'terrain comes from the destination\'s type');
   assert.equal(gmApi.overland.previewAction({action: 'travel', destination: 'LOC-TEST-CAMP', terrain: 'road'}).terrain, 'road');
   assert.deepEqual(gmApi.overland.previewAction({action: 'travel', destination: 'LOC-TEST-CAMP'}).shortcuts.map(x => [x.kind, x.label, x.uuid]),
@@ -242,18 +253,19 @@ test('areas: the current area defaults to the place marked as where the party is
 });
 test('preview: the shape of the answer, and it spends nothing', async () => {
   const {gmApi, world, gmSvc} = boot();
+  await gmSvc.setCondition('hard-ground', 3); const written = JSON.stringify([world.pub, world.sec]);
   const pv = gmApi.overland.previewAction({action: 'travel', area: 'LOC-TEST-CAMP', destination: 'LOC-TEST-SUB'});
   assert.deepEqual(Object.keys(pv).sort(), ['action', 'area', 'baseCost', 'blocked', 'calculated', 'conditions', 'contract', 'cost', 'day', 'destination', 'guidance', 'left', 'navigation', 'override', 'precision', 'pressure', 'protectedFrom', 'rangeRings', 'requestUserId', 'severities', 'shortcuts', 'terrain', 'total']
     .filter(k => k !== 'blocked'));
   assert.deepEqual([pv.contract, pv.action, pv.cost, pv.day, pv.left, pv.total], ['ag-overland/1', 'travel', 2, 1, 3, 3]);
   assert.deepEqual(pv.area, {id: 'LOC-TEST-CAMP', name: '[TEST] Camp', kind: 'location'});
   assert.deepEqual(pv.pressure, {id: 'normal', label: 'Normal'});
-  assert.deepEqual(world.pub, {}, 'nothing was written'); assert.equal(gmSvc.state().used, 0);
+  assert.equal(JSON.stringify([world.pub, world.sec]), written, 'nothing was written'); assert.equal(gmSvc.state().used, 0);
   await assert.rejects(async () => gmApi.overland.previewAction({action: 'fly'}), /Unknown action/);
 });
 test('resolve is one atomic step: spends the calculated cost, adds a card with the actual cost and area, clears the request, moves the area on Travel', async () => {
   const {gmApi, gmSvc, playerSvc, world} = boot();
-  await gmSvc.setArea('LOC-TEST-CAMP');
+  await gmSvc.setArea('LOC-TEST-CAMP'); await gmSvc.setCondition('hard-ground', 3);
   await playerSvc.declare('travel');
   const r = await gmApi.overland.resolveAction({action: 'travel', destination: 'LOC-TEST-SUB', text: 'Rain on the ridge.', requestUserId: 'p1'});
   assert.equal(r.cost, 2); assert.equal(r.area, '[TEST] Low Reach'); assert.equal(r.summary, 'Travel · [TEST] Low Reach · 2 actions');
@@ -285,7 +297,7 @@ test('resolve: Adjust cost, the destination actually reached, and the other-area
 });
 test('undo gives back the cost recorded on the card and the previous area', async () => {
   const {gmApi, gmSvc, world} = boot();
-  await gmSvc.setArea('LOC-TEST-CAMP');
+  await gmSvc.setArea('LOC-TEST-CAMP'); await gmSvc.setCondition('hard-ground', 3);
   await gmApi.overland.resolveAction({action: 'scout'});
   await gmApi.overland.resolveAction({action: 'travel', destination: 'LOC-TEST-SUB'});
   let st = gmSvc.state();
@@ -321,15 +333,15 @@ test('GM only: previewAction and resolveAction, areas, setArea and the daily sco
   assert.deepEqual(world.pub, {}); assert.deepEqual(world.sec, {});
   assert.equal(gmSvc.areas().length, LOCS.length);
 });
-test('no leaks: the public setting and every player read carry only day, actions, requests, journal and the area name', async () => {
+test('no leaks: the public setting and every player read carry only day, actions, requests, journal, the area name and the levels and totals players may read', async () => {
   const cloak = item('PERK-TEST-CLOAK', [mod('condition.mitigation', 2, {applies: {condition: 'harsh-weather'}})]);
   const {gmSvc, gmApi, playerSvc, playerApi, world} = boot({actors: [actor([cloak])]});
   await gmSvc.setCondition('ashen-menace', 3); await gmSvc.setCondition('harsh-weather', 3, {scope: 'all'}); await gmSvc.setArea('LOC-TEST-HIDDEN');
   await gmApi.overland.resolveAction({action: 'explore', text: 'Quiet.'});
-  const secret = /severity|conditions|mounted|announce|guidance|mitigation|harsh|hard-ground|poor-visibility|warped|blight|ashen-menace|pressure|partyModifiers|rows|calculated/i;
+  const secret = /mounted|announce|guidance|partyModifiers|rows|calculated|pressure|sources|\[TEST\] Ana|PERK-TEST/i;
   const payload = JSON.stringify(world.pub);
   assert.doesNotMatch(payload, secret, payload);
-  assert.deepEqual(Object.keys(world.pub).sort(), ['area', 'day', 'journal', 'requests', 'total', 'used']);
+  assert.deepEqual(Object.keys(world.pub).sort(), ['area', 'day', 'destination', 'journal', 'mods', 'pathfinder', 'proposalBy', 'requests', 'total', 'used']);
   assert.equal(world.pub.area, 'Unknown area', 'a Hidden place is never named in the public state');
   assert.doesNotMatch(payload, /Secret Vale|LOC-/);
   assert.deepEqual(Object.keys(world.pub.journal[0]).sort(), ['area', 'by', 'cost', 'day', 'id', 'kind', 'text']);
@@ -359,46 +371,46 @@ test('Action preview card: header, three headline numbers, chips, Calculated, GM
   const {gmApi} = boot();
   const pv = gmApi.overland.previewAction({action: 'explore', area: 'LOC-TEST-REGION', override: {condition: 'poor-visibility', severity: 2}});
   const html = previewCard(pv, {text: 'a <b>'}, {...H, areas: []});
-  assert.match(html, /<h3 id="agl-pv-h">Explore · \[TEST\] Reach<\/h3>/); assert.match(html, /Day 1 · 3 of 3 actions remaining/);
+  assert.match(html, /<h3 id="agl-pv-h">Explore · \[TEST\] Reach<\/h3>/); assert.match(html, /Day 1 · 3 of 3 actions left/);
   assert.match(html, /<dt>Action cost<\/dt>/); assert.match(html, /<dt>Survey range<\/dt><dd><strong class="agl-pv__num">0 rings/); assert.match(html, /<dt>Pressure<\/dt>/);
-  assert.match(html, /Poor Visibility 2<\/li>/); assert.match(html, /Harsh Weather 2<\/li>/);
+  assert.match(html, /Poor Visibility 2<\/li>/);
   assert.match(html, /<strong>Calculated:<\/strong>.*current tile only/); assert.match(html, /<strong>GM guidance:<\/strong>.*reduced encounter warning/);
   assert.match(html, /<textarea id="agl-ov-text"[^>]*>a &lt;b&gt;<\/textarea>/);
   assert.equal((html.match(/ag-btn primary/g) ?? []).length, 1); assert.match(html, /data-action="ov-pv-resolve">Resolve Explore · 1 action<\/button>/);
-  assert.match(html, /data-action="ov-pv-cancel"/); assert.match(html, /Adjust cost/); assert.match(html, /GM override/);
-  assert.match(html, /GM only/);
+  assert.match(html, /data-action="ov-pv-cancel"/); assert.match(html, /Adjust cost/); assert.match(html, /Override a condition for this action/);
   const adj = previewCard(pv, {cost: 2}, {...H}); assert.match(adj, /Resolve Explore · 2 actions/); assert.match(adj, /Calculated 1/);
   const blocked = previewCard({...pv, left: 0, blocked: {reason: 'No actions are left today. Start a New day, or adjudicate this one at the table.'}}, {}, H);
   assert.match(blocked, /<button type="button" disabled class="ag-btn primary"|disabled/); assert.match(blocked, /role="alert">No actions are left today/);
   const travel = previewCard(gmApi.overland.previewAction({action: 'travel', area: 'LOC-TEST-CAMP', destination: 'LOC-TEST-FAR'}), {}, {...H, areas: gmApi.overland.previewAction ? [{id: 'LOC-TEST-FAR', name: '[TEST] Far Marsh', kind: 'location'}] : []});
-  assert.match(travel, /<dt>Destination<\/dt><dd><strong class="agl-pv__num">\[TEST\] Far Marsh/); assert.match(travel, /Other area \(use only daily conditions and overrides\)/);
+  assert.match(travel, /<dt>Destination<\/dt><dd><strong class="agl-pv__num">\[TEST\] Far Marsh/); assert.doesNotMatch(travel, /agl-pv-dest/, 'the destination is set once on Today, not asked again here');
   const warped = previewCard({...gmApi.overland.previewAction({action: 'travel', destination: 'other', override: {condition: 'warped-paths', severity: 1}})}, {}, {...H, areas: []});
   assert.match(warped, /Possible displacement: resolve before finalising the destination/); assert.match(warped, /Destination actually reached/);
   const shortcuts = previewCard(gmApi.overland.previewAction({action: 'explore', area: 'LOC-TEST-CAMP'}), {}, H);
   assert.match(shortcuts, /data-action="ov-open" data-uuid="Actor\.abc"/); assert.match(shortcuts, /nothing is rolled or awarded/);
 });
-test('Travel tab (GM): current area picker, daily conditions card, the preview first; a player\'s markup has none of it', async () => {
+test('Travel tab (GM): destination, Pathfinder and area pickers, the Modifiers card, the preview first; a player\'s markup has none of the GM controls', async () => {
   const {gmSvc, gmApi, playerSvc} = boot();
-  await gmSvc.setArea('LOC-TEST-TOWN');
+  await gmSvc.setArea('LOC-TEST-TOWN'); await gmSvc.setDestination('LOC-TEST-FAR');
   const state = gmSvc.state(), mods = gmSvc.partyModifiers(), areas = gmSvc.areas();
   const html = travelHtml({state, mods, gm: true, areas, preview: gmApi.overland.previewAction({action: 'scout'}), pv: {}}, H);
   assert.ok(html.indexOf('agl-pv') < html.indexOf('id="agl-ov-today"'), 'the preview comes first');
   assert.match(html, /<select id="agl-ov-area">.*<option value="LOC-TEST-TOWN" selected>\[TEST\] Town/s);
-  assert.match(html, /Daily conditions: weather and temporary effects/); assert.match(html, /Apply to/); assert.match(html, /From|from \[TEST\] Reach|on this place/);
-  assert.match(html, /data-action="ov-cond" data-cond="harsh-weather" data-sev="0" data-scope="all"/);
+  assert.match(html, /<select id="agl-ov-dest">.*<option value="LOC-TEST-FAR" selected>/s);
+  assert.match(html, /Apply conditions from \[TEST\] Far Marsh|Apply conditions from/);
+  assert.match(html, /data-action="ov-cond" data-cond="harsh-weather" data-sev="0" aria-label/); assert.doesNotMatch(html, /data-scope=/);
   assert.equal((html.match(/ag-btn primary/g) ?? []).length, 1, 'one primary in the view: Resolve');
   assert.match(html, /data-action="ov-newday"/); assert.doesNotMatch(html.match(/<button[^>]*data-action="ov-newday"/)[0], /primary/);
   assert.doesNotMatch(html.replace(/<[^>]+>/g, ' '), /harsh-weather|LOC-TEST/);
   const noPreview = travelHtml({state, mods, gm: true, areas}, H);
   assert.match(noPreview, /class="ag-btn primary" data-action="ov-newday"|primary[^>]*data-action="ov-newday"/);
   const player = travelHtml({state: playerSvc.publicState(), gm: false, userId: 'p1'}, H);
-  assert.doesNotMatch(player, /agl-pv|Current area|Daily conditions|ov-pv|ov-cond|<select|<textarea|Poor Visibility|pressure/i);
+  assert.doesNotMatch(player, /agl-pv|Party is in<\/label>|ov-pv|ov-cond|ov-apply|<select|<textarea|pressure|guidance/i);
 });
 test('journal cards show the area and the cost, nothing else', async () => {
   const {gmApi, gmSvc, playerSvc} = boot();
   await gmSvc.setCondition('harsh-weather', 3);
   await gmApi.overland.resolveAction({action: 'travel', area: 'LOC-TEST-CAMP', destination: 'LOC-TEST-FAR', text: 'Mud.'});
-  const html = travelHtml({state: playerSvc.publicState(), gm: false, userId: 'p1'}, H);
+  const html = travelHtml({state: playerSvc.publicState(), gm: false, userId: 'p1', sub: 'journal'}, H);
   assert.match(html, /<strong>Travel<\/strong> <span class="agl-hint">\[TEST\] Far Marsh<\/span> <span class="agl-hint">2 actions<\/span>/);
-  assert.match(html, /The party is in \[TEST\] Far Marsh\./); assert.doesNotMatch(html, /harsh|Harsh|severity|Pressure/);
+  assert.match(travelHtml({state: playerSvc.publicState(), gm: false, userId: 'p1'}, H), /The party is in<\/span> <strong>\[TEST\] Far Marsh/); assert.doesNotMatch(html, /harsh|Harsh|severity|Pressure/);
 });
