@@ -1,3 +1,13 @@
+## 0.48.0 — 2026-11-02
+
+Added: GM Setup > Map Pins now has a tab for each pin state, and an Unidentified pin size.
+
+- **Map Pins tabs: Revealed, Unidentified, Hidden (GM view).** Revealed holds the settings you already had (Pin look, Name under the pin, Name size, Wrap, Distance) plus a new world **Pin size**. Unidentified and Hidden each have **Same as Revealed** (on by default, so nothing changes until you untick it); with it off, every field can be set, and a blank field still follows Revealed. All three tabs save together with Save Changes; switching tabs loses nothing.
+- **Pin size per state.** Unidentified pins: the location's own *Unidentified pin size*, else the one inherited from a Region, else the world Unidentified size, else the normal pin size chain. Hidden pins (and archived ones): the location's own size, the inherited one, the world Hidden size, the world Revealed size, then 48. A size you set by hand in a Note's own settings always wins, as before.
+- **Unidentified pin size** on each location (*Unidentified Marker & Pin*) and **Default unidentified pin size** for places inside a Region. Blank = use the pin size. Part of the location's saved pin, so Publish carries it like Pin size; players never receive it, only the drawn pin. In Export / Import with the rest of the pin; the API's `effectivePin` also returns `unidentifiedSize`.
+- A Selected-players companion pin takes the Unidentified size.
+- Storage: one new optional world setting, `pinStateLooks` (display only). The older settings stay and still hold Revealed. Pins gain `flags.ashen-gate-locations.pin.state` (written only for Unidentified and Hidden pins) so each client draws the right state. No migration; deleting the setting restores the old look.
+
 ## 0.47.1 — 2026-11-02
 
 Fixed: the Player Preview window (and other long dialogs) could not be scrolled, so long text was cut off at the bottom.

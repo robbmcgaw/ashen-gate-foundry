@@ -20,7 +20,7 @@ import {createTravelChannel} from './overland-socket.mjs';
 import {createEmbed, EMBED_MODES, EMBED_CONTRACT} from './embed.mjs';
 import {isTestPlayer} from './ag-test-players.mjs';
 
-const VERSION = '0.47.1';
+const VERSION = '0.48.0';
 const playerAccessEnabled = () => game.settings.get(MODULE_ID, 'playerAccessEnabled') === true;
 /** Player Access as `user` (default: this client) sees it: the world setting, or ON for a Test player (ag-test-players/1, set in General Manager). */
 const playerAccessFor = (user = game.user) => playerAccessEnabled() || isTestPlayer(user, game);
@@ -100,6 +100,12 @@ Hooks.once('init', () => {
   });
   game.settings.register(MODULE_ID, 'pinNameOffset', {
     name: 'Locations — Pin name distance from the pin (pixels)', scope: 'world', config: false, type: Number, default: 0, restricted: true, onChange: () => refreshPins()
+  });
+  // 0.48.0: Map Pins per pin state. {revealed: {size}, unidentified: {same, look, nameMode, size, nameSize, wrap, nameOffset}, hidden: {...}}, all optional;
+  // a missing key follows Revealed, which keeps living in the settings above (never rewritten from here). Display settings; GM write only.
+  game.settings.register(MODULE_ID, 'pinStateLooks', {
+    name: 'Locations — Map Pins per pin state', scope: 'world', config: false, type: Object, default: {}, restricted: true,
+    onChange: () => { refreshPins(); resync(); }
   });
   // 0.23.0: what a player's client does when the GM uses Show to Players. On: the Locations window opens. Off: a notification only.
   game.settings.register(MODULE_ID, 'showOpensWindow', {

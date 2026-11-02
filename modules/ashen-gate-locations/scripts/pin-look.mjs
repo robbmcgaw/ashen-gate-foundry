@@ -115,9 +115,26 @@ export function isUnidentifiedPin(note) {
   } catch { return false; }
 }
 
+/**
+ * 0.48.0: which state a pin is drawn for: 'revealed', 'unidentified' or 'hidden'. A companion and a pin whose player page says unidentified are
+ * unidentified. Otherwise the state the module last wrote on the Note (flags.<module>.pin.state, written only when it is not revealed);
+ * a Note without it counts as revealed. An archived location's pin counts as hidden. Display only; nothing is written.
+ */
+export const PIN_STATES = Object.freeze(['revealed', 'unidentified', 'hidden']);
+export function pinState(note) {
+  try {
+    if (isCompanion(note) || isUnidentifiedPin(note)) return 'unidentified';
+    const s = note?.document?.getFlag?.(MODULE_ID, 'pin')?.state;
+    return s === 'hidden' || s === 'unidentified' ? s : 'revealed';
+  } catch { return 'revealed'; }
+}
+
 /** Draws one bound Note in the chosen look. Does nothing for other Notes. Never throws. */
-export function applyPinLook(note, {look = DEFAULT_PIN_LOOK, nameMode, showName = false, nameSize = NAME_SIZE.default, wrap = 0, nameOffset = 0} = {}) {
+export function applyPinLook(note, opts = {}) {
   if (!isBound(note)) return false;
+  // 0.48.0: the settings for this pin's state (opts.byState, from readPinLook); flat options (no byState) apply to every pin as before.
+  const state = pinState(note);
+  const {look = DEFAULT_PIN_LOOK, nameMode, showName = false, nameSize = NAME_SIZE.default, wrap = 0, nameOffset = 0, ownName = false} = opts.byState?.[state] ?? opts;
   const imageOnly = pinLookOf(look) === 'image';
   const always = (nameMode ?? (showName ? 'always' : 'hover')) === 'always';
   // 0.27.0: draw the pin as a rectangle when its location asks for it (see pin-proportions.mjs); square otherwise.
@@ -146,7 +163,8 @@ export function applyPinLook(note, {look = DEFAULT_PIN_LOOK, nameMode, showName 
     if (tip && labelIsOurs(note.document) && note.document?.label) {
       // Always: force the label on. Hover: leave tooltip.visible to core (hover or Notes-layer highlight). The label style below applies in both.
       // 0.32.0: an unidentified pin always shows its label (the generic one), whatever the name setting says; a revealed pin follows the setting.
-      if (always || isUnidentifiedPin(note)) tip.visible = true;
+      // 0.48.0: unless GM Setup gave the Unidentified state its own Name setting, which then decides.
+      if (always || (isUnidentifiedPin(note) && !ownName)) tip.visible = true;
       // Wrap the displayed text only: the Note's own text is never touched. Core rebuilds tooltip.text from document.label on its
       // refreshTooltip flag, so wrap 0 (or the name off) is restored by refreshPins().
       // 0.28.0: on the GM's client only, a companion's label starts with COMPANION_MARK. Display only; the Note's text and label data are untouched.
@@ -207,8 +225,52 @@ export const legacyNameMode = get => {
   const chosen = get('pinNameMode');
   return chosen === 'always' || chosen === 'hover' ? chosen : (get('pinShowName') === true ? 'always' : DEFAULT_NAME_MODE);
 };
+/**
+ * 0.48.0: the per-state overrides World setting `pinStateLooks`: {revealed: {size}, unidentified: {same, look, nameMode, size, nameSize, wrap,
+ * nameOffset}, hidden: {...}}. Everything is optional. The Revealed values themselves stay in the older settings (pinLook, pinNameMode, ...);
+ * a state with `same` not false follows Revealed. A key a state leaves out falls through to the Revealed value. Never throws.
+ */
+export function normalizeStateLooks(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {}, out = {};
+  const size = v => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 16 ? Math.min(256, n) : 0; };
+  const has = v => v != null && v !== '' && Number.isFinite(Number(v));
+  for (const st of PIN_STATES) {
+    const r = src[st] && typeof src[st] === 'object' ? src[st] : {}, e = {};
+    if (size(r.size)) e.size = size(r.size);
+    if (st !== 'revealed') {
+      e.same = r.same !== false;
+      if (r.look === 'framed' || r.look === 'image') e.look = r.look;
+      if (r.nameMode === 'always' || r.nameMode === 'hover') e.nameMode = r.nameMode;
+      if (has(r.nameSize)) e.nameSize = nameSizeOf(r.nameSize);
+      if (has(r.wrap)) e.wrap = wrapOf(r.wrap);
+      if (has(r.nameOffset)) e.nameOffset = offsetOf(r.nameOffset);
+    }
+    out[st] = e;
+  }
+  return out;
+}
+/** The world pin size for each state (0 = not set; a state that follows Revealed has none of its own). */
+export function stateSizes(raw) {
+  const n = normalizeStateLooks(raw);
+  return {revealed: n.revealed.size || 0, unidentified: n.unidentified.same ? 0 : n.unidentified.size || 0, hidden: n.hidden.same ? 0 : n.hidden.size || 0};
+}
+const rawStateLooks = get => { try { return get('pinStateLooks'); } catch { return {}; } };
 export const readPinLook = (get = key => game.settings.get(MODULE_ID, key)) => {
-  try { const nameMode = legacyNameMode(get); return {look: pinLookOf(get('pinLook')), nameMode, showName: nameMode === 'always', nameSize: nameSizeOf(get('pinNameSize') ?? NAME_SIZE.default), wrap: wrapOf(get('pinNameWrap')), nameOffset: offsetOf(get('pinNameOffset'))}; } catch { return {look: DEFAULT_PIN_LOOK, nameMode: DEFAULT_NAME_MODE, showName: false, nameSize: NAME_SIZE.default, wrap: 0, nameOffset: 0}; }
+  try {
+    const nameMode = legacyNameMode(get);
+    const base = {look: pinLookOf(get('pinLook')), nameMode, showName: nameMode === 'always', nameSize: nameSizeOf(get('pinNameSize') ?? NAME_SIZE.default), wrap: wrapOf(get('pinNameWrap')), nameOffset: offsetOf(get('pinNameOffset'))};
+    const st = normalizeStateLooks(rawStateLooks(get));
+    if (st.unidentified.same && st.hidden.same) return base; // nothing overridden: every state follows Revealed
+    const byState = {revealed: {...base, ownName: false}};
+    for (const k of ['unidentified', 'hidden']) {
+      const e = st[k];
+      if (e.same) { byState[k] = {...base, ownName: false}; continue; }
+      const mode = e.nameMode ?? nameMode;
+      byState[k] = {look: e.look ?? base.look, nameMode: mode, showName: mode === 'always', nameSize: e.nameSize ?? base.nameSize, wrap: e.wrap ?? base.wrap,
+        nameOffset: e.nameOffset ?? base.nameOffset, ownName: e.nameMode !== undefined};
+    }
+    return {...base, byState};
+  } catch { return {look: DEFAULT_PIN_LOOK, nameMode: DEFAULT_NAME_MODE, showName: false, nameSize: NAME_SIZE.default, wrap: 0, nameOffset: 0}; }
 };
 
 /** Redraws every Note on the open scene so a changed setting shows at once. */

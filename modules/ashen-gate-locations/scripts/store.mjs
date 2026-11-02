@@ -41,6 +41,7 @@
 import {MODULE_ID, DEFAULT_UNIDENTIFIED_LABEL, normalizeLocation, playerView, viewHtml, pinPresentation, notePatch, uniquePinKeys, PIN_KEY,
   normalizeNotes, notesMirror, reconcileNotes, inAudience, resolvePassConditions, pinOverridden,
   companionActive, companionView, companionNoteData, companionPatch, stripGmOnly} from './model.mjs';
+import {stateSizes} from './pin-look.mjs';
 import {nodePlayerView} from './ledger-nodes.mjs';
 import {isPersistedScene} from './travel.mjs';
 import {folderIdOrNull} from './ag-folders.mjs';
@@ -57,7 +58,7 @@ function setting(key, fallback) {
   try { return game.settings.get(MODULE_ID, key) || fallback; } catch { return fallback; }
 }
 /** 1.18.0: on a GM client, `nodeView` gives the Ledger's player-safe view of a node template (null without the Ledger). */
-export const presentationOptions = () => ({label: setting('unidentifiedLabel', DEFAULT_UNIDENTIFIED_LABEL), unknownImg: setting('unknownPinImage', ''),
+export const presentationOptions = () => ({label: setting('unidentifiedLabel', DEFAULT_UNIDENTIFIED_LABEL), unknownImg: setting('unknownPinImage', ''), pinSizes: stateSizes(setting('pinStateLooks', {})),
   ...(isGM() ? {nodeView: nodePlayerView} : {})});
 
 const levels = () => globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS ?? {INHERIT: -1, NONE: 0, OBSERVER: 2, OWNER: 3};
@@ -262,7 +263,11 @@ async function syncSceneNow(scene, locations, opts) {
     if (!loc) continue;
     const patch = notePatch(note, loc.pinKey, pinPresentation(loc, {...opts, all: locations}));
     if (patch) updates.push({_id: note.id, ...patch});
-    if (companionActive(loc)) real.push({note, loc, size: patch?.iconSize ?? note.iconSize});
+    if (companionActive(loc)) {
+      // 0.48.0: the companion is the unidentified view, so it takes the unidentified size, unless the real Note's size was set by hand (then it follows that, as before).
+      const last = note.flags?.[MODULE_ID]?.pin, hand = !!last && note.iconSize !== last.size;
+      real.push({note, loc, size: hand ? note.iconSize : null});
+    }
   }
   // Companions: one per real Note of a location with the option on (flag companionFor = that Note's document id). Anything else that carries our
   // companion flag is stale (the option is off, the location is Hidden, archived or gone, or its real Note was moved to another scene or deleted).
@@ -272,7 +277,7 @@ async function syncSceneNow(scene, locations, opts) {
     const page = pages.get(loc.companionKey);
     if (!page) continue;
     const pres = pinPresentation({...loc, state: 'unidentified', audience: {mode: 'everyone', userIds: [], sharedBy: {}, sharing: true}, pinKeepProportions: false}, {...opts, all: locations});
-    const want = companionNoteData({id: note.id, x: note.x, y: note.y, iconSize: size}, loc, {entryId: page.parent.id, pageId: page.id, src: pres.src});
+    const want = companionNoteData({id: note.id, x: note.x, y: note.y, iconSize: size ?? pres.size}, loc, {entryId: page.parent.id, pageId: page.id, src: pres.src});
     const have = companions.find(c => !claimed.has(c.id) && c.getFlag(MODULE_ID, 'companionFor') === note.id && c.getFlag(MODULE_ID, 'companionKey') === loc.companionKey);
     if (!have) { creates.push(want); continue; }
     claimed.add(have.id);

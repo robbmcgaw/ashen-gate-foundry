@@ -8,7 +8,7 @@ import {normalizeLocation, pinPresentation, inheritedPin, effectivePin, notePatc
 
 const L = (id, o = {}) => normalizeLocation({id: `LOC-${id}`, name: id, state: 'revealed', ...o});
 const P = id => `LOC-${id}`;
-const cp = (img = '', unidentifiedImg = '', size = 0) => ({img, unidentifiedImg, size});
+const cp = (img = '', unidentifiedImg = '', size = 0) => ({img, unidentifiedImg, size, unidentifiedSize: 0});
 
 test('resolution order: own, nearest ancestor, world setting, built-in', () => {
   const all = [L('ROOT', {childPin: cp('r.webp', 'ru.webp', 60)}), L('MID', {parentLocationId: P('ROOT'), childPin: cp('m.webp')}), L('LEAF', {parentLocationId: P('MID')}),
@@ -46,14 +46,14 @@ test('missing parents and parent loops end the lookup', () => {
 test('effectivePin says where each value comes from', () => {
   const all = [L('R', {childPin: cp('r.webp', '', 70)}), L('K', {parentLocationId: P('R'), pin: {img: 'k.webp', unidentifiedImg: '', size: 0}})];
   const e = effectivePin(all[1], all, 'world.webp');
-  assert.deepEqual(e, {img: 'k.webp', unidentifiedImg: 'world.webp', size: 70, from: {img: 'own', unidentifiedImg: 'world', size: P('R')}});
+  assert.deepEqual(e, {img: 'k.webp', unidentifiedImg: 'world.webp', size: 70, unidentifiedSize: 70, from: {img: 'own', unidentifiedImg: 'world', size: P('R'), unidentifiedSize: P('R')}});
   assert.equal(effectivePin(all[0], all).from.img, 'built-in');
 });
 
 test('the field is sanitised, never rewrites a location\'s own pin, and old data without it works', () => {
   const old = normalizeLocation({id: 'LOC-OLD', name: 'Old', pin: {img: 'a.webp', unidentifiedImg: '', size: 40}});
   assert.deepEqual(old.childPin, cp());
-  assert.deepEqual(old.pin, {img: 'a.webp', unidentifiedImg: '', size: 40});
+  assert.deepEqual(old.pin, {img: 'a.webp', unidentifiedImg: '', size: 40, unidentifiedSize: 0});
   const bad = normalizeLocation({id: 'LOC-BAD', childPin: {img: 'javascript:alert(1)', unidentifiedImg: 'a"b.webp', size: 9999}});
   assert.deepEqual(bad.childPin, cp());
   assert.deepEqual(normalizeLocation({id: 'LOC-BAD', childPin: 'nonsense'}).childPin, cp());

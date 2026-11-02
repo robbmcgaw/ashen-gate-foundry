@@ -5,7 +5,7 @@ import {MODULE_ID, THREATS, FIELDS, SECTIONS, BLOCKS, GM_ONLY_BLOCKS, DETAIL_PRE
   isNodeRef, activityLabel, ACTIVITY_LABELS, TYPE_SUGGESTIONS, ROUTES_RETIRED} from './model.mjs';
 import {BANNER_WIDTH, BEAST_ID} from './model.mjs';
 import {drawnSize} from './pin-proportions.mjs';
-import {PIN_LOOKS, NAME_MODES, NAME_SIZE, WRAP, OFFSET, offsetOf, nameModeOf, pinLookOf, nameSizeOf, wrapOf, readPinLook} from './pin-look.mjs';
+import {PIN_LOOKS, NAME_MODES, NAME_SIZE, WRAP, OFFSET, offsetOf, nameModeOf, pinLookOf, nameSizeOf, wrapOf, readPinLook, normalizeStateLooks, PIN_STATES} from './pin-look.mjs';
 import {nodeTemplates, openNodesTab} from './ledger-nodes.mjs';
 import {GROUP_MODES, SORTS, FILTER_CONTROLS, emptyFilters, hasFilters, searchText, matchesQuery, applyFilters, filterOptions, comparator, groupRows, withNodeInfo} from './list-filter.mjs';
 import {buildTree, withAncestors, breadcrumb, regionChoices, regionNames, regionAfterParentChange, VIEW} from './tree.mjs';
@@ -1156,7 +1156,7 @@ export class LocationsApp extends Base {
     const world = setting('unidentifiedLabel', DEFAULT_UNIDENTIFIED_LABEL);
     // 0.25.0: what this place gets from the Regions above it when it sets nothing itself (then the world setting, then Foundry's icons).
     const inh = inheritedPin(d.parentLocationId, all, d.id);
-    const fallbackImg = inh.img || PIN_DEFAULTS.img, fallbackUnk = inh.unidentifiedImg || setting('unknownPinImage', '') || PIN_DEFAULTS.unidentifiedImg, fallbackSize = inh.size || PIN_DEFAULTS.size;
+    const fallbackImg = inh.img || PIN_DEFAULTS.img, fallbackUnk = inh.unidentifiedImg || setting('unknownPinImage', '') || PIN_DEFAULTS.unidentifiedImg, fallbackSize = inh.size || PIN_DEFAULTS.size, fallbackUnkSize = inh.unidentifiedSize || fallbackSize;
     const path = (f, label, placeholder, scope = 'pin') => `<div class="ag-field agl-field"><label for="agl-${scope}-${f}">${label}</label><div class="agl-field__row">
       <input id="agl-${scope}-${f}" type="text" data-bind="${scope}.${f}" value="${esc(d[scope][f])}" placeholder="${esc(placeholder)}">${btn('browse-pin', '', {icon: 'fa-solid fa-folder-open', title: `Browse for the ${label.toLowerCase()}`, data: {field: f, scope}})}</div></div>`;
     return `<section class="ag-card agl-section">
@@ -1165,6 +1165,8 @@ export class LocationsApp extends Base {
         <div class="ag-field agl-field"><label for="agl-unid">Unidentified label</label><input id="agl-unid" type="text" data-bind="unidentifiedLabel" value="${esc(d.unidentifiedLabel)}" placeholder="${esc(world)} (world default)"></div>
         <div class="ag-field agl-field"><label for="agl-pin-size">Pin size</label><input id="agl-pin-size" type="number" min="16" max="256" step="1" data-bind="pin.size" value="${d.pin.size || ''}" placeholder="${fallbackSize}" ${d.pinKeepProportions && d.pinBannerWidth ? 'disabled' : ''}>
           <small class="agl-hint" id="agl-pin-size-note" ${d.pinKeepProportions && d.pinBannerWidth ? '' : 'hidden'}>Using Banner width</small></div>
+        <div class="ag-field agl-field"><label for="agl-pin-unsize">Unidentified pin size (pixels)</label><input id="agl-pin-unsize" type="number" min="16" max="256" step="1" data-bind="pin.unidentifiedSize" value="${d.pin.unidentifiedSize || ''}" placeholder="${fallbackUnkSize}">
+          <small class="agl-hint">Leave blank to use the pin size</small></div>
       </div>
       <label class="ag-field ag-field--inline agl-switch"><input type="checkbox" data-toggle="pinKeepProportions" ${d.pinKeepProportions ? 'checked' : ''}> Keep pin art proportions</label>
       <p class="agl-hint">Draws the pin wider or taller to match the image. Pin size sets the height.</p>
@@ -1185,6 +1187,7 @@ export class LocationsApp extends Base {
         ${path('img', 'Default pin image (revealed)', fallbackImg, 'childPin')}
         ${path('unidentifiedImg', 'Default pin image (hidden / unidentified)', fallbackUnk, 'childPin')}
         <div class="ag-field agl-field"><label for="agl-childPin-size">Default pin size</label><input id="agl-childPin-size" type="number" min="16" max="256" step="1" data-bind="childPin.size" value="${d.childPin.size || ''}" placeholder="${fallbackSize}"></div>
+        <div class="ag-field agl-field"><label for="agl-childPin-unsize">Default unidentified pin size (pixels)</label><input id="agl-childPin-unsize" type="number" min="16" max="256" step="1" data-bind="childPin.unidentifiedSize" value="${d.childPin.unidentifiedSize || ''}" placeholder="Leave blank to use the pin size"></div>
       </div>
       <p class="agl-hint">Players can read a pin's label and image path, never its name or ID. Don't name image files after secrets. Changing a placed pin's image or size in Foundry's Note settings keeps that pin as you set it.</p>
     </section>`;
@@ -1483,6 +1486,36 @@ export class LocationsApp extends Base {
   }
 
   /**
+   * 0.48.0: Map Pins, one panel per pin state (Revealed, Unidentified, Hidden). All three panels are in the page at once and the tabs only show one,
+   * so a half-edited form is never lost on a switch; Save Changes saves all of it. Revealed keeps the older settings (pinLook, pinNameMode, ...);
+   * Unidentified and Hidden are stored in `pinStateLooks` and can follow Revealed.
+   */
+  mapPinsHtml(rev) {
+    const st = normalizeStateLooks(setting('pinStateLooks', {}));
+    const LABEL = {revealed: 'Revealed', unidentified: 'Unidentified', hidden: 'Hidden (GM view)'};
+    const num = (id, label, v, min, max, ph = '') => `<div class="ag-field agl-field"><label for="${id}">${label}</label><input id="${id}" type="number" min="${min}" max="${max}" step="1" value="${v ?? ''}" placeholder="${ph}"></div>`;
+    const pick = (id, label, map, cur, blank) => `<div class="ag-field agl-field"><label for="${id}">${label}</label><select id="${id}">${blank ? `<option value="">${blank}</option>` : ''}${Object.entries(map).map(([v, t]) => `<option value="${v}"${cur === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`;
+    const panel = k => {
+      const e = st[k], same = k !== 'revealed' && e.same, f = x => `agl-set-${k}-${x}`;
+      const sizeField = num(k === 'revealed' ? 'agl-set-revealed-size' : f('size'), 'Pin size (pixels)', e.size, 16, 256, "Location's own size");
+      const body = k === 'revealed'
+        ? `${pick('agl-set-pinlook', 'Pin look', PIN_LOOKS, rev.look)}${sizeField}${pick('agl-set-pinname', 'Name under the pin', NAME_MODES, rev.nameMode)}
+        ${num('agl-set-pinsize', 'Name size (pixels)', rev.nameSize, NAME_SIZE.min, NAME_SIZE.max)}${num('agl-set-pinwrap', 'Wrap the name after (characters)', rev.wrap, 0, WRAP.max)}${num('agl-set-pinoffset', 'Name distance from the pin (pixels)', rev.nameOffset, OFFSET.min, OFFSET.max)}`
+        : `<label class="ag-field ag-field--inline agl-switch"><input type="checkbox" id="${f('same')}" data-pinstate-same="${k}" ${same ? 'checked' : ''}> Same as Revealed</label>
+        <div class="agl-pinstate-fields" ${same ? 'hidden' : ''}>${pick(f('look'), 'Pin look', PIN_LOOKS, e.look ?? '', 'Same as Revealed')}${sizeField}${pick(f('name'), 'Name under the pin', NAME_MODES, e.nameMode ?? '', 'Same as Revealed')}
+        ${num(f('namesize'), 'Name size (pixels)', e.nameSize, NAME_SIZE.min, NAME_SIZE.max, 'Same as Revealed')}${num(f('wrap'), 'Wrap the name after (characters)', e.wrap, 0, WRAP.max, 'Same as Revealed')}${num(f('offset'), 'Name distance from the pin (pixels)', e.nameOffset, OFFSET.min, OFFSET.max, 'Same as Revealed')}</div>`;
+      const hint = k === 'unidentified' ? "How pins of unidentified places are drawn. This size beats a location's plain Pin size, but a location's own Unidentified pin size (or the one it inherits) beats this. Blank: use the normal pin size."
+        : k === 'hidden' ? "Only you see hidden pins; players never do. A location's own Pin size wins over the size here." : "Pin size blank: each location uses its own size, the size inherited from a Region, or Foundry's default.";
+      return `<div class="agl-pinstate" id="agl-pinstate-${k}" role="tabpanel" aria-labelledby="agl-pinstate-tab-${k}" ${k === 'revealed' ? '' : 'hidden'}>${body}<p class="agl-hint">${hint}</p></div>`;
+    };
+    return `<section class="ag-card"><h3>Map Pins</h3>
+        <nav class="ag-tabs ag-tabs--sub" role="tablist" aria-label="Pin state">${PIN_STATES.map(k => `<button type="button" role="tab" id="agl-pinstate-tab-${k}" data-pinstate="${k}" aria-selected="${k === 'revealed'}" class="${k === 'revealed' ? 'active' : ''}${k === 'hidden' ? ' ag-tab--gm' : ''}" aria-controls="agl-pinstate-${k}">${LABEL[k]}</button>`).join('')}</nav>
+        ${PIN_STATES.map(panel).join('')}
+        <p class="agl-hint">Distance: negative numbers move the name closer to the pin. ${OFFSET.min} to ${OFFSET.max}; 0 is Foundry's own spot, and the name never goes past the pin's edge. Try -8.</p>
+        <p class="agl-hint">Wrap: the most characters on one line of the name; longer names break between words (a very long word is cut). ${WRAP.min} to ${WRAP.max}, or 0 for no wrapping. Only the label on the map changes, never the location's name.</p>
+        <p class="agl-hint">Applies to every player's screen and only to pins placed from Locations. A pin whose Font Size or Size you changed in its own Note settings keeps it. <em>Image only</em> hides the square and the shaded backing (the frame shows while you hover or select a pin). <em>Name under the pin</em> is either always visible or only when you hover the pin (Foundry's own behaviour); the name size and wrapping apply in both. Hidden pins show no name, and unidentified pins show their unidentified label. Unidentified and Hidden follow Revealed until you untick Same as Revealed; a blank field there also follows Revealed. Nothing on the map is changed, so you can switch back at any time.</p></section>`;
+  }
+  /**
    * GM Setup: settings only, all saved together by Save Changes (Player Access too, decision D4). Cancel puts the fields
    * back to the saved values. Import/Export live on the Locations toolbar; the [TEST] seeder is in Developer Tools.
    */
@@ -1501,15 +1534,7 @@ export class LocationsApp extends Base {
         <div class="ag-field agl-field"><label for="agl-set-label">Default unidentified label</label><input id="agl-set-label" type="text" value="${esc(setting('unidentifiedLabel', DEFAULT_UNIDENTIFIED_LABEL))}"></div>
         <div class="ag-field agl-field"><label for="agl-set-unknown">Default unidentified pin image</label><div class="agl-field__row"><input id="agl-set-unknown" type="text" value="${esc(setting('unknownPinImage', ''))}" placeholder="${PIN_DEFAULTS.unidentifiedImg}">${btn('browse-setup', '', {icon: 'fa-solid fa-folder-open', title: 'Browse for the default pin image'})}</div></div>
         <p class="agl-hint">Used when a location has no label or image of its own. Saving re-labels existing unidentified pins.</p></section>
-      <section class="ag-card"><h3>Map Pins</h3>
-        <div class="ag-field agl-field"><label for="agl-set-pinlook">Pin look</label><select id="agl-set-pinlook">${Object.entries(PIN_LOOKS).map(([v, t]) => `<option value="${v}"${look === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
-        <div class="ag-field agl-field"><label for="agl-set-pinname">Name under the pin</label><select id="agl-set-pinname">${Object.entries(NAME_MODES).map(([v, t]) => `<option value="${v}"${nameMode === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
-        <div class="ag-field agl-field"><label for="agl-set-pinsize">Name size (pixels)</label><input id="agl-set-pinsize" type="number" min="${NAME_SIZE.min}" max="${NAME_SIZE.max}" step="1" value="${nameSize}"></div>
-        <div class="ag-field agl-field"><label for="agl-set-pinwrap">Wrap the name after (characters)</label><input id="agl-set-pinwrap" type="number" min="0" max="${WRAP.max}" step="1" value="${wrap}"></div>
-        <div class="ag-field agl-field"><label for="agl-set-pinoffset">Name distance from the pin (pixels)</label><input id="agl-set-pinoffset" type="number" min="${OFFSET.min}" max="${OFFSET.max}" step="1" value="${nameOffset}"></div>
-        <p class="agl-hint">Distance: negative numbers move the name closer to the pin. ${OFFSET.min} to ${OFFSET.max}; 0 is Foundry's own spot, and the name never goes past the pin's edge. Try -8.</p>
-        <p class="agl-hint">Wrap: the most characters on one line of the name; longer names break between words (a very long word is cut). ${WRAP.min} to ${WRAP.max}, or 0 for no wrapping. Only the label on the map changes, never the location's name.</p>
-        <p class="agl-hint">Applies to every player's screen and only to pins placed from Locations. A pin whose Font Size you changed in its own Note settings keeps that size. <em>Image only</em> hides the square and the shaded backing (the frame shows while you hover or select a pin). <em>Name under the pin</em> is either always visible or only when you hover the pin (Foundry\'s own behaviour); the name size and wrapping apply in both; hidden pins show none, and unidentified pins show only their unidentified label. Nothing on the map is changed, so you can switch back at any time.</p></section>
+      ${this.mapPinsHtml({look, nameMode, nameSize, wrap, nameOffset})}
       <section class="ag-card"><h3>Show to Players</h3>
         <label class="ag-field ag-field--inline agl-switch"><input type="checkbox" id="agl-set-showopen" ${showOpens() ? 'checked' : ''}> Players' windows open automatically when the GM shows a location</label>
         <p class="agl-hint">Off: players only get a notification ("The GM is showing …") and open it themselves. Players with unsaved Party Notes are never interrupted; they get the notification.</p></section>
@@ -1587,6 +1612,17 @@ export class LocationsApp extends Base {
     const wrapRaw = root?.querySelector('#agl-set-pinwrap')?.value;
     if (wrapRaw !== undefined && wrapRaw !== '' && wrapOf(wrapRaw) !== readPinLook().wrap) await game.settings.set(MODULE_ID, 'pinNameWrap', wrapOf(wrapRaw));
     if (pinName !== readPinLook().nameMode) await game.settings.set(MODULE_ID, 'pinNameMode', pinName);
+    // 0.48.0: Revealed keeps writing the older settings above. Unidentified, Hidden and each state's pin size live in pinStateLooks, written only when something changed.
+    if (root?.querySelector('#agl-pinstate-revealed')) {
+      const q = id => root.querySelector(`#${id}`)?.value ?? '';
+      const raw = {revealed: {size: q('agl-set-revealed-size')}};
+      for (const k of ['unidentified', 'hidden']) {
+        const f = x => `agl-set-${k}-${x}`;
+        raw[k] = {same: root.querySelector(`#${f('same')}`)?.checked !== false, look: q(f('look')), nameMode: q(f('name')), size: q(f('size')), nameSize: q(f('namesize')), wrap: q(f('wrap')), nameOffset: q(f('offset'))};
+      }
+      const next = normalizeStateLooks(raw);
+      if (JSON.stringify(next) !== JSON.stringify(normalizeStateLooks(setting('pinStateLooks', {})))) await game.settings.set(MODULE_ID, 'pinStateLooks', next);
+    }
     const showOpen = root?.querySelector('#agl-set-showopen')?.checked === true;
     if (root?.querySelector('#agl-set-showopen') && showOpen !== showOpens()) await game.settings.set(MODULE_ID, 'showOpensWindow', showOpen);
     const travelOn = root?.querySelector('#agl-set-travel')?.checked === true;
@@ -1604,6 +1640,14 @@ export class LocationsApp extends Base {
       if (!(await this.confirmDiscard())) return;
       this.tab = b.dataset.tab; if (this.draft) this.select(this.selectedId);
       await this.render(); this.focusBack(`.agl-maintabs [data-tab="${b.dataset.tab}"]`);
+    });
+    // 0.48.0: GM Setup > Map Pins state tabs only show or hide panels (nothing re-renders), so the one draft survives a switch.
+    for (const b of root.querySelectorAll('[data-pinstate]')) b.addEventListener('click', () => {
+      for (const t of root.querySelectorAll('[data-pinstate]')) { const on = t === b; t.classList.toggle('active', on); t.setAttribute('aria-selected', String(on)); }
+      for (const p of root.querySelectorAll('.agl-pinstate')) p.hidden = p.id !== `agl-pinstate-${b.dataset.pinstate}`;
+    });
+    for (const c of root.querySelectorAll('[data-pinstate-same]')) c.addEventListener('change', () => {
+      const f = root.querySelector(`#agl-pinstate-${c.dataset.pinstateSame} .agl-pinstate-fields`); if (f) f.hidden = c.checked;
     });
     // 0.19.0: kit keyboard pattern for the tab rows (one Tab stop, Left/Right, Home/End) and the remembered folds.
     bindTablist(root.querySelector('.agl-root') ?? root);
@@ -1790,7 +1834,7 @@ export class LocationsApp extends Base {
       if (e && c === 'finite' && value === false) e.exhausted = false;
       if (e) e[c] = value;
     }
-    else if (b) this.draft[a][b] = path === 'pin.size' || path === 'childPin.size' ? Number(value) || 0 : value;
+    else if (b) this.draft[a][b] = path === 'pin.size' || path === 'childPin.size' || path === 'pin.unidentifiedSize' || path === 'childPin.unidentifiedSize' ? Number(value) || 0 : value;
     else this.draft[a] = a === 'pinBannerWidth' ? Number(value) || 0 : value;
     this.touch();
   }
