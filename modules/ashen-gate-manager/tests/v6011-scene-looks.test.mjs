@@ -144,7 +144,7 @@ test('looks: validate, ids, save, replace by name, remove', async () => {
   const {looks, moods} = mkWorld();
   assert.equal(lookIdFromLabel('The Wake!', ['the-wake']), 'the-wake-2');
   assert.ok(validateLook({id: 'a', label: 'A', moodId: null, layerIds: []}).length, 'needs a mood or a layer');
-  assert.equal((await looks.saveLook({label: 'Ashen dusk', moodId: 'twilight', layerIds: ['ash-fall', 'ember-glow']})).ok, true);
+  assert.equal((await looks.saveLook({label: 'Ashen dusk', moodId: 'twilight', layerIds: ['snow', 'ember-glow']})).ok, true);
   assert.equal((await looks.saveLook({label: 'Bad', moodId: 'nope', layerIds: []})).ok, false);
   assert.equal((await looks.saveLook({label: 'Bad2', moodId: null, layerIds: ['nope']})).ok, false);
   assert.equal((await looks.saveLook({label: 'Bad3', moodId: 'day', layerIds: [], playlist: {id: 'missing', action: 'start'}})).ok, false);
@@ -167,15 +167,15 @@ test('lookFromScene reads the stack; empty scene is refused', async () => {
 
 test('apply a look to chosen scenes: preview first, writes only after apply, one batch, undo restores everything', async () => {
   const {looks, moods, scenes} = mkWorld();
-  await looks.saveLook({label: 'Ashen dusk', moodId: 'twilight', layerIds: ['ash-fall', 'ember-glow']});
+  await looks.saveLook({label: 'Ashen dusk', moodId: 'twilight', layerIds: ['snow', 'ember-glow']});
   const ids = ['S1', 'S2', 'S3'];
-  await moods.addLayer('ash-fall', {sceneId: 'S2'});
+  await moods.addLayer('snow', {sceneId: 'S2'});
   const startWeather = scenes.map(s => s.weather);
   const snapshots = scenes.map(s => structuredClone({e: s.environment, w: s.weather, f: s.fog}));
   const pv = looks.previewLook('ashen-dusk', ids);
   assert.equal(pv.rows.length, 3);
-  assert.deepEqual(pv.rows[1].already, ['Ash tint'], 'a layer already on is reported, not duplicated');
-  assert.deepEqual(pv.rows[0].adds, ['Ash tint', 'Ember glow']);
+  assert.deepEqual(pv.rows[1].already, ['Snow'], 'a layer already on is reported, not duplicated');
+  assert.deepEqual(pv.rows[0].adds, ['Snow', 'Ember glow']);
   assert.equal(scenes[0].updates.length, 0, 'preview writes nothing');
   assert.deepEqual(scenes.map(s => s.weather), startWeather);
   const before2 = structuredClone(scenes[1].environment), beforeW2 = scenes[1].weather, flag2 = structuredClone(scenes[1].flags);
