@@ -202,7 +202,8 @@ export function registerBlightWeather(env = {}) {
       result.skipped.push(...Object.values(EFFECT_IDS));
       return result;
     }
-    const shaders = cv?.rendering?.shaders;
+    // V14 keeps the shader classes in the foundry namespace from init; canvas.rendering only exists after the canvas is built.
+    const shaders = fnd?.canvas?.rendering?.shaders ?? cv?.rendering?.shaders;
     const hasParticles = typeof fnd?.canvas?.animation?.ParticleGenerator === 'function';
     const hasShaders = typeof shaders?.WeatherShaderEffect === 'function' && typeof shaders?.AbstractWeatherShader === 'function';
     const Overlay = hasShaders ? createOverlayShader(shaders.AbstractWeatherShader) : null;

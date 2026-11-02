@@ -86,7 +86,7 @@ export const DEFAULT_LAYERS = Object.freeze([
   {id:'pitch-black', label:'Pitch black', kind:'layer', isDefault:true, set:{[DARKNESS]:1, 'environment.globalLight.enabled':false}},
   {id:'bright-moon', label:'Bright moon', kind:'layer', isDefault:true, set:{[DARKNESS]:0.65, 'environment.dark.luminosity':0}},
   // 0.61.0 Blight and atmosphere layers. Colour and weather only, nothing animated by Manager. Hue 0.28 is a sickly green, 0.05 an ember orange.
-  {id:'ash-fall', label:'Ash tint', kind:'layer', isDefault:true, set:{'weather':'snow', 'environment.base.hue':0.08, 'environment.base.intensity':0.2, 'environment.base.saturation':-0.5}},
+  {id:'ash-fall', label:'Ash tint', kind:'layer', isDefault:true, set:{'environment.base.hue':0.08, 'environment.base.intensity':0.2, 'environment.base.saturation':-0.5}},
   {id:'blight-haze', label:'Sickly tint', kind:'layer', isDefault:true, set:{'environment.cycle':true, 'environment.base.hue':0.28, 'environment.base.intensity':0.35, 'environment.base.saturation':-0.2,
     'environment.dark.hue':0.3, 'environment.dark.intensity':0.4, 'fog.colors.unexplored':'#1f2a14', 'fog.colors.explored':'#3a4a22'}},
   {id:'ember-glow', label:'Ember glow', kind:'layer', isDefault:true, set:{'environment.cycle':true, 'environment.dark.hue':0.05, 'environment.dark.intensity':0.5, 'environment.dark.saturation':0.4,

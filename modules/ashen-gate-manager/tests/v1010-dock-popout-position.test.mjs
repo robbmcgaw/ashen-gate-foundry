@@ -197,6 +197,6 @@ test('the helper stays client-only and does not patch Foundry', () => {
 });
 
 test('docs: changelog and README mention the feature', () => {
-  assert.match(read('../CHANGELOG.md'), /^## 0\.102\.0 /);
+  assert.match(read('../CHANGELOG.md'), /^## 0\.102\.0 /m);
   assert.match(read('../README.md'), /Dock pop-outs remember their place/);
 });

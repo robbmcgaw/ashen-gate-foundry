@@ -1,3 +1,10 @@
+## 0.102.1 — 2026-11-02
+
+**Fixed: "Weather agBlightWarpedShimmer is not available in this world".** Red rain, Blight haze and Warped shimmer were never added to the weather list (only Ash fall, Spore drift and Glass motes were), because their shader classes were looked up before the canvas existed. They are now found at start-up, and added again once the game is ready if they were missing. Scenes that already picked them keep their choice.
+- **Ash tint is now only a tint.** It used to switch on Foundry's snow as well, which is why *Ash tint* made snow fall and *Ash fall* looked like a plain tint. Ash tint now changes the colour grade only; **Ash fall** is the one with falling ash. A scene that already has Ash tint on keeps its snow until you remove and re-add the layer.
+
+- Tests are mocked Foundry. Check in Forge: update Manager, reload, Scenes > Moods & layers > add **Warped shimmer** to the current scene, then press Apply. No error, and Scene Config > Basics > Weather lists all six *Blight:* choices.
+
 ## 0.102.0 — 2026-11-02
 
 **World backup: your portrait and token art now reaches GitHub.** The backup gains a **Portrait and token art** box that writes `world-backup/art.json` (schema `ag-art-export/0.1`) beside the existing files. It lists, for each imported Actor, Item and Journal whose art you changed, the portrait path and (for Actors) the prototype token's image, size, scale and dynamic ring, so the content pack and a fresh world can learn the art you linked in Items > Assets.

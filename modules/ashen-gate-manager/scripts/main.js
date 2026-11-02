@@ -5046,6 +5046,7 @@ async function runFolderRenames() {
     return out;
   } catch(error) {console.warn(`[${MODULE_ID}] Folder rename skipped`,error);return null;}
 }
+const blightWeatherEnv={calm:()=>game.settings.get(MODULE_ID,CALM_SETTING)===true};
 Hooks.once("init",()=>{
   registerAppearanceSettings({game,namespace:MODULE_ID,onSettingChange:(key,value,userId)=>appearanceController?.noteChange(key,value,userId)});
   game.settings.register(MODULE_ID,SNAPSHOT_SETTING,{name:"World export snapshot",scope:"world",config:false,type:Object,default:{}});
@@ -5063,7 +5064,7 @@ Hooks.once("init",()=>{
   game.settings.register(MODULE_ID,AUTO_LOOK_SETTING,{name:"Restore default looks when a scene is activated",scope:"world",config:false,type:Boolean,default:false});
   game.settings.register(MODULE_ID,CALM_SETTING,{name:"No flashing scene effects",scope:"world",config:false,type:Boolean,default:false});
   // 0.99.0: the six "Blight:" weather effects (moved here from Locations), registered on every client; fails soft, never throws.
-  registerBlightWeather({calm:()=>game.settings.get(MODULE_ID,CALM_SETTING)===true});
+  registerBlightWeather(blightWeatherEnv);
   // Organize folders (0.25.0). Empty schema means "use the shipped default rules"; history holds the last runs' previous folder ids for Undo.
   game.settings.register(MODULE_ID,SCHEMA_SETTING,{name:"Organize rules",scope:"world",config:false,type:Array,default:[]});
   // Core links (0.26.0): which packs/folders count as 2024 core sources (auto-detect on by default) and the last runs for Undo.
@@ -5138,6 +5139,8 @@ function syncCodexMenu(enabled) {
   menus.set(key,{...entry,restricted:!enabled});
 }
 Hooks.once("ready",()=>{
+  // 0.102.1: add any Blight weather whose shader classes were not available at init.
+  try{registerBlightWeather(blightWeatherEnv);}catch{/* fails soft */}
   // 0.99.0: a change to the system's reduced-motion preference redraws a Blight weather effect on the viewed scene.
   try{globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('change',()=>refreshBlightWeather());}catch{/* optional */}
   try{syncCodexMenu(Boolean(game.settings.get(MODULE_ID,CODEX_ACCESS_SETTING)));}catch{/* the menu stays GM-only */}
