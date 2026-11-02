@@ -15,7 +15,7 @@ const mk = (id, {delay = 0, fail = null, extra = {}} = {}) => ({documentName: 'S
 
 async function boot(scenes, resolveScene) {
   const game = installFoundry(); log.length = 0; Object.assign(canvasState, {viewingId: null, loading: false, ready: true});
-  const api = createApi({version: '0.49.0', isGM: () => true, playerAccessEnabled: () => true, setPlayerAccess: async () => {}, readAll, writeAll, readViews, placeNote,
+  const api = createApi({version: '0.50.0', isGM: () => true, playerAccessEnabled: () => true, setPlayerAccess: async () => {}, readAll, writeAll, readViews, placeNote,
     open: () => {}, openLocation: () => {}, resolveScene, currentUser: () => game.user, sceneState: () => ({...canvasState})});
   const a = await api.saveLocation({id: 'LOC-TEST-A', name: '[TEST] A', sceneUuids: scenes.map(s => s.uuid)});
   return {api, ref: a.id};

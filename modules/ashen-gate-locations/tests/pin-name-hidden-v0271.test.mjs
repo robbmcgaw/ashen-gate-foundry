@@ -187,7 +187,7 @@ test('editor: Banner width number + slider (48..1024 step 8) only with keep on, 
   assert.equal((app.match(/data-bind="pinBannerWidth"/g) || []).length, 2, 'number and range share one binding');
   assert.match(app, /type="range"[^>]*data-bind="pinBannerWidth"/);
   assert.match(app, /id="agl-pin-size"[^>]*\$\{d\.pinKeepProportions && d\.pinBannerWidth \? 'disabled' : ''\}/);
-  assert.match(app, /Using Banner width/);
+  assert.match(app, /Banner width is set, so the size follows it/);
   assert.match(app, /Draws about/);
   assert.match(app, /syncBanner\(root, el\)/);
   assert.match(fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8'), /Banner width/);

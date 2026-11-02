@@ -137,7 +137,7 @@ test('editor: labelled default-pin fields on any location, with the inherited va
   const {LocationsApp} = await import('../scripts/app.mjs');
   const all = [L('R', {childPin: cp('r.webp', '', 72)}), L('K', {parentLocationId: P('R')})];
   const html = LocationsApp.prototype.markerHtml.call({}, all[1], all);
-  assert.match(html, /Default pin for places inside this one/);
+  assert.match(html, /Pin defaults for places inside this one/);
   for (const b of ['childPin.img', 'childPin.unidentifiedImg', 'childPin.size', 'pin.img']) assert.ok(html.includes(`data-bind="${b}"`), b);
   assert.match(html, /id="agl-childPin-img"[^>]*placeholder="r\.webp"/);
   assert.match(html, /id="agl-childPin-unidentifiedImg"[^>]*placeholder="world\.webp"/);

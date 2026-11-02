@@ -15,12 +15,12 @@ import {registerPinLook, refreshPins, DEFAULT_PIN_LOOK, PIN_LOOKS, NAME_SIZE} fr
 import {registerPinTravel} from './travel-ui.mjs';
 import {confirmPlacement} from './pin-verify.mjs';
 import {createCanvasDrop} from './canvas-drop.mjs';
-import {createOverland, useOverland} from './overland.mjs';
+import {createOverland, useOverland, overland as travelService} from './overland.mjs';
 import {createTravelChannel} from './overland-socket.mjs';
 import {createEmbed, EMBED_MODES, EMBED_CONTRACT} from './embed.mjs';
 import {isTestPlayer} from './ag-test-players.mjs';
 
-const VERSION = '0.49.0';
+const VERSION = '0.50.0';
 const playerAccessEnabled = () => game.settings.get(MODULE_ID, 'playerAccessEnabled') === true;
 /** Player Access as `user` (default: this client) sees it: the world setting, or ON for a Test player (ag-test-players/1, set in General Manager). */
 const playerAccessFor = (user = game.user) => playerAccessEnabled() || isTestPlayer(user, game);
@@ -64,6 +64,18 @@ const active = createActiveWatcher({read: () => game.modules.get(MODULE_ID)?.api
 const checkActive = () => { clearTimeout(activeTimer); activeTimer = setTimeout(() => { try { active.check(); } catch (err) { console.warn(`${MODULE_ID} |`, err); } }, 150); };
 for (const hook of ['createJournalEntryPage', 'updateJournalEntryPage', 'deleteJournalEntryPage', 'updateJournalEntry', 'ashenGate.bulkFinished'])
   Hooks.on(hook, (doc, ...rest) => { if (hook === 'ashenGate.bulkFinished' || (doc?.parent ?? doc)?.getFlag?.(MODULE_ID, 'role') !== undefined) checkActive(); });
+
+// 0.50.0: players read the Travel list from the public Travel setting (opaque keys, masked names). Revealing, hiding or renaming a place changes what an entry shows,
+// so the primary GM's client refreshes that copy shortly after the Locations data changes (it writes only when something differs).
+let travelPlacesTimer = null;
+const refreshTravelPlaces = () => {
+  clearTimeout(travelPlacesTimer);
+  travelPlacesTimer = setTimeout(() => {
+    try { if (game.user?.isGM && (game.users?.activeGM?.isSelf ?? true)) travelService()?.syncPublic?.().catch(() => {}); } catch { /* the Travel tab refreshes it too */ }
+  }, 400);
+};
+for (const hook of ['updateJournalEntry', 'ashenGate.bulkFinished'])
+  Hooks.on(hook, (doc) => { if (hook === 'ashenGate.bulkFinished' || doc?.getFlag?.(MODULE_ID, 'role') !== undefined) refreshTravelPlaces(); });
 
 Hooks.once('init', () => {
   game.settings.register(MODULE_ID, 'playerAccessEnabled', {

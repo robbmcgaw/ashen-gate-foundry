@@ -36,7 +36,7 @@ function boot({actors = [], me = 'p1'} = {}) {
     sendPropose: async locId => gmSvc.receivePropose(world.who === 'p1' ? PIA : CALEB, locId)
   });
   const gmSvc = make(true), playerSvc = make(false);
-  const apiFor = (svc, isGM) => createApi({version: '0.49.0', isGM: () => isGM, playerAccessEnabled: () => true, overland: svc});
+  const apiFor = (svc, isGM) => createApi({version: '0.50.0', isGM: () => isGM, playerAccessEnabled: () => true, overland: svc});
   return {world, gmSvc, playerSvc, gmApi: apiFor(gmSvc, true), playerApi: apiFor(playerSvc, false)};
 }
 
@@ -155,10 +155,10 @@ test('Pathfinder markup: other players see read-only buttons and "Only <name> ca
   await gmSvc.setPathfinder('p1');
   const html = travelHtml({state: playerApi.overland.publicState(), gm: false, userId: 'p2'}, H);
   assert.match(html, /Only \[TEST\] Piper the Scout can ask\./); assert.match(html, /<button type="button" disabled class="ag-btn "|<button type="button" disabled/);
-  assert.equal((html.match(/data-action="ov-declare"/g) ?? []).length, 3);
-  assert.doesNotMatch(html, /ov-propose/);
+  assert.equal((html.match(/data-action="ov-card"/g) ?? []).length, 3);
+  assert.doesNotMatch(html, /ov-propose|ov-declare/);
   world.who = 'p1';
-  const mine = travelHtml({state: playerApi.overland.publicState(), gm: false, userId: 'p1', places: [{id: 'LOC-TEST-SEEN', name: '[TEST] Seen Hill'}]}, H);
+  const mine = travelHtml({state: playerApi.overland.publicState(), gm: false, userId: 'p1', groups: [{id: 'known', label: 'Known places', places: [{ref: 'LOC-TEST-SEEN', name: '[TEST] Seen Hill'}]}]}, H);
   assert.doesNotMatch(mine, /Only .* can ask/); assert.match(mine, /id="agl-ov-prop"/); assert.match(mine, /data-action="ov-propose"/);
 });
 test('socket: asks and proposals travel over the shared channel; the GM client re-checks the Pathfinder', async () => {
