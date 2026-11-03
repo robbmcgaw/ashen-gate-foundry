@@ -396,3 +396,26 @@
 .agu-combo-layer .agu-combo__head {padding-block:var(--ag-space-1);color:var(--ag-muted);font-size:var(--ag-text-xs);text-transform:uppercase;letter-spacing:.04em;pointer-events:none;user-select:none;}
 .agu-combo-layer .agu-combo__group + .agu-combo__group {margin-top:var(--ag-space-1);border-top:1px solid var(--ag-border);padding-top:var(--ag-space-1);}
 @media (prefers-reduced-motion:no-preference) {.agu-combo__caret {transition:transform .12s ease;}}
+
+/* ---- 0.40.0 Attack and Damage panel: kit classes plus a few layout rules, tokens only ---- */
+.application.ag-app.agp-app > .window-content {padding:0;overflow:hidden;}
+.agp {display:flex;flex-direction:column;min-height:0;height:100%;color:var(--ag-text);}
+.agp-top {display:flex;align-items:center;justify-content:space-between;gap:var(--ag-space-2);padding:var(--ag-space-2) var(--ag-space-3) 0;}
+.agp-title {margin:0;font-size:var(--ag-text-lg);}
+.agp-title small {color:var(--ag-muted);font-weight:400;font-size:var(--ag-text-sm);}
+.agp-steps {display:flex;gap:var(--ag-space-3);margin:0;padding:var(--ag-space-1) var(--ag-space-3);list-style:none;color:var(--ag-muted);font-size:var(--ag-text-sm);}
+.agp-steps .is-current {color:var(--ag-text);font-weight:800;text-decoration:underline;}
+.agp-scroll {flex:1 1 auto;min-height:0;overflow-y:auto;padding:var(--ag-space-2) var(--ag-space-3);display:flex;flex-direction:column;gap:var(--ag-space-2);}
+.agp-form {display:flex;flex-direction:column;gap:var(--ag-space-2);}
+.agp-formula {display:flex;align-items:center;justify-content:space-between;gap:var(--ag-space-2);flex-wrap:wrap;}
+.agp-formula code {font-size:var(--ag-text-lg);}
+.agp-label {color:var(--ag-muted);font-size:var(--ag-text-sm);}
+.agp-big {font-size:var(--ag-text-xl);font-weight:800;}
+.agp-total,.agp-dice {display:flex;align-items:center;gap:var(--ag-space-2);margin:0;flex-wrap:wrap;}
+.agp-notes,.agp-hints {margin:0;padding-left:var(--ag-space-5);font-size:var(--ag-text-sm);}
+.agp-drows {margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--ag-space-2);}
+.agp-effects h3 {margin:0 0 var(--ag-space-1);font-size:var(--ag-text-md);}
+.agp-effect-list {margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--ag-space-1);font-size:var(--ag-text-sm);}
+.agp-effect-name {font-weight:700;}
+.agp .ag-footer {flex:none;}
+.agp-summary {margin:0;color:var(--ag-muted);font-size:var(--ag-text-sm);}
