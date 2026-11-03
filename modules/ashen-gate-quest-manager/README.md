@@ -131,6 +131,8 @@ API (GM only): `previewBulk('archive'|'restore'|'delete', ids)`, `archiveQuests(
 
 ## Relation to other modules
 
+**Links to people (0.33.1).** The Quest giver picker in a quest's Links lists the people of Codex's **People** (`api.people.list`, GM only). If People is not available it uses General Manager's deprecated `api.codex.list` only when that returns a list; with neither, the giver link is kept read-only.
+
 Independent. General Manager can hand Quest files to `api.previewQuestImport` / `api.importQuests` (GM only); Quest's own Import keeps working. Location links appear on quests when Codex is active. Factions can reference Objective ids and only reads Quest data through feature-detected, GM-only diagnostics.
 
 ## Privacy

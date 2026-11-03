@@ -214,7 +214,7 @@ test('when a partner module is off its links are kept read-only, not shown as mi
  try{
   await openEditor('QUEST-TEST-OFF');
   const html=content.innerHTML;
-  assert.doesNotMatch(html,/Missing:/);assert.match(html,/Ashen Gate \| Codex is not active/);assert.match(html,/General Manager is not active/);
+  assert.doesNotMatch(html,/Missing:/);assert.match(html,/Ashen Gate \| Codex is not active/);assert.match(html,/People \(in Codex\) is not available/);
   assert.match(html,/\[TEST\] Ashford/);
   assert.equal(content.querySelector('#ag-link-giver').value,'NPC-TEST-ALDER');
   await app.action({dataset:{action:'save-quest'}},content);

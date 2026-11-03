@@ -1,3 +1,11 @@
+## 0.33.1 — 2026-11-03
+
+**NPC links follow the move to People.** The NPC Codex moved from General Manager to Codex's **People**, so the quest giver picker now lists people from People (in Codex).
+
+- **Quest giver picker.** Reads `api.people.list()` first (the role shown beside a name comes from the person's Role field). If People is not available it falls back to Manager's `api.codex.list()`, but only when that returns a list; Manager's forwarder answers a message object when Codex is missing, which is treated as unavailable and never throws. When neither is available the giver link stays read-only, as before, and the note now reads "People (in Codex) is not available, so this link is kept as it is."
+- No saved data, API or behaviour changes otherwise.
+- Tests are mocked Foundry. Check in Forge: open a quest, Links, and open the Quest giver picker.
+
 ## 0.33.0 — 2026-11-03
 
 **Bounty Board.** A new **Bounty Board** tab, for players and the GM, where the GM pins quests, work orders and contracts as postings (hunts, deliveries, crafting orders and the like).

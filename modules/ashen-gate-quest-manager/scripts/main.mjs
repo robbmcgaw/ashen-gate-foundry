@@ -16,7 +16,7 @@ import {launcherRoot,mountLauncher} from './ag-launchers.mjs';
 import {isTestPlayer} from './ag-test-players.mjs';
 import {confirmDialog,confirmDanger,guardDirty,infoDialog,formDialog,choiceDialog} from './ag-dialogs.mjs';
 import {windowSize,uiState,bindTablist,bindSplitNav,bindFolds,bindFileButtons,linkButton,refPicker,refList,readRefList,bindRefPickers,bindRefLists,generateId} from './ag-html.mjs';
-import {KIND_PREFIX,newQuestId,readLinks,applyLinks,rememberLinkNames,locationRecords,npcRecords,factionRecords,questRecords,linkOptions} from './quest-links.mjs';
+import {KIND_PREFIX,newQuestId,readLinks,applyLinks,rememberLinkNames,locationRecords,npcRecords,npcSourceList,factionRecords,questRecords,linkOptions} from './quest-links.mjs';
 import {readDrop,worldItemById} from './ag-item-drop.mjs';
 import {rewardsApi,grantableRewards,addFromDrop,updateReward,removeReward,grantRewards,grantAgain,rewardDragData,onActorSheetDrop} from './rewards.mjs';
 import {rewardsSection,playerRewardsSection,grantPanel,grantSummary,receiveList,defaultChoices} from './rewards-ui.mjs';
@@ -29,7 +29,7 @@ import {postedCards} from './board-store.mjs';
 import {gmBoard,playerBoard,gmList as boardRows,cardGroups,filterPostings} from './board-ui.mjs';
 const cardsMatching=(cards,search)=>cards.filter(c=>matchesCard(c,search)).length;
 
-const VERSION='0.33.0';
+const VERSION='0.33.1';
 let instance=null;
 let objectiveConsumer=null;
 let questDefinitionReader=null;
@@ -167,11 +167,12 @@ function linkProviders(selfId){
  const loc=partnerApi('ashen-gate-locations'),mgr=partnerApi('ashen-gate-manager'),fac=partnerApi('ashen-gate-factions');
  return {
   locations:typeof loc?.listLocations==='function'?gather(()=>locationRecords(loc.listLocations())):OFF,
-  npcs:typeof mgr?.codex?.list==='function'?gather(()=>npcRecords(mgr.codex.list())):OFF,
+  // 0.33.1 People (Codex) first, Manager's api.codex only when it answers an array; neither -> read-only.
+  npcs:(()=>{const list=npcSourceList({people:loc?.people,codex:mgr?.codex});return list?gather(()=>npcRecords(list)):OFF;})(),
   factions:typeof fac?.getFactions==='function'?gather(()=>factionRecords(fac.getFactions())):OFF,
   quests:{ok:true,records:questRecords(allPrivate().map(x=>x.source),selfId)}};
 }
-const LINK_OFF={locations:'Ashen Gate | Codex is not active, so these links are kept as they are.',npcs:'General Manager is not active, so this link is kept as it is.',factions:'Ashen Gate | Renown is not active, so this link is kept as it is.'};
+const LINK_OFF={locations:'Ashen Gate | Codex is not active, so these links are kept as they are.',npcs:'People (in Codex) is not available, so this link is kept as it is.',factions:'Ashen Gate | Renown is not active, so this link is kept as it is.'};
 function singleLink({id,label,field,value,provider,names,noun,reason,hint}){
  if(!provider.ok){const n=names?.[value];return `<div class="ag-field"><span>${E(label)}</span><span>${value?E(n||`A ${noun} (name unavailable)`):'None'}</span><input type="hidden" id="${E(id)}" value="${E(value)}"><span class="ag-field__hint">${E(reason)}</span></div>`;}
  return refPicker({id,label,options:linkOptions(field,provider.records,{gm:true}),value,missingName:names?.[value],hint});
