@@ -257,7 +257,7 @@ function sockets() {
 test('socket: the primary GM\'s client re-checks the sender, then adds the request and answers with a receipt', async () => {
   const {sent, world, gmChannel} = sockets();
   await gmChannel.onSocket({type: 'travel-declare', requestId: 'r1', userId: 'p1', action: 'scout'}, 'p1');
-  assert.deepEqual(sent.at(-1), [SOCKET, {type: 'travel-receipt', requestId: 'r1', userId: 'p1', ok: true, message: ''}]);
+  assert.deepEqual(sent.at(-1), [SOCKET, {type: 'travel-receipt', requestId: 'r1', userId: 'p1', ok: true, message: ''}, {recipients: ['p1']}]);
   assert.deepEqual(world.world.pub.requests, [{userId: 'p1', name: '[TEST] Pia', action: 'scout'}]);
   const warn = console.warn; console.warn = () => {};
   try {
@@ -277,11 +277,13 @@ test('socket: a player\'s client waits for the receipt; a non-primary GM client 
   const sent = [], users = new Users([['gm', {...gm, name: 'GM', active: true}], [PIA.id, PIA]]);
   const channel = createTravelChannel({users, currentUser: () => PIA, isPrimaryGM: () => false, service: boot().playerSvc, socket: {emit: (...a) => sent.push(a)}, randomId: () => 'rq', timeout: 50});
   const asked = channel.send('scout');
-  assert.deepEqual(sent[0], [SOCKET, {type: 'travel-declare', requestId: 'rq', userId: 'p1', action: 'scout'}]);
-  await channel.onSocket({type: 'travel-receipt', requestId: 'rq', userId: 'p2', ok: true});   // someone else's receipt: ignored
-  await channel.onSocket({type: 'travel-receipt', requestId: 'rq', userId: 'p1', ok: true});
+  assert.deepEqual(sent[0], [SOCKET, {type: 'travel-declare', requestId: 'rq', userId: 'p1', action: 'scout'}, {recipients: ['gm']}]);
+  await channel.onSocket({type: 'travel-receipt', requestId: 'rq', userId: 'p2', ok: true}, 'gm');   // someone else's receipt: ignored
+  await channel.onSocket({type: 'travel-receipt', requestId: 'rq', userId: 'p1', ok: true}, 'p2');   // not from a GM: ignored
+  await channel.onSocket({type: 'travel-receipt', requestId: 'rq', userId: 'p1', ok: true});          // no sender named: ignored
+  await channel.onSocket({type: 'travel-receipt', requestId: 'rq', userId: 'p1', ok: true}, 'gm');
   await asked;
-  const refused = channel.send('travel'); await channel.onSocket({type: 'travel-receipt', requestId: 'rq', userId: 'p1', ok: false, message: 'Nope.'});
+  const refused = channel.send('travel'); await channel.onSocket({type: 'travel-receipt', requestId: 'rq', userId: 'p1', ok: false, message: 'Nope.'}, 'gm');
   await assert.rejects(refused, /Nope/);
   await assert.rejects(channel.send('travel').then(() => { throw new Error('answered'); }), /did not answer/);
   await channel.onSocket({type: 'travel-declare', requestId: 'x', userId: 'p1', action: 'scout'}, 'p1');

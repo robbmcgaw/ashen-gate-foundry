@@ -32,9 +32,9 @@ async function world({layoutDeps = true} = {}) {
   game.users = [gm, player, p2];
   game.user = gm;
   Object.keys(store).forEach(k => delete store[k]); log.length = 0; dialogs.length = 0; asked = [];
-  const mod = {version: '0.55.1', active: true};
+  const mod = {version: '0.55.2', active: true};
   const playerIds = () => [player.id, p2.id];
-  mod.api = createApi({version: '0.55.1', isGM: () => game.user.isGM, playerAccessEnabled: () => true, thingsForPlayers: () => true, setPlayerAccess: async () => {}, readAll, writeAll, readViews, placeNote,
+  mod.api = createApi({version: '0.55.2', isGM: () => game.user.isGM, playerAccessEnabled: () => true, thingsForPlayers: () => true, setPlayerAccess: async () => {}, readAll, writeAll, readViews, placeNote,
     open: () => {}, openLocation: () => {}, playerIds,
     things: {readAll: readThings, writeAll: writeThings, ...(layoutDeps ? {readLayout: readThingsLayout, writeLayout: writeThingsLayout} : {}), readViews: readThingViews, playerIds,
       resolveItem: async uuid => (uuid === ITEM.uuid ? ITEM : null), canOpen: uuid => itemAccess(uuid, game.user, {fromUuidSync: () => ITEM}), open: async () => {}}});

@@ -6,10 +6,12 @@
  * Access is on, the location is visible and the sender is in its audience, the GM allows sharing on it, and every
  * target is a player in this world (applyShare). Nobody is ever removed this way; each added player is recorded as
  * shared by the sender, so the GM can see who added whom and undo it. With no GM connected, sharing waits.
- * Receipts reach every client, so they carry only ok/message and a count, never a name or id of the location.
+ * Requests go to the connected GM clients only and a receipt to the requester only (0.55.2); a receipt is accepted only from a GM client. Receipts still
+ * carry only ok/message and a count, never a name or id of the location.
  */
 import {MODULE_ID, applyShare, inAudience} from './model.mjs';
 import {SOCKET, NOT_AVAILABLE} from './party-notes.mjs';
+import {activeGmIds, emitTo, senderIsGM, senderIs} from './socket-send.mjs';
 
 /**
  * deps: {users (iterable, with get(id)), currentUser(), isPrimaryGM(), playerAccessEnabled(), readAll(), writeAll(list),
@@ -40,13 +42,14 @@ export function createShareService(deps) {
   function request(payload) {
     const me = deps.currentUser();
     if (me?.isGM && deps.isPrimaryGM()) return perform(payload, me);
-    if (![...deps.users].some(u => u.isGM && u.active)) return Promise.reject(new Error('A GM must be connected to share a location.'));
+    const gms = activeGmIds(deps.users);
+    if (!gms.length) return Promise.reject(new Error('A GM must be connected to share a location.'));
     if (!deps.socket?.emit) return Promise.reject(new Error('The Codex socket is unavailable.'));
     const requestId = deps.randomId?.() ?? globalThis.crypto.randomUUID();
     return new Promise((ok, fail) => {
       const timer = setTimeout(() => { pending.delete(requestId); fail(new Error('The GM client did not answer. Nothing was changed.')); }, deps.timeout ?? 15000);
       pending.set(requestId, {ok, fail, timer});
-      deps.socket.emit(SOCKET, {type: 'share-request', requestId, userId: me?.id, ref: payload.ref, userIds: payload.userIds});
+      if (!emitTo(deps.socket, SOCKET, {type: 'share-request', requestId, userId: me?.id, ref: payload.ref, userIds: payload.userIds}, gms)) { pending.delete(requestId); clearTimeout(timer); fail(new Error('A GM must be connected to share a location.')); }
     });
   }
 
@@ -54,7 +57,7 @@ export function createShareService(deps) {
   async function onSocket(msg, senderId) {
     if (!msg || typeof msg !== 'object') return false;
     if (msg.type === 'share-receipt') {
-      const p = msg.userId === deps.currentUser()?.id && pending.get(msg.requestId);
+      const p = senderIsGM(deps.users, senderId) && msg.userId === deps.currentUser()?.id && pending.get(msg.requestId);
       if (p) {
         pending.delete(msg.requestId); clearTimeout(p.timer);
         if (msg.ok) p.ok({added: Number(msg.added) || 0}); else p.fail(new Error(msg.message || 'The GM client refused the request.'));
@@ -65,7 +68,7 @@ export function createShareService(deps) {
     if (!deps.currentUser()?.isGM || !deps.isPrimaryGM()) return true;
     let ok = false, message = '', added = 0;
     try {
-      if (typeof senderId === 'string' && senderId !== msg.userId) throw new Error('Request sender mismatch.');
+      if (!senderIs(senderId, msg.userId)) throw new Error('Request sender mismatch.');
       const user = deps.users.get(msg.userId);
       if (!user?.active) throw new Error('Unknown requester.');
       ({added} = await perform({ref: msg.ref, userIds: msg.userIds}, user));
@@ -74,7 +77,7 @@ export function createShareService(deps) {
       message = e?.message || String(e);
       console.warn(`${MODULE_ID} | refused share from ${msg.userId}: ${message}`);
     }
-    deps.socket.emit(SOCKET, {type: 'share-receipt', requestId: msg.requestId, userId: msg.userId, ok, message, added});
+    emitTo(deps.socket, SOCKET, {type: 'share-receipt', requestId: msg.requestId, userId: msg.userId, ok, message, added}, [msg.userId]);
     return true;
   }
 

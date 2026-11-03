@@ -1,3 +1,12 @@
+## 0.55.2 — 2026-11-03
+
+Changed: socket traffic is addressed, no longer broadcast to every client. No data, settings, API or window changes.
+
+- **Requests go to the connected GM clients only, receipts to the requester only.** Travel requests (`travel-declare`, `travel-propose`) and their `travel-receipt`, Party Notes (`notes-request` carries the note text; `notes-receipt` carries the notes) and Share with... (`share-request`, `share-receipt`) used to reach every connected client, so another player's browser received them. Each is now sent with Foundry's `recipients` option. With no GM connected the existing behaviour stays (a clear message, nothing sent).
+- **Receivers check the sender.** A receipt is accepted only when Foundry names a GM as its sender; a request is accepted only when its sender is the user it names (a missing sender is refused).
+- Already addressed and unchanged: Show to Players (`show-location`) and Show Thing/Person (`show-thing`, `show-person`) go to the intended players only.
+- Tests are mocked Foundry sockets and users; they prove the addressing and the sender checks in code, not what The Forge's socket delivers.
+
 ## 0.55.1 — 2026-11-03
 
 Fixed: a false "Save changes first?" on **Show to Players**, and two Foundry 14 deprecation warnings. No data, settings or API changes.
