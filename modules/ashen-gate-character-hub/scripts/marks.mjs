@@ -260,6 +260,17 @@ export async function removePlaced(source, sceneId, tokenId, markId) {
 // ---------- GM relay ----------
 
 const pending = new Map();
+/* 0.75.1: every socket message is addressed with Foundry's `recipients` option. Requests go to the active GM clients only, a receipt to the requester only. */
+const activeGmIds = () => [...(globalThis.game?.users ?? [])].filter(u => u.isGM && u.active).map(u => u.id);
+/** Sends `msg` to `recipients` only; nothing is sent (and false returned) when there is nobody to send it to. */
+export function emitTo(msg, recipients) {
+  const to = [...new Set([].concat(recipients ?? []))].filter(x => typeof x === 'string' && x);
+  if (!to.length || !globalThis.game?.socket?.emit) return false;
+  globalThis.game.socket.emit(SOCKET, msg, {recipients: to});
+  return true;
+}
+/** A receipt is only believed when Foundry names a GM as its sender. */
+const fromGM = senderId => typeof senderId === 'string' && globalThis.game?.users?.get?.(senderId)?.isGM === true;
 const isCoordinator = () => { const gms = [...(globalThis.game?.users ?? [])].filter(u => u.active && u.isGM).sort((a, b) => a.id.localeCompare(b.id)); return gms[0]?.id === globalThis.game?.user?.id; };
 /** Sends a request to the coordinating GM client and waits for its receipt. */
 export function requestGM(type, data, timeout = 15000) {
@@ -270,7 +281,7 @@ export function requestGM(type, data, timeout = 15000) {
   return new Promise(resolve => {
     const timer = setTimeout(() => { pending.delete(requestId); resolve(refuse('The GM client did not answer. Nothing was changed.')); }, timeout);
     pending.set(requestId, {resolve, timer});
-    g.socket.emit(SOCKET, {...data, type, requestId, userId: g.user.id});
+    emitTo({...data, type, requestId, userId: g.user.id}, activeGmIds());
   });
 }
 /**
@@ -294,7 +305,7 @@ export async function onSocket(msg, senderId) {
   const g = globalThis.game;
   if (!msg || typeof msg !== 'object') return;
   if (msg.type === 'receipt') {
-    const p = msg.userId === g.user?.id && pending.get(msg.requestId); if (!p) return;
+    const p = fromGM(senderId) && msg.userId === g.user?.id && pending.get(msg.requestId); if (!p) return;
     pending.delete(msg.requestId); clearTimeout(p.timer);
     p.resolve(msg.ok ? {ok: true, result: msg.message} : refuse(msg.message || 'The GM client refused the request.'));
     return;
@@ -308,6 +319,6 @@ export async function onSocket(msg, senderId) {
     if (!user?.active) throw new Error('Unknown requester.');
     message = await handler(msg, user); ok = true;
   } catch (err) { message = err?.message ?? String(err); console.warn(`${MODULE_ID} | refused ${msg.type} from ${msg.userId}: ${message}`); }
-  g.socket.emit(SOCKET, {type: 'receipt', requestId: msg.requestId, userId: msg.userId, ok, message});
+  emitTo({type: 'receipt', requestId: msg.requestId, userId: msg.userId, ok, message}, [msg.userId]);
 }
 export function registerMarksSocket() { globalThis.game?.socket?.on?.(SOCKET, (msg, senderId) => { void onSocket(msg, senderId).catch(err => console.error(err)); }); }

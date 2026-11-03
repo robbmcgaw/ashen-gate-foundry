@@ -97,7 +97,7 @@ test('an enemy token goes through the coordinating GM client, which re-checks ev
   const receipt = sent.at(-1)[1];
   assert.deepEqual([receipt.type, receipt.ok, receipt.message], ['receipt', true, 'added']);
   game.user = playerUser;
-  await m.onSocket(receipt);
+  await m.onSocket(receipt, 'gm');
   const done = await pending;
   assert.deepEqual([done.ok, done.result], [true, ['added']]);
   assert.match(done.notice, /^Slowed: .*Speed by 10 feet/, 'the Hub shows the rule when a timed effect goes on');

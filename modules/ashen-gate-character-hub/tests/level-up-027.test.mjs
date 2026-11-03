@@ -302,7 +302,7 @@ test('player with a GM on: the request goes to the GM client, which checks owner
   const receipt = sent.at(-1)[1];
   assert.equal(receipt.ok, true); assert.equal(copies().length, 1);
   globalThis.game.user = users.owner;
-  await onSocket(receipt);
+  await onSocket(receipt, 'gm');
   assert.equal((await run).result, 'levels');
   // Replayed: no second copy. Observer asking: refused.
   globalThis.game.user = users.gm;

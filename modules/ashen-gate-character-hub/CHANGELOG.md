@@ -1,3 +1,11 @@
+## 0.75.1 — 2026-11-03
+
+Socket requests and receipts are addressed, not broadcast.
+
+- **Changed:** the one thing the Hub sends over the socket (a request for the GM client to place a mark, toggle a condition or back up a level, and its receipt) now goes only to the people who need it. A request goes to the connected GM clients; the receipt goes to the player who asked. Other players' clients no longer receive either. Nothing is sent when no GM is connected (you still get the same message).
+- **Checked:** a receipt is accepted only when Foundry says a GM sent it, and a request only when its claimed user is the sender.
+- **Audit:** `marks.mjs` is the only file that emits: `mark-toggle` / `condition-toggle` / `level-backup` requests to active GM ids; `receipt` to the requester id.
+
 ## 0.75.0 — 2026-11-03
 
 Conditions leave the character sheet; the NPC sheet's Conditions get more room.
