@@ -118,7 +118,7 @@ When a partner module offers `api.embed.mount(element, {actorId, mode})` (return
 | Ashen Gate → Skill Trees | Skill Trees 0.14.0 | Two tabs (0.72.0): Professions (points, perks available now with Unlock, unlocked and locked perks, Open tree) and Cinders (each bound Cinder's tree progress and Open Skill Trees…) |
 | Ashen Gate → Renown | Renown 0.10.0 | Party and character standing per organization, next milestone, Open |
 | Ashen Gate → Quests | Quest Log 0.8.0 | Party and character quests, Track, objectives, Character notes |
-| Ashen Gate → Locations | `activeLocations`, `getLocation`, `childrenOf` (feature-detected; an older Locations without `activeLocations` gets only the button) | The party's current location as a card (0.73.0), and a primary **Open Locations…** button |
+| Ashen Gate → Locations | `activeLocations`, `getLocation`, `childrenOf`, `resolvedConditions` (0.73.1, optional; feature-detected; an older Locations without `activeLocations` gets only the button) | The party's current location as a card (0.73.0; its Conditions list is shown to the GM and players when Locations offers `resolvedConditions`, 0.73.1), and a primary **Open Locations…** button |
 | Ashen Gate → Headquarters | Headquarters 0.10.0 | Guildhall, rank, this character's facilities and benefits, Open |
 
 ## Ashen Gate panels
@@ -131,7 +131,7 @@ Each panel uses only that module's public API (`game.modules.get(id)?.api`) and 
 | Cinders (ashen-gate-cinders, 0.18.0) | `cinder.list(actor)`: the character's Cinders, powers and Push modes with cost and Backfire chance. **Push** uses `cinder.previewPush` for the confirmation, then `cinder.push` (a player's Push is rolled by the GM client). Each Cinder is a compact orb (0.24.0): Strain ring, socket dots, and `cinder.list` `art` (Cinders 0.6.0+) or the default orb whose colour follows Strain; 0.31.0: art sits on the Strain-toned orb as a glow and turns slowly (Cinders 0.9.0's markup; off when Cinders' `rotateArt` or `rotateArtLocal` setting is off, and under reduced motion). **Open skill tree** next to the Cinders title opens Skill Trees' `api.open({actorId, treeId})` (players: while Perks is shown). **Sockets** (Cinders 0.3.0+, contract `ag-sockets/1`): `sockets.hosts(actor)` rows with **Attach / Swap / Detach** and drop-on-a-row through `canAttach`, `attach`, `swap`, `detach` (GM: `attachDropped` for a sidebar Item), and an Items that fit tray from `socketable`. Owner while Cinders' Player Access is on and the Cinder isn't locked; GM always; Cinders checks again | `open({actorId})` |
 | Renown (ashen-gate-factions) | `getFactions` (the user's own filtered view) | `open()` |
 | Quest Log | `listVisible`, `tracking.getState` | `openObjective(id)` / `open()` |
-| Locations | `activeLocations()`, `getLocation(key)` (player view: an unidentified place has only its label and teaser, a hidden one is never returned), `childrenOf(key)` (Places Here) | `openLocation(ref)` / `open()` |
+| Locations | `activeLocations()`, `getLocation(key)` (player view: an unidentified place has only its label and teaser, a hidden one is never returned), `childrenOf(key)` (Places Here), `resolvedConditions(ref)` (optional: `[{label, text}]`) | `openLocation(ref)` / `open()` |
 | Headquarters | `playerView(actor)` (Headquarters 0.9.0+): Guildhall name and rank, visible facilities; else a pointer to Headquarters | `open()` |
 | Utilities (Inventory → Party stash) | `purse.totals`, and `stash.listItems()` (Utilities 0.11.0+) for the stash items | `stash.open()` |
 

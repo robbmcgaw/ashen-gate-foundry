@@ -29,7 +29,7 @@ test('shows the current location card (escaped, description, conditions, Places 
   const html = tab();
   assert.match(html, /\[TEST\] Millbrook &lt;b&gt;/);
   assert.match(html, /A quiet mill\.<br>Smoke on the hill\./);
-  assert.match(html, /Harsh Weather<\/strong>: Rain all day/);
+  assert.match(html, /<strong>Harsh Weather<\/strong><br>Rain all day/);
   assert.match(html, /Places Here[\s\S]*\[TEST\] Loft[\s\S]*Someone&#39;s Place|Places Here[\s\S]*\[TEST\] Loft[\s\S]*Someone's Place/);
   assert.match(html, /Here now/);
   assert.equal((html.match(/Open Locations…/g) ?? []).length, 1, 'exactly one Open button');

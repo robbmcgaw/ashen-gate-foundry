@@ -1,8 +1,8 @@
 /**
- * Ashen Gate → Locations (0.73.0): the party's current location as one card, plus a button that opens Locations' own window.
+ * Ashen Gate → Locations (0.73.1): the party's current location as one card, plus a button that opens Locations' own window.
  * The Hub no longer draws Locations' list (0.63.0 to 0.73.0). Everything shown is read through Locations' public API, which already
  * gives this user only what they may see: `activeLocations()` (the places marked Active), `getLocation(key)` (the player view: an
- * unidentified place has only its label and teaser, a hidden one is never returned) and `childrenOf(key)` (Places Here). Nothing is stored.
+ * unidentified place has only its label and teaser, a hidden one is never returned) `childrenOf(key)` (Places Here) and, when present, `resolvedConditions(ref)` (Conditions, for the GM too). Nothing is stored.
  */
 import {esc} from './constants.mjs';
 import {btn} from './buttons.mjs';
@@ -14,6 +14,22 @@ const open = (name, ref) => linkButton(name, {data: {action: 'partner-open', par
 
 /** The one button: opens Locations' own window (api.open, which checks Player Access again). Disabled with a short reason when it cannot. */
 export const openLocationsButton = (reason = '') => `<div class="agch-loc-open">${btn('partner-open', 'Open Locations…', {kind: 'primary', icon: 'fa-solid fa-map-location-dot', data: {partner: LOCATIONS_ID}, always: true, disabled: !!reason})}${reason ? `<p class="agch-muted agch-hint">${esc(reason)}</p>` : ''}</div>`;
+
+/**
+ * The place's resolved conditions as [{label, text}]. Preferred for the GM and players: Locations' `api.resolvedConditions(ref)` (the same
+ * player-safe list for both). Without it a player falls back to the conditions on the player view; the GM (whose record only has raw
+ * overrides) shows none, as before. A call that throws counts as absent.
+ */
+function conditionsFor(view, api, ref, gm) {
+  if (typeof api.resolvedConditions === 'function') {
+    try { const list = api.resolvedConditions(ref); if (Array.isArray(list)) return list; } catch { /* fall through */ }
+  }
+  return !gm && Array.isArray(view.conditions) ? view.conditions : [];
+}
+const conditionsHtml = list => {
+  const rows = list.filter(c => c && c.label);
+  return rows.length ? `<h5>Conditions</h5><ul class="agch-plist">${rows.map(c => `<li><strong>${esc(c.label)}</strong>${c.text ? `<br>${para(c.text)}` : ''}</li>`).join('')}</ul>` : '';
+};
 
 /** One place's card. `view` is the player view (or, for the GM, the published part of the record). Null when there is nothing safe to show. */
 function cardHtml(row, api, gm) {
@@ -28,8 +44,7 @@ function cardHtml(row, api, gm) {
   if (unidentified) return `<article class="agch-loccard" data-state="unidentified"><h4 class="agch-loccard__name">${open(name, ref)} <span class="ag-badge">Unidentified</span></h4>${teaser}</article>`;
   const shown = !gm || pub.show?.description !== false;
   const desc = shown && pub.description ? `<p>${para(pub.description)}</p>` : '';
-  const conds = !gm && Array.isArray(view.conditions) && view.conditions.length
-    ? `<h5>Conditions</h5><ul class="agch-plist">${view.conditions.map(c => `<li><strong>${esc(c.label)}</strong>${c.text ? `: ${esc(c.text)}` : ''}</li>`).join('')}</ul>` : '';
+  const conds = conditionsHtml(conditionsFor(view, api, gm ? (row.id ?? row.key) : row.key, gm));
   let kids = [];
   try { kids = (api.childrenOf?.(gm ? (view.id ?? row.id) : row.key) ?? []).map(c => ({name: c.name, ref: c.id ?? c.key})).filter(c => c.name && c.ref); } catch { kids = []; }
   const here = kids.length ? `<h5>Places Here</h5><ul class="agch-plist">${kids.map(c => `<li>${open(c.name, c.ref)}</li>`).join('')}</ul>` : '';
