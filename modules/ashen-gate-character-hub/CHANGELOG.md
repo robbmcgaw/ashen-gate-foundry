@@ -1,3 +1,12 @@
+## 0.73.2 — 2026-11-03
+
+**The Locations module is now called Codex.** Wording only; no behaviour change.
+
+- **Ashen Gate tab and quick bar:** the sub-tab and quick-bar button read **Codex**; the button on its card reads **Open Codex…**; its messages say "Codex is not active in this world", "Open Codex to see where the party is." Help and README match.
+- **Player visibility:** the setting is now labelled **Ashen Gate: Codex** (the setting key stays `locations`, so the saved choice is kept).
+- **Unchanged:** ids, API calls (`ashen-gate-locations`), and the words "location" and "place" for the records themselves.
+- Saved data: none; no migration. Tests are mocked Foundry. Check in Forge: open a character > Ashen Gate tab: the sub-tab and bottom quick-bar button say **Codex**; the card has **Open Codex…**; GM Setup > player visibility lists **Ashen Gate: Codex**.
+
 ## 0.73.1 — 2026-11-03
 
 The current-location card shows the place's conditions to the GM too.

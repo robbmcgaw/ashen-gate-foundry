@@ -33,7 +33,7 @@ export const PARTS = [
   {key: 'cinders', label: 'Ashen Gate: Cinders', partner: 'ashen-gate-cinders', partnerLabel: 'Cinders'},
   {key: 'renown', label: 'Ashen Gate: Renown (and Pantheon)', partner: 'ashen-gate-factions', partnerLabel: 'Renown'},
   {key: 'quests', label: 'Ashen Gate: Quest Log', partner: 'ashen-gate-quest-manager', partnerLabel: 'Quest Log'},
-  {key: 'locations', label: 'Ashen Gate: Locations', partner: 'ashen-gate-locations', partnerLabel: 'Locations'},
+  {key: 'locations', label: 'Ashen Gate: Codex', partner: 'ashen-gate-locations', partnerLabel: 'Codex'},
   {key: 'base', label: 'Ashen Gate: Headquarters', partner: 'ashen-gate-headquarters', partnerLabel: 'Headquarters'}
 ];
 const BY_KEY = new Map(PARTS.map(p => [p.key, p]));

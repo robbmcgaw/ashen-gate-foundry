@@ -78,12 +78,12 @@ test('a partner with Player Access off, inactive, or refusing: its sub-tab vanis
   installGlobals({user: users.owner, modules: mods});
   assert.deepEqual(agPanelsFor().map(p => p.tab), ['Professions', 'Skill Trees', 'Cinders', 'Headquarters']);
   const html = ashenGateTab({actor, sheet: {agTab: 'ashen-gate-factions'}});
-  assert.doesNotMatch(html, /Renown|Quests|Locations|Not available|Not installed/);
+  assert.doesNotMatch(html, /Renown|Quests|Codex|Not available|Not installed/);
   installGlobals({user: users.gm, modules: mods});
   assert.equal(agPanelsFor().length, 7);
   assert.equal(v.hiddenReason('renown'), 'Renown Player Access is off');
   assert.equal(v.hiddenReason('quests'), 'Quest Log is not active');
-  assert.equal(v.hiddenReason('locations'), 'Locations refuses player access');
+  assert.equal(v.hiddenReason('locations'), 'Codex refuses player access');
   assert.match(ashenGateTab({actor, sheet: {agTab: 'ashen-gate-factions'}}), /Hidden from players: Renown Player Access is off/);
 });
 
