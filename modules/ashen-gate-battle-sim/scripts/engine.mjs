@@ -142,19 +142,16 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     return {done, fell: false};
   }
 
-  const hadTurn = new Set();
   /**
-   * Legendary actions, at the end of another creature's turn. Only creatures that are up, not incapacitated, and not still
-   * waiting for their first turn after being surprised may use them; each uses at most one option per window, and only after
+   * Legendary actions, at the end of another creature's turn. Only creatures that are up and not incapacitated may use them;
+   * each uses at most one option per window, and only after
    * an enemy's turn, or as leftovers after the last turn of the round.
    */
   async function legendaryWindow(actedId, lastOfRound) {
     const v0 = await view();
     const acted = find(v0, actedId);
-    const surprisedSide = rules.ambush ? setup.sides[1]?.key : null;
     for (const c of v0.creatures) {
       if (c.id === actedId || c.state !== 'up' || !(c.legendary?.value > 0) || c.statuses?.some(s => LOSE_TURN.includes(s))) continue;
-      if (round === 1 && c.side === surprisedSide && !hadTurn.has(c.id)) continue;
       if (!lastOfRound && !(acted && acted.side !== c.side)) continue;
       const v = await view(), me = find(v, c.id);
       if (!me || me.state !== 'up' || !(me.legendary?.value > 0)) continue;
@@ -167,7 +164,6 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     let v = await view();
     let me = find(v, id);
     if (!me || me.state === 'dead' || me.state === 'fled') return false;
-    hadTurn.add(id);
     if (me.legendary?.value < me.legendary?.max) await world.refillLegendary?.(id);
     setState({activeId: id});
     onSnapshot({creatures: v.creatures, activeId: id, round});

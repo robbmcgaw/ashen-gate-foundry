@@ -3,7 +3,7 @@
 **Legendary actions.**
 
 - A creature with legendary action points (dnd5e `system.resources.legact`) uses structured legendary activities (attack, save, damage, heal; cost from the activity's activation value) at the end of another creature's turn. The AI scores each option like a normal action, within the points it has left, and uses the best one after an enemy's turn when it is worth at least the new Setup percentage of its normal action (default 50%). Leftover points are used as any useful option after the last turn of the round, so they are not wasted.
-- One option at a time. Not while down or incapacitated, and not before its first turn when it was surprised in round 1. Points come back at the start of its own turn; dnd5e spends them when the activity is used.
+- One option at a time. Not while down or incapacitated. Points come back at the start of its own turn; dnd5e spends them when the activity is used.
 - The log reads "Legendary action (N of M points left): …" with a Why, and the full report lists each legendary option's cost.
 - Text-only legendary actions, Utility legendary activities and lair actions stay in the Skipped actions table.
 - Check in Forge: run a fight with a creature that has legendary action points and a structured legendary Attack; after each enemy turn the report shows a legendary line, and its points come back on its own turn.

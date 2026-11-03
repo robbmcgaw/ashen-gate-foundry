@@ -68,18 +68,16 @@ test('legendary actions come after an enemy turn: not after the creature\'s own 
   assert.ok(used.every(n => n <= 3), `never more than 3 points between its turns: ${used}`);
 });
 
-test('no legendary action when the creature is incapacitated, down, or still waiting for its first turn after being surprised', async () => {
+test('no legendary action when the creature is incapacitated or down; surprise does not restrict them (it is only disadvantage on initiative)', async () => {
   const stunned = boss({statuses: ['stunned']});
   assert.equal(legendaryUses((await run([stunned, hero({id: 'h1'})], {legendaryMinPct: 0})).w).length, 0);
   const downed = boss({hp: 0, state: 'down'});
   assert.equal(legendaryUses((await run([downed, hero({id: 'h1'}), creature('x', 'X', 'b', {i: 5, j: 5}, {hp: 100, maxHp: 100})], {legendaryMinPct: 0})).w).length, 0);
-  // Ambush: side B is surprised and has not had a turn yet in round 1 when the hero (id h1 acts after the boss in id order) ... boss goes first, so make the hero act first
+  // Surprise (the Ambush rule) only affects initiative: a legendary creature may still act after an enemy's turn.
   const first = creature('a0', 'Scout', 'a', {i: 0, j: 0}, {hp: 100, maxHp: 100, ac: 12});
   const b = boss({cell: {i: 0, j: 1}});
   const { events } = await run([first, b], {ambush: true, legendaryMinPct: 0, roundCap: 1});
-  const firstBossTurn = events.findIndex(e => e.kind === 'turn' && e.actor.id === 'boss');
-  const firstLegendary = events.findIndex(e => e.legendary);
-  assert.ok(firstLegendary === -1 || firstLegendary > firstBossTurn, 'a surprised legendary creature waits for its first turn');
+  assert.ok(events.some(e => e.legendary), 'a surprised legendary creature still uses legendary actions');
 });
 
 test('leftover points are spent after the last turn of the round even when it was an ally\'s turn; never after an ally mid-round', async () => {
