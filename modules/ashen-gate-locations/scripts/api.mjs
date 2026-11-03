@@ -25,7 +25,7 @@ export const PLAYER_ACCESS_CONTRACT = 'ag-player-access/1';
 
 /**
  * deps: {isGM(), playerAccessEnabled(user?) (Player Access as that user sees it, Test players included), playerAccessSetting?() (the world setting alone; what getState reports), setPlayerAccess(bool), readAll(), writeAll(list), readViews(),
- *        placeNote(loc, opts), open(), openLocation(idOrKey), version, viewOptions?(),
+ *        placeNote(loc, opts), open(), openLocation(idOrKey), openThing?(idOrKey), thingsForPlayers?(), version, viewOptions?(),
  *        notes?: {readGM(locationId), readPlayer(pinKey), request(payload), userId(), isActive(id), nameOf(id), now?()},
  *        sharing?: {request({ref, userIds})}, show?: {send(ref)}, playerIds?(), pinsOf?(loc),
  *        tables?: {draw(uuid) → {results: [text]}, uuidByName?(name)} (0.20.0: GM rolls a linked RollTable to chat),
@@ -169,6 +169,8 @@ export function createApi(deps) {
     embed: deps.embed ? Object.freeze({...deps.embed, modes: Object.freeze([...deps.embed.modes])}) : undefined,
     open: () => { requireAccess(); return deps.open(); },
     openLocation: ref => { requireAccess(); return deps.openLocation(ref); },
+    /** 0.53.0, GM: opens the Codex on the Things tab with this Thing (id or key) selected, e.g. the existing one an addFromItem refusal names. */
+    openThing: ref => { if (!gm()) throw new Error('Only the GM can do that.'); return deps.openThing ? deps.openThing(ref) : deps.open(); },
 
     /** GM: full record (by LOC id or pinKey). Player: sanitized view, or null if hidden/unknown. */
     getLocation(ref) {

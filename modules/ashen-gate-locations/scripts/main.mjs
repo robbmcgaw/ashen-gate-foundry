@@ -20,12 +20,15 @@ import {createTravelChannel} from './overland-socket.mjs';
 import {createEmbed, EMBED_MODES, EMBED_CONTRACT} from './embed.mjs';
 import {isTestPlayer} from './ag-test-players.mjs';
 import {readThings, writeThings, readThingViews} from './things-store.mjs';
-import {itemAccess} from './things.mjs';
+import {itemAccess, addItemWithNotice, DEFAULT_UNIDENTIFIED_THING_LABEL} from './things.mjs';
 
-const VERSION = '0.52.0';
+const VERSION = '0.53.0';
 const playerAccessEnabled = () => game.settings.get(MODULE_ID, 'playerAccessEnabled') === true;
 /** Player Access as `user` (default: this client) sees it: the world setting, or ON for a Test player (ag-test-players/1, set in General Manager). */
 const playerAccessFor = (user = game.user) => playerAccessEnabled() || isTestPlayer(user, game);
+/** 0.53.0: the separate "Players can see Things" switch (default on), as `user` sees it: a Test player always counts as on, like Player Access. */
+const thingsEnabled = () => game.settings.get(MODULE_ID, 'thingsForPlayers') !== false;
+const thingsFor = (user = game.user) => thingsEnabled() || isTestPlayer(user, game);
 const mayOpen = () => isGM() || playerAccessFor();
 /** Text of a TableResult (V13+ name/description; older text), without markup. */
 const resultText = r => String(r?.name || r?.description || r?.text || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -85,6 +88,16 @@ Hooks.once('init', () => {
     hint: 'Show the Codex to players. Players only ever see revealed places and things, and the parts you mark visible.',
     scope: 'world', config: true, type: Boolean, default: true, restricted: true,
     onChange: value => applyPlayerAccess(value === true)
+  });
+  // 0.53.0: Things for players (GM Setup), independent of Player Access and Travel. Off: players see an explanation on the Things tab and the api refuses their reads.
+  game.settings.register(MODULE_ID, 'thingsForPlayers', {
+    name: 'Codex — Players can see Things', scope: 'world', config: false, type: Boolean, default: true, restricted: true,
+    onChange: () => { listChanged(); const app = LocationsApp.instance; if (app?.rendered) app.render().catch(notifyError); }
+  });
+  // 0.53.0: the label an Unidentified Thing shows when it has none of its own. Changing it re-labels the player pages.
+  game.settings.register(MODULE_ID, 'unidentifiedThingLabel', {
+    name: 'Codex — Unidentified Thing label', scope: 'world', config: false, type: String, default: DEFAULT_UNIDENTIFIED_THING_LABEL, restricted: true,
+    onChange: () => { if (isGM() && (game.users?.activeGM?.isSelf ?? true)) writeThings(readThings()).catch(notifyError); }
   });
   // Shown on unidentified pins and pages; edited in GM Setup. Changing one re-labels existing pins.
   const resync = () => { if (isGM() && (game.users?.activeGM?.isSelf ?? true)) writeAll(readAll()).catch(notifyError); };
@@ -193,7 +206,7 @@ Hooks.once('ready', () => {
     listContext,
     // 0.42.0: which players count as "this character's player" for the Personal badge in a partner's list (GM: its owners; a player: themself if they own it).
     playersOfActor: actorId => playersOfActor(actorId, {users: game.users, actors: game.actors, viewer: game.user}),
-    version: VERSION, isGM, playerAccessEnabled: playerAccessFor, playerAccessSetting: playerAccessEnabled,
+    version: VERSION, isGM, playerAccessEnabled: playerAccessFor, playerAccessSetting: playerAccessEnabled, thingsForPlayers: () => thingsFor(),
     // 0.33.0 Travel: the current user and a way to find a scene by uuid (null when this client does not hold it).
     currentUser: () => game.user,
     // 0.46.0: the Scenes collection's own document first (the one Foundry's Scenes bar views), then fromUuidSync (which can return an index entry or
@@ -217,6 +230,7 @@ Hooks.once('ready', () => {
     notedIds: () => new Set([...readNotesStore().values()].filter(n => n.text?.trim()).map(n => n.locationId)),
     open: () => LocationsApp.show(),
     openLocation: ref => LocationsApp.show(ref),
+    openThing: ref => LocationsApp.showThing(ref),
     notes: {readGM: readNotes, readPlayer: readPlayerNotes, request: notes.request, userId: () => game.user?.id, isActive: notes.isActive, nameOf: notes.nameOf}
   });
   if (isGM()) {
@@ -321,11 +335,9 @@ Hooks.on('getHeaderControlsApplicationV2', (app, controls) => {
     if (controls.some(c => c?.action === 'agAddToCodex')) return;
     controls.push({icon: 'fa-solid fa-book-open', label: 'Add to Codex', action: 'agAddToCodex', visible: () => isGM(),
       onClick: () => {
-        const things = game.modules.get(MODULE_ID)?.api?.things;
-        if (!things) return;
-        const existing = things.list().find(t => t.itemUuid === doc.uuid);
-        if (existing) { ui.notifications.info(`${doc.name} is already in the Codex.`); return; }
-        things.addFromItem(doc.uuid).then(t => ui.notifications.info(`Added ${t.name} to the Codex. It is hidden until you reveal it on the Things tab.`)).catch(notifyError);
+        const api = game.modules.get(MODULE_ID)?.api;
+        if (!api?.things) return;
+        addItemWithNotice(api.things, doc.uuid, {notify: ui.notifications, open: id => api.openThing(id)}).catch(notifyError);
       }});
   } catch (err) { console.warn(`${MODULE_ID} |`, err); }
 });
