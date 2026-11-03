@@ -1,0 +1,158 @@
+/** HTML for the Battle Sim window. Pure: context in, string out. Uses the shared kit's classes. */
+import {esc} from './ag-dialogs.mjs';
+import {subTabs, tabPanelAttrs} from './ag-html.mjs';
+import {TARGETS, STANCES, SPELLS, PREFER, DEFAULT_PARAMS, effectiveParams} from './plan.mjs';
+import {describe} from './log.mjs';
+import {MAX_SIDES} from './constants.mjs';
+
+const icon = c => (c ? `<i class="${esc(c)}" aria-hidden="true"></i> ` : '');
+export const btn = (action, label, {kind = '', ic = '', data = {}, disabled = false, tip = ''} = {}) =>
+  `<button type="button" class="ag-btn${kind ? ` ag-btn--${kind.split(' ').join(' ag-btn--')}` : ''}" data-action="${esc(action)}"${Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')}${disabled ? ' disabled' : ''}${tip ? ` data-tooltip="${esc(tip)}"` : ''}>${icon(ic)}${esc(label)}</button>`;
+const options = (map, value) => Object.entries(map).map(([k, v]) => `<option value="${esc(k)}"${k === value ? ' selected' : ''}>${esc(v)}</option>`).join('');
+const field = (label, control, hint = '') => `<label class="ag-field"><span>${esc(label)}</span>${control}${hint ? `<span class="ag-field__hint">${esc(hint)}</span>` : ''}</label>`;
+const checkbox = (bind, label, checked, hint = '') => `<label class="ag-field bsim-check"><span><input type="checkbox" data-bind="${esc(bind)}"${checked ? ' checked' : ''}> ${esc(label)}</span>${hint ? `<span class="ag-field__hint">${esc(hint)}</span>` : ''}</label>`;
+
+/** Parameter controls. `prefix` makes data-bind names; `inherit` (side params) adds a "Side default" choice for overrides. */
+function paramFields(prefix, values, {inherit = null} = {}) {
+  const sel = (name, label, map) => {
+    const cur = values?.[name];
+    const opts = (inherit ? `<option value=""${cur === undefined ? ' selected' : ''}>Side default: ${esc(map[inherit[name]])}</option>` : '') + options(map, cur ?? (inherit ? '' : DEFAULT_PARAMS[name]));
+    return field(label, `<select data-bind="${esc(prefix)}:${name}">${opts}</select>`);
+  };
+  const num = (name, label, hint) => field(label, `<input type="number" min="0" max="100" step="5" data-bind="${esc(prefix)}:${name}" value="${esc(values?.[name] ?? '')}" ${inherit ? `placeholder="${esc(inherit[name])}"` : ''}>`, hint);
+  return `<div class="ag-form-grid">${sel('target', 'Who it attacks', TARGETS)}${sel('stance', 'Stance', STANCES)}${sel('prefer', 'Melee or ranged', PREFER)}${sel('spells', 'Leveled spells', SPELLS)}
+    ${num('healBelow', 'Heal allies below (% HP)', 'Healers only. 0 turns healing off.')}${num('fleeAt', 'Flee at or below (% HP)', '0 means it never flees.')}</div>`;
+}
+
+const DISPOSITION = {1: 'Friendly', 0: 'Neutral', '-1': 'Hostile', '-2': 'Secret'};
+
+function sceneTab(c) {
+  const s = c.scene;
+  if (!s) return `<div class="ag-empty"><p class="ag-empty__title">No scene is being viewed</p><p class="ag-empty__text">View a scene, then make a test copy of it or mark it as a sim scene here.</p></div>`;
+  const list = c.simScenes.length ? `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">Sim scenes</h3></div><ul class="ag-rows">${c.simScenes.map(x => `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(x.name)}</span><span class="ag-row__meta">${x.kind === 'copy' ? 'Test copy' : 'Dedicated sim scene'}${x.viewed ? ' · Viewing now' : ''}</span></span><span class="ag-row__end">${btn('view-scene', 'View scene', {kind: 'sm', data: {scene: x.id}, disabled: x.viewed})}</span></li>`).join('')}</ul></div>` : '';
+  const head = `<span class="ag-badge ag-badge--accent bsim-now">Applies now</span>`;
+  if (s.sim) {
+    return `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">${esc(s.name)}</h3><span class="ag-badge ag-badge--ok">${s.sim.kind === 'copy' ? 'Test copy' : 'Dedicated sim scene'}</span>${head}</div>
+      ${s.sim.kind === 'copy' && s.sourceName ? `<p class="ag-field__hint">Copied from ${esc(s.sourceName)}. The original is never changed.</p>` : ''}
+      ${c.blocked ? `<p class="ag-notice ag-notice--warn" role="status"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span class="bsim-pre">${esc(c.blocked)}</span></p>` : '<p class="ag-notice ag-notice--ok" role="status"><i class="fa-solid fa-circle-check" aria-hidden="true"></i><span>This scene is ready to run.</span></p>'}
+      <p class="ag-field__hint">Put creatures on this scene by dragging actors onto it, or use Add creature… on the Creatures tab. They are copied as unlinked tokens, so real actors are never changed.</p>
+      <div class="ag-card__actions">${btn('save-baseline', 'Save baseline…', {ic: 'fa-solid fa-floppy-disk'})}${btn('reset-scene', 'Reset scene…', {ic: 'fa-solid fa-rotate-left'})}${s.sim.kind === 'copy' ? btn('discard-copy', 'Discard test scene…', {kind: 'danger', ic: 'fa-solid fa-trash'}) : btn('unmark-scene', 'Unmark scene…', {kind: 'danger', ic: 'fa-solid fa-ban'})}</div></div>${list}`;
+  }
+  return `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">${esc(s.name)}</h3><span class="ag-badge">Live scene</span>${head}</div>
+    <p class="ag-field__hint">A simulation runs only on a sim scene, so your real scenes and actors stay untouched. Pick one way to get one.</p>
+    <div class="ag-card__actions">${btn('make-copy', 'Make a test copy of this scene…', {ic: 'fa-solid fa-copy'})}${btn('mark-scene', 'Mark this scene as a sim scene…', {ic: 'fa-solid fa-map-pin'})}</div></div>${list}`;
+}
+
+function sidesTab(c) {
+  const d = c.draft;
+  return `<div class="ag-stack">${d.sides.map((s, i) => `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">${esc(s.name)}</h3><span class="ag-badge">${c.counts[s.key] ?? 0} ${(c.counts[s.key] ?? 0) === 1 ? 'creature' : 'creatures'}</span></div>
+      ${field('Side name', `<input type="text" maxlength="40" data-bind="sideName:${s.key}" value="${esc(s.name)}">`)}
+      <p class="ag-field__hint">Defaults for every creature on this side. A single creature can override them on the Creatures tab.</p>
+      ${paramFields(`sideParam:${s.key}`, s.params)}</div>`).join('')}
+    <div class="ag-cluster">${d.sides.length < MAX_SIDES ? btn('add-side', 'Add side', {ic: 'fa-solid fa-plus'}) : ''}${d.sides.length > 2 ? btn('remove-side', `Remove ${esc(d.sides.at(-1).name)}`, {ic: 'fa-solid fa-minus'}) : ''}</div></div>`;
+}
+
+function creaturesTab(c) {
+  const d = c.draft;
+  const rows = c.tokens;
+  const sel = rows.find(r => r.id === c.selectedToken) ?? rows[0];
+  const sideSelect = r => `<select data-bind="side:${esc(r.id)}" aria-label="Side for ${esc(r.name)}"><option value="">Not in the sim</option>${d.sides.map(s => `<option value="${s.key}"${d.assignments[r.id]?.side === s.key ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>`;
+  const list = rows.length ? `<ul class="ag-rows">${rows.map(r => `<li class="ag-row${sel?.id === r.id ? ' is-selected' : ''}"${sel?.id === r.id ? ' aria-current="true"' : ''}>
+      <span class="ag-row__main"><button type="button" class="ag-link" data-action="select-token" data-token="${esc(r.id)}">${esc(r.name)}</button><span class="ag-row__meta">${r.problem ? `<span class="ag-badge ag-badge--danger">Blocked</span> ` : ''}HP ${esc(r.hp)} · AC ${esc(r.ac)} · ${esc(DISPOSITION[r.disposition] ?? '')}</span></span>
+      <span class="ag-row__end">${sideSelect(r)}</span></li>`).join('')}</ul>`
+    : `<div class="ag-empty"><p class="ag-empty__title">No creatures on this scene</p><p class="ag-empty__text">Drag actors onto the scene, or choose Add creature….</p></div>`;
+  let detail = '<div class="ag-empty"><p class="ag-empty__text">Pick a creature to see its actions and parameters.</p></div>';
+  if (sel) {
+    const a = d.assignments[sel.id];
+    const side = a ? d.sides.find(s => s.key === a.side) : null;
+    detail = `<h3 class="ag-section__title">${esc(sel.name)}</h3>
+      ${sel.problem ? `<p class="ag-notice ag-notice--danger" role="alert"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span>${esc(sel.problem)}</span></p>` : ''}
+      <dl class="ag-kv"><dt>Actor</dt><dd>${esc(sel.actorName || 'None')}</dd><dt>Hit points</dt><dd>${esc(sel.hp)}</dd><dt>Armor class</dt><dd>${esc(sel.ac)}</dd><dt>Speed</dt><dd>${esc(sel.speed)} ft</dd><dt>Actions it can use</dt><dd>${sel.usable.length ? sel.usable.map(esc).join(', ') : 'None'}</dd></dl>
+      ${sel.skipped.length ? `<p class="ag-notice ag-notice--info" role="note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span>Not used in this version: ${sel.skipped.map(s => `${esc(s.name)} (${esc(s.reason)})`).join(' ')}</span></p>` : ''}
+      ${side ? `<h4 class="ag-eyebrow">Overrides for ${esc(sel.name)}</h4><p class="ag-field__hint">Leave a choice on "Side default" to follow ${esc(side.name)}.</p>${paramFields(`override:${sel.id}`, a.override ?? {}, {inherit: effectiveParams(side.params, null)})}` : '<p class="ag-field__hint">Put this creature on a side to set its parameters.</p>'}`;
+  }
+  return `<div class="ag-toolbar"><span class="ag-toolbar__count">${rows.length} ${rows.length === 1 ? 'token' : 'tokens'}</span><span class="ag-toolbar__end">${btn('assign-disposition', 'Sort by token disposition', {ic: 'fa-solid fa-wand-magic-sparkles', tip: 'Friendly tokens to the first side, hostile to the second'})}${btn('add-creature', 'Add creature…', {ic: 'fa-solid fa-plus'})}</span></div>
+    <div class="ag-split"><div class="ag-split__list" data-keep="creature-list">${list}</div><div class="ag-split__detail" data-keep="creature-detail">${detail}</div></div>`;
+}
+
+function rulesTab(c) {
+  const r = c.draft.rules, b = c.draft.sides[1]?.name ?? 'Side B';
+  return `<div class="ag-card">
+    ${checkbox('rule:fullStart', 'Start at full HP and resources', r.fullStart, 'Every creature begins with full hit points, spell slots and uses. Only the sim copies change; real actors never do.')}
+    ${checkbox('rule:ambush', `Ambush: ${b} is surprised`, r.ambush, "Uses dnd5e's own Surprised condition, which gives disadvantage on the initiative roll. It is removed once initiative is rolled.")}
+    ${checkbox('rule:fledDefeated', 'Fled creatures count as defeated', r.fledDefeated, 'When off, a fight where the other side only has fled creatures left is called a draw.')}
+    ${field('Round limit', `<input type="number" min="1" max="200" step="1" data-bind="rule:roundCap" value="${esc(r.roundCap)}">`, 'The fight ends in a draw after this many rounds.')}
+    ${checkbox('rule:chatCards', 'Post sim chat cards (GM only)', r.chatCards, 'Off by default: the running report in this window shows every action instead.')}
+    ${checkbox('rule:pan', 'Pan to the active creature while watching', r.pan)}</div>`;
+}
+
+export function setupHtml(c) {
+  const tabs = [{id: 'scene', label: 'Scene'}, {id: 'sides', label: 'Sides'}, {id: 'creatures', label: 'Creatures', count: c.tokens.length}, {id: 'rules', label: 'Rules'}];
+  const body = {scene: sceneTab, sides: sidesTab, creatures: creaturesTab, rules: rulesTab}[c.subtab] ?? sceneTab;
+  return `${subTabs({group: 'bsim-setup', label: 'Setup sections', tabs, selected: c.subtab})}
+    <div ${tabPanelAttrs('bsim-setup', c.subtab)} class="bsim-panel ag-scroll" data-keep="setup-panel">${c.scene?.sim || c.subtab === 'scene' ? body(c) : sceneTab(c)}</div>`;
+}
+
+/** One log line, as HTML. */
+export function lineHtml(ev) {
+  const d = describe(ev);
+  if (d.tone === 'hidden' || !d.text) return '';
+  const tone = esc(d.tone);
+  if (d.tone === 'round') return `<li class="bsim-line bsim-line--round"><h4>${esc(d.text)}</h4></li>`;
+  const why = d.why ? `<details class="bsim-why"><summary>Why</summary><p>${esc(d.why)}</p></details>` : '';
+  return `<li class="bsim-line bsim-line--${tone}"${d.tone === 'turn' ? ' data-turn="1"' : ''}><span>${esc(d.text)}</span>${why}</li>`;
+}
+/** Plan events carry the reason for the turn; they attach to the turn line as its "Why". */
+export const planHtml = text => `<details class="bsim-why"><summary>Why</summary><p>${esc(text)}</p></details>`;
+export function logHtml(events) {
+  const out = [];
+  for (const ev of events) {
+    if (ev.kind === 'plan') { const last = out.at(-1); if (last?.turn) last.why = ev.text; continue; }
+    const html = lineHtml(ev);
+    if (html) out.push({html, turn: ev.kind === 'turn'});
+  }
+  return out.map(l => (l.why ? l.html.replace('</li>', `${planHtml(l.why)}</li>`) : l.html)).join('');
+}
+
+export function runHtml(c) {
+  const r = c.run, running = r.status === 'running' || r.status === 'paused';
+  const speeds = [['watch', 'Watch'], ['fast', 'Fast'], ['instant', 'Instant']];
+  const toolbar = `<div class="ag-toolbar"><div class="ag-segmented" role="radiogroup" aria-label="Speed">${speeds.map(([k, l]) => `<button type="button" role="radio" aria-checked="${c.speed === k}" tabindex="${c.speed === k ? 0 : -1}" data-action="speed" data-speed="${k}" class="${c.speed === k ? 'active' : ''}">${l}</button>`).join('')}</div>
+    <span class="ag-badge ag-badge--accent bsim-now">Applies now</span>
+    <span class="ag-toolbar__end">${btn(r.status === 'paused' ? 'resume' : 'pause', r.status === 'paused' ? 'Resume' : 'Pause', {ic: r.status === 'paused' ? 'fa-solid fa-play' : 'fa-solid fa-pause', disabled: !running})}${btn('step', 'Step', {ic: 'fa-solid fa-forward-step', disabled: !running, tip: 'Run one action, then pause'})}${btn('stop', 'Stop', {kind: 'danger', ic: 'fa-solid fa-stop', disabled: !running})}</span></div>`;
+  const status = `<p class="bsim-status" role="status" aria-live="polite"><span class="ag-badge" data-status>${esc(statusLabel(r.status))}</span> <span data-round>${r.round ? `Round ${r.round}` : ''}</span></p>`;
+  const log = r.events.length ? `<ol class="bsim-log" role="log" aria-label="Running report" tabindex="0" data-keep="log">${logHtml(r.events)}</ol>`
+    : `<div class="ag-empty"><p class="ag-empty__title">Nothing has run yet</p><p class="ag-empty__text">Choose Run simulation. Each move, attack and spell appears here as it happens, and the tokens act on the scene.</p></div>`;
+  return `${toolbar}${status}${log}`;
+}
+export const statusLabel = s => ({idle: 'Ready', running: 'Running', paused: 'Paused', finished: 'Finished'}[s] ?? 'Ready');
+
+export function resultsHtml(c) {
+  const rep = c.report;
+  if (!rep) return `<div class="ag-empty"><p class="ag-empty__title">No results yet</p><p class="ag-empty__text">Run a simulation, and its report appears here.</p></div>`;
+  const tone = rep.winner ? 'ok' : 'warn';
+  const head = `<p class="ag-notice ag-notice--${tone}" role="status"><i class="fa-solid ${rep.winner ? 'fa-trophy' : 'fa-handshake'}" aria-hidden="true"></i><span><strong>${esc(rep.winnerName ? `${rep.winnerName} wins` : rep.stopped ? 'Stopped' : 'Draw')}</strong> after ${rep.rounds} ${rep.rounds === 1 ? 'round' : 'rounds'}. ${esc(rep.reason)}${rep.firstFall ? ` First to fall: ${esc(rep.firstFall.name)} (round ${rep.firstFall.round}).` : ''}${rep.skipped ? ` ${rep.skipped} ${rep.skipped === 1 ? 'action was' : 'actions were'} skipped, see the running report.` : ''}</span></p>`;
+  const tables = rep.sides.map(s => `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">${esc(s.name)}</h3><span class="ag-badge">${s.standing} of ${s.creatures.length} standing</span></div>
+    <div class="ag-table-wrap"><table class="ag-table"><thead><tr><th scope="col">Creature</th><th scope="col">Dealt</th><th scope="col">Taken</th><th scope="col">Hits</th><th scope="col">Misses</th><th scope="col">Crits</th><th scope="col">Healed</th><th scope="col">Kills</th><th scope="col">End state</th></tr></thead><tbody>
+    ${s.creatures.map(x => `<tr><th scope="row">${esc(x.name)}</th><td>${x.dealt}</td><td>${x.taken}</td><td>${x.hits}</td><td>${x.misses}</td><td>${x.crits}</td><td>${x.healGiven}</td><td>${x.kills}</td><td>${esc({up: 'Standing', down: 'Down', dead: 'Dead', fled: 'Fled'}[x.state] ?? x.state)}${x.hp !== null && x.state === 'up' ? ` (${x.hp} HP)` : ''}</td></tr>`).join('')}</tbody></table></div></div>`).join('');
+  const timeline = `<details class="ag-fold"><summary class="ag-fold__summary"><span class="ag-fold__title">Round timeline</span><span class="ag-fold__count">${rep.timeline.length}</span></summary><div class="ag-fold__body">${rep.timeline.map(t => `<div class="bsim-round"><h4>Round ${t.round}</h4>${t.notes.length ? `<ul>${t.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '<p class="ag-field__hint">Nobody fell or fled.</p>'}${t.hp ? `<p class="ag-field__hint">HP at the end: ${t.hp.map(h => `${esc(h.name)} ${h.hp}`).join(', ')}.</p>` : ''}</div>`).join('')}</div></details>`;
+  return `${head}${tables}${timeline}`;
+}
+
+export function footerHtml(c) {
+  if (c.tab === 'setup') return `<footer class="ag-footer">${btn('cancel-setup', 'Cancel')}<span class="ag-footer__status" role="status">${c.dirty ? 'Unsaved changes' : ''}</span><span class="ag-cluster">${btn('save-setup', 'Save setup')}${btn('run', 'Run simulation', {kind: 'primary', ic: 'fa-solid fa-play', disabled: c.running})}</span></footer>`;
+  if (c.tab === 'run') return `<footer class="ag-footer"><span></span><span class="ag-footer__status" role="status">${c.runBlocked ? esc(c.runBlocked.split('\n')[0]) : ''}</span>${btn('run', 'Run simulation', {kind: 'primary', ic: 'fa-solid fa-play', disabled: c.running})}</footer>`;
+  return `<footer class="ag-footer">${btn('copy-summary', 'Copy summary', {disabled: !c.report})}<span class="ag-footer__status" role="status"></span>${btn('post-summary', 'Post summary to chat (GM only)…', {kind: 'primary', ic: 'fa-solid fa-comment', disabled: !c.report})}</footer>`;
+}
+
+/** The whole window body. */
+export function windowHtml(c) {
+  const tabs = [['setup', 'Setup', 'fa-sliders'], ['run', 'Run', 'fa-play'], ['results', 'Results', 'fa-chart-simple']];
+  const body = c.tab === 'run' ? runHtml(c) : c.tab === 'results' ? resultsHtml(c) : setupHtml(c);
+  return `<div class="ag-window bsim-root">
+    <header class="ag-header"><div class="ag-header__title"><h1><span class="ag-header__brand">Ashen Gate</span> | Battle Sim</h1></div>
+      <div class="ag-header__meta"><span class="ag-version">v${esc(c.version)}</span>${btn('help', 'Help', {kind: 'ghost sm', ic: 'fa-solid fa-circle-question'})}</div></header>
+    <nav class="ag-tabs bsim-tabs" role="tablist" aria-label="Battle Sim sections">${tabs.map(([k, l, i]) => `<button type="button" role="tab" id="bsim-tab-${k}" data-tab="${k}" aria-controls="bsim-pane" aria-selected="${c.tab === k}" class="${c.tab === k ? 'active' : ''}">${icon(`fa-solid ${i}`)}${l}</button>`).join('')}</nav>
+    <div class="bsim-pane ag-scroll" id="bsim-pane" role="tabpanel" aria-labelledby="bsim-tab-${c.tab}" data-keep="pane">${body}</div>
+    ${footerHtml(c)}</div>`;
+}

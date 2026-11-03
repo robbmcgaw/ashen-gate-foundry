@@ -1,0 +1,30 @@
+/** Ashen Gate | Battle Sim: GM-only fight simulator on a sim scene. Entry point. */
+import {MODULE_ID, VERSION} from './constants.mjs';
+import {assertGM} from './guards.mjs';
+import {createApi} from './api.mjs';
+import {mountBattleSimLauncher} from './launcher.mjs';
+import {checkWrite, checkChat} from './runner.mjs';
+
+let app = null;
+async function open() {
+  assertGM(game);
+  const {BattleSimApp} = await import('./app.mjs');
+  if (!app || app._state === -1 || !app.rendered) app = new BattleSimApp();
+  await app.render({force: true});
+  return app;
+}
+
+Hooks.once('ready', () => {
+  const mod = game.modules.get(MODULE_ID);
+  if (mod) mod.api = createApi({open});
+  // Write guard: while the sim is working, a change to a real actor or another scene is cancelled and the run stops.
+  for (const hook of ['preUpdateActor', 'preUpdateItem', 'preCreateItem', 'preDeleteItem', 'preCreateActiveEffect', 'preUpdateActiveEffect', 'preDeleteActiveEffect', 'preUpdateActorDelta', 'preUpdateToken', 'preUpdateCombat', 'preUpdateCombatant']) {
+    Hooks.on(hook, doc => checkWrite(doc));
+  }
+  Hooks.on('preCreateChatMessage', message => checkChat(message));
+  console.info(`${MODULE_ID} | ${VERSION} ready`);
+});
+
+Hooks.on('renderSceneDirectory', (appInstance, html) => {
+  mountBattleSimLauncher(html ?? appInstance?.element, {isGM: game.user?.isGM === true, onOpen: () => game.modules.get(MODULE_ID).api.open()});
+});

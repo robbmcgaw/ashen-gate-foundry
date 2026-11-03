@@ -1,0 +1,22 @@
+/* Ashen Gate | Battle Sim: layout only. Colours, sizes, spacing and radii come from the shared kit (ag-ui.css) tokens. */
+.bsim-app .window-content{padding:0;background:var(--ag-surface);color:var(--ag-text)}
+.bsim-root{display:flex;flex-direction:column;height:100%}
+.bsim-pane{flex:1 1 auto;padding:var(--ag-space-3) var(--ag-space-4);display:flex;flex-direction:column;gap:var(--ag-space-3);min-height:0;overflow:auto}
+.bsim-panel{display:flex;flex-direction:column;gap:var(--ag-space-3);padding-top:var(--ag-space-3)}
+.bsim-pre{white-space:pre-line}
+.bsim-check input{margin-right:var(--ag-space-2)}
+.bsim-status{margin:0;display:flex;align-items:center;gap:var(--ag-space-2)}
+.bsim-log{list-style:none;margin:0;padding:var(--ag-space-3);flex:1 1 auto;min-height:12rem;overflow:auto;border:1px solid var(--ag-border);border-radius:var(--ag-radius);background:var(--ag-surface-sunken);font-size:var(--ag-text-md)}
+.bsim-line{padding:var(--ag-space-1) 0;border-bottom:1px solid var(--ag-border);line-height:1.45}
+.bsim-line--round h4{margin:var(--ag-space-3) 0 var(--ag-space-1);font-size:var(--ag-text-lg)}
+.bsim-line--turn{font-weight:650;margin-top:var(--ag-space-2)}
+.bsim-line--hit{border-left:3px solid var(--ag-danger);padding-left:var(--ag-space-2)}
+.bsim-line--heal{border-left:3px solid var(--ag-ok);padding-left:var(--ag-space-2)}
+.bsim-line--down,.bsim-line--end{font-weight:650}
+.bsim-line--warn{color:var(--ag-warn-ink)}
+.bsim-why{font-size:var(--ag-text-sm);color:var(--ag-muted-strong)}
+.bsim-why summary{cursor:pointer}
+.bsim-why p{margin:var(--ag-space-1) 0}
+.bsim-round h4{margin:var(--ag-space-2) 0 var(--ag-space-1)}
+.bsim-round ul{margin:0;padding-left:var(--ag-space-4)}
+@media (prefers-reduced-motion: reduce){.bsim-app *{transition:none !important;animation:none !important}}
