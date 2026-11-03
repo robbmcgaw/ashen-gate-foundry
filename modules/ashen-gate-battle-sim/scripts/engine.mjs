@@ -9,7 +9,7 @@
  *   markOut(id, why), focus(id), sleep(ms)
  * }
  */
-import {chooseAction, planMovement, provokedAttacks, shouldFlee, enemiesOf, bestOption, isUp} from './ai.mjs';
+import {chooseAction, planMovement, provokedAttacks, shouldFlee, enemiesOf, bestOption, pickTarget, inRange} from './ai.mjs';
 import {reachable, key as cellKey, footprint} from './grid.mjs';
 
 const STOP = Symbol('stop');
@@ -68,26 +68,49 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       for (const o of obstacles) taken.set(cellKey(o), 'enemy');
       return reachable(me.cell, {w: me.w, h: me.h, maxFt, cellFt: grid.cellFt}, {inBounds: grid.inBounds, blocked: grid.blocked, blockedBy: c => taken.get(cellKey(c)) ?? null});
     };
-    return {cellFt: grid.cellFt, creatures, grid, reachFor, lastTargets};
+    return {cellFt: grid.cellFt, creatures, grid, reachFor, lastTargets, avoidFriendlyFire: rules.avoidFriendlyFire !== false};
   }
   const find = (v, id) => v.creatures.find(c => c.id === id);
   const pace = async () => { const ms = DELAYS[speed()] ?? 0; if (ms) await world.sleep(ms); };
 
   async function act(me, choice, view0, {opportunity = false} = {}) {
+    if (choice.option.kind === 'multi') return actMulti(me, choice);
     await gate();
-    const target = find(view0, choice.targetId);
     if (rules.pan && speed() === 'watch') await world.focus(me.id);
-    const res = await world.perform(me.id, choice.option, choice.targetId, {opportunity});
+    const res = await world.perform(me.id, choice.option, choice.targetId, {opportunity, targetIds: choice.targetIds});
     if (!res?.ok) {
       unusable.add(`${me.id}:${choice.option.key}`);
       emit({kind: 'skipped', actor: who(me), what: choice.option.name, reason: res?.reason ?? 'It could not be used.'});
       return;
     }
-    const after = find(await view(), choice.targetId);
-    emit({kind: res.type, actor: who(me), target: target ? who(target) : null, option: choice.option.name, opportunity, why: choice.why, ...res.details, targetHp: res.targetHp});
-    lastTargets.set(me.id, choice.targetId);
-    if (target && target.state === 'up' && after && after.state !== 'up') emit({kind: 'downed', actor: who(after), by: who(me), state: after.state});
+    const entries = res.entries ?? [{targetId: choice.targetId, details: res.details, targetHp: res.targetHp}];
+    const fresh = await view();
+    entries.forEach((en, i) => {
+      const target = find(view0, en.targetId), after = find(fresh, en.targetId);
+      emit({kind: res.type, actor: who(me), target: target ? who(target) : null, option: choice.option.name, opportunity, why: i === 0 ? choice.why : '', ...en.details, targetHp: en.targetHp, area: entries.length > 1});
+      lastTargets.set(me.id, choice.targetId);
+      if (target && target.state === 'up' && after && after.state !== 'up') emit({kind: 'downed', actor: who(after), by: who(me), state: after.state});
+    });
     await pace();
+  }
+
+  /** A Multiattack: its attacks one after another, each choosing its own target from what is in range at that moment. */
+  async function actMulti(me, choice) {
+    const total = choice.variant.reduce((n, c) => n + c.count, 0);
+    let n = 0;
+    for (const {option, count} of choice.variant) {
+      for (let k = 0; k < count; k++) {
+        n++;
+        const v = await view(), m = find(v, me.id);
+        if (!m || m.state !== 'up') return;
+        const foes = enemiesOf(m, v).filter(f => inRange(m, option, f, v));
+        if (!foes.length) { emit({kind: 'note', actor: who(m), text: `${m.name} has no target in range for ${option.name}, so the rest of that part of the Multiattack is lost.`}); break; }
+        const planned = foes.find(f => f.id === choice.targetId);
+        const pick = planned ? {target: planned, why: `${m.name} keeps attacking ${planned.name}`} : pickTarget(m, foes, v);
+        await act(m, {option, targetId: pick.target.id, ev: 0, why: `Multiattack ${n} of ${total}. ${pick.why}`}, v);
+        if (outcome((await snapshot()).filter(c => c.side), rules)) return;
+      }
+    }
   }
 
   async function doMove(me, plan, v) {

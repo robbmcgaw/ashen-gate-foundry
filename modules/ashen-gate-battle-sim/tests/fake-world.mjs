@@ -3,6 +3,10 @@ import {openGrid, gapCells} from '../scripts/grid.mjs';
 
 export const sword = {key: 'sword', name: 'Shortsword', kind: 'attack', slot: 'action', melee: true, reach: 5, range: 5, leveled: false, toHit: 4, avg: 5, affordable: true};
 export const bow = {key: 'bow', name: 'Shortbow', kind: 'attack', slot: 'action', melee: false, range: 80, leveled: false, toHit: 4, avg: 4, affordable: true};
+export const claw = {key: 'claw', name: 'Claw', kind: 'attack', slot: 'action', melee: true, reach: 5, range: 5, leveled: false, toHit: 4, avg: 3, affordable: true};
+export const bite = {key: 'bite', name: 'Bite', kind: 'attack', slot: 'action', melee: true, reach: 5, range: 5, leveled: false, toHit: 4, avg: 6, affordable: true};
+export const multi = {key: 'multi', name: 'Multiattack', kind: 'multi', slot: 'action', melee: true, leveled: false, affordable: true, variants: [[{option: bite, count: 1}, {option: claw, count: 2}]]};
+export const breath = {key: 'breath', name: 'Ash Gout', kind: 'save', slot: 'action', melee: false, range: 0, leveled: false, avg: 12, saveDc: 15, saveAbility: 'con', onSave: 'half', affordable: true, area: {shape: 'cone', size: 30, width: 5, origin: 'self'}};
 export const mend = {key: 'mend', name: 'Healing Word', kind: 'heal', slot: 'bonus', melee: false, range: 60, leveled: true, avg: 6, affordable: true};
 
 export function creature(id, name, side, cell, over = {}) {
@@ -25,9 +29,13 @@ export function fakeWorld(list, {rolls = [], grid = openGrid(), obstacles = []} 
     async markOut(id, why) { cs.get(id).state = why; },
     async move(id, cells) { log.moves.push([id, cells.length]); cs.get(id).cell = cells.at(-1); return {completed: true}; },
     async deathSave(id) { const c = cs.get(id); c.ds = (c.ds ?? 0) + 1; return {total: 10, outcome: 'failure', successes: 0, failures: c.ds}; },
-    async perform(id, opt, targetId) {
+    async perform(id, opt, targetId, extra = {}) {
       const me = cs.get(id), t = cs.get(targetId);
-      log.performs.push([id, opt.key, targetId]);
+      log.performs.push([id, opt.key, targetId, extra.targetIds]);
+      if (opt.kind === 'save') {
+        const entries = (extra.targetIds ?? [targetId]).map(tid => { const x = cs.get(tid), before = x.hp; const ok = d20() + (x.saves?.[opt.saveAbility] ?? 0) >= opt.saveDc; const dmg = ok ? Math.floor(opt.avg / 2) : opt.avg; x.hp = Math.max(0, x.hp - dmg); x.state = state(x); return {targetId: tid, details: {ability: opt.saveAbility, dc: opt.saveDc, total: 0, success: ok, damage: dmg, damageTypes: ['fire']}, targetHp: {before, after: x.hp}}; });
+        return {ok: true, type: 'save', entries};
+      }
       if (opt.kind === 'heal') { const before = t.hp; t.hp = Math.min(t.maxHp, t.hp + opt.avg); t.state = state(t); return {ok: true, type: 'heal', details: {amount: t.hp - before}, targetHp: {before, after: t.hp}}; }
       const n = d20(), total = n + opt.toHit, hit = n === 20 || (n !== 1 && total >= t.ac);
       const before = t.hp;
