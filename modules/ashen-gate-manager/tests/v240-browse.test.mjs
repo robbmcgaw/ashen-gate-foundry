@@ -157,7 +157,7 @@ test('sort and group', () => {
   const labels = grouped.groups.map(g => g.label);
   assert.deepEqual(labels, [...labels].sort((a, b) => a.localeCompare(b)));
   assert.equal(grouped.groups.find(g => g.label === 'Item').total, 4);
-  assert.equal(svc.search({group: 'owner'}).groups.some(g => g.label === 'Locations'), true);
+  assert.equal(svc.search({group: 'owner'}).groups.some(g => g.label === 'Codex'), true);
 });
 
 test('2000+ records: index and search stay fast, paging limits rendered rows', () => {

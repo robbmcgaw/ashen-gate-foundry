@@ -501,9 +501,9 @@ async function runSync(plan, adapter, options = {}, log, state) {
 
   // Other modules' records: their own import APIs, update mode only with the 0.76.0 switch (Locations/Routes/Shops), in dependency order (locations, routes, shops, specialist files).
   const apis = adapter.apis ?? {};
-  const pass = async (rows, runner, kind) => {
+  const pass = async (rows, runner, kind, target = kind) => {
     if (!rows.length) return;
-    say('modules', `Handing ${rows.length} ${kind} record${rows.length === 1 ? '' : 's'} to ${kind}…`, finished, total);
+    say('modules', `Handing ${rows.length} ${kind} record${rows.length === 1 ? '' : 's'} to ${target}…`, finished, total);
     await ensure();
     const results = await guard(runner(rows.map(x => x.record), apis));
     for (const res of results) {
@@ -533,7 +533,7 @@ async function runSync(plan, adapter, options = {}, log, state) {
   };
   if (partnerRestores.length && !signal?.aborted) await partnerPass(partnerRestores, 'restore');
   if (!signal?.aborted) {
-    await pass(ext('Location'), (recs, a) => applyLocations(recs, a.locations, {updateExisting: updateExternal}), 'Locations');
+    await pass(ext('Location'), (recs, a) => applyLocations(recs, a.locations, {updateExisting: updateExternal}), 'Locations', 'Codex');
     await pass(ext('Route'), (recs, a) => applyRoutes(recs, a.routes, {updateExisting: updateExternal}), 'Routes');
     await pass(external.filter(x => ['Shop', 'Service', 'MerchantList'].includes(x.kind)), (recs, a) => applyShops(recs, a.shops, {updateExisting: updateExternal}), 'Shops');
     for (const file of plan.set.specialistFiles) {

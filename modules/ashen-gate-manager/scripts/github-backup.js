@@ -203,7 +203,7 @@ const SOURCES = [
   {id: 'locations', ids: ['locations'], path: 'locations.json', label: 'Locations', module: 'ashen-gate-locations',
     build: (game, now, {api}) => {
       const exportPackage = fn(api, 'exportPackage');
-      if (!exportPackage) throw new Skip('this version of Locations has no export');
+      if (!exportPackage) throw new Skip('this version of Codex has no export');
       return {data: exportPackage.call(api)};
     }},
   // Quest Log's Export JSON (ag-quest-source/0.1): every quest, order and contract, definitions only.

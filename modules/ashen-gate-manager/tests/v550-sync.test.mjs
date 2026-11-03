@@ -431,7 +431,7 @@ test('records other modules own go through their import API in update mode; ones
   const plan2 = world.plan(buildSyncSet([sourceFile(smaller)]));
   const row = plan2.rows.find(r => r.id === dropped);
   assert.equal(row.group, 'untouched');
-  assert.match(row.reason, /Not removed: remove it in Locations/);
+  assert.match(row.reason, /Not removed: remove it in Codex/);
   assert.equal(plan2.counts.notRemoved, 1);
   await world.run(buildSyncSet([sourceFile(smaller)]));
   assert.ok(locApi.listLocations().some(l => l.id === dropped), 'Locations still holds it');
@@ -542,7 +542,7 @@ test('wiring: switch off by default, separate wording, data-layer guards, shared
   assert.match(apply, /Character sheets are never changed by Sync/);
   assert.doesNotMatch(read('../scripts/sync.js') + apply, /\bgame\.|ui\.notifications|globalThis\.foundry|\bfoundry\.(utils|applications)/, 'planning and writing stay free of Foundry globals');
   const manifest = JSON.parse(read('../module.json'));
-  assert.equal(manifest.version, '0.103.0');
+  assert.equal(manifest.version, '0.103.1');
   assert.match(read('../CHANGELOG.md'), /^## 0\.56\.0 /m);
 });
 

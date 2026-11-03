@@ -1,3 +1,12 @@
+## 0.103.1 — 2026-11-03
+
+**One name for the places module: Codex.** Locations is now shown as **Codex** (Ashen Gate | Codex) everywhere in the suite. Wording only; no behaviour change.
+
+- **Renamed where it names the module, window or launcher:** the player dock's Ashen Gate menu entry, the Modules tab and Player Access lists, the pre-session check lines, Sync and Import messages ("Codex is not active: enable Codex", "Handing N Locations records to Codex"), the travel modifier scope's module title, Help and README.
+- **Fixed wording:** the import result said Locations was opened from the Items sidebar launcher; Codex's launcher is in the Scenes sidebar (Codex > Places tab).
+- **Unchanged on purpose:** where the word names the data kind (the Locations backup section and `locations.json`, the Sync "Locations" count, the Locations record folder), API and id names.
+- Saved data: none; no migration. Tests are mocked Foundry. Check in Forge: as a player the dock's Ashen Gate menu says **Codex**; GM Modules tab lists **Codex**; with Codex disabled, Sync preview says "Codex is not active: enable Codex to import this record."
+
 ## 0.103.0 — 2026-11-02
 
 **Player dock: Music and Macros buttons.** A small round music-note button now sits on the Ashen Gate row, to its right. It opens Foundry's Playlists tab (what is playing, and your own volume sliders) and a second press puts things back.

@@ -7,7 +7,7 @@
  *    (default ownership None, remembered in `previousOwnershipDefault`). Nothing is deleted and no id is retired.
  *  - A document that Sync archived comes back by itself when a later Sync includes its record again (for example the reserve pack is
  *    ticked): folder and default ownership are put back. A document someone archived by hand in Library is never restored by Sync.
- *  - Locations and Quest Log records belong to those modules. Manager only asks them, through feature-detected methods:
+ *  - Codex and Quest Log records belong to those modules. Manager only asks them, through feature-detected methods:
  *      locationsApi.archiveLocations(ids, {source, reason}) → {archived: string[], skipped: [{id, reason}], alreadyArchived?: string[]}
  *      locationsApi.restoreLocations(ids, {source})        → {restored: string[], skipped: [{id, reason}]}
  *      questApi.archiveQuests(ids, {source, reason})       → {archived: string[], skipped: [{id, reason}], alreadyArchived?: string[]}
@@ -28,7 +28,7 @@ export const ARCHIVE_EXPLAIN = 'Archive keeps everything: the record moves to an
 
 /** Partner-owned record kinds Sync can ask to archive. */
 export const PARTNERS = Object.freeze({
-  Location: {label: 'Locations', moduleId: 'ashen-gate-locations', archive: 'archiveLocations', restore: 'restoreLocations'},
+  Location: {label: 'Codex', moduleId: 'ashen-gate-locations', archive: 'archiveLocations', restore: 'restoreLocations'},
   Quest: {label: 'Quest Log', moduleId: 'ashen-gate-quest-manager', archive: 'archiveQuests', restore: 'restoreQuests'}
 });
 export const isPartnerKind = kind => Object.prototype.hasOwnProperty.call(PARTNERS, kind);
@@ -155,7 +155,7 @@ export async function writeRestore(doc, row, {user, restoreFolderFor, bulk = {}}
   return doc;
 }
 
-// ---------- partner modules (Locations, Quest Log) ----------
+// ---------- partner modules (Codex, Quest Log) ----------
 /**
  * Asks the owning module to archive or restore ids, and turns its report into log entries. A module that does not answer in the
  * expected shape, or throws, archives nothing: every id is reported with the reason.

@@ -17,7 +17,7 @@ const GM_ONLY = 'Only the GM can browse Ashen Gate data.';
 const WORLD = [['Actor', 'actors'], ['Item', 'items'], ['JournalEntry', 'journal']];
 const PACK_TYPES = new Set(['Actor', 'Item', 'JournalEntry']);
 const PACK_FIELDS = ['type', 'folder', 'img', `flags.${MODULE_ID}.source`, 'system.rarity', '_stats.modifiedTime', ...FILTER_INDEX_FIELDS];
-const TITLES = {'ashen-gate-manager': 'General Manager', 'ashen-gate-locations': 'Locations', 'ashen-gate-quest-manager': 'Quest Log',
+const TITLES = {'ashen-gate-manager': 'General Manager', 'ashen-gate-locations': 'Codex', 'ashen-gate-quest-manager': 'Quest Log',
   'ashen-gate-factions': 'Renown', 'ashen-gate-skill-trees': 'Skill Trees', 'ashen-gate-headquarters': 'Headquarters',
   'ashen-gate-profession-ledger': 'Profession Ledger', world: 'World'};
 /** world-export section -> browse kind for each record; Skill Trees also adds one Perk entry per perk node. */

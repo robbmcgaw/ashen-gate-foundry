@@ -4,7 +4,7 @@ export const EXPECTED_ACCESS_MODULES = Object.freeze([
   {id:'ashen-gate-profession-ledger',title:'Profession Ledger'},
   {id:'ashen-gate-skill-trees',title:'Skill Trees'},
   {id:'ashen-gate-factions',title:'Renown'},
-  {id:'ashen-gate-locations',title:'Locations'}
+  {id:'ashen-gate-locations',title:'Codex'}
 ]);
 function isAshenModule(mod) {
   const id=String(mod?.id??'').toLowerCase();
@@ -21,7 +21,7 @@ export function isGmOnlyModule(mod) {
   if(isManagerCodex(mod)) return false;
   const id=String(mod?.id??'').toLowerCase();
   const title=String(mod?.title??'').toLowerCase();
-  // Locations itself is player-capable (Actors-sidebar launcher and viewer behind its own Player Access setting);
+  // Codex itself is player-capable (Actors-sidebar launcher and viewer behind its own Player Access setting);
   // only the Manager and a separate Location Builder editor are GM-only.
   return id==='ashen-gate-manager' || /(?:^|[-_])location-builder(?:[-_]|$)/.test(id)
     || /(?:general manager|location builder|locations editor)/.test(title);

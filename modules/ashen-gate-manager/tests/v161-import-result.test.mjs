@@ -18,7 +18,7 @@ test('report groups by module with counts, locations and plain reasons plus fixe
   assert.match(hq.where, /Facility library/);
   assert.equal(hq.lines[0].name, '[TEST] Forge');
   assert.match(hq.lines[2].fix, /Activate the Guildhall first: Headquarters/);
-  assert.equal(report.sections.find(s => s.module === 'Locations').counts.updated, 1);
+  assert.equal(report.sections.find(s => s.module === 'Codex').counts.updated, 1);
   assert.ok(!report.sections.some(s => s.lines.some(l => l.id === 'ITM-1')), 'housekeeping rows are not listed');
 });
 

@@ -74,7 +74,7 @@ export function checkContractRecord(rec, label) {
  * separately. Ids Manager imports itself (MAT-, PROF-, REC-, PERK-, ITEM-, ...) are not listed and stay "missing".
  */
 export const MODULE_OWNED_PREFIXES = Object.freeze([
-  {moduleId:'ashen-gate-locations', label:'Locations', prefixes:['LOC-','RTE-']},
+  {moduleId:'ashen-gate-locations', label:'Codex', prefixes:['LOC-','RTE-']},
   {moduleId:'ashen-gate-factions', label:'Renown', prefixes:['FACTION-','RENOWN-','DEITY-']},
   {moduleId:'ashen-gate-quest-manager', label:'Quest Log', prefixes:['QUEST-','ORDER-','CONTRACT-','ASSIGN-']},
   {moduleId:'ashen-gate-headquarters', label:'Headquarters', prefixes:['FAC-']},

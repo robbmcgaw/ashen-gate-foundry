@@ -13,7 +13,7 @@ const withList = list => ({...structuredClone(boots), modifiers: {schema: 'ag-mo
 const locations = active => ({modules: new Map([['ashen-gate-locations', {active, api: active ? {modifiers: createApi({version: '0.37.0', isGM: () => true, playerAccessEnabled: () => true}).modifiers} : {}}]])});
 
 test('travel is a known scope owned by Locations; the synthetic package passes validatePackage', () => {
-  assert.deepEqual(MODIFIER_SCOPES.travel, {moduleId: 'ashen-gate-locations', title: 'Ashen Gate | Locations', aliases: []});
+  assert.deepEqual(MODIFIER_SCOPES.travel, {moduleId: 'ashen-gate-locations', title: 'Ashen Gate | Codex', aliases: []});
   assert.deepEqual(validatePackage(fixture), []);
   assert.deepEqual(modifierRecordProblems(boots), []);
   assert.equal(resolvedModifiers(boots)[0].scope, 'travel');
@@ -38,7 +38,7 @@ test('without Locations (inactive, older, or absent) the import shows the not-ch
   for (const game of [locations(false), {modules: new Map([['ashen-gate-locations', {active: true, api: {}}]])}, {modules: new Map()}]) {
     const r = modifierDefinitionChecks(game, [withList([{target: 'travel.speed', value: 99, label: 'x'}])]);
     assert.deepEqual(r.errors, []);
-    assert.equal(r.warnings.length, 1); assert.match(r.warnings[0], /"travel" modifier\(s\) on 1 record\(s\): Ashen Gate \| Locations is not active or does not check modifiers yet/);
+    assert.equal(r.warnings.length, 1); assert.match(r.warnings[0], /"travel" modifier\(s\) on 1 record\(s\): Ashen Gate \| Codex is not active or does not check modifiers yet/);
     assert.match(r.warnings[0], /They import/);
   }
 });

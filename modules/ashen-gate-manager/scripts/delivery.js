@@ -44,12 +44,12 @@ export function classifyDelivery(input) {
   }
   if(own(input,'guild_state')&&own(input,'headquarters_states'))return{kind:'domain_state',notice:'Guildhall and Headquarters campaign-state payloads must be imported by their owning module; Manager will not modify them.'};
   if(own(input,'campaign_key')&&own(input,'track_ref')&&own(input,'scopes'))return{kind:'domain_state',notice:'Renown campaign standing and claims belong to Renown; Manager will not import them.'};
-  if(own(input,'location_ref')&&own(input,'base_world_revision')&&own(input,'world_revision'))return{kind:'domain_state',notice:'Location revision/sync payloads belong to the standalone Locations module; Manager will not import or publish them.'};
+  if(own(input,'location_ref')&&own(input,'base_world_revision')&&own(input,'world_revision'))return{kind:'domain_state',notice:'Location revision/sync payloads belong to the standalone Codex module; Manager will not import or publish them.'};
   return null;
 }
 /** Definition data is never a substitute for a domain owner's revision-aware world editor. */
 export function domainHandoff(record) {
   if(record?.entity_type==='Location'||record?.entity_type==='Region'||String(record?.id??'').startsWith('LOC-'))
-    return 'Location records are not Foundry documents Manager creates itself: its import passes them to the Locations module (enable it). Region records and existing Manager-bound records stay browseable; direct create/update is disabled.';
+    return 'Location records are not Foundry documents Manager creates itself: its import passes them to the Codex module (enable it). Region records and existing Manager-bound records stay browseable; direct create/update is disabled.';
   return null;
 }

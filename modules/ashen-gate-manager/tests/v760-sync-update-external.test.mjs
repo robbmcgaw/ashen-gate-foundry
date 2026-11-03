@@ -157,7 +157,7 @@ test('preview wording: one-line mode note, the Kept group with count and explana
   assert.match(html, /data-ag-sync-update-external/);
   assert.doesNotMatch(html, /data-ag-sync-update-external checked/);
   assert.match(html, /Also update existing locations, routes and shops/);
-  assert.match(html, /Locations and Utilities:<\/strong> Also update existing locations, routes and shops is off, so existing ones are kept and only new ones are created/);
+  assert.match(html, /Codex and Utilities:<\/strong> Also update existing locations, routes and shops is off, so existing ones are kept and only new ones are created/);
   assert.match(html, /Kept: update switch off/);
   assert.match(html, /Turn on Also update existing locations, routes and shops to replace their definitions; reveal and play state is always kept/);
   assert.match(html, /4<\/strong> kept: update switch off/);
@@ -177,7 +177,7 @@ test('wiring, Help, README, CHANGELOG, version', () => {
   assert.match(main, /Where the update switches live/);
   assert.match(main, /Quest Log and Renown/);
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.103.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.103.0/ashen-gate-manager.zip'));
+  assert.equal(m.version, '0.103.1'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.103.1/ashen-gate-manager.zip'));
   assert.match(read('../CHANGELOG.md'), /^## 0\.76\.0 /m);
   assert.match(read('../README.md'), /Also update existing locations, routes and shops/);
 });
