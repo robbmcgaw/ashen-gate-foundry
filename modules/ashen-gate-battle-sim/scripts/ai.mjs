@@ -216,8 +216,8 @@ export function damagePerRound(c, view) {
  * `restrict.noLeveled` removes leveled spells (a spell of level 1+ cast with one of action or bonus action leaves only
  * cantrips and non-spell options for the other). Returns {option, targetId, ev, priority, why} or null.
  */
-export function chooseAction(me, view, slot, plannedTargetId = null, {noLeveled = false} = {}) {
-  const ok = o => !noLeveled || !o.leveled;
+export function chooseAction(me, view, slot, plannedTargetId = null, {noLeveled = false, maxCost} = {}) {
+  const ok = o => (!noLeveled || !o.leveled) && (maxCost === undefined || (o.cost ?? 1) <= maxCost);
   const opts = offensive(me, slot).filter(ok);
   const upFoes = enemiesOf(me, view);
   const downedFoes = view.creatures.filter(c => c.side !== me.side && isDowned(c));
@@ -265,6 +265,25 @@ export function chooseAction(me, view, slot, plannedTargetId = null, {noLeveled 
   if (rescue && (slot === 'bonus' || !attack || rescue.ev >= attack.ev)) return rescue;
   if (heal && (!attack || heal.ev >= attack.ev)) return heal;
   return attack;
+}
+
+/**
+ * A legendary action for `me` at the end of another creature's turn, or null. It scores every structured legendary option
+ * with the same rules as a normal action, within the points it has left, and uses the best only when it is worth at least
+ * `minPct` percent of its best normal action. With `leftover` (the end of the round) any useful option is used, so points
+ * are not wasted. At most one option; the engine asks again for the next creature.
+ */
+export function chooseLegendary(me, view, {minPct = 50, leftover = false} = {}) {
+  const left = me.legendary?.value ?? 0;
+  if (left < 1) return null;
+  const choice = chooseAction(me, view, 'legendary', null, {maxCost: left});
+  if (!choice || !(choice.ev > 0)) return null;
+  const normal = chooseAction(me, view, 'action');
+  const ref = normal ? normal.ev : 0;
+  const worth = ref > 0 ? choice.ev / ref * 100 : 100;
+  if (worth < minPct && !leftover) return null;
+  const cost = choice.option.cost ?? 1;
+  return {...choice, legendary: {cost, left: left - cost, max: me.legendary.max}, why: `Legendary action (${left - cost} of ${me.legendary.max} points left after this): ${choice.why}. Worth ${Math.round(worth)}% of a normal action (use at ${minPct}%${leftover ? ', or any use at the end of the round' : ''})`};
 }
 
 /** Opportunity attacks a path provokes: [{step, attackerId}] where step indexes the path cell that leaves reach. */

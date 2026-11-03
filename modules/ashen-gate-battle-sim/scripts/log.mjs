@@ -3,6 +3,11 @@ const types = t => (t?.length ? ` ${t.join(' and ')}` : '');
 
 /** {text, why, kind, tone}: `why` is the collapsed "why the AI chose it" detail (may be ''). */
 export function describe(ev) {
+  const d = describeBase(ev);
+  if (ev.legendary && d.text) d.text = `Legendary action (${ev.legendary.left} of ${ev.legendary.max} points left): ${d.text}`;
+  return d;
+}
+function describeBase(ev) {
   const a = ev.actor?.name ?? '', t = ev.target?.name ?? '';
   const hp = ev.targetHp ? ` ${t} ${ev.targetHp.before} -> ${ev.targetHp.after} HP.` : '';
   const opp = ev.opportunity ? 'makes an opportunity attack on' : 'attacks';

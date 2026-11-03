@@ -12,7 +12,7 @@ const num = n => (Number.isFinite(Number(n)) ? Math.round(Number(n) * 100) / 100
 /** One line describing an action the engine can use. */
 export function describeOption(o) {
   if (o.kind === 'multi') return `Multiattack (${o.variants.map(v => v.map(c => `${c.count} x ${c.option.name}`).join(' + ')).join(' | ')})`;
-  const bits = [o.kind, o.slot === 'bonus' ? 'bonus action' : 'action'];
+  const bits = [o.kind, o.slot === 'bonus' ? 'bonus action' : o.slot === 'legendary' ? `legendary action, cost ${o.cost ?? 1}` : 'action'];
   if (o.kind === 'attack') bits.push(`${o.melee ? 'melee' : 'ranged'}, ${o.toHit >= 0 ? '+' : ''}${o.toHit} to hit${o.estimated ? ' (estimated)' : ''}`);
   if (o.kind === 'save') bits.push(`${String(o.saveAbility).toUpperCase()} save DC ${o.saveDc}, ${o.onSave === 'half' ? 'half on a success' : 'nothing on a success'}`);
   if (o.area) bits.push(`area: ${o.area.size} ft ${o.area.shape}, ${o.area.origin === 'self' ? 'from the creature' : `within ${o.range} ft`}`);
@@ -38,6 +38,7 @@ function setupSnapshot(start) {
   out.push('Rules:');
   out.push(`  Start at full HP and resources: ${yn(r.fullStart)}`, `  Ambush, ${s.sides?.[1]?.name ?? 'the second side'} is surprised: ${yn(r.ambush)}`, `  Fled creatures count as defeated: ${yn(r.fledDefeated)}`, `  Round limit: ${r.roundCap}`);
   out.push(`  Sim chat cards: ${yn(r.chatCards)}`, `  Pan to the active creature: ${yn(r.pan)}`, `  Health bars on the test copy: ${yn(r.showBars)}`, `  Spend Legendary Resistance on failed saves: ${yn(r.legendaryResistance)}`);
+  out.push(`  Legendary actions: use when worth at least ${r.legendaryMinPct}% of a normal action`, `  Rescue look-ahead: ${r.rescueHorizon} rounds`);
   out.push(`  Avoid hitting allies with area effects: ${yn(r.avoidFriendlyFire)} (ally weight ${r.allyWeight}, margin ${r.allyMargin}%)`, `  Allow other modules' flag writes on real actors: ${yn(r.allowFlagWrites)}`);
   out.push('Token dispositions:');
   for (const [k, label] of Object.entries(DISPOSITION_LABELS)) out.push(`  ${label}: ${s.sides?.find(x => x.key === s.dispositions?.[k])?.name ?? 'Sits out'}`);

@@ -49,8 +49,8 @@ export function buildOption(actor, item, activity) {
   const type = activity.type;
   if (!SUPPORTED.has(type)) return {skip: SKIP_REASONS[type] ?? `${type} activities are not supported in this version.`};
   const act = activity.activation?.type;
-  const slot = act === 'action' ? 'action' : act === 'bonus' ? 'bonus' : null;
-  if (!slot) return {skip: act === 'reaction' ? 'Reactions other than opportunity attacks are not used in this version.' : act === 'legendary' ? 'Legendary actions are not used in this version.' : act === 'lair' ? 'Lair actions are not used in this version.' : 'Only Action and Bonus Action features are used in this version.'};
+  const slot = act === 'action' ? 'action' : act === 'bonus' ? 'bonus' : act === 'legendary' ? 'legendary' : null;
+  if (!slot) return {skip: act === 'reaction' ? 'Reactions other than opportunity attacks are not used in this version.' : act === 'lair' ? 'Lair actions are not used in this version.' : 'Only Action and Bonus Action features are used in this version.'};
   if (type === 'utility') return {skip: 'Utility activities have no structured effect. If this heals, make it a Heal activity with the healing formula (see the module README).'};
   const data = activity.getRollData?.({deterministic: true}) ?? actor.getRollData?.() ?? {};
   const avg = averageDamage(activity, data);
@@ -76,7 +76,7 @@ export function buildOption(actor, item, activity) {
     area = {shape: tpl.type, size, width: num(tpl.width) ?? 5, origin: selfOrigin ? 'self' : 'point'};
   }
   const option = {
-    key: `${item.id}.${activity.id}`, itemId: item.id, activityId: activity.id, name: item.name, kind: type, slot, melee, reach: melee ? reach : undefined,
+    key: `${item.id}.${activity.id}`, itemId: item.id, activityId: activity.id, name: item.name, kind: type, slot, cost: slot === 'legendary' ? Math.max(1, num(activity.activation?.value) ?? 1) : undefined, melee, reach: melee ? reach : undefined,
     range, selfOnly: units === 'self', leveled: item.type === 'spell' && (item.system?.level ?? 0) > 0,
     toHit: toHit ?? 4, estimated: type === 'attack' && toHit === null, avg,
     saveDc: num(activity.save?.dc?.value) ?? 10, saveAbility: ability ?? 'dex', onSave: activity.damage?.onSave ?? 'none',
@@ -227,7 +227,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
       id: td.id, name: td.name, img: td.texture?.src ?? '', initiative: combat?.combatants?.find?.(c => c.tokenId === td.id)?.initiative ?? null, side: m.side, params: m.params, cell: cellOf(td), w: unitW(td), h: unitH(td),
       hp: sys.attributes.hp.value, maxHp: sys.attributes.hp.max, tempHp: sys.attributes.hp.temp ?? 0, ac: sys.attributes.ac?.value ?? 10,
       speedFt: Number(sys.attributes.movement?.walk) || Number(sys.attributes.movement?.fly) || 30, state: stateOf(td), statuses: [...(a.statuses ?? [])], saves,
-      options: acts.options, skipped: acts.skipped, multi: multiattackProblems(a), deathSaves: makesDeathSaves(td), death: {success: sys.attributes.death?.success ?? 0, failure: sys.attributes.death?.failure ?? 0}
+      options: acts.options, skipped: acts.skipped, multi: multiattackProblems(a), legendary: sys.resources?.legact?.max > 0 ? {max: sys.resources.legact.max, value: sys.resources.legact.value ?? Math.max(0, sys.resources.legact.max - (sys.resources.legact.spent ?? 0))} : null, deathSaves: makesDeathSaves(td), death: {success: sys.attributes.death?.success ?? 0, failure: sys.attributes.death?.failure ?? 0}
     };
   }
 
@@ -278,6 +278,13 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
     async focus(id) {
       const td = tokens.get(id);
       try { const c = center(cellOf(td)); await env.canvas?.animatePan?.({x: c.x, y: c.y, duration: 250}); } catch { /* panning is cosmetic */ }
+    },
+    /** The turn that just ended was the last one of the round. */
+    isLastTurn() { return Boolean(combat) && combat.turn === (combat.turns?.length ?? 0) - 1; },
+    /** A legendary creature regains all its legendary action points at the start of its own turn. */
+    async refillLegendary(id) {
+      const a = tokens.get(id)?.actor, la = a?.system?.resources?.legact;
+      if (la?.max > 0 && (la.spent ?? 0) > 0) await chatGuard(() => a.update({'system.resources.legact.spent': 0}), 'regaining legendary actions');
     },
     async markOut(id, why) {
       out.set(id, why);

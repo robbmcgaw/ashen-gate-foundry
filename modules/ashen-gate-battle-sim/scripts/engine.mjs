@@ -9,7 +9,7 @@
  *   markOut(id, why), focus(id), sleep(ms)
  * }
  */
-import {chooseAction, planMovement, provokedAttacks, shouldFlee, enemiesOf, bestOption, pickTarget, inRange} from './ai.mjs';
+import {chooseAction, chooseLegendary, planMovement, provokedAttacks, shouldFlee, enemiesOf, bestOption, pickTarget, inRange} from './ai.mjs';
 import {reachable, key as cellKey, footprint} from './grid.mjs';
 
 const STOP = Symbol('stop');
@@ -69,7 +69,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       for (const o of obstacles) taken.set(cellKey(o), 'enemy');
       return reachable(me.cell, {w: me.w, h: me.h, maxFt, cellFt: grid.cellFt}, {inBounds: grid.inBounds, blocked: grid.blocked, blockedBy: c => taken.get(cellKey(c)) ?? null});
     };
-    return {cellFt: grid.cellFt, creatures, grid, reachFor, lastTargets, rescueHorizon: Number(rules.rescueHorizon ?? 2), friendlyFire: {avoid: rules.avoidFriendlyFire !== false, weight: Number(rules.allyWeight ?? 1), margin: Number(rules.allyMargin ?? 20)}};
+    return {cellFt: grid.cellFt, creatures, grid, reachFor, lastTargets, rescueHorizon: Number(rules.rescueHorizon ?? 2), legendaryMinPct: Number(rules.legendaryMinPct ?? 50), friendlyFire: {avoid: rules.avoidFriendlyFire !== false, weight: Number(rules.allyWeight ?? 1), margin: Number(rules.allyMargin ?? 20)}};
   }
   const find = (v, id) => v.creatures.find(c => c.id === id);
   const pace = async () => { const ms = DELAYS[speed()] ?? 0; if (ms) await world.sleep(ms); };
@@ -89,7 +89,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     onSnapshot({creatures: fresh.creatures, activeId: me.id, round});
     entries.forEach((en, i) => {
       const target = find(view0, en.targetId), after = find(fresh, en.targetId);
-      emit({kind: res.type, actor: who(me), target: target ? who(target) : null, option: choice.option.name, opportunity, why: i === 0 ? choice.why : '', ...en.details, targetHp: en.targetHp, area: entries.length > 1});
+      emit({kind: res.type, actor: who(me), target: target ? who(target) : null, option: choice.option.name, opportunity, legendary: choice.legendary ?? null, why: i === 0 ? choice.why : '', ...en.details, targetHp: en.targetHp, area: entries.length > 1});
       lastTargets.set(me.id, choice.targetId);
       if (target && target.state === 'up' && after && after.state !== 'up') emit({kind: 'downed', actor: who(after), by: who(me), state: after.state});
     });
@@ -142,10 +142,33 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     return {done, fell: false};
   }
 
+  const hadTurn = new Set();
+  /**
+   * Legendary actions, at the end of another creature's turn. Only creatures that are up, not incapacitated, and not still
+   * waiting for their first turn after being surprised may use them; each uses at most one option per window, and only after
+   * an enemy's turn, or as leftovers after the last turn of the round.
+   */
+  async function legendaryWindow(actedId, lastOfRound) {
+    const v0 = await view();
+    const acted = find(v0, actedId);
+    const surprisedSide = rules.ambush ? setup.sides[1]?.key : null;
+    for (const c of v0.creatures) {
+      if (c.id === actedId || c.state !== 'up' || !(c.legendary?.value > 0) || c.statuses?.some(s => LOSE_TURN.includes(s))) continue;
+      if (round === 1 && c.side === surprisedSide && !hadTurn.has(c.id)) continue;
+      if (!lastOfRound && !(acted && acted.side !== c.side)) continue;
+      const v = await view(), me = find(v, c.id);
+      if (!me || me.state !== 'up' || !(me.legendary?.value > 0)) continue;
+      const choice = chooseLegendary(me, v, {minPct: v.legendaryMinPct, leftover: lastOfRound});
+      if (choice) await act(me, choice, v);
+    }
+  }
+
   async function takeTurn(id) {
     let v = await view();
     let me = find(v, id);
     if (!me || me.state === 'dead' || me.state === 'fled') return false;
+    hadTurn.add(id);
+    if (me.legendary?.value < me.legendary?.max) await world.refillLegendary?.(id);
     setState({activeId: id});
     onSnapshot({creatures: v.creatures, activeId: id, round});
     emit({kind: 'turn', actor: who(me)});
@@ -221,6 +244,9 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       ended = outcome(await snapshot(), rules);
       while (!ended) {
         await takeTurn(cur.id);
+        ended = outcome(await snapshot(), rules);
+        if (ended) break;
+        await legendaryWindow(cur.id, Boolean(world.isLastTurn?.()));
         ended = outcome(await snapshot(), rules);
         if (ended) break;
         const next = await world.nextTurn();

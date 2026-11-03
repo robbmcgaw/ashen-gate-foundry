@@ -18,6 +18,10 @@ Battle Sim plays a fight out on a **sim scene** with real dnd5e rolls. Tokens mo
 - **Run**: speed (Watch, Fast, Instant), Pause, Step, Stop, and the running report. Open "Why" on a line to see the choice.
 - **Results**: a banner per side (winner first), the per-creature tables, Skipped actions, Writes to real actors, **Copy summary**, **Copy full report**, **Download report**, **Post summary to chat (GM only)…**. The Run tab has a live **Combatants** panel.
 
+## Legendary actions
+
+A creature with `system.resources.legact` points uses structured legendary activities (attack, save, damage, heal; cost = the activity's activation value) at the end of another creature's turn: after an enemy's turn when the best option is worth at least **Legendary actions: use when worth at least (% of a normal action)** (Setup → Rules, default 50%) of its best normal action, and any useful option as leftovers after the last turn of the round. One option at a time; not when down or incapacitated, and not before its first turn when surprised in round 1; points refill at the start of its own turn. dnd5e takes the points when the activity is used. Text-only and Utility legendary actions and lair actions are listed under Skipped actions.
+
 ## Priorities, rescues and downed creatures
 
 Each turn a creature works down: 1. rescue a downed ally with a heal in reach (worth the heal plus the ally's damage per round times the **Rescue look-ahead**, default 2 rounds; a bonus-action heal is always used and goes first), 2. heal an ally below the heal threshold, 3. attack or use the best offence. The Why of every action says which priority it used. A spell of level 1 or higher cast as the action or the bonus action leaves only cantrips and non-spell options for the other (2024 rule). **Downed enemies at 0 HP** (per side or creature): Never, Only when nothing else is in reach (default), Always.

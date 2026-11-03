@@ -25,6 +25,8 @@ export function fakeWorld(list, {rolls = [], grid = openGrid(), obstacles = []} 
     async obstacles() { return obstacles; },
     async start() { order = [...cs.values()].sort((a, b) => a.id.localeCompare(b.id)).map(c => c.id); turnIdx = 0; round = 1; return {round, id: order[0]}; },
     async nextTurn() { turnIdx++; if (turnIdx >= order.length) { turnIdx = 0; round++; } return {round, id: order[turnIdx]}; },
+    isLastTurn() { return turnIdx === order.length - 1; },
+    async refillLegendary(id) { const c = cs.get(id); if (c.legendary) c.legendary.value = c.legendary.max; },
     async end() {}, async sleep(ms) { log.sleeps.push(ms); }, async focus(id) { log.focus.push(id); },
     async markOut(id, why) { cs.get(id).state = why; },
     async move(id, cells) { log.moves.push([id, cells.length]); cs.get(id).cell = cells.at(-1); return {completed: true}; },
@@ -32,6 +34,7 @@ export function fakeWorld(list, {rolls = [], grid = openGrid(), obstacles = []} 
     async perform(id, opt, targetId, extra = {}) {
       const me = cs.get(id), t = cs.get(targetId);
       log.performs.push([id, opt.key, targetId, extra.targetIds]);
+      if (opt.slot === 'legendary' && me.legendary) me.legendary.value -= opt.cost ?? 1;
       if (opt.kind === 'save') {
         const entries = (extra.targetIds ?? [targetId]).map(tid => { const x = cs.get(tid), before = x.hp; const ok = d20() + (x.saves?.[opt.saveAbility] ?? 0) >= opt.saveDc; const dmg = ok ? Math.floor(opt.avg / 2) : opt.avg; x.hp = Math.max(0, x.hp - dmg); x.state = state(x); return {targetId: tid, details: {ability: opt.saveAbility, dc: opt.saveDc, total: 0, success: ok, damage: dmg, damageTypes: ['fire']}, targetHp: {before, after: x.hp}}; });
         return {ok: true, type: 'save', entries};

@@ -177,7 +177,7 @@ export class BattleSimApp extends Base {
       if (!a.override && !a.side) delete d.assignments[rest[0]];
     } else if (kind === 'rule') {
       const name = rest[0];
-      d.rules[name] = name === 'roundCap' ? Math.max(1, Math.min(200, Math.round(Number(val)) || d.rules.roundCap)) : ['allyWeight', 'allyMargin', 'rescueHorizon'].includes(name) ? (val === '' ? d.rules[name] : Number(val)) : el.type === 'checkbox' ? Boolean(val) : val;
+      d.rules[name] = name === 'roundCap' ? Math.max(1, Math.min(200, Math.round(Number(val)) || d.rules.roundCap)) : ['allyWeight', 'allyMargin', 'rescueHorizon', 'legendaryMinPct'].includes(name) ? (val === '' ? d.rules[name] : Number(val)) : el.type === 'checkbox' ? Boolean(val) : val;
     }
     this.touch();
     this.redraw();
