@@ -417,7 +417,7 @@ export function createApi(deps) {
       // 0.20.0: Route records are skipped, each with ROUTES_RETIRED; the locations in the same file still import.
       const out = {created: result.created.map(l => l.id), skipped: result.skipped, errors: result.errors, retired: result.retired};
       // 0.52.0: a `things` list in the same file is imported too (existing ids skipped; new ones arrive Hidden and unpublished).
-      if (Array.isArray(pkg.things) && deps.things) out.things = await things_.importThings(pkg.things);
+      if (Array.isArray(pkg.things) && deps.things) out.things = await things_.importThings(pkg.things, pkg.things_layout);
       // 0.54.0: a `people` block fills in only NPCs that have no saved People state yet; anything the GM has set is never overwritten.
       if (pkg.people && typeof pkg.people === 'object' && deps.people) out.people = await people_.importBlock(pkg.people);
       return out;
@@ -444,7 +444,7 @@ export function createApi(deps) {
       const all = deps.readAll();
       const pkg = exportPackage(Array.isArray(ids) ? all.filter(l => ids.includes(l.id)) : all);
       // 0.52.0: Codex Things travel in a top-level `things` list (absent when there are none, so older readers see the same file as before).
-      if (!Array.isArray(ids) && deps.things) { const things = things_.exportThings(); if (things.length) pkg.things = things; }
+      if (!Array.isArray(ids) && deps.things) { const things = things_.exportThings(); if (things.length) pkg.things = things; const layout = things_.exportLayout(); if (layout) pkg.things_layout = layout; }
       // 0.54.0: People reveal state per NPC id (no Actor data), left out when nothing is saved, so older readers see the same file as before.
       if (!Array.isArray(ids) && deps.people) { const people = people_.exportBlock(); if (people) pkg.people = people; }
       return pkg;

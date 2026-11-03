@@ -9,6 +9,7 @@ import {esc, groupPeople, foldKey, portraitHtml, renderPlayerPeopleHtml} from '.
 import {askRevealTo, bulkStatus, runBulkReveal} from './people-reveal-dialog.mjs';
 import {fold, bindFolds, uiState, subTabs, tabPanelAttrs, bindTablist, bindRadioGroups, fileButton, bindFileButtons} from './ag-html.mjs';
 import {confirmDanger, guardDirty} from './ag-dialogs.mjs';
+import {askShowTo, showSummary} from './show-dialog.mjs';
 
 const api = () => game.modules.get(MODULE_ID)?.api;
 const people = () => api().people;
@@ -228,7 +229,7 @@ export class PeoplePane {
     const d = found, sub = this.sub;
     const panels = {reveals: this.revealsHtml(d, chars), edit: this.editHtml(d), preview: this.previewHtml(d, chars)};
     return `<div class="agl-pdetail__head">${portraitHtml(d.img, d.name, true)}<div class="agl-pdetail__title"><h2 class="agl-editor__title">${esc(d.name)}${d.onlyYou ? ` <span class="ag-badge" data-tooltip="Only you can see this person or its GM-only fields" data-tooltip-class="ag-tooltip">Only you</span>` : ''}${d.life.showChip ? ` <span class="ag-badge agl-life agl-life--${esc(d.life.value)}">${esc(d.life.chip)}</span>` : ''}</h2></div>
-      ${btn('people-reveal-to', 'Reveal to…', {icon: 'fa-solid fa-eye', data: {id: d.id}})}${d.uuid ? btn('people-open-actor', 'Actor sheet', {icon: 'fa-solid fa-user'}) : ''}${btn('people-close', '', {kind: 'ghost icon', icon: 'fa-solid fa-xmark', title: 'Close details'})}</div>
+      ${btn('people-show', 'Show to Players', {icon: 'fa-solid fa-bullseye', data: {id: d.id}, title: 'Reveals the basics, then opens this person in the Codex window of the players you choose'})}${btn('people-reveal-to', 'Reveal to…', {icon: 'fa-solid fa-eye', data: {id: d.id}})}${d.uuid ? btn('people-open-actor', 'Actor sheet', {icon: 'fa-solid fa-user'}) : ''}${btn('people-close', '', {kind: 'ghost icon', icon: 'fa-solid fa-xmark', title: 'Close details'})}</div>
       ${subTabs({group: 'agl-people', label: 'Person sections', tabs: PEOPLE_TABS, selected: sub})}
       ${PEOPLE_TABS.map(t => `<section class="agl-subpanel" ${tabPanelAttrs('agl-people', t.id, {hidden: t.id !== sub})}>${panels[t.id]}</section>`).join('')}
       <p class="agl-hint" role="status">${esc(this.message)}</p>`;
@@ -311,6 +312,7 @@ export class PeoplePane {
         await app.render(); app.focusBack(`[data-action="people-seg"][data-key="${el.dataset.key}"][data-mode="${el.dataset.mode}"]`);
       });
       case 'people-reveal-to': return this.run(() => this.revealTo(el.dataset.id));
+      case 'people-show': return this.run(() => this.showToPlayers(el.dataset.id));
       case 'people-hide-all': return this.run(async () => {
         const e = people().get(this.selectedId);
         if (!(await confirmDanger(`Hide ${e.name} and every field from all players? What the party has learned and your notes are kept.`, {title: 'Hide this person from players?', yes: 'Hide from players'}))) return;
@@ -371,6 +373,17 @@ export class PeoplePane {
       this.note = {id, text: result.message, tone: 'ok'}; this.message = 'Saved.'; ui.notifications?.info?.(result.message);
     }
     await this.app.render(); this.app.focusBack(`[data-action="people-reveal-to"][data-id="${CSS.escape(id)}"]`);
+    return pick;
+  }
+  /** Show to Players (0.55.0): reveals the basics to the party or chosen characters, then opens this person on their screens. */
+  async showToPlayers(id) {
+    const entry = people().get(id);
+    const pick = await askShowTo({kind: 'person', name: entry.name, characters: people().characters(), warn: t => ui.notifications?.warn?.(t)});
+    if (pick) {
+      const r = await people().show(id, pick.mode === 'party' ? {party: true} : {characters: pick.ids});
+      this.message = showSummary(r); ui.notifications?.info?.(this.message);
+    }
+    await this.app.render(); this.app.focusBack(`[data-action="people-show"][data-id="${CSS.escape(id)}"]`);
     return pick;
   }
   /** Restore reveals… : plan, confirm, apply. A file that is not a People (or Manager NPC Codex) export is refused with the reason. */

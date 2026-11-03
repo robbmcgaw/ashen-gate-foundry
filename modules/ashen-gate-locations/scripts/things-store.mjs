@@ -9,6 +9,7 @@
 import {MODULE_ID} from './model.mjs';
 import {isGM, assertGM, ownershipFor, players} from './store.mjs';
 import {folderIdOrNull} from './ag-folders.mjs';
+import {normalizeLayout} from './things-layout.mjs';
 import {normalizeThing, thingView, companionView, cleanView, viewHtml, inThingAudience, DEFAULT_UNIDENTIFIED_THING_LABEL} from './things.mjs';
 
 const ROLE_GM = 'gm-data';
@@ -38,6 +39,25 @@ export async function writeThings(list) {
     ownership: {default: levels().NONE}, flags: {[MODULE_ID]: {role: ROLE_GM, things}}});
   await syncThingViews(things);
   return things;
+}
+
+/**
+ * 0.55.0, GM: the tabs and folders layout, from the GM Data Journal's `thingsLayout` flag (ownership NONE for players, like `things`). Missing or damaged: empty.
+ * Players never read this; their copies carry only each Thing's own tab and folder names.
+ */
+export function readThingsLayout() {
+  assertGM();
+  return normalizeLayout(byRole(ROLE_GM)?.getFlag(MODULE_ID, 'thingsLayout'));
+}
+/** GM: saves the layout. Nothing is created while the layout is empty and no GM data exists yet. */
+export async function writeThingsLayout(layout) {
+  assertGM();
+  const next = normalizeLayout(layout), doc = byRole(ROLE_GM);
+  if (doc) { if (JSON.stringify(normalizeLayout(doc.getFlag(MODULE_ID, 'thingsLayout'))) !== JSON.stringify(next)) await doc.update({[`flags.${MODULE_ID}.thingsLayout`]: next}); return next; }
+  if (!next.tabs.length && !next.folders.length) return next;
+  await JournalEntry.create({name: 'Locations (GM Data)', folder: await folderIdOrNull('JournalEntry', FOLDER_PATH),
+    ownership: {default: levels().NONE}, flags: {[MODULE_ID]: {role: ROLE_GM, thingsLayout: next}}});
+  return next;
 }
 
 async function viewJournal() {

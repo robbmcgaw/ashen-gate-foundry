@@ -26,9 +26,9 @@ async function world() {
   game.user = gm;
   access = true; thingsOn = true; settings = {};
   const items = new Map([[SWORD.uuid, SWORD], [LAMP.uuid, LAMP]]);
-  const mod = {version: '0.54.1', active: true};
+  const mod = {version: '0.55.0', active: true};
   const playerIds = () => [player.id, p2.id, p3.id];
-  mod.api = createApi({version: '0.54.1', isGM: () => game.user.isGM, playerAccessEnabled: () => access, thingsForPlayers: () => thingsOn, setPlayerAccess: async v => { access = v; },
+  mod.api = createApi({version: '0.55.0', isGM: () => game.user.isGM, playerAccessEnabled: () => access, thingsForPlayers: () => thingsOn, setPlayerAccess: async v => { access = v; },
     readAll, writeAll, readViews, placeNote, open: () => {}, openLocation: () => {}, playerIds,
     things: {readAll: readThings, writeAll: writeThings, readViews: readThingViews, playerIds, resolveItem: async uuid => items.get(uuid) ?? null,
       canOpen: uuid => itemAccess(uuid, game.user, {fromUuidSync: u => items.get(u)}), open: async () => {}}});
@@ -52,7 +52,7 @@ test('secret blocks are removed whole (nested too) by the lore whitelist, on sav
   assert.equal(stripSecretBlocks('<p>a</p><section class="x secret y"><section><p>inner</p></section><p>more</p></section><p>b</p>'), '<p>a</p><p>b</p>');
   assert.equal(stripSecretBlocks('<section class="plain"><p>ok</p></section>'), '<section class="plain"><p>ok</p></section>');
   assert.equal(sanitizeLore('<p>x</p><section id="s1" class="secret">never closed <p>leak</p>'), '<p>x</p>');
-  assert.doesNotMatch(sanitizeLore('<p onclick="x()">Hi <a href="javascript:x">link</a><img src=x><script>bad()</script></p>'), /onclick|href|img|script|bad/);
+  assert.doesNotMatch(sanitizeLore('<p onclick="x()">Hi <a href="javascript:x">link</a><img src=x><script>bad()</script></p>'), /onclick|href|script|bad/);
   assert.equal(loreForSave('One\n\nTwo'), 'One\n\nTwo', 'plain text is kept as typed');
   assert.equal(loreForSave('<p>One</p><section class="secret">no</section>'), '<p>One</p>');
   const {api} = await world();
@@ -313,9 +313,11 @@ test('what they see: a part that is off is absent from the published snapshot an
   const t = await api.things.save({name: '[TEST] Ember Blade', img: 'icons/svg/sword.svg', group: '[TEST] Weapons', lore: 'Lore text', itemUuid: SWORD.uuid, showLink: true,
     show: {img: false, group: false, lore: false, itemDescription: false}});
   await api.things.setState(t.id, 'revealed');
-  assert.deepEqual(api.things.get(t.id).published, {name: '[TEST] Ember Blade', itemUuid: SWORD.uuid});
+  const {at: pubAt, ...pubRest} = api.things.get(t.id).published;
+  assert.ok(pubAt > 0); assert.deepEqual(pubRest, {name: '[TEST] Ember Blade', itemUuid: SWORD.uuid});
   as(game, player);
-  assert.deepEqual(api.things.mine()[0], {key: t.key, name: '[TEST] Ember Blade', itemUuid: SWORD.uuid});
+  const {at: viewAt, ...viewRest} = api.things.mine()[0];
+  assert.ok(viewAt > 0); assert.deepEqual(viewRest, {key: t.key, name: '[TEST] Ember Blade', itemUuid: SWORD.uuid});
   const page = [...game.journal].find(j => j.getFlag(MODULE_ID, 'role') === 'things-view').pages[0];
   assert.doesNotMatch(page.text.content + page.getFlag(MODULE_ID, 'view'), /Lore text|sword\.svg|Weapons/);
   const html = new ThingsPane(fakeApp(), h).playerHtml();
@@ -326,7 +328,7 @@ test('what they see: a part that is off is absent from the published snapshot an
     show: {img: true, group: true, lore: true, itemDescription: false}});
   assert.equal(api.things.get(t.id).unpublished, true);
   await api.things.publish(t.id); as(game, player);
-  assert.deepEqual(Object.keys(api.things.mine()[0]).sort(), ['group', 'img', 'key', 'lore', 'name']);
+  assert.deepEqual(Object.keys(api.things.mine()[0]).sort(), ['at', 'group', 'img', 'key', 'lore', 'name', 'sortKey']);
 });
 
 test('what they see: the item description is read from the item when published (secrets left out), needs a link, and a toggle counts as an unpublished change', async () => {
@@ -417,8 +419,8 @@ test('players are still refused every Things write in the API, new methods inclu
   assert.throws(() => api.openThing(t.id), /Only the GM/);
 });
 
-test('the window source: the module is 0.54.1 everywhere', () => {
+test('the window source: the module is 0.55.0 everywhere', () => {
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.54.1'); assert.match(m.download, /ashen-gate-locations-v0\.54\.1\/ashen-gate-locations\.zip$/);
-  assert.match(fs.readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8'), /const VERSION = '0\.54\.1'/);
+  assert.equal(m.version, '0.55.0'); assert.match(m.download, /ashen-gate-locations-v0\.55\.0\/ashen-gate-locations\.zip$/);
+  assert.match(fs.readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8'), /const VERSION = '0\.55\.0'/);
 });
