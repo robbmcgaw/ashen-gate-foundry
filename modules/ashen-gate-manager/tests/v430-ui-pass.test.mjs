@@ -27,16 +27,16 @@ function world({gm = true, access = false, skin = 'ag-default', sources = {auto:
   return {game, appearance, coreLinks, writes, store, ctx: {game, moduleId: MODULE, codexAccessKey: KEY, appearance, coreLinks}};
 }
 const box = (data, checked) => ({checked, dataset: data});
-function form({access = false, skin = 'ag-default', auto = true, packs = [], folders = []} = {}) {
+function form({skin = 'ag-default', auto = true, packs = [], folders = []} = {}) {
   const els = {
-    '[data-ag-codex-access]': box({}, access), '[data-ag-setup-skin]': {value: skin}, '[data-ag-setup-auto]': box({}, auto)};
+    '[data-ag-setup-skin]': {value: skin}, '[data-ag-setup-auto]': box({}, auto)};
   const lists = {
     '[data-ag-setup-pack]': ['world.core', 'world.ddb'].map(id => box({agSetupPack: id}, packs.includes(id))),
     '[data-ag-setup-folder]': ['f1'].map(id => box({agSetupFolder: id}, folders.includes(id)))};
   return {querySelector: s => els[s] ?? null, querySelectorAll: s => lists[s] ?? []};
 }
 
-test('D4: GM Setup saves nothing on its own; the NPC Codex switch is on the Modules tab (0.46.0)', () => {
+test('D4: GM Setup saves nothing on its own; the NPC Codex switch is gone (0.104.0)', () => {
   assert.doesNotMatch(main, /\[data-ag-codex-access\]'\)\?\.addEventListener/, 'no instant save on tick');
   assert.doesNotMatch(tpl, /saves as soon as you tick/);
   const setup = tpl.slice(tpl.indexOf('{{#if setupActive}}\n  <div class="agm-setup">'), tpl.indexOf('agm-setup-footer'));
@@ -49,26 +49,25 @@ test('D4: GM Setup saves nothing on its own; the NPC Codex switch is on the Modu
 
 test('D4: Save Changes writes the changed settings together, same keys, and only what changed', async () => {
   const w = world();
-  const values = readGmSetupForm(form({access: true, skin: 'ag-parchment', packs: ['world.ddb']}));
-  assert.deepEqual(values, {codexAccess: true, worldSkin: 'ag-parchment', sources: {auto: true, packs: ['world.ddb'], folders: []}});
+  const values = readGmSetupForm(form({skin: 'ag-parchment', packs: ['world.ddb']}));
+  assert.deepEqual(values, {worldSkin: 'ag-parchment', sources: {auto: true, packs: ['world.ddb'], folders: []}});
   assert.equal(w.writes.length, 0, 'reading the form writes nothing');
   const out = await saveGmSetup(values, w.ctx);
   assert.equal(out.ok, true);
-  assert.deepEqual(w.writes.map(([k]) => k), ['worldSkin', KEY, 'sources']);
-  assert.equal(w.store.get(KEY), true);
-  assert.match(out.message, /GM Setup saved: world appearance, players can open the NPC Codex, core sources\./);
+  assert.deepEqual(w.writes.map(([k]) => k), ['worldSkin', 'sources']);
+  assert.match(out.message, /GM Setup saved: world appearance, core sources\./);
   // Saving again with nothing changed writes nothing.
-  const again = await saveGmSetup(readGmSetupForm(form({access: true, skin: 'ag-parchment', packs: ['world.ddb']})), w.ctx);
-  assert.equal(w.writes.length, 3);
+  const again = await saveGmSetup(readGmSetupForm(form({skin: 'ag-parchment', packs: ['world.ddb']})), w.ctx);
+  assert.equal(w.writes.length, 2);
   assert.equal(again.message, 'GM Setup saved. Nothing had changed.');
 });
 
-test('D4: turning access off saves false; a player is rejected in the data layer; an unknown skin is refused', async () => {
+test('D4: a player is rejected in the data layer; an unknown skin is refused', async () => {
   const w = world({access: true});
-  await saveGmSetup(readGmSetupForm(form({access: false})), w.ctx);
-  assert.deepEqual(w.writes, [[KEY, false]]);
+  await saveGmSetup(readGmSetupForm(form()), w.ctx);
+  assert.ok(!w.writes.some(([k]) => k === KEY), 'the old codexPlayerAccess setting is never written');
   const p = world({gm: false});
-  await assert.rejects(saveGmSetup({codexAccess: true}, p.ctx), /Only the GM can change GM Setup/);
+  await assert.rejects(saveGmSetup({worldSkin: 'ag-parchment'}, p.ctx), /Only the GM can change GM Setup/);
   assert.equal(p.writes.length, 0);
   const bad = await saveGmSetup({worldSkin: 'not-a-skin'}, world().ctx);
   assert.equal(bad.ok, false);
@@ -77,7 +76,7 @@ test('D4: turning access off saves false; a player is rejected in the data layer
 
 test('GM Setup: sub-tabs General · Player screen · Core sources · Developer Tools, Developer Tools last, Cancel left and Save Changes right', () => {
   const setup = tpl.slice(tpl.indexOf('{{#if setupActive}}\n  <div class="agm-setup">'), tpl.lastIndexOf('{{/if}}'));
-  const order = ['{{{setupTabsHtml}}}', '{{{setupPanels.general}}}', 'World appearance', 'NPC Codex', '{{{setupPanels.screen}}}', 'Sidebar tabs', '{{{setupPanels.sources}}}', 'Core sources', '{{{setupPanels.developer}}}', 'class="ag-devtools', 'data-ag-action="demo"'].map(s => setup.indexOf(s));
+  const order = ['{{{setupTabsHtml}}}', '{{{setupPanels.general}}}', 'World appearance', '{{{setupPanels.screen}}}', 'Sidebar tabs', '{{{setupPanels.sources}}}', 'Core sources', '{{{setupPanels.developer}}}', 'class="ag-devtools', 'data-ag-action="demo"'].map(s => setup.indexOf(s));
   assert.ok(order.every(i => i > 0), 'all parts present');
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'in order, Developer Tools at the end');
   assert.match(main, /const SETUP_TABS=\[\{id:'general',label:'General'\},\{id:'screen',label:'Player screen'\},\{id:'sources',label:'Core sources'\},\{id:'developer',label:'Developer Tools'\}\];/);
@@ -104,16 +103,16 @@ test('header: standard brand h1, emblem fa-boxes-stacked, then My Appearance, GM
   assert.match(main, /name:"General Manager", label:"Open General Manager"/);
 });
 
-test('tabs: kit tablist (roving tabindex, aria-controls), six tabs, icons hidden, GM Setup last and marked', () => {
+test('tabs: kit tablist (roving tabindex, aria-controls), five tabs, icons hidden, GM Setup last and marked', () => {
   const nav = tpl.slice(tpl.indexOf('<nav class="ag-tabs'), tpl.indexOf('</nav>'));
   assert.match(nav, /class="ag-tabs ag-tabs--scroll agmanager-nav" role="tablist"/);
   const tabs = [...nav.matchAll(/<button [^>]*data-ag-tab="([a-z]+)"[^>]*>/g)];
-  assert.deepEqual(tabs.map(m => m[1]), ['import', 'items', 'codex', 'modules', 'scenes', 'setup']);
+  assert.deepEqual(tabs.map(m => m[1]), ['import', 'items', 'modules', 'scenes', 'setup']);
   for (const [b] of tabs) { assert.match(b, /role="tab"/); assert.match(b, /aria-selected="/); assert.match(b, /aria-controls="agm-pane"/); assert.match(b, /tabindex="\{\{#if /); }
   assert.match(tpl, /<div class="ag-scroll agm-pane" id="agm-pane" role="tabpanel" aria-labelledby="agm-tab-\{\{tab\}\}">/);
   assert.match(main, /bindTablist\(root\.querySelector\('\.agmanager-nav'\)\);/);
   assert.match(tabs.at(-1)[0], /ag-tab--gm/);
-  assert.equal((nav.match(/<i class="fa-solid [^"]+" aria-hidden="true">/g) ?? []).length, 6);
+  assert.equal((nav.match(/<i class="fa-solid [^"]+" aria-hidden="true">/g) ?? []).length, 5);
 });
 
 test('header and tabs stay put: .ag-window with one .ag-scroll pane, scroll kept on re-render, no negative-margin hacks', () => {
@@ -153,8 +152,8 @@ test('one gold primary per form; Cancel is ghost bottom-left; Delete or Remove n
 
 test('danger buttons all ask first with a danger confirm, and Cancel changes nothing', async () => {
   const danger = [...tpl.matchAll(/<button\b[^>]*ag-btn--danger[^>]*data-ag-action="([a-z-]+)"/g)].map(m => m[1]).sort();
-  assert.deepEqual(danger, ['capture-untag', 'codex-hide-all', 'look-remove', 'mood-remove', 'mood-reset', 'org-schema-reset']);
-  for (const title of ['Remove recovery tags?', 'Hide this NPC from players?', 'Remove this look?', 'Remove this scene ${noun}?', 'Reset scene moods and layers?', 'Reset organize rules?']) {
+  assert.deepEqual(danger, ['capture-untag', 'look-remove', 'mood-remove', 'mood-reset', 'org-schema-reset']);
+  for (const title of ['Remove recovery tags?', 'Remove this look?', 'Remove this scene ${noun}?', 'Reset scene moods and layers?', 'Reset organize rules?']) {
     const at = main.indexOf(`title:${title.includes('${') ? '`' : "'"}${title}`);
     assert.ok(at > 0, title);
     const call = main.lastIndexOf('confirm', at);
@@ -171,7 +170,6 @@ test('danger buttons all ask first with a danger confirm, and Cancel changes not
 // ---- Tooltips, labels, empty states ----
 test('Foundry tooltips replace title=, icon-only buttons have a label and a tooltip, icons are hidden from screen readers', () => {
   assert.doesNotMatch(tpl, /\stitle="/);
-  assert.doesNotMatch(read('../scripts/codex.js'), /\stitle="/);
   for (const [b] of tpl.matchAll(/<button\b[^>]*ag-btn--icon[^>]*>/g)) {
     assert.match(b, /aria-label="/, b);
     assert.match(b, /data-tooltip="[^"]+" data-tooltip-class="ag-tooltip"/, b);
@@ -181,7 +179,7 @@ test('Foundry tooltips replace title=, icon-only buttons have a label and a tool
 });
 
 test('empty states use the kit with a title and next step; tables are kit tables with column scope and labelled action headers', () => {
-  for (const s of ['No Ashen Gate records yet', 'No NPCs yet', 'No other Ashen Gate modules yet', 'No imports yet', 'Nothing to link', 'Nothing matches'])
+  for (const s of ['No Ashen Gate records yet', 'No other Ashen Gate modules yet', 'No imports yet', 'Nothing to link', 'Nothing matches'])
     assert.match(tpl, new RegExp(`<p class="ag-empty__title">${s}</p><p class="ag-empty__text">`), s);
   assert.doesNotMatch(tpl, /agmanager-table/);
   for (const [t] of tpl.matchAll(/<table class="ag-table">[\s\S]*?<\/thead>/g)) {
@@ -213,8 +211,8 @@ test('World appearance cards: selected skin keeps its highlight (no override bea
 });
 
 test('windows open through windowSize() so Comfortable gets a bigger window', () => {
-  for (const cls of ['AshenGateManager', 'AshenGateMyAppearance', 'AshenGateCodexPlayer'])
+  for (const cls of ['AshenGateManager', 'AshenGateMyAppearance'])
     assert.match(main, new RegExp(`windowSize\\(${cls}\\.DEFAULT_OPTIONS\\.position\\)`), cls);
-  for (const t of [read('../templates/my-appearance.hbs'), main.slice(main.indexOf('class AshenGateCodexPlayer'))])
+  for (const t of [read('../templates/my-appearance.hbs')])
     assert.match(t, /<h1><span class="ag-header__brand">Ashen Gate<\/span> \| [^<]+<\/h1>[\s\S]*class="ag-version"/);
 });

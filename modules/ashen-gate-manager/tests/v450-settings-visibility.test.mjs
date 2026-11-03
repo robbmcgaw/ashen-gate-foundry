@@ -1,8 +1,8 @@
-/** 0.45.0: nothing of General Manager shows in players' Game Settings; the NPC Codex menu appears only while it is shared. */
+/** 0.45.0: nothing of General Manager shows in players' Game Settings; the NPC Codex menu was removed in 0.104.0. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-test('every menu is restricted; the NPC Codex menu follows the Codex player access setting live', async () => {
+test('every menu is restricted; there is no NPC Codex menu', async () => {
   const callbacks = new Map(), registered = new Map();
   const menus = new Map();
   let codexAccess = true;
@@ -17,14 +17,11 @@ test('every menu is restricted; the NPC Codex menu follows the Codex player acce
   await import('../scripts/main.js');
   callbacks.get('init')();
   assert.deepEqual([...menus.values()].map(m => [m.key, m.restricted]),
-    [['ashen-gate-manager.manager', true], ['ashen-gate-manager.myAppearance', true], ['ashen-gate-manager.npcCodex', true]]);
+    [['ashen-gate-manager.manager', true], ['ashen-gate-manager.myAppearance', true]], '0.104.0: no NPC Codex menu');
   for(const [key, opt] of registered) assert.notEqual(opt.config, true, `${key} is not shown in Game Settings`);
   assert.equal(registered.get('importLayout').scope, 'client');
+  assert.equal(registered.has('codexPlayerAccess'), true, 'the old setting stays registered (value kept, unused)');
+  assert.equal(registered.get('codexPlayerAccess').onChange, undefined);
   try {callbacks.get('ready')();} catch {/* browser-only parts of ready are not under test */}
-  assert.equal(menus.get('ashen-gate-manager.npcCodex').restricted, false, 'shared: players see Open NPC Codex');
   assert.equal(menus.get('ashen-gate-manager.myAppearance').restricted, true);
-  registered.get('codexPlayerAccess').onChange(false);
-  assert.equal(menus.get('ashen-gate-manager.npcCodex').restricted, true, 'unshared: hidden again on every client');
-  registered.get('codexPlayerAccess').onChange(true);
-  assert.equal(menus.get('ashen-gate-manager.npcCodex').restricted, false);
 });

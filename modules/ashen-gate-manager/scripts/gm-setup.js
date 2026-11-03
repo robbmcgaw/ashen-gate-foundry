@@ -1,8 +1,8 @@
 /**
  * GM Setup (0.43.0): every GM Setup setting saves together with Save Changes, never on its own (decision D4).
  * Ticking a box or picking a skin only changes the form; nothing is written until saveGmSetup runs.
- * Same setting keys as before: codexPlayerAccess, worldSkin (through the appearance controller), core sources.
- * 0.46.0: the NPC Codex player switch moved to the Modules tab (Player Access); codexAccess is still read when present.
+ * Same setting keys as before: worldSkin (through the appearance controller), core sources.
+ * 0.104.0: the NPC Codex moved to Codex > People, so the old codexPlayerAccess switch is gone from here (the stored value is left alone, unused).
  */
 
 /** Reads the GM Setup form. Missing controls stay undefined, so saveGmSetup leaves those settings alone. */
@@ -37,7 +37,6 @@ export function describeTabChoice(root) {
 export function readGmSetupForm(root) {
   const q = selector => root?.querySelector?.(selector) ?? null;
   const all = selector => [...(root?.querySelectorAll?.(selector) ?? [])];
-  const access = q('[data-ag-codex-access]');
   // 0.46.0: the world skin is a group of skin cards (role="radio"); a <select> still reads the same way.
   const skin = q('[data-ag-setup-skin]');
   const radio = skin?.querySelector?.('[role="radio"][aria-checked="true"]');
@@ -56,7 +55,6 @@ export function readGmSetupForm(root) {
   return {
     ...(testPlayers ? {testPlayers: all('[data-ag-setup-test-player]').filter(el => el.checked).map(el => el.dataset.agSetupTestPlayer)} : {}),
     ...(backupRepo ? {backup: {repo: backupRepo.value ?? '', branch: q('[data-ag-setup-backup-branch]')?.value ?? '', token: q('[data-ag-setup-backup-token]')?.value ?? ''}} : {}),
-    codexAccess: access ? Boolean(access.checked) : undefined,
     ...(pause ? {compactPause: Boolean(pause.checked)} : {}),
     ...(readTabChecklist(root) ? {playerSidebarTabs: readTabChecklist(root)} : {}),
     ...(handouts ? {playerHandoutsOnly: Boolean(handouts.checked)} : {}),
@@ -86,7 +84,7 @@ function sameSources(next, current) {
  * Writes the GM Setup values. GM only (rejected here, not just hidden). Writes a setting only when its value changed,
  * except core sources, which are saved as one list. Returns {ok, message, saved:[labels]}.
  */
-export async function saveGmSetup(values, {game, moduleId, codexAccessKey, itemsKey = null, appearance = null, coreLinks = null, backup = null}) {
+export async function saveGmSetup(values, {game, moduleId, itemsKey = null, appearance = null, coreLinks = null, backup = null}) {
   if (!game?.user?.isGM) throw new Error('Only the GM can change GM Setup.');
   const saved = [], problems = [];
   if (values.worldSkin !== undefined && appearance) {
@@ -159,13 +157,6 @@ export async function saveGmSetup(values, {game, moduleId, codexAccessKey, items
     if (next.join('\n') !== before.join('\n')) {
       await game.settings.set(moduleId, TEST_PLAYERS_SETTING, next);
       saved.push(next.length ? `${next.length} test player${next.length === 1 ? '' : 's'}` : 'no test players');
-    }
-  }
-  if (values.codexAccess !== undefined) {
-    const before = Boolean(game.settings.get(moduleId, codexAccessKey));
-    if (values.codexAccess !== before) {
-      await game.settings.set(moduleId, codexAccessKey, values.codexAccess);
-      saved.push(values.codexAccess ? 'players can open the NPC Codex' : 'players can no longer open the NPC Codex');
     }
   }
   if (values.backup !== undefined && backup) {

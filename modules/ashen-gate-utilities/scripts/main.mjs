@@ -7,7 +7,7 @@ import {shopsApi,shopsView,shopsFooter,bindShops,handleShops,shopHooks,shopsDirt
 import {button,emptyState,rowHTML,rowsHTML,focusKey,restoreFocus,refocusSoon,guardKeys,stopActivationKeys} from './ui-parts.mjs';
 import {pickStashDeposit} from './keyboard-add.mjs';
 import {pickerHTML,bindPicker,closePicker} from './condition-picker.mjs';
-import {overlayActors,hasOwnCharacter,effectiveScope,normalizeScope,keepSelection,OVERLAY_DEFAULT_WIDTH,OVERLAY_DEFAULT_HEIGHT} from './overlay-scope.mjs';
+import {overlayActors,hasOwnCharacter,effectiveScope,normalizeScope,keepSelection,selfSelection,selfLocked,OVERLAY_DEFAULT_WIDTH,OVERLAY_DEFAULT_HEIGHT} from './overlay-scope.mjs';
 import {configureTrade,tradeApi,tradeHooks,tradeSocketHandlers,handleTrade,playerShopsView,bindPlayerShops,accessFor,shopsVisible,shopsOn,shopVoteRequired,executeBuy,refreshShopWindows,postTradeCard} from './shop-buy.mjs';
 import {executeSell} from './shop-sell.mjs';
 import {servicesApi,executeServiceUse} from './services.mjs';
@@ -663,21 +663,21 @@ function scopeToggleHTML(st){
 /** 0.30.0: the selected card's actor and the header controls' state (see overlayControlState); Apply also needs the pick to be applicable. */
 function overlayState(app){
  const cards=overlayCards(overlayList(),{users:[...game.users]});
- if(app){const kept=keepSelection(app.selectedId,cards.map(c=>c.actorId),overlayScopeNow());if(kept!==app.selectedId)app.selectedId=kept;}
+ if(app){const shown=cards.map(c=>c.actorId),scope=overlayScopeNow(),kept=selfLocked(scope,game.user)?selfSelection(app.selectedId,shown,game.user?.character?.id):keepSelection(app.selectedId,shown,scope);if(kept!==app.selectedId)app.selectedId=kept;}
  const actor=cards.some(c=>c.actorId===app?.selectedId)?game.actors.get(app.selectedId):null;
  const choices=conditionChoices(),pick=choices.some(x=>x.id===app?.statusPick)?app.statusPick:choices[0]?.id;
  const ctl=overlayControlState({actor,user:game.user,playerAccess:isGM()||accessFor(),controllers:getControllers(),users:[...game.users]});
  let applyOk=false,reason=ctl.reason;
  if(ctl.enabled&&pick){const d=applyDecision({user:game.user,actor,statusId:pick,...conditionRules()});applyOk=d.ok;if(!d.ok)reason=d.reason;}
- return {actor,choices,pick,enabled:ctl.enabled,applyOk,reason,scope:overlayScopeNow(),canScope:hasOwnCharacter(partyCharacters(),game.user)};
+ return {actor,choices,pick,enabled:ctl.enabled,applyOk,reason,scope:overlayScopeNow(),canScope:hasOwnCharacter(partyCharacters(),game.user),locked:selfLocked(overlayScopeNow(),game.user)};
 }
 function overlayHTML(app){
  const st=overlayState(app);
  const cards=overlayCards(overlayList(),{users:[...game.users],label:(id,a)=>statusLabel(a,id),isNative:id=>Boolean(statusConfig(id)),canRemove:(a,id)=>canRemove(a,id)});
  const target=st.actor?(st.enabled&&st.applyOk?`Changing conditions for ${st.actor.name}.`:st.reason||`Changing conditions for ${st.actor.name}.`):'Select a character to change its conditions.';
  const head=`<div class="agu-ov-head"><div class="agu-ov-top">${scopeToggleHTML(st)}${overlayFadeHTML()}</div><div class="agu-ov-controls">${pickerHTML({id:'agu-ov-status',iconId:'agu-ov-icon',cls:'agu-ov-status',choices:st.choices,pick:st.pick,label:st.actor?`Condition to apply to ${st.actor.name}`:'Condition to apply',describedBy:'agu-ov-target',disabled:!st.enabled})}${btn('ov-apply','Apply',{kind:'primary sm',disabled:!st.applyOk,attrs:'data-ov-apply aria-describedby="agu-ov-target"'})}</div><p class="ag-field__hint agu-ov-target" id="agu-ov-target" role="status">${E(target)}</p></div>`;
- const card=c=>{const sel=st.actor?.id===c.actorId;
-  return `<div class="agu-ov-card${sel?' is-selected':''}"><button type="button" class="agu-ov-pick" data-ov-select data-actor="${E(c.actorId)}" aria-pressed="${sel}">${c.img?`<img class="agu-ov-portrait" src="${E(c.img)}" alt="">`:''}<span class="agu-ov-name">${E(c.name)}</span>${sel?'<i class="fa-solid fa-check agu-ov-check" aria-hidden="true"></i>':''}</button>`
+ const only=st.locked&&cards.length===1,card=c=>{const sel=st.actor?.id===c.actorId;
+  return `<div class="agu-ov-card${sel?' is-selected':''}"><button type="button" class="agu-ov-pick" data-ov-select data-actor="${E(c.actorId)}" aria-pressed="${sel}"${only?' disabled aria-disabled="true"':''}>${c.img?`<img class="agu-ov-portrait" src="${E(c.img)}" alt="">`:''}<span class="agu-ov-name">${E(c.name)}</span>${sel?'<i class="fa-solid fa-check agu-ov-check" aria-hidden="true"></i>':''}</button>`
   +(c.conditions.length?`<ul class="agu-ov-chips">${c.conditions.map(x=>`<li class="agu-ov-chip">${conditionIcon(x.id)}<span>${E(x.label)}${x.custom?' <small>(Custom)</small>':''}${x.readOnly?` <small ${tip(READ_ONLY_STATUS_HINT)}>(Read only)</small>`:''}</span>${x.removable?`<button type="button" class="agu-ov-x" data-ov-remove data-actor="${E(c.actorId)}" data-status="${E(x.id)}" ${tip(`Remove ${x.label}`)} aria-label="Remove ${E(x.label)} from ${E(c.name)}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>`:''}</li>`).join('')}</ul>`:'<p class="agu-ov-none">No conditions</p>')+'</div>';};
  return `<div class="agu-overlay">${head}${cards.length?`<div class="agu-ov-cards">${cards.map(card).join('')}</div>`:empty('No characters to show','Party characters appear here once your GM shares them with you.')}</div>`;
 }
@@ -688,7 +688,7 @@ class ConditionsOverlay extends ApplicationV2 {
  selectedId=null;statusPick=null;
  async _renderHTML(){if(!permitted())throw Error('Utilities is hidden for players.');return overlayHTML(this);}
  /** 0.30.0: click a card to select it, click it again to clear. Only state; nothing is changed on the character. */
- selectCard(id){this.selectedId=this.selectedId===id?null:id;return this.render();}
+ selectCard(id){this.selectedId=this.selectedId===id&&!selfLocked(overlayScopeNow(),game.user)?null:id;return this.render();}
  /** 0.30.0: Apply the picked condition to the selected card through the same checked path as the tracker (applyCondition). Refusals throw. */
  async applySelected(){const actor=game.actors.get(this.selectedId),pick=this.statusPick||conditionChoices()[0]?.id;
   if(!actor)throw Error('Select a character first.');if(!pick)throw Error('Choose a condition first.');

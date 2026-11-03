@@ -12,9 +12,10 @@
  *   50 user-config    (0.82.0; labelled User Settings since 0.85.2) the player's own User Configuration window (always shown; 0.83.0: a pill like the others;
  *                     0.85.0: a real toggle, the second press closes it)
  *   60 settings       (labelled Foundry Settings since 0.85.2) toggles the sidebar Settings tab (Configure Settings, Manage Modules, Players, Log Out)
- *   70 ashen-gate     a menu of the Ashen Gate windows this player may open. (0.103.0) A small round Music button sits in the same
- *                     slot, right of it: it toggles Foundry's Playlists sidebar tab (what is playing, the volume sliders).
- *   20 combat         (0.103.0) a round Macros button sits in this slot, right of Combat: it toggles Foundry's Macros sidebar tab.
+ *   70 ashen-gate     a menu of the Ashen Gate windows this player may open.
+ *   (0.104.0) Music (toggles Foundry's Playlists sidebar tab) and Macros (toggles the Macros tab) are small round icon buttons in
+ *                     `.agm-dock__tools`, a Manager-owned group in the head row right after the portrait slot (Music first, then Macros).
+ *                     Ashen Gate and Combat are plain full-width buttons again.
  *
  * SLOT CONTRACT (stable; the Character Hub adds its portrait button here): `[data-agm-dock-slot="portrait"]` is a <span>. Since
  * 0.83.0 it is the first child of `.agm-dock__head`, the top row of the dock (directly under `#agm-player-dock`), with the
@@ -203,17 +204,19 @@ export function buildDock(doc, { corner = 'top-left', actions, minimized = false
   const toggle = make(doc, 'button', { type: 'button', class: 'ag-btn ag-btn--ghost ag-btn--icon agm-dock__toggle', 'data-agm-dock': 'minimize', 'aria-controls': `${DOCK_ID}-body` }, [toggleGlyph]);
   const body = make(doc, 'div', { id: `${DOCK_ID}-body`, class: 'agm-dock__body' });
   root.append(head, body);
+  // 0.104.0: Music and Macros sit in Manager's own small group right after the portrait slot (never inside the Hub-filled element), so they stay put whether or not a portrait is there.
+  const tools = make(doc, 'span', { class: 'agm-dock__tools', 'data-agm-dock-tools': '', role: 'group', 'aria-label': 'Music and macros' });
   const slots = {};
   for (const slot of [...DOCK_SLOTS].sort((a, b) => a.order - b.order)) {
     slots[slot.id] = make(doc, 'span', { class: 'agm-dock__slot', 'data-agm-dock-slot': slot.id });
-    if (slot.id === 'portrait') head.append(slots[slot.id], toggle); else body.append(slots[slot.id]);
+    if (slot.id === 'portrait') head.append(slots[slot.id], tools, toggle); else body.append(slots[slot.id]);
   }
   const combat = iconButton(doc, { action: 'combat', icon: 'fa-solid fa-swords', label: 'Combat', tooltip: 'Show or hide the combat tracker', extra: { 'aria-pressed': 'false' } });
   const settings = iconButton(doc, { action: 'settings', icon: 'fa-solid fa-gears', label: 'Foundry Settings', tooltip: 'Show or hide Foundry settings, modules, players and log out', extra: { 'aria-pressed': 'false' } });
   const ashen = iconButton(doc, { action: 'ashen-gate', icon: 'fa-solid fa-book-skull', label: 'Ashen Gate', tooltip: 'Open an Ashen Gate window',
     extra: { 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-controls': `${DOCK_ID}-menu` } });
-  // 0.103.0: icon-only round toggles for the Playlists tab (Music, beside Ashen Gate) and the Macros tab (beside Combat); same pressed styling as the other toggles.
-  const roundToggle = (action, icon, label, tooltip) => make(doc, 'button', { type: 'button', class: 'ag-btn agm-dock__btn agm-dock__round', 'data-agm-dock': action, 'aria-label': label, 'data-tooltip': tooltip, 'aria-pressed': 'false' },
+  // 0.103.0: icon-only round toggles for the Playlists tab (Music) and the Macros tab (Macros); 0.104.0: smaller, beside the portrait; same pressed styling as the other toggles.
+  const roundToggle = (action, icon, label, tooltip) => make(doc, 'button', { type: 'button', class: 'ag-btn agm-dock__btn agm-dock__round agm-dock__round--small', 'data-agm-dock': action, 'aria-label': label, 'data-tooltip': tooltip, 'aria-pressed': 'false' },
     [make(doc, 'i', { class: icon, 'aria-hidden': 'true' })]);
   const music = roundToggle('music', 'fa-solid fa-music', 'Music', 'Show or hide music and volume');
   const macros = roundToggle('macros', 'fa-solid fa-code', 'Macros', 'Show or hide your macros');
@@ -223,7 +226,8 @@ export function buildDock(doc, { corner = 'top-left', actions, minimized = false
   const conditions = iconButton(doc, { action: 'conditions', icon: 'fa-solid fa-heart-pulse', label: 'Conditions', tooltip: 'Show or hide the conditions window', extra: { 'aria-pressed': 'false' } });
   const userConfig = iconButton(doc, { action: 'user-config', icon: 'fa-solid fa-user-gear', label: 'User Settings', tooltip: 'Show or hide your user settings', extra: { 'aria-pressed': 'false' } });
   for (const extra of [quest, conditions]) extra.hidden = true; // shown only once the owning module is confirmed
-  slots.combat.append(combat, macros); slots.settings.append(settings); slots['ashen-gate'].append(ashen, music, menu);
+  tools.append(music, macros);
+  slots.combat.append(combat); slots.settings.append(settings); slots['ashen-gate'].append(ashen, menu);
   slots['quest-tracker'].append(quest); slots.conditions.append(conditions); slots['user-config'].append(userConfig);
 
   let open = false, token = 0;
@@ -300,7 +304,7 @@ export function buildDock(doc, { corner = 'top-left', actions, minimized = false
     min = Boolean(value);
     close();
     body.hidden = min;
-    slots.portrait.hidden = min;
+    slots.portrait.hidden = min; tools.hidden = min;
     root.setAttribute('data-minimized', min ? 'true' : 'false');
     toggle.setAttribute('aria-expanded', String(!min));
     const label = min ? 'Show the player dock' : 'Minimize the player dock';

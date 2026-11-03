@@ -24,9 +24,8 @@ test("V14-shaped runtime registers GM-only settings menu and exposes launcher", 
   await import("../scripts/main.js");
   assert.ok(callbacks.has("init"));
   callbacks.get("init")();
-  assert.equal(menu.length,3);
-  assert.equal(menu[2].key,"npcCodex");
-  assert.equal(menu[2].restricted,true,"0.45.0: hidden from players until the GM shares the Codex (then ready/onChange lift it)");
+  assert.equal(menu.length,2,"0.104.0: the NPC Codex menu is gone (Codex > People)");
+  assert.ok(!menu.some(m=>m.key==="npcCodex"));
   assert.equal(menu[0].key,"manager");
   assert.equal(menu[1].key,"myAppearance");
   assert.equal(menu[1].restricted,true,"0.45.0: players open My Appearance from Utilities, not Game Settings");

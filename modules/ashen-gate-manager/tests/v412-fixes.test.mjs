@@ -7,16 +7,13 @@ import {readRulesFile, RULES_FILE_KIND, DEFAULT_RULES} from '../scripts/organize
 import {coreEvidence, isSource2024} from '../scripts/core-links.js';
 import {planActor, applyActorUpdate} from '../scripts/actor-update.js';
 import {canonicalDefinition} from '../scripts/source-projection.mjs';
-import {setReveal, normalizeState} from '../scripts/codex.js';
-import {createCodexService} from '../scripts/codex-service.js';
 import {createSceneMoods, MOODS_SETTING, LAYERS_SETTING, FILE_FORMAT, FILE_VERSION} from '../scripts/scene-moods.js';
 
 const read = rel => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 test('(a) messages name the Items tab, not the old Library', () => {
-  assert.match(read('../scripts/browse.js'), /Open the NPC Codex tab/);
+  assert.match(read('../scripts/browse.js'), /Open Codex > People and pick/);
   assert.doesNotMatch(read('../scripts/browse.js'), /Open Library/);
-  assert.doesNotMatch(read('../scripts/codex-service.js'), /in the Library/);
 });
 
 test('(b) organize rules import checks the file before asking', () => {
@@ -86,25 +83,6 @@ test('(e) a re-import that changes only NPC record text refreshes the stored def
   assert.equal(calls[0][`flags.${MODULE_ID}.source`].definition.role, '[TEST] Toll keeper');
   assert.deepEqual(Object.keys(calls[0]).filter(k => !k.startsWith('flags.')), [], 'no Actor field is touched');
   assert.equal(planActor(next, [raw], {updateExisting: false}).action, 'skipped', 'still opt-in');
-});
-
-test('(f) Renown faction links no longer look among deities (deities are DEITY- links)', () => {
-  const src = read('../scripts/codex-service.js');
-  const nameOf = src.slice(src.indexOf('const nameOf'), src.indexOf('const deityNamer'));
-  assert.equal((nameOf.match(/getDeities/g) ?? []).length, 1, 'only the deity branch asks for deities');
-  const def = {id: 'NPC-TEST-P', entity_type: 'NPC', name: '[TEST] P', codex: {links: ['FAC-TEST-G', 'DEITY-TEST-SUN']}};
-  const actor = {id: 'p', uuid: 'Actor.p', name: 'P', type: 'npc', getFlag: (m, k) => k === 'source' ? {definition: def} : null};
-  const game = {user: {isGM: true}, actors: {contents: [actor]}, settings: {get: () => true},
-    modules: new Map([['ashen-gate-factions', {active: true, api: {getFactions: () => [{id: 'FAC-TEST-G', name: '[TEST] Guild'}],
-      getDeities: () => [{id: 'DEITY-TEST-SUN', name: '[TEST] Sun'}]}}]])};
-  const links = createCodexService({game, moduleId: MODULE_ID}).list()[0].links;
-  assert.deepEqual(links.map(l => l.name), ['[TEST] Guild', '[TEST] Sun']);
-});
-
-test('(g) an unknown reveal key says what is wrong', () => {
-  const s = normalizeState(null);
-  assert.throws(() => setReveal(s, 'rol', {mode: 'party'}), /"rol" is not a Codex field\. Reveal "discovery" or one of: role, status, appearance/);
-  assert.throws(() => setReveal(s, 'gm_notes', {mode: 'party'}), /"gm_notes" is a GM-only field and cannot be revealed/);
 });
 
 function moodsWorld({failOn = null} = {}) {

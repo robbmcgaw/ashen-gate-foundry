@@ -131,8 +131,8 @@ test('every call site binds through the one picker, and the setting is registere
   assert.match(main, /register\(ID,'conditionPickerSize',\{[^}]*scope:'client'[^}]*type:Object[^}]*default:\{\}/);
 });
 test('version strings', () => {
-  assert.equal(VERSION, '0.39.0');
+  assert.equal(VERSION, '0.39.1');
   const mj = JSON.parse(readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(mj.version, '0.39.0'); assert.match(mj.download, /ashen-gate-utilities-v0\.39\.0\/ashen-gate-utilities\.zip$/);
-  assert.match(readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /^## 0\.39\.0/);
+  assert.equal(mj.version, '0.39.1'); assert.match(mj.download, /ashen-gate-utilities-v0\.39\.1\/ashen-gate-utilities\.zip$/);
+  assert.match(readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /^## 0\.39\.1/);
 });

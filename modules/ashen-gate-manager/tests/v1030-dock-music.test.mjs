@@ -34,7 +34,7 @@ function env({isGM = false, ui, dockOn = true} = {}) {
   return {doc, apply};
 }
 
-test('markup: a real round icon-only button right after Ashen Gate, named Music, with tooltip and pressed state', async () => {
+test('markup (0.104.0): a real round icon-only button in the head-row tools group beside the portrait slot, named Music, with tooltip and pressed state', async () => {
   const {ui} = mockUi(); const e = env({ui}); const dock = e.apply(); await settle();
   const music = dock.querySelector('[data-agm-dock="music"]'), ashen = dock.querySelector('[data-agm-dock="ashen-gate"]');
   assert.equal(music.tagName, 'BUTTON'); assert.equal(music.getAttribute('type'), 'button');
@@ -42,8 +42,15 @@ test('markup: a real round icon-only button right after Ashen Gate, named Music,
   assert.equal(music.getAttribute('aria-pressed'), 'false');
   assert.match(music.querySelector('i').className, /fa-music/); assert.equal(music.querySelector('i').getAttribute('aria-hidden'), 'true');
   assert.equal(music.querySelector('span'), null, 'icon only');
-  assert.equal(music.parentElement, ashen.parentElement, 'same row/slot as Ashen Gate');
-  const kids = ashen.parentElement.children; assert.equal(kids[kids.indexOf(music) - 1], ashen, 'next in focus order after Ashen Gate');
+  assert.notEqual(music.parentElement, ashen.parentElement, 'no longer in the Ashen Gate slot');
+  const tools = music.parentElement, head = tools.parentElement, portrait = dock.querySelector('[data-agm-dock-slot="portrait"]');
+  assert.equal(tools.className, 'agm-dock__tools'); assert.equal(head.className, 'agm-dock__head');
+  assert.equal(portrait.parentElement, head, 'portrait slot stays in the head row'); assert.equal(portrait.children.length, 0, 'the Hub fills the slot, Manager never does');
+  assert.ok(!portrait.contains(music), 'not inside the Hub-filled element');
+  const hk = head.children; assert.equal(hk[hk.indexOf(portrait) + 1], tools, 'tools group right after the portrait slot');
+  const tk = tools.children; assert.deepEqual(tk.map(n => n.getAttribute('data-agm-dock')), ['music', 'macros']);
+  assert.match(music.className, /agm-dock__round--small/);
+  assert.equal(ashen.parentElement.children.filter(n => n.tagName === 'BUTTON' && n.getAttribute('data-agm-dock') !== 'ashen-gate').length, 0, 'Ashen Gate slot holds only its own button (and menu)');
   assert.doesNotMatch(`${music.getAttribute('data-tooltip')} ${music.getAttribute('aria-label')}`, /\b(new|beta|alpha|preview)\b/i);
 });
 
@@ -91,28 +98,48 @@ test('visibility: players with the dock on see it; the GM and a dock turned off 
   assert.equal(env({dockOn: false, ui: mockUi().ui}).apply(), null);
 });
 
-test('CSS: round, 44px, visible focus, pressed is not colour only, Ashen Gate keeps its width, no motion added', () => {
+test('CSS (0.104.0): small round buttons (28px) with a 36px hit area, visible focus, pressed is not colour only, full-width rows again, no motion added', () => {
   const css = read('../styles/player-dock.css');
-  assert.match(css, /\.agm-dock__round \{[^}]*width: 2\.75rem[^}]*height: 2\.75rem[^}]*border-radius: 50%/);
+  assert.match(css, /\.agm-dock__btn\.agm-dock__round \{[^}]*width: 1\.75rem[^}]*height: 1\.75rem[^}]*border-radius: 50%/);
+  assert.match(css, /\.agm-dock__round::after \{[^}]*inset: -0\.25rem/, '28px + 2x4px = 36px effective target');
   assert.match(css, /\.agm-dock__btn:focus-visible/); assert.match(css, /\.agm-dock__btn\[aria-pressed="true"\] \{[^}]*border-width: 2px/);
-  assert.match(css, /\[data-agm-dock="ashen-gate"\],[\s\S]*\[data-agm-dock="combat"\] \{ flex: 1 1 auto; min-width: max-content/);
-  assert.doesNotMatch(css.slice(css.indexOf('/* ---- 0.103.0')), /animation|transition/);
+  assert.doesNotMatch(css, /data-agm-dock-slot="ashen-gate"\] > \[data-agm-dock="ashen-gate"\]/, 'Ashen Gate / Combat rows back to normal width');
+  assert.doesNotMatch(css, /data-agm-dock-slot="combat"\] \{ display: flex/);
+  assert.doesNotMatch(css.slice(css.indexOf('/* ---- 0.104.0')).split('/* ---- 0.85.4')[0], /animation|transition/);
+});
+
+test('minimized: the tools group hides with the body and portrait; the handle stays', async () => {
+  const dock = env({ui: mockUi().ui}).apply(); await settle();
+  const tools = dock.querySelector('[data-agm-dock-tools]'), handle = dock.querySelector('[data-agm-dock="minimize"]');
+  assert.ok(!tools.hidden); handle.click(); await settle();
+  assert.equal(tools.hidden, true); assert.equal(dock.querySelector('[data-agm-dock-slot="portrait"]').hidden, true);
+  handle.click(); await settle(); assert.ok(!tools.hidden);
+});
+
+test('layout: the tools group is a Manager element, present with an empty portrait slot, in every corner', async () => {
+  for (const corner of ['top-left', 'top-right', 'bottom-left', 'bottom-right']) {
+    const doc = new FakeDocument(); doc.body.classList = {add() {}, remove() {}, toggle: () => false, contains: () => false}; doc.documentElement = {style: {setProperty() {}, removeProperty() {}}};
+    const ap = {getState: () => ({playerDock: true, playerDockCorner: corner}), subscribe: () => () => {}};
+    const dock = applyPlayerDock({game: {user: {isGM: false, id: 'p1'}, modules: new Map()}, doc, appearance: ap, getUi: () => mockUi().ui, peek: {tab: null, armed: false}, memory: {}, storage: fakeStorage(), layout: null, toggleConfig: () => true, setTimer: () => 0, clearTimer: () => {}}); await settle();
+    assert.equal(dock.getAttribute('data-corner'), corner); assert.equal(dock.querySelector('[data-agm-dock="music"]').parentElement, dock.querySelector('[data-agm-dock-tools]'));
+  }
 });
 
 test('popout position memory and the other toggles are untouched', async () => {
   const src = read('../scripts/player-dock.js');
   assert.match(src, /combat: \(\) => toggleTab\('combat', 'popout'/); assert.match(src, /music: \(\) => toggleTab\('playlists', 'tab'/);
-  const m = JSON.parse(read('../module.json')); assert.equal(m.version, '0.103.1'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.103.1/ashen-gate-manager.zip'));
+  const m = JSON.parse(read('../module.json')); assert.equal(m.version, '0.104.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.104.0/ashen-gate-manager.zip'));
 });
 
 // ---- Macros button (beside Combat)
-test('macros markup: real round icon-only button right after Combat, named Macros', async () => {
+test('macros markup: real round icon-only button in the tools group after Music, named Macros', async () => {
   const dock = env({ui: mockUi().ui}).apply(); await settle();
   const m = dock.querySelector('[data-agm-dock="macros"]'), c = dock.querySelector('[data-agm-dock="combat"]');
   assert.equal(m.tagName, 'BUTTON'); assert.equal(m.getAttribute('type'), 'button');
   assert.equal(m.getAttribute('aria-label'), 'Macros'); assert.ok(m.getAttribute('data-tooltip')); assert.equal(m.getAttribute('aria-pressed'), 'false');
   assert.match(m.querySelector('i').className, /fa-code/); assert.equal(m.querySelector('span'), null);
-  const kids = c.parentElement.children; assert.equal(m.parentElement, c.parentElement); assert.equal(kids[kids.indexOf(m) - 1], c);
+  const mu = dock.querySelector('[data-agm-dock="music"]'); assert.equal(m.parentElement, mu.parentElement); assert.equal(mu.parentElement.children[1], m);
+  assert.notEqual(m.parentElement, c.parentElement); assert.equal(c.parentElement.children.length, 1, 'Combat slot holds only Combat');
   assert.doesNotMatch(`${m.getAttribute('data-tooltip')}`, /\b(new|beta|alpha|preview)\b/i);
 });
 test('macros toggle: opens the Macros tab, second press restores; follows outside changes; Music is independent', async () => {

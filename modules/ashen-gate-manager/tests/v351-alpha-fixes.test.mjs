@@ -183,10 +183,9 @@ test('5. Library (now Items → Ashen Gate records) empty state says what it sho
   assert.match(tpl, /compendiums are under Browse/);
 });
 
-test('6. GM Setup explains the NPC Codex and Core sources boxes in plain words (same controls)', () => {
-  // 0.46.0: the NPC Codex player switch is its Modules-tab card (Player Access); GM Setup says so and links there.
-  assert.match(tpl, /Players \{\{#if codexPlayerAccess\}\}<strong>can<\/strong>\{\{else\}\}<strong>cannot<\/strong>\{\{\/if\}\} open the NPC Codex/);
-  assert.match(tpl, /Players see only the NPCs and details you have revealed/);
+test('6. GM Setup explains the Core sources boxes (the NPC Codex note is gone) in plain words (same controls)', () => {
+  // 0.104.0: the NPC Codex moved to Codex > People; GM Setup has no NPC Codex section.
+  assert.doesNotMatch(tpl, /aria-label="NPC Codex"|codexPlayerAccess/);
   assert.match(tpl, /data-ag-setup-auto \{\{#if setup\.auto\}\}checked\{\{\/if\}\}> Find 2024 items automatically/);
   assert.match(tpl, /never changes or moves any item/);
 });

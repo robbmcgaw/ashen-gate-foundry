@@ -74,6 +74,14 @@ export async function renameManagerRefs(docs, map, {user, dryRun = false} = {}) 
         if (r.changed) update[`flags.${MODULE_ID}.codex.links`] = r.value;
       }
     }
+    if (doc.documentName === 'Actor') {
+      // 0.104.0: Codex > People keeps the same connections list in its own flag namespace.
+      const people = doc.getFlag?.('ashen-gate-locations', 'people');
+      if (people && Array.isArray(people.links)) {
+        const r = rewriteRefs(people.links, ids);
+        if (r.changed) update['flags.ashen-gate-locations.people.links'] = r.value;
+      }
+    }
     if (!Object.keys(update).length) continue;
     changed++;
     if (!dryRun) await doc.update(update);

@@ -195,11 +195,9 @@ test('Manager boot: Test players is registered as a hidden world Array and write
   assert.equal(refuse({key: 'ashen-gate-manager.importHistory'}, {}, {}, 'u-test'), undefined);
 });
 
-test('Manager boot: the NPC Codex menu is open for a Test player even while the Codex is not shared, and closed for a normal player', async () => {
+test('Manager boot (0.104.0): no NPC Codex menu exists for anyone; the old setting has no change handler', async () => {
   const b = await boot('u-test');
   try { b.callbacks.get('ready')(); } catch { /* browser-only parts of ready are not under test */ }
-  assert.equal(b.menus.get('ashen-gate-manager.npcCodex').restricted, false);
-  game.user = normal;
-  b.registered.get('codexPlayerAccess').onChange(false);
-  assert.equal(b.menus.get('ashen-gate-manager.npcCodex').restricted, true);
+  assert.equal(b.menus.has('ashen-gate-manager.npcCodex'), false);
+  assert.equal(b.registered.get('codexPlayerAccess').onChange, undefined);
 });

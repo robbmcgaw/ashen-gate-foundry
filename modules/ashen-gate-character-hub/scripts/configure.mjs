@@ -10,7 +10,9 @@ const actorApps = () => globalThis.dnd5e?.applications?.actor ?? {};
 const sharedApps = () => globalThis.dnd5e?.applications?.shared ?? {};
 
 /** Proficiency trait → dnd5e trait config class name (as the standard sheet picks it). */
-const TRAIT_CLASSES = {languages: 'LanguagesConfig', tool: 'ToolsConfig', weapon: 'WeaponsConfig', armor: 'TraitsConfig'};
+const TRAIT_CLASSES = {languages: 'LanguagesConfig', tool: 'ToolsConfig', weapon: 'WeaponsConfig', armor: 'TraitsConfig',
+  // 0.74.2: Defenses. Damage traits open DamagesConfig, condition immunities TraitsConfig (400 wide), as the standard sheet does.
+  dr: 'DamagesConfig', di: 'DamagesConfig', dv: 'DamagesConfig', dm: 'DamagesConfig', ci: 'TraitsConfig'};
 
 /** kind → (actor, key) → {cls, options}. Same classes and options as the dnd5e 6 standard sheet. */
 export const CONFIGS = {
@@ -23,7 +25,7 @@ export const CONFIGS = {
   movement: () => ({cls: sharedApps().MovementSensesConfig, options: {type: 'movement'}}),
   senses: () => ({cls: sharedApps().MovementSensesConfig, options: {type: 'senses'}}),
   skill: (actor, key) => ({cls: actorApps().SkillToolConfig, options: {trait: 'skills', key}}),
-  trait: (actor, key) => ({cls: actorApps()[TRAIT_CLASSES[key]], options: {trait: key}})
+  trait: (actor, key) => ({cls: actorApps()[TRAIT_CLASSES[key]], options: key === 'ci' ? {trait: key, position: {width: 400}} : {trait: key}})
 };
 
 /** Opens dnd5e's configuration window for one value. Resolves to {ok, result | error}. */

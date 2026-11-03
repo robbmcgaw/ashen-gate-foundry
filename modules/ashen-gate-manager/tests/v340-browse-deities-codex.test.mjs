@@ -1,9 +1,8 @@
-/** Browse 0.34.0: Renown deities and NPC Codex rows. Proves logic with mocked Foundry and partner APIs, not the live Forge UI. */
+/** Browse 0.34.0: Renown deities and People rows (Codex > People). Proves logic with mocked Foundry and partner APIs, not the live Forge UI. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowse, searchIndex} from '../scripts/browse.js';
 import {bodyHtml, DEFAULT_STATE} from '../scripts/browse-view.js';
-import {gmEntry} from '../scripts/codex.js';
 
 const M = 'ashen-gate-manager';
 const R = 'ashen-gate-factions';
@@ -24,14 +23,14 @@ function world({gm = true, renown = 'full', codex = true} = {}) {
   const calls = [];
   const warden = actor('a1', '[TEST] Warden Pell', 'NPC-TEST-WARDEN');
   const def = warden.flags[M].source.definition;
-  const codexApi = {list: () => {
-    calls.push(['codex.list']);
-    if (!gm) throw new Error('Only a GM can see or change the full NPC Codex.');
-    return [gmEntry({def: {...def, role: 'Gatekeeper of the test ward', codex: {links: ['LOC-TEST-TOWN', 'FACTION-TEST-GUILD']}},
-      state: {discovery: {party: true, actors: []}, fields: {role: {party: true}, wants: {party: false, actors: ['c1']}}}, uuid: warden.uuid, name: warden.name},
-      {nameOf: id => id === 'FACTION-TEST-GUILD' ? '[TEST] Guild' : null})];
+  const peopleApi = {list: () => {
+    calls.push(['people.list']);
+    if (!gm) throw new Error('Only the GM can do that.');
+    return [{id: 'NPC-TEST-WARDEN', name: '[TEST] Warden Pell', status: 'alive', discovery: {party: true, actors: []}, discoveryMode: 'party', discoveryLabel: 'Party',
+      fields: [{key: 'role', value: 'Gatekeeper of the test ward'}, {key: 'wants', value: ''}], revealedCount: 2,
+      links: [{id: 'LOC-TEST-TOWN', name: 'Location record (not in this world)'}, {id: 'FACTION-TEST-GUILD', name: '[TEST] Guild'}]}];
   }};
-  const modules = new Map([[M, {id: M, active: true, api: codex ? {codex: codexApi} : {}}]]);
+  const modules = new Map(codex ? [['ashen-gate-locations', {id: 'ashen-gate-locations', active: true, api: {people: peopleApi}}]] : []);
   if (renown) {
     const api = {getFactions: () => [{id: 'FACTION-TEST-GUILD', name: '[TEST] Guild', visibility: 'player'}]};
     if (renown === 'full' || renown === 'no-open') api.getDeities = () => { calls.push(['getDeities']); return [
@@ -119,7 +118,7 @@ test('0.34.0: absent or older Renown hides deities and never stops Browse', () =
   }
 });
 
-test('0.34.0: an NPC Actor and its Codex entry are one row listing both places; Open jumps to the Codex', async () => {
+test('0.34.0: an NPC Actor and its People entry are one row listing both places; Open jumps to Codex > People', async () => {
   const {game, warden} = world();
   const opened = [];
   const svc = createBrowse({game, openCodex: id => { opened.push(id); }});
@@ -128,21 +127,21 @@ test('0.34.0: an NPC Actor and its Codex entry are one row listing both places; 
   assert.equal(rows.length, 1);
   const row = rows[0];
   assert.equal(row.kind, 'Actor');
-  assert.deepEqual(row.kinds, ['Actor', 'NPC Codex']);
-  assert.deepEqual(row.sources, ['World', 'NPC Codex']);
+  assert.deepEqual(row.kinds, ['Actor', 'Person']);
+  assert.deepEqual(row.sources, ['World', 'Codex > People']);
   assert.equal(row.uuid, warden.uuid);
   assert.deepEqual(row.chips, ['Known to party', '2 fields revealed', '2 links']);
   assert.ok(row.refIds.includes('LOC-TEST-TOWN') && row.refIds.includes('FACTION-TEST-GUILD'));
   const ids = q => searchIndex(idx, {query: q, group: 'none'}).groups.flatMap(g => g.rows.map(r => r.id));
-  assert.deepEqual(ids('type:npc-codex'), ['NPC-TEST-WARDEN']);
+  assert.deepEqual(ids('type:person'), ['NPC-TEST-WARDEN']);
   assert.deepEqual(ids('gatekeeper'), ['NPC-TEST-WARDEN']);
   assert.equal(searchIndex(idx, {scope: 'ag', query: 'warden pell'}).total, 1);
   const d = svc.detail(row.key);
-  assert.equal(d.fields.find(f => f.label === 'Found in').value, 'World • NPC Codex');
-  assert.equal(d.fields.find(f => f.label === 'Codex: known to').value, 'Party');
-  assert.equal(d.fields.find(f => f.label === 'Codex: connections').value, 'Location record (not in this world), [TEST] Guild');
+  assert.equal(d.fields.find(f => f.label === 'Found in').value, 'World • Codex > People');
+  assert.equal(d.fields.find(f => f.label === 'People: known to').value, 'Party');
+  assert.equal(d.fields.find(f => f.label === 'People: connections').value, 'Location record (not in this world), [TEST] Guild');
   const html = bodyHtml(DEFAULT_STATE, svc.search({query: 'warden'}), d);
-  assert.match(html, /Open in NPC Codex/);
+  assert.match(html, /Open in Codex &gt; People/);
   assert.match(html, /data-ag-browse-sheet/);
   assert.deepEqual(await svc.open(row.key), {ok: true});
   assert.deepEqual(opened, ['NPC-TEST-WARDEN']);
@@ -152,12 +151,12 @@ test('0.34.0: an NPC Actor and its Codex entry are one row listing both places; 
   // Without an injected opener, Open says where to look.
   const plain = await createBrowse({game}).open(row.key);
   assert.equal(plain.ok, false);
-  assert.match(plain.message, /the NPC Codex tab/);
+  assert.match(plain.message, /Codex > People/);
   // Browse never writes.
   assert.deepEqual(warden.writes, []);
 });
 
-test('0.34.0: no Codex API means no Codex rows; the Actor row stays', () => {
+test('0.34.0: no People API means no People rows; the Actor row stays', () => {
   const {game} = world({codex: false});
   const row = createBrowse({game}).getIndex().find(e => e.id === 'NPC-TEST-WARDEN');
   assert.deepEqual(row.kinds, ['Actor']);
