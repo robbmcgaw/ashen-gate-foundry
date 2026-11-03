@@ -381,8 +381,17 @@
 .agl-life--deceased, .agl-life--unknown { font-style: italic; }
 .agl-plink { display: inline-block; margin: 0 var(--ag-space-1) var(--ag-space-1) 0; padding: 0 var(--ag-space-2); border: 1px solid var(--ag-border); border-radius: var(--ag-radius); }
 .agl-plink.is-unknown { color: var(--ag-text-muted); border-style: dashed; }
-.agl-prow { display: flex; gap: var(--ag-space-2); align-items: center; }
-.agl-prow > .ag-row { flex: 1; min-width: 0; }
+.agl-prow { display: flex; gap: var(--ag-space-2); align-items: center; min-width: 0; }
+/* 0.54.1: the row button is a kit flex row; its text cell may shrink but never to nothing, and words wrap at spaces (never one letter per line). */
+.agl-prow > .agl-prow__row { flex: 1 1 0; min-width: 0; width: auto; justify-content: flex-start; text-align: left; align-items: center; }
+.agl-prow__main { flex: 1 1 auto; min-width: 7rem; }
+.agl-prow__main .ag-row__title, .agl-prow__main .ag-row__meta { overflow-wrap: break-word; word-break: normal; }
+.agl-prow__chips { display: flex; flex-wrap: wrap; gap: var(--ag-space-1); align-items: center; }
+.agl-prow__reveal { flex: 0 0 auto; white-space: nowrap; }
+.agl-prow .agl-portrait { flex: 0 0 auto; }
+/* The People split: a list column of 17 to 22rem, the detail takes the rest and may shrink (min-width 0). */
+.agl-people--split { grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr); }
+@container (max-width: 40rem) { .agl-people--split { grid-template-columns: minmax(0, 1fr); } }
 .agl-pdetail__head { display: flex; flex-wrap: wrap; gap: var(--ag-space-3); align-items: center; margin-bottom: var(--ag-space-3); }
 .agl-pdetail__title { flex: 1; min-width: 10rem; }
 .agl-preveals-head { display: flex; flex-wrap: wrap; gap: var(--ag-space-2); align-items: center; margin-bottom: var(--ag-space-3); }
@@ -403,3 +412,12 @@
 .agl-lock { color: var(--ag-text-muted); }
 .agl-pedit .agl-peditmark { display: flex; gap: var(--ag-space-2); align-items: center; }
 .agl-ppreview { display: grid; gap: var(--ag-space-3); }
+
+/* 0.54.1: the Reveal to… dialog (people-reveal-dialog.mjs) */
+.agp-dialog { display: grid; gap: var(--ag-space-3); }
+.agp-dialog__group { margin: 0; padding: var(--ag-space-2) var(--ag-space-3); border: 1px solid var(--ag-border); border-radius: var(--ag-radius); min-width: 0; }
+.agp-dialog__list { display: grid; gap: var(--ag-space-1); max-height: 14rem; overflow: auto; }
+.agp-dialog__tools { display: flex; flex-wrap: wrap; gap: var(--ag-space-2); margin: var(--ag-space-2) 0; }
+.agp-pick { display: flex; align-items: flex-start; gap: var(--ag-space-2); min-width: 0; overflow-wrap: break-word; }
+.agp-pick > span { min-width: 0; }
+.agp-dialog__summary { margin: 0; min-height: 1.2em; }

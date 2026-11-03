@@ -5,6 +5,7 @@
 import {migrateFolders, SETTING as FOLDER_SETTING} from './folder-nesting.mjs';
 import {MODULE_ID, VERSION, SHEET_LABEL, COMPACT_SETTING} from './constants.mjs';
 import {createHubSheetClass} from './sheet.mjs';
+import {registerNpcSheet, installNpcHooks} from './npc-sheet.mjs';
 import {COMPACT_OPACITY_SETTING} from './compact-opacity.mjs';
 import {registerQuickKeys, pressQuickSlot} from './quick-keys.mjs';
 import {hotbarLink} from './hotbar-link.mjs';
@@ -143,6 +144,7 @@ export function createApi() {
 if (globalThis.Hooks) {
   Hooks.once('init', () => {
     registerHubSheet();
+    registerNpcSheet();   // 0.74.0: the NPC sheet (npc-sheet.mjs), npc Actors only, never the default
     // Per user (client scope): Compact or Full (0.29.0). Changed with the Compact/Full button; read when a Hub opens.
     // (The 0.10.0-0.28.x windowOpacity setting is no longer registered: a saved value is ignored.)
     game.settings.register(MODULE_ID, COMPACT_SETTING, {scope: 'client', config: false, type: Boolean, default: false});
@@ -226,6 +228,7 @@ if (globalThis.Hooks) {
   });
   // The marks bar shows how many tokens you target.
   Hooks.on('targetToken', user => { if (user === game.user) renderAllHubs(100); });
+  installNpcHooks();   // 0.74.0: an open NPC sheet follows its Items and effects (npc-sheet.mjs)
   // Foundry re-renders the sheet for its own Actor changes too; these cover embedded Items/Effects and bursts.
   for (const hook of ['updateActor', 'createItem', 'updateItem', 'deleteItem', 'createActiveEffect', 'updateActiveEffect', 'deleteActiveEffect']) {
     Hooks.on(hook, (doc, ...rest) => { if (isBulk(...rest)) return; scheduleRender(actorOf(doc)); });

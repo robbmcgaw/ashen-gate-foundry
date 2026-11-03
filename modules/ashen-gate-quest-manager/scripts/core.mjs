@@ -1,4 +1,5 @@
 // Ashen Gate Quest Manager — pure core. No Foundry globals.
+import {validBoard} from './board-posting.mjs';
 export const MOD = 'ashen-gate-quest-manager';
 export const SCHEMA = 'ag-quest-source/0.1';
 export const STATUSES = Object.freeze(['Hidden', 'Available', 'Active', 'Completed', 'Failed']);
@@ -60,6 +61,7 @@ export function validState(source,s){
   if(s.publicLocationIds!==undefined&&(!Array.isArray(s.publicLocationIds)||s.publicLocationIds.some(x=>!/^LOC-[A-Z0-9-]+$/.test(x))))throw new Error('Invalid public Location IDs.');
   for(const [k,v] of Object.entries(s.progress||{}))if(!keys.has(k)||!STATES.includes(v))throw new Error('Invalid objective progress.');
   if(s.rewards!==undefined)validRewards(s.rewards);
+  if(s.board!==undefined)validBoard(s.board);
   return true;
 }
 /* ---- 0.11.0: item rewards (design docs/rewards-and-loot-design.md §3). Optional state block; a quest without it behaves as before.

@@ -1,3 +1,26 @@
+## 0.74.1 — 2026-11-03
+
+**NPC Codex is now People in Codex.** General Manager's NPC Codex is being removed; the header's **⋯** menu opens Codex's People tab instead.
+
+- **Menu item:** the **NPC Codex** item is now **Open People…** (it opens a window). Tooltip, Help and README match.
+- **Where it looks:** Codex's `api.people` first (`playersCanSee()` for players, `openPlayerView()` to open); General Manager's `api.codex` only if Codex has no People (an older Codex, or the forwarder in Manager). With neither, the item is not shown and nothing breaks.
+- **Who sees it:** unchanged. The GM always; players only while People are on for them (Codex: Players can see People).
+- Saved data: none; no migration. The Hub stores no People data. Tests are mocked Foundry. Check in Forge: as GM open a character, click **⋯** in the header: **Open People…** opens Codex on People. As a player, turn **Players can see People** off in Codex > GM Setup > People: the item disappears from the player's **⋯** menu; turn it on: it returns and opens People.
+
+## 0.74.0 — 2026-11-03
+
+**New: the Ashen Gate NPC Sheet**, a GM-first sheet for dnd5e NPCs (running them in a fight and managing them between sessions).
+
+- **Sheet menu:** choose **Ashen Gate NPC Sheet** on any NPC Actor. It is registered for `npc` only and is never the default. The character Hub is unchanged.
+- **Header and HP:** the Hub's HP bar with an **Adjust HP** box (`-5` damage, `+5` healing, `20` sets), **Temp HP**, AC, speed, an initiative roll and the proficiency bonus; CR and XP.
+- **Actions:** one-click **Use** (dnd5e's own item use), grouped as a stat block, with to hit, save DC, damage, range, uses, a **Recharge** control (roll, or mark charged / spent), the cost of legendary actions and a Multiattack reminder.
+- **Boss tracker (GM):** Legendary Resistance and Legendary Actions counters (spend, restore, **Refresh**, **Points this turn**), **In its lair** and **Has a lair**; lair action Use buttons are off until **In its lair** is on.
+- **Tabs:** Traits, Spells (only for creatures that have spells), Effects, Info (ability and skill rolls, senses, defenses, token) and Notes (GM). Conditions under the tabs.
+- **Followers:** owners get the sheet without the boss tracker, Notes and Codex links; Observers see it read only.
+- **Codex links (GM):** **Open in Codex** and **Reveal basics…** on Codex people, when Codex or General Manager offers them.
+- **GM notes** are a module flag shown only to the GM in the Hub; Foundry cannot hide actor data from owners (see README).
+- Saved data: only the optional `gmNotes` flag; no migration. Tests are mocked Foundry, not the live window. Check in Forge: the click-steps are in the pull request.
+
 ## 0.73.2 — 2026-11-03
 
 **The Locations module is now called Codex.** Wording only; no behaviour change.

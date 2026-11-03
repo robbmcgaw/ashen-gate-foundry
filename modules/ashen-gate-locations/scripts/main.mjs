@@ -25,7 +25,7 @@ import {createPeopleService, PEOPLE_QUERY, SOURCE_MODULE, rawFlag} from './peopl
 import {isNpcDefinition} from './people.mjs';
 import {askRevealTo} from './people-reveal-dialog.mjs';
 
-const VERSION = '0.54.0';
+const VERSION = '0.54.1';
 const playerAccessEnabled = () => game.settings.get(MODULE_ID, 'playerAccessEnabled') === true;
 /** Player Access as `user` (default: this client) sees it: the world setting, or ON for a Test player (ag-test-players/1, set in General Manager). */
 const playerAccessFor = (user = game.user) => playerAccessEnabled() || isTestPlayer(user, game);

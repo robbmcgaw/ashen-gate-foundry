@@ -203,7 +203,7 @@ export const ACTIONS = {
   'visibility-preset': (s, t) => presetAsk(t.dataset.preset),
   'doll-art': s => { s.dollArt = s.dollArt === 'token' ? 'portrait' : 'token'; return s.render(); },
   'compact-toggle': s => s.setCompact(!s.compact),
-  // 0.31.0: Appearance (only for this user: Manager's own per-user skin and size, or the built-in look) and the NPC Codex.
+  // 0.31.0: Appearance (only for this user: Manager's own per-user skin and size, or the built-in look) and People (Codex).
   // 0.33.0: both sit in the header's "⋯" menu; Appearance… opens its menu in the same place.
   'look-menu': s => toggleMenu(s, 'look'),
   'look-skin': async (s, t) => { const r = await look.setManagerSkin(t.dataset.value); if (r.ok) s.render(); return r; },

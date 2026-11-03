@@ -10,7 +10,7 @@ Ashen Gate                              Ashen Gate                   Ashen Gate
   Factions Data   (Renown)                Party   (Party Stash)        Backups
   Shops           (Utilities)              Backups                       Renown Rewards
   Locations       (Locations)                (level backups)             Quest Rewards
-  Quests / Quest Log, Character Notes, GM Source, Archives, Assignments, Game Journal
+  Quests / Quest Log, Quest Board, Character Notes, GM Source, Archives, Assignments, Game Journal
   Professions     (Profession Ledger)
   Skill Trees  Cinders  Headquarters  Character Hub
   Backups         (snapshots; GM only, sorted last)
@@ -64,7 +64,7 @@ finishes, and a failure leaves it unset so the next login tries again. It is saf
 | Utilities | Journal `Utilities Shops (GM Data)` | none (loose) | n/a | No | Ashen Gate / Shops |
 | Utilities | Journal `Utilities Shops (Player View)` | none (loose) | n/a | Yes (Observer) | Ashen Gate / Shops |
 | Utilities | Actor `Party` (found by its flag; was `Ashen Gate | Party Stash` before 0.34.0) | none (loose) | n/a | Yes when the stash is on | Ashen Gate / Party (Actor) |
-| Quest Log | Journals: `Quest Log`, `Quest Character Notes`, `Quest GM`, `Quest Notes Archive`, `Quest Assignment`, `Game Journal` | `Ashen Gate / Quests / <kind>` | Quest Log | Quest Log and notes: per audience. The rest: No | unchanged (lookup is now race-safe) |
+| Quest Log | Journals: `Quest Log`, `Quest Board` (0.33.0 posting cards), `Quest Character Notes`, `Quest GM`, `Quest Notes Archive`, `Quest Assignment`, `Game Journal` | `Ashen Gate / Quests / <kind>` | Quest Log | Quest Log and notes: per audience. The rest: No | unchanged (lookup is now race-safe) |
 | Quest Log | Items: held reward copies | `Ashen Gate Rewards (Quest Log)` (top level, Item) | Quest Log | No | Ashen Gate / Backups / Quest Rewards |
 | Locations | Journals `Locations (GM Data)`, `(Party Notes)`, `(Player View)`, `(Shared Notes)` | `Ashen Gate / Locations` | Locations | GM Data and Party Notes: No. Player View and Shared Notes: Yes | unchanged (lookup is now race-safe) |
 | Headquarters | Journal `Headquarters Private Campaign State` | none (loose) | n/a | No | Ashen Gate / Headquarters |

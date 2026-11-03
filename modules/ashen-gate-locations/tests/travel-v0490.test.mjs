@@ -36,7 +36,7 @@ function boot({actors = [], me = 'p1'} = {}) {
     sendPropose: async locId => gmSvc.receivePropose(world.who === 'p1' ? PIA : CALEB, locId)
   });
   const gmSvc = make(true), playerSvc = make(false);
-  const apiFor = (svc, isGM) => createApi({version: '0.54.0', isGM: () => isGM, playerAccessEnabled: () => true, overland: svc});
+  const apiFor = (svc, isGM) => createApi({version: '0.54.1', isGM: () => isGM, playerAccessEnabled: () => true, overland: svc});
   return {world, gmSvc, playerSvc, gmApi: apiFor(gmSvc, true), playerApi: apiFor(playerSvc, false)};
 }
 
