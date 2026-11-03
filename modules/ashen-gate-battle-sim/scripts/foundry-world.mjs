@@ -233,6 +233,13 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
   /** The sim's own effects on an actor: [{status, sourceId}] per status, with the token that applied it. */
   const fxOf = e => e?.flags?.[MODULE_ID]?.fx ?? e?.getFlag?.(MODULE_ID, 'fx') ?? null;
   const condsOf = actor => asArray(actor.effects).flatMap(e => { const fx = fxOf(e); return fx && !e.disabled ? (fx.statuses ?? []).map(status => ({status, sourceId: fx.sourceId})) : []; });
+  /** The escape check of a grapple or restraint on this actor, from the effect's own data: {dc, ability, skills, names} or null. */
+  const escapeOf = actor => {
+    const held = asArray(actor.effects).filter(e => { const fx = fxOf(e); return fx?.escape && (fx.statuses ?? []).some(s => ESCAPABLE.includes(s)); });
+    if (!held.length) return null;
+    const best = held.map(e => fxOf(e).escape).sort((a, b) => b.dc - a.dc)[0];
+    return {...best, names: held.map(e => e.name)};
+  };
   const actingId = () => combat?.combatant?.tokenId ?? null;
 
   /**
@@ -289,7 +296,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
     return {
       id: td.id, name: td.name, img: td.texture?.src ?? '', initiative: combat?.combatants?.find?.(c => c.tokenId === td.id)?.initiative ?? null, side: m.side, params: m.params, cell: cellOf(td), w: unitW(td), h: unitH(td),
       hp: sys.attributes.hp.value, maxHp: sys.attributes.hp.max, tempHp: sys.attributes.hp.temp ?? 0, ac: sys.attributes.ac?.value ?? 10,
-      speedFt: speedOf(sys.attributes.movement).ft, speedAssumed: speedOf(sys.attributes.movement).assumed, state: stateOf(td), statuses: [...(a.statuses ?? [])], conds: condsOf(a), immune: conditionImmunities(a), saves,
+      speedFt: speedOf(sys.attributes.movement).ft, speedAssumed: speedOf(sys.attributes.movement).assumed, state: stateOf(td), statuses: [...(a.statuses ?? [])], conds: condsOf(a), escape: escapeOf(a), immune: conditionImmunities(a), saves,
       options: acts.options, skipped: acts.skipped, multi: multiattackProblems(a), legendary: sys.resources?.legact?.max > 0 ? {max: sys.resources.legact.max, value: sys.resources.legact.value ?? Math.max(0, sys.resources.legact.max - (sys.resources.legact.spent ?? 0))} : null, deathSaves: makesDeathSaves(td), death: {success: sys.attributes.death?.success ?? 0, failure: sys.attributes.death?.failure ?? 0}
     };
   }
@@ -427,6 +434,23 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
           const hp = tt.actor.system.attributes.hp.value;
           return {ok: true, type: 'stabilize', details: {total, dc: 10, success}, targetHp: {before: hp, after: hp}};
         }, 'stabilizing');
+      }
+      if (option.kind === 'escape') {
+        const info = escapeOf(td.actor);
+        if (!info) return {ok: false, reason: 'It has nothing to escape from, or the escape DC is not in the data.'};
+        mark('escaping');
+        return chatGuard(async () => {
+          const skills = td.actor.system.skills ?? {};
+          const skill = [...info.skills].sort((a, b) => (skills[b]?.total ?? -9) - (skills[a]?.total ?? -9))[0];
+          const rolls = await td.actor.rollSkill({skill, agPanel: AG_PANEL}, {configure: false}, {create: false});
+          const total = rolls?.[0]?.total;
+          if (total === undefined) return {ok: false, reason: 'The escape check returned nothing.'};
+          const success = total >= info.dc;
+          const freed = [];
+          if (success) for (const e of asArray(td.actor.effects)) { const fx = fxOf(e); if (fx?.escape && (fx.statuses ?? []).some(s => ESCAPABLE.includes(s))) { freed.push(e.name); await e.delete(); } }
+          const hp = td.actor.system.attributes.hp.value;
+          return {ok: true, type: 'escape', details: {skill, total, dc: info.dc, success, freed}, targetHp: {before: hp, after: hp}};
+        }, 'escaping');
       }
       const item = td.actor.items.get(option.itemId);
       const activity = item?.system?.activities?.get(option.activityId);

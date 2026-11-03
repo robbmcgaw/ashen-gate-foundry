@@ -83,3 +83,33 @@ test('a prone creature with speed stands up first, spending half its speed; at S
   await createEngine({world: w2, setup: setupFor(['a', 'b'], {roundCap: 1}), speed: () => 'instant'}).run();
   assert.equal(w2.log.stood, undefined);
 });
+
+test('exits: a held creature with a structured escape DC uses its action to escape when it has nothing to attack; text-only holds are reported', async () => {
+  const { chooseAction } = await import('../scripts/ai.mjs');
+  const me = creature('m', 'Held', 'a', {i: 0, j: 0}, {statuses: ['grappled'], speedFt: 0, escape: {dc: 16, ability: 'str', skills: ['ath', 'acr'], names: ['Grappled']}});
+  const foe = creature('f', 'Foe', 'b', {i: 0, j: 9}, {});
+  const v = {cellFt: 5, creatures: [me, foe], grid: openGrid(), lastTargets: new Map(), reachFor: () => new Map()};
+  const c = chooseAction(me, v, 'action');
+  assert.equal(c.option.kind, 'escape'); assert.match(c.why, /^Priority 5 .*escape instead\): Held is held \(Grappled\) and has nothing to attack.*ath or acr check against DC 16/);
+  const near = {...v, creatures: [me, creature('f', 'Foe', 'b', {i: 0, j: 1}, {hp: 99, maxHp: 99})]};
+  assert.equal(chooseAction(me, near, 'action').option.kind, 'attack', 'something to hit: it attacks');
+  const noDc = {...me, escape: null};
+  assert.equal(chooseAction(noDc, v, 'action'), null, 'no structured DC: no guess');
+  const w = fakeWorld([{...me, side: 'a'}, creature('b1', 'Foe', 'b', {i: 0, j: 9}, {hp: 99, maxHp: 99, speedFt: 0})]);
+  const { events } = await createEngine({world: w, setup: setupFor(['a', 'b'], {roundCap: 1}), speed: () => 'instant'}).run();
+  const { describe } = await import('../scripts/log.mjs');
+  assert.match(describe(events.find(e => e.kind === 'escape')).text, /Held tries to escape \(ath\): 17 vs DC 16, success, no longer Grappled/);
+});
+
+test('escape in the Foundry world: the better of Athletics and Acrobatics against the stored DC, freeing only on success', async () => {
+  for (const [total, ok] of [[17, true], [9, false]]) {
+    const s = mkScene({escapeDc: 16});
+    await s.world.perform('att', atk('i3', 'a3'), 'vic');
+    s.victim.system.skills = {ath: {total: 2}, acr: {total: 5}};
+    s.victim.rollSkill = async (c) => { s.calls.push(['skill', c.skill]); return [{total}]; };
+    const r = await s.world.perform('vic', {key: 'escape', kind: 'escape', name: 'Escape'}, 'vic');
+    assert.equal(s.calls.find(c => c[0] === 'skill')[1], 'acr');
+    assert.deepEqual([r.details.dc, r.details.success], [16, ok]);
+    assert.equal(s.victim.effects.some(e => e.name === 'Grappled'), !ok);
+  }
+});

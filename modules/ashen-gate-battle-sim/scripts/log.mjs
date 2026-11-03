@@ -28,6 +28,7 @@ function describeBase(ev) {
       ? {text: `${t} is now ${ev.name}${ev.statuses?.length ? ` (${ev.statuses.join(', ')})` : ''}${ev.refreshed ? ', renewed' : ''}${ev.edge ? `, until ${edgeText(ev.edge)}` : ev.rounds ? `, for ${ev.rounds} round${ev.rounds === 1 ? '' : 's'}` : ''}.${ev.blocked?.length ? ` Immune to ${ev.blocked.join(' and ')}.` : ''}${ev.escapeMissing ? ' It has no structured escape DC, so it cannot try to escape.' : ''}`, why: '', tone: 'info'}
       : {text: `${ev.name} did not apply to ${t}: ${ev.reason}.`, why: '', tone: 'warn'};
     case 'effectEnd': return {text: `${a} is no longer ${ev.name}${ev.statuses?.length ? ` (${ev.statuses.join(', ')})` : ''}: ${ev.why}.`, why: '', tone: 'info'};
+    case 'escape': return {text: `${a} tries to escape (${ev.skill}): ${ev.total} vs DC ${ev.dc}, ${ev.success ? `success, no longer ${ev.freed.join(' or ')}` : 'failure'}.`, why: ev.why, tone: ev.success ? 'heal' : 'miss'};
     case 'heal': return {text: `${a} uses ${ev.option} on ${t}: heals ${ev.amount} HP.${hp}`, why: ev.why, tone: 'heal'};
     case 'downed': return {text: `${a} ${ev.state === 'dead' ? (ev.by ? 'is killed' : 'dies') : 'falls'}${ev.by ? ` by ${ev.by.name}` : ''}.`, why: '', tone: 'down'};
     case 'deathSave': return {text: `${a} makes a death saving throw: ${ev.total} (${{revived: 'natural 20, regains 1 HP', stable: 'stable', dead: 'dies'}[ev.outcome] ?? ev.outcome}). ${ev.successes} successes, ${ev.failures} failures.`, why: '', tone: 'info'};

@@ -263,6 +263,7 @@ const isDowned = c => c.state === 'down' || c.state === 'stable';
 /** The AI switches from Setup (all default on). */
 const aiOn = (view, key) => view.ai?.[key] !== false;
 const hpOf = c => (c.hp ?? 0) + (c.tempHp ?? 0);
+const ESCAPE = Object.freeze({key: 'escape', name: 'Escape', kind: 'escape', slot: 'action', melee: true, reach: 5, range: 5, leveled: false, affordable: true});
 const STABILIZE = Object.freeze({key: 'stabilize', name: 'Stabilize', kind: 'stabilize', slot: 'action', melee: true, reach: 5, range: 5, leveled: false, affordable: true});
 
 /** What a creature would do to the enemies in a round if it were back on its feet: its best option's expected damage. */
@@ -398,6 +399,9 @@ export function chooseAction(me, view, slot, plannedTargetId = null, {noLeveled 
     if (t && gapFt(me, t, view.cellFt) <= 5) {
       return {option: STABILIZE, targetId: t.id, ev: 0, priority: 4, why: `Priority 4 (${PRIORITIES[3].toLowerCase()}): ${me.name} has no heal, so it uses its action to stabilize ${t.name} (0 HP, dying, ${t.death?.failure ?? 0} failed saves) with a Wisdom (Medicine) check against DC 10`};
     }
+  }
+  if (!attack && slot === 'action' && me.escape) {
+    return {option: ESCAPE, targetId: me.id, ev: 0, priority: 5, why: `Priority 5 (${PRIORITIES[4].toLowerCase()}, escape instead): ${me.name} is held (${me.escape.names.join(', ')}) and has nothing to attack, so it uses its action to escape with a ${me.escape.skills.join(' or ')} check against DC ${me.escape.dc}`};
   }
   return attack;
 }
