@@ -32,7 +32,7 @@ Open it from **Actors sidebar → Utilities**. The GM always sees it; players se
 
 Player actions that change shared state (stash moves, applying or removing conditions) are carried out by the active GM client, which re-checks ownership and the lock, so a GM must be logged in for those.
 
-## Attack and Damage panel (0.40.0, extras 0.41.0)
+## Attack and Damage panel (0.40.0, extras 0.41.0, roll modes 0.41.1)
 
 One small window replaces dnd5e's attack roll window and the separate damage window for item and activity attacks (`Activity#rollAttack`, then `Activity#rollDamage`). It opens by itself when you use a weapon or attack spell; it is not a launcher. Steps: **Attack** (formula, Situational bonus, Roll Mode, Advantage / Normal / Disadvantage, Triple advantage, ability / attack mode / ammunition / mastery where the item offers them, Effects contributing), **Result** (d20s, total, targets hit or miss, natural 20 / 1, critical), **Damage** (formulas, Situational bonus, damage type choice, Critical hit, Effects contributing, Roll damage). Settings, per user on this browser: **Use the Attack and Damage panel** (default on), **Auto-advance** (default on; the panel also has the toggle), Roll Mode, and the panel position (client settings `attackPanelEnabled`, `attackPanelAutoAdvance`, `attackPanelRollMode`, `attackPanelPosition`; the first two are in Rolls, Attack and Damage panel). **Use dnd5e's dialogs** (window menu) hands one roll back to dnd5e. Esc closes without rolling.
 
@@ -64,6 +64,16 @@ Shipped: `tripleAdvantage` (attack; sets dnd5e's `elvenAccuracy` roll option, wh
 - **Reminders** (`reminders`). Long range, a hostile creature within 5 feet of a ranged attack, Prone, Invisible or Hiding creatures, and weapon mastery text. Wording is "Reminder: ..."; nothing is applied. Token reads are feature-detected and a missing one only drops that line.
 
 Result and damage readout (0.41.0): header image, banner, big d20 faces and total, per-target rows; AC is shown on a hit only (GM setting `attackPanelShowAcOnMiss` adds misses on the GM's own client). Settings, per user on this browser (client): `attackPanelHiddenOptions` (the Panel options switches in Rolls) and `attackPanelBonusDice` (remembered die sizes).
+
+### Roll modes from the target and conditions (0.41.1)
+
+The panel computes the pre-selected Advantage / Normal / Disadvantage from every detectable source and shows a **Why** list (`scripts/roll-grants-core.mjs`, pure and tested). **All tables are in one file, `scripts/roll-grants-table.mjs`**; add a row there (ids are permanent). dnd5e 6.0.6 reads nothing from the target when it rolls an attack (`Activity#rollAttack` uses only the attacker's `system.rolls.attack` and ability fields through `D20RollModificationField`), and `CONFIG.DND5E.conditionEffects.attackDisadvantage` is defined but never read, so these are the panel's job.
+
+- **Rule (2024).** Any advantage and any disadvantage cancel to Normal regardless of counts; otherwise the single side present wins. dnd5e's own advantage or disadvantage (read from the roll config, never recomputed) counts as a source, so nothing is counted twice. Several targets: dnd5e makes one roll, so only a source that every target has is applied; the others are noted.
+- **Sources.** `TARGET_EFFECT_GRANTS` (Guiding Bolt, consumed by the next attack; Faerie Fire, whose 2024 effect is named "Outlined"), `TARGET_CONDITION_GRANTS` (Blinded, Paralyzed, Stunned, Unconscious, Restrained: advantage; Prone: advantage within 5 feet, else disadvantage, by distance when known, else melee or ranged; Invisible: disadvantage), `ATTACKER_CONDITION_GRANTS` (Poisoned, Blinded, Restrained, Prone: disadvantage; Invisible: advantage), `SITUATION_GRANTS` (long range; a hostile creature within 5 feet of a ranged attacker, only when the distance can be read). Matching is by effect name (case-insensitive), `identifier` and status id. Frightened is not applied (line of sight is unknown) and stays a reminder; Exhaustion is a d20 penalty dnd5e applies.
+- **Declare a source in the data.** Put this flag on an effect that sits on the target (for example in the content pack): `flags.ashen-gate-utilities.grantsAttack = {mode: "advantage" | "disadvantage", scope: "all" | "melee" | "ranged", consume: true | false}` (`scope` defaults to `all`, `consume` to `false`). An invalid flag is ignored. `consume: true` ends the effect with the first attack roll made against its holder.
+- **Ending a one-time effect.** After the attack the effect is deleted: directly by a GM or the actor's owner, otherwise by a socket request (`consume-grant`) to the active GM client, which checks that the sender authored an attack message that targets the effect's holder and that the effect is a consumed grant. No GM: the panel says to remove it by hand. The roll is never blocked.
+- **Setting.** `attackPanelAutoMode` (client, default on): Rolls, Attack and Damage panel, "Auto-detect advantage and disadvantage". Off: only dnd5e's own choice.
 
 ## Shops (GM)
 

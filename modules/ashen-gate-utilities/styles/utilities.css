@@ -408,7 +408,7 @@
 .agp-scroll {flex:1 1 auto;min-height:0;overflow-y:auto;padding:var(--ag-space-2) var(--ag-space-3);display:flex;flex-direction:column;gap:var(--ag-space-2);}
 .agp-form {display:flex;flex-direction:column;gap:var(--ag-space-2);}
 .agp-formula {display:flex;align-items:center;justify-content:space-between;gap:var(--ag-space-2);flex-wrap:wrap;}
-.agp-formula code {font-size:var(--ag-text-lg);}
+.agp-formula code {font-size:calc(var(--ag-text-xl) * 1.2);font-weight:700;}
 .agp-label {color:var(--ag-muted);font-size:var(--ag-text-sm);}
 
 .agp-total,.agp-dice {display:flex;align-items:center;gap:var(--ag-space-2);margin:0;flex-wrap:wrap;}
@@ -444,3 +444,9 @@
 .agp-big {font-size:calc(var(--ag-text-xl) * 1.6);line-height:1.1;font-weight:800;}
 .agp-formula-line {margin:0;color:var(--ag-muted);font-size:var(--ag-text-sm);}
 .agp-type-icon {vertical-align:middle;}
+/* ---- 0.41.1 Why list, attack recap on the damage steps ---- */
+.agp-why {display:flex;flex-direction:column;gap:var(--ag-space-1);}
+.agp-why-line {margin:0;}
+.agp-recap {display:flex;flex-direction:column;gap:var(--ag-space-2);}
+.agp-recap-line {margin:0;color:var(--ag-muted);font-size:var(--ag-text-sm);}
+.agp-d20 {display:inline-flex;align-items:center;font-size:calc(var(--ag-text-xl) * 1.4);}

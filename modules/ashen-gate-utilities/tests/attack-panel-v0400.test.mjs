@@ -270,7 +270,7 @@ test('install registers the three hooks once and settings are client-side with t
   for (const n of ['dnd5e.preRollAttackV2', 'dnd5e.preRollDamageV2', 'dnd5e.postRollAttack']) assert.equal(hooks.get(n).length, 1);
   assert.equal(P.panelEnabled(), true); assert.equal(P.autoAdvance(), true);
   const src = readFileSync(new URL('../scripts/attack-panel.mjs', import.meta.url), 'utf8');
-  assert.equal((src.match(/scope: 'client'/g) ?? []).length, 7);
+  assert.equal((src.match(/scope: 'client'/g) ?? []).length, 8);
 });
 test('install is fail-soft when dnd5e lacks what it needs: one warning, no hooks', () => {
   reset(); warns.length = 0;
@@ -298,7 +298,7 @@ test('attack -> triple advantage -> result (hit) -> auto-advance to damage -> cr
   const ctl = await rollAttack(activity); ctl.targets = [{name: 'Orc', ac: 15}];
   const s = P.currentSession(); assert.equal(s.step, 'attack'); assert.equal(s.form.mode, 0);
   assert.match(P.__panel.html(), /Roll attack/); assert.match(P.__panel.html(), /Triple advantage/);
-  s.form.mode = 1; s.form.toggles.tripleAdvantage = true; s.form.situational = '1d4'; s.form.rollMode = 'gm';
+  s.form.mode = 1; s.form.touched.mode = true; s.form.toggles.tripleAdvantage = true; s.form.situational = '1d4'; s.form.rollMode = 'gm';
   P.__panel.submitAttack(); await settle();
   assert.equal(ctl.message.rollMode, 'gm'); assert.equal(store.get('attackPanelRollMode'), 'gm');
   const rolls = await ctl.promise;

@@ -416,28 +416,32 @@ export function reminderLines(ctx) {
   const targets = ctx.targets ?? [];
   const dist = name => facts.distances?.find(d => d.name === name)?.feet ?? null;
   const range = ctx.item?.system?.range ?? {};
+  // With automatic detection on (0.41.1) the panel applies long range, a hostile creature within 5 feet, Prone targets and Invisible creatures to the
+  // roll itself and lists them in the Why line, so they are not repeated here. `ctx.auto` is set by the panel only when that option is on.
+  const applied = ctx.auto === true;
   // Long range.
-  if (ranged && num(range.value) && num(range.long) && range.long > range.value) {
+  if (!applied && ranged && num(range.value) && num(range.long) && range.long > range.value) {
     for (const t of targets) {
       const d = dist(t.name);
       if (d !== null && d > range.value && d <= range.long) lines.push(`Reminder: ${t.name || 'The target'} is about ${feet(d)} away, past normal range (${range.value} feet). An attack at long range has Disadvantage.`);
     }
   }
   // A ranged attack with a creature that opposes you next to you.
-  if (ranged && facts.hostileAdjacent === true) lines.push('Reminder: a hostile creature that can act is within 5 feet of you. A ranged attack roll made there has Disadvantage.');
+  if (!applied && ranged && facts.hostileAdjacent === true) lines.push('Reminder: a hostile creature that can act is within 5 feet of you. A ranged attack roll made there has Disadvantage.');
   // Prone targets.
   for (const t of targets) {
-    if (![...(t.statuses ?? [])].includes('prone')) continue;
+    if (applied || ![...(t.statuses ?? [])].includes('prone')) continue;
     const d = dist(t.name);
     if (ranged) lines.push(`Reminder: ${t.name || 'The target'} is Prone. A ranged attack against it has Disadvantage.`);
     else if (d !== null && d <= 5) lines.push(`Reminder: ${t.name || 'The target'} is Prone and within 5 feet. A melee attack against it has Advantage.`);
     else lines.push(`Reminder: ${t.name || 'The target'} is Prone. An attack from within 5 feet has Advantage; from farther away it has Disadvantage.`);
   }
   // Unseen attacker or target.
-  const own = [...(facts.attackerStatuses ?? ctx.actor?.statuses ?? [])].filter(s => UNSEEN.includes(s));
+  const unseen = applied ? ['hiding'] : UNSEEN;
+  const own = [...(facts.attackerStatuses ?? ctx.actor?.statuses ?? [])].filter(s => unseen.includes(s));
   if (own.length) lines.push(`Reminder: you are ${own.map(s => STATUS_NAME[s]).join(' and ')}. If the target cannot see you, your attack has Advantage.`);
   for (const t of targets) {
-    const u = [...(t.statuses ?? [])].filter(s => UNSEEN.includes(s));
+    const u = [...(t.statuses ?? [])].filter(s => unseen.includes(s));
     if (u.length) lines.push(`Reminder: ${t.name || 'The target'} is ${u.map(s => STATUS_NAME[s]).join(' and ')}. If you cannot see it, your attack has Disadvantage.`);
   }
   // Weapon mastery.

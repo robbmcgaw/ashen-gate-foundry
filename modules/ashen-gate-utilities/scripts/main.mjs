@@ -17,7 +17,8 @@ import {stashFolderId,migrateFolders,SETTING as FOLDER_SETTING} from './folder-n
 import {executeExchange,exchange,quoteExchange,exchangeHTML,bindExchange,fundFee,FUND_FEE_MAX,FUND_SLOW,fundRequest} from './party-fund.mjs';
 import {importApi} from './shop-import.mjs';
 import {installItemTips,uuidTipAttrs} from './item-tips.mjs';
-import {registerAttackPanelSettings,installAttackPanel} from './attack-panel.mjs';
+import {registerAttackPanelSettings,installAttackPanel,setGrantBridge} from './attack-panel.mjs';
+import {executeConsumeGrant} from './panel-extras.mjs';
 import {OPTION_GROUPS,hiddenGroups} from './panel-extras-core.mjs';
 import {SETTING as AP_SETTING} from './attack-panel-core.mjs';
 
@@ -235,7 +236,7 @@ function attackPanelCard(){
  const box=(key,checked,text,hint)=>`<div class="agu-setting"><label class="ag-field ag-field--inline"><input type="checkbox" data-agp-setting="${key}" ${checked?'checked':''}>${E(text)}</label><p class="ag-field__hint agu-setting__hint">${E(hint)}</p></div>`;
  const hidden=hiddenGroups(game.settings.get(ID,AP_SETTING.HIDDEN));
  const options=`<fieldset class="agu-setting agu-panel-options"><legend>Panel options</legend>${OPTION_GROUPS.map(g=>`<div class="agu-setting"><label class="ag-field ag-field--inline"><input type="checkbox" data-agp-option="${E(g.id)}" ${hidden.includes(g.id)?'':'checked'}>Show ${E(g.label.toLowerCase())}</label><p class="ag-field__hint agu-setting__hint">${E(g.hint)}</p></div>`).join('')}</fieldset>`;
- return `<section class="ag-card agu-card agu-attack-panel" aria-label="Attack and Damage panel"><h2>Attack and Damage panel <span class="ag-badge ag-badge--warn agu-now" ${tip('These settings apply to you now and are remembered on this browser')}><i class="fa-solid fa-bolt" aria-hidden="true"></i> Applies now</span></h2>${box(AP_SETTING.ENABLED,on,'Use the Attack and Damage panel','One window for the attack and then the damage, instead of dnd5e\'s two roll windows. Off: dnd5e\'s own windows, as before.')}${box(AP_SETTING.AUTO,auto,'Auto-advance to damage on a hit','On: after an attack that hits a target, the panel moves on to damage by itself. Off: it waits on the result with Continue to damage.')}${game.user.isGM?box(AP_SETTING.SHOW_AC_MISS,game.settings.get(ID,AP_SETTING.SHOW_AC_MISS)===true,'Show AC on misses (GM only)','On: your own result rows also show the target\'s AC after a miss. Players never see it. Off: AC is shown after a hit only.'):''}${options}</section>`;
+ return `<section class="ag-card agu-card agu-attack-panel" aria-label="Attack and Damage panel"><h2>Attack and Damage panel <span class="ag-badge ag-badge--warn agu-now" ${tip('These settings apply to you now and are remembered on this browser')}><i class="fa-solid fa-bolt" aria-hidden="true"></i> Applies now</span></h2>${box(AP_SETTING.ENABLED,on,'Use the Attack and Damage panel','One window for the attack and then the damage, instead of dnd5e\'s two roll windows. Off: dnd5e\'s own windows, as before.')}${box(AP_SETTING.AUTO,auto,'Auto-advance to damage on a hit','On: after an attack that hits a target, the panel moves on to damage by itself. Off: it waits on the result with Continue to damage.')}${box(AP_SETTING.AUTO_MODE,game.settings.get(ID,AP_SETTING.AUTO_MODE)!==false,'Auto-detect advantage and disadvantage','On: the panel pre-selects Advantage, Normal or Disadvantage from the target (Guiding Bolt, Faerie Fire, conditions), your own conditions, long range and a hostile creature next to you, and says why. You can always change it. Off: only dnd5e\'s own choice is used. Guiding Bolt\'s effect is also ended after your attack.')}${game.user.isGM?box(AP_SETTING.SHOW_AC_MISS,game.settings.get(ID,AP_SETTING.SHOW_AC_MISS)===true,'Show AC on misses (GM only)','On: your own result rows also show the target\'s AC after a miss. Players never see it. Off: AC is shown after a hit only.'):''}${options}</section>`;
 }
 function rollsCurrent(app){const active=activeSession(),res=getResult();
  const idle=res?resultView(res):isGM()?empty('No rolls running','Start one with Start Rolls below.',{icon:'fa-dice-d20'}):empty('No roll requested yet','When your GM asks for a roll, it appears here.',{icon:'fa-dice-d20'});
@@ -621,6 +622,8 @@ const gmHandlers={
  'shop-buy':async(msg,user)=>executeBuy(msg,user),
  'shop-sell':async(msg,user)=>executeSell(msg,user),
  'service-use':async(msg,user)=>executeServiceUse(msg,user),
+ /** 0.41.1: a player's attack ended a one-time effect (Guiding Bolt) on a creature they do not own; the checks are in verifyConsume. */
+ 'consume-grant':async(msg,user)=>executeConsumeGrant(msg,user),
  'fund-exchange':async(msg,user)=>executeExchange(msg,user)
 };
 /** Broadcasts every client handles: the consent poll itself. */
@@ -1582,7 +1585,7 @@ Hooks.once('ready',()=>{
  // 0.24.0: item tooltips and click-to-open for shop, sale and stash items in every window and dialog.
  installItemTips();
  // 0.40.0: the Attack and Damage panel; fail-soft, logs one warning and leaves dnd5e's dialogs alone if dnd5e lacks what it needs.
- try{installAttackPanel();}catch(e){console.warn(`[${ID}] Could not set up the Attack and Damage panel; dnd5e's own roll dialogs are used.`,e);}
+ try{setGrantBridge(data=>requestGM('consume-grant',data));installAttackPanel();}catch(e){console.warn(`[${ID}] Could not set up the Attack and Damage panel; dnd5e's own roll dialogs are used.`,e);}
  const m=game.modules.get(ID);
  m.api={version:VERSION,contract:'ag-utilities/0.2-alpha',open,playerAccess:{contract:'ag-player-access/1',getState:()=>({contract:'ag-player-access/1',moduleId:ID,audience:'player',playerAccessEnabled:game.settings.get(ID,'playerAccessEnabled'),configurable:true}),setEnabled:async enabled=>{if(!isGM())throw Error('GM only.');if(typeof enabled!=='boolean')throw TypeError('Boolean required.');await game.settings.set(ID,'playerAccessEnabled',enabled);return m.api.playerAccess.getState();}},
   conditions:{contract:'ag-utilities-conditions/1',canChangeActor,icons:{get:()=>({...conditionIcons()}),set:setConditionIcon,reset:id=>setConditionIcon(id,'')},isPlayerCharacter:a=>isPlayerCharacter(a,[...game.users]),choices:()=>conditionChoices().map(c=>({...c})),choiceReport:()=>{if(!isGM())throw Error('GM only.');const r=analyzeConditionChoices(statusList(),conditionOpts());return {listed:r.rows,removed:r.removed,similar:r.near};},isUnlocked:actorId=>isUnlocked(getUnlocks(),actorId),setUnlocked,canRemove:(actorId,statusId)=>permitted()&&canRemove(game.actors.get(actorId),statusId),remove:removeCondition,canApply:(actorId,statusId)=>permitted()&&applyDecision({user:game.user,actor:game.actors.get(actorId),statusId:resolveStatusId(statusId,nativeIds()),...conditionRules()}).ok,apply:applyCondition,ownersManage,setOwnersManage,isController:(userId=game.user?.id)=>controlsConditions(game.users.get(userId)),controllers:()=>{if(!isGM())throw Error('GM only.');return controllerList();},setController,openOverlay:openOverlayAndRemember,closeOverlay:()=>game.settings.set(ID,'overlayOpen',false),isOverlayOpen,toggleOverlay},
