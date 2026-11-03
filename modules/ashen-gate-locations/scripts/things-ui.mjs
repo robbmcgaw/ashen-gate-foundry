@@ -15,6 +15,39 @@ const things = () => api().things;
 const STATE_ICONS = {hidden: 'fa-solid fa-eye-slash', unidentified: 'fa-solid fa-circle-question', revealed: 'fa-solid fa-eye'};
 /** True when Foundry's rich text editor element (<prose-mirror>, V13+) is there. Otherwise the lore is a plain textarea. */
 export const richEditorAvailable = () => { try { return !!globalThis.customElements?.get?.('prose-mirror'); } catch { return false; } };
+/**
+ * 0.54.0: Things lore is player-facing, so the rich editor must not offer its Secret block (GM-only text does not belong in a player card, and the sanitizer would
+ * strip it anyway). Hides every control inside the editor that inserts one: Foundry labels it `data-action="secret"` and "Secret". Returns how many it hid.
+ * Safe on any element (no DOM, no controls: 0); calling it again is harmless.
+ */
+export function hideSecretControl(root) {
+  let n = 0;
+  try {
+    const hit = el => {
+      const bits = [el.getAttribute?.('data-action'), el.getAttribute?.('data-tooltip'), el.getAttribute?.('aria-label'), el.getAttribute?.('title'), el.getAttribute?.('data-secret') != null ? 'secret' : '', el.dataset?.action];
+      if (bits.some(b => /^secret$/i.test(String(b ?? '').trim()) || /^editor\.secret$/i.test(String(b ?? '').trim()))) return true;
+      return /^(button|li)$/i.test(el.tagName ?? '') && !el.children?.length && /^secret$/i.test(String(el.textContent ?? '').trim());
+    };
+    for (const el of root?.querySelectorAll?.('[data-action], [data-tooltip], [aria-label], [title], [data-secret], menu li, button') ?? []) {
+      if (!hit(el)) continue;
+      if (el.hidden !== true) n++;
+      el.hidden = true; el.setAttribute?.('hidden', ''); el.setAttribute?.('aria-hidden', 'true'); if (el.style) el.style.display = 'none';
+      if (el.tabIndex !== undefined && el.tabIndex !== -1) { try { el.tabIndex = -1; } catch { /* ignore */ } }
+    }
+  } catch { /* the editor keeps its menu; the sanitizer still strips secret blocks */ }
+  return n;
+}
+/** Keeps the Secret control hidden while the editor builds and rebuilds its menu (dropdowns draw on first open). */
+export function watchSecretControl(editor) {
+  hideSecretControl(editor);
+  try {
+    const M = globalThis.MutationObserver;
+    if (!M) return null;
+    const mo = new M(() => hideSecretControl(editor));
+    mo.observe(editor, {childList: true, subtree: true});
+    return mo;
+  } catch { return null; }
+}
 const NAV_KEYS = /^(Arrow|Page|Home$|End$|Tab$|Shift$|Control$|Alt$|Meta$|Escape$|CapsLock$|F\d)/;
 /** An edit in the rich editor that may fire no input event: a toolbar button (bold, lists ...), a typed key, paste or drop. */
 export const editorEdit = ev => ev?.type === 'click' ? !!ev.target?.closest?.('button, [data-action], menu li') : ev?.type === 'keyup' ? !NAV_KEYS.test(String(ev.key ?? '')) : true;
@@ -162,7 +195,9 @@ export class ThingsPane {
       : '<p class="agl-hint">No player accounts in this world yet.</p>';
     return `<section class="ag-card agl-section"><header class="ag-card__head"><h3>Who Can See It</h3>${d.id ? this.h.NOW : '<span class="agl-hint">Saved with Save Changes</span>'}</header>
       <div class="ag-cluster" role="radiogroup" aria-label="Who can see this thing">${radio('everyone', 'Everyone')}${radio('selected', 'Chosen players')}</div>${list}
-      <p class="agl-hint">${a.mode === 'selected' ? 'Only ticked players get this card, even a single player, and only while it is Unidentified or Revealed.' : 'Every player gets this card once it is Unidentified or Revealed.'}</p></section>`;
+      ${a.mode === 'selected' ? `<label class="ag-field ag-field--inline agl-switch"><input type="checkbox" data-thing-audience="others" ${a.othersUnidentified ? 'checked' : ''}> Everyone else sees it as unidentified</label>
+      <p class="agl-hint">Players you did not pick see only this Thing's unidentified label and teaser, never its name, image, group, lore or item; they cannot open the real card. A Hidden Thing still shows nobody anything.</p>` : ''}
+      <p class="agl-hint">${a.mode === 'selected' ? `Only ticked players get this card, even a single player, and only while it is Unidentified or Revealed. ${a.othersUnidentified ? 'Everyone else sees only the unidentified card.' : 'Everyone else sees nothing, exactly as if it were Hidden.'}` : 'Every player gets this card once it is Unidentified or Revealed.'}</p></section>`;
   }
 
   /** The card players currently hold for this draft (its last published copy), or null. */
@@ -176,7 +211,7 @@ export class ThingsPane {
   worldLabel() { try { return String(game.settings.get(MODULE_ID, 'unidentifiedThingLabel') || '').trim() || DEFAULT_UNIDENTIFIED_THING_LABEL; } catch { return DEFAULT_UNIDENTIFIED_THING_LABEL; } }
   /** The lore field: Foundry's rich text editor when it exists, else a plain textarea (the same text, saved the same way). */
   loreFieldHtml(d) {
-    const hint = '<p class="agl-hint">Players read this once the Thing is Revealed and Published. Basic formatting (bold, italics, lists, headings) is kept. Links, images, scripts and secret blocks are removed when you save.</p>';
+    const hint = '<p class="agl-hint">Players read this once the Thing is Revealed and Published. Basic formatting (bold, italics, lists, headings) is kept. Links, images, scripts and secret blocks are removed when you save, and the editor has no Secret button.</p>';
     if (richEditorAvailable()) {
       return `<div class="ag-field agl-field agl-lore" role="group" aria-labelledby="agl-thing-lore-label"><span id="agl-thing-lore-label" class="agl-lore__label">Lore</span>
         <prose-mirror class="agl-thing__editor" id="agl-thing-lore" name="lore" data-thing-lore value="${esc(loreForEditor(d.lore))}"></prose-mirror>${hint}</div>`;
@@ -261,6 +296,7 @@ export class ThingsPane {
     const editor = root.querySelector('prose-mirror[data-thing-lore]');
     if (editor) {
       try { this.editorBase = typeof editor.value === 'string' ? editor.value : null; } catch { this.editorBase = null; }
+      watchSecretControl(editor);   // 0.54.0: no Secret block in player-facing lore
       for (const type of ['change', 'input', 'keyup', 'paste', 'drop', 'click', 'focusout']) editor.addEventListener(type, ev => {
         if (!editorEdit(ev)) return;
         if (type === 'paste' || type === 'drop' || type === 'click') setTimeout(() => this.syncEditor(editor), 0); else this.syncEditor(editor);
@@ -370,8 +406,9 @@ export class ThingsPane {
   }
   async onAudience(el) {
     const d = this.draft; if (!d) return;
-    const a = d.audience, next = {mode: a.mode, userIds: [...a.userIds]};
+    const a = d.audience, next = {mode: a.mode, userIds: [...a.userIds], othersUnidentified: a.othersUnidentified === true};
     if (el.dataset.thingAudience === 'mode') next.mode = el.value;
+    else if (el.dataset.thingAudience === 'others') next.othersUnidentified = el.checked;
     else next.userIds = el.checked ? [...new Set([...next.userIds, el.value])] : next.userIds.filter(u => u !== el.value);
     if (!d.id) { d.audience = next; this.touch(); return this.app.render(); }
     const saved = await things().setAudience(d.id, next);

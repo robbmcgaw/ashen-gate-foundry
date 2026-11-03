@@ -25,9 +25,9 @@ async function world() {
   game.users = [gm, player, p2, p3];
   game.user = gm;
   const items = new Map([[SWORD.uuid, SWORD]]);
-  const mod = {version: '0.53.0', active: true};
+  const mod = {version: '0.54.0', active: true};
   const playerIds = () => [player.id, p2.id, p3.id];
-  mod.api = createApi({version: '0.53.0', isGM: () => game.user.isGM, playerAccessEnabled: () => access, setPlayerAccess: async v => { access = v; },
+  mod.api = createApi({version: '0.54.0', isGM: () => game.user.isGM, playerAccessEnabled: () => access, setPlayerAccess: async v => { access = v; },
     readAll, writeAll, readViews, placeNote, open: () => {}, openLocation: () => {}, playerIds,
     things: {readAll: readThings, writeAll: writeThings, readViews: readThingViews, playerIds, resolveItem: async uuid => items.get(uuid) ?? null,
       canOpen: uuid => itemAccess(uuid, game.user, {fromUuidSync: u => items.get(u)}), open: async () => {}}});
@@ -298,7 +298,7 @@ test('rename: header, launcher, help, tabs and manifest say Codex; the id, names
   const app = new LocationsApp(); app.element = null;
   const html = await app._renderHTML();
   assert.match(html, /<h1><span class="ag-header__brand">Ashen Gate<\/span> \| Codex<\/h1>/);
-  assert.deepEqual([...html.matchAll(/role="tab" data-tab="(\w+)"/g)].map(m => m[1]), ['locations', 'things', 'travel', 'setup']);
+  assert.deepEqual([...html.matchAll(/role="tab" data-tab="(\w+)"/g)].map(m => m[1]), ['locations', 'people', 'things', 'travel', 'setup']);
   assert.match(html, /fa-map-location-dot" aria-hidden="true"><\/i> Places</); assert.match(html, /<\/i> Things</);
   assert.doesNotMatch(html, /\| Locations<\/h1>/);
   assert.match(fs.readFileSync(new URL('../scripts/app.mjs', import.meta.url), 'utf8'), /title: 'Ashen Gate \| Codex'/);

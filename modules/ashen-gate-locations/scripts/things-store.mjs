@@ -7,9 +7,9 @@
  *    can read it. Pages of deleted Things are removed.
  */
 import {MODULE_ID} from './model.mjs';
-import {isGM, assertGM, ownershipFor} from './store.mjs';
+import {isGM, assertGM, ownershipFor, players} from './store.mjs';
 import {folderIdOrNull} from './ag-folders.mjs';
-import {normalizeThing, thingView, cleanView, viewHtml, DEFAULT_UNIDENTIFIED_THING_LABEL} from './things.mjs';
+import {normalizeThing, thingView, companionView, cleanView, viewHtml, inThingAudience, DEFAULT_UNIDENTIFIED_THING_LABEL} from './things.mjs';
 
 const ROLE_GM = 'gm-data';
 const ROLE_THINGS = 'things-view';
@@ -58,6 +58,20 @@ export function thingPageData(thing, label = unidentifiedThingLabel()) {
   };
 }
 
+/**
+ * 0.54.0: the companion page data for a Thing whose "Everyone else sees it as unidentified" is on, else null. It holds the label and teaser only, under the
+ * Thing's own opaque companion key. Ownership is the mirror of the real page: OBSERVER for every player NOT chosen (and as the default, so a player created
+ * later is covered), NONE for the chosen players, who read the real card.
+ */
+export function companionPageData(thing, label = unidentifiedThingLabel()) {
+  const view = companionView(thing, {label});
+  if (!view) return null;
+  const L = levels(), own = {default: L.OBSERVER};
+  for (const u of players()) own[u.id] = inThingAudience(thing, u.id) ? L.NONE : L.OBSERVER;
+  return {name: view.name, type: 'text', text: {content: viewHtml(view), format: htmlFormat()}, ownership: own,
+    flags: {[MODULE_ID]: {companionKey: view.key, view: JSON.stringify(view)}}};
+}
+
 export async function syncThingViews(things) {
   assertGM();
   const list = things.map(normalizeThing).filter(t => t.id && t.key);
@@ -67,8 +81,20 @@ export async function syncThingViews(things) {
   const label = unidentifiedThingLabel();
   const pages = new Map();
   for (const p of journal.pages) { const key = p.getFlag(MODULE_ID, 'thingKey'); if (key && !pages.has(key)) pages.set(key, p); }
+  const companions = new Map();
+  for (const p of journal.pages) { const key = p.getFlag(MODULE_ID, 'companionKey'); if (key && !companions.has(key)) companions.set(key, p); }
   const create = [], update = [], used = new Set();
   for (const t of list) {
+    const cdata = companionPageData(t, label);
+    if (cdata) {
+      const cpage = companions.get(t.companionKey);
+      if (!cpage) create.push(cdata);
+      else {
+        used.add(cpage.id);
+        const same = cpage.name === cdata.name && cpage.getFlag(MODULE_ID, 'view') === cdata.flags[MODULE_ID].view && sameOwnership(cpage.ownership, cdata.ownership);
+        if (!same) update.push({_id: cpage.id, ...cdata});
+      }
+    }
     const data = thingPageData(t, label), page = pages.get(t.key);
     if (!page) { create.push(data); continue; }
     used.add(page.id);
@@ -86,7 +112,7 @@ export function readThingViews() {
   const journal = byRole(ROLE_THINGS);
   if (!journal) return [];
   return [...journal.pages]
-    .filter(p => isGM() || p.testUserPermission(game.user, 'OBSERVER'))
+    .filter(p => isGM() ? !p.getFlag(MODULE_ID, 'companionKey') : p.testUserPermission(game.user, 'OBSERVER'))   // the GM list is the records; a companion is only a player's unidentified card
     .map(p => { try { return JSON.parse(p.getFlag(MODULE_ID, 'view') || 'null'); } catch { return null; } })
     .map(cleanView).filter(Boolean)
     .sort((a, b) => a.name.localeCompare(b.name));
