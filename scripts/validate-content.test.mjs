@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkContent, validateTargets } from './validate-content.mjs';
+import { checkContent, validateTargets, actorMultiattackErrors, provenanceApprovalErrors, folderPathWarnings, MULTIATTACK_RULE_FATAL, PROVENANCE_RULE_FATAL } from './validate-content.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const playtest = path.join(root, 'test-fixtures/playtest');
@@ -429,4 +429,58 @@ test('ag-downtime-source/0.1 files are checked with Downtime\'s own validator, a
   assert.match((await checkContent(file([activity({slots: 0})]), 'x.json')).errors[0], /slots must be/);
   assert.match((await checkContent(file([activity({color: 'red'})]), 'x.json')).errors[0], /unknown field "color"/);
   assert.match((await checkContent({...file([activity()]), schema_version: 'ag-downtime-source/9'}, 'x.json')).errors[0], /schema_version/);
+});
+
+const actor = (items, over = {}) => ({id: 'CRE-TEST-BEAST', entity_type: 'NPC', status: 'draft', version: '1.0.0',
+  provenance: {sources: ['[TEST] synthetic']}, visibility: 'gm', refs: [],
+  foundry: {document_type: 'Actor', folder_path: 'Ashen Gate/Test', data: {name: '[TEST] Beast', type: 'npc', items}}, ...over});
+const feat = (name, extra = {}) => ({name, type: 'feat', system: {}, ...extra});
+const withFlag = multiattack => feat('Multiattack', {flags: {'ashen-gate-battle-sim': {multiattack}}});
+
+test('Actor Multiattack / Extra Attack features need valid Battle Sim data, named after other items on the actor', async () => {
+  const errs = rec => actorMultiattackErrors(rec).join('\n');
+  const ok = {options: [[{attack: 'bite', count: 2}], [{any: ['Bite', 'Claw'], count: 2}], [{any: '*', count: 1}]]};
+  assert.deepEqual(actorMultiattackErrors(actor([withFlag(ok), feat('Bite'), feat('Claw')])), []);
+  assert.deepEqual(actorMultiattackErrors(actor([feat('Bite')])), []);
+  assert.match(errs(actor([feat('Multiattack'), feat('Bite')])), /flags\.ashen-gate-battle-sim\.multiattack is missing/);
+  assert.match(errs(actor([feat('Multi-attack'), feat('Bite')])), /missing/);
+  assert.match(errs(actor([feat('Extra Attack'), feat('Bite')])), /missing/);
+  assert.match(errs(actor([feat('Fighting Style', {system: {identifier: 'extra-attack'}})])), /missing/);
+  assert.match(errs(actor([withFlag({options: []}), feat('Bite')])), /not valid/);
+  assert.match(errs(actor([withFlag({options: [[]]}), feat('Bite')])), /not valid/);
+  assert.match(errs(actor([withFlag({options: [[{attack: 'Bite', count: 7}]]}), feat('Bite')])), /not valid/);
+  assert.match(errs(actor([withFlag({options: [[{any: [], count: 2}]]}), feat('Bite')])), /not valid/);
+  assert.match(errs(actor([withFlag({options: [[{attack: 'Tail', count: 1}]]}), feat('Bite')])), /"Tail", which is not another item/);
+  assert.match(errs(actor([withFlag({options: [[{attack: 'multiattack', count: 1}]]}), feat('Bite')])), /names the feature itself/);
+  assert.deepEqual(actorMultiattackErrors({...actor([feat('Multiattack')]), foundry: {document_type: 'Item', data: {name: 'Multiattack'}}}), []);
+});
+
+test('the Multiattack rule is fatal and reaches checkContent', async () => {
+  assert.equal(MULTIATTACK_RULE_FATAL, true);
+  const r = await checkContent(pack([actor([feat('Multiattack'), feat('Bite')])]));
+  assert.ok(r.errors.some(e => /CRE-TEST-BEAST: feature "Multiattack"/.test(e)), JSON.stringify(r));
+});
+
+test('provenance never records approval or Robb; status is the only marker', async () => {
+  const bad = ['Approved by Robb 2026-10-19', 'awaiting live verification', 'Verification pending', 'for his review', 'standing approval',
+    'under review', 'draft until he says', 'proposed by GPT', 'not canon yet', 'unapproved', 'review candidate', 'draft for the table', "at Robb's direction"];
+  for (const s of bad) assert.equal(provenanceApprovalErrors({id: 'X-TEST', provenance: {sources: ['[TEST] ok', s]}}).length, 1, s);
+  assert.deepEqual(provenanceApprovalErrors({id: 'X-TEST', provenance: {sources: ['[TEST] synthetic', 'Synthetic test data (not canon)']}}), []);
+  assert.deepEqual(provenanceApprovalErrors({id: 'X-TEST', provenance: {sources: ['Bestiary reconstruction, October 2026']}}), []);
+  assert.deepEqual(provenanceApprovalErrors({id: 'X-TEST'}), []);
+  for (const k of ['approval', 'prior_content_review_status', 'authoring_state'])
+    assert.match(provenanceApprovalErrors({id: 'X-TEST', provenance: {sources: ['[TEST] ok'], [k]: 'x'}}).join(), new RegExp(`provenance\\.${k} records approval state`));
+  assert.equal(PROVENANCE_RULE_FATAL, true);
+  const r = await checkContent(pack([item({provenance: {sources: ['[TEST] ok', 'Approved by Robb']}})]));
+  assert.ok(r.errors.some(e => /ITEM-TEST-LANTERN: provenance\.sources\[1\] contains approval wording/.test(e)), JSON.stringify(r));
+});
+
+test('foundry.folder_path that is deep or names a working state is a warning, never an error', async () => {
+  const rec = fp => ({id: 'X-TEST', foundry: {folder_path: fp}});
+  assert.deepEqual(folderPathWarnings(rec('Ashen Gate/Creatures/Beasts')), []);
+  assert.match(folderPathWarnings(rec('Ashen Gate/A/B/C/D'))[0], /^WARNING X-TEST: .*5 segments/);
+  for (const seg of ['Sandbox', 'Development', 'Approved', 'Draft', 'Alpha', 'Beta']) assert.match(folderPathWarnings(rec(`Ashen Gate/${seg}/Items`)).join(), /working state/, seg);
+  const r = await checkContent(pack([item({foundry: {document_type: 'Item', folder_path: 'Ashen Gate/Sandbox', data: {name: '[TEST] x', type: 'loot'}}})]));
+  assert.deepEqual(r.errors, []);
+  assert.ok(r.notes.some(n => /^WARNING ITEM-TEST-LANTERN/.test(n)));
 });
