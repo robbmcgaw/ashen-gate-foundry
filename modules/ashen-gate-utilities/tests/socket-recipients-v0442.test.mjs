@@ -94,6 +94,6 @@ test('shop ping carries no shop id or name and goes to players only', () => {
 });
 test('version 0.44.2, docs', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
-  assert.equal(JSON.parse(read('../module.json')).version, '0.44.3'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.44\.3\/ashen-gate-utilities\.zip$/);
-  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.44\.3'/); assert.match(read('../CHANGELOG.md'), /^## 0\.44\.3/); assert.ok(read('../README.md').includes('Socket messages'));
+  assert.equal(JSON.parse(read('../module.json')).version, '0.44.4'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.44\.4\/ashen-gate-utilities\.zip$/);
+  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.44\.4'/); assert.match(read('../CHANGELOG.md'), /^## 0\.44\.4/); assert.ok(read('../README.md').includes('Socket messages'));
 });

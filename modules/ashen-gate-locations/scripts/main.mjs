@@ -25,8 +25,11 @@ import {itemAccess, addItemWithNotice, DEFAULT_UNIDENTIFIED_THING_LABEL} from '.
 import {createPeopleService, PEOPLE_QUERY, SOURCE_MODULE, rawFlag} from './people-service.mjs';
 import {isNpcDefinition} from './people.mjs';
 import {askRevealTo} from './people-reveal-dialog.mjs';
+import {adoptDock} from './ag-dock-register.mjs';
+import {DOCK_ENTRIES} from './dock-entries.mjs';
+adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 
-const VERSION = '0.55.2';
+const VERSION = '0.55.3';
 const playerAccessEnabled = () => game.settings.get(MODULE_ID, 'playerAccessEnabled') === true;
 /** Player Access as `user` (default: this client) sees it: the world setting, or ON for a Test player (ag-test-players/1, set in General Manager). */
 const playerAccessFor = (user = game.user) => playerAccessEnabled() || isTestPlayer(user, game);
