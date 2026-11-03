@@ -200,6 +200,8 @@ A **Mount** box (larger, first) and up to three **Pet** boxes. In a narrow windo
 Permissions are checked in the data layer: the character's owner or the GM may change companions, and players are refused while the GM hides the Companions part. Only the GM can change pet slots and companion types. A level backup copy is never a target.
 
 ## Permissions
+
+Socket messages (0.75.1): a request for the GM client goes to the connected GMs only, and its receipt to the player who asked; no other client receives either.
 Owners and the GM can change and roll. Observers can look only (the actions refuse them too, not just the buttons). Limited viewers see portrait and name. Parts the GM hides from players are refused to players in the Hub's actions too (see Player visibility).
 
 ## Public API

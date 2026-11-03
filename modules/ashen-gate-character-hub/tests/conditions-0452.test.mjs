@@ -74,7 +74,7 @@ test('an unlinked token: a player Utilities allows asks the GM client, which che
   assert.deepEqual(gob.calls.at(-1), ['toggleStatusEffect', 'prone', {active: true}]);
   assert.deepEqual(asked.at(-1), ['gob', 'prone', true, 'owner'], 'the GM client asked Utilities about the requester, not about itself');
   const receipt = sent.at(-1); assert.deepEqual([receipt.type, receipt.ok], ['receipt', true]);
-  game.user = gm; await marks.onSocket(receipt);
+  game.user = gm; await marks.onSocket(receipt, 'gm');
   assert.equal((await pending).ok, true);
 });
 
