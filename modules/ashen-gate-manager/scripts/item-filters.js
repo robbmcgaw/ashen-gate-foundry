@@ -85,7 +85,7 @@ export function sharedMatch(e, f = {}) {
 
 /**
  * Items sub-tabs (0.46.0: text sub-tabs, was an icon rail). Ids are unchanged so saved views and links keep working.
- * NPC Codex is its own top-level tab and Adopt & tag moved to GM Setup → Developer Tools (see resolveTab).
+ * Adopt & tag moved to GM Setup → Developer Tools (see resolveTab). The NPC Codex tab was removed in 0.104.0 (it is Codex > People now).
  * `filters` marks the views the shared filter toolbar applies to.
  */
 export const ITEM_VIEWS = Object.freeze([
@@ -97,11 +97,10 @@ export const ITEM_VIEWS = Object.freeze([
   {id: 'assets', label: 'Assets', icon: 'fa-solid fa-images', filters: false},
   {id: 'export', label: 'Export', icon: 'fa-solid fa-file-export', filters: false}
 ].map(v => Object.freeze(v)));
-/** Top-level tabs (0.46.0), GM Setup last. Import history is a sub-tab of Import. */
+/** Top-level tabs (0.46.0; five since 0.104.0 removed the NPC Codex tab), GM Setup last. Import history is a sub-tab of Import. */
 export const MANAGER_TABS = Object.freeze([
   {id: 'import', label: 'Import', icon: 'fa-solid fa-file-import'},
   {id: 'items', label: 'Items', icon: 'fa-solid fa-boxes-stacked'},
-  {id: 'codex', label: 'NPC Codex', icon: 'fa-solid fa-address-book'},
   {id: 'modules', label: 'Modules', icon: 'fa-solid fa-grip'},
   {id: 'scenes', label: 'Scenes', icon: 'fa-solid fa-cloud-sun'},
   {id: 'setup', label: 'GM Setup', icon: 'fa-solid fa-gears', gm: true}
@@ -109,18 +108,19 @@ export const MANAGER_TABS = Object.freeze([
 export const IMPORT_VIEWS = Object.freeze(['package', 'history']);
 export const SETUP_VIEWS = Object.freeze(['general', 'screen', 'sources', 'developer']);
 /** Pre-0.36.0 Library rail ids → Items views (codex and adopt now live elsewhere; resolveTab moves them). */
-const LIBRARY_SECTION_VIEW = Object.freeze({records: 'records', check: 'checks', export: 'export', adopt: 'adopt', codex: 'codex'});
+const LIBRARY_SECTION_VIEW = Object.freeze({records: 'records', check: 'checks', export: 'export', adopt: 'adopt'});
 
 /**
  * Old tab and view ids keep working (saved links, other modules, macros): browse → Items → Browse, library → Items →
  * Records (or the Library rail section it was on), organize → Folders, corelinks → Core links, history → Import →
  * Import history, appearance (a tab until 0.38.0, then a header menu until 0.46.0) → GM Setup → General. The Items
- * views codex and adopt (until 0.46.0) open the NPC Codex tab and GM Setup → Developer Tools. Extra keys
+ * view adopt (until 0.46.0) opens GM Setup → Developer Tools. 0.104.0: the NPC Codex tab is gone, so the old tab id `codex` and the Items view `codex`
+ * land on Import and Items → Browse (nothing throws, nothing is lost: the NPC Codex lives in Codex > People). Extra keys
  * (importView, setupTab) are only present when the old id asked for a sub-tab. Anything else is unchanged.
  */
 export function resolveTab(tab, {view = 'all', librarySection = null} = {}) {
   const known = id => ITEM_VIEWS.some(v => v.id === id);
-  const items = v => v === 'codex' ? {tab: 'codex', view: 'all'} : v === 'adopt' ? {tab: 'setup', view: 'all', setupTab: 'developer'} : {tab: 'items', view: known(v) ? v : 'all'};
+  const items = v => v === 'adopt' ? {tab: 'setup', view: 'all', setupTab: 'developer'} : {tab: 'items', view: known(v) ? v : 'all'};
   const keep = known(view) ? view : 'all';
   switch (tab) {
     case 'appearance': return {tab: 'setup', view: keep, setupTab: 'general'};

@@ -163,87 +163,6 @@
 .agpreview-card{position:relative;max-width:100%;margin:0 0 var(--ag-space-2);padding:var(--ag-space-2);overflow:hidden;border:1px solid var(--ag-border-strong);border-radius:var(--ag-radius);background:var(--ag-surface)}
 .agpreview-card img{max-width:100%}
 
-/* ---------- NPC Codex tab (GM) ---------- */
-.agcodex-row{display:grid;grid-template-columns:auto minmax(0,1fr);justify-content:stretch;gap:var(--ag-space-3);align-items:center;width:100%;min-height:var(--ag-row-h);padding:var(--ag-space-2) var(--ag-space-3);
-  border:0;border-left:3px solid transparent;border-radius:0;background:transparent;text-align:left;font-weight:400}
-.agcodex-row:hover{background:var(--ag-surface-hover)}
-.agcodex-row.is-focused{background:var(--ag-row-selected);border-left-color:var(--ag-accent)}
-.agcodex-row__text{display:grid;gap:var(--ag-space-1);min-width:0}
-.agcodex-portrait,.agm-codex-portrait{display:grid;place-items:center;flex:none;width:var(--ag-icon-chip);height:var(--ag-icon-chip);object-fit:cover;object-position:top;border:1px solid var(--ag-border);border-radius:50%;
-  background:var(--ag-surface-sunken);color:var(--ag-accent-ink);font-weight:700}
-.agcodex-portrait--lg{width:var(--ag-portrait);height:var(--ag-portrait);font-size:var(--ag-text-xl)}
-.agcodex-field{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--ag-space-2) var(--ag-space-3);align-items:start;padding:var(--ag-space-2) 0;border-bottom:1px solid var(--ag-border)}
-.agcodex-field--discovery{padding-top:0}
-.agcodex-field p{margin:var(--ag-space-1) 0 0}
-.agcodex-label{color:var(--ag-muted);font-size:var(--ag-text-xs);letter-spacing:.06em;text-transform:uppercase}
-.agcodex-value{margin:var(--ag-space-1) 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
-ul.agcodex-value{padding-left:var(--ag-space-5);white-space:normal}
-.agcodex-control{display:grid;justify-items:end;gap:var(--ag-space-1)}
-/* Who knows: the kit segmented radio group (Hidden | Party) and a Characters menu beside it. */
-.agcodex-seg-wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--ag-space-1)}
-.agcodex-seg>.agcodex-seg__party[aria-checked="true"]{color:var(--ag-ok-ink)}
-.agcodex-chars>summary{list-style:none}
-.agcodex-chars>summary::-webkit-details-marker{display:none}
-.agcodex-chars>summary.is-on{border-color:var(--ag-accent);background:var(--ag-accent-soft);color:var(--ag-accent-ink)}
-.agcodex-reveals-head{align-items:center;margin:0 0 var(--ag-space-2)}
-.agcodex-chars__pop{top:calc(100% + var(--ag-space-1));right:0;bottom:auto;left:auto;min-width:12rem;max-height:15rem;overflow:auto}
-.agcodex-chars__pop label{display:flex;align-items:center;gap:var(--ag-space-2);padding:var(--ag-space-1) var(--ag-space-2)}
-.agcodex-chips{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--ag-space-1);max-width:18rem}
-.agcodex-rowwrap{display:flex;align-items:center;gap:var(--ag-space-1);padding-right:var(--ag-space-2)}
-.agcodex-rowwrap>.agcodex-row{flex:1 1 auto;min-width:0;width:auto}
-.agcodex-revealto{flex:none}
-.agcodex-bulk{display:grid;gap:var(--ag-space-2);margin:0 0 var(--ag-space-3);padding:var(--ag-space-3);border:1px solid var(--ag-border);border-radius:var(--ag-radius);background:var(--ag-surface)}
-.agcodex-bulk h4{margin:0}
-.agcodex-bulk__cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:var(--ag-space-3)}
-.agcodex-bulk__group{display:grid;gap:var(--ag-space-1);align-content:start;min-width:0;margin:0;padding:0;border:0}
-.agcodex-bulk__group>legend{padding:0;color:var(--ag-muted);font-size:var(--ag-text-xs);letter-spacing:.06em;text-transform:uppercase}
-.agcodex-bulk__tools,.agcodex-dialog__tools{display:flex;flex-wrap:wrap;gap:var(--ag-space-1)}
-.agcodex-bulk__chars{display:grid;gap:var(--ag-space-1);max-height:12rem;overflow:auto}
-.agcodex-bulk__actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ag-space-2)}
-.agcodex-note{margin:0;min-height:var(--ag-control-h-sm);color:var(--ag-ok-ink)}
-.agcodex-note--warn{color:var(--ag-danger-ink)}
-.agcodex-reason{flex:1 1 100%;color:var(--ag-danger-ink);font-size:var(--ag-text-sm)}
-.agcodex-reason[hidden]{display:none}
-.agcodex-pick{display:flex;align-items:center;gap:var(--ag-space-2);min-height:var(--ag-control-h-sm)}
-.agcodex-pick small{color:var(--ag-muted)}
-.agcodex-dialog{display:grid;gap:var(--ag-space-3)}
-.agcodex-dialog__group{display:grid;gap:var(--ag-space-1);margin:0}
-.agcodex-dialog__list{display:grid;gap:var(--ag-space-1);max-height:14rem;overflow:auto}
-.agcodex-dialog__summary{margin:0;font-weight:600}
-.agcodex-links,.agm-codex-player dd{display:flex;flex-wrap:wrap;gap:var(--ag-space-2)}
-.agcodex-link,.agm-codex-link{display:inline-flex;align-items:baseline;gap:var(--ag-space-2);padding:calc(var(--ag-space-1) / 2) var(--ag-space-2);border:1px solid var(--ag-border);border-radius:var(--ag-radius-control);background:var(--ag-surface-raised);font-size:var(--ag-text-sm)}
-/* Openable deity links are buttons (0.46.0) styled as the same pill. */
-button.agcodex-link,button.agm-codex-link{min-height:0;height:auto;color:var(--ag-accent-ink);font-weight:400;cursor:pointer}
-button.agcodex-link:hover,button.agm-codex-link:hover{background:var(--ag-surface-hover);text-decoration:underline}
-.agm-codex-link.is-unknown{color:var(--ag-muted);font-style:italic}
-.agcodex-link code{color:var(--ag-muted);font-size:var(--ag-text-xs)}
-.agcodex-edit{display:grid;gap:var(--ag-space-3)}
-.agcodex-editrow{display:grid;gap:var(--ag-space-1)}
-.agcodex-editrow--gm{padding-left:var(--ag-space-2);border-left:2px solid var(--ag-border-strong,var(--ag-muted))}
-.agcodex-lock{display:inline-flex;align-items:center;color:var(--ag-muted);font-size:var(--ag-text-xs)}
-.agcodex-editmark{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ag-space-2)}
-.agcodex-editmark[hidden]{display:none}
-.agcodex-onlyyou,.agcodex-life,.agm-codex-life{font-size:var(--ag-text-xs);font-weight:600;vertical-align:middle}
-.agcodex-life--deceased,.agm-codex-life--deceased{border-style:dashed}
-.agcodex-edit{display:grid;gap:var(--ag-space-2)}
-.agcodex-edit .ag-field{margin:0}
-.agcodex-preview{display:grid;gap:var(--ag-space-2);padding-top:var(--ag-space-2);border-top:1px solid var(--ag-border)}
-.agcodex-preview__pick{display:flex;align-items:center;gap:var(--ag-space-2);color:var(--ag-muted);font-size:var(--ag-text-sm)}
-
-/* ---------- Player NPC Codex window (read-only) ---------- */
-.agm-codex-window .window-content{padding:0;overflow:auto}
-.agm-codex-body{display:flex;flex-direction:column;min-height:100%;container-type:inline-size}
-.agm-codex-player{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr));gap:var(--ag-space-3);padding:var(--ag-space-3)}
-.agm-codex-player>.ag-empty,.agm-codex-player>.ag-notice{grid-column:1/-1}
-.agm-codex-card{display:grid;align-content:start;gap:var(--ag-space-2);min-width:0;margin:0}
-.agm-codex-card__head{display:flex;align-items:center;gap:var(--ag-space-3)}
-.agm-codex-card__head h3{margin:0;font-size:var(--ag-text-lg)}
-.agm-codex-card__head p{margin:0;color:var(--ag-muted);font-size:var(--ag-text-sm)}
-.agm-codex-card dl{display:grid;gap:var(--ag-space-2);margin:0}
-.agm-codex-card dt{color:var(--ag-muted);font-size:var(--ag-text-xs);letter-spacing:.06em;text-transform:uppercase}
-.agm-codex-card dd{margin:0;overflow-wrap:anywhere}
-.agm-codex-card q{color:var(--ag-accent-ink);font-style:italic}
-
 /* ---------- Items → Folders, Core links ---------- */
 .agmanager-organize{display:flex;flex-direction:column;gap:var(--ag-space-3)}
 .agmanager-organize>.ag-fold+.ag-fold{margin-top:0}
@@ -394,7 +313,6 @@ body:not(.agm-viewer-gm) [data-ag-managed-links]:not(:has(a.agm-ref-link)){displ
 [data-ag-managed-links] h4{margin:0.6em 0 0.2em}
 [data-ag-managed-links] ul{margin:0;padding-left:1.2em}
 a.agm-ref-link:focus-visible{outline:2px solid var(--ag-accent,currentColor);outline-offset:1px}
-.agm-codex-card.is-focused{border-color:var(--ag-accent);box-shadow:inset 0 0 0 1px var(--ag-accent)}
 
 /* ---------- 0.70.6 Import tab: three steps, one scroller (the content pane), no inner scroll boxes ---------- */
 .agm-step{display:flex;align-items:center;gap:var(--ag-space-2);margin:var(--ag-space-4) 0 var(--ag-space-2);font-size:var(--ag-text-lg)}

@@ -1,7 +1,7 @@
 /**
  * Browse (0.24.0): one GM-only, read-only, searchable index over world documents, compendium indexes and the
- * canonical records partner modules expose through their public APIs (0.34.0: Renown deities and Manager's own
- * NPC Codex too). Not a second source of truth: entries are
+ * canonical records partner modules expose through their public APIs (0.34.0: Renown deities; 0.104.0: people from
+ * Codex > People). Not a second source of truth: entries are
  * rebuilt from their owners on demand and never written back. Pure logic with injected Foundry globals so the
  * Node suite can cover it; main.js wires the DOM.
  */
@@ -135,24 +135,26 @@ function deityEntry(r, owner) {
     refIds: [...new Set([...relations.map(x => x.deity_id), ...scanIds(d)])].filter(id => id !== r.id)});
 }
 
-/** NPC Codex rows from Manager's own GM read API (api.codex.list). They merge into the NPC's world Actor row by id. */
-function codexEntries(game) {
-  const list = game.modules?.get?.(MODULE_ID)?.api?.codex?.list;
+/** People rows (0.104.0: the NPC Codex moved to Codex > People) from Codex's own GM read API (api.people.list). They merge into the NPC's world Actor row by id and give it Open in Codex > People. */
+function peopleEntries(game) {
+  const mod = game.modules?.get?.('ashen-gate-locations');
+  const list = mod?.active ? mod.api?.people?.list : null;
   if (typeof list !== 'function') return [];
   let npcs;
-  try { npcs = list() ?? []; } catch (error) { console.warn(`[${MODULE_ID}] Browse: NPC Codex not read`, error); return []; }
+  try { npcs = list.call(mod.api.people) ?? []; } catch (error) { console.warn(`[${MODULE_ID}] Browse: People not read`, error); return []; }
+  if (!Array.isArray(npcs)) return [];
   return npcs.filter(n => n?.id).map(n => {
     const actors = n.discovery?.actors?.length ?? 0;
     const known = n.discoveryMode === 'party' ? 'Known to party' : n.discoveryMode === 'actors' ? `Known to ${actors} character${actors === 1 ? '' : 's'}` : 'Hidden from players';
     const links = Array.isArray(n.links) ? n.links : [];
     const role = n.fields?.find?.(f => f.key === 'role')?.value ?? '';
-    return entry({key: `codex/${n.id}`, id: n.id, name: n.name ?? 'Unnamed NPC', kind: 'NPC Codex', owner: MODULE_ID, ag: true, entityType: 'NPC',
-      status: str(n.status), category: systemOf({sourceId: n.id}).label, linked: true, provenance: 'NPC Codex', description: stripHtml(role).slice(0, 2000),
+    return entry({key: `people/${n.id}`, id: n.id, name: n.name ?? 'Unnamed NPC', kind: 'Person', owner: 'ashen-gate-locations', ag: true, entityType: 'NPC',
+      status: str(n.status), category: systemOf({sourceId: n.id}).label, linked: true, provenance: 'Codex > People', description: stripHtml(role).slice(0, 2000),
       searchText: [n.discoveryLabel, ...links.map(l => l.name)].map(str).filter(Boolean),
       chips: [known, `${n.revealedCount ?? 0} field${n.revealedCount === 1 ? '' : 's'} revealed`, `${links.length} link${links.length === 1 ? '' : 's'}`],
-      extraFields: [['Codex: known to', str(n.discoveryLabel)], ['Codex: fields revealed', `${n.revealedCount ?? 0} of ${n.fields?.length ?? 0}`],
-        ['Codex: connections', links.map(l => l.name).join(', ')]],
-      open: {type: 'codex', id: n.id, label: 'Open in NPC Codex'}, refIds: links.map(l => l.id).filter(id => id && id !== n.id)});
+      extraFields: [['People: known to', str(n.discoveryLabel)], ['People: fields revealed', `${n.revealedCount ?? 0} of ${n.fields?.length ?? 0}`],
+        ['People: connections', links.map(l => l.name).join(', ')]],
+      open: {type: 'codex', id: n.id, label: 'Open in Codex > People'}, refIds: links.map(l => l.id).filter(id => id && id !== n.id)});
   });
 }
 
@@ -194,7 +196,7 @@ function partnerEntries(game) {
         status: m.available === false ? 'unavailable' : null, open: {type: 'module', module: 'ashen-gate-profession-ledger', kind: 'Material', id: m.id}}));
     } catch (error) { console.warn(`[${MODULE_ID}] Browse: Profession Ledger materials not read`, error); }
   }
-  return [...out, ...codexEntries(game)];
+  return [...out, ...peopleEntries(game)];
 }
 
 /** Compendium entries from pack indexes only (no full documents). GM-only caller; packs the user cannot see are skipped. */
@@ -276,7 +278,7 @@ const termMatch = (e, t) => {
   switch (t.field) {
     case 'id': return e.idFold.startsWith(t.value) || e.idFold.includes(t.value);
     case 'tag': return e.tags.some(tag => fold(tag).includes(t.value));
-    // "type:npc-codex" finds the NPC Codex kind (spaces read as hyphens); a merged row matches every kind it was found as.
+    // "type:person" finds the People kind (spaces read as hyphens); a merged row matches every kind it was found as. (0.104.0: there is no NPC Codex kind any more.)
     case 'type': case 'kind': return [...(e.kinds ?? [e.kind]), e.docType, e.entityType].some(v => fold(v).includes(t.value) || fold(v).replace(/\s+/g, '-').includes(t.value));
     case 'status': return fold(e.status) === t.value;
     case 'tier': return fold(e.tier) === t.value;
@@ -432,7 +434,7 @@ export function createBrowse({game, hooks = null, fromUuid = null, openCodex = n
         }
         if (target?.type === 'module') return await openInModule(game, target, e);
         if (target?.type === 'codex') {
-          if (typeof openCodex !== 'function') return {ok: false, message: `Open the NPC Codex tab and pick ${e.name}.`};
+          if (typeof openCodex !== 'function') return {ok: false, message: `Open Codex > People and pick ${e.name}.`};
           await openCodex(target.id); return {ok: true};
         }
       } catch (error) { return {ok: false, message: `Could not open ${e.name}: ${error?.message ?? error}`}; }
