@@ -43,6 +43,7 @@ export function readGmSetupForm(root) {
   const skinValue = !skin ? undefined : radio ? radio.dataset?.agSkinValue : skin.value;
   const auto = q('[data-ag-setup-auto]');
   const pause = q('[data-ag-setup-pause]');
+  const gmDock = q('[data-ag-setup-gmdock]');
   const items = q('[data-ag-setup-items]');
   const handouts = q('[data-ag-setup-handouts-only]');
   const playersFolder = q('[data-ag-setup-players-only]');
@@ -56,6 +57,7 @@ export function readGmSetupForm(root) {
     ...(testPlayers ? {testPlayers: all('[data-ag-setup-test-player]').filter(el => el.checked).map(el => el.dataset.agSetupTestPlayer)} : {}),
     ...(backupRepo ? {backup: {repo: backupRepo.value ?? '', branch: q('[data-ag-setup-backup-branch]')?.value ?? '', token: q('[data-ag-setup-backup-token]')?.value ?? ''}} : {}),
     ...(pause ? {compactPause: Boolean(pause.checked)} : {}),
+    ...(gmDock ? {gmDock: Boolean(gmDock.checked)} : {}),
     ...(readTabChecklist(root) ? {playerSidebarTabs: readTabChecklist(root)} : {}),
     ...(handouts ? {playerHandoutsOnly: Boolean(handouts.checked)} : {}),
     ...(playersFolder ? {playersFolderOnly: Boolean(playersFolder.checked)} : {}),
@@ -84,7 +86,7 @@ function sameSources(next, current) {
  * Writes the GM Setup values. GM only (rejected here, not just hidden). Writes a setting only when its value changed,
  * except core sources, which are saved as one list. Returns {ok, message, saved:[labels]}.
  */
-export async function saveGmSetup(values, {game, moduleId, itemsKey = null, appearance = null, coreLinks = null, backup = null}) {
+export async function saveGmSetup(values, {game, moduleId, itemsKey = null, appearance = null, coreLinks = null, backup = null, gmDock = null}) {
   if (!game?.user?.isGM) throw new Error('Only the GM can change GM Setup.');
   const saved = [], problems = [];
   if (values.worldSkin !== undefined && appearance) {
@@ -99,6 +101,13 @@ export async function saveGmSetup(values, {game, moduleId, itemsKey = null, appe
     if (Boolean(values.compactPause) !== Boolean(appearance.getState().compactPause)) {
       await appearance.setCompactPause(values.compactPause);
       saved.push(values.compactPause ? 'pause shown as a small indicator' : 'pause shown as the large banner');
+    }
+  }
+  if (values.gmDock !== undefined && gmDock) {
+    // 0.105.0: Show the GM dock is a client setting (this device only). Written only when it changed.
+    if (Boolean(values.gmDock) !== Boolean(gmDock.get())) {
+      await gmDock.set(Boolean(values.gmDock));
+      saved.push(values.gmDock ? 'GM dock shown' : 'GM dock hidden');
     }
   }
   if (values.playerSidebarTabs !== undefined && appearance?.setPlayerSidebarTabs) {

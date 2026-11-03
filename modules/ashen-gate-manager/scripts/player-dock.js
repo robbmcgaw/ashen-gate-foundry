@@ -43,9 +43,12 @@
  * and returns focus to the Ashen Gate button; Tab or a click outside closes. Escape is only swallowed while a menu is open.
  */
 import { isTestPlayer } from './ag-test-players.mjs';
-import { openSidebarTab, closeSidebarTab, isSidebarTabOpen, sharedPeek } from './sidebar-tabs.js';
+import { isSidebarTabOpen, sharedPeek } from './sidebar-tabs.js';
 import { createPopoutPositions } from './popout-position.js';
 import { applyPlayersList, createControlsLayout, shouldDockControls, toggleUserConfiguration, userConfigurationOpen } from './dock-controls.js';
+// 0.105.0: the shell, helpers and hook wiring both docks use live in dock-core.js (the GM dock, gm-dock.js, shares them).
+import { make, iconButton, roundToggle, readMinimized, writeMinimized, localStore, createDockShell, createPressedSync, createRunner, createTabToggler, installDockHooks,
+  LIVE_HOOKS as CORE_LIVE_HOOKS, POPOUT_CLOSE_HOOKS as CORE_POPOUT_CLOSE_HOOKS, ACCESS_KEY_PREFIX as CORE_ACCESS_KEY_PREFIX } from './dock-core.js';
 
 export const DOCK_ID = 'agm-player-dock';
 export const ACCESS_CONTRACT = 'ag-player-access/1';
@@ -67,7 +70,7 @@ export const DOCK_EXTRAS = Object.freeze([
   Object.freeze({ id: 'conditions', moduleId: 'ashen-gate-utilities', needs: api => typeof api?.conditions?.toggleOverlay === 'function' || typeof api?.conditions?.openOverlay === 'function' })
 ]);
 /** Setting keys that can change a gate: any world setting of an Ashen Gate module (Player Access lives in each module's own namespace). */
-export const ACCESS_KEY_PREFIX = 'ashen-gate';
+export const ACCESS_KEY_PREFIX = CORE_ACCESS_KEY_PREFIX;
 export const RETRY_DELAYS_MS = Object.freeze([250, 500, 1000, 2000, 4000, 8000]);
 export const MINIMIZED_KEY_PREFIX = 'agm-player-dock-minimized:';
 /** Same names as the Actors-sidebar launchers. A module not listed here is not offered. */
@@ -148,17 +151,8 @@ export async function questTrackerOpen({ modules }) {
 }
 
 /** Per-user minimized state in localStorage (any failure reads as "not minimized" and is ignored on write). */
-export function readDockMinimized(storage, userId) {
-  try { return storage?.getItem?.(`${MINIMIZED_KEY_PREFIX}${userId ?? ''}`) === '1'; } catch { return false; }
-}
-export function writeDockMinimized(storage, userId, minimized) {
-  try {
-    if (minimized) storage?.setItem?.(`${MINIMIZED_KEY_PREFIX}${userId ?? ''}`, '1');
-    else storage?.removeItem?.(`${MINIMIZED_KEY_PREFIX}${userId ?? ''}`);
-    return true;
-  } catch { return false; }
-}
-const localStore = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
+export function readDockMinimized(storage, userId) { return readMinimized(storage, MINIMIZED_KEY_PREFIX, userId); }
+export function writeDockMinimized(storage, userId, minimized) { return writeMinimized(storage, MINIMIZED_KEY_PREFIX, userId, minimized); }
 
 /**
  * The launchers this user may open, in order: [{id,label,icon,open}]. `modules` is game.modules. Never throws; a module that
@@ -178,48 +172,21 @@ export async function listDockLaunchers({ modules, isGM = false, table = DOCK_LA
   return out;
 }
 
-function make(doc, tag, attrs = {}, kids = []) {
-  const el = doc.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === 'class') el.className = v; else el.setAttribute(k, v);
-  }
-  if (kids.length) el.append(...kids);
-  return el;
-}
-function iconButton(doc, { action, icon, label, tooltip, extra = {} }) {
-  const glyph = make(doc, 'i', { class: icon, 'aria-hidden': 'true' });
-  const text = make(doc, 'span', { class: 'agm-dock__label' });
-  text.textContent = label;
-  return make(doc, 'button', { type: 'button', class: 'ag-btn agm-dock__btn', 'data-agm-dock': action, 'data-tooltip': tooltip, ...extra }, [glyph, text]);
-}
-
 /**
  * Builds the dock element. `actions` = {combat(), settings(), questTracker(), conditions(), userConfig(), listLaunchers() -> Promise,
  * listExtras() -> Promise<Set>, setMinimized(bool), notify(message)}; `minimized` is the starting state.
  */
 export function buildDock(doc, { corner = 'top-left', actions, minimized = false }) {
-  const root = make(doc, 'div', { id: DOCK_ID, class: 'agm-dock', role: 'group', 'aria-label': 'Player dock', 'data-corner': corner });
-  const head = make(doc, 'div', { class: 'agm-dock__head' });
-  const toggleGlyph = make(doc, 'i', { class: 'fa-solid fa-grip', 'aria-hidden': 'true' });
-  const toggle = make(doc, 'button', { type: 'button', class: 'ag-btn ag-btn--ghost ag-btn--icon agm-dock__toggle', 'data-agm-dock': 'minimize', 'aria-controls': `${DOCK_ID}-body` }, [toggleGlyph]);
-  const body = make(doc, 'div', { id: `${DOCK_ID}-body`, class: 'agm-dock__body' });
-  root.append(head, body);
-  // 0.104.0: Music and Macros sit in Manager's own small group right after the portrait slot (never inside the Hub-filled element), so they stay put whether or not a portrait is there.
-  const tools = make(doc, 'span', { class: 'agm-dock__tools', 'data-agm-dock-tools': '', role: 'group', 'aria-label': 'Music and macros' });
-  const slots = {};
-  for (const slot of [...DOCK_SLOTS].sort((a, b) => a.order - b.order)) {
-    slots[slot.id] = make(doc, 'span', { class: 'agm-dock__slot', 'data-agm-dock-slot': slot.id });
-    if (slot.id === 'portrait') head.append(slots[slot.id], tools, toggle); else body.append(slots[slot.id]);
-  }
+  let close = () => {};
+  const shell = createDockShell(doc, { id: DOCK_ID, corner, ariaLabel: 'Player dock', noun: 'player dock', slotDefs: DOCK_SLOTS, minimized, actions, onMinimize: () => close() });
+  const { root, slots, tools } = shell;
   const combat = iconButton(doc, { action: 'combat', icon: 'fa-solid fa-swords', label: 'Combat', tooltip: 'Show or hide the combat tracker', extra: { 'aria-pressed': 'false' } });
   const settings = iconButton(doc, { action: 'settings', icon: 'fa-solid fa-gears', label: 'Foundry Settings', tooltip: 'Show or hide Foundry settings, modules, players and log out', extra: { 'aria-pressed': 'false' } });
   const ashen = iconButton(doc, { action: 'ashen-gate', icon: 'fa-solid fa-book-skull', label: 'Ashen Gate', tooltip: 'Open an Ashen Gate window',
     extra: { 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-controls': `${DOCK_ID}-menu` } });
   // 0.103.0: icon-only round toggles for the Playlists tab (Music) and the Macros tab (Macros); 0.104.0: smaller, beside the portrait; same pressed styling as the other toggles.
-  const roundToggle = (action, icon, label, tooltip) => make(doc, 'button', { type: 'button', class: 'ag-btn agm-dock__btn agm-dock__round agm-dock__round--small', 'data-agm-dock': action, 'aria-label': label, 'data-tooltip': tooltip, 'aria-pressed': 'false' },
-    [make(doc, 'i', { class: icon, 'aria-hidden': 'true' })]);
-  const music = roundToggle('music', 'fa-solid fa-music', 'Music', 'Show or hide music and volume');
-  const macros = roundToggle('macros', 'fa-solid fa-code', 'Macros', 'Show or hide your macros');
+  const music = roundToggle(doc, 'music', 'fa-solid fa-music', 'Music', 'Show or hide music and volume');
+  const macros = roundToggle(doc, 'macros', 'fa-solid fa-code', 'Macros', 'Show or hide your macros');
   const menu = make(doc, 'div', { id: `${DOCK_ID}-menu`, class: 'agm-dock__menu', role: 'menu', 'aria-label': 'Ashen Gate windows' });
   menu.hidden = true;
   const quest = iconButton(doc, { action: 'quest-tracker', icon: 'fa-solid fa-bullseye', label: 'Quest Log', tooltip: 'Show or hide the tracked quest objectives', extra: { 'aria-pressed': 'false' } });
@@ -232,7 +199,7 @@ export function buildDock(doc, { corner = 'top-left', actions, minimized = false
 
   let open = false, token = 0;
   const items = () => menu.querySelectorAll('[role="menuitem"]');
-  const close = ({ refocus = false } = {}) => {
+  close = ({ refocus = false } = {}) => {
     token++;
     if (!open && menu.hidden) return;
     open = false; menu.hidden = true; ashen.setAttribute('aria-expanded', 'false');
@@ -265,18 +232,8 @@ export function buildDock(doc, { corner = 'top-left', actions, minimized = false
   };
   ashen.addEventListener('click', event => { event.preventDefault?.(); if (open) close({ refocus: true }); else void show(); });
   const toggles = { combat, settings, music, macros, 'quest-tracker': quest, conditions, 'user-config': userConfig };
-  /** Sets aria-pressed on each toggle from the real open state (actions.isOpen(id), sync or async). Never throws. */
-  let pressedToken = 0;
-  async function syncPressed() {
-    const mine = ++pressedToken;
-    for (const [id, button] of Object.entries(toggles)) {
-      let on = false;
-      try { on = (await actions.isOpen?.(id)) === true; } catch { on = false; }
-      if (mine !== pressedToken) return;
-      button.setAttribute('aria-pressed', String(on));
-    }
-  }
-  const run = (work, sync = false) => { try { Promise.resolve(work()).then(ok => { if (ok === false) actions.notify('That window is not available right now.'); }).catch(error => actions.notify(error?.message ?? String(error))).finally(() => { if (sync) void syncPressed(); }); } catch (error) { actions.notify(error?.message ?? String(error)); } };
+  const syncPressed = createPressedSync(toggles, id => actions.isOpen?.(id));
+  const run = createRunner(actions.notify, syncPressed);
   quest.addEventListener('click', event => { event.preventDefault?.(); close(); run(actions.questTracker, true); });
   conditions.addEventListener('click', event => { event.preventDefault?.(); close(); run(actions.conditions, true); });
   userConfig.addEventListener('click', event => { event.preventDefault?.(); close(); run(actions.userConfig, true); });
@@ -298,23 +255,7 @@ export function buildDock(doc, { corner = 'top-left', actions, minimized = false
     event.preventDefault?.(); event.stopPropagation?.();
     close({ refocus: true });
   });
-  // Minimize: only .agm-dock__body hides; the handle (this button) stays, keeps focus and restores the dock.
-  let min = false, extrasToken = 0;
-  const setMinimized = (value, { persist = true } = {}) => {
-    min = Boolean(value);
-    close();
-    body.hidden = min;
-    slots.portrait.hidden = min; tools.hidden = min;
-    root.setAttribute('data-minimized', min ? 'true' : 'false');
-    toggle.setAttribute('aria-expanded', String(!min));
-    const label = min ? 'Show the player dock' : 'Minimize the player dock';
-    toggle.setAttribute('aria-label', label); toggle.setAttribute('data-tooltip', label);
-    toggleGlyph.className = min ? 'fa-solid fa-grip' : 'fa-solid fa-minus';
-    if (persist) { try { actions.setMinimized?.(min); } catch { /* the choice just is not remembered */ } }
-    return min;
-  };
-  toggle.addEventListener('click', event => { event.preventDefault?.(); setMinimized(!min); });
-  setMinimized(minimized, { persist: false });
+  let extrasToken = 0;
   /** Re-checks which module buttons may show (module state or Player Access can change). Never throws. */
   let retryTimer = null, attempt = 0;
   const refreshExtras = async () => {
@@ -338,8 +279,6 @@ export function buildDock(doc, { corner = 'top-left', actions, minimized = false
   void refreshExtras().then(syncPressed);
   root.agmRefresh = refreshAll;
   root.agmSyncPressed = syncPressed;
-  root.agmSetMinimized = setMinimized;
-  root.agmIsMinimized = () => min;
   root.agmClose = close;
   root.agmIsOpen = () => open;
   return root;
@@ -374,19 +313,8 @@ export function applyPlayerDock({ game, doc, appearance, getUi = () => globalThi
     return existing;
   }
   const notify = message => { try { getUi()?.notifications?.warn?.(message); } catch { /* nothing to tell the player with */ } };
-  const reapply = () => { try { tabs?.apply?.(); } catch { /* the tab hider reports its own errors */ } };
   const pos = positions ?? createPopoutPositions({ storage, getUserId: () => game.user?.id });
-  const mem = { ...(memory ? { memory } : {}), positions: pos };
-  const toggleTab = (tabId, prefer, what) => {
-    const ui = getUi();
-    if (isSidebarTabOpen(tabId, { ui })) {
-      closeSidebarTab(tabId, { ui, peek, reapply, ...mem });
-      if (tabId === 'settings') idle?.cancel?.();
-      return;
-    }
-    if (!openSidebarTab(tabId, { ui, peek, prefer, reapply, ...mem })) notify(`${what} could not be opened from here.`);
-    else if (tabId === 'settings') idle?.arm?.();
-  };
+  const toggleTab = createTabToggler({ getUi, peek, tabs, notify, memory, positions: pos, idle });
   const userId = game.user?.id;
   const dock = buildDock(doc, { corner, minimized: readDockMinimized(storage, userId), actions: {
     combat: () => toggleTab('combat', 'popout', 'The combat tracker'),
@@ -415,10 +343,9 @@ export function applyPlayerDock({ game, doc, appearance, getUi = () => globalThi
 }
 
 /** Hooks that re-check the module gates and pressed states without rebuilding the dock. */
-export const LIVE_HOOKS = Object.freeze(['ready', 'updateSetting', 'createSetting', 'deleteSetting', 'collapseSidebar', 'changeSidebarTab', 'renderCombatTracker', 'closeCombatTracker', 'renderUserConfig', 'closeUserConfig']);
+export const LIVE_HOOKS = CORE_LIVE_HOOKS;
 /** Close hooks that tell the position memory a pop-out has closed (the generic sidebar-tab one, and the combat tracker's own). */
-export const POPOUT_CLOSE_HOOKS = Object.freeze(['closeAbstractSidebarTab', 'closeCombatTracker']);
-const isModuleSetting = setting => String(setting?.key ?? '').startsWith(ACCESS_KEY_PREFIX);
+export const POPOUT_CLOSE_HOOKS = CORE_POPOUT_CLOSE_HOOKS;
 
 /**
  * Applies on install, on a setting change (live), when the sidebar or scene controls render, on `ready` and whenever a world
@@ -429,25 +356,5 @@ export function installPlayerDock({ game, hooks, storage = localStore(), doc = g
   const positions = createPopoutPositions({ storage, getUserId: () => game.user?.id, win: doc?.defaultView ?? globalThis.window, doc, setTimer, clearTimer });
   const apply = () => { try { applyPlayerDock({ game, doc, appearance, getUi, tabs, idle, layout, setTimer, clearTimer, storage, positions }); } catch (error) { console.warn('[ashen-gate-manager] Player dock not updated', error); } };
   const refresh = () => { try { const dock = doc?.getElementById?.(DOCK_ID); if (dock) void dock.agmRefresh?.(); else apply(); } catch (error) { console.warn('[ashen-gate-manager] Player dock not refreshed', error); } };
-  apply();
-  const outside = event => {
-    const dock = doc?.getElementById?.(DOCK_ID);
-    if (dock?.agmIsOpen?.() && !dock.contains(event.target)) dock.agmClose();
-  };
-  doc?.addEventListener?.('click', outside, true);
-  const ids = ['renderSidebar', 'renderSceneControls'].map(name => [name, hooks?.on?.(name, apply)]);
-  for (const name of LIVE_HOOKS) {
-    const handler = ['updateSetting', 'createSetting', 'deleteSetting'].includes(name) ? setting => { if (isModuleSetting(setting)) refresh(); } : refresh;
-    ids.push([name, hooks?.on?.(name, handler)]);
-  }
-  // 0.101.0: save a pop-out's position when it closes (AppV2 runs the hook of every parent class, so one name covers every sidebar tab).
-  for (const name of POPOUT_CLOSE_HOOKS) ids.push([name, hooks?.on?.(name, app => positions.onClosed(app))]);
-  const stop = appearance?.subscribe?.(apply);
-  return () => {
-    doc?.removeEventListener?.('click', outside, true);
-    for (const [name, id] of ids) if (id !== undefined) hooks?.off?.(name, id);
-    if (typeof stop === 'function') stop();
-    layout?.disable();
-    doc?.getElementById?.(DOCK_ID)?.remove();
-  };
+  return installDockHooks({ hooks, doc, dockId: DOCK_ID, apply, refresh, positions, appearance, cleanup: () => layout?.disable() });
 }
