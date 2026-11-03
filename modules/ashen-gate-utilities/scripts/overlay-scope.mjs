@@ -33,3 +33,14 @@ export function keepSelection(selectedId, shownIds, scope) {
   if (!selectedId || shownIds.includes(selectedId)) return selectedId;
   return scope === 'self' ? (shownIds[0] ?? null) : selectedId;
 }
+/** 0.39.1: in Self scope a player's own character is always the selected one. Keeps the current pick while it is one of the
+   listed (own) cards; else the User Character (game.user.character) when listed; else the first listed card (own first). Never
+   a card that is not shown and never null while any own card is shown. */
+export function selfSelection(selectedId, shownIds, userCharacterId) {
+  const ids = [...shownIds ?? []];
+  if (selectedId && ids.includes(selectedId)) return selectedId;
+  if (userCharacterId && ids.includes(userCharacterId)) return userCharacterId;
+  return ids[0] ?? null;
+}
+/** Whether the selection is fixed to the user's own character(s): Self scope for a non-GM. The GM keeps the free pick. */
+export const selfLocked = (scope, user) => scope === 'self' && user?.isGM !== true;

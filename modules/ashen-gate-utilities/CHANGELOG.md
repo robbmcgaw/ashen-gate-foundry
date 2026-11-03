@@ -1,3 +1,11 @@
+## 0.39.1 — 2026-11-03
+
+**Fixed: in the conditions overlay's "Show only my character" view, your own character is always the selected one.**
+
+- Before, the overlay opened with nothing selected, and clicking your own card cleared it, so you had to pick your character before Apply worked. In Self scope a player's own character is now selected on open, when you switch to Self (even if another character was selected in Party view), and after any refresh (party list or ownership change, another user's action, re-render).
+- With several characters of your own, your User Character is selected, else your first; you can still pick another of your own, and that pick is kept. With one character its card is fixed as selected (not clearable). The condition picker and Apply work for it straight away.
+- **Unchanged:** Show the whole party keeps your selection as before; the GM view is unchanged; who may change what is unchanged. No saved data, no migration. Tests are mocked Foundry, not the live UI. Check in Forge as a player: pop out the overlay, switch to Show only my character, Apply a condition without clicking the card.
+
 ## 0.39.0 — 2026-11-03
 
 **Added: the condition picker list can be resized, and it remembers the size.**
