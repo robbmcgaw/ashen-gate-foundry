@@ -3,8 +3,8 @@
  *  This file neither imports nor requires General Manager.
  */
 export const LOCATION_LAUNCHER = Object.freeze({
-  tab: 'scenes', moduleId: 'ashen-gate-locations', label: 'Locations',
-  order: 10, icon: 'fa-solid fa-map-location-dot'
+  tab: 'scenes', moduleId: 'ashen-gate-locations', label: 'Codex',
+  order: 10, icon: 'fa-solid fa-book-open'
 });
 const GROUP_SELECTOR = '[data-ag-launch-group="scenes"]';
 const BUTTON_SELECTOR = '[data-ag-module="ashen-gate-locations"]';
@@ -51,13 +51,13 @@ export function mountLocationLauncher(root, {isGM, onOpen} = {}) {
     button.dataset.agLaunch = 'locations';
     group.append(button);
   }
-  // 0.19.0: one name everywhere (LOC-NAV-05): the launcher says Locations, like the window and the Actors launcher.
-  button.innerHTML = '<i class="fa-solid fa-map-location-dot" aria-hidden="true"></i><span>Locations</span>';
+  // 0.19.0: one name everywhere (LOC-NAV-05); 0.52.0: the launcher says Codex, like the window and the Actors launcher.
+  button.innerHTML = '<i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Codex</span>';
   button.className = 'ag-sidebar-launch-button';
   button.dataset.agOrder = String(LOCATION_LAUNCHER.order);
   button.dataset.agLaunchOrder = String(LOCATION_LAUNCHER.order);
-  button.title = 'Open Ashen Gate Locations (GM only)';
-  button.setAttribute('aria-label', 'Open Ashen Gate Locations (GM)');
+  button.title = 'Open Ashen Gate Codex (GM only)';
+  button.setAttribute('aria-label', 'Open Ashen Gate Codex (GM)');
   // Guard at invocation as well as visibility; the module API repeats this check.
   button.onclick = event => {
     event.preventDefault();

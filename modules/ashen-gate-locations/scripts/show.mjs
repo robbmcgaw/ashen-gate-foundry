@@ -37,7 +37,7 @@ export function createShowService(deps) {
     const to = [...deps.users].filter(u => u?.id && u.id !== me.id && u.active && (u.isGM || inAudience(loc, u.id)));
     const players = to.filter(u => !u.isGM).length;
     if (to.length) {
-      if (!deps.socket?.emit) throw new Error('The Locations socket is unavailable.');
+      if (!deps.socket?.emit) throw new Error('The Codex socket is unavailable.');
       deps.socket.emit(SOCKET, {type: SHOW_TYPE, ref: loc.pinKey, userId: me.id}, {recipients: to.map(u => u.id)});
     }
     return {sent: players, recipients: to.length};

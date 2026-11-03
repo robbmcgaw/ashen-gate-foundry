@@ -1,4 +1,4 @@
-/** The Locations window: GM builder (list + editor + GM Setup) and the player viewer, one class. */
+/** The Codex window (Places, Things, Travel, GM Setup; internally still the Locations module): GM builder (list + editor + GM Setup) and the player viewer, one class. */
 import {MODULE_ID, THREATS, FIELDS, SECTIONS, BLOCKS, GM_ONLY_BLOCKS, DETAIL_PREFIX, LOOT_STATUSES, LOOT_STATUS_LABELS, NOTE_DOC_TYPES, FACTION_DOC_TYPES, NPC_DOC_TYPES, GATHERING, STATES, STATE_LABELS,
   DEFAULT_UNIDENTIFIED_LABEL, PIN_DEFAULTS, inheritedPin, esc, clone, threatLabel, normalizeLocation, normalizeLayout, reorder, effectiveConditions, mergeChildren, layoutWithChildren, newKey, newNode, nodeName, materialIdOf,
   hasUnpublishedChanges, parentMap, PARTY_NOTES, isPlaceable, passesConditions, EXOTIC_MODES, EXOTIC_CONDITIONS, normalizeExotics, isTierDefaultDc,
@@ -29,6 +29,7 @@ import {listGroups} from './travel-places.mjs';
 import {resetDayDialog} from './overland-reset.mjs';
 import {namesForUsers} from './who-names.mjs';
 import {OVERLAND_CONDITIONS, effectiveLocationConditions} from './overland-conditions.mjs';
+import {ThingsPane} from './things-ui.mjs';
 import {actorFacts, npcSuggestions, relinkPlan, applyRelink, shopsHere, shopsForPlayer, shopsApiState} from './people-shops.mjs';
 
 const QUEST_MODULE = 'ashen-gate-quest-manager';
@@ -226,7 +227,7 @@ export function bindPreviewToggle(root) {
   });
 }
 export class LocationsApp extends Base {
-  static DEFAULT_OPTIONS = {id: 'ag-locations', classes: ['ag-app', 'agl-app'], window: {title: 'Ashen Gate | Locations', resizable: true}, position: {width: 980, height: 720}};
+  static DEFAULT_OPTIONS = {id: 'ag-locations', classes: ['ag-app', 'agl-app'], window: {title: 'Ashen Gate | Codex', resizable: true}, position: {width: 980, height: 720}};
   static instance = null;
   static previewAs = '';
   /** Tree mode folders the GM (or player) opened. Kept while the game is open, across closing and reopening the window. */
@@ -280,11 +281,15 @@ export class LocationsApp extends Base {
     this.arrangedFor = undefined; this.searchCollapsed = new Set(); this.searchKey = ''; this.filteringNow = false;
   }
   get gm() { return game.user.isGM === true; }
+  /** 0.52.0: the Things tab's controller (own draft and unsaved-changes guard). */
+  get things() {
+    return this._things ??= new ThingsPane(this, {btn, tip, mark, notifyError, NOW});
+  }
   /** 0.19.0: unsaved location edits are tracked by the kit's guardDirty (it asks before they are discarded). */
   get locGuard() {
     return this._locGuard ??= guardDirty({status: () => this.element?.querySelector?.('[data-editor="location"] .ag-footer__status'), message: 'You have unsaved changes to this location.'});
   }
-  get dirty() { return this.locGuard.dirty; }
+  get dirty() { return this.locGuard.dirty || !!this._things?.dirty; }
   set dirty(v) { if (v) this.locGuard.markDirty(); else this.locGuard.markClean(); }
   /**
    * 0.19.0: an action that needs the saved record (Place on Scene, a state change) asks first
@@ -344,7 +349,7 @@ export class LocationsApp extends Base {
   clearFilters() { this.filters = emptyFilters(); this.query = ''; return this.render(); }
   /** Asks before unsaved location edits are thrown away (kit guardDirty: Keep editing is the default). */
   async confirmDiscard() {
-    return this.locGuard.confirm();
+    return (await this.locGuard.confirm()) && (this._things ? await this._things.guard.confirm() : true);
   }
   async close(options = {}) {
     if (!(await this.confirmDiscard())) return this;
@@ -363,7 +368,7 @@ export class LocationsApp extends Base {
   }
   errorHtml(err) {
     console.error(`${MODULE_ID} | render failed`, err);
-    return `<div class="agl-root"><div class="ag-card agl-error" role="alert"><h3>Locations could not be drawn</h3>
+    return `<div class="agl-root"><div class="ag-card agl-error" role="alert"><h3>The Codex could not be drawn</h3>
       <p>${esc(err?.message ?? String(err))}</p><p class="agl-hint">Your unsaved edits are still in memory. Retry, or close and reopen the window. The error is also in the browser console (F12).</p>
       ${btn('retry', 'Retry', {kind: 'primary', icon: 'fa-solid fa-rotate'})}</div></div>`;
   }
@@ -380,16 +385,16 @@ export class LocationsApp extends Base {
     const version = game.modules.get(MODULE_ID)?.version ?? '';
     // 0.20.0: Routes are retired (a route is a location of type Route): players get Locations only, the GM also GM Setup.
     // 0.39.0: Travel is the second tab for the GM, and for players while Travel for players is on; GM Setup stays last and GM-only.
-    const tabs = [['locations', 'Locations', 'fa-map-location-dot'], ...(this.gm || travelForPlayers() ? [['travel', 'Travel', 'fa-person-hiking']] : []), ...(this.gm ? [['setup', 'GM Setup', 'fa-gears', true]] : [])];
+    const tabs = [['locations', 'Places', 'fa-map-location-dot'], ['things', 'Things', 'fa-gem'], ...(this.gm || travelForPlayers() ? [['travel', 'Travel', 'fa-person-hiking']] : []), ...(this.gm ? [['setup', 'GM Setup', 'fa-gears', true]] : [])];
     const tab = tabs.some(t => t[0] === this.tab) ? this.tab : 'locations';
     // Developer Tools offers "Convert routes to locations" only while the world still holds stored routes.
     if (tab === 'setup') { try { this.convertPlan = await api().convertRoutes(); } catch (err) { console.warn(`${MODULE_ID} | route conversion preview`, err); this.convertPlan = null; } }
     return `<div class="agl-root ag-window">
-      <header class="ag-header"><div class="ag-header__title"><h1><span class="ag-header__brand">Ashen Gate</span> | Locations</h1></div>
+      <header class="ag-header"><div class="ag-header__title"><h1><span class="ag-header__brand">Ashen Gate</span> | Codex</h1></div>
         <div class="ag-header__meta"><span class="ag-version">v${esc(version)}</span>${btn('help', 'Help', {kind: 'ghost sm', icon: 'fa-solid fa-circle-question'})}</div></header>
-      ${tabs.length > 1 ? `<nav class="ag-tabs ag-tabs--scroll agl-maintabs" role="tablist" aria-label="Locations sections">${tabs.map(([k, l, icon, gmOnly]) =>
+      ${tabs.length > 1 ? `<nav class="ag-tabs ag-tabs--scroll agl-maintabs" role="tablist" aria-label="Codex sections">${tabs.map(([k, l, icon, gmOnly]) =>
         `<button type="button" role="tab" data-tab="${k}" aria-selected="${tab === k}" class="${tab === k ? 'active' : ''}${gmOnly ? ' ag-tab--gm' : ''}" aria-controls="agl-pane"><i class="fa-solid ${icon}" aria-hidden="true"></i> ${l}</button>`).join('')}</nav>` : ''}
-      <div class="agl-pane" id="agl-pane">${tab === 'setup' ? this.setupHtml() : tab === 'travel' ? this.travelPane() : this.locationsHtml(list)}</div>
+      <div class="agl-pane" id="agl-pane">${tab === 'setup' ? this.setupHtml() : tab === 'travel' ? this.travelPane() : tab === 'things' ? this.things.html() : this.locationsHtml(list)}</div>
     </div>`;
   }
   _replaceHTML(result, content) {
@@ -446,14 +451,14 @@ export class LocationsApp extends Base {
       : this.gm ? empty('fa-map-location-dot', 'No locations yet', 'Create one with New location, or import a file.', btn('new', 'New location', {kind: 'sm', icon: 'fa-solid fa-plus'}))
         : empty('fa-map-location-dot', 'No locations yet', "Your GM hasn't revealed any places yet.");
     // 0.19.0: Import is a kit file button (a real button the keyboard reaches), not a hidden input clicked from code.
-    const end = this.gm ? `<div class="ag-toolbar__end">${fileButton({label: 'Import…', accept: '.json,application/json', icon: 'fa-solid fa-file-import', className: 'ag-btn ag-btn--sm', data: {import: 'locations'}})}${btn('export', 'Export', {kind: 'sm', icon: 'fa-solid fa-file-export', title: 'Every location as one JSON file'})}
+    const end = this.gm ? `<div class="ag-toolbar__end">${fileButton({label: 'Import…', accept: '.json,application/json', icon: 'fa-solid fa-file-import', className: 'ag-btn ag-btn--sm', data: {import: 'locations'}})}${btn('export', 'Export', {kind: 'sm', icon: 'fa-solid fa-file-export', title: 'Every location, and every Thing, as one JSON file'})}
         ${btn('new', 'New location', {icon: 'fa-solid fa-plus'})}</div>` : '';
     // 0.19.0 (LOC-CR-02): one toolbar row; the filters, sort, group and "representative-only" open in a second row from Filters (n).
     const n = Object.values(this.filters).filter(Boolean).length;
     const quick = this.gm ? `<button type="button" class="ag-chip" id="agl-filters-toggle" aria-pressed="${this.filtersOpen}" aria-expanded="${this.filtersOpen}" aria-controls="agl-filter-row"${tip('Filter, sort and group the list')}><i class="fa-solid fa-filter" aria-hidden="true"></i> Filters${n ? ` (${n})` : ''}</button>
         <button type="button" class="ag-chip" id="agl-tree" aria-pressed="${this.treeMode}"${tip('Show locations inside their Regions, as folders')}><i class="fa-solid fa-folder-tree" aria-hidden="true"></i> Tree</button>
         ${this.showArchived ? '' : `<button type="button" class="ag-chip" id="agl-select" aria-pressed="${this.picking}"${tip('Tick several locations to archive or delete them together')}><i class="fa-solid fa-square-check" aria-hidden="true"></i> Select</button>`}
-        <button type="button" class="ag-chip" id="agl-archived" aria-pressed="${this.showArchived}"${tip(this.showArchived ? 'Back to the Locations list' : 'Archived locations: hidden from the list and from players, nothing lost')}><i class="fa-solid fa-box-archive" aria-hidden="true"></i> Archived (${this.archivedCount()})</button>` : '';
+        <button type="button" class="ag-chip" id="agl-archived" aria-pressed="${this.showArchived}"${tip(this.showArchived ? 'Back to the Places list' : 'Archived locations: hidden from the list and from players, nothing lost')}><i class="fa-solid fa-box-archive" aria-hidden="true"></i> Archived (${this.archivedCount()})</button>` : '';
     return `<div class="ag-toolbar agl-toolbar"><label class="ag-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" id="agl-search" placeholder="${this.gm ? 'Search name, region, skill, material, quest…' : 'Search locations'}" value="${esc(this.query)}" aria-label="Search locations"></label>
         ${quick}${this.gm ? `<span class="ag-toolbar__count" aria-live="polite">Showing ${rows.length} of ${total}</span>` : ''}${end}</div>
       ${this.gm && this.filtersOpen ? filters : ''}
@@ -1057,7 +1062,7 @@ export class LocationsApp extends Base {
       <div class="agl-editor__head">
         <nav class="agl-crumbs" aria-label="Where this is">${crumbs.length ? crumbs.map(c => `${go(c.name, 'select', {id: c.id})} <span aria-hidden="true">›</span> `).join('') : '<span class="agl-hint">Top level ›</span> '}
           <span>${esc(d.name || 'New location')}</span></nav>
-        <div class="ag-btn-group">${d.id ? `<button type="button" class="ag-btn ag-btn--sm agl-activebtn${d.active ? ' ag-btn--primary' : ''}" data-action="toggle-active" aria-pressed="${d.active === true}"${tip(d.active ? 'The party is here now. Click to mark this place not active' : 'Mark this place as where the party is now. Applies at once')}><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${d.active ? 'Active' : 'Not active'}</button>` : ''}${d.id ? btn('show-players', 'Show to Players', {kind: 'sm', icon: 'fa-solid fa-bullseye', title: 'Opens this location in every other player\'s Locations window'}) : ''}${placeable ? btn('place', 'Place on Scene', {kind: 'sm', icon: 'fa-solid fa-map-pin', title: 'Adds a Map Note at the centre of your current view'}) : ''}${d.id ? `${btn('move-to', 'Move to…', {kind: 'sm', icon: 'fa-solid fa-folder-tree', title: 'Put this location inside a Region (or at the top level). Keyboard-friendly.'})}${btn('delete', 'Delete location', {kind: 'danger sm', icon: 'fa-solid fa-trash'})}` : ''}</div>
+        <div class="ag-btn-group">${d.id ? `<button type="button" class="ag-btn ag-btn--sm agl-activebtn${d.active ? ' ag-btn--primary' : ''}" data-action="toggle-active" aria-pressed="${d.active === true}"${tip(d.active ? 'The party is here now. Click to mark this place not active' : 'Mark this place as where the party is now. Applies at once')}><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${d.active ? 'Active' : 'Not active'}</button>` : ''}${d.id ? btn('show-players', 'Show to Players', {kind: 'sm', icon: 'fa-solid fa-bullseye', title: 'Opens this location in every other player\'s Codex window'}) : ''}${placeable ? btn('place', 'Place on Scene', {kind: 'sm', icon: 'fa-solid fa-map-pin', title: 'Adds a Map Note at the centre of your current view'}) : ''}${d.id ? `${btn('move-to', 'Move to…', {kind: 'sm', icon: 'fa-solid fa-folder-tree', title: 'Put this location inside a Region (or at the top level). Keyboard-friendly.'})}${btn('delete', 'Delete location', {kind: 'danger sm', icon: 'fa-solid fa-trash'})}` : ''}</div>
       </div>
       <div class="agl-title">
         <div class="ag-field agl-name"><label for="agl-name">Name</label><input id="agl-name" type="text" data-bind="name" value="${esc(d.name)}" placeholder="Location name"></div>
@@ -1290,7 +1295,7 @@ export class LocationsApp extends Base {
       <span class="agl-tools">${btn('open-scene', 'Open scene', {kind: 'sm', icon: 'fa-solid fa-map', data: {uuid: u}, title: 'Views the scene for you only. Players are not moved.'})}${btn('remove-scene', '', {kind: 'ghost sm', icon: 'fa-solid fa-trash', data: {uuid: u}, title: `Unlink ${sceneName(u) ?? 'this scene'}`})}</span></li>`).join('')}</ul>` : '';
     return `<section class="ag-card agl-section"><header class="ag-card__head"><h3>Linked Scenes</h3><span class="agl-hint">GM only</span></header>${sceneRows}
       ${this.scenePickerHtml(d, all)}
-      <p class="agl-hint">Players never see this card. Open scene never switches players. <em>Players can travel here</em> (off by default) lets players right-click this location's pin, or use <em>Travel</em> in the Locations window, to view that scene for themselves; it reaches them at Publish, only while the location is Revealed, and only for scenes Foundry lets them view (a scene's Navigation or Observer permission is yours to set in the scene's settings). You can always travel to any linked scene.</p></section>`;
+      <p class="agl-hint">Players never see this card. Open scene never switches players. <em>Players can travel here</em> (off by default) lets players right-click this location's pin, or use <em>Travel</em> in the Codex window, to view that scene for themselves; it reaches them at Publish, only while the location is Revealed, and only for scenes Foundry lets them view (a scene's Navigation or Observer permission is yours to set in the scene's settings). You can always travel to any linked scene.</p></section>`;
   }
 
   /**
@@ -1693,6 +1698,7 @@ export class LocationsApp extends Base {
       if (b.dataset.tab === this.tab) return;
       if (!(await this.confirmDiscard())) return;
       this.tab = b.dataset.tab; if (this.draft) this.select(this.selectedId);
+      if (this._things?.draft) this._things.select(this._things.selectedId);
       await this.render(); this.focusBack(`.agl-maintabs [data-tab="${b.dataset.tab}"]`);
     });
     // 0.48.0: GM Setup > Map Pins state tabs only show or hide panels (nothing re-renders), so the one draft survives a switch.
@@ -1793,6 +1799,7 @@ export class LocationsApp extends Base {
       this.override(from, ckey)[field] = el.value; this.touch();
     });
     this.bindReorder(root);
+    if (this.tab === 'things') this.things.bind(root);
     for (const el of root.querySelectorAll('[data-action-change^="audience-"]')) el.addEventListener('change', () => this.onAudience(el).catch(notifyError));
     // AshenGateLocation places a pin when dropped on the canvas; AshenGateLocationMove (representative-only) only moves it into a folder.
     for (const row of root.querySelectorAll('.agl-row[draggable]')) row.addEventListener('dragstart', e => {
@@ -1997,6 +2004,7 @@ export class LocationsApp extends Base {
   async onAction(el) {
     const action = el.dataset.action;
     if (action === 'help') return this.help();
+    if (action.startsWith('thing-')) return this.things.onAction(action, el);
     if (action === 'ov-card') {
       const kind = el.dataset.kind;
       if (this.travelCard === kind) return this.travelCardClose();
@@ -2574,7 +2582,15 @@ export class LocationsApp extends Base {
   }
   help() {
     const topic = (title, items) => `<h3>${title}</h3><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
+    const codexGM = topic('The Codex', [
+      'The Codex has <strong>Places</strong> (your locations, below), <strong>Things</strong> and <strong>Travel</strong>, plus <strong>GM Setup</strong> for you. People will join it later.',
+      '<strong>Things</strong> are lore cards for items and objects the whole party can look up, even when only one character holds the item. A Thing wraps any item (a world Item, an item on a character, or a compendium Item) or stands alone as a lore card with no item.',
+      '<strong>Add Thing…</strong> (or drop an item on the Things tab) makes a <em>Hidden</em> Thing: the name and image come from the item, the lore starts empty. Write the lore, give it a group if you like, and <strong>Save Changes</strong>. <strong>Use item description</strong> copies the item\'s description into the lore (GM-only secret blocks are left out).',
+      'It works like Places. <strong>Save Changes</strong> is private. <strong>Revealed</strong> publishes the saved content; later edits reach players only after <strong>Publish</strong> (or <strong>Publish all changes…</strong>). <strong>Hidden</strong> withdraws it at once. <strong>Who Can See It</strong> (<em>Applies now</em>) is <em>Everyone</em> or <em>Chosen players</em>, which can be a single player.',
+      'Players receive only a published copy: name, image, group and the lore you published. Never your draft, other players\' private Things, or a Thing that is hidden or not meant for them. The item link is sent only if <em>Let players open the item</em> is ticked, and a player gets <strong>Open Item…</strong> only when Foundry lets them view that item; otherwise the card is still fully readable.',
+      '<strong>Delete thing…</strong> asks first and never touches the item. <strong>Export</strong> on the Places tab includes your Things and <strong>Import…</strong> brings them back, Hidden and unpublished.']);
     const gm = this.gm ? [
+      codexGM,
       topic('Editing', [
         '<strong>New location</strong>, type a name, then <strong>Save Changes</strong>. The ID is made for you.',
         'The editor has three sub-tabs under one footer: <strong>Content</strong> (type, region, threat, image and the blocks), <strong>Visibility &amp; map</strong> (who can see it, where it sits, pin art, linked scenes) and <strong>Party Notes</strong>. Switching sub-tabs keeps your unsaved edits.',
@@ -2595,7 +2611,7 @@ export class LocationsApp extends Base {
         '<strong>Pin defaults for places inside this one</strong> (Visibility &amp; map, GM only): give a Region such as a country or a town a pin image for revealed places, one for hidden / unidentified places, and a pin size, and every place inside it (and inside those) uses them. Order: the place\'s own value, then the nearest place above it that sets one, then <em>GM Setup</em>\'s default unidentified image, then Foundry\'s icons. A place\'s own value is never changed. Placed pins update when you Save; a pin whose image or size you changed in Foundry\'s Note settings keeps your change. The empty boxes show what the place would use now.',
         '<strong>Keep pin art proportions</strong> (Visibility &amp; map, next to Pin size, per location): off by default, so a pin is Foundry\'s square. Tick it and Save Changes and that location\'s pin is drawn wider or taller to match its image, e.g. a wide banner for a district label. <em>Pin size</em> sets the height; the width follows the picture, up to 4 times the height (a taller picture is limited the same way; anything more extreme is shown whole, smaller, inside that limit). The frame, shading, click and drag follow the new shape. <strong>Banner width</strong> (appears while this is on; empty = off) draws the pin that many pixels wide (48 to 1024) and the height follows the image, with the same 4:1 limit; <em>Pin size</em> is greyed while a width is set, and \'Draws about W x H\' shows the result. A pin whose size you changed in Foundry\'s own Note settings ignores the Banner width and uses that size as its height, as before. The name under the pin is hidden (the art usually carries the name); tick <em>Show the name under the pin</em> beside it to bring it back. It applies to whichever image the pin shows, needs no Publish, and is not inherited by places inside a Region.',
         '<strong>Active</strong> (editor head, GM only) marks where the party is now; several places can be active. It applies at once (no Publish), shows a <em>Here now</em> badge to players who can see the place and tells them "The party is now at …". A hidden place asks <em>Reveal and make active?</em> first. Filters → Status → Active lists them. Other modules read the active places through the Locations API.',
-        '<strong>Show to Players</strong> (editor head, GM only) opens the location in every other connected player\'s Locations window, like Foundry\'s Show to Players for journals. Players see only what they could already see: an unidentified place opens its unidentified card, and a Selected-players place goes only to those players. A hidden place asks <em>Reveal and show</em> first. Players\' windows switch to it rather than stacking, and a player who is typing or has unsaved Party Notes is not interrupted. GM Setup → Show to Players can turn the automatic opening off (they then get a notification).',
+        '<strong>Show to Players</strong> (editor head, GM only) opens the location in every other connected player\'s Codex window, like Foundry\'s Show to Players for journals. Players see only what they could already see: an unidentified place opens its unidentified card, and a Selected-players place goes only to those players. A hidden place asks <em>Reveal and show</em> first. Players\' windows switch to it rather than stacking, and a player who is typing or has unsaved Party Notes is not interrupted. GM Setup → Show to Players can turn the automatic opening off (they then get a notification).',
         '<strong>Pin look</strong> (GM Setup → Map Pins): <em>Framed</em> is Foundry\'s own square pin. <em>Image only</em> shows just the picture, without the square or the shaded backing, on every player\'s screen; the frame still shows while you hover or select a pin. <em>Name under the pin</em> chooses <em>Always shown</em> or <em>Only when hovering</em> (Foundry\'s own behaviour), and <em>Name size</em> (8 to 48 pixels, default 14) sets how large it is, <em>Name distance from the pin</em> (negative = closer), and <em>Wrap the name after</em> breaks a long name into lines of that many characters (0 = off). To size one pin on its own, activate the Notes layer, right-click or double-click the note, and change <em>Font Size</em> in its configuration: a Font Size other than Foundry\'s default 32 overrides the module setting for that pin. Hidden pins never show a name and unidentified pins show only their unidentified label. It changes how pins are drawn, not the pins, so switch back any time.',
         '<strong>Linking scenes</strong> (<em>Visibility &amp; map &rarr; Linked Scenes</em>): search by scene, folder or art file name, sort A to Z or Z to A, group by folder. <strong>Suggest matches</strong> ranks scenes against this location\'s name and marks the best few <em>Suggested</em>; it never links by itself, click <strong>Link</strong>. A scene already used by another location says so.',
         '<strong>Travel</strong>: link scenes on <em>Visibility &amp; map &rarr; Linked Scenes</em>. Right-click a location\'s pin on the map, or a row in the list, and choose <strong>Travel</strong> (the button in the location\'s header does the same; it reads <strong>Travel to scene&hellip;</strong> when several scenes are linked and asks which). It views the scene for you only; nobody else moves and no scene is activated. You can travel to any linked scene. Tick <strong>Players can travel here</strong> beside a scene (off by default) and <strong>Publish</strong> so players get Travel too, but only while the location is Revealed and only for scenes Foundry lets them view: set the scene\'s <em>Navigation</em> on, or give players Observer permission on it, in the scene\'s own settings. A scene a player cannot view is never offered or named.',
@@ -2628,7 +2644,7 @@ export class LocationsApp extends Base {
         '<strong>Roll Tables</strong>: link world tables (or drop one, from a compendium too). Only you can <strong>Roll</strong>. A shown table lists its name for players, who can open it only if Foundry lets them.',
         'Old routes are kept in the world, unused. <strong>GM Setup → Developer Tools → Convert routes to locations…</strong> (only while the world has some) previews and then makes a Route location for each. Importing a Route record skips it: make a location with type Route instead.']),
       topic('Travel', [
-        '<strong>Travel</strong> (the second tab) keeps days on the road. It has three sub-tabs: <strong>Today</strong>, <strong>Journal</strong> and, for you only, <strong>Settings</strong>. The party shares <strong>3 actions a day</strong>: <strong>Travel</strong> (one neighbouring map tile, normally no check), <strong>Scout</strong> (roughly which way a known goal lies) and <strong>Explore</strong> (survey this tile and the ones next to it). Encounters, fights and talking cost none. It is a tally to help you adjudicate; it never rolls.',
+        '<strong>Travel</strong> (the third tab) keeps days on the road. It has three sub-tabs: <strong>Today</strong>, <strong>Journal</strong> and, for you only, <strong>Settings</strong>. The party shares <strong>3 actions a day</strong>: <strong>Travel</strong> (one neighbouring map tile, normally no check), <strong>Scout</strong> (roughly which way a known goal lies) and <strong>Explore</strong> (survey this tile and the ones next to it). Encounters, fights and talking cost none. It is a tally to help you adjudicate; it never rolls.',
         '<strong>Today</strong> shows the day, the actions left, the <strong>Destination today</strong> (you choose it once; Travel, Scout and Explore use it), the <strong>Pathfinder</strong>, <strong>Party is in</strong>, the three action buttons, waiting requests and the <strong>Modifiers</strong> card. Each action button, or <strong>Resolve…</strong> on a request, opens an <strong>Action preview</strong> with the cost, the survey range or Scout precision, the encounter pressure, the conditions that apply, a <em>Calculated</em> line and <em>GM guidance</em>. <strong>Resolve</strong> spends the cost, adds a card to the Journal and clears the request; <strong>Adjust cost</strong> and <strong>Override a condition</strong> change that one action only. <strong>Undo last</strong> gives back the cost and the previous area. <strong>New day…</strong> asks first, then gives the actions back, adds a day, sets the six conditions to 0 and clears the destination (the Pathfinder and the journal stay). <strong>Reset travel day…</strong> is for testing.',
         '<strong>Conditions</strong> are six levers you set yourself, 0 to 3, on the Modifiers card: Harsh Weather, Difficult Terrain, Poor Visibility, Warped Paths, Blight Taint, Ashen Menace. Choosing a destination never changes them. A place can save conditions (location editor, <strong>Travel conditions here</strong>); <strong>Apply conditions from &lt;place&gt;</strong> copies them onto the levers when you want, and a switch in GM Setup (off by default) does it for you when you set the destination or the party moves. The party\'s mitigation protects the party only.',
         '<strong>Players</strong> (when <strong>Travel for players</strong> is on in GM Setup) see the same Today and Journal. Their Modifiers card shows each condition in play with its level, what it means and how many steps are left after the party\'s gear, plus the party\'s bonuses. They never see your guidance, overrides, Mounted or Announce. <strong>Pathfinder:</strong> pick one player; their character\'s name shows to everyone. Only the Pathfinder can ask for Travel, Scout or Explore and propose the day\'s destination from places they can see (you confirm it); others see the buttons as read only. With no Pathfinder, any player can ask. It stays across days until you change it.',
@@ -2638,7 +2654,7 @@ export class LocationsApp extends Base {
       topic('Party Notes', [
         '<strong>Party Notes</strong> are written by the players, one at a time, on any location they can see. They are not your <em>Notes</em> section and are never published, exported or changed by an import. They have their own <strong>Save Party Notes</strong>; Save Changes never touches them. You can edit, take over or clear them. Hiding a location hides its Party Notes until it is visible again.'])
     ].join('')
-      : '<p>These are the places your GM has revealed, under the Regions they are in (click a Region\'s name to open it, or its arrow button to fold or unfold it; folds are remembered for you). An unidentified pin on the map always shows its label. Places under <em>Unidentified</em>, or marked unidentified inside a folder, show only what you have heard so far. A <i class="fa-solid fa-location-dot"></i> pin after a folder\'s number means your party is somewhere inside it. Click a linked quest, faction, person, document or place to open it (a name with no link is one you may not open). Where your GM has allowed it, right-click a place\'s pin (or its row in the list) and choose <strong>Travel</strong>, or use the <strong>Travel</strong> button under the place\'s name, to view its scene; only you move. A <strong>Shops</strong> card appears when your GM has shown you a shop at that place; <strong>Open shop</strong> opens it.</p><p><strong>Party Notes</strong> are shared by the whole party. Click <em>Edit</em>, type, then <em>Save Party Notes</em>. One person edits at a time; everyone else sees who is editing. Saving works whether or not a GM is connected.</p><p>When your GM has turned on <strong>Travel for players</strong>, the <strong>Travel</strong> tab shows <em>Today</em> (the day, the actions left, the destination and the party\'s modifiers: the conditions in play and what your gear does about them) and the <em>Journal</em>. <strong>Travel</strong>, <strong>Scout</strong> and <strong>Explore</strong> open a card; <strong>Take Action</strong> asks the GM for that action; if your GM picked a <strong>Pathfinder</strong>, only that player can ask (and propose where to go). The GM decides and writes what the party learns on a journal card.</p><p>A place marked with <i class="fa-solid fa-user-lock"></i> is known only to some players. If the GM allows it, <em>Share with…</em> lets other players see it too (a GM must be connected).</p>';
-    return infoDialog('Locations Help', scrollHtml(gm));
+      : '<p>The Codex has <strong>Places</strong>, <strong>Things</strong> and, when your GM allows it, <strong>Travel</strong>. <strong>Things</strong> are lore cards for items and objects your GM has shared with you. Each group folds open or closed (Foundry remembers it for you). <strong>Open Item…</strong> appears when you are allowed to view the item itself; otherwise the card is all there is to read.</p><p>These are the places your GM has revealed, under the Regions they are in (click a Region\'s name to open it, or its arrow button to fold or unfold it; folds are remembered for you). An unidentified pin on the map always shows its label. Places under <em>Unidentified</em>, or marked unidentified inside a folder, show only what you have heard so far. A <i class="fa-solid fa-location-dot"></i> pin after a folder\'s number means your party is somewhere inside it. Click a linked quest, faction, person, document or place to open it (a name with no link is one you may not open). Where your GM has allowed it, right-click a place\'s pin (or its row in the list) and choose <strong>Travel</strong>, or use the <strong>Travel</strong> button under the place\'s name, to view its scene; only you move. A <strong>Shops</strong> card appears when your GM has shown you a shop at that place; <strong>Open shop</strong> opens it.</p><p><strong>Party Notes</strong> are shared by the whole party. Click <em>Edit</em>, type, then <em>Save Party Notes</em>. One person edits at a time; everyone else sees who is editing. Saving works whether or not a GM is connected.</p><p>When your GM has turned on <strong>Travel for players</strong>, the <strong>Travel</strong> tab shows <em>Today</em> (the day, the actions left, the destination and the party\'s modifiers: the conditions in play and what your gear does about them) and the <em>Journal</em>. <strong>Travel</strong>, <strong>Scout</strong> and <strong>Explore</strong> open a card; <strong>Take Action</strong> asks the GM for that action; if your GM picked a <strong>Pathfinder</strong>, only that player can ask (and propose where to go). The GM decides and writes what the party learns on a journal card.</p><p>A place marked with <i class="fa-solid fa-user-lock"></i> is known only to some players. If the GM allows it, <em>Share with…</em> lets other players see it too (a GM must be connected).</p>';
+    return infoDialog('Codex Help', scrollHtml(gm));
   }
 }

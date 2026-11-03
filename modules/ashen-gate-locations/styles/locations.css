@@ -346,3 +346,14 @@
 .agl-ov-apply { margin-top: var(--ag-space-2); }
 .agl-ov-proposal { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-space-2) var(--ag-space-3); }
 .agl-ov-propose { display: flex; flex-wrap: wrap; gap: var(--ag-space-2); align-items: center; }
+
+/* ---------- 0.52.0 Codex > Things: lore cards ---------- */
+.agl-things--cards { display: grid; gap: var(--ag-space-3); padding: var(--ag-space-3); align-content: start; }
+.agl-things.agl-dragover, .agl-things [data-thing-drop].agl-dragover { outline: 2px dashed var(--ag-accent); outline-offset: -2px; }
+.agl-thing__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: var(--ag-space-3); align-items: start; }
+.agl-thing__body { display: flex; gap: var(--ag-space-3); align-items: flex-start; }
+.agl-thing__img { flex: none; width: 4.5rem; height: 4.5rem; object-fit: contain; border-radius: var(--ag-radius); background: var(--ag-surface-sunken); }
+.agl-thing__lore { min-width: 0; overflow-wrap: anywhere; }
+.agl-thing__lore > :first-child { margin-top: 0; }
+.agl-thing__lore > :last-child { margin-bottom: 0; }
+.agl-thing__foot { display: flex; justify-content: flex-end; margin-top: var(--ag-space-2); }

@@ -38,7 +38,7 @@ test('revealed places by region; unidentified ones are left out; names escaped; 
 });
 
 test('hidden from players: only a note; search filters', () => {
-  assert.equal(embedHTML(deps({mayOpen: () => false})), '<div class="ag-empty"><p class="ag-empty__title">Locations is hidden</p><p class="ag-empty__text">The GM has hidden Locations.</p></div>');
+  assert.equal(embedHTML(deps({mayOpen: () => false})), '<div class="ag-empty"><p class="ag-empty__title">The Codex is hidden</p><p class="ag-empty__text">The GM has hidden the Codex.</p></div>');
   const html = embedHTML(deps(), 'tower');
   assert.match(html, /Old Tower/); assert.doesNotMatch(html, /Millbrook<\/button>/);
   assert.match(embedHTML(deps(), 'zzz'), /No places match/);

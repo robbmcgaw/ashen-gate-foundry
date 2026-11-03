@@ -1,3 +1,14 @@
+## 0.52.0 — 2026-11-03
+
+Changed: the window is now the **Codex**, and it gains a **Things** tab. The module id (`ashen-gate-locations`), settings and flag namespaces, `game.modules.get('ashen-gate-locations').api`, contract ids, CSS classes and every saved location are unchanged.
+
+- **Rename (display only).** Header `Ashen Gate | Codex`, module title, the GM launcher in the Scenes sidebar, the players' launcher in the Actors sidebar, the Player Access setting text, Help and README. The locations experience is the **Places** tab. Tabs are now Places, Things, Travel, GM Setup (GM Setup last, GM only).
+- **Things tab.** A Thing is a Codex entry that wraps any item (a world Item, an item held by a character, a compendium Item) or stands alone as a lore card. The GM adds one with **Add Thing…** or by dropping an item on the tab; name and image default from the item and the lore starts empty (**Use item description** copies the item's description in, GM-only secret blocks left out). Optional group, optional item link, audience (Everyone or chosen players, including one player), state (Hidden or Revealed). Save Changes is private; Revealed, **Publish** and **Publish all changes…** work like Places.
+- **Players get a published copy.** Name, image, group and lore only, delivered through a Journal page whose ownership Foundry enforces (hidden or not-your-audience Things are never sent, and a hidden Thing's page is blank). Cards sit in collapsible groups (open/closed remembered per user). **Open Item…** shows only when the item link exists and Foundry lets that player view the item; otherwise the card is still fully readable.
+- **API.** `api.things` (contract `ag-codex-things/1`): `list`, `get`, `mine`, `save`, `remove`, `duplicate`, `setState`, `setAudience`, `publish`, `publishAll`, `hasUnpublishedChanges`, `addFromItem`, `itemDescription`, `canOpenItem`, `openItem`, `exportThings`, `importThings`. Writes are GM-only in the API; a player reads only their own views. Feature-detect with `typeof api.things === 'object'`.
+- **Export / Import.** The Places export gains a top-level `things` list (left out when there are none); older files import as before; imported Things arrive Hidden and unpublished.
+- **Add to Codex** entry in an item sheet's header menu for the GM (V14 header-controls hook, feature-detected).
+- No migration: Things are new data only, stored in the GM Data journal (`things` flag) and a new "Codex Things (Player View)" journal.
 ## 0.51.0 — 2026-11-03
 
 Added: `api.resolvedConditions(ref)` for partners. Docs: README no longer says Character Hub draws the Locations list.

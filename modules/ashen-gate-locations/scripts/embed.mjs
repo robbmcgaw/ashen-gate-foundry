@@ -13,7 +13,7 @@ const empty = (title, text) => `<div class="ag-empty"><p class="ag-empty__title"
 
 /** HTML for one embed. `filter` is the search text. */
 export function embedHTML(deps, filter = '') {
-  if (!deps.mayOpen()) return empty('Locations is hidden', 'The GM has hidden Locations.');
+  if (!deps.mayOpen()) return empty('The Codex is hidden', 'The GM has hidden the Codex.');
   const q = String(filter).trim().toLowerCase();
   const places = deps.readViews().filter(v => v.id && v.state === 'revealed')
     .filter(v => !q || [v.name, v.region, v.type].some(t => String(t ?? '').toLowerCase().includes(q)));
@@ -21,7 +21,7 @@ export function embedHTML(deps, filter = '') {
   for (const v of places) { const g = v.region || OTHER; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(v); }
   const list = [...groups.entries()].sort(([a], [b]) => a === OTHER ? 1 : b === OTHER ? -1 : a.localeCompare(b))
     .map(([g, rows]) => `<h4>${esc(g)} <small>${rows.length}</small></h4>
-    <ul class="agl-embed__list">${rows.map(v => `<li><button type="button" class="agl-embed__open" data-agl-embed="open" data-ref="${esc(v.id)}" data-tooltip="Open ${esc(v.name)} in Locations" data-tooltip-class="ag-tooltip">${esc(v.name)}</button>${v.type ? `<span class="agl-embed__muted">${esc(v.type)}</span>` : ''}</li>`).join('')}</ul>`).join('');
+    <ul class="agl-embed__list">${rows.map(v => `<li><button type="button" class="agl-embed__open" data-agl-embed="open" data-ref="${esc(v.id)}" data-tooltip="Open ${esc(v.name)} in the Codex" data-tooltip-class="ag-tooltip">${esc(v.name)}</button>${v.type ? `<span class="agl-embed__muted">${esc(v.type)}</span>` : ''}</li>`).join('')}</ul>`).join('');
   return `<div class="agl-embed__body">
     <div class="agl-embed__tools"><label class="ag-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" class="agl-embed__search" placeholder="Search places" aria-label="Search places" value="${esc(filter)}"></label></div>
     ${list || (q ? empty('Nothing matches', 'No places match this search.') : empty('No places yet', 'No places revealed yet.'))}</div>`;

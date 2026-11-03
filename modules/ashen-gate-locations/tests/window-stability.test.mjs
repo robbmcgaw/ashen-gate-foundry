@@ -43,7 +43,7 @@ test('Add Detail, type a title, then leave the field: the draft keeps the title 
   app.setPath(`details.${d.key}.title`, 'Hidden Door');
   const html = await app._renderHTML();
   assert.match(html, /value="Hidden Door"/);
-  assert.doesNotMatch(html, /Locations could not be drawn/);
+  assert.doesNotMatch(html, /The Codex could not be drawn/);
   assert.equal(app.dirty, true);
 });
 
@@ -60,7 +60,7 @@ test('reveal (eye) toggle works on a detail, loot and every other entry type, an
     app.setPath(`${section}.${key}.visible`, !before);
     assert.equal(entry.visible, !before, `${section} toggled`);
     const html = await app._renderHTML();
-    assert.doesNotMatch(html, /Locations could not be drawn/, section);
+    assert.doesNotMatch(html, /The Codex could not be drawn/, section);
     assert.match(html, new RegExp(`data-toggle="${section}\\.${key}\\.visible"[^>]*${before ? '' : 'checked'}`), section);
   }
   app.setPath(`resources.r1.dcVisible`, true);
@@ -74,7 +74,7 @@ test('a failure while building the page shows the error with Retry instead of an
   try {
     app.buildHtml = async () => { throw new Error('boom'); };
     const html = await app._renderHTML();
-    assert.match(html, /Locations could not be drawn/);
+    assert.match(html, /The Codex could not be drawn/);
     assert.match(html, /boom/);
     assert.match(html, /data-action="retry"/);
     assert.equal(logged.length, 1, 'logged to the console');

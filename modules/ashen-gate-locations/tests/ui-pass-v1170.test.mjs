@@ -39,12 +39,12 @@ const footerOf = html => html.slice(html.lastIndexOf('<footer class="ag-footer')
 test('header: brand span, version from module.json, Help last; tabs are role="tab" with Travel second and GM Setup (GM only) last and marked GM', async () => {
   await world();
   const html = await gmApp()._renderHTML();
-  assert.match(html, /<h1><span class="ag-header__brand">Ashen Gate<\/span> \| Locations<\/h1>[\s\S]*<span class="ag-version">v0\.19\.0<\/span><button[^>]*data-action="help"/);
+  assert.match(html, /<h1><span class="ag-header__brand">Ashen Gate<\/span> \| Codex<\/h1>[\s\S]*<span class="ag-version">v0\.19\.0<\/span><button[^>]*data-action="help"/);
   assert.match(html, /<nav class="ag-tabs ag-tabs--scroll agl-maintabs" role="tablist"/);
   const tabs = [...html.matchAll(/<button type="button" role="tab" data-tab="(\w+)" aria-selected="(true|false)" class="([^"]*)"/g)].map(m => [m[1], m[2], m[3]]);
-  assert.deepEqual(tabs.map(t => t[0]), ['locations', 'travel', 'setup']);
+  assert.deepEqual(tabs.map(t => t[0]), ['locations', 'things', 'travel', 'setup']);
   assert.deepEqual(tabs[0].slice(1), ['true', 'active']);
-  assert.doesNotMatch(tabs[1][2], /ag-tab--gm/, 'Travel is not GM-only'); assert.match(tabs[2][2], /ag-tab--gm/);
+  assert.doesNotMatch(tabs[2][2], /ag-tab--gm/, 'Travel is not GM-only'); assert.match(tabs[3][2], /ag-tab--gm/);
   assert.match(html, /<i class="fa-solid fa-gears" aria-hidden="true"><\/i> GM Setup/);
 });
 

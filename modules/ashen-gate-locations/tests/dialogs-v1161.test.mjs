@@ -38,7 +38,7 @@ test('Help opens the shared info dialog with one Close button and the kit classe
   assert.equal(seen.length, 1);
   assert.equal(seen[0].ok.label, 'Close');
   assert.ok(seen[0].classes.includes('ag-app') && seen[0].classes.includes('ag-dialog'));
-  assert.equal(seen[0].window.title, 'Locations Help');
+  assert.equal(seen[0].window.title, 'Codex Help');
 });
 
 test('Delete location: Cancel keeps the location; the action is a red "Delete location"', async () => {

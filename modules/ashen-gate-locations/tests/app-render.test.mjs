@@ -35,7 +35,7 @@ test('GM builder: list, editor with toggles, quest picker, no ID input', async (
   await world();
   const app = new LocationsApp();
   const html = await app._renderHTML();
-  assert.match(html, /<h1><span class="ag-header__brand">Ashen Gate<\/span> \| Locations<\/h1>/);
+  assert.match(html, /<h1><span class="ag-header__brand">Ashen Gate<\/span> \| Codex<\/h1>/);
   assert.match(html, /GM Setup/);
   for (const name of ['[TEST] Millbrook', '[TEST] Hidden Cave', '[TEST] Ash Wastes']) assert.ok(html.includes(name), name);
   assert.equal(app.selectedId, 'LOC-TEST-ASH-WASTES', 'first location by name is selected');
