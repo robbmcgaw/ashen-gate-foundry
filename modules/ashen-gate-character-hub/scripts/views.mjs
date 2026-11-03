@@ -86,6 +86,10 @@ export const PROFESSION_ICON_FALLBACK = 'fa-solid fa-toolbox';
 export const professionIcon = p => PROFESSION_ICONS.find(([re]) => re.test(String(p?.name ?? '')) || re.test(String(p?.id ?? '')))?.[1] ?? PROFESSION_ICON_FALLBACK;
 /** "Archaeology - Apprentice - Level 1" (the tier is left out when the Ledger gives none). */
 export const professionLine = p => [p.name, p.tier, `Level ${p.level}`].filter(Boolean).join(' - ');
+/** 0.74.3: the spoken form for the button's aria-label ("Archaeology, Apprentice, Level 1"); the tier is left out when the Ledger gives none. */
+export const professionSpoken = p => [p.name, p.tier, `Level ${p.level}`].filter(Boolean).join(', ');
+/** 0.74.3: one cell: the icon, the name on its own line, then the tier and level as kit badges (the Ledger's tier look: .ag-badge) that wrap as a group. */
+export const professionCell = p => `<span class="agch-profbox__row"><i class="${professionIcon(p)} agch-profbox__icon" aria-hidden="true"></i><span class="agch-profbox__text"><span class="agch-profbox__name">${esc(p.name)}</span><span class="agch-profbox__tags">${p.tier ? `<span class="ag-badge ag-badge--accent agch-profbox__tier">${esc(p.tier)}</span>` : ''}<span class="ag-badge agch-profbox__level">Level ${esc(p.level)}</span></span></span></span>`;
 
 /**
  * Professions under Proficiencies (0.30.0): read from the Profession Ledger (knownProfessions; this module keeps none of
@@ -95,8 +99,8 @@ export const professionLine = p => [p.name, p.tier, `Level ${p.level}`].filter(B
 export function professionsBox(actor) {
   const list = knownProfessions(actor);
   if (!list) return '';
-  const rows = list.map(p => `<span class="agch-profbox__row"><i class="${professionIcon(p)} agch-profbox__icon" aria-hidden="true"></i><span class="agch-profbox__name">${esc(professionLine(p))}</span></span>`).join('');
-  const body = `<div class="agch-profwrap"><button type="button" class="agch-profbox" data-action="ag-jump" data-partner="ashen-gate-profession-ledger" data-ag-always data-tooltip="Show Ashen Gate → Professions" aria-label="${esc(`Professions: ${list.map(professionLine).join(', ') || 'none yet'}. Show Ashen Gate → Professions`)}">
+  const rows = list.map(professionCell).join('');
+  const body = `<div class="agch-profwrap"><button type="button" class="agch-profbox" data-action="ag-jump" data-partner="ashen-gate-profession-ledger" data-ag-always data-tooltip="Show Ashen Gate → Professions" aria-label="${esc(`Professions: ${list.map(professionSpoken).join('; ') || 'none yet'}. Show Ashen Gate → Professions`)}">
     ${rows || '<span class="agch-profbox__row agch-muted">No professions yet.</span>'}</button></div>`;
   return sectionHtml(sectionKey('overview', 'professions'), `Professions${hiddenBadge('professions')}`, body);
 }
