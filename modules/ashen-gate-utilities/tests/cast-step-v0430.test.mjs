@@ -313,7 +313,10 @@ test('history core: the link stays local, old entries still read, cast text, no 
   assert.equal(HC.findCastEntry(list, {activity: 'k', origin: 'm2', userId: 'p1', now: 2000}).id, '2', 'a roll naming another message only matches a cast with no message known');
   assert.equal(HC.findCastEntry(list, {activity: 'k', userId: 'p1', now: 2000}).id, '1');
   assert.equal(HC.findCastEntry(list, {activity: 'k', userId: 'p2', now: 2000}), null);
-  assert.equal(HC.findCastEntry(list, {activity: 'k', userId: 'p1', now: 1000 + 3 * 3600 * 1000}), null);
+  assert.equal(HC.LINK_WINDOW_MS, 15 * 60 * 1000);
+  assert.equal(HC.findCastEntry(list, {activity: 'k', userId: 'p1', now: 1000 + 16 * 60 * 1000}), null, 'older than 15 minutes: not linked by activity');
+  assert.equal(HC.findCastEntry(list, {activity: 'k', userId: 'p1', now: 1000 + 14 * 60 * 1000}).id, '1');
+  assert.equal(HC.findCastEntry(list, {activity: 'k', origin: 'm1', userId: 'p1', now: 1000 + 30 * 3600 * 1000}).id, '1', 'the exact message link has no time limit');
 });
 test("Battle Sim's exact marker keeps every bypass: use, damage roll and attack roll", async () => {
   reset(); const a = mkSpell({type: 'attack'}); const out = await use(a, {agPanel: 'battle-sim', subsequentActions: false}, {configure: false}, {create: false});
@@ -327,4 +330,11 @@ test('the name is Combat Rolls everywhere the UI says it', () => {
   for (const f of ['../scripts/attack-panel.mjs', '../scripts/main.mjs', '../scripts/action-history.mjs', '../scripts/action-history-core.mjs', '../README.md']) assert.doesNotMatch(read(f), /Attack, Damage and Healing|Attack and Damage panel/, f);
   assert.match(read('../scripts/attack-panel.mjs'), /title: 'Combat Rolls'/); assert.match(read('../scripts/action-history.mjs'), /title: 'Combat Rolls History'/);
   assert.match(read('../scripts/main.mjs'), /Use the Combat Rolls panel/); assert.match(read('../CHANGELOG.md'), /^## 0\.44\.0/);
+});
+
+test('a cast older than 15 minutes is not linked by a card Damage button: the roll gets its own entry', async () => {
+  reset(); const a = mkSpell(); const run = use(a); await settle(); P.__panel.cast(); await run; await settle(); P.__panel.cancel();
+  const realNow = Date.now; Date.now = () => realNow() + 16 * 60 * 1000;
+  try { const p = a.rollDamage({}, {}, {}); await settle(); P.__panel.submitDamage(); await p; await settle(); } finally { Date.now = realNow; }
+  assert.equal(hist().length, 2); assert.equal(hist().filter(e => e.cast && e.effect).length, 0, 'the old cast stays without damage'); assert.equal(hist().filter(e => !e.cast && e.effect).length, 1);
 });

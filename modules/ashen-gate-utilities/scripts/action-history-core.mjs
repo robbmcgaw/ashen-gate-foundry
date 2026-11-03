@@ -98,14 +98,17 @@ export function acceptRemote({payload, sender, self, isGM, enabled}) {
   return e;
 }
 /**
- * The cast entry (only an entry that a cast made) a later damage or healing roll belongs to: same activity, nothing rolled into it yet, made by this user within `maxAgeMs`; the usage chat
- * message id decides when both sides know it (a different message is a different use). Newest first in `list`. Null when no link can be made.
+ * The cast entry (only an entry that a cast made) a later damage or healing roll belongs to: same activity, nothing rolled into it yet, made by this user; the usage chat message id links exactly with no time limit, and
+ * the fallback (no message id) only reaches casts from the last 15 minutes (a different message is a different use). Newest first in `list`. Null when no link can be made.
  */
-export function findCastEntry(list, {activity, origin = '', userId = '', now = Date.now(), maxAgeMs = 2 * 3600 * 1000} = {}) {
+export const LINK_WINDOW_MS = 15 * 60 * 1000;
+export function findCastEntry(list, {activity, origin = '', userId = '', now = Date.now(), maxAgeMs = LINK_WINDOW_MS} = {}) {
   if (!activity) return null;
-  const mine = list.filter(e => e.cast && e.link?.activity === activity && !e.effect && (!e.by || !userId || e.by === userId) && now - e.ts <= maxAgeMs);
-  if (origin) { const exact = mine.find(e => e.link.origin === origin); if (exact) return exact; return mine.find(e => !e.link.origin) ?? null; }
-  return mine[0] ?? null;
+  const mine = list.filter(e => e.cast && e.link?.activity === activity && !e.effect && (!e.by || !userId || e.by === userId));
+  if (origin) { const exact = mine.find(e => e.link.origin === origin); if (exact) return exact; } // the exact message link has no time limit
+  const recent = mine.filter(e => now - e.ts <= maxAgeMs);
+  if (origin) return recent.find(e => !e.link.origin) ?? null;
+  return recent[0] ?? null;
 }
 /** The entries a user sees: the GM with the switch on sees everyone's; otherwise only their own. */
 export function visibleEntries(list, {userId, showAll = false} = {}) {
