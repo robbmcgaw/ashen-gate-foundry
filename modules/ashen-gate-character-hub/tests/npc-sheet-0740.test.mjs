@@ -312,10 +312,124 @@ test('Help names the sheet buttons and has no status words or ids; sources use n
   assert.equal(NPC_HELP_SECTIONS.length, 5);
 });
 
-test('version is 0.74.3 everywhere and the stylesheet is listed', () => {
-  assert.equal(VERSION, '0.74.3'); assert.equal(manifest.version, '0.74.3');
-  assert.match(manifest.download, /ashen-gate-character-hub-v0\.74\.3\/ashen-gate-character-hub\.zip$/);
+test('version is 0.74.4 everywhere and the stylesheet is listed', () => {
+  assert.equal(VERSION, '0.74.4'); assert.equal(manifest.version, '0.74.4');
+  assert.match(manifest.download, /ashen-gate-character-hub-v0\.74\.4\/ashen-gate-character-hub\.zip$/);
   assert.ok(manifest.styles.includes('styles/npc-sheet.css'));
-  assert.match(read('../CHANGELOG.md'), /^## 0\.74\.3 /);
+  assert.match(read('../CHANGELOG.md'), /^## 0\.74\.4 /);
   assert.match(read('../README.md'), /NPC sheet/);
+});
+
+const CSS = fs.readFileSync(new URL('../styles/npc-sheet.css', import.meta.url), 'utf8');
+const block = q => { const at = CSS.indexOf(q); assert.ok(at >= 0, q); return CSS.slice(at, CSS.indexOf('\n', at)); };
+test('narrow layout (0.74.3): the two-column grid is scoped to wide windows, the Hub tab row applies below 900px', () => {
+  assert.match(block('@container (min-width: 901px)'), /grid-template-areas: "pane rail"/);
+  assert.match(block('@container (max-width: 900px) { .agnpc-app .agnpc-split'), /grid-template-columns: minmax\(0, 1fr\)[^}]*"rail" "pane"/);
+  const unscoped = CSS.split('\n').filter(l => /^\.agnpc-app \.agnpc-split\b/.test(l));
+  assert.deepEqual(unscoped, [], 'no unscoped split rule that would beat the Hub narrow rule');
+  const hub = fs.readFileSync(new URL('../styles/character-hub.css', import.meta.url), 'utf8');
+  assert.match(hub, /@container \(max-width: 900px\) \{\s*\.agch-app \.agch-railcol \{ position: sticky/, 'the Hub rule the sheet relies on');
+});
+test('narrow layout (0.74.3): tiles wrap 2x2, the header stacks later in source order, the abilities table scrolls in its own box', async () => {
+  assert.match(block('@container (max-width: 640px)'), /\.agnpc-tiles \{ grid-template-columns: repeat\(2/);
+  assert.ok(CSS.indexOf('@container (max-width: 420px)') > CSS.indexOf('@container (max-width: 900px) { .agnpc-app .agnpc-vitals'), 'the 420px rule comes after the 900px one so it wins');
+  assert.match(block('.agnpc-app .agnpc-tablewrap'), /overflow-x: auto/);
+  installGlobals({user: users.gm});
+  const actor = boss(); actor.type = 'npc';
+  const s = new Sheet({document: actor}); s.tab = 'info';
+  const html = await s._renderHTML();
+  assert.match(html, /<div class="agnpc-tablewrap"[^>]*><table class="ag-table agnpc-abilities">[\s\S]*<\/table><\/div>/);
+  assert.match(html, /class="agch-split agnpc-split"/); assert.match(html, /class="ag-siderail agch-rail"/);
+});
+
+test('Defenses strip (0.74.4): on every tab for GM, owner and observer, shared Hub builder, hidden when empty, configure only for editors', async () => {
+  const withDefs = () => { const a = boss(); a.system.traits.dr = {value: new Set(['fire']), bypasses: new Set(), custom: ''}; a.system.traits.ci = {value: new Set(['charmed']), custom: ''}; a.system.traits.dv = {value: new Set(), custom: 'Radiant Light'}; return a; };
+  for (const [user, editable] of [[users.gm, true], [users.owner, true], [users.observer, false]]) {
+    installGlobals({user});
+    const actor = withDefs();
+    for (const tab of ['actions', 'traits', 'info', 'effects']) {
+      const s = new Sheet({document: actor}); s.tab = tab;
+      const html = await s._renderHTML();
+      assert.match(html, /class="agnpc-defs"/, `${user.name} ${tab}`);
+      assert.match(html, /Resist<\/span>[\s\S]*Fire/); assert.match(html, /Condition immune/); assert.match(html, /Vulnerable<\/span>[\s\S]*Radiant Light/);
+      assert.doesNotMatch(html, /agnpc-defs__group[^>]*aria-label="Damage Immunities"/, 'empty groups are left out');
+      assert.equal(/class="agnpc-defs__group"[^>]*data-config="trait"/.test(html), editable, 'right-click configure only for editors');
+    }
+  }
+  installGlobals({user: users.gm});
+  assert.doesNotMatch(await new Sheet({document: boss()})._renderHTML(), /agnpc-defs/, 'no defenses: no strip');
+  const src = read('../scripts/npc-views.mjs');
+  assert.match(src, /defensesData[^\n]*from '\.\/data\.mjs'/); assert.match(src, /defensesBox\(actor, off\)/, 'Info uses the Hub block');
+  assert.equal(typeof NPC_ACTIONS['configure-trait'], 'function');
+  assert.ok(CSS.indexOf('.agnpc-defs__body { display: flex; flex-wrap: wrap') > 0, 'the strip wraps');
+});
+
+test('Info and rows cleanup (0.74.4): one key/value grid, no Skills section when empty, hint under the tab, compact rows', async () => {
+  installGlobals({user: users.gm});
+  const actor = boss(); actor.type = 'npc';
+  for (const k of Object.keys(actor.system.skills)) actor.system.skills[k].proficient = 0;
+  const s = new Sheet({document: actor}); s.tab = 'info';
+  const html = await s._renderHTML();
+  assert.match(html, /class="agnpc-kv"/); assert.doesNotMatch(html, /class="ag-kv"/);
+  assert.doesNotMatch(html, /No skill proficiencies/); assert.doesNotMatch(html, />Skills</);
+  assert.ok(html.indexOf('agnpc-foot') > html.indexOf('Token'), 'the hint comes after the sections, one muted line');
+  actor.system.skills.ath.proficient = 1;
+  assert.match(await s._renderHTML(), />Skills</);
+  assert.match(block('.agnpc-app .agnpc-kv {'), /grid-template-columns: minmax\(8rem, 10rem\) minmax\(0, 1fr\)/);
+  assert.match(CSS, /--agch-icon-size: var\(--ag-icon-chip\)/);
+  assert.match(block('.agnpc-app .agch-cards > li > .agch-item__img'), /justify-self: start/);
+  s.tab = 'traits';
+  const traits = await s._renderHTML();
+  assert.doesNotMatch(traits, /agch-card__headrow/, 'a list with no fact columns has no ITEM / ACTIONS header');
+  s.tab = 'actions';
+  assert.match(await s._renderHTML(), /agch-card__headrow/); 
+});
+
+import {gmSectionsOf, postReadAloud} from '../scripts/npc-gm-sections.mjs';
+const defActor = def => boss({flags: {'ashen-gate-manager': {source: {definition: def}}}});
+const DEF = {read_aloud: 'The air hums <b>&</b> stings.\n\nSecond paragraph.', gm_notes: ['Tactics: swarm the weakest.', 'Synergy: with the [TEST] Queen.'], loot: ['[TEST] Chitin plates.']};
+
+test('GM sections come from the record only: order, escaping, absent fields, empty state, alternate names', async () => {
+  installGlobals({user: users.gm});
+  const actor = defActor(DEF), s = new Sheet({document: actor}); s.tab = 'notes';
+  const html = await s._renderHTML(), at = k => html.indexOf(k);
+  assert.ok(at('Read aloud') > 0 && at('Read aloud') < at('GM tactics and notes') && at('GM tactics and notes') < at('GM loot') && at('GM loot') < at('My notes'));
+  assert.match(html, /<p>The air hums &lt;b&gt;&amp;&lt;\/b&gt; stings\.<\/p><p>Second paragraph/); assert.doesNotMatch(html, /<b>&<\/b>/);
+  assert.match(html, /npc-readaloud/); assert.match(html, /Synergy: with the \[TEST\] Queen/);
+  assert.doesNotMatch(html, /Move GM sections|Restore to Details/);
+  const partial = gmSectionsOf(defActor({gm_notes: 'one\n\ntwo'}));
+  assert.deepEqual([partial.readAloud, partial.notes, partial.loot], ['', ['one', 'two'], []]);
+  assert.equal(gmSectionsOf(defActor({readAloud: 'x', gmNotes: ['y'], salvage: 'z'})).any, true);
+  for (const bare of [boss(), defActor({}), defActor(null), defActor({read_aloud: 5, gm_notes: {a: 1}})]) {
+    const s2 = new Sheet({document: bare}); s2.tab = 'notes';
+    const h = await s2._renderHTML();
+    assert.match(h, /No read-aloud or GM notes in this creature's record\./); assert.match(h, /My notes/); assert.doesNotMatch(h, /Read aloud/);
+  }
+});
+
+test('GM sections are GM only and nothing parses or rewrites Details', async () => {
+  installGlobals({user: users.owner});
+  const actor = defActor(DEF);
+  assert.equal(gmSectionsOf(actor).any, false);
+  const html = await new Sheet({document: actor})._renderHTML();
+  assert.doesNotMatch(html, /data-tab="notes"|Read aloud|Synergy|Chitin/);
+  assert.equal((await postReadAloud(actor)).ok, false);
+  installGlobals({user: users.gm});
+  const sent = []; globalThis.ChatMessage = {create: async d => { sent.push(d); return {id: 'm'}; }};
+  try {
+    assert.equal((await postReadAloud(actor)).ok, true);
+    assert.match(sent[0].content, /agnpc-readaloud-card[\s\S]*The air hums &lt;b&gt;/); assert.equal(sent[0].whisper, undefined);
+    assert.equal((await postReadAloud(boss())).ok, false);
+  } finally { delete globalThis.ChatMessage; }
+  assert.equal(actor.calls.length, 0, 'nothing was written');
+  const src = read('../scripts/npc-gm-sections.mjs') + read('../scripts/npc-views.mjs') + read('../scripts/npc-sheet.mjs');
+  assert.doesNotMatch(src, /biography|parseGm|splitBlocks|gmSectionsBackup|Move GM sections/, 'no Details parsing or move actions');
+});
+
+test('header polish (0.74.4): bigger tile numbers, HP controls centered', () => {
+  assert.match(block('.agnpc-app .agnpc-tiles .agch-tile__value'), /font-size: calc\(var\(--ag-text-lg\) \* 1\.5\); font-weight: 600/);
+  assert.match(block('.agnpc-app .agnpc-hp__adjust {'), /justify-content: center/);
+  assert.match(block('.agnpc-app .agnpc-hp {'), /justify-items: center/);
+  assert.match(block('.agnpc-app .agnpc-hp__adjust .agnpc-hint'), /text-align: center/);
+  assert.match(block('@container (max-width: 640px)'), /repeat\(2/, 'the 2x2 wrap stays');
 });

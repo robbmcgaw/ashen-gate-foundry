@@ -24,6 +24,7 @@ import {shellHtml, errorHtml} from './npc-views.mjs';
 import {npcAccess, activationOf, lairState} from './npc-data.mjs';
 import * as npc from './npc-actions.mjs';
 import * as codex from './npc-codex.mjs';
+import * as gms from './npc-gm-sections.mjs';
 import {readNotes} from './npc-actions.mjs';
 
 export const NPC_TITLE = 'Ashen Gate | NPC Sheet';
@@ -109,6 +110,7 @@ export const NPC_ACTIONS = {
     return changeArt(s.document, 'portrait', {position: pos, hub: s});
   },
   'npc-token': s => npc.openTokenConfig(s.document, s),
+  'npc-readaloud': s => gms.postReadAloud(s.document),
   'npc-notes-save': async s => {
     const box = s.element?.querySelector?.('[data-npc-notes]'), text = box ? box.value : (s.notesDraft ?? readNotes(s.document));
     const r = await npc.saveNotes(s.document, text);
@@ -139,6 +141,7 @@ export const NPC_ACTIONS = {
   'look-more': s => { s.menu = null; s.render(); return look.managerAppearance()?.openMyAppearance?.(); },
   'pop-out': s => { s.menu = null; return togglePopOut(s); },
   'open-native': s => { closeMenu(s); return npc.openNativeNpcSheet(s.document); },
+  'configure-trait': (s, t) => openConfig(s.document, 'trait', t.dataset.trait, s),
   'configure': s => { closeMenu(s); return configureAsk(s); },
   'help': () => showNpcHelp(),
   'retry': s => s.render({force: true})
