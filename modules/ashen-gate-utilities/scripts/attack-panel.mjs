@@ -41,7 +41,7 @@ export function warnOnce(message, err) {
   console.warn(`[${ID}] ${message} dnd5e's own roll dialogs are used instead.`, err ?? '');
   return true;
 }
-export function resetForTests() { historyWarned = false; grantWarned = false; grantBridge = null; warned = false; installed = false; session = null; panel = null; sessionSeq = 0; }
+export function resetForTests() { templateHidden = null; historyWarned = false; grantWarned = false; grantBridge = null; warned = false; installed = false; session = null; panel = null; sessionSeq = 0; }
 export const currentSession = () => session;
 
 /* ---------- settings ---------- */
@@ -89,6 +89,7 @@ export function installAttackPanel() {
   Hooks.on('dnd5e.preUseActivity', onPreUse);
   Hooks.on('dnd5e.postActivityConsumption', onPostConsume);
   Hooks.on('dnd5e.postUseActivity', onPostUse);
+  Hooks.on('dnd5e.preCreateMeasuredTemplate', onPreTemplate);
   Hooks.on('dnd5e.preRollAttackV2', onPreAttack);
   Hooks.on('dnd5e.preRollDamageV2', onPreDamage);
   Hooks.on('dnd5e.postRollAttack', onPostAttack);
@@ -266,7 +267,7 @@ function cancelPending() {
    never calls Activity#use. When the use is an attack, heal or damage activity, dnd5e then starts the roll and the same window carries on. */
 const castBase = () => globalThis.dnd5e?.applications?.activity?.ActivityUsageDialog ?? null;
 export function onPreUse(activity, usageConfig, dialogConfig, messageConfig) {
-  lastCast = null;
+  lastCast = null; restoreFromTemplate();
   try {
     if (!panelEnabled() || !castStepEnabled()) return;
     const base = castBase();
@@ -339,7 +340,28 @@ export function onPostConsume(activity) {
   try { const s = session; if (s?.kind === 'cast' && s.step === 'using' && sameActivity(s.activity, activity)) clearTimeout(s.timers.stall); } catch (e) { warnOnce('The Cast step could not follow the use.', e); }
 }
 /** dnd5e finished the use. A roll that follows (attack, heal, damage) adopts this window; otherwise the window shows the finished cast. */
+/* 0.44.1: while the player aims a template the window steps aside. dnd5e 6.0.6 `_finalizeUsage` awaits TemplatePlacement.fromActivity, which fires
+   `dnd5e.preCreateMeasuredTemplate` before the player is asked to place it and then awaits Foundry's `canvas.regions.placeRegions`; placed, cancelled or failed, it
+   returns and `dnd5e.postUseActivity` fires next. So: minimize on the first, restore on the second. Only a window this cast is waiting in, and only if the
+   player had not minimized it themselves. The placement itself is dnd5e's, untouched. */
+let templateHidden = null;
+export function onPreTemplate(activity) {
+  try {
+    const s = session, p = panel;
+    if (!panelEnabled() || !s || s.kind !== 'cast' || s.step !== 'using' || !sameActivity(s.activity, activity) || !p?.rendered || typeof p.minimize !== 'function') return;
+    if (p.minimized === true) return; // the player's own choice stays
+    templateHidden = {panel: p, session: s};
+    Promise.resolve(p.minimize()).catch(() => { templateHidden = null; });
+  } catch (e) { warnOnce('The Combat Rolls panel could not step aside for the template.', e); templateHidden = null; }
+}
+/** Brings the window back if (and only if) it was minimized for a template and is still minimized. Safe to call any time. */
+function restoreFromTemplate() {
+  const h = templateHidden; templateHidden = null;
+  if (!h) return;
+  try { if (h.panel === panel && h.panel.rendered && h.panel.minimized === true) Promise.resolve(h.panel.maximize()).catch(() => {}); } catch (e) { warnOnce('The Combat Rolls panel could not come back after the template.', e); }
+}
 export function onPostUse(activity, usageConfig, results) {
+  restoreFromTemplate();
   try { recordCast(activity, results); } catch (e) { logHistoryOnce(e); }
   try {
     const s = session;
@@ -718,6 +740,7 @@ const saveRollMode = mode => { try { game.settings.set(ID, SETTING.MODE, mode)?.
 
 /* ---------- the window ---------- */
 async function showPanel() {
+  restoreFromTemplate();
   const Cls = panelClass();
   if (!panel || panel._destroyed) panel = new Cls({position: initialPosition()});
   await panel.render({force: true});
@@ -1033,7 +1056,7 @@ export function panelHTML(s) {
   return `<div class="agp" data-step="${E(s.step)}">${headHTML(s)}${castLineHTML(s)}<div class="agp-scroll">${body}</div>${footerHTML(s)}</div>`;
 }
 export function panelHelpHtml() {
-  return `<p>The panel's first step, <strong>Cast</strong> (or <strong>Use</strong> for an item or feature), replaces dnd5e's usage window when there is something to choose: the spell slot level with the slots you have left, what changes at that level, whether you will start or end concentration, the costs (slots, charges, uses, ammunition, item quantity) and whether a template is placed. Press <em>Cast spell</em> and dnd5e takes the costs once and posts the card; a save spell then offers <em>Roll damage</em> on the finished card; the cast is recorded in the History and the damage or healing you roll next fills in the same entry; the same window then carries on to the attack, the damage or the healing. A cantrip or an item with nothing to choose skips this step. Everything shown is what dnd5e works out; <em>Use dnd5e's dialogs</em> in the window menu opens dnd5e's own usage window instead, and <em>Start with the Cast step</em> in Rolls turns the step off.</p><p>The Combat Rolls panel replaces dnd5e's attack, damage and healing roll windows when you use an item or activity. Roll the attack, see the result and the targets, then roll the damage in the same window. Healing (such as Cure Wounds) and the damage of save spells and damage-only activities (such as Fireball) open the same panel in two steps: configure, then the result with a big total, the breakdown and the targets. A save spell shows its save DC above; the targets roll their own saves from the chat card.</p>`
+  return `<p>The panel's first step, <strong>Cast</strong> (or <strong>Use</strong> for an item or feature), replaces dnd5e's usage window when there is something to choose: the spell slot level with the slots you have left, what changes at that level, whether you will start or end concentration, the costs (slots, charges, uses, ammunition, item quantity) and whether a template is placed. Press <em>Cast spell</em> and dnd5e takes the costs once and posts the card; when a cast places a template the window steps aside while you place it and comes back afterwards; a save spell then offers <em>Roll damage</em> on the finished card; the cast is recorded in the History and the damage or healing you roll next fills in the same entry; the same window then carries on to the attack, the damage or the healing. A cantrip or an item with nothing to choose skips this step. Everything shown is what dnd5e works out; <em>Use dnd5e's dialogs</em> in the window menu opens dnd5e's own usage window instead, and <em>Start with the Cast step</em> in Rolls turns the step off.</p><p>The Combat Rolls panel replaces dnd5e's attack, damage and healing roll windows when you use an item or activity. Roll the attack, see the result and the targets, then roll the damage in the same window. Healing (such as Cure Wounds) and the damage of save spells and damage-only activities (such as Fireball) open the same panel in two steps: configure, then the result with a big total, the breakdown and the targets. A save spell shows its save DC above; the targets roll their own saves from the chat card.</p>`
     + `<ul><li>The <strong>History</strong> button (clock) in the header opens your last 25 actions, newest first, with the rolls, results, damage or healing and a time. Clear history is at the bottom of that window.</li></ul>`
     + `<ul><li>The Result step shows Hit or Miss only. A target's AC is shown after a hit, never after a miss (the GM can turn on AC on misses in Rolls).</li><li><strong>Auto-advance</strong> moves to damage by itself when the attack hits a target (kept for you on this browser). Off, the panel waits on the result with Continue to damage.</li>`
     + `<li><strong>Triple advantage</strong> rolls three d20 and keeps the highest, when you roll with Advantage.</li>`

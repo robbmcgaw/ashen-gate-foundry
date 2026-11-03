@@ -1,3 +1,7 @@
+## 0.44.1 — 2026-11-03
+
+**Fixed: Combat Rolls no longer covers the canvas while you place a template.** When a cast places a measured template, the window minimizes while you aim and place it, and comes back by itself when dnd5e is done (placed, cancelled or failed). The placement is dnd5e's own and is unchanged. A window you had minimized yourself stays as you left it, and nothing happens without a cast waiting in the window (Battle Sim, the chat card's Place Measured Template button, the panel switched off). No saved data. Tests are mocked Foundry: they prove the logic, not the canvas.
+
 ## 0.44.0 — 2026-11-03
 
 **Changed: the panel is now called Combat Rolls.** Added: a **Roll damage** button after a save spell is cast, and the cast in the History.
