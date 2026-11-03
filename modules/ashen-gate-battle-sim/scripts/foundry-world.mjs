@@ -6,6 +6,7 @@
  */
 import {MODULE_ID, FLAG_RUN, AG_PANEL} from './constants.mjs';
 import {key as cellKey, footprint} from './grid.mjs';
+import {isolateActor} from './isolate.mjs';
 
 const SUPPORTED = new Set(['attack', 'save', 'damage', 'heal']);
 const SKIP_REASONS = {
@@ -167,7 +168,9 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
       return cells;
     },
     async start({surprisedIds = [], fullStart = true}) {
+      const notes = [];
       await chatGuard(async () => {
+        for (const td of tokens.values()) notes.push(...await isolateActor(td.actor, td.name));
         if (fullStart) {
           for (const td of tokens.values()) {
             try { await td.actor.longRest({dialog: false, chat: false, newDay: true, advanceTime: false, advanceBastionTurn: false}); }
@@ -181,7 +184,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
         for (const id of surprisedIds) await tokens.get(id)?.actor?.toggleStatusEffect('surprised', {active: false});
         await combat.startCombat();
       });
-      return {round: combat.round, id: combat.combatant?.tokenId};
+      return {round: combat.round, id: combat.combatant?.tokenId, notes};
     },
     async nextTurn() { await chatGuard(() => combat.nextTurn()); return {round: combat.round, id: combat.combatant?.tokenId}; },
     /** Deletes the sim's combat. Never Combat#endCombat: in V14 that opens an "End Combat?" dialog and waits for an answer. */

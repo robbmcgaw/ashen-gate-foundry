@@ -20,7 +20,7 @@ Battle Sim plays a fight out on a **sim scene** with real dnd5e rolls. Tokens mo
 
 ## API
 
-`api.makeTestCopy(scene)` resolves `{scene, skippedTokens}` (the new test copy and how many actorless tokens were not copied), not a scene. Every call is GM only.
+`api.makeTestCopy(scene)` resolves `{scene, skippedTokens}` (the new test copy, how many actorless tokens were not copied, and `notes` about effects ended on the copies), not a scene. `markScene` resolves `{scene, notes}`, `resetScene` `{…plan, notes}` and `addCreature` `{tokens, notes}`. Every call is GM only.
 
 ## Rules calls
 

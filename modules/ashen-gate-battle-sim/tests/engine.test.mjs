@@ -138,3 +138,11 @@ test('the run finishes and the report is saved before cleanup, even if cleanup t
   assert.deepEqual(order, ['saved', 'end']);
   assert.equal(eng.state.status, 'finished');
 });
+
+test('notes from preparing the copies appear in the running report', async () => {
+  const a = creature('a1', 'A', 'a', {i: 0, j: 0}), b = creature('b1', 'B', 'b', {i: 0, j: 1}, {hp: 1, maxHp: 1});
+  const w = fakeWorld([a, b]);
+  const start = w.start; w.start = async () => ({...(await start()), notes: ['Ended Concentrating: Bless on A in the copy: its links pointed at real effects.']});
+  const {events} = await createEngine({world: w, setup: setupFor(), speed: () => 'instant'}).run();
+  assert.ok(events.some(e => e.kind === 'note' && /Ended Concentrating: Bless on A/.test(e.text)));
+});
