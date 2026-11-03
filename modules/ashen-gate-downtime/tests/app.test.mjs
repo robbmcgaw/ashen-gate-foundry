@@ -5,7 +5,8 @@ import {capture, restore, focusSelector} from '../scripts/keep-view.mjs';
 import {tabsFor, popupHtml} from '../scripts/view.mjs';
 import {helpHtml} from '../scripts/help.mjs';
 
-globalThis.foundry = {applications: {api: {ApplicationV2: class { constructor(o) { this.options = o; } }}}};
+import {StrictApplicationV2} from './strict-appv2.mjs';
+globalThis.foundry = {applications: {api: {ApplicationV2: StrictApplicationV2}}};
 const {DowntimeApp, ResultPopup, newActivityId} = await import('../scripts/app.mjs');
 const {ACTIVITY_ID} = await import('../scripts/source.mjs');
 
@@ -54,7 +55,7 @@ test('typed plan values survive a redraw (drafts live in the app, not the DOM)',
   const t = await presented(makeTable());
   const app = appFor(t.p1);
   await app._renderHTML();
-  app.form = {...app.form, activityId: 'DT-ACT-WORKING', details: '[TEST] my notes', span: '2'};
+  app.planForm = {...app.planForm, activityId: 'DT-ACT-WORKING', details: '[TEST] my notes', span: '2'};
   const html = await app._renderHTML();
   assert.match(html, /my notes/);
   assert.match(html, /<option value="DT-ACT-WORKING" selected>/);
@@ -70,7 +71,7 @@ test('roles: a player gets three tabs, the GM six with the GM ones last and mark
   assert.equal((g.match(/ag-tab--gm/g) ?? []).length, 3);
   assert.doesNotMatch(p, /GM Setup|data-tab="(period|requests|setup)"/);
   assert.match(g, /<h1><span class="ag-header__brand">Ashen Gate<\/span> \| Downtime<\/h1>/);
-  assert.match(p, /class="ag-version">v0\.1\.1/);
+  assert.match(p, /class="ag-version">v0\.1\.2/);
 });
 
 test('a player never gets a GM control, another player\'s name, or a result before release', async () => {
@@ -179,12 +180,12 @@ test('crafting form asks for text and an effort; a cantrip asks for a time; the 
   const t = await presented(makeTable());
   const app = appFor(t.p1);
   await app._renderHTML();
-  app.form = {...app.form, activityId: 'DT-ACT-CRAFTING'};
+  app.planForm = {...app.planForm, activityId: 'DT-ACT-CRAFTING'};
   let html = await app._renderHTML();
   assert.match(html, /What are you making\?/); assert.match(html, /<option value="extended">Extended/); assert.doesNotMatch(html, /data-bind="span"/);
-  app.form.effort = 'extended';
+  app.planForm.effort = 'extended';
   assert.match(await app._renderHTML(), /Days you propose/);
-  app.form = {...app.form, activityId: 'DT-ACT-SCRIBING', level: '0'};
+  app.planForm = {...app.planForm, activityId: 'DT-ACT-SCRIBING', level: '0'};
   html = await app._renderHTML();
   assert.match(html, /A cantrip has no set time or gold/); assert.match(html, /data-bind="span"/);
   const r = await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-WORKING', start: 1, span: 1});

@@ -2,7 +2,7 @@
   "name": "ashen-gate-downtime",
   "private": true,
   "type": "module",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Foundry V14 Ashen Gate Downtime; no runtime dependencies",
   "scripts": {
     "test": "node --test tests/*.test.mjs"
