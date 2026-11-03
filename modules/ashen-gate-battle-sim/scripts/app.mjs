@@ -2,7 +2,7 @@
 import {MODULE_ID, VERSION, SPEEDS} from './constants.mjs';
 import {assertGM, simFlag, SimRefusal, runBlockedReason} from './guards.mjs';
 import {normalizeSetup, normalizeParams, sideForDisposition} from './plan.mjs';
-import {windowHtml, lineHtml, planHtml, statusLabel} from './view.mjs';
+import {windowHtml, lineHtml, planHtml, statusLabel, logHtml} from './view.mjs';
 import {readActions} from './foundry-world.mjs';
 import {summaryText} from './report.mjs';
 import {windowSize, uiState, bindTablist, bindRadioGroups} from './ag-html.mjs';
@@ -288,11 +288,23 @@ export class BattleSimApp extends Base {
     this.setText('[data-round]', s.round ? `Round ${s.round}` : '');
   }
   setText(sel, text) { const el = this.element?.querySelector?.(sel); if (el) el.textContent = text; }
+  /** Rewrites the whole running report from the event list (used by Instant, which redraws once per round). */
+  flushLog() {
+    const log = this.tab === 'run' ? this.element?.querySelector?.('.bsim-log') : null;
+    if (!log) return;
+    log.innerHTML = logHtml(this.run.events);
+    log.scrollTop = log.scrollHeight;
+  }
   onEvent(ev) {
     this.run.events.push(ev);
     const log = this.tab === 'run' ? this.element?.querySelector?.('.bsim-log') : null;
     if (this.tab === 'run' && !log) return this.redraw();
     if (!log) return;
+    // Instant: no per-action drawing. The report catches up at the start of each round and at the end.
+    if (this.speed === 'instant') {
+      if (ev.kind === 'round' || ev.kind === 'end') { this.flushLog(); this.setText('[data-status]', statusLabel(this.run.status)); }
+      return;
+    }
     const near = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
     if (ev.kind === 'plan') {
       const turns = log.querySelectorAll('[data-turn]');

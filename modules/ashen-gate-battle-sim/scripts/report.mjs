@@ -61,7 +61,13 @@ export function summaryText(report) {
     lines.push(`${s.name}: ${s.standing} of ${s.creatures.length} standing, ${s.dealt} damage dealt, ${s.taken} taken.`);
     for (const c of s.creatures) lines.push(`  ${c.name}: ${c.dealt} dealt, ${c.taken} taken, ${c.hits} hits, ${c.misses} misses, ${c.crits} crits, ${c.healGiven} healed, ${c.kills} kills, ${c.state === 'up' ? 'standing' : c.state}.`);
   }
-  if (report.writes?.length) lines.push(`${report.writes.length} write${report.writes.length === 1 ? '' : 's'} to real actors ${report.writes.length === 1 ? 'was' : 'were'} blocked or allowed (see Results).`);
-  if (report.skipped) lines.push(`${report.skipped} action${report.skipped === 1 ? ' was' : 's were'} skipped (see the running report).`);
+  if (report.skippedTable?.length) {
+    lines.push('', `Skipped actions (${report.skipped}):`);
+    for (const r of report.skippedTable) lines.push(`  ${r.reason} ${r.count} time${r.count === 1 ? '' : 's'}: ${r.creatures.join(', ')}`);
+  } else if (report.skipped) lines.push(`${report.skipped} action${report.skipped === 1 ? ' was' : 's were'} skipped (see the running report).`);
+  if (report.writes?.length) {
+    lines.push('', `Writes to real actors (${report.writes.length}):`);
+    for (const w of report.writes) lines.push(`  ${w.verdict === 'allowed' ? 'Allowed' : 'Blocked'}: ${w.text}`);
+  }
   return lines.join('\n');
 }

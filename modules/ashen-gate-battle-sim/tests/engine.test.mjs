@@ -157,3 +157,32 @@ test('a Second Wind style heal (bonus action, self) is used when the creature is
   assert.ok(w.log.performs.some(p => p[0] === 'a1' && p[1] === 'sw' && p[2] === 'a1'));
   assert.ok(!w.log.performs.some(p => p[0] === 'a2' && p[1] === 'sw'));
 });
+
+test('speeds differ: Watch pauses 700 ms and pans, Fast pauses 150 ms without panning, Instant never waits', async () => {
+  const mk = () => [creature('a1', 'A', 'a', {i: 0, j: 0}, {hp: 40, maxHp: 40}), creature('b1', 'B', 'b', {i: 0, j: 1}, {hp: 6, maxHp: 6})];
+  const out = {};
+  for (const speed of ['watch', 'fast', 'instant']) {
+    const w = fakeWorld(mk(), {rolls: Array(20).fill(15)});
+    await createEngine({world: w, setup: setupFor(['a', 'b'], {pan: true}), speed: () => speed}).run();
+    out[speed] = w.log;
+  }
+  assert.ok(out.watch.sleeps.length > 0 && out.watch.sleeps.every(ms => ms === 700));
+  assert.ok(out.fast.sleeps.length === out.watch.sleeps.length && out.fast.sleeps.every(ms => ms === 150));
+  assert.equal(out.instant.sleeps.length, 0);
+  assert.ok(out.watch.focus.length > 0, 'Watch pans');
+  assert.equal(out.fast.focus.length, 0, 'Fast does not pan');
+  assert.equal(out.instant.focus.length, 0);
+});
+
+test('the chat summary includes the skipped table and the writes list', async () => {
+  const { summaryText } = await import('../scripts/report.mjs');
+  const text = summaryText({winner: 'a', winnerName: 'Side A', rounds: 2, reason: 'x', sides: [], skipped: 3,
+    skippedTable: [{reason: 'Reactions are not used.', count: 2, creatures: ['Brood', 'Dorran']}, {reason: 'No data.', count: 1, creatures: ['Brood']}],
+    writes: [{verdict: 'flags', text: 'Blocked a flag write on Quest.'}, {verdict: 'allowed', text: 'Allowed a flag write on Velwin.'}]});
+  assert.match(text, /Skipped actions \(3\):/);
+  assert.match(text, /Reactions are not used\. 2 times: Brood, Dorran/);
+  assert.match(text, /No data\. 1 time: Brood/);
+  assert.match(text, /Writes to real actors \(2\):/);
+  assert.match(text, /Blocked: Blocked a flag write on Quest\./);
+  assert.match(text, /Allowed: Allowed a flag write on Velwin\./);
+});

@@ -17,7 +17,7 @@ export function fakeWorld(list, {rolls = [], grid = openGrid(), obstacles = []} 
   const cs = new Map(list.map(c => [c.id, c]));
   let queue = [...rolls], turnIdx = 0, round = 1, order = [];
   const d20 = () => queue.length ? queue.shift() : 12;
-  const log = {moves: [], performs: []};
+  const log = {moves: [], performs: [], sleeps: [], focus: []};
   const state = c => (c.hp > 0 ? 'up' : c.deathSaves ? 'down' : 'dead');
   return {
     log, grid: {cellFt: 5, inBounds: grid.inBounds, blocked: grid.blocked, sees: grid.sees},
@@ -25,7 +25,7 @@ export function fakeWorld(list, {rolls = [], grid = openGrid(), obstacles = []} 
     async obstacles() { return obstacles; },
     async start() { order = [...cs.values()].sort((a, b) => a.id.localeCompare(b.id)).map(c => c.id); turnIdx = 0; round = 1; return {round, id: order[0]}; },
     async nextTurn() { turnIdx++; if (turnIdx >= order.length) { turnIdx = 0; round++; } return {round, id: order[turnIdx]}; },
-    async end() {}, async sleep() {}, async focus() {},
+    async end() {}, async sleep(ms) { log.sleeps.push(ms); }, async focus(id) { log.focus.push(id); },
     async markOut(id, why) { cs.get(id).state = why; },
     async move(id, cells) { log.moves.push([id, cells.length]); cs.get(id).cell = cells.at(-1); return {completed: true}; },
     async deathSave(id) { const c = cs.get(id); c.ds = (c.ds ?? 0) + 1; return {total: 10, outcome: 'failure', successes: 0, failures: c.ds}; },

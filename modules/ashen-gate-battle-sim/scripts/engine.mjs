@@ -14,7 +14,8 @@ import {reachable, key as cellKey, footprint} from './grid.mjs';
 
 const STOP = Symbol('stop');
 const LOSE_TURN = ['incapacitated', 'paralyzed', 'stunned', 'unconscious', 'petrified'];
-export const DELAYS = Object.freeze({watch: 700, fast: 0, instant: 0});
+/** Pause after each action, in ms. Watch also animates and pans; Fast pauses briefly; Instant never waits. */
+export const DELAYS = Object.freeze({watch: 700, fast: 150, instant: 0});
 
 /** Who has won? Pure. creatures carry .side and .state ('up'|'down'|'dead'|'fled'). */
 export function outcome(creatures, {fledDefeated = true} = {}) {

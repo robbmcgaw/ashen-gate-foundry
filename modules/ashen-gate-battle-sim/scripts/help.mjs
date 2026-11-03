@@ -12,7 +12,11 @@ export const helpHtml = () => `<div class="bsim-help">
 <p><strong>Sides</strong> and each creature have the same parameters: who it attacks, stance, melee or ranged, leveled spells, heal threshold, flee threshold. Player characters and monsters use the same decisions.</p>
 <p><strong>Rules</strong>: start at full HP and resources, ambush (the second side is surprised, which gives disadvantage on initiative through dnd5e's Surprised condition), whether fled creatures count as defeated, the round limit (a draw), sim chat cards, and panning.</p></details>
 <details><summary>Run</summary>
-<p>Speed: <strong>Watch</strong> animates movement with short pauses, <strong>Fast</strong> skips the animation and pauses, <strong>Instant</strong> is as fast as the world allows. Pause stops before the next action, Step runs one action, Stop ends the run and keeps the report. Open "Why" on a line to see how the creature chose.</p></details>
+<p>Speed, and exactly what each one does:</p>
+<ul><li><strong>Watch</strong>: tokens move with Foundry's animation, the view pans to the active creature (if Setup &rarr; Rules has it on), and there is a pause of about 0.7 seconds after each action. The report fills in line by line.</li>
+<li><strong>Fast</strong>: no animation and no panning, a pause of about 0.15 seconds after each action. The report still fills in line by line.</li>
+<li><strong>Instant</strong>: no animation, no panning and no pauses. The report window is redrawn once at the start of each round and at the end, so a long fight finishes as fast as the world allows. The full log is in the Run tab afterwards.</li></ul>
+<p>Pause stops before the next action, Step runs one action, Stop ends the run and keeps the report. Open "Why" on a line to see how the creature chose.</p></details>
 <details><summary>Results</summary><p>Damage dealt and taken, hits, misses, critical hits, healing, kills, rounds, who fell first and a round timeline. <strong>Post summary to chat (GM only)…</strong> whispers a short summary to the GMs.</p></details>
 <details><summary>Other modules and the sim's combat</summary>
 <p>The sim creates a real Foundry combat on the sim scene, so other installed modules may react to it. Examples: a module that restricts token movement during combat, or one that saves your targets. Battle Sim does not change other modules.</p>
