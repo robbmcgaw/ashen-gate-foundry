@@ -32,7 +32,7 @@ Open it from **Actors sidebar → Utilities**. The GM always sees it; players se
 
 Player actions that change shared state (stash moves, applying or removing conditions) are carried out by the active GM client, which re-checks ownership and the lock, so a GM must be logged in for those.
 
-## Attack and Damage panel (0.40.0)
+## Attack and Damage panel (0.40.0, extras 0.41.0)
 
 One small window replaces dnd5e's attack roll window and the separate damage window for item and activity attacks (`Activity#rollAttack`, then `Activity#rollDamage`). It opens by itself when you use a weapon or attack spell; it is not a launcher. Steps: **Attack** (formula, Situational bonus, Roll Mode, Advantage / Normal / Disadvantage, Triple advantage, ability / attack mode / ammunition / mastery where the item offers them, Effects contributing), **Result** (d20s, total, targets hit or miss, natural 20 / 1, critical), **Damage** (formulas, Situational bonus, damage type choice, Critical hit, Effects contributing, Roll damage). Settings, per user on this browser: **Use the Attack and Damage panel** (default on), **Auto-advance** (default on; the panel also has the toggle), Roll Mode, and the panel position (client settings `attackPanelEnabled`, `attackPanelAutoAdvance`, `attackPanelRollMode`, `attackPanelPosition`; the first two are in Rolls, Attack and Damage panel). **Use dnd5e's dialogs** (window menu) hands one roll back to dnd5e. Esc closes without rolling.
 
@@ -42,15 +42,28 @@ How it hooks dnd5e 6.0.6: `dnd5e.preRollAttackV2` and `dnd5e.preRollDamageV2` se
 
 | Field | Meaning |
 |---|---|
-| `id`, `label` | unique id and the checkbox text |
-| `step` | `'attack'`, `'damage'` or `'both'` |
-| `detect(ctx)` | `false` hides it; `true` or a metadata object shows it. `ctx` = `{actor, item, activity, targets, step, mode, defaults, crit, allowCritical, adv}`; read the actor, never write |
+| `id`, `label` | unique id and the checkbox text (the heading for a non-toggle option) |
+| `step` | `'attack'`, `'damage'`, `'result'` or `'both'` (attack and damage) |
+| `kind` | `'toggle'` (default, checkbox, needs `apply`), `'select'` (fields), `'note'` (lines), `'action'` (buttons) |
+| `group` | the Panel options switch that hides it (`bonusDice`, `cover`, `oncePerTurn`, `versatile`, `reroll`, `reminders`) |
+| `order` | number, default 100; lower first. `always: true` also calls `apply(ctx, process, false)` when the toggle is off |
+| `detect(ctx)` | `false` hides it; `true` or a metadata object shows it (`option.detail`). `{variants: [{key, label, ...}]}` shows one toggle per variant, ids `<id>:<key>`. `ctx` = `{actor, item, activity, targets, step, mode, defaults, crit, allowCritical, adv, form, config, attack, rerollState, hidden, memory, facts(), env}`; read the actor, never write. A throwing `detect` hides the option and logs one console warning |
 | `initial(ctx)` | optional; `boolean` or `{checked, reason, hints}` |
-| `apply(ctx, process, on)` | changes a clone of the process config before the rolls are built (`process.rolls[i].parts / data / options`); called only when on |
+| `apply(ctx, process, on)` | changes a clone of the process config before the rolls are built (`process.rolls[i].parts / data / options`); called only when on (or always, see `always`); a disabled toggle never applies |
 | `text(ctx)` / `hint` | optional line under the checkbox |
+| `fields(ctx)`, `lines(ctx)`, `actions(ctx)`, `run(ctx, id)` | optional selects or text fields (values in `ctx.form.fields`), note lines, buttons with an optional `confirm: {title, body, yes}`, and the button's work (it reaches Foundry only through `ctx.env`) |
 | `remember` | optional; keep the checked state per user |
 
-Shipped: `tripleAdvantage` (attack; sets dnd5e's `elvenAccuracy` roll option, which adds the `adv2` modifier: 3d20 keep highest) and `critical` (damage). Planned the same way: bonus-die chips (detect from effects / items / flags, apply adds a `parts` entry such as `1d4`), cover (detect from the target's `coverHalf` / `coverThreeQuarters` / `coverTotal`), once-per-turn riders with a used-this-turn marker, versatile grip, rerolls, and reminders (a toggle with only `text`).
+Shipped: `tripleAdvantage` (attack; sets dnd5e's `elvenAccuracy` roll option, which adds the `adv2` modifier: 3d20 keep highest) and `critical` (damage). Added in 0.41.0 in `scripts/panel-extras-core.mjs` (pure, tested) with the Foundry side in `scripts/panel-extras.mjs`:
+
+- **Bonus dice** (bonus-die chips; `bonusDiceAttack`, `bonusDiceDamage`). A chip shows only for a live effect (by name, or the flag `flags.ashen-gate-utilities.bonusDie`) or the actor flag `bonusDice.<id>`, and never when the effect's own changes already add the bonus to that roll (`system.rolls.attack.bonus`, `system.bonuses.*.attack` / `.damage` and the like), so nothing is counted twice. Attack: Bless (+1d4), Bane (-1d4), Bardic Inspiration (die from a flag, the effect name, a change value, or the bard's level through the effect's origin: d6 / d8 / d10 / d12 at levels 1 / 5 / 10 / 15; otherwise a "Bonus die" chip with a size select, remembered per character). Guidance is in the table for checks only and never shows on attack or damage. Damage: Hex (1d6 necrotic), Hunter's Mark (1d6 force), Divine Favor (1d4 radiant), each added as its own damage roll. Bardic Inspiration's effect is disabled once, after dnd5e has rolled.
+- **Cover** (`coverOverride`, `coverLine`). dnd5e 6.0.6 already adds a cover status to the actor's AC (`system.attributes.ac.cover`) and stores that AC on the chat target (null for total cover). The panel takes the token's bonus out and puts the chosen cover in, for the hit test only.
+- **Once-per-turn riders** (`oncePerTurn`). A small table (`RIDERS`: Sneak Attack, Colossus Slayer, Divine Fury) by identifier or name, or the flag `flags.ashen-gate-utilities.oncePerTurn` on an item or effect (`true` or `{label, dice}`). Dice come from the feature's first damage part (a `@scale...` value is resolved); if they cannot be read the toggle shows a Dice field. The marker is the actor flag `flags.ashen-gate-utilities.oncePerTurn.<key>`, set after the damage roll is posted with the toggle on, shown as **Used this turn** (disabled) with a **Reset** button, and cleared by the active GM client on `updateCombat` when that actor's combatant's turn begins and on `deleteCombat`. A marker set outside combat stays until Reset or the next combat round.
+- **Versatile grip** (`versatile`). Two-handed switches the damage step to `attackMode: 'twoHanded'` by asking `Activity#getDamageConfig` again (dnd5e's `_processDamagePart` swaps in `damage.versatile`); pre-selected from the roll's attack mode.
+- **Reroll** (`reroll`, Result step). Heroic Inspiration (`system.attributes.inspiration`, confirmation "Spend Heroic Inspiration and reroll?", you keep the new roll) and Lucky (a feat with uses; the higher roll is kept). The same attack is rolled again with `CONFIG.Dice.D20Roll` and posted with `buildPost`, flagged `flags.ashen-gate-utilities.reroll`; `Activity#rollAttack` is not called, so ammunition is not used again. The source is spent after the post, once; a failure spends nothing. Halfling Lucky is already in dnd5e's d20 (`r1=1`), so it is a note, not a button.
+- **Reminders** (`reminders`). Long range, a hostile creature within 5 feet of a ranged attack, Prone, Invisible or Hiding creatures, and weapon mastery text. Wording is "Reminder: ..."; nothing is applied. Token reads are feature-detected and a missing one only drops that line.
+
+Result and damage readout (0.41.0): header image, banner, big d20 faces and total, per-target rows; AC is shown on a hit only (GM setting `attackPanelShowAcOnMiss` adds misses on the GM's own client). Settings, per user on this browser (client): `attackPanelHiddenOptions` (the Panel options switches in Rolls) and `attackPanelBonusDice` (remembered die sizes).
 
 ## Shops (GM)
 
