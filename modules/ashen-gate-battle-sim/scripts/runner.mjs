@@ -68,11 +68,10 @@ export async function startRun({scene, setup, speed, onEvent, onState, env = glo
   if (env.canvas?.scene?.id !== scene.id) await scene.view();
   runtime.active = {sceneId: scene.id, chatCards: setup.rules.chatCards === true};
   const world = createFoundryWorld({scene, parts, rules: setup.rules, speed, chatGuard: working, env});
-  const engine = createEngine({world, setup, speed, onEvent, onState});
+  const engine = createEngine({world, setup, speed, onEvent, onState, beforeCleanup: events => storeReport(scene, buildReport(events), events)});
   runtime.onViolation = msg => { env.ui?.notifications?.error(msg); engine.note(msg); engine.stop(); };
   const done = engine.run().then(res => {
     const report = buildReport(res.events);
-    storeReport(scene, report, res.events);
     return {...res, report};
   }).finally(() => { runtime.active = null; runtime.onViolation = null; });
   return {engine, done};

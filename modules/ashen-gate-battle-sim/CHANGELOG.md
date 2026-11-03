@@ -1,3 +1,11 @@
+## 0.1.2 — 2026-11-03
+
+**Fix: a run now finishes.** At the end of a fight Battle Sim called Foundry's Combat#endCombat, which in V14 opens an "End Combat?" dialog and waits for an answer, so the run never completed, the report was not saved and the sim combat stayed behind. It now deletes the sim's own combat directly, with no dialog. The report is saved before any cleanup, and a cleanup failure no longer stops a run from finishing.
+
+- Nothing else in a run opens a dialog (initiative, turns, start, rests and rolls were checked against the V14 and dnd5e source).
+- Docs: `api.makeTestCopy(scene)` resolves `{scene, skippedTokens}`.
+- Check in Forge: run a fight to the end. The Results tab opens by itself, the Run tab shows Finished, no dialog appears, and `game.combats` has no combat left for the sim scene.
+
 ## 0.1.1 — 2026-11-03
 
 Docs only, no behaviour change. The README and a code comment now call the Utilities panel that Battle Sim keeps out of the way by its new name, **Combat Rolls** (Utilities 0.44.0).

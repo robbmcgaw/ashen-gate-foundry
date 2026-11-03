@@ -27,7 +27,7 @@ export function outcome(creatures, {fledDefeated = true} = {}) {
   return {winner: up[0], reason: 'Every creature on the other sides has fallen or fled.'};
 }
 
-export function createEngine({world, setup, speed = () => 'watch', onEvent = () => {}, onState = () => {}}) {
+export function createEngine({world, setup, speed = () => 'watch', onEvent = () => {}, onState = () => {}, beforeCleanup = null}) {
   const events = [];
   const state = {status: 'idle', round: 0, activeId: null, result: null};
   const ctl = {paused: false, stopped: false, waiters: []};
@@ -193,8 +193,10 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       const roundEnd = {kind: 'roundEnd', round, hp: final.map(c => ({id: c.id, hp: c.hp, state: c.state}))};
       if (!events.some(e => e.kind === 'roundEnd' && e.round === round)) emit(roundEnd);
       emit({kind: 'end', winner: ended.winner, winnerName: ended.winner ? sideNames.get(ended.winner) : null, reason: ended.reason, stopped: Boolean(ended.stopped), error: Boolean(ended.error), capped: Boolean(ended.capped)});
-      await world.end();
-    } catch (err) { console.error('ashen-gate-battle-sim | cleanup failed', err); }
+    } catch (err) { console.error('ashen-gate-battle-sim | final events failed', err); }
+    // The report is saved before any cleanup that could fail or hang; cleanup errors never stop the run from finishing.
+    try { await beforeCleanup?.(events); } catch (err) { console.error('ashen-gate-battle-sim | could not save the report', err); }
+    try { await world.end(); } catch (err) { console.error('ashen-gate-battle-sim | cleanup failed', err); }
     ctl.stopped = false; ctl.paused = false;
     setState({status: 'finished', activeId: null, result: ended});
     return {events, result: ended};

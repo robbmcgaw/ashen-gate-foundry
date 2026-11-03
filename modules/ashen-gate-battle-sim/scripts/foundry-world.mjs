@@ -184,7 +184,8 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
       return {round: combat.round, id: combat.combatant?.tokenId};
     },
     async nextTurn() { await chatGuard(() => combat.nextTurn()); return {round: combat.round, id: combat.combatant?.tokenId}; },
-    async end() { if (combat) { try { await chatGuard(() => combat.endCombat?.()); } catch (err) { console.warn(`${MODULE_ID} | endCombat`, err); } } },
+    /** Deletes the sim's combat. Never Combat#endCombat: in V14 that opens an "End Combat?" dialog and waits for an answer. */
+    async end() { if (combat) { const c = combat; combat = null; try { await chatGuard(() => c.delete()); } catch (err) { console.warn(`${MODULE_ID} | could not delete the sim combat (Reset scene… removes it)`, err); } } },
     sleep: ms => new Promise(r => setTimeout(r, ms)),
     async focus(id) {
       const td = tokens.get(id);

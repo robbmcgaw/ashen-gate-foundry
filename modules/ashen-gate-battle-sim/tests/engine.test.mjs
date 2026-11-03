@@ -126,3 +126,15 @@ test('an error in the world ends that run with an error event, not an exception'
   assert.equal(result.error, true);
   assert.equal(events.at(-1).error, true);
 });
+
+test('the run finishes and the report is saved before cleanup, even if cleanup throws', async () => {
+  const a = creature('a1', 'A', 'a', {i: 0, j: 0}, {hp: 20, maxHp: 20}), b = creature('b1', 'B', 'b', {i: 0, j: 1}, {hp: 1, maxHp: 1});
+  const w = fakeWorld([a, b], {rolls: Array(10).fill(15)});
+  const order = [];
+  w.end = async () => { order.push('end'); throw new Error('delete failed'); };
+  const eng = createEngine({world: w, setup: setupFor(), speed: () => 'instant', beforeCleanup: async ev => { order.push('saved'); assert.equal(ev.at(-1).kind, 'end'); }});
+  const {result} = await eng.run();
+  assert.equal(result.winner, 'a');
+  assert.deepEqual(order, ['saved', 'end']);
+  assert.equal(eng.state.status, 'finished');
+});
