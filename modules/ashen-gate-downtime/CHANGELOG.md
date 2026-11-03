@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3
+
+- **Scribing defaults.** Robb's decision: copying a spell into a spellbook costs 50 gp and 1 downtime day per spell level (a level 3 spell takes 3 days and 150 gp). These are the defaults in GM Setup > Scribing, still editable. Cantrips stay open: the player proposes the time and the GM sets time and gold when approving.
+- Saved data: nothing is migrated. A world that already saved its own Scribing values keeps them; the defaults only fill values that were never set.
+- Check in Forge: GM Setup > Scribing shows 1 day and 50 gp per spell level. A level 2 Scribing request shows 2 days and 100 gp.
+
 ## 0.1.2
 
 - **Fix: Downtime could not open.** Opening it (Actors-sidebar button, `api.open()`, dock entry) failed with "Cannot set property form of #<ApplicationV2> which has only a getter". The window now keeps its plan form under a private name. Nothing is saved differently; no migration.

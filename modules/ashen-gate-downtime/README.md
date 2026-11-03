@@ -23,7 +23,7 @@ Downtime · Activities · Log (everyone) · Period · Requests · GM Setup (GM o
 
 Four generic activities are added the first time the GM opens the module: **Crafting**, **Research**, **Scribing**, **Working**. They are plain records with no invented mechanics. A time, cost or check that no rule or GM has given stays empty, and the GM decides when approving.
 
-- **Scribing** copies a spell into a spellbook. Its time is *slots per spell level* and its gold *gold per spell level*, both in GM Setup (the gold starts at 50, the 2024 rule's figure, which has not been checked against the book; the time is a starting value). A **cantrip** (level 0) has no time or gold in the rule, so none is invented: the player proposes the time and the GM sets time and gold when approving.
+- **Scribing** copies a spell into a spellbook. Its time is *slots per spell level* and its gold *gold per spell level*, both in GM Setup (default 50 gp and 1 day per spell level, editable; a world that already saved its own values keeps them). A **cantrip** (level 0) has no time or gold in the rule, so none is invented: the player proposes the time and the GM sets time and gold when approving.
 - **Crafting** is free text: the player types what they are making (plus optional notes) and picks an **effort**, Short, Long or Extended. Short and Long take the same number of slots as a Short and a Long downtime (GM Setup > Periods); for Extended the player proposes a number and the GM sets it when approving. The effort is stored on the request as `effort: "short" | "long" | "extended"`, the same names and values the Profession Ledger recipes use, so a later Ledger adapter is a plain lookup: its recipe picker will replace the free text and read the recipe's own `effort`. **Research** and **Working** take free-text details.
 - Each activity names who pays: the character, the party stash, or the GM decides. No amounts are set by default and no gold is moved automatically.
 - **Import file…** adds more from an `ag-downtime-source/0.1` file. This is the module's own import; General Manager does not import it. A bad record is refused with the reason and never repaired. Importing never touches downtimes or requests.
@@ -31,7 +31,7 @@ Four generic activities are added the first time the GM opens the module: **Craf
 ## GM Setup
 
 - **Periods**: slots in a Short and a Long period (starting values 1 and 2, change them freely; an Extended downtime has no setting, you type its length when you set it up), the name of one slot (day), most activities each (off), keep unspent time by default (off), **Require GM approval** (on). That setting is the default for activities that do not say; an activity can set its own flag: *always ask* or *not needed*, and the activity's own flag wins in both directions.
-- **Scribing**: slots per spell level (1) and gold per spell level (50).
+- **Scribing**: slots per spell level (default 1 day) and gold per spell level (default 50 gp), editable.
 - **Camp**: campsite picture (16:9, about 1920x1080 WebP or JPG under 500 KB, calm edges and a calm strip along the top), campfire position, panel look. Saved for the Camp view.
 - **Access**: Player Access.
 
