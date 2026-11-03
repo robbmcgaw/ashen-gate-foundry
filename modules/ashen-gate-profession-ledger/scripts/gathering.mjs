@@ -149,7 +149,7 @@ export const GATHER_FIX=Object.freeze({
   partyMissing:'The party characters were not found: Ledger > GM Setup > tick them again, then Save Changes.',
   playerNoParty:'The GM has not set the party yet: ask them to tick the characters in Ledger > GM Setup.',
   playerNotOwner:'You do not own a character in the party: ask the GM to give you Owner permission on your character.',
-  noLocations:'The Locations module is not active: enable Ashen Gate | Locations in Manage Modules.',
+  noLocations:'The Codex module is not active: enable Ashen Gate | Codex in Manage Modules.',
   playerNoSpots:'No gathering spots yet: the GM must reveal a location that has gathering resources.',
   useDraft:'tick “Use draft materials anyway” (GM only) to award it now',
   noNode:'Choose a gathering node first.',
@@ -178,15 +178,15 @@ export function materialProblem(id,state,{forPlayer=false,status='draft',allowDr
  * 0.25.0: `materialState` (see materialProblem) says why not, and `allowDraft` lets the GM use a draft/unreleased one anyway. */
 export function nodeBlocker(node,{materialFound=true,materialState=null,materialStatus='draft',materialId=null,materialName='',allowDraft=false,forPlayer=false}={}){
   if(!node)return GATHER_FIX.noNode;
-  if(forPlayer&&!node.id)return 'This spot cannot be requested yet: the GM needs a newer Locations module.';
-  if(node.missingTemplate)return forPlayer?'This spot is not set up yet: the GM has to finish it in Locations.'
-    :'The gathering node this place uses no longer exists: pick another node for it in Locations, or restore it in Ledger > Gathering Nodes.';
+  if(forPlayer&&!node.id)return 'This spot cannot be requested yet: the GM needs a newer Codex module.';
+  if(node.missingTemplate)return forPlayer?'This spot is not set up yet: the GM has to finish it in Codex.'
+    :'The gathering node this place uses no longer exists: pick another node for it in Codex, or restore it in Ledger > Gathering Nodes.';
   // A node with no material is a by-hand node (e.g. remains the GM awards at the table), not a broken one.
   if(!node.materialId)return forPlayer?'The GM handles this spot at the table: ask them.'
-    :`No material set: award by hand.${node.note?` ${node.note}`:''} (To let the Ledger award it, set a Common material ${node.templateId?'on the template in Ledger > Gathering Nodes':'in Locations > Gathering'}.)`;
-  if(node.exhausted)return forPlayer?'Already gathered (exhausted).':'Already gathered (exhausted): untick Exhausted in Locations to gather it again.';
-  if(!node.available)return forPlayer?'Not available right now.':'Marked not available: tick Available on the node in Locations.';
-  if(!Number.isInteger(node.dc))return forPlayer?'This spot is not set up yet: the GM has to finish it in Locations.':'No DC or tier on this node: set one in Locations.';
+    :`No material set: award by hand.${node.note?` ${node.note}`:''} (To let the Ledger award it, set a Common material ${node.templateId?'on the template in Ledger > Gathering Nodes':'in Codex > Gathering'}.)`;
+  if(node.exhausted)return forPlayer?'Already gathered (exhausted).':'Already gathered (exhausted): untick Exhausted in Codex to gather it again.';
+  if(!node.available)return forPlayer?'Not available right now.':'Marked not available: tick Available on the node in Codex.';
+  if(!Number.isInteger(node.dc))return forPlayer?'This spot is not set up yet: the GM has to finish it in Codex.':'No DC or tier on this node: set one in Codex.';
   const state=materialState??(materialFound?'ok':'missing');
   return materialProblem(materialId??node.materialId,state,{forPlayer,status:materialStatus,allowDraft,name:materialName});
 }
@@ -202,7 +202,7 @@ export function startBlocker({rosterCount=0,partyCount=0,node=null,materialFound
 export function playerBlocker({rosterCount=0,mine=0,where={ok:true,locations:[]}}={}){
   if(!rosterCount)return GATHER_FIX.playerNoParty;
   if(!mine)return GATHER_FIX.playerNotOwner;
-  if(!where.ok)return /not active/i.test(where.reason??'')?'The Locations module is not active: ask the GM to enable Ashen Gate | Locations.'
-    :/hidden from players/i.test(where.reason??'')?'Locations is hidden from players: ask the GM to turn on Player Access in Locations.':`${where.reason}`;
+  if(!where.ok)return /not active/i.test(where.reason??'')?'The Codex module is not active: ask the GM to enable Ashen Gate | Codex.'
+    :/hidden from players/i.test(where.reason??'')?'Codex is hidden from players: ask the GM to turn on Player Access in Codex.':`${where.reason}`;
   return where.locations.length?'':GATHER_FIX.playerNoSpots;
 }

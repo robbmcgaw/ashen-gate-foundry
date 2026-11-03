@@ -39,7 +39,7 @@ import {NODE_SCHEMA,NODE_ID,ACTIVITIES,ACTIVITY_KEYS,NODE_PROFESSIONS,TABLES,TAB
 import {EXOTIC_SETTING,DEFAULT_EXOTIC_PERCENT,EXOTIC_MODES,DESIGNATED_CONDITIONS,GATHERING_KEYS,clampPercent,normalizeExotics,materialMeta,filterMaterials,
   exoticEligibility,resolveGatherRewards,defaultRoll,nodeProfessionKey,materialMetaOfSource,professionKeyFromId,materialProfessionKeys} from './exotic.mjs';
 const ID='ashen-gate-profession-ledger';
-const VERSION='0.46.0';
+const VERSION='0.46.1';
 const MAX_PROFESSION_LEVEL=16;
 /** Called on the GM client whenever a gather or craft chat card offers an XP award. Nothing listens yet:
  * this is the seam for later automation. Payload: {kind, actorId, professionId, professionName, suggested, messageId, ...};
@@ -2268,7 +2268,7 @@ let gatherRequestCooldownMs=30000;
 const incomingRounds=new Map();       // player client: roundId → the round's public details and your rollers
 const playerResults=new Map();        // player client: roundId → the revealed results (public view)
 const gatherDialogs=new Map();        // any client: key → open DialogV2
-const exhaustedHere=new Set();        // node keys spent in this GM session, even if Locations could not record it
+const exhaustedHere=new Set();        // node keys spent in this GM session, even if Codex could not record it
 let lastGather=null;
 const reelSkipped=new Set();          // client: reveals whose animation the user skipped
 let reducedMotionOverride=null;       // test seam
@@ -2594,7 +2594,7 @@ async function exhaustInLocations(node){
   const api=locationsApi();
   if(!node.id||typeof api?.markNodeExhausted!=='function')return 'manual';
   try{await api.markNodeExhausted(node.locationId,node.id,true);return 'recorded';}
-  catch(err){console.warn(`[${ID}] Locations could not mark ${node.locationId}/${node.id} exhausted`,err);return 'manual';}
+  catch(err){console.warn(`[${ID}] Codex could not mark ${node.locationId}/${node.id} exhausted`,err);return 'manual';}
 }
 const nonGmUserIds=()=>allUsers().filter(u=>u.active&&!u.isGM).map(u=>u.id);
 /** GM: write one character's total into the open round. Players reach this only through receiveGatherRoll, which checks ownership. */
@@ -2786,7 +2786,7 @@ async function giveRound(roundId){
   const spent=exhausted==='session'?'This gathering spot is used up for now.':exhausted?'This gathering spot is now exhausted.':'';
   for(const [i,row] of round.result.rows.entries())await postRoundCard(round,row,{note:i===0?spent:''});
   const gm=allUsers().filter(u=>u.isGM).map(u=>u.id);
-  const notes=[...(round.result.gmNotes??[]),exhausted==='manual'?`Locations could not record that ${nodeTitle(node)} at ${node.locationName} is exhausted. Mark it in Locations.`:''].filter(Boolean);
+  const notes=[...(round.result.gmNotes??[]),exhausted==='manual'?`Codex could not record that ${nodeTitle(node)} at ${node.locationName} is exhausted. Mark it in Codex.`:''].filter(Boolean);
   if(notes.length){try{await globalThis.ChatMessage?.create?.({whisper:gm,content:`<div class="agl-chat-card">${notes.map(n=>`<p><strong>GM:</strong> ${esc(n)}</p>`).join('')}</div>`});}catch{}}
   const exoticNotes=round.result.rows.filter(r=>r.exotic.roll!=null).map(r=>`${r.actorName}: Exotic d100 ${r.exotic.roll} vs ${r.exotic.target} (${r.exotic.kind})`);
   lastGather={title:nodeTitle(node),tiers:round.tiers,dc:round.dc,exhausted,usedDraft:round.allowDraft,notes:[...exoticNotes,...(round.result.gmNotes??[])],
@@ -3169,7 +3169,7 @@ function locationRecords(){
   const api=locationsApi();
   if(typeof api?.listLocations!=='function'||typeof api?.resourcesAt!=='function')return null;
   try{return (api.listLocations()??[]).map(l=>({id:l.id,name:String(l.name??'Unnamed location'),resources:api.resourcesAt(l.id)??[]}));}
-  catch(err){console.warn(`[${ID}] Locations records unavailable`,err);return null;}
+  catch(err){console.warn(`[${ID}] Codex records unavailable`,err);return null;}
 }
 /** GM: where a template is used (see nodes.mjs templateReferences). */
 function nodeReferences(id){requireNodesGM();return templateReferences(id,{locations:locationRecords()??[],store:readNodeStore()});}
@@ -3210,7 +3210,7 @@ async function copyLocationNodes(){
   const out=migrateLocationNodes(store,locations,{by:game.user.name,locationsVersion:game.modules?.get?.(LOCATIONS_ID)?.version??'',runId:newId()});
   if(out.created.length||out.linked||out.store.migrationVersion!==store.migrationVersion)await writeNodeStore(out.store);
   if(out.created.length||out.linked){
-    const text=`Profession Ledger copied ${plural(out.created.length+out.linked,'Location gathering node')} into node templates (${plural(out.created.length,'new template')}${out.linked?`, ${out.linked} matched an identical one`:''}). Locations records were not changed. The original Location entries are backed up in the Journal “${GM_JOURNAL_NAME}”. Review them in Ledger > Gathering Nodes.`;
+    const text=`Profession Ledger copied ${plural(out.created.length+out.linked,'Location gathering node')} into node templates (${plural(out.created.length,'new template')}${out.linked?`, ${out.linked} matched an identical one`:''}). Codex records were not changed. The original Location entries are backed up in the Journal “${GM_JOURNAL_NAME}”. Review them in Ledger > Gathering Nodes.`;
     try{await globalThis.ChatMessage?.create?.({whisper:allUsers().filter(u=>u.isGM).map(u=>u.id),content:`<div class="agl-chat-card"><p><strong>GM:</strong> ${esc(text)}</p></div>`});}catch{}
   }
   return {created:[...out.created],linked:out.linked,skipped:out.skipped};
@@ -3257,7 +3257,7 @@ async function undoLocationCopy({preview=true,alsoRemove=[]}={}){
   catch(err){throw Error(`Undo cancelled: the snapshot could not be saved (${err?.message??err}). Nothing was changed.`);}
   if(!doc?.id)throw Error('Undo cancelled: the snapshot could not be saved. Nothing was changed.');
   await writeNodeStore(next);
-  try{await globalThis.ChatMessage?.create?.({whisper:allUsers().filter(u=>u.isGM).map(u=>u.id),content:`<div class="agl-chat-card"><p><strong>GM:</strong> Profession Ledger removed ${plural(removedIds.size,'node template')} created by the last copy of Location nodes. Locations records were not changed. A snapshot Journal was saved.</p></div>`});}catch{}
+  try{await globalThis.ChatMessage?.create?.({whisper:allUsers().filter(u=>u.isGM).map(u=>u.id),content:`<div class="agl-chat-card"><p><strong>GM:</strong> Profession Ledger removed ${plural(removedIds.size,'node template')} created by the last copy of Location nodes. Codex records were not changed. A snapshot Journal was saved.</p></div>`});}catch{}
   return {preview:false,removed:[...removedIds],unlinked:plan.unlink.length,snapshot:{id:doc.id}};
 }
 /** Active GM, once per world (migrationVersion 1): the first copy of Location nodes. Later copies are the GM's button. */
@@ -3981,7 +3981,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
     <p><strong>Party:</strong> every party member’s materials and recipes, by player or by profession.</p>
     <p><strong>Recipe Catalog:</strong> recipes your party has found or learned, in folders by profession, each with tier groups from Apprentice to Master (press a tier’s name to collapse it; Expand all and Collapse all are in the toolbar)${game.user.isGM?'. As GM you see every recipe, with drafts marked. <b>Filters</b> opens the filters (each with counts), Sort by with its direction button and Group by; the search also finds ingredients and who knows a recipe, and your choices are remembered on this device':''}.</p>
     <p><strong>Where XP lives:</strong> on your character, kept by the Profession Ledger. It’s shown here, in the Professions tab of the Tidy5e sheet, and in the profession feature’s description on your sheet. Only the GM awards XP.</p>
-    <p><strong>Request gather:</strong> when Locations tracks Active places, you can only ask to gather at places your GM has set Active; if there are none, ask your GM where the party is.</p>
+    <p><strong>Request gather:</strong> when Codex tracks Active places, you can only ask to gather at places your GM has set Active; if there are none, ask your GM where the party is.</p>
     <p><strong>What a recipe makes:</strong> on a recipe you know, the Makes item and the ingredients are buttons; press one to open the item itself when you are allowed to. When you are not, it shows a read-only preview (picture, type, price and description) with a note saying so. The GM keeps these previews up to date on your character.</p>
     <p><strong>Profession headers:</strong> each profession above your recipes is a button; press it to fold or unfold its recipe cards. Open or shut is remembered for you on this device, and every profession starts open.</p>
     <p><strong>Skill checks:</strong> a recipe whose check is a skill shows <em>Proficient</em> (or <em>Expertise</em>) in green when your character is proficient in that skill. Half proficiency does not count.</p>
@@ -3995,7 +3995,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
     <p><strong>XP:</strong> the GM awards profession XP from the gather, craft and activity chat cards${game.user.isGM?', or under <b>GM: XP</b> on a profession card (Award or Adjust, with the history)':''}.</p>
     ${game.user.isGM?'<p><strong>Gathering (GM):</strong> sub-tabs <em>Requests</em> (what players asked for: Approve or Decline), <em>Gather</em> and <em>Gathering nodes</em>. In <em>Gather</em> choose <em>Ad-hoc</em>, a <em>Location spot</em> or a <em>Node template</em>, tick the professions that can roll, the tier(s) and the DC, then <b>Start gather…</b>. The Can roll list shows who rolls with Advantage and why (a tool they carry or are proficient with, from GM Setup → Tools and checks). Only party characters who hold a chosen profession are offered a roll, once each (players roll for themselves; you can roll for them or record a total). <b>Reveal results</b> settles every drop at once: a success gives a Common material, a success by 5+ a Rare one instead (Common if there is no Rare), and a success may also find an Exotic by the node’s Exotic rules. A saved spot draws from its own materials; an ad-hoc gather draws from the imported Materials of the chosen professions and tiers. Each successful character gets a different material while the pool has more to give. If the Ledger cannot pick one, a pop-up lists who rolled, who met the DC and what each may receive, with <b>Give…</b> for each. Nothing is given until you press <b>Give loot</b>.</p>':''}
     ${game.user.isGM?'<p><strong>Gathering → History:</strong> the last 10 completed gathers, newest first (spot, tier, DC, when, and each character’s total, outcome, loot given and XP). Clear history… and Clear last gather… (on the Last gather banner) ask first and never touch loot already given, XP or characters. Players do not have this tab.</p>':''}
-    ${game.user.isGM?'<p><strong>Gathering → Gathering nodes:</strong> (spots are listed by tier, lowest first, then profession, then name, everywhere you pick one) reusable gathering spots, each with a permanent node id, with an activity, profession(s), tier range, check, DC and common/rare/exotic material tables. Gather at one from anywhere (Gathering → Gather → Node template), point a Location at one by id, or import/export node files. Edit opens the node in place of the list; <em>All nodes</em> or Cancel goes back to where you were. <em>Copy Location nodes…</em> shows what it would create (by activity) and asks first, then makes templates from the gathering nodes your Locations already have, without changing Locations. <em>Undo last copy…</em> takes the last copy back (templates you edited since, or that a Location uses, are kept unless you tick them; a snapshot is saved first). Draft materials are listed for you, marked; tick <em>Use draft materials anyway</em> on the Gather sub-tab to give one.</p>':''}
+    ${game.user.isGM?'<p><strong>Gathering → Gathering nodes:</strong> (spots are listed by tier, lowest first, then profession, then name, everywhere you pick one) reusable gathering spots, each with a permanent node id, with an activity, profession(s), tier range, check, DC and common/rare/exotic material tables. Gather at one from anywhere (Gathering → Gather → Node template), point a Location at one by id, or import/export node files. Edit opens the node in place of the list; <em>All nodes</em> or Cancel goes back to where you were. <em>Copy Location nodes…</em> shows what it would create (by activity) and asks first, then makes templates from the gathering nodes your Codex already has, without changing Codex. <em>Undo last copy…</em> takes the last copy back (templates you edited since, or that a Location uses, are kept unless you tick them; a snapshot is saved first). Draft materials are listed for you, marked; tick <em>Use draft materials anyway</em> on the Gather sub-tab to give one.</p>':''}
     ${game.user.isGM?'<p><strong>Recipe names (GM):</strong> GM Setup → Tools and checks → <em>Recipe names</em> sets what each profession calls a recipe, singular and plural. Leave a box empty to use the default shown in grey (from the imported Profession content, else the built-in draft name, else Recipe). Only the words shown change, saved with <b>Save Changes</b>.</p>':''}
     ${game.user.isGM?'<p><strong>Refresh recipes…:</strong> on a character’s Known recipes (Individual) or for the whole party (Party). It lists every known recipe in a group with why, and the starting recipes they are missing. Recipes that no longer exist are ticked to remove because they cannot work. So are <em>Replaced starting recipes</em>: ones that were starters and are not any more (recorded as granted, or marked as a former starter by the pack; sync the packs first), when the character has not crafted with them (if they have, they stay unless you tick them). Learned recipes are never ticked for you. The party view lists every character with any of these, or a missing starting recipe, and only says no problems when none remain. Assign → Starting recipes → Replace or remove starting recipes… opens it. A learned recipe with crafted items or XP needs the character’s name typed. A snapshot is saved first; crafted items, materials, XP and gear are never touched.</p>':''}
     ${game.user.isGM?'<p><strong>Assign → Professions → Refresh professions…:</strong> pick one character and press <em>Refresh professions…</em> to swap their professions after a change of proficiencies. The preview lists what it will add, keep and remove, and what it can’t tell and leaves alone. It removes only profession features, starting recipes and signature perks the Ledger recorded giving them (or that you tick under <em>Can’t tell, left alone</em>, where <em>Select all that I can’t identify</em> ticks every row, including recipes the catalog doesn’t know), and never crafted items, materials, gear or anything you added by hand. A profession with XP, crafted items or learned recipes is kept unless you tick <em>Also remove … progress</em> and type the character’s name. A snapshot Journal (GM only) is saved first; if that fails nothing changes.</p><p><strong>Assign:</strong> preview which profession features each party character qualifies for from their skill and tool proficiencies (the Skill to Access and Tool to Access in GM Setup → Tools and checks), then add the missing ones. Re-running adds nothing new; XP is never changed. Its <em>Starting recipes</em> sub-tab previews the recipes marked as starting recipes for each player character’s professions, then grants them as known recipes without a recipe item. Recipes already known are skipped, and recipes not released to players are not granted; press it again after a character gains a profession.</p>':''}
@@ -4036,7 +4036,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
     const undoPlan=(()=>{try{return copyUndoPlan();}catch{return null;}})();
     // The banner describes the last copy; once it is undone it is gone until the next copy.
     const last=store.migrations.at(-1),showBanner=Boolean(last)&&Number(last.at)>store.lastUndone;
-    const migNote=showBanner?notice(`${plural(copied,'Location gathering node')} copied into templates (last copy ${esc(new Date(last.at).toLocaleString())}). Locations records were not changed; the original entries are backed up in the Journal “${esc(GM_JOURNAL_NAME)}”.${undoPlan?` <button type="button" class="ag-btn ag-btn--sm" data-action="node-undo-open">Undo last copy…</button>`:''}`):'';
+    const migNote=showBanner?notice(`${plural(copied,'Location gathering node')} copied into templates (last copy ${esc(new Date(last.at).toLocaleString())}). Codex records were not changed; the original entries are backed up in the Journal “${esc(GM_JOURNAL_NAME)}”.${undoPlan?` <button type="button" class="ag-btn ag-btn--sm" data-action="node-undo-open">Undo last copy…</button>`:''}`):'';
     const filter=`<label class="ag-field ag-field--inline">Activity<select data-node-filter><option value="all" ${f==='all'?'selected':''}>All</option>${ACTIVITY_KEYS.map(k=>`<option value="${k}" ${f===k?'selected':''}>${esc(activityLabel(k))}</option>`).join('')}${store.nodes.some(n=>!n.activity)?`<option value="none" ${f==='none'?'selected':''}>No activity set</option>`:''}</select></label>`;
     const canCopy=Boolean(locations);
     // 0.26.0 (PL-03): the editor and the import preview open in place of the list (never above or below it), with a way
@@ -4051,7 +4051,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
         <button type="button" class="ag-btn ag-btn--primary ag-btn--sm" data-action="node-new"><i class="fa-solid fa-plus" aria-hidden="true"></i> New node</button></div></div>
       <p class="agl-sub">Node templates are gathering spots you can roll on from anywhere (Gathering → Node template). A Location can point to one by its NODE id. Ids are permanent: a deleted node’s id is never reused. Players never see node templates.</p>
       ${migNote}
-      ${folders(rows,this.closedFolders)||emptyState(store.nodes.length?'No nodes match this filter.':'No gathering nodes yet.',store.nodes.length?'Choose All activities.':'Create one with New node, import a node file, or copy the gathering nodes your Locations already have.')}
+      ${folders(rows,this.closedFolders)||emptyState(store.nodes.length?'No nodes match this filter.':'No gathering nodes yet.',store.nodes.length?'Choose All activities.':'Create one with New node, import a node file, or copy the gathering nodes your Codex already has.')}
       <div class="ag-empty agl-no-matches" hidden><p class="ag-empty__title">Nothing matches.</p><p class="ag-empty__text">Clear the search to see every node.</p></div>`;
   }
   /** GM: what Copy Location nodes would create, before it does (0.35.5). */
@@ -4059,7 +4059,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
     const {preview:p}=this.nodeCopy;
     const rows=ACTIVITY_KEYS.filter(k=>p.byActivity[k]).map(k=>`<li>${esc(activityLabel(k))}: <strong>${p.byActivity[k]}</strong></li>`).join('');
     return `<section class="ag-card agl-panel agl-node-copy"><h2>Copy Location gathering nodes</h2>
-      ${p.total?`<p>This creates <strong>${plural(p.created.length,'node template')}</strong>${p.linked?` and matches ${p.linked} to identical ones that already exist`:''}. Locations records are not changed, and you can undo the copy.</p>
+      ${p.total?`<p>This creates <strong>${plural(p.created.length,'node template')}</strong>${p.linked?` and matches ${p.linked} to identical ones that already exist`:''}. Codex records are not changed, and you can undo the copy.</p>
         <ul class="agl-refresh-list">${rows}${p.noActivity?`<li>No activity set: <strong>${p.noActivity}</strong> <span class="agl-sub">(the Location skill was not a gathering profession; set an activity in the editor afterwards)</span></li>`:''}</ul>
         ${p.skipped?`<p class="agl-sub">${plural(p.skipped,'Location entry','Location entries')} already copied or already pointing at a template are skipped.</p>`:''}`
         :emptyState('Nothing to copy.','Every Location gathering node has been copied before.')}</section>`;
@@ -4072,7 +4072,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
     const tickList=(items,why)=>items.length?`<h3>${why.title} (${items.length})</h3><p class="agl-sub">${why.text}</p><ul class="ag-rows">${items.map(n=>`<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(n.name)}</span>${n.locations?`<span class="ag-row__meta">Used by ${esc(n.locations.join(', '))}</span>`:''}</span>
       <span class="ag-row__end"><label class="ag-field ag-field--inline"><input type="checkbox" data-node-undo-also="${esc(n.id)}" ${ticked.has(n.id)?'checked':''}> Remove<span class="ag-sr-only"> ${esc(n.name)}</span></label></span></li>`).join('')}</ul>`:'';
     return `<section class="ag-card agl-panel agl-node-undo"><h2>Undo the last copy</h2>
-      <p>The copy on ${esc(new Date(p.at).toLocaleString())}${p.by?` by ${esc(p.by)}`:''} created ${plural(p.total,'node template')}. Locations records are never changed, and a snapshot Journal is saved first.</p>
+      <p>The copy on ${esc(new Date(p.at).toLocaleString())}${p.by?` by ${esc(p.by)}`:''} created ${plural(p.total,'node template')}. Codex records are never changed, and a snapshot Journal is saved first.</p>
       <h3>Will be removed (${p.remove.length})</h3>${group(p.remove)||'<p class="agl-sub">Nothing.</p>'}
       ${tickList(p.editedSince,{title:'Edited since the copy, kept',text:'You changed these after the copy. They stay unless you tick them.'})}
       ${tickList(p.inUse,{title:'Used by a Location, kept',text:'A Location entry points at these. They stay unless you tick them.'})}
@@ -4160,7 +4160,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
         <ul class="agl-node-plan-list">${nodes.map(n=>`<li>${esc(n.name)}</li>`).join('')}</ul></details></li>`:'';
     return `<section class="ag-card agl-panel agl-node-import"><h2>Import ${esc(fileName||'node file')}</h2>
       ${plan.ok?`<ul class="agl-node-plan">${list('New',plan.add,'ok')}${list('Updated',plan.update,'ok')}${list('Kept (edited here; your edit stays)',plan.keep,'warn')}${list('Unchanged',plan.unchanged)}${list('Skipped (deleted id; ids are never reused)',plan.retired,'warn')}</ul>
-        ${plan.warnings.length?`<p class="agl-sub">${plan.warnings.map(esc).join('<br>')}</p>`:''}<p class="agl-sub">Import never removes a node and never overwrites one you edited here. Locations are not changed.</p>`
+        ${plan.warnings.length?`<p class="agl-sub">${plan.warnings.map(esc).join('<br>')}</p>`:''}<p class="agl-sub">Import never removes a node and never overwrites one you edited here. Codex is not changed.</p>`
         :`<div class="ag-notice ag-notice--warn" role="alert"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span>This file can’t be imported:<br>${plan.errors.map(esc).join('<br>')}</span></div>`}
     </section>`;
   }
@@ -4271,7 +4271,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
     if(!where.ok&&g.source==='location')g.source=templates.length?'template':'adhoc';
     const round=openRound();
     const last=gmLastGather();
-    const lastCard=last?notice(`Last gather, ${esc(last.title)} (${esc(tiersText(last.tiers))}${last.dc!=null?`, DC ${last.dc}`:''}): ${last.rows.map(r=>`${esc(r.name)} ${r.total} — ${r.got.length?esc(r.got.join(' and ')):r.result==='fail'?'nothing':'by hand'}`).join('; ')}${last.usedDraft?' · draft materials allowed':''}${last.notes?.length?` · ${esc(last.notes.join(' · '))}`:''}${last.exhausted==='recorded'?' · spot marked exhausted in Locations':last.exhausted==='manual'?' · <b>mark the spot exhausted in Locations</b>':last.exhausted==='session'?' · renewable spot: blocked until you reload':''}. Award XP from the chat cards. <span class="ag-btn-group"><button type="button" class="ag-btn ag-btn--sm" data-action="gather-dismiss-last" data-tooltip="Hide this from your view only. Players and History are not touched."><i class="fa-solid fa-xmark" aria-hidden="true"></i> Clear</button><button type="button" class="ag-btn ag-btn--sm ag-btn--ghost" data-action="gather-clear-last"><i class="fa-solid fa-eraser" aria-hidden="true"></i> Clear for everyone…</button></span>`):'';
+    const lastCard=last?notice(`Last gather, ${esc(last.title)} (${esc(tiersText(last.tiers))}${last.dc!=null?`, DC ${last.dc}`:''}): ${last.rows.map(r=>`${esc(r.name)} ${r.total} — ${r.got.length?esc(r.got.join(' and ')):r.result==='fail'?'nothing':'by hand'}`).join('; ')}${last.usedDraft?' · draft materials allowed':''}${last.notes?.length?` · ${esc(last.notes.join(' · '))}`:''}${last.exhausted==='recorded'?' · spot marked exhausted in Codex':last.exhausted==='manual'?' · <b>mark the spot exhausted in Codex</b>':last.exhausted==='session'?' · renewable spot: blocked until you reload':''}. Award XP from the chat cards. <span class="ag-btn-group"><button type="button" class="ag-btn ag-btn--sm" data-action="gather-dismiss-last" data-tooltip="Hide this from your view only. Players and History are not touched."><i class="fa-solid fa-xmark" aria-hidden="true"></i> Clear</button><button type="button" class="ag-btn ag-btn--sm ag-btn--ghost" data-action="gather-clear-last"><i class="fa-solid fa-eraser" aria-hidden="true"></i> Clear for everyone…</button></span>`):'';
     let start='';
     if(round)start=this._roundPanel(round);
     else{
@@ -4287,7 +4287,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
       const form=adhoc?`<div class="agl-gather-form"><label class="ag-field">Label (optional)<input data-gather-label maxlength="80" value="${esc(g.label)}" placeholder="e.g. Roadside herb patch"></label></div>`
         :g.source==='template'?this._templatePick(templates)
         :`<label class="ag-field">Gathering spot<select data-gather-field="nodeRef"><option value="">Choose a spot…</option>${nodeOptions}</select></label>
-          ${where.locations.length?'':emptyState('No gathering resources in Locations yet.','Add gathering resources to a location in Locations, or use a node template or an ad-hoc gather.')}`;
+          ${where.locations.length?'':emptyState('No gathering resources in Codex yet.','Add gathering resources to a location in Codex, or use a node template or an ad-hoc gather.')}`;
       const excluded=g.excluded instanceof Set?g.excluded:(g.excluded=new Set()),inCount=cands.filter(c=>!excluded.has(c.actor.id)).length;
       let blocker='';
       if(g.source==='template'&&!node)blocker=templates.length?'Choose a node template.':'No node templates yet: create one in Gathering Nodes.';
@@ -4853,8 +4853,8 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
       const t=nodeTemplate(id);if(!t)throw Error('That gathering node no longer exists');
       const refs=nodeReferences(id),used=refs.filter(r=>r.kind==='reference'),from=refs.filter(r=>r.kind==='copied-from');
       const lines=[`Delete the gathering node “${t.name}”? Its id is retired and never reused.`,
-        ...(used.length?[`${plural(used.length,'Location entry','Location entries')} point${used.length===1?'s':''} to this node: ${used.map(r=>r.locationName).join(', ')}. They are not changed or removed; each shows that its node template is gone until you pick another one in Locations.`]:[]),
-        ...(from.length?[`It was copied from ${plural(from.length,'Location entry','Location entries')} (${from.map(r=>r.locationName).join(', ')}); those keep their own gathering data in Locations.`]:[]),
+        ...(used.length?[`${plural(used.length,'Location entry','Location entries')} point${used.length===1?'s':''} to this node: ${used.map(r=>r.locationName).join(', ')}. They are not changed or removed; each shows that its node template is gone until you pick another one in Codex.`]:[]),
+        ...(from.length?[`It was copied from ${plural(from.length,'Location entry','Location entries')} (${from.map(r=>r.locationName).join(', ')}); those keep their own gathering data in Codex.`]:[]),
         'Characters keep everything they already gathered.'];
       if(!await confirmDanger(lines.join('\n'),{title:`Delete ${t.name}?`,yes:'Delete node'}))return;
       await deleteNodeTemplate(id);
@@ -4875,10 +4875,10 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
     if(action==='node-copy-cancel'){this.nodeCopy=null;this._backToNodeList();this.render();return;}
     if(action==='node-copy-apply'){
       const p=this.nodeCopy?.preview;if(!p)throw Error('Preview the copy first');
-      if(!await confirmDialog(`This creates ${plural(p.created.length,'node template')} from your Location gathering nodes${p.noActivity?` (${p.noActivity} with no activity set)`:''}. Locations are not changed. You can undo the copy.`,
+      if(!await confirmDialog(`This creates ${plural(p.created.length,'node template')} from your Location gathering nodes${p.noActivity?` (${p.noActivity} with no activity set)`:''}. Codex is not changed. You can undo the copy.`,
         {title:`Copy ${p.total} Location gathering nodes into templates?`,yes:`Copy ${p.total} nodes`,no:'Cancel'}))return;
       const out=await copyLocationNodes();this.nodeCopy=null;this._backToNodeList();
-      this.notice=out.created.length||out.linked?`Copied ${plural(out.created.length+out.linked,'Location node')} (${plural(out.created.length,'new template')}). Locations were not changed. Use Undo last copy… to take it back.`:'No new Location nodes to copy.';
+      this.notice=out.created.length||out.linked?`Copied ${plural(out.created.length+out.linked,'Location node')} (${plural(out.created.length,'new template')}). Codex was not changed. Use Undo last copy… to take it back.`:'No new Location nodes to copy.';
       this.render();say(this.notice);return;}
     if(action==='node-undo-open'){
       const plan=copyUndoSummary(copyUndoPlan());if(!plan)throw Error('There is no copy to undo.');
@@ -4887,7 +4887,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
     if(action==='node-undo-apply'){
       const u=this.nodeUndo;if(!u)throw Error('Open the undo first');
       const count=u.plan.remove.length+[...u.ticked].filter(id=>u.plan.editedSince.some(n=>n.id===id)||u.plan.inUse.some(n=>n.id===id)).length;
-      if(!await confirmDanger(`${plural(count,'node template')} will be removed. A snapshot Journal is saved first, and Locations are not changed.`,{title:`Undo the copy of ${count} nodes?`,yes:`Remove ${count} nodes`,no:'Cancel'}))return;
+      if(!await confirmDanger(`${plural(count,'node template')} will be removed. A snapshot Journal is saved first, and Codex is not changed.`,{title:`Undo the copy of ${count} nodes?`,yes:`Remove ${count} nodes`,no:'Cancel'}))return;
       const out=await undoLocationCopy({preview:false,alsoRemove:[...u.ticked]});
       this.nodeUndo=null;this._backToNodeList();
       this.notice=`Removed ${plural(out.removed.length,'node template')}. A snapshot Journal was saved.`;this.render();say(this.notice);return;}

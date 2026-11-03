@@ -1,3 +1,11 @@
+## 0.46.1 — 2026-11-03
+
+**The Locations module is now called Codex.** Wording only; no behaviour change.
+
+- Gathering messages, buttons' tooltips, empty states, Help and README now say **Codex** where they name the module ("The Codex module is not active: enable Ashen Gate | Codex in Manage Modules", "Mark it in Codex", "Add gathering resources to a location in Codex").
+- **Unchanged on purpose:** "Location gathering node" / "Location entry" (the records themselves), ids, API names and the Ledger's `locations` data.
+- Saved data: none; no migration. Tests are mocked Foundry. Check in Forge: Gathering tab as a player with Codex disabled: "The Codex module is not active: ask the GM to enable Ashen Gate | Codex."; as the GM, Gathering > Gathering nodes with Codex off: the copy button's tooltip says Codex.
+
 ## 0.46.0 — 2026-11-01
 
 Known recipes: every card folds, and profession headers sit on the left.
