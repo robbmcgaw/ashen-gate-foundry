@@ -39,8 +39,8 @@ const rootWith=html=>{const ed={innerHTML:html,getAttribute:()=>'true'},status={
  return {ed,status,querySelector:sel=>sel==='#agq-journal-editor'?ed:sel==='[data-journal-status]'?status:null};};
 
 test('the Journal tab sits after Individual for players and the GM; the API is there',async()=>{
- game.user=alice;app.tab='party';assert.deepEqual(tabsOf(await app.render()),['party','individual','journal']);
- game.user=gm;assert.deepEqual(tabsOf(await app.render()),['party','individual','journal','quests','setup']);
+ game.user=alice;app.tab='party';assert.deepEqual(tabsOf(await app.render()),['party','individual','journal','board']);
+ game.user=gm;assert.deepEqual(tabsOf(await app.render()),['party','individual','journal','board','quests','setup']);
  assert.equal(module.api.journal.contract,'ag-quest-journal/1');
  assert.ok(Object.isFrozen(module.api.journal));
 });

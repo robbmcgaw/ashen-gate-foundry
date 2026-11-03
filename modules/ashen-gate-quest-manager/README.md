@@ -8,6 +8,7 @@ Module ID `ashen-gate-quest-manager` · Foundry V14 · dnd5e. Quest, Work Order 
 
 - **Party** and **Individual:** what players can see. Tick **Track** on a quest, then **Show objectives overlay** (right end of the toolbar) for a small on-screen tracker (display only; it does not change progress). Individual is scoped to the character's owner.
 - **Quests** (GM): every quest, order and contract as one line (0.26.0): title and status always, then progress, visible to players or GM only, kind and level, location, giver and last change as the list column widens; the chevron opens a row with every fact in place (full title, type, level, visibility, location, giver or faction (a typed ref when the quest names one, otherwise its source / issuer notes as the Source line), audience, tags, rewards, last change). Facts: giver or faction (a typed ref when the quest names one, otherwise its source / issuer notes as the Source line), audience (party, or the individual character), objectives done (e.g. 2/5), rewards (item rewards and the suggested-rewards text) and when it last changed. Views with counts under the tabs: All, Drafts, Hidden, Active (Available or Active), Completed / Failed, Orders, Contracts. The toolbar has search (title, ID, location, giver, tags), **Filters (n)** (type, location and visibility in a second row), group (status, location, type, giver) and sort (title, status, location, recently changed, type, ID); **New quest** is on the right. Import JSON… (with a preview) and Export JSON sit under *Advanced: import here, or use General Manager* at the end of the list; General Manager's importer is the usual path. Your view, sort, grouping and editor sections are remembered for you. Tick cards for bulk actions (a row above the list): set status, hide, reveal, duplicate (a GM-only draft copy) and delete (asks first). A bulk reveal never publishes a draft. The editor has sections that fold (Basics, Audience, Objectives, Rewards, Campaign status and reveal, GM notes, Advanced: source JSON) and one save bar at the bottom: Cancel, an unsaved-changes note, **Save changes**. Item rewards save as you change them (*Applies now*); delegated assignments have their own section after the save bar with **Save assignment**. Drafts are never shown to players.
+- **Bounty Board:** postings the GM pins for the players (0.33.0, see *Bounty Board* below).
 - **Journal:** session notes in an open book, for players and the GM (see *Game Journal* below).
 - **GM Setup** (GM): Player access, players' screens (including whether a quest you show opens on their screens) and compendium pack IDs, saved together with **Save Changes**.
 
@@ -89,6 +90,39 @@ GM only. At the top of a quest's editor (Quests tab), **Show to Players** pops t
 - GM Setup > Players' screens: **Players' tracker opens automatically when the GM shows a quest** (on by default). Off: players get a notification only.
 - Only an opaque key goes over the socket. Each player's client checks the sender is a GM and that the player may see the quest before opening it; if not, nothing opens and no message appears.
 
+## Bounty Board (0.33.0)
+
+A tab for players and the GM. The GM **pins** any quest, order or contract as a posting; players see a card and can **accept** it.
+
+**GM.** Pin from a quest's editor (**Post to board**, or **Unpin from board**), or tick quests and use **Post to board…** in the bulk bar (drafts, GM-only definitions and archived quests are skipped). On the Bounty Board tab pick a posting to edit its card and press **Save posting**; **Move up** / **Move down** set the order players see (buttons, so keyboard users can reorder too); **Unpin** takes it off and keeps its text. Each row says who accepted. **Pinning is not revealing:** a hidden quest shows only its card, and **Reveal to players** (or the usual reveal) is a separate step.
+
+**Posting fields** (all optional): board title, pitch, poster, difficulty or level, reward summary, up to six tags (groups on the player view; your tags are remembered), expiry note (text only; nothing is removed by itself). Defaults: the quest's title; its public description as the pitch, only once players can already see the quest; the item rewards set to *Shown* as the reward. Private outcome notes are never used.
+
+**Player.** Cards grouped by first tag, each with a state word (Open, Accepted, Completed, Failed). **Accept posting** adds the quest to your tracked list (the same list as **Track**) and is remembered per player; **Open quest** shows when the quest is visible to you. Needs Player Access, or being a Test player. Accepting does not reveal anything: for a quest the GM has not revealed, you see "Accepted" and the details arrive in your tracker when the GM reveals it.
+
+**What is stored.** A card is a small Journal under Ashen Gate / Quests / Quest Board holding only the card fields; the posting is `state.board` on the quest (GM-only play state, `{v:1, pinned, order, title, pitch, poster, reward, difficulty, expiry, tags}`; no `board` means not on the board, so there is no migration); acceptances are the User flag `board`; remembered tags are the world setting `boardTags`. Export JSON (definitions only) does not include postings. The backup that **Delete…** downloads has them under `states`, and importing a quest never changes its posting.
+
+**API (`ag-bounty-board/1`, `api.board`; feature-detect it).**
+
+```js
+const board = game.modules.get('ashen-gate-quest-manager')?.api?.board;
+if (board) {
+  // GM only (refused for players in the API itself)
+  await board.pin('QUEST-EXAMPLE', {title: 'Slay the Cinder King', tags: ['Hunt'], poster: 'Warden Vale'});
+  await board.update('QUEST-EXAMPLE', {reward: '200 gp'});     // only the fields given change; '' clears one
+  await board.reorder(['QUEST-EXAMPLE']);                       // listed first, in that order
+  board.list();                                                 // posted quests in order: {questId, name, kind, posting, card, state, playerVisible, acceptedBy, ...}
+  await board.unpin('QUEST-EXAMPLE');                           // text kept; false if it was not posted
+  // Players (and a GM previewing)
+  board.mine();                                                 // [{questId, kind, title, pitch, poster, reward, tags, difficulty, expiry, order, state, scope, actorId, status, accepted, canOpen}]
+  await board.accept('QUEST-EXAMPLE');                          // {status: 'accepted' | 'already_accepted', canOpen}
+}
+```
+
+`list`, `pin`, `unpin`, `update`, `reorder` and `tags` throw for anyone who is not a GM. `mine` and `accept` need Player Access (or Test player); a GM cannot `accept`. `pin` refuses drafts, GM-only definitions and archived quests, unknown fields and over-long text.
+
+**Check in Forge.** (1) As GM, Quests tab > a hidden quest > **Post to board**; confirm the prompt. (2) Bounty Board tab: edit its title, pitch and tags, **Save posting**. (3) Log in as a player (or a Test player) > Quest Log > Bounty Board: the card shows, with no objectives or quest text. (4) **Accept posting**: the card says Accepted; as GM the row says who accepted. (5) As GM, **Reveal to players**; the player's tracker now shows the quest. (6) Back on the GM board use **Move down** with the keyboard (Tab to the arrow, Enter) and check the player's order changes. (7) **Unpin**: the card disappears for the player.
+
 ## Select, Archive and Delete (0.29.0)
 
 GM only. On the Quests tab, tick quests (or **Select all N shown** after narrowing with Search, Filters → Source pack / **Id starts with** / Type / Location, or the status views). **Archive…** previews, then hides them from the list and from players, keeping status, progress, notes and rewards; **Undo** for 30 seconds; the **Archived** view lists them and **Restore…** brings them back. **Delete…** previews, downloads a JSON backup of exactly those quests, then asks **Delete N quests** (Cancel is the default); quests with assignments are skipped. Archived quests stay archived when Manager imports them again.
@@ -113,7 +147,7 @@ const result = api?.resolveObjective('QUEST-EXAMPLE', {entityType: 'Objective'})
 const view = api?.getVisibleObjective('QUEST-EXAMPLE'); // sanitized player view
 ```
 
-Also: `open`, `openObjective`, `embed` (`mount`, see below), `tracking`, `listVisible`, `consumer` (`resolveObjective`, `refreshCompendiums`, `getDefinitionReaderStatus`), `assignments` (`list`, `get`, `save`, `remove`; GM only), `listQuests`, `getGMSource`, `getGMState`, `exportSource` (0.31.0: the `ag-quest-source/0.1` package the Export JSON button downloads), `setGMState`, `previewQuestImport`, `importQuests` (all GM only) and `playerAccess` (`ag-player-access/1`). Player reads need Player Access and a published, readable projection. Compendium-based definitions are configured by exact pack id in GM Setup → Compendium packs.
+Also: `open`, `openObjective`, `board` (0.33.0, `ag-bounty-board/1`, see *Bounty Board*), `embed` (`mount`, see below), `tracking`, `listVisible`, `consumer` (`resolveObjective`, `refreshCompendiums`, `getDefinitionReaderStatus`), `assignments` (`list`, `get`, `save`, `remove`; GM only), `listQuests`, `getGMSource`, `getGMState`, `exportSource` (0.31.0: the `ag-quest-source/0.1` package the Export JSON button downloads), `setGMState`, `previewQuestImport`, `importQuests` (all GM only) and `playerAccess` (`ag-player-access/1`). Player reads need Player Access and a published, readable projection. Compendium-based definitions are configured by exact pack id in GM Setup → Compendium packs.
 
 ### `embed.mount(element, options)` (0.8.0)
 

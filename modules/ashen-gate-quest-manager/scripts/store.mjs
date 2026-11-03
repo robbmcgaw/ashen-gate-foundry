@@ -2,6 +2,7 @@ import {MOD,assertGM,validSource,validState,initialState,publicView,projectionOw
 import {listAssignments} from './assignments.mjs';
 import {worldItemById} from './ag-item-drop.mjs';
 import {questFolderId} from './folder-nesting.mjs';
+import {syncCard,removeCard} from './board-store.mjs';
 const FLAG = `flags.${MOD}`;
 const GM_ONLY = {default:0};
 const FLAGROOT = `flags.${MOD}`;
@@ -32,7 +33,10 @@ function journalPageHtml(v){
   return `<article class="ag-objective-journal"><h1>${cleanText(v.name)}</h1><p>${cleanText(v.summary)}</p><p><strong>Status:</strong> ${cleanText(v.status)}</p><ol>${objectives}</ol><p><strong>Party notes:</strong> ${cleanText(v.partyNotes)}</p></article>`;
 }
 function projectionFlags(v,sig){return {[MOD]:{public:true,view:v,accessSignature:sig}};}
-async function publish(source,state){
+// 0.33.0 The quest's player view, then its Bounty Board card (board-store.mjs): both follow every quest write, so a card never outlives
+// its quest, an archive, a GM-only definition or an unpin.
+async function publish(source,state){const view=await publishView(source,state);await syncCard(source,state);return view;}
+async function publishView(source,state){
   assertGM(game.user);
   const v=publicView(source,state,{itemById}), old=findProjection(source.id);
   if(!v){if(old)await old.delete();await synchronizeNotes(source,state,false);return null;}
@@ -96,6 +100,7 @@ export async function removeRecord(id){
   assertGM(game.user);
   if(listAssignments({objectiveId:id}).length)throw new Error('Remove/reassign Quest-owned ASSIGN records before deleting this Objective.');const doc=getPrivate(id);if(!doc)throw new Error('Objective not found.');
   const projected=findProjection(id);if(projected)await projected.delete();
+  await removeCard(id);
   // Preserve authored notes in a separate private GM archive before revoking Journal permissions.
   const notes=[...(doc.getFlag(MOD,'notesArchive')||[]),...noteDocs(id).map(n=>({actorId:n.getFlag(MOD,'noteActorId'),content:[...n.pages][0]?.text?.content||''}))];
   if(notes.some(x=>x.content?.replace(/<[^>]*>/g,'').trim()))await JournalEntry.create({name:`Quest Notes Archive — ${id}`,folder:await ensureFolder('Archives'),ownership:GM_ONLY,flags:{[MOD]:{notesArchiveFor:id,notes}},pages:[{name:'Archive',type:'text',text:{format:1,content:'<p>GM-only backup of character-authored notes for a deleted Objective.</p>'}}]},QUIET);
