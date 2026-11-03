@@ -68,7 +68,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       for (const o of obstacles) taken.set(cellKey(o), 'enemy');
       return reachable(me.cell, {w: me.w, h: me.h, maxFt, cellFt: grid.cellFt}, {inBounds: grid.inBounds, blocked: grid.blocked, blockedBy: c => taken.get(cellKey(c)) ?? null});
     };
-    return {cellFt: grid.cellFt, creatures, grid, reachFor, lastTargets, avoidFriendlyFire: rules.avoidFriendlyFire !== false};
+    return {cellFt: grid.cellFt, creatures, grid, reachFor, lastTargets, friendlyFire: {avoid: rules.avoidFriendlyFire !== false, weight: Number(rules.allyWeight ?? 1), margin: Number(rules.allyMargin ?? 20)}};
   }
   const find = (v, id) => v.creatures.find(c => c.id === id);
   const pace = async () => { const ms = DELAYS[speed()] ?? 0; if (ms) await world.sleep(ms); };

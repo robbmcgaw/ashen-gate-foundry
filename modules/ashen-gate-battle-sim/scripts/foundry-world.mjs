@@ -8,6 +8,7 @@ import {MODULE_ID, FLAG_RUN, AG_PANEL} from './constants.mjs';
 import {key as cellKey, footprint} from './grid.mjs';
 import {isolateActor} from './isolate.mjs';
 import {AREA_SHAPES} from './area.mjs';
+import {validMultiattack, expandMultiattack} from './multiattack.mjs';
 
 const SUPPORTED = new Set(['attack', 'save', 'damage', 'heal']);
 const SKIP_REASONS = {
@@ -50,7 +51,7 @@ export function buildOption(actor, item, activity) {
   const act = activity.activation?.type;
   const slot = act === 'action' ? 'action' : act === 'bonus' ? 'bonus' : null;
   if (!slot) return {skip: act === 'reaction' ? 'Reactions other than opportunity attacks are not used in this version.' : act === 'legendary' ? 'Legendary actions are not used in this version.' : act === 'lair' ? 'Lair actions are not used in this version.' : 'Only Action and Bonus Action features are used in this version.'};
-  if (type === 'utility') return {skip: 'Utility features (Second Wind, Action Surge and similar) are not used in this version.'};
+  if (type === 'utility') return {skip: 'Utility activities have no structured effect. If this heals, make it a Heal activity with the healing formula (see the module README).'};
   const data = activity.getRollData?.({deterministic: true}) ?? actor.getRollData?.() ?? {};
   const avg = averageDamage(activity, data);
   if (avg === null) return {skip: 'Its damage formula could not be read.'};
@@ -101,12 +102,9 @@ export function affordable(actor, item, activity) {
 }
 
 const flagOf = item => item.getFlag?.(MODULE_ID, 'multiattack') ?? item.flags?.[MODULE_ID]?.multiattack ?? null;
-/** {options:[[{attack:'Bite', count:2}, ...], ...]}: each inner list is one way to spend the action. */
-export function validMultiattack(flag) {
-  return Boolean(flag) && Array.isArray(flag.options) && flag.options.length > 0 && flag.options.every(seq => Array.isArray(seq) && seq.length > 0
-    && seq.every(c => c && typeof c.attack === 'string' && c.attack.trim() && Number.isInteger(c.count) && c.count >= 1 && c.count <= 6));
-}
+export {validMultiattack};
 const NEEDS_MULTI = /^(multiattack|extra attack)/i;
+const isMultiItem = item => flagOf(item) || NEEDS_MULTI.test(item.name) || ['multiattack', 'extra-attack'].includes(item.system?.identifier);
 
 /** Options and skipped notes for an actor's items. */
 export function readActions(actor) {
@@ -115,7 +113,7 @@ export function readActions(actor) {
     if (!['weapon', 'spell', 'feat'].includes(item.type)) continue;
     if (item.type === 'weapon' && item.system?.equipped === false) continue;
     if (item.type === 'spell' && item.system?.method === 'spell' && (item.system.level ?? 0) > 0 && item.system.prepared === 0) continue;
-    if (flagOf(item) || NEEDS_MULTI.test(item.name)) { multi.push(item); continue; }
+    if (isMultiItem(item)) { multi.push(item); continue; }
     const acts = asArray(item.system?.activities);
     for (const activity of acts) {
       const built = buildOption(actor, item, activity);
@@ -129,18 +127,25 @@ export function readActions(actor) {
     const flag = flagOf(item);
     if (!flag) { skipped.push({name: item.name, reason: 'It has no structured Multiattack data, so it makes one attack per action. Add flags.ashen-gate-battle-sim.multiattack to the feature (see the module README).'}); continue; }
     if (!validMultiattack(flag)) { skipped.push({name: item.name, reason: 'Its Multiattack data is not valid (see the module README for the format).'}); continue; }
-    const variants = [], missing = [];
-    for (const seq of flag.options) {
-      const comps = seq.map(({attack, count}) => ({option: singles.find(o => o.name.toLowerCase() === attack.trim().toLowerCase()), count, attack}));
-      const gone = comps.filter(c => !c.option).map(c => c.attack);
-      if (gone.length) missing.push(...gone); else variants.push(comps);
-    }
-    if (!variants.length) { skipped.push({name: item.name, reason: `Multiattack lists ${[...new Set(missing)].join(', ')}, which this creature does not have as a usable attack.`}); continue; }
-    if (missing.length) skipped.push({name: item.name, reason: `One Multiattack option was dropped: ${[...new Set(missing)].join(', ')} not found as a usable attack.`});
+    const {variants, missing} = expandMultiattack(flag, singles);
+    if (!variants.length) { skipped.push({name: item.name, reason: `Multiattack lists ${missing.join(', ') || 'no attack'}, which this creature does not have as a usable attack.`}); continue; }
+    if (missing.length) skipped.push({name: item.name, reason: `Part of the Multiattack data was dropped: ${missing.join(', ')} not found as a usable attack.`});
     const usable = variants.filter(v => v.every(c => c.option.affordable !== false));
     options.push({key: `multi.${item.id}`, itemId: item.id, name: 'Multiattack', kind: 'multi', slot: 'action', variants: usable.length ? usable : variants, melee: variants.flat().every(c => c.option.melee), leveled: false, affordable: usable.length > 0});
   }
   return {options, skipped};
+}
+
+/**
+ * Legendary Resistance left on an actor, from dnd5e's own NPC field (system.resources.legres) or, failing that, a
+ * "Legendary Resistance" feature with limited uses. Returns {left, spend()} or null.
+ */
+export function legendaryResistance(actor) {
+  const legres = actor?.system?.resources?.legres;
+  if (legres?.max > 0) return {left: legres.value ?? Math.max(0, legres.max - (legres.spent ?? 0)), spend: () => actor.update({'system.resources.legres.spent': (legres.spent ?? 0) + 1})};
+  const item = asArray(actor?.items).find(i => /^legendary resistance/i.test(i.name) && i.system?.uses?.max);
+  if (item) return {left: item.system.uses.value ?? 0, spend: () => item.update({'system.uses.spent': (item.system.uses.spent ?? 0) + 1})};
+  return null;
 }
 
 const damageList = (rolls, E = globalThis) => {
@@ -323,9 +328,13 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
               const saves = await t.actor.rollSavingThrow({ability: option.saveAbility, target: option.saveDc, ...roll}, noDialog, {create: false});
               const sv = saves?.[0];
               if (!sv) { entries.push({targetId: id, details: {ability: option.saveAbility, dc: option.saveDc, total: 0, success: false, damage: 0, damageTypes: [], skipped: true}, targetHp: {before: hp0, after: hp0}}); continue; }
-              const success = sv.total >= option.saveDc;
+              let success = sv.total >= option.saveDc, legendary = null;
+              if (!success && rules.legendaryResistance !== false) {
+                const lr = legendaryResistance(t.actor);
+                if (lr && lr.left > 0) { await lr.spend(); success = true; legendary = {left: lr.left - 1}; }
+              }
               mult = success ? (option.onSave === 'half' ? 0.5 : 0) : 1;
-              details = {ability: option.saveAbility, dc: option.saveDc, total: sv.total, success, damage: 0, damageTypes: dt};
+              details = {ability: option.saveAbility, dc: option.saveDc, total: sv.total, success, damage: 0, damageTypes: dt, ...(legendary ? {legendary} : {})};
             }
             if (rolls?.length && mult > 0) await t.actor.applyDamage(damageList(rolls, env), {multiplier: mult, isDelta: true});
             await afterDamage(t);

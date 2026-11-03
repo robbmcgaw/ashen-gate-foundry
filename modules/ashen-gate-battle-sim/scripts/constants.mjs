@@ -1,6 +1,6 @@
 /** Shared names for Ashen Gate | Battle Sim. Flags and settings live under the module id only. */
 export const MODULE_ID = 'ashen-gate-battle-sim';
-export const VERSION = '0.2.0';
+export const VERSION = '0.2.1';
 /** Scene flag that makes a scene a sim scene: {kind, sourceSceneId?, baseline, setup?}. */
 export const FLAG_SIM = 'sim';
 /** Marker on everything the sim creates on a scene (Combat, chat), so reset can find it. */

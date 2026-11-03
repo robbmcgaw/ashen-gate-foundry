@@ -88,16 +88,23 @@ const healing = (me, slot) => me.options.filter(o => o.kind === 'heal' && o.slot
  */
 export function evaluate(me, opt, target, view, at = me.cell) {
   if (opt.area) {
-    let best = null;
-    for (const p of placements(me, opt, view, at).filter(x => x.targets.some(t => t.id === target.id))) {
+    const ff = view.friendlyFire ?? {avoid: view.avoidFriendlyFire !== false, weight: 1, margin: 20};
+    const scoredP = placements(me, opt, view, at).map(p => {
       let gain = 0, cost = 0, foes = 0, friends = 0;
       for (const t of p.targets) {
         if (t.state !== 'up') continue;
         const e = expectedDamage(opt, t).ev;
         if (t.side === me.side) { cost += e; friends++; } else { gain += e; foes++; }
       }
-      const net = gain - (view.avoidFriendlyFire === false ? 0 : cost);
-      if (net > 0 && (!best || net > best.ev)) best = {ev: net, placement: p, why: `${foes} ${foes === 1 ? 'enemy' : 'enemies'}${friends ? ` and ${friends} ${friends === 1 ? 'ally' : 'allies'}` : ''} in the area, ${gain.toFixed(1)} expected on enemies${friends && view.avoidFriendlyFire !== false ? ` minus ${cost.toFixed(1)} on allies` : ''}`};
+      return {p, gain, cost, foes, friends, net: gain - (ff.avoid ? ff.weight * cost : 0)};
+    });
+    // Catching allies is allowed only when it beats the best placement that catches none by the Setup margin.
+    const bestFree = Math.max(0, ...scoredP.filter(x => x.friends === 0).map(x => x.net));
+    let best = null;
+    for (const x of scoredP.filter(y => y.p.targets.some(t => t.id === target.id))) {
+      if (x.net <= 0) continue;
+      if (ff.avoid && x.friends > 0 && x.net < bestFree * (1 + ff.margin / 100)) continue;
+      if (!best || x.net > best.ev) best = {ev: x.net, placement: x.p, why: `${x.foes} ${x.foes === 1 ? 'enemy' : 'enemies'}${x.friends ? ` and ${x.friends} ${x.friends === 1 ? 'ally' : 'allies'}` : ''} in the area, ${x.gain.toFixed(1)} expected on enemies${x.friends && ff.avoid ? ` minus ${(ff.weight * x.cost).toFixed(1)} for allies` : ''}`};
     }
     return best;
   }

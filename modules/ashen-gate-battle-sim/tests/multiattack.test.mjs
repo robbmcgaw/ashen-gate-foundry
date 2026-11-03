@@ -69,7 +69,7 @@ test('readActions builds a Multiattack from structured data and skips it with a 
   assert.match(mk(null).skipped[0].reason, /no structured Multiattack data/);
   assert.match(mk({options: [[{attack: 'Bite', count: 0}]]}).skipped[0].reason, /not valid/);
   const partial = mk({options: [[{attack: 'Bite', count: 1}], [{attack: 'Tail', count: 1}]]});
-  assert.match(partial.skipped[0].reason, /One Multiattack option was dropped: Tail/);
+  assert.match(partial.skipped[0].reason, /Part of the Multiattack data was dropped: Tail/);
   assert.equal(mk({options: [[{attack: 'Tail', count: 1}]]}).options.some(o => o.kind === 'multi'), false);
   assert.equal(validMultiattack({options: [[{attack: 'x', count: 2}]]}), true);
 });

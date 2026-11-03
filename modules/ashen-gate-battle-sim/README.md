@@ -18,19 +18,41 @@ Battle Sim plays a fight out on a **sim scene** with real dnd5e rolls. Tokens mo
 - **Run**: speed (Watch, Fast, Instant), Pause, Step, Stop, and the running report. Open "Why" on a line to see the choice.
 - **Results**: the report, **Copy summary**, **Post summary to chat (GM only)…**.
 
-## Multiattack data
+## Data formats Battle Sim reads (public contract)
 
-Multiattack is text on most monsters, and Battle Sim does not read text. A creature makes several attacks in one action only when its Multiattack (or Extra Attack) feature carries this structured flag, `flags.ashen-gate-battle-sim.multiattack`:
+Battle Sim reads structured fields only and does not scrape descriptions. Where dnd5e 6.0.6 has no structured field, the module defines a flag under its own id, `flags.ashen-gate-battle-sim`, because Foundry requires flags to live under a module id. These formats are a documented contract: any module (General Manager, an importer) may write them, and Battle Sim has no dependency on any Ashen Gate module.
+
+What dnd5e 6.0.6 has, checked in its source: **Multiattack and Extra Attack are text only** (class feature `identifier: extra-attack`, no activities; the only "multiattack" in the system is a feature subtype label). There is no activity type for them (the types are attack, cast, check, damage, enchant, forward, heal, save, summon, teleport, transform and utility), and `forward` only points at another activity of the same item. **Legendary Resistance is structured**: `system.resources.legres` (`max`, `spent`, derived `value`) on NPCs, and Battle Sim uses it. Legendary actions have `system.resources.legact` and the `legendary` activation type; they are not used yet.
+
+### Multiattack: `flags.ashen-gate-battle-sim.multiattack` on the Multiattack or Extra Attack feature
 
 ```json
-{"options": [[{"attack": "Bite", "count": 1}, {"attack": "Claw", "count": 2}]]}
+{"options": [
+  [{"attack": "Bite", "count": 1}, {"attack": "Claw", "count": 2}],
+  [{"any": ["Greatsword", "Heavy Crossbow"], "count": 2}],
+  [{"any": "*", "count": 2}]
+]}
 ```
 
-Each inner list is one way to spend the action, in order; the AI picks the option with the most expected damage. `attack` is the name of another attack feature on the same creature (case does not matter) and `count` is 1 to 6. Without the flag, the feature is listed under Skipped actions in Results ("no structured Multiattack data") and the creature makes one attack per action. Fix it in the record, not in the module. `node scripts/battle-sim-multiattack-flags.mjs <pack.json> [--write out.json]` fills in the flag for plain "makes two Bite attacks" sentences and lists the rest to write by hand.
+Each inner list is one way to spend the action, in order. `{"attack": "Bite", "count": 2}` is two attacks with the feature named Bite on the same creature. `{"any": [names], "count": 2}` is two attacks, each with either weapon, in any combination; `"*"` means any of the creature's own attacks (up to the six strongest). `count` is 1 to 6; names ignore case. Battle Sim tries every combination (capped at 32 per entry and 64 per Multiattack, pure choices first) and picks the one with the most expected damage. Without the flag the feature is listed under Skipped actions ("no structured Multiattack data") and the creature makes one attack per action. Fix it in the record, not in the module.
+
+`node scripts/battle-sim-multiattack-flags.mjs <pack.json> [--write out.json]` writes the flag for sentences like "makes two Bite attacks", "makes two Greatsword or Heavy Crossbow attacks" and "makes two attacks, using X or Y in any combination", and lists the ones it cannot read.
+
+### Healing features: use a Heal activity
+
+A utility activity has no structured effect. A feature such as Second Wind that restores hit points should be a **Heal** activity with its healing formula; Battle Sim then uses it like any heal, at the bonus action or action it declares, when a creature is at or below its heal threshold (Setup → Sides or the creature's overrides), and only while dnd5e's uses allow. The same script turns utility features whose sentence reads "regains 8 (1d10 + 3) Hit Points" into Heal activities. Utility activities that are left are listed under Skipped actions.
+
+### Areas: dnd5e's own template fields
+
+A save or damage activity gets an area from `target.template.type` (sphere, radius, cylinder, cube, square, cone, line) and `target.template.size`. Records whose area is only in the description have no area as far as Battle Sim is concerned.
+
+### Legendary Resistance
+
+Battle Sim uses `system.resources.legres` when `max` is above 0, otherwise a feature named "Legendary Resistance" with limited uses. With **Spend Legendary Resistance on failed saves** on (Setup → Rules), a failed save of a creature with one left becomes a success and one use is spent, as dnd5e's own Legendary Resistance rule does.
 
 ## Area abilities and save abilities
 
-A save or damage feature with an area (sphere, radius, cylinder, cube, square, cone or line) hits every creature in it: one damage roll, one saving throw per creature, half damage on a success when the feature says so. Cones and lines start at the creature; a sphere with a range is centred on a creature in range. Shapes are measured between cell centres on a square grid (an approximation of Foundry's highlight), walls block the line from the aim point, and cover and difficult terrain are not applied. **Avoid hitting allies with area effects** (Setup → Rules, on by default) makes allies in the area count against it when the AI chooses where to aim. Recharge abilities come back through dnd5e's own recharge at the start of the creature's turn; if dnd5e's Auto recharge setting is off, Battle Sim says so in the running report.
+A save or damage feature with an area (sphere, radius, cylinder, cube, square, cone or line) hits every creature in it: one damage roll, one saving throw per creature, half damage on a success when the feature says so. Cones and lines start at the creature; a sphere with a range is centred on a creature in range. Shapes are measured between cell centres on a square grid (an approximation of Foundry's highlight), walls block the line from the aim point, and cover and difficult terrain are not applied. **Avoid hitting allies with area effects** (Setup → Rules, on by default): an area that also catches allies is chosen only when its score (enemy damage minus ally damage × **Ally damage weight**, default 1) beats the best area that catches no allies by **Margin** (default 20%). Off: allies are ignored when choosing, but still affected. Recharge abilities come back through dnd5e's own recharge at the start of the creature's turn; if dnd5e's Auto recharge setting is off, Battle Sim says so in the running report.
 
 ## Other modules
 

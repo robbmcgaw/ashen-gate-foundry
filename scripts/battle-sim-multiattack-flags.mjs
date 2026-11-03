@@ -13,6 +13,19 @@ export function parseMultiattack(text) {
   const t = plain(text).replace(/\.$/, '');
   const m = /\bmakes?\s+(.*)$/i.exec(t);
   if (!m) return null;
+  // "two Greatsword or Heavy Crossbow attacks": each attack is either weapon, in any combination.
+  const one = /^(\d+|a|an|one|two|three|four|five|six)\s+([A-Z][\w' -]*?(?:\s+or\s+[A-Z][\w' -]*?)+)\s+attacks?$/.exec(m[1].trim());
+  if (one && !/\band\b/i.test(one[2])) {
+    const count = Number.isFinite(Number(one[1])) ? Number(one[1]) : NUM[one[1].toLowerCase()];
+    return {options: [[{any: one[2].split(/\s+or\s+/i).map(x => x.trim()), count}]]};
+  }
+  // "two attacks, using Greatclub or Javelin in any combination"
+  const combo = /^(\d+|a|an|one|two|three|four|five|six)\s+attacks?,?\s+using\s+(.+?)\s+in any combination$/i.exec(m[1].trim());
+  if (combo) {
+    const count = Number.isFinite(Number(combo[1])) ? Number(combo[1]) : NUM[combo[1].toLowerCase()];
+    const names = combo[2].split(/,\s*(?:and\s+|or\s+)?|\s+(?:or|and)\s+/i).map(x => x.trim()).filter(Boolean);
+    if (names.length > 1) return {options: [[{any: names, count}]]};
+  }
   const options = [];
   for (const alt of m[1].split(/,?\s+or\s+/i)) {
     const seq = [];
@@ -28,6 +41,24 @@ export function parseMultiattack(text) {
     options.push(seq);
   }
   return {options};
+}
+
+/** "Dorran regains 8 (1d10 + 3) Hit Points." on a utility activity -> a Heal activity with that formula. Returns the converted names. */
+export function addHealActivities(pack) {
+  const done = [];
+  for (const a of actors(pack)) {
+    for (const item of a.items) {
+      const m = /regains?\s+\d+\s*\(([^)]+)\)\s+Hit Points/i.exec(plain(item.system?.description?.value));
+      if (!m) continue;
+      for (const act of Object.values(item.system?.activities ?? {})) {
+        if (act.type !== 'utility') continue;
+        act.type = 'heal';
+        act.healing = {number: null, denomination: null, bonus: '', custom: {enabled: true, formula: m[1].trim()}, types: ['healing']};
+        done.push(`${a.name}: ${item.name} -> Heal ${m[1].trim()}`);
+      }
+    }
+  }
+  return done;
 }
 
 function* actors(o) {
@@ -53,7 +84,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const [file, flag, out] = process.argv.slice(2);
   if (!file) { console.error('Usage: node scripts/battle-sim-multiattack-flags.mjs <pack.json> [--write <out.json>]'); process.exit(2); }
   const pack = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const heals = addHealActivities(pack);
   const {done, manual} = addFlags(pack);
-  console.log(`${done.length} written:\n${done.join('\n')}\n\n${manual.length} to write by hand:\n${manual.join('\n')}`);
+  console.log(`${heals.length} utility heals made into Heal activities:\n${heals.join('\n')}\n\n${done.length} written:\n${done.join('\n')}\n\n${manual.length} to write by hand:\n${manual.join('\n')}`);
   if (flag === '--write' && out) { fs.writeFileSync(out, JSON.stringify(pack, null, 2)); console.log(`\nSaved ${out}`); }
 }

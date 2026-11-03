@@ -1,3 +1,15 @@
+## 0.2.1 — 2026-11-03
+
+**Multiattack in any combination, a friendlier friendly-fire rule, Legendary Resistance, and healing features.**
+
+- **Checked dnd5e 6.0.6 for structured data.** Multiattack and Extra Attack are text only in dnd5e (no activity type, no field). Legendary Resistance is structured (`system.resources.legres`), so Battle Sim uses it. The module's own flags stay under `flags.ashen-gate-battle-sim` and are documented in the README as a public contract.
+- **"X or Y in any combination".** A Multiattack entry can be `{"any": [names], "count": n}` (or `"*"` for any of the creature's attacks). Every combination is considered (capped, pure choices first) and the one with the most expected damage is used.
+- **Friendly fire.** The on/off rule gains an **Ally damage weight** (default 1) and a **Margin** (default 20%): an area that also catches allies is chosen only when enemy damage minus ally damage × weight beats the best ally-free area by the margin. Off ignores allies when choosing.
+- **Legendary Resistance.** New Setup rule (on): a failed save of a creature with Legendary Resistance left (dnd5e's `legres`, or a limited-use feature of that name) becomes a success and spends one use; the running report says so.
+- **Healing features.** A Heal activity on a bonus action (Second Wind and similar) is used when the creature is at or below its heal threshold, as dnd5e's uses allow. Utility activities have no structured effect and are listed under Skipped actions with the fix. `scripts/battle-sim-multiattack-flags.mjs` now also writes the any-combination flag and turns "regains 8 (1d10 + 3) Hit Points" utility features into Heal activities in a pack.
+- Conditions and effects from hits and failed saves, and concentration saves, come next (0.2.2).
+- Check in Forge: a boss with Legendary Resistance fails a save and the line reads "Legendary Resistance spent"; set the flag on a Multiattack with an `any` entry and watch it pick a weapon per attack.
+
 ## 0.2.0 — 2026-11-03
 
 **Fights look like fights: Multiattack, area abilities and a Skipped actions table.**

@@ -146,3 +146,14 @@ test('notes from preparing the copies appear in the running report', async () =>
   const {events} = await createEngine({world: w, setup: setupFor(), speed: () => 'instant'}).run();
   assert.ok(events.some(e => e.kind === 'note' && /Ended Concentrating: Bless on A/.test(e.text)));
 });
+
+test('a Second Wind style heal (bonus action, self) is used when the creature is below its threshold, not before', async () => {
+  const sw = {key: 'sw', name: 'Second Wind', kind: 'heal', slot: 'bonus', melee: false, range: 5, selfOnly: true, leveled: false, avg: 8, affordable: true};
+  const hurt = creature('a1', 'Dorran', 'a', {i: 0, j: 0}, {hp: 4, maxHp: 20, options: [sw]});
+  const fine = creature('a2', 'Fine', 'a', {i: 3, j: 0}, {hp: 20, maxHp: 20, options: [sw]});
+  const foe = creature('b1', 'Foe', 'b', {i: 0, j: 15}, {hp: 500, maxHp: 500, ac: 40});
+  const w = fakeWorld([hurt, fine, foe]);
+  await createEngine({world: w, setup: setupFor(['a', 'b'], {roundCap: 1}), speed: () => 'instant'}).run();
+  assert.ok(w.log.performs.some(p => p[0] === 'a1' && p[1] === 'sw' && p[2] === 'a1'));
+  assert.ok(!w.log.performs.some(p => p[0] === 'a2' && p[1] === 'sw'));
+});

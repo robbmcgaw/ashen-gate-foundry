@@ -83,7 +83,10 @@ function rulesTab(c) {
     ${checkbox('rule:fledDefeated', 'Fled creatures count as defeated', r.fledDefeated, 'When off, a fight where the other side only has fled creatures left is called a draw.')}
     ${field('Round limit', `<input type="number" min="1" max="200" step="1" data-bind="rule:roundCap" value="${esc(r.roundCap)}">`, 'The fight ends in a draw after this many rounds.')}
     ${checkbox('rule:chatCards', 'Post sim chat cards (GM only)', r.chatCards, 'Off by default: the running report in this window shows every action instead.')}
-    ${checkbox('rule:avoidFriendlyFire', 'Avoid hitting allies with area effects', r.avoidFriendlyFire, 'On: allies caught in an area count against it when choosing where to aim. Off: only the enemies it hits are counted, but allies in the area are still affected.')}
+    ${checkbox('rule:avoidFriendlyFire', 'Avoid hitting allies with area effects', r.avoidFriendlyFire, 'On: an area that also catches allies is chosen only when its score, enemy damage minus ally damage times the weight below, beats the best area that catches none by the margin below. Off: allies are ignored when choosing, but still affected.')}
+    ${field('Ally damage weight', `<input type="number" min="0" max="5" step="0.25" data-bind="rule:allyWeight" value="${esc(r.allyWeight)}">`, '1 counts a point of damage to an ally the same as a point to an enemy.')}
+    ${field('Margin over the best area with no allies (%)', `<input type="number" min="0" max="500" step="5" data-bind="rule:allyMargin" value="${esc(r.allyMargin)}">`, 'How much better an area that catches allies must be.')}
+    ${checkbox('rule:legendaryResistance', 'Spend Legendary Resistance on failed saves', r.legendaryResistance, "A creature with Legendary Resistance left turns a failed saving throw into a success, as dnd5e's rule does.")}
     ${checkbox('rule:allowFlagWrites', "Allow other modules' flag writes on real actors during a run", r.allowFlagWrites, 'Off: a flag write by another installed module on a real actor is cancelled and listed in Results. On: only flag writes from modules other than Ashen Gate, dnd5e and core are let through and listed. System data, items and effects on real actors are always blocked.')}
     ${checkbox('rule:pan', 'Pan to the active creature while watching', r.pan)}</div>`;
 }
