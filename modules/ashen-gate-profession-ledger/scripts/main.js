@@ -17,7 +17,7 @@ import {confirmDialog,confirmDanger,formDialog,guardDirty,infoDialog} from './ag
 import {windowSize,uiState,subTabs,tabPanelAttrs,bindTablist,bindRadioGroups,fold,bindFolds,fileButton,bindFileButtons,linkButton} from './ag-html.mjs';
 import {SKILL_IDS,SKILL_LABELS,MODE_LABELS,craftCheckPlan,professionKey,effectiveMapping,toolKeys,toolLabel,skillLabel,toolRef,requiredToolRef,toolRefLabel,heldTool,looseToolName,
   checkOption,rollModeFor,rollCheck,formatBonus,CROSSWALK_LISTS,DEFAULT_PROFESSION_TOOLS,DEFAULT_GATHER_SKILLS,migrateCheckMapping,compactCheckMapping,advantageToolsOf,advantageItemsOf,cleanItemList,
-  TOOL_GROUP_KEYS,isToolGroup,toolProficiencyMatches,expandToolGroups,skillKeyOf,skillProficiency} from './checks.mjs';
+  TOOL_GROUP_KEYS,isToolGroup,toolProficiencyMatches,expandToolGroups,skillKeyOf,skillProficiency,stripProfessionSuffix} from './checks.mjs';
 import {allProfessions,categoryOfKey,declaredCategory} from './professions.mjs';
 import {signatureOf,tiersCrossed,signaturePlan,signatureTierName,signatureTierLevel} from './signature-perks.mjs';
 import {planRefresh,cantTellTokens,REFRESH_SNAPSHOT_SCHEMA,RECIPE_NON_TEXT} from './refresh.mjs';
@@ -42,7 +42,7 @@ import {adoptDock} from './ag-dock-register.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const ID='ashen-gate-profession-ledger';
-const VERSION='0.47.2';
+const VERSION='0.47.3';
 const MAX_PROFESSION_LEVEL=16;
 /** Called on the GM client whenever a gather or craft chat card offers an XP award. Nothing listens yet:
  * this is the seam for later automation. Payload: {kind, actorId, professionId, professionName, suggested, messageId, ...};
@@ -162,7 +162,7 @@ const LEGACY_VIEWS={materials:'party',recipes:'party',planner:'individual',learn
 const HIDDEN_STATUSES=['draft','proposed','superseded','retired','placeholder'];
 const hiddenFromPlayers=(recipe)=>HIDDEN_STATUSES.includes(recipe?.status)||['gm','reveal_gated'].includes(recipe?.sourceVisibility);
 const nameList=(actors)=>actors.map(a=>a.name).join(', ');
-const professionDisplayName=item=>item?.flags?.['ashen-gate-manager']?.source?.definition?.name??String(item?.name??'').replace(/\s+[—–-]\s+Profession$/i,'').trim();
+const professionDisplayName=item=>item?.flags?.['ashen-gate-manager']?.source?.definition?.name??stripProfessionSuffix(item?.name);
 
 /** Mirror Ledger-owned XP into the profession feature's description so it is visible on any sheet. */
 const MIRROR=/<p class="agl-progress-mirror">[\s\S]*?<\/p>/;

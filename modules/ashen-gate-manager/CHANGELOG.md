@@ -1,4 +1,4 @@
-## 0.109.1 — 2026-11-03
+## 0.109.2 — 2026-11-03
 
 Registers its own entry with the Ashen Gate | Dock.
 
