@@ -1328,6 +1328,12 @@
         <p class="agmanager-tiny">Off keeps Foundry's large Game Paused banner. On hides it for everyone and shows a small Paused label at the top centre of the screen, out of the way. Pausing and resuming work as usual. Saved with Save Changes.</p>
         <p class="agmanager-tiny">While the small indicator is on, Foundry's coloured glow around the screen edges is switched off too. If a glow still shows while paused, see "Pause glow" in the module README for how to find what draws it.</p>
       </section>
+      <section class="ag-section" aria-label="GM dock">
+        <div class="ag-section__head"><h3 class="ag-section__title">GM dock</h3></div>
+        <label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-setup-gmdock {{#if gmDock}}checked{{/if}}> Show the GM dock</label>
+        <p class="agmanager-tiny">A small group of navigation buttons in a corner of your screen, like the player dock: Combat, Conditions, Codex, Utilities, Quest Log, Renown, Professions, Skill Trees, Cinders, Headquarters, Manager, Foundry Settings and User Settings, with round Music and Macros buttons and a minimize handle. It only adds buttons: nothing in Foundry's sidebar, hotbar or scene controls is hidden or moved. Kept on this device and saved with Save Changes. Your choice of entries, their order and the corner are set with Customize and kept for your user on every device.</p>
+        <p><button type="button" class="ag-btn" data-ag-action="gmdock-customize"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Customize the GM dock…</button></p>
+      </section>
       <section class="ag-section" aria-label="Items and players">
         <div class="ag-section__head"><h3 class="ag-section__title">Items and players</h3></div>
         <div class="ag-field"><label for="agm-items-readable">New Items are readable by players</label>
