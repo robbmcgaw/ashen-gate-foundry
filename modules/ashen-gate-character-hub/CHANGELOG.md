@@ -1,3 +1,13 @@
+## 0.76.0 — 2026-11-03
+
+The NPC sheet's quick condition buttons are now your favourites, set by the GM.
+
+- **Changed:** the buttons above the condition chips (Prone, Cursed ... whatever was used last) are a fixed list, the same for everyone. They no longer follow what you applied last.
+- **Added:** **GM Setup → Favourite conditions**: pick up to 6 conditions from the same list the Conditions drop-down offers, put them in order (Move up / Move down), **Reset to default**, then **Save Changes** (**Cancel** discards; leaving the tab or closing the Hub asks first). The default is Prone, Poisoned, Frightened, Grappled, Restrained and Stunned, those that exist in the world. These are interface defaults only; no rules were added.
+- **Permissions:** the list is a world setting only the GM can change (refused in the code, not only hidden). A button does exactly what the Conditions drop-down and Apply already allow that person; players get no new action. The drop-down still offers every other condition.
+- **Removed:** the per-browser `recentConditions` setting is no longer registered, read or written. Anything a browser still holds under it is left alone and ignored (not migrated).
+- **Kept:** the icons on the buttons, chips and the new card stay a fixed size (the 0.75.2 fix), now with tests for the favourites.
+
 ## 0.75.2 — 2026-11-03
 
 The NPC sheet's condition icons are small again.

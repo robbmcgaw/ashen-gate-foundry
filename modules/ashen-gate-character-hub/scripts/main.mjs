@@ -5,7 +5,7 @@
 import {migrateFolders, SETTING as FOLDER_SETTING} from './folder-nesting.mjs';
 import {MODULE_ID, VERSION, SHEET_LABEL, COMPACT_SETTING} from './constants.mjs';
 import {createHubSheetClass} from './sheet.mjs';
-import {registerNpcSheet, installNpcHooks} from './npc-sheet.mjs';
+import {registerNpcSheet, installNpcHooks, renderAllNpcSheets} from './npc-sheet.mjs';
 import {COMPACT_OPACITY_SETTING} from './compact-opacity.mjs';
 import {registerQuickKeys, pressQuickSlot} from './quick-keys.mjs';
 import {hotbarLink} from './hotbar-link.mjs';
@@ -21,7 +21,7 @@ import {registerMarksSocket, registerMarkHooks} from './marks.mjs';
 import {registerSpellViewSetting} from './spell-rows.mjs';
 import {registerItemViewSetting} from './item-rows.mjs';
 import {registerPrepSettings, guardPrepareUpdate} from './spell-prep.mjs';
-import {registerConditionSettings} from './conditions.mjs';
+import {registerFavouriteSettings, retireRecentConditions} from './condition-favourites.mjs';
 import {flushQueue, QUEUE_FLAG} from './level-backup.mjs';
 import {backupsFor, restoreBackup} from './level-restore.mjs';
 import {registerVisibilitySetting, PARTS, PRESETS, readVisibility, setVisibility, applyPreset, hiddenReason, canSee} from './visibility.mjs';
@@ -150,8 +150,9 @@ if (globalThis.Hooks) {
     game.settings.register(MODULE_ID, COMPACT_SETTING, {scope: 'client', config: false, type: Boolean, default: false});
     // Per user: Compact-only background opacity (experimental, compact-opacity.mjs). 100 = opaque.
     game.settings.register(MODULE_ID, COMPACT_OPACITY_SETTING, {scope: 'client', config: false, type: Number, default: 100});
-    // Per user (client scope): the last conditions put on, for the conditions strip's one-click chips (0.45.2).
-    registerConditionSettings(game.settings);
+    // 0.76.0: the NPC sheet's quick condition buttons are a fixed list the GM picks in GM Setup (world scope); the old per-browser recents are ignored.
+    registerFavouriteSettings(game.settings, () => { renderAllHubs(); renderAllNpcSheets(); });
+    retireRecentConditions();
     // Per user (client scope): which Hub sections and inventory containers are collapsed.
     registerCollapseSetting(game.settings);
     // Per user (client scope): Magic and Features group/sort choices.

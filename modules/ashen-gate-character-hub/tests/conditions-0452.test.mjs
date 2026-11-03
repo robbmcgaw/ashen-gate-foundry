@@ -1,5 +1,5 @@
 /**
- * 0.45.2 conditions, option A: the shared list, success feedback, recent-condition chips, and condition changes on tokens that are
+ * 0.45.2 conditions, option A: the shared list, success feedback, quick buttons, and condition changes on tokens that are
  * not linked to a character through the GM client. Mocked Foundry: logic and calls, not the live UI.
  */
 import test from 'node:test';
@@ -48,14 +48,11 @@ test('feedback: Apply says who got it and who already had it; remove says what c
   assert.equal((await conds.removeCondition(me, gob.uuid, 'prone')).notice, 'Prone taken off [TEST] gob.');
 });
 
-test('recent conditions: the last four put on, newest first, one click to repeat', async () => {
+test('applying a condition remembers nothing (0.76.0: the quick buttons are the GM\'s favourites, not recents)', async () => {
   const me = makeActor();
   const {store} = world({actors: [me]});
-  for (const id of ['prone', 'blinded', 'poisoned', 'prone']) { me.statuses.delete(id); await conds.applyCondition(me, 'self', id); }
-  assert.deepEqual(store.recentConditions, ['prone', 'poisoned', 'blinded']);
-  const html = conds.conditionsStripHtml({actor: me, editable: true, sheet: {}});
-  assert.match(html, /data-action="cond-quick" data-status="prone"[\s\S]*data-action="cond-quick" data-status="poisoned"[\s\S]*data-action="cond-quick" data-status="blinded"/);
-  assert.match(html, /agch-conds__quick[^>]*data-tooltip="Prone: put it on \[TEST\] Hero now"/);
+  for (const id of ['prone', 'blinded']) { me.statuses.delete(id); await conds.applyCondition(me, 'self', id); }
+  assert.deepEqual(store, {recentConditions: []}, 'no setting is written by Apply');
 });
 
 test('an unlinked token: a player Utilities allows asks the GM client, which checks the requester again', async () => {

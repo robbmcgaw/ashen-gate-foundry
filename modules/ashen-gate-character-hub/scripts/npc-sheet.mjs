@@ -43,6 +43,8 @@ export function registerNpcSheet(env = globalThis) {
   return NpcSheet;
 }
 const openNpcs = actor => { const out = []; for (const app of globalThis.foundry?.applications?.instances?.values?.() ?? []) if (NpcSheet && app instanceof NpcSheet && app.document === actor && app.rendered) out.push(app); return out; };
+/** Redraws every open NPC sheet (a world setting changed what they show). */
+export function renderAllNpcSheets() { for (const app of globalThis.foundry?.applications?.instances?.values?.() ?? []) if (NpcSheet && app instanceof NpcSheet && app.rendered) app.render(); }
 const pending = new Map();
 /** One redraw per burst of changes to a creature's Items or effects (the Actor itself redraws its sheet). */
 export function scheduleNpcRender(actor, delay = 50) {

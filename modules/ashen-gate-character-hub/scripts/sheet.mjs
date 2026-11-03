@@ -5,6 +5,8 @@
  */
 import {MODULE_ID, SHEET_LABEL, hubTitle, COMPACT_SETTING, compactPreference} from './constants.mjs';
 import {shellHtml, errorHtml} from './views.mjs';
+import * as favs from './condition-favourites.mjs';
+import {conditionChoices} from './conditions.mjs';
 import * as act from './actions.mjs';
 import {openNativeSheet} from './native.mjs';
 import {startLevelUp, levelUpState} from './level-up.mjs';
@@ -79,8 +81,15 @@ async function featureGroupVisibility(s, key, hide) {
 }
 /** Click handlers by data-action. Each receives (sheet, target, event). Views add their own entries. */
 export const ACTIONS = {
-  'hub-tab': async (s, t) => { if (t.dataset.tab !== s.tab && !(await leaveBiography(s))) return null; s.tab = t.dataset.tab; s.menu = null; return s.render(); },
+  'hub-tab': async (s, t) => { if (t.dataset.tab !== s.tab && !(await leaveDrafts(s))) return null; s.tab = t.dataset.tab; s.menu = null; return s.render(); },
   'journey-view': (s, t) => journeyView(s, t.dataset.tab),
+  // 0.76.0: favourite conditions (GM Setup). Edits go to a draft on this window; only Save Changes writes (favourite-conditions.mjs checks GM again).
+  'fav-up': (s, t) => { favs.editFavouritesDraft(s, conditionChoices(null), 'up', t.dataset.status); return s.render(); },
+  'fav-down': (s, t) => { favs.editFavouritesDraft(s, conditionChoices(null), 'down', t.dataset.status); return s.render(); },
+  'fav-remove': (s, t) => { favs.editFavouritesDraft(s, conditionChoices(null), 'remove', t.dataset.status); return s.render(); },
+  'fav-reset': s => { favs.editFavouritesDraft(s, conditionChoices(null), 'reset'); return s.render(); },
+  'fav-cancel': s => { favs.clearFavouritesDraft(s); return s.render(); },
+  'fav-save': async s => { const c = conditionChoices(null), r = await favs.setFavourites(favs.workingFavourites(s, c), c); if (r.ok) { favs.clearFavouritesDraft(s); s.render(); } return r; },
   'bio-save': s => bioSave(s),
   'bio-cancel': s => { bio.clearDraft(s); bioGuard(s).markClean(); return s.render(); },
   'ag-subtab': (s, t) => { s.agTab = t.dataset.tab ?? t.dataset.partner; return s.render(); },
@@ -95,7 +104,7 @@ export const ACTIONS = {
   'group-show': (s, t) => featureGroupVisibility(s, t.dataset.key, false),
   'group-show-all': async s => { const r = await showAllGroups(s.document); if (r.ok) { s.hiddenGroupsOpen = false; s.render(); } return r; },
   'section-toggle': (s, t) => toggleSection(s.element ?? t.closest?.('.agch-root'), t.dataset.key),
-  'ag-jump': async (s, t) => { if (!(await leaveBiography(s))) return null; s.tab = 'ashen-gate'; s.agTab = t.dataset.partner; s.menu = null; return s.render(); },
+  'ag-jump': async (s, t) => { if (!(await leaveDrafts(s))) return null; s.tab = 'ashen-gate'; s.agTab = t.dataset.partner; s.menu = null; return s.render(); },
   'hp-apply': (s, t) => hpApply(s, t),
   'item-more': (s, t) => toggleMore(s, t),
   'journey-add': (s, t) => journeyAdd(s, t),
@@ -150,7 +159,7 @@ export const ACTIONS = {
   'cinder-detach': (s, t) => socketFromHub(s.document, 'detach', {instance: t.dataset.instance, slot: t.dataset.slot}, socketUi),
   // 0.31.0: the header Cinder chip opens Ashen Gate → Cinders here; Open skill tree opens Skill Trees (players: only while Perks is shown).
   // Compact (0.32.0) has no tabs: Full opens at Cinders for this window only (0.33.0, CH-14: the saved Compact choice stays).
-  'cinder-open': async s => { if (!vis.canSee('cinders')) return refuse('Cinders is hidden from players right now.'); if (!(await leaveBiography(s))) return null; s.tab = 'ashen-gate'; s.agTab = 'ashen-gate-cinders'; s.menu = null; return s.compact ? s.setCompact(false, {save: false}) : s.render(); },
+  'cinder-open': async s => { if (!vis.canSee('cinders')) return refuse('Cinders is hidden from players right now.'); if (!(await leaveDrafts(s))) return null; s.tab = 'ashen-gate'; s.agTab = 'ashen-gate-cinders'; s.menu = null; return s.compact ? s.setCompact(false, {save: false}) : s.render(); },
   'cinder-tree': (s, t) => vis.requirePart('perks') ?? openSkillTree(s.document, t.dataset.tree || null, {tab: 'cinders'}),
   // 0.34.0: the quick bar drawer under the bottom bar; the window grows by its height while it is open (fitDrawer).
   'quick-toggle': async s => { s.quickOpen = !s.quickOpen; await s.render(); return s.fitDrawer(); },
@@ -410,6 +419,15 @@ export async function leaveBiography(sheet) {
   bio.clearDraft(sheet);
   return true;
 }
+/** 0.76.0: GM Setup → Favourite conditions draft. Resolves true when nothing would be lost (no edits, or the GM discards them). */
+export async function leaveFavourites(sheet) {
+  if (!favs.favouritesDirty(sheet, conditionChoices(null))) { favs.clearFavouritesDraft(sheet); return true; }
+  if (!(await confirmDanger('Your favourite conditions have not been saved.', {title: 'Discard unsaved changes?', yes: 'Discard changes', no: 'Keep editing'}))) return false;
+  favs.clearFavouritesDraft(sheet);
+  return true;
+}
+/** Both drafts a Hub can hold (Biography text, favourite conditions): true when leaving loses nothing. */
+export const leaveDrafts = async sheet => (await leaveBiography(sheet)) && (await leaveFavourites(sheet));
 /** Journey | Biography sub-tab: remembered per user on this device. */
 export async function journeyView(sheet, view) {
   const next = JOURNEY_VIEWS.some(v => v.id === view) ? view : 'journey';
@@ -540,6 +558,7 @@ export const EDITS = {
     return r; },
   'journey-actor': (s, i) => { s.journeyActorId = globalThis.game?.user?.isGM ? i.value || null : null; s.journeyEdit = null; return s.render(); },
   // A refused write redraws, so the checkbox shows the stored value again (report() shows why).
+  'fav-add': (s, i) => { favs.editFavouritesDraft(s, conditionChoices(null), 'add', i.value); return s.render(); },
   'part-visibility': async (s, i) => { const r = await vis.setVisibility({[i.dataset.part]: i.checked === true}); if (!r?.ok) s.render(); return r; },
   // 0.51.0: Show spell descriptions (this user) and the GM's Enforce spell preparation limits (world).
   'spell-descriptions': async (s, i) => { const r = await setShowDescriptions(i.checked === true); if (r.ok) s.render(); return r; },
@@ -966,7 +985,7 @@ export function createHubSheetClass(Base) {
      */
     /** Closing asks first while the Biography has unsaved edits (0.38.0); Keep editing leaves the Hub open. */
     async close(options = {}) {
-      if (options?.force !== true && !(await leaveBiography(this))) return this;
+      if (options?.force !== true && !(await leaveDrafts(this))) return this;
       return super.close?.(options);
     }
     _onClose(options) {
@@ -982,7 +1001,7 @@ export function createHubSheetClass(Base) {
     resetOpenState() {
       this._agchScroll = {}; this._agchHtml = null; this._agchShown = null; this._dropRow = null; this._agchPop = null; this._agchOpener = null;
       this.listFilters = {combat: {}, magic: {}, features: {}}; this.filters = {}; this.expanded = new Set();
-      this.bioDraft = null; this._bioShown = null; this._bioGuard?.markClean();
+      this.bioDraft = null; this.favDraft = null; this._bioShown = null; this._bioGuard?.markClean();
       this.menu = null; this.journeyEdit = null; this.quickOpen = false; this._drawerGrow = 0;
     }
 

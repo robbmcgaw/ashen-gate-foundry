@@ -17,14 +17,14 @@
  *     characters, so a token that is not linked to one is left to the GM;
  *   - a player without Utilities: only on characters they own (as the Hub's Conditions box allowed before).
  */
-import {esc, dnd5eConfig, labelOf, MODULE_ID as MODULE_ID_FOR_SETTINGS} from './constants.mjs';
+import {esc, dnd5eConfig, labelOf} from './constants.mjs';
+import {favouriteConditions} from './condition-favourites.mjs';
 import {canEdit} from './actions.mjs';
 import {conditionsData, isToggleableStatus, CONDITION_ICON_FALLBACK} from './data.mjs';
 import {targetedTokens, requestGM} from './marks.mjs';
 import {requirePart} from './visibility.mjs';
 
 const refuse = error => ({ok: false, error});
-const RECENT_SETTING = 'recentConditions', RECENT_MAX = 4;
 const isGM = (user = globalThis.game?.user) => user?.isGM === true;
 export const MODES = ['self', 'target'];
 export const cleanMode = mode => mode === 'target' ? 'target' : 'self';
@@ -48,15 +48,6 @@ export function conditionChoices(actor) {
   return base.sort((a, b) => a.label.localeCompare(b.label));
 }
 const statusConfigFor = id => { const reg = globalThis.CONFIG?.statusEffects; const list = Array.isArray(reg) ? reg : Object.entries(reg ?? {}).map(([k, v]) => ({...v, id: v?.id ?? k})); return list.find(e => e?.id === id) ?? null; };
-
-/** The last conditions this user put on (most recent first), for one-click chips. Per browser (a client setting). */
-export function recentConditions() {
-  try { const v = globalThis.game?.settings?.get?.(MODULE_ID_FOR_SETTINGS, RECENT_SETTING); return Array.isArray(v) ? v.filter(x => typeof x === 'string') : []; } catch { return []; }
-}
-export async function rememberCondition(statusId) {
-  try { await globalThis.game?.settings?.set?.(MODULE_ID_FOR_SETTINGS, RECENT_SETTING, [statusId, ...recentConditions().filter(x => x !== statusId)].slice(0, RECENT_MAX)); } catch { /* a convenience only */ }
-}
-export const registerConditionSettings = settings => settings.register(MODULE_ID_FOR_SETTINGS, RECENT_SETTING, {scope: 'client', config: false, type: Array, default: []});
 
 /** Utilities' conditions API when it is active and offers the calls the Hub uses, else null. */
 export function utilitiesConditions() {
@@ -158,7 +149,6 @@ export async function applyCondition(self, mode, statusId) {
   for (const {t, d} of plans) {
     try { const r = await change(d, t.actor, statusId, true, {self, token: t.token}); if (r?.ok === false) return refuse(`${label} was not put on ${t.name}: ${r.error}`); } catch (err) { return refuse(`${label} was not put on ${t.name}: ${err?.message ?? err}`); }
   }
-  void rememberCondition(statusId);
   const already = targets.filter(t => !todo.includes(t)).map(t => t.name);
   return {ok: true, result: {applied: plans.map(p => p.t.name), already, label}, notice: appliedNotice(label, plans.map(p => p.t.name), already)};
 }
@@ -260,11 +250,11 @@ export function conditionsStripHtml(ctx) {
     const tip = m === 'self' ? `Put the condition on ${actor.name}` : `Put the condition on your targeted token${n === 1 ? '' : 's'} (${n ? `${n} now` : 'none yet: press T over a token'})`;
     return `<button type="button" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}" data-action="cond-mode" data-mode="${m}" data-tooltip="${esc(tip)}"${off ? ' disabled' : ''}>${label}${m === 'target' && n ? ` <span class="ag-badge">${n}</span>` : ''}</button>`;
   };
-  const recent = recentConditions().map(id => choices.find(c => c.id === id)).filter(Boolean);
-  const quick = recent.length ? `<span class="agch-conds__recent agnpc-conds__recent" role="group" aria-label="Recent conditions">${recent.map(c => `<button type="button" class="ag-btn ag-btn--ghost ag-btn--sm agch-conds__quick" data-action="cond-quick" data-status="${esc(c.id)}" data-tooltip="${esc(`${c.label}: put it on ${mode === 'self' ? actor.name : 'your targeted tokens'} now`)}"${off ? ' disabled' : ''}>${c.img ? `<img src="${esc(c.img)}" alt="" width="20" height="20">` : ''}<span>${esc(c.label)}</span></button>`).join('')}</span>` : '';
+  const favourites = favouriteConditions(choices);
+  const quick = favourites.length ? `<span class="agch-conds__favourites agnpc-conds__favourites" role="group" aria-label="Favourite conditions">${favourites.map(c => `<button type="button" class="ag-btn ag-btn--ghost ag-btn--sm agch-conds__quick" data-action="cond-quick" data-status="${esc(c.id)}" data-tooltip="${esc(`${c.label}: put it on ${mode === 'self' ? actor.name : 'your targeted tokens'} now`)}"${off ? ' disabled' : ''}>${c.img ? `<img src="${esc(c.img)}" alt="" width="20" height="20">` : ''}<span>${esc(c.label)}</span></button>`).join('')}</span>` : '';
   const select = `<select class="agch-conds__pick agnpc-conds__pick" data-edit="cond-pick" aria-label="Condition"${off ? ' disabled' : ''}><option value="">Condition…</option>${choices.map(c => `<option value="${esc(c.id)}"${c.id === pick ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}</select>`;
   const apply = `<button type="button" class="ag-btn agch-conds__apply" data-action="cond-apply" data-tooltip="${esc(mode === 'self' ? `Put the condition on ${actor.name}` : 'Put the condition on your targeted tokens')}"${off ? ' disabled' : ''}><i class="fa-solid fa-check" aria-hidden="true"></i><span>Apply</span></button>`;
-  const help = 'Conditions: pick Self (this creature) or Target (your targeted tokens), a condition, then Apply (or click a recent condition for one click). ✕ on a chip takes it off. They are real Foundry conditions, so the token and the Condition Manager show them. Players follow the GM\'s condition rules in Ashen Gate | Utilities.';
+  const help = 'Conditions: pick Self (this creature) or Target (your targeted tokens), a condition, then Apply (or click a favourite condition for one click). ✕ on a chip takes it off. They are real Foundry conditions, so the token and the Condition Manager show them. Players follow the GM\'s condition rules in Ashen Gate | Utilities.';
   const {html: chips, count} = chipsHtml(actor, choices, off);
   return `<section class="agch-hotbar agch-hotbar--conds agnpc-conds" aria-label="Conditions"><div class="agch-conds">
     <div class="agnpc-conds__head"><h3 class="agnpc-conds__title">Conditions <span class="ag-badge" data-tooltip="Active conditions" aria-label="${count} active">${count}</span></h3>
