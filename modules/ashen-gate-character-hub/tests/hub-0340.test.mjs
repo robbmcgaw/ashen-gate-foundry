@@ -247,8 +247,8 @@ test('F: NPC sheet section (0.75.0): heading with the count, chips for this crea
   let html = await sheet._renderHTML();
   const strip = html.slice(html.indexOf('agnpc-conds'));
   assert.match(strip, /<h3 class="agnpc-conds__title">Conditions <span class="ag-badge"[^>]*>2<\/span><\/h3>/, 'the heading carries the count');
-  assert.match(strip, /<li class="is-self"><img src="[^"]*" alt=""> Prone<button type="button" class="agch-placed__off" data-action="cond-remove" data-uuid="Actor\.actor1" data-status="prone"/);
-  assert.match(strip, /<li class="is-target"><img src="[^"]*" alt=""> \[TEST\] gob: Blinded<\/li>/, 'not theirs: no ✕');
+  assert.match(strip, /<li class="is-self"><img src="[^"]*" alt="" width="20" height="20"> Prone<button type="button" class="agch-placed__off" data-action="cond-remove" data-uuid="Actor\.actor1" data-status="prone"/);
+  assert.match(strip, /<li class="is-target"><img src="[^"]*" alt="" width="20" height="20"> \[TEST\] gob: Blinded<\/li>/, 'not theirs: no ✕');
   assert.match(strip, /role="radiogroup" aria-label="Put the condition on"><button type="button" role="radio" aria-checked="true"[^>]*data-mode="self"/);
   assert.match(strip, /data-mode="target"[^>]*>Target <span class="ag-badge">1<\/span>/);
   const r = await NPC_ACTIONS['cond-remove'](sheet, {dataset: {uuid: 'Actor.actor1', status: 'prone'}});

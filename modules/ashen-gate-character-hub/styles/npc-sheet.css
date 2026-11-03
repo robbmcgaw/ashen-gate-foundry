@@ -75,10 +75,15 @@
 .agnpc-app .agnpc-conds__mode > button { min-height: var(--ag-control-h); padding-inline: var(--ag-space-3); }
 .agnpc-app .agnpc-conds__pick { width: auto; min-width: 9rem; max-width: 16rem; height: var(--ag-control-h); padding-block: 0; font-size: var(--ag-text-md); }
 .agnpc-app .agnpc-conds .agch-conds__apply { min-height: var(--ag-control-h); padding-inline: var(--ag-space-4); }
-.agnpc-app .agnpc-conds__recent { display: flex; flex-wrap: wrap; gap: var(--ag-space-2); }
+.agnpc-app .agnpc-conds__recent { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-2); min-width: 0; max-width: 100%; }
 .agnpc-app .agnpc-conds__chips { min-height: 6.5rem; max-height: 12rem; overflow-y: auto; padding: var(--ag-space-2); border: 1px dashed var(--ag-border); border-radius: var(--ag-radius); }
 .agnpc-app .agnpc-conds__list { margin: 0; gap: var(--ag-space-2); font-size: var(--ag-text-sm); }
 .agnpc-app .agnpc-conds .agnpc-conds__list > li { padding: var(--ag-space-1) var(--ag-space-1) var(--ag-space-1) var(--ag-space-3); min-height: var(--ag-control-h-sm); white-space: normal; }
 .agnpc-app .agnpc-conds__list .agch-placed__off { min-width: var(--ag-icon-btn); min-height: var(--ag-control-h-sm); }
 .agnpc-app .agnpc-conds__empty { font-size: var(--ag-text-sm); }
+/* 0.75.2: condition icons are Foundry status SVGs with no intrinsic size, so an unsized <img> filled the section (and, as the section is flex:none, covered the sheet
+   above it). Fixed size at every width, outside any container query; the section also contains its own overflow and never lifts above its siblings. */
+.agnpc-app .agnpc-conds img { width: 1.25rem; height: 1.25rem; min-width: 1.25rem; max-width: 1.25rem; max-height: 1.25rem; flex: none; object-fit: contain; border: 0; }
+.agnpc-app .agnpc-conds .agch-conds__quick { display: inline-flex; align-items: center; gap: var(--ag-space-1); max-width: 100%; }
+.agnpc-app .agnpc-conds { position: static; max-height: 20rem; overflow-y: auto; overscroll-behavior: contain; }
 @container (max-width: 640px) { .agnpc-app .agnpc-conds__controls { justify-content: flex-start; width: 100%; } .agnpc-app .agnpc-conds__pick { flex: 1 1 9rem; } .agnpc-app .agnpc-conds__chips { min-height: 5rem; max-height: 9rem; } }
