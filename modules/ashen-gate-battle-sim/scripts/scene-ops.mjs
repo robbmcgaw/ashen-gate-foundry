@@ -7,6 +7,7 @@ import {MODULE_ID, FLAG_SIM, FOLDER_NAME} from './constants.mjs';
 import {assertGM, SimRefusal, simFlag, isSimScene, tokenProblems} from './guards.mjs';
 import {resetPlan} from './plan.mjs';
 import {ensureFolderPath, areaPath} from './ag-folders.mjs';
+import {isolateTokens} from './isolate.mjs';
 
 const list = c => (c?.values ? [...c.values()] : c?.contents ? [...c.contents] : Array.isArray(c) ? c : []);
 const flagKey = `flags.${MODULE_ID}.${FLAG_SIM}`;
@@ -38,8 +39,9 @@ export async function makeTestCopy(source, env = globalThis) {
   Object.assign(data, {name: `[Sim] ${source.name}`, active: false, navigation: false, ownership: {default: env.CONST?.DOCUMENT_OWNERSHIP_LEVELS?.NONE ?? 0}, folder: folder?.id ?? null, tokens});
   data.flags = {...(data.flags ?? {}), [MODULE_ID]: {[FLAG_SIM]: {kind: 'copy', sourceSceneId: source.id, baseline: []}}};
   const copy = await env.Scene.create(data);
+  const notes = await isolateTokens(list(copy.tokens));
   await captureBaseline(copy, env);
-  return {scene: copy, skippedTokens};
+  return {scene: copy, skippedTokens, notes};
 }
 
 /** Marks a scene the GM built for the purpose. Its tokens become the baseline. Refuses bad tokens, never repairs them. */
@@ -50,8 +52,9 @@ export async function markScene(scene, env = globalThis) {
   assertSquare(scene);
   const problems = tokenProblems(scene.tokens);
   if (problems.length) throw new SimRefusal(problems.join('\n'), 'bad-tokens');
+  const notes = await isolateTokens(list(scene.tokens));
   await scene.update({[flagKey]: {kind: 'dedicated', baseline: list(scene.tokens).map(tokenData)}});
-  return scene;
+  return {scene, notes};
 }
 
 export async function unmarkScene(scene, env = globalThis) {
@@ -100,7 +103,8 @@ export async function resetScene(scene, env = globalThis) {
   await deleteSimDocuments(scene, env);
   if (plan.deleteTokenIds.length) await scene.deleteEmbeddedDocuments('Token', plan.deleteTokenIds);
   if (plan.createTokens.length) await scene.createEmbeddedDocuments('Token', plan.createTokens, {keepId: true});
-  return plan;
+  const notes = await isolateTokens(list(scene.tokens));
+  return {...plan, notes};
 }
 
 /** Adds `count` unlinked tokens of a world actor on free cells near the middle of the scene. */
@@ -125,7 +129,8 @@ export async function addCreature(scene, actor, count = 1, env = globalThis) {
     }
   }
   if (!docs.length) throw new SimRefusal('There is no free space to place the creature.', 'no-space');
-  return scene.createEmbeddedDocuments('Token', docs);
+  const created = await scene.createEmbeddedDocuments('Token', docs);
+  return {tokens: created, notes: await isolateTokens(list(created))};
 }
 
 export const saveSetup = (scene, setup) => scene.update({[`flags.${MODULE_ID}.setupJson`]: JSON.stringify(setup)});

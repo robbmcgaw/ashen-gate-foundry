@@ -129,6 +129,8 @@ export class BattleSimApp extends Base {
     event.preventDefault?.();
     this.dispatch(t.dataset.action, t.dataset).catch(err => this.fail(err));
   }
+  /** Shows what was changed in the copies (ended concentration and the like). */
+  tell(notes) { if (notes?.length) this.env.ui?.notifications?.info(notes.join('\n'), {permanent: true}); }
   fail(err) {
     if (err instanceof SimRefusal) this.env.ui?.notifications?.warn(err.message, {permanent: err.message.length > 140});
     else { console.error(`${MODULE_ID} |`, err); this.env.ui?.notifications?.error(err?.message ?? String(err)); }
@@ -183,7 +185,8 @@ export class BattleSimApp extends Base {
       case 'view-scene': { const s = g.scenes.get(data.scene); await s?.view(); return this.redraw(); }
       case 'make-copy': {
         if (!(await confirmDialog(`${scene.name} stays exactly as it is. The copy is hidden from players and holds unlinked copies of its tokens.`, {title: `Make a test copy of ${scene.name}?`, yes: 'Make test copy'}))) return;
-        const { scene: copy, skippedTokens } = await api.makeTestCopy(scene);
+        const { scene: copy, skippedTokens, notes } = await api.makeTestCopy(scene);
+        this.tell(notes);
         await copy.view();
         if (skippedTokens) this.env.ui?.notifications?.warn(`${skippedTokens} ${skippedTokens === 1 ? 'token' : 'tokens'} without an actor ${skippedTokens === 1 ? 'was' : 'were'} not copied.`);
         this.env.ui?.notifications?.info(`Made ${copy.name}.`);
@@ -192,7 +195,7 @@ export class BattleSimApp extends Base {
       }
       case 'mark-scene':
         if (!(await confirmDialog('Its tokens stay where they are and become the baseline. You can unmark it later.', {title: `Mark ${scene.name} as a sim scene?`, yes: 'Mark scene'}))) return;
-        await api.markScene(scene); return this.redraw();
+        this.tell((await api.markScene(scene)).notes); return this.redraw();
       case 'unmark-scene':
         if (!(await confirmDanger('The scene and its tokens stay; it stops being a sim scene and its saved setup is removed.', {title: `Unmark ${scene.name}?`, yes: 'Unmark scene'}))) return;
         await api.unmarkScene(scene); this.drafts.delete(scene.id); return this.redraw();
@@ -204,13 +207,13 @@ export class BattleSimApp extends Base {
         await api.saveBaseline(scene); this.env.ui?.notifications?.info('Baseline saved.'); return this.redraw();
       case 'reset-scene':
         if (!(await confirmDanger('All tokens, the sim combat and sim chat are deleted, and the tokens from the saved baseline come back with fresh health and resources.', {title: `Reset ${scene.name}?`, yes: 'Reset scene'}))) return;
-        await api.resetScene(scene); this.run = {status: 'idle', round: 0, events: []}; return this.redraw();
+        this.tell((await api.resetScene(scene)).notes); this.run = {status: 'idle', round: 0, events: []}; return this.redraw();
       case 'add-creature': {
         const actors = list(g.actors).filter(a => ['character', 'npc'].includes(a.type)).sort((a, b) => a.name.localeCompare(b.name));
         if (!actors.length) throw new SimRefusal('There are no actors to add.', 'no-actors');
         const r = await formDialog('Add creature', [{name: 'actor', label: 'Actor', type: 'select', options: actors.map(a => ({value: a.id, label: a.name}))}, {name: 'count', label: 'How many', type: 'number', value: 1}], {ok: 'Add creature'});
         if (!r) return;
-        await api.addCreature(scene, g.actors.get(r.actor), Math.min(20, Math.max(1, Number(r.count) || 1)));
+        this.tell((await api.addCreature(scene, g.actors.get(r.actor), Math.min(20, Math.max(1, Number(r.count) || 1)))).notes);
         return this.redraw();
       }
       case 'assign-disposition': {

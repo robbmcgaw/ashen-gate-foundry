@@ -167,6 +167,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       const surprised = rules.ambush ? v0.creatures.filter(c => c.side === setup.sides[1]?.key).map(c => c.id) : [];
       let cur = await world.start({surprisedIds: surprised, fullStart: rules.fullStart});
       round = cur.round; setState({round});
+      for (const text of cur.notes ?? []) emit({kind: 'note', text});
       emit({kind: 'round', round});
       ended = outcome(await snapshot(), rules);
       while (!ended) {

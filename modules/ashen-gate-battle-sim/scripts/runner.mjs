@@ -8,6 +8,7 @@ import {participants, setupProblems} from './plan.mjs';
 import {createEngine} from './engine.mjs';
 import {createFoundryWorld} from './foundry-world.mjs';
 import {buildReport} from './report.mjs';
+import {snapshotActors, changedActors} from './isolate.mjs';
 
 /** Shared state read by the Foundry hooks that main.mjs registers. */
 export const runtime = {active: null, busy: 0, onViolation: null};
@@ -24,7 +25,7 @@ export function checkWrite(doc) {
   if (!run || runtime.busy <= 0) return true;
   const verdict = guardDecision(doc, run.sceneId);
   if (verdict.allow) return true;
-  runtime.onViolation?.(`Guard: ${verdict.reason}. The run was stopped and nothing was written.`);
+  runtime.onViolation?.(`Guard: ${verdict.reason}${run.who ? ` while ${run.who} was acting` : ''}. A copied creature still pointed at a real document (for example a running concentration). The run was stopped and nothing was written.`);
   return false;
 }
 
@@ -66,9 +67,18 @@ export async function startRun({scene, setup, speed, onEvent, onState, env = glo
     if (td.actorLink === true) throw new SimRefusal(`${td.name} is linked to its actor.`, 'linked');
   }
   if (env.canvas?.scene?.id !== scene.id) await scene.view();
-  runtime.active = {sceneId: scene.id, chatCards: setup.rules.chatCards === true};
+  runtime.active = {sceneId: scene.id, chatCards: setup.rules.chatCards === true, who: ''};
+  let before = null;
+  try { before = snapshotActors(env.game.actors); } catch (err) { console.warn(`${MODULE_ID} | could not snapshot real actors`, err); }
   const world = createFoundryWorld({scene, parts, rules: setup.rules, speed, chatGuard: working, env});
-  const engine = createEngine({world, setup, speed, onEvent, onState, beforeCleanup: events => storeReport(scene, buildReport(events), events)});
+  const engine = createEngine({world, setup, speed, onEvent: ev => { if (ev.actor?.name && runtime.active) runtime.active.who = ev.actor.name; onEvent?.(ev); }, onState,
+    beforeCleanup: async events => {
+      try {
+        const changed = before ? changedActors(before, snapshotActors(env.game.actors)) : [];
+        if (changed.length) { const text = `A real actor changed during the run: ${changed.join('; ')}`; console.warn(`${MODULE_ID} | ${text}`); engine.note(text); }
+      } catch (err) { console.warn(`${MODULE_ID} | real actor comparison failed`, err); }
+      await storeReport(scene, buildReport(events), events);
+    }});
   runtime.onViolation = msg => { env.ui?.notifications?.error(msg); engine.note(msg); engine.stop(); };
   const done = engine.run().then(res => {
     const report = buildReport(res.events);

@@ -1,3 +1,14 @@
+## 0.1.3 — 2026-11-03
+
+**Fix: a creature that was concentrating in your live game no longer stops a run.** An unlinked token inherits its real actor's effects, including a running concentration whose links point at effects on real actors (for example Bless on another character). When the sim creature lost concentration, dnd5e tried to delete those real effects; the write guard rightly cancelled it, but that ended the run.
+
+- Every sim token's copy is now self-contained: effects that reach outside it (concentration and its dependents, effects that came from another creature) are ended on the token's own copy only, after their links are cleared so nothing cascades. Purely local effects stay. Real actors are never written.
+- This happens when a test copy is made, a scene is marked, a scene is reset, a creature is added, and again at the start of every run. What was ended is shown as a note, for example "Ended Concentrating: Bless on Cleric in the copy".
+- The guard is unchanged, but its stop notice now names the creature that was acting and the likely cause.
+- After a run, Battle Sim compares every real actor with how it was before and, if anything differs, adds a note and a console warning naming the actor and the field.
+- API: `markScene`, `resetScene` and `addCreature` now resolve objects with a `notes` list (`{scene, notes}`, `{…plan, notes}`, `{tokens, notes}`); `makeTestCopy` adds `notes` too.
+- Check in Forge: have one PC concentrate on Bless on another PC, make a test copy, run the fight to the end. The notes mention the ended concentration, the run finishes, and the real Bless on the other PC is still there.
+
 ## 0.1.2 — 2026-11-03
 
 **Fix: a run now finishes.** At the end of a fight Battle Sim called Foundry's Combat#endCombat, which in V14 opens an "End Combat?" dialog and waits for an answer, so the run never completed, the report was not saved and the sim combat stayed behind. It now deletes the sim's own combat directly, with no dialog. The report is saved before any cleanup, and a cleanup failure no longer stops a run from finishing.
