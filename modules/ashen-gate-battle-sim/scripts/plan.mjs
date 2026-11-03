@@ -23,7 +23,7 @@ export function normalizeParams(raw = {}, base = DEFAULT_PARAMS) {
 /** Side defaults overlaid with the token's own overrides (only keys it sets). */
 export const effectiveParams = (sideParams, override) => normalizeParams(override ?? {}, normalizeParams(sideParams ?? {}));
 
-export const DEFAULT_RULES = Object.freeze({fullStart: true, ambush: false, fledDefeated: true, roundCap: DEFAULT_ROUND_CAP, chatCards: false, pan: true, allowFlagWrites: false, avoidFriendlyFire: true, allyWeight: 1, allyMargin: 20, legendaryResistance: true, showBars: true, rescueHorizon: 2, legendaryMinPct: 50});
+export const DEFAULT_RULES = Object.freeze({fullStart: true, ambush: false, fledDefeated: true, roundCap: DEFAULT_ROUND_CAP, chatCards: false, pan: true, allowFlagWrites: false, avoidFriendlyFire: true, allyWeight: 1, allyMargin: 20, legendaryResistance: true, showBars: true, rescueHorizon: 2, legendaryMinPct: 50, aiSkipDying: true, aiFinishLow: true, aiStabilize: true, aiSelfHealFlee: true, aiHealerSafe: true});
 
 export const OUT = 'out';
 /** Death saves at 0 HP per side: automatic (characters and important NPCs do), always, or never. */
@@ -61,7 +61,8 @@ export function normalizeSetup(raw = {}, tokenIds = []) {
   const rules = {
     fullStart: r.fullStart !== false, ambush: r.ambush === true, fledDefeated: r.fledDefeated !== false,
     roundCap: Number.isFinite(cap) && cap >= 1 ? Math.min(200, cap) : DEFAULT_ROUND_CAP, chatCards: r.chatCards === true, pan: r.pan !== false, allowFlagWrites: r.allowFlagWrites === true, avoidFriendlyFire: r.avoidFriendlyFire !== false,
-    allyWeight: clampNum(r.allyWeight, 0, 5, 1), allyMargin: clampNum(r.allyMargin, 0, 500, 20), legendaryResistance: r.legendaryResistance !== false, showBars: r.showBars !== false, rescueHorizon: clampNum(r.rescueHorizon, 0, 6, 2), legendaryMinPct: clampNum(r.legendaryMinPct, 0, 100, 50)
+    allyWeight: clampNum(r.allyWeight, 0, 5, 1), allyMargin: clampNum(r.allyMargin, 0, 500, 20), legendaryResistance: r.legendaryResistance !== false, showBars: r.showBars !== false, rescueHorizon: clampNum(r.rescueHorizon, 0, 6, 2), legendaryMinPct: clampNum(r.legendaryMinPct, 0, 100, 50),
+    aiSkipDying: r.aiSkipDying !== false, aiFinishLow: r.aiFinishLow !== false, aiStabilize: r.aiStabilize !== false, aiSelfHealFlee: r.aiSelfHealFlee !== false, aiHealerSafe: r.aiHealerSafe !== false
   };
   return {sides, dispositions, assignments, rules};
 }

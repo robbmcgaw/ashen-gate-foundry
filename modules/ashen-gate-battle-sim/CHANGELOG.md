@@ -1,3 +1,16 @@
+## 0.3.3 — 2026-11-03
+
+**AI priorities, Robb's approved list.** Every Why starts with its priority number. Each rule has a Setup, Rules switch, on by default, shown in the report's Setup snapshot.
+
+- **Priority 1, survive:** at or below the flee threshold a creature uses a heal on itself first (bonus action, then action) and flees only if still low.
+- **Priorities renumbered:** 2 rescue a downed ally, 3 heal an ally below the threshold, 4 stabilize, 5 attack.
+- **Priority 4, stabilize:** a creature with no heal of any kind walks next to a dying ally and uses its action on a Wisdom (Medicine) check against DC 10 (core Stabilize action); on a success the ally is stable. Logged as "tries to stabilize".
+- **Priority 5, finishing blow:** an enemy the best option is likely to drop (50% or better) is chosen first, the one with the most HP it can still drop, to avoid overkill.
+- **Priority 5, Multiattack:** the rest of a Multiattack is not spent on dying targets; a downed enemy gets at most one attack, and the rest go to standing enemies in range (otherwise it stops, with a note).
+- **Healer positioning:** a healer with a ranged heal avoids ending its move next to an enemy when the heal still reaches.
+- Not built (held): breaking concentration, and not rescuing into a certain re-down.
+- Check in Forge: Setup, Rules shows five new switches; run a fight with a low-HP healer, a dying ally and a Multiattack monster and read the Why lines.
+
 ## 0.3.2 — 2026-11-03
 
 **Legendary actions.**

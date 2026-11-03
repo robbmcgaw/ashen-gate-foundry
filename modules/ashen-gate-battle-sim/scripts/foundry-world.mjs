@@ -320,6 +320,19 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
     },
     async perform(id, option, targetId, extra = {}) {
       const td = tokens.get(id), tt = tokens.get(targetId);
+      if (option.kind === 'stabilize') {
+        if (!tt) return {ok: false, reason: 'The creature to stabilize is no longer there.'};
+        mark('stabilizing');
+        return chatGuard(async () => {
+          const rolls = await td.actor.rollSkill({skill: 'med', agPanel: AG_PANEL}, {configure: false}, {create: false});
+          const total = rolls?.[0]?.total;
+          if (total === undefined) return {ok: false, reason: 'The Medicine check returned nothing.'};
+          const success = total >= 10;
+          if (success) await tt.actor.update({'system.attributes.death.success': 3});
+          const hp = tt.actor.system.attributes.hp.value;
+          return {ok: true, type: 'stabilize', details: {total, dc: 10, success}, targetHp: {before: hp, after: hp}};
+        }, 'stabilizing');
+      }
       const activity = td.actor.items.get(option.itemId)?.system?.activities?.get(option.activityId);
       if (!activity || !tt) return {ok: false, reason: 'The feature or its target is no longer there.'};
       const create = rules.chatCards === true;
