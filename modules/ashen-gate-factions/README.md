@@ -90,6 +90,10 @@ Players see **every rank** of a faction they know and of a god shown to them. A 
 - **GM Setup, Locked ranks** (one setting): *Flavor text only* (default), *Hide locked ranks* (Renown 0.24.0: nothing beyond the first rank or tier until recruited or sworn), *Show everything* (as before 0.24.0). A world that had turned the old 0.24.0 switch off starts on *Show everything*.
 - The GM always sees everything. `getFactions()`, `getDeities()`, `getPantheon()` and the Character Hub embed follow the same rules for players. Details: [docs/renown-known-vs-recruit.md](../../docs/renown-known-vs-recruit.md).
 
+## Socket messages (0.29.1)
+
+A player's request or share goes to the connected GMs only, and the receipt to that player only. The refresh ping carries no data and goes to the other connected users. Receipts and refreshes are accepted only from a GM.
+
 ## Install
 
 Foundry or The Forge: **Add-on Modules → Install Module → Manifest URL**, paste

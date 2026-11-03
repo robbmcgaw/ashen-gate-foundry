@@ -1,3 +1,11 @@
+## 0.29.1 — 2026-11-03
+
+Socket requests, receipts and the refresh ping are addressed, not broadcast.
+
+- **Changed:** a player's Renown request or Share goes only to the connected GM clients, and the GM client's receipt goes only to the player who asked. The "refresh" ping (sent after the GM client updates the player views) carries no data and goes to the other connected users only. Nothing is sent when no GM is connected (you still get the same message).
+- **Checked:** a receipt or refresh is accepted only when Foundry says a GM sent it, and a request is handled only when its claimed player is the one who sent it.
+- **Audit:** `module.mjs` is the only file that emits: `request` and `share` to active GM ids; `receipt` to the requester id; `refresh` (no payload) to every other active user.
+
 ## 0.29.0 — 2026-11-01
 
 **New: Test players.** The Renown launcher, dashboard and player requests (the GM client checks the requesting user) treat a Test player as if Player Access were on. Which users count is set in General Manager > GM Setup > General > Test players; real players still follow this module's Player Access setting, GM-only actions stay GM-only, and document permissions are unchanged.

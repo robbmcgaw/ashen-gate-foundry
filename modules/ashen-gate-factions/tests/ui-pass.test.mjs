@@ -34,7 +34,7 @@ const actor1={id:'A1',name:'[TEST] Hero',type:'character',ownership:{p1:3},items
 const actors=[actor1];actors.get=id=>actors.find(x=>x.id===id);
 const settings={},writes=[],notify=[];
 const mod={api:null,version:'9.9.9'};
-globalThis.game={user:gm,users,actors,journal,folders,modules:{get:()=>mod},settings:{register:(m,key,v)=>{settings[key]=v.default;},get:(m,key)=>settings[key],set:async(m,key,v)=>{writes.push(key);settings[key]=v;}},socket:{on:(id,fn)=>socketHandlers.set(id,fn),emit:(id,p)=>socketHandlers.get(id)?.(p)}};
+globalThis.game={user:gm,users,actors,journal,folders,modules:{get:()=>mod},settings:{register:(m,key,v)=>{settings[key]=v.default;},get:(m,key)=>settings[key],set:async(m,key,v)=>{writes.push(key);settings[key]=v;}},socket:{on:(id,fn)=>socketHandlers.set(id,fn),emit:(id,p)=>socketHandlers.get(id)?.(p,p?.type==='receipt'||p?.type==='refresh'?'gm':p?.userId)}};
 globalThis.ui={actors:{},notifications:{info:s=>notify.push(s),warn:s=>notify.push(s),error:s=>notify.push('ERROR '+s)}};
 const ns='ashen-gate-factions';
 const guild=makeFaction({id:'FACTION-UI-G',trackId:'RENOWN-UI-G',name:'[TEST] Guild'});
