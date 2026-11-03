@@ -186,3 +186,60 @@ test('player dock: a menu item is a checkbox, checked while its window is open, 
   item.click(); await settle(); assert.equal(app.closes, 1); assert.equal(t.isOpen('codex'), false);
   assert.ok(doc.getElementById(DOCK_ID));
 });
+
+// A window whose class name and id differ (like Renown's Dashboard / ashen-gate-factions-window), registered in the instance map while it is still RENDERING.
+function slowWindow(w, {staticId = true} = {}) {
+  class Dashboard { static DEFAULT_OPTIONS = staticId ? {id: 'ag-factions-window'} : {}; }
+  const app = new Dashboard();
+  app.id = 'ag-factions-window'; app.hasFrame = true; app.rendered = false; app.state = 0; app.closes = 0;
+  app.render = async () => {
+    await new Promise(r => setTimeout(r, 2)); // slower than the settle wait
+    app.state = 1; w.instances.set(app.id, app); // Foundry registers the instance before the element is inserted
+    await Promise.resolve(); await Promise.resolve();
+    app.state = 2; app.rendered = true; w.hooks.call('renderDashboard', app); w.hooks.call('renderApplicationV2', app);
+    return app;
+  };
+  app.close = async () => { app.closes++; app.state = -1; app.rendered = false; w.instances.delete(app.id); w.hooks.call('closeApplicationV2', app); };
+  return app;
+}
+
+for (const staticId of [true, false]) {
+  test(`GM dock and player menu agree on a window whose id and class differ (${staticId ? 'static' : 'instance'} id), also while it is still rendering`, async () => {
+    const w = world(), t = w.tracker(); const app = slowWindow(w, {staticId});
+    let later = null; const startRender = () => { later = app.render(); return app; }; // like Renown's openDashboard: render() is started, not awaited
+    const modules = new Map([['ashen-gate-factions', mod({open: startRender, playerAccess: accessApi(() => {}).playerAccess})]]);
+    const gm = makeGame({modules, isGM: true, userId: 'g1'});
+    const registry = createRegistry({game: gm, warn() {}});
+    registry.register({id: 'renown', moduleId: 'ashen-gate-factions', label: 'Renown', audience: 'both', open: async () => { startRender(); return true; }});
+    L.setEntrySource(() => [...L.CORE_GM_ENTRIES, ...registry.entries('gm')]);
+    const doc = richDoc(); const settings = {gmDock: true, gmDockCorner: 'top-left', gmDockLayout: ''};
+    const dock = applyGmDock({game: gm, doc, registry, tracker: t, getSetting: k => settings[k], getUi: () => ({notifications: {warn() {}}}), peek: {}, memory: {}, storage: fakeStorage(), fromUuid: async () => null, setTimer: () => 0, clearTimer: () => {}});
+    t.onChange(() => dock.agmSyncPressed());
+    await settle();
+    const b = dock.querySelector('[data-agm-dock="renown"]');
+    assert.equal(b.getAttribute('aria-pressed'), 'false');
+    b.click(); await settle(); await later; await settle();
+    assert.equal(app.rendered, true);
+    assert.equal(b.getAttribute('aria-pressed'), 'true', 'GM dock shows pressed while the window is open');
+    assert.equal(t.isOpen('renown'), true);
+
+    // the player menu, same registry and tracker, reads the same state
+    const pg = makeGame({modules, isGM: false, userId: 'p1'});
+    const pdoc = richDoc();
+    const pdock = applyPlayerDock({game: pg, doc: pdoc, registry, tracker: t, appearance: {getState: () => ({playerDock: true}), subscribe: () => () => {}}, getUi: () => ({notifications: {warn() {}}}), peek: {}, memory: {}, storage: fakeStorage(), layout: null, setTimer: () => 0, clearTimer: () => {}});
+    await settle();
+    pdock.querySelector('[data-agm-dock="ashen-gate"]').click(); await settle();
+    assert.equal(pdock.querySelector('[data-agm-entry="renown"]').getAttribute('aria-checked'), 'true', 'player menu agrees');
+
+    app.close(); await settle();
+    assert.equal(b.getAttribute('aria-pressed'), 'false', 'closed with its own X');
+  });
+}
+
+test('a window that finishes rendering after the click was handled, with no hook reaching the tracker, is still shown pressed (slow re-read)', async () => {
+  const w = world(), t = w.tracker({pollMs: 0}); const seen = []; t.onChange(() => seen.push(t.isOpen('late')));
+  class Late {} const app = new Late(); app.id = 'late-window'; app.hasFrame = true; app.rendered = false; app.close = async () => {};
+  const e = entry('late', async () => { w.instances.set(app.id, app); return app; });
+  await t.toggle(e); app.rendered = true; // no hook fired
+  t.poll(); assert.equal(t.isOpen('late'), true); assert.equal(seen.at(-1), true);
+});

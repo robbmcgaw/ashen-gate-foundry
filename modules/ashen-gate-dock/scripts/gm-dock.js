@@ -113,13 +113,16 @@ export function buildGmDock(doc, { corner = 'top-left', actions, minimized = fal
 
   let current = view, buttons = {};
   const syncPressed = createPressedSync({ music, macros }, id => actions.isOpen?.(id));
+  let syncToken = 0;
   const syncAll = async () => {
+    const mine = ++syncToken;
     await syncPressed();
     for (const [id, button] of Object.entries(buttons)) {
+      if (mine !== syncToken) return; // a newer pass owns the answer; an older one must not overwrite it with stale state
       if (button.getAttribute('aria-pressed') === null) continue;
       let on = false;
       try { on = (await actions.isOpen?.(id)) === true; } catch { on = false; }
-      if (buttons[id] === button) button.setAttribute('aria-pressed', String(on));
+      if (mine === syncToken && buttons[id] === button) button.setAttribute('aria-pressed', String(on));
     }
   };
   const run = createRunner(actions.notify, syncAll);

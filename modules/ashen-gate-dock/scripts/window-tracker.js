@@ -16,6 +16,8 @@
  *     again at once, which is what the click meant; its signature is learned so later clicks and the pressed state know it
  *   - a window closed with its own X, or gone, is dropped (closeApplication hooks and a rendered check); the button un-presses
  *   - clicks on one entry are handled in order (a rapid double click opens, then closes); different entries do not wait for each other
+ * An open() that returns before its window exists (render() started but not awaited) is covered too: the entry waits a few seconds and the first new
+ * framed window that renders is attributed to it.
  * The learned signature is the window's class name plus its static id, kept in this browser's localStorage (nothing in a world).
  */
 import { MODULE_ID, LOG } from './config.js';
@@ -27,11 +29,19 @@ const IGNORED_IDS = new Set(['agm-dock-setup']);
 export const SIGNATURE_KEY = `${MODULE_ID}.windowSignatures`;
 
 const isApp = app => Boolean(app) && typeof app === 'object' && typeof app.close === 'function' && app.hasFrame !== false && !IGNORED_IDS.has(app.id ?? app.options?.id);
-const isAlive = app => isApp(app) && (app.rendered === true || (app.rendered === undefined && Boolean(app.element)));
+/** ApplicationV2 render states (14.367): RENDERING 1, RENDERED 2. A window that is still rendering counts as open (it is in the registry and about to show). */
+const isAlive = app => isApp(app) && (app.rendered === true || app.state === 1 || app.state === 2 || (app.rendered === undefined && app.state === undefined && Boolean(app.element)));
+/**
+ * A window's kind: its class name plus the id it keeps from one opening to the next: the class's static DEFAULT_OPTIONS.id, else the instance id when that
+ * is a chosen one (not the "<Class>-<n>" id Foundry generates). So a window whose id and class name differ (Class "Dashboard", id "some-module-window")
+ * is told apart from other windows of the same class name.
+ */
 export const signatureOf = app => {
   const ctor = app?.constructor?.name;
   if (!ctor || ctor === 'Object') return null;
-  return `${ctor}|${app.constructor?.DEFAULT_OPTIONS?.id ?? ''}`;
+  const staticId = app.constructor?.DEFAULT_OPTIONS?.id;
+  const own = typeof app.id === 'string' && app.id && !/-\d+$/.test(app.id) ? app.id : '';
+  return `${ctor}|${staticId ?? own}`;
 };
 
 export function createWindowTracker({
@@ -42,7 +52,7 @@ export function createWindowTracker({
     return out;
   },
   hooks = globalThis.Hooks, storage = (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })(),
-  sleep = ms => new Promise(r => setTimeout(r, ms)), settleMs = 250, warn = (...a) => console.warn(LOG, ...a)
+  sleep = ms => new Promise(r => setTimeout(r, ms)), settleMs = 250, lateMs = 8000, now = () => Date.now(), pollMs = 1000, setTimer = (fn, ms) => { const id = globalThis.setInterval?.(fn, ms); id?.unref?.(); return id; }, clearTimer = id => globalThis.clearInterval?.(id), warn = (...a) => console.warn(LOG, ...a)
 } = {}) {
   const tracked = new Map();      // entry id -> Set of apps
   const listeners = new Set();
@@ -98,13 +108,43 @@ export function createWindowTracker({
   }
 
   /** The entry's click. Resolves true when it did something (opened or closed), false when open() refused. Never throws for a window problem. */
+  // A slow safety net for the pressed state: while any entry has been used, re-read which of them are open and tell the listeners when one changed.
+  // It covers a window that finished rendering after the click was handled, a hook that never arrived, and a window closed some other way.
+  const lastOpen = new Map();
+  let pollId = null;
+  // An open() that returns before its window exists (a launcher that starts render() and does not wait for it) and a window slower than the settle
+  // wait: the entry stays "waiting" for a while, and the first new framed window that appears is attributed to it. One claim per click.
+  const waiting = new Map();      // entry id -> {before:Set, until:number}
+  const claim = app => {
+    if (!isApp(app)) return false;
+    for (const [id, w] of [...waiting]) {
+      if (now() > w.until) { waiting.delete(id); continue; }
+      if (w.before.has(app)) continue;
+      waiting.delete(id);
+      tracked.set(id, new Set([...(tracked.get(id) ?? []), app]));
+      learn(id, [app]);
+      return true;
+    }
+    return false;
+  };
+  function poll() {
+    if (waiting.size) for (const app of instances()) if (isAlive(app) && claim(app)) break;
+    let changed = false;
+    for (const id of entries.keys()) { const now = isOpen(id); if (lastOpen.get(id) !== now) { lastOpen.set(id, now); changed = true; } }
+    if (changed) emit();
+  }
+  function startPolling() { if (pollId === null && pollMs > 0) { try { pollId = setTimer(poll, pollMs) ?? null; } catch { pollId = null; } } }
+
   function toggle(entry) {
     entries.set(entry.id, entry);
+    startPolling();
     const run = async () => {
       const open = openWindows(entry.id);
       if (open.length) { await closeAll(open); tracked.delete(entry.id); emit(); return true; }
       const got = await capture(() => entry.open());
       if (got.result === false && !got.fresh.length && !got.again.length) return false;
+      waiting.delete(entry.id);
+      if (!got.fresh.length && !got.again.length) waiting.set(entry.id, {before: new Set(instances()), until: now() + lateMs});
       learn(entry.id, [...got.fresh, ...got.again]);
       if (!got.fresh.length && got.again.length) {
         // It was already open: the click meant "close it". open() only re-rendered it.
@@ -125,8 +165,9 @@ export function createWindowTracker({
     for (const [id, set] of tracked) if (set.delete(app)) { changed = true; if (!set.size) tracked.delete(id); }
     if (changed || signatureMatches(app)) emit();
   };
+  const isTracked = app => [...tracked.values()].some(set => set.has(app));
   const signatureMatches = app => { const sig = signatureOf(app); return Boolean(sig) && Object.values(signatures).some(list => list.includes(sig)); };
-  const onRendered = app => { if (isApp(app) && signatureMatches(app)) emit(); };
+  const onRendered = app => { if (isApp(app) && (claim(app) || isTracked(app) || signatureMatches(app))) emit(); };
   const hookIds = [];
   for (const name of CLOSE_HOOKS) { try { const id = hooks?.on?.(name, onClose); if (id !== undefined) hookIds.push([name, id]); } catch { /* no hook */ } }
   for (const name of RENDER_HOOKS) { try { const id = hooks?.on?.(name, onRendered); if (id !== undefined) hookIds.push([name, id]); } catch { /* no hook */ } }
@@ -134,6 +175,7 @@ export function createWindowTracker({
   return {
     toggle, isOpen, openWindows,
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-    dispose() { for (const [name, id] of hookIds.splice(0)) { try { hooks?.off?.(name, id); } catch { /* gone */ } } listeners.clear(); tracked.clear(); }
+    poll,
+    dispose() { for (const [name, id] of hookIds.splice(0)) { try { hooks?.off?.(name, id); } catch { /* gone */ } } if (pollId !== null) { try { clearTimer(pollId); } catch { /* gone */ } pollId = null; } listeners.clear(); tracked.clear(); waiting.clear(); }
   };
 }
