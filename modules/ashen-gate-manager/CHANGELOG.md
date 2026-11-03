@@ -8,6 +8,14 @@
 - **Pre-session check: Dock module.** When the Dock is on, one line reports it: PASS when it is running, FAIL when it is on but not running (the docks are not drawn), WARN when it stands by. Nothing is shown when the Dock is off.
 - No setting key removed or changed; no data change. Tests are mocked Foundry and DOM; they prove the logic, the markup and the wiring, not the live V14 layout.
 
+## 0.108.2 — 2026-11-04
+
+**Existing Actors now receive Battle Sim's Multiattack data.** The packs carry `flags.ashen-gate-battle-sim.multiattack` on Multiattack and Extra Attack Items. New Actors got it, but updating an existing Actor skipped all Item flags, so Sync said "already matches" and Battle Sim kept listing those features as having no structured Multiattack data. The data was right; the Actor update did not carry it.
+
+- With *Also update Actors from the package* (Sync) or *Update existing actors* (Import), the Actor update now carries Item flags from an explicit allow-list of namespaces, starting with `ashen-gate-battle-sim` (every key under it). Manager's own flags, dnd5e's and other modules' flags are never touched; another namespace is a one-line addition to the list.
+- An Item without the flag gets it (row says "Added Battle Sim data"). A value the package changed since the last import replaces the old one. A value you edited by hand, with the package unchanged, is kept and listed under **Kept: your Actor edits** as "Battle Sim multiattack on <Item>", with the 0.108.1 *Use the package value* choice (Sync). Items are matched as before; no Item is created or deleted for a flag; art, biography, HP, XP and ownership rules are unchanged; a second run says nothing to do.
+- Saved data: no migration; the first Sync after updating fills in the missing flags. Tests are mocked Foundry; they prove the logic, not the live V14 window.
+
 ## 0.108.1 — 2026-11-04
 
 **Sync no longer says an Actor "already matches the package" when it is keeping your edits, and lets you choose the package value.** With *Also update Actors from the package* on, an Actor field you changed that the package had not changed since the last import was kept silently, so an Actor whose token disposition was Neutral while the package says Hostile was reported as matching. The data is unchanged; this is a transparency and control fix.

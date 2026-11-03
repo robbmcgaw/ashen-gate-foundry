@@ -24,6 +24,7 @@ import {contentHash} from './world-export.js';
 import {dependencyOrder} from './workflows.js';
 import {isArtPath, artDecision, liveArt, artLabel, artSentence} from './art-fields.js';
 import {activityLinksNeeded} from './activity-effects.js';
+import {planItemFlags, itemFlagPath, addedFlagsNote} from './item-flags.js';
 import {keptEdit, keptSentence, canUsePackageValue, useMap, replacementSummary} from './kept-edits.js';
 import {isLocationRecord, planLocation, isRouteRecord, planRoute} from './location-handoff.js';
 import {isShopRecord, planShop} from './shop-handoff.js';
@@ -434,7 +435,7 @@ function planActor(record, snap) {
   const liveItems = objects(raw.items), marked = new Map(liveItems.filter(keyOf).map(i => [keyOf(i), i]));
   const unmarked = (type, name) => liveItems.filter(i => !keyOf(i) && i.type === type && i.name === name);
   const legacy = !raw.flags?.[MODULE_ID]?.[ACTOR_ITEMS_FLAG];
-  const items = {create: [], update: [], adopt: [], delete: []};
+  const items = {create: [], update: [], adopt: [], delete: []}, flagsAdded = [];
   const flagged = def => {
     const copy = structuredClone(def);
     if (Array.isArray(copy.effects)) copy.effects = upgradeEffectChanges(copy.effects);
@@ -465,8 +466,22 @@ function planActor(record, snap) {
       itemPatch[path] = incoming; bits.push(path);
       if (own(baseLeaves, path) && !same(cur, baseLeaves[path])) edited = true;
     }
-    if (bits.length) { items.update.push({_id: liveItem._id, ...itemPatch}); changes.push({path: `items.${key}`, label: `item "${def.name}"`, from: 'edited or older', to: bits.join(', '), gmEdited: edited}); }
+    // 0.108.2: allow-listed package-owned Item flags (Battle Sim multiattack, ...), only with "Also update Actors from the package".
+    let replacesEdit = false;
+    if (upd) {
+      const flagPlan = planItemFlags(def, liveItem, baseByKey.get(key), p => opted.has(itemFlagPath(key, p)));
+      for (const w of flagPlan.write) {
+        itemPatch[w.path] = w.value; bits.push(w.path);
+        if (w.added) flagsAdded.push(w.path);
+        if (w.replacesEdit) edited = true;
+        if (w.optedIn) replacesEdit = true;
+      }
+      for (const k of flagPlan.kept) keptEdits.push(keptEdit(itemFlagPath(key, k.path), k.live, k.incoming, show, false));
+      for (const w of flagPlan.write) if (w.optedIn) keptEdits.push(keptEdit(itemFlagPath(key, w.path), getPath(liveItem, w.path), w.value, show, true));
+    }
+    if (bits.length) { items.update.push({_id: liveItem._id, ...itemPatch}); changes.push({path: `items.${key}`, label: `item "${def.name}"`, from: 'edited or older', to: bits.join(', '), gmEdited: edited, ...(replacesEdit ? {replacesEdit: true} : {})}); }
   });
+  if (flagsAdded.length) notes.push(addedFlagsNote(flagsAdded));
   for (const [key, item] of marked) if (!keys.includes(key)) { items.delete.push(item._id); changes.push({path: `items.${key}`, label: `item "${item.name}"`, from: 'in the old package', to: 'removed from the Actor', gmEdited: false}); }
   const stored = snap.flag?.definition, incomingDef = canonicalDefinition(record);
   if (isPlainObject(stored)) {
