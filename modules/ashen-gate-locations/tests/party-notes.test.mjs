@@ -31,11 +31,12 @@ async function world({access = true} = {}) {
   const state = {access, now: 1_000_000, log: []};
   await writeAll(parseImport(SAMPLE, []).created);
   const clients = new Map();
-  const socket = from => ({emit: (name, msg) => {
+  const socket = from => ({emit: (name, msg, opts) => {
     assert.equal(name, SOCKET);
-    state.log.push(structuredClone(msg));
-    // Foundry delivers to every other client, with the sender's id.
-    setTimeout(() => { for (const [id, c] of clients) if (id !== from) c.service.onSocket(structuredClone(msg), from); }, 0);
+    assert.ok(Array.isArray(opts?.recipients) && opts.recipients.length, 'every emit is addressed');
+    state.log.push(structuredClone(msg)); (state.rec ??= []).push([msg.type, [...opts.recipients]]);
+    // Foundry delivers to the listed recipients only, with the sender's id.
+    setTimeout(() => { for (const [id, c] of clients) if (id !== from && opts.recipients.includes(id)) c.service.onSocket(structuredClone(msg), from); }, 0);
   }});
   const gmOnly = fn => (...a) => as(users.get('gm'), () => fn(...a));
   for (const user of users.values()) {

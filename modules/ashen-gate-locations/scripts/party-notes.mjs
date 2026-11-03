@@ -22,6 +22,7 @@
  *  - only the GM can clear.
  */
 import {MODULE_ID, PARTY_NOTES, applyNotesOp, notesMirror, notesLockHolder, inAudience} from './model.mjs';
+import {activeGmIds, emitTo, senderIsGM, senderIs} from './socket-send.mjs';
 
 export const SOCKET = `module.${MODULE_ID}`;
 const OPS = new Set(['lock', 'release', 'save', 'clear']);
@@ -77,14 +78,16 @@ export function createNotesService(deps) {
   function request(payload) {
     const me = deps.currentUser();
     if (me?.isGM && deps.isPrimaryGM()) return perform(payload, me).then(r => r.notes);
-    if (![...deps.users].some(u => u.isGM && u.active)) return direct(payload, me);
+    const gms = activeGmIds(deps.users);
+    if (!gms.length) return direct(payload, me);
     if (!deps.socket?.emit) return Promise.reject(new Error('The Codex socket is unavailable.'));
     const requestId = deps.randomId?.() ?? globalThis.crypto.randomUUID();
     return new Promise((ok, fail) => {
       const timer = setTimeout(() => { pending.delete(requestId); fail(new Error('The GM client did not answer. Nothing was changed.')); }, deps.timeout ?? 15000);
       pending.set(requestId, {ok, fail, timer});
-      deps.socket.emit(SOCKET, {type: 'notes-request', requestId, userId: me?.id, op: payload.op, ref: payload.ref,
-        text: payload.text, rev: payload.rev, takeover: payload.takeover === true});
+      // 0.55.2: to the connected GM clients only (the text of a note is in it).
+      if (!emitTo(deps.socket, SOCKET, {type: 'notes-request', requestId, userId: me?.id, op: payload.op, ref: payload.ref,
+        text: payload.text, rev: payload.rev, takeover: payload.takeover === true}, gms)) { pending.delete(requestId); clearTimeout(timer); fail(new Error('The GM client did not answer. Nothing was changed.')); }
     });
   }
 
@@ -123,7 +126,7 @@ export function createNotesService(deps) {
   async function onSocket(msg, senderId) {
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'notes-receipt') {
-      const p = msg.userId === deps.currentUser()?.id && pending.get(msg.requestId);
+      const p = senderIsGM(deps.users, senderId) && msg.userId === deps.currentUser()?.id && pending.get(msg.requestId);
       if (!p) return;
       pending.delete(msg.requestId); clearTimeout(p.timer);
       return msg.ok ? p.ok(msg.notes ?? null) : p.fail(new Error(msg.message || 'The GM client refused the request.'));
@@ -131,8 +134,8 @@ export function createNotesService(deps) {
     if (msg.type !== 'notes-request' || !deps.currentUser()?.isGM || !deps.isPrimaryGM()) return;
     let ok = false, message = '', result = null;
     try {
-      // When Foundry supplies the sender's id, it must be the user the request claims to come from.
-      if (typeof senderId === 'string' && senderId !== msg.userId) throw new Error('Request sender mismatch.');
+      // Foundry names the sender; it must be the user the request claims to come from.
+      if (!senderIs(senderId, msg.userId)) throw new Error('Request sender mismatch.');
       const user = deps.users.get(msg.userId);
       if (!user?.active) throw new Error('Unknown requester.');
       if (msg.text !== undefined && typeof msg.text !== 'string') throw new TypeError('Party Notes must be text.');
@@ -143,9 +146,9 @@ export function createNotesService(deps) {
       message = e?.message || String(e);
       console.warn(`${MODULE_ID} | refused Party Notes ${msg.op} from ${msg.userId}: ${message}`);
     }
-    // Receipts reach every client, so they only carry notes every player may already read: never a hidden or
+    // 0.55.2: the receipt goes to the requester only. It still carries notes only for a location every player may already read: never a hidden or
     // "Selected players" location's (the requester then reads its own copy from the page it may open).
-    deps.socket.emit(SOCKET, {type: 'notes-receipt', requestId: msg.requestId, userId: msg.userId, ok, message, notes: ok && result.visible ? result.notes : null});
+    emitTo(deps.socket, SOCKET, {type: 'notes-receipt', requestId: msg.requestId, userId: msg.userId, ok, message, notes: ok && result.visible ? result.notes : null}, [msg.userId]);
   }
 
   return {perform, request, onSocket, isActive, nameOf};

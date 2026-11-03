@@ -36,10 +36,11 @@ async function world() {
   const clients = new Map();
   const gmOnly = fn => (...a) => as(users.get('gm'), () => fn(...a));
   for (const user of users.values()) {
-    const socket = {emit: (name, msg) => {
+    const socket = {emit: (name, msg, opts) => {
       assert.equal(name, SOCKET);
+      assert.ok(Array.isArray(opts?.recipients) && opts.recipients.length, 'every emit is addressed');
       state.log.push(structuredClone(msg));
-      setTimeout(() => { for (const [id, c] of clients) if (id !== user.id && users.get(id).active) c.service.onSocket(structuredClone(msg), user.id); }, 0);
+      setTimeout(() => { for (const [id, c] of clients) if (id !== user.id && opts.recipients.includes(id) && users.get(id).active) c.service.onSocket(structuredClone(msg), user.id); }, 0);
     }};
     const service = createNotesService({users, currentUser: () => users.get(user.id), isPrimaryGM: () => user.isGM,
       playerAccessEnabled: () => state.access, readAll: gmOnly(readAll), readNotes: gmOnly(readNotes), writeNotes: gmOnly(writeNotes),

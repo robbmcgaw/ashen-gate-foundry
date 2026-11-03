@@ -4,6 +4,7 @@
  * deps: {users (iterable with get(id)), currentUser(), isPrimaryGM(), service (createOverland), socket: {emit}, timeout?, randomId?()}
  */
 import {SOCKET} from './party-notes.mjs';
+import {activeGmIds, emitTo, senderIsGM, senderIs} from './socket-send.mjs';
 
 export function createTravelChannel(deps) {
   const pending = new Map();
@@ -14,20 +15,22 @@ export function createTravelChannel(deps) {
   function ask(payload, notPlayer) {
     const me = deps.currentUser();
     if (!me?.id || me.isGM) return Promise.reject(new Error(notPlayer));
-    if (![...deps.users].some(u => u.isGM && u.active)) return Promise.reject(new Error('No GM is connected, so the request cannot be sent.'));
+    const gms = activeGmIds(deps.users);
+    if (!gms.length) return Promise.reject(new Error('No GM is connected, so the request cannot be sent.'));
     if (!deps.socket?.emit) return Promise.reject(new Error('The Locations socket is unavailable.'));
     const requestId = deps.randomId?.() ?? globalThis.crypto.randomUUID();
     return new Promise((ok, fail) => {
       const timer = setTimeout(() => { pending.delete(requestId); fail(new Error('The GM client did not answer. Nothing was changed.')); }, deps.timeout ?? 15000);
       pending.set(requestId, {ok, fail, timer});
-      deps.socket.emit(SOCKET, {...payload, requestId, userId: me.id});
+      // 0.55.2: to the connected GM clients only.
+      if (!emitTo(deps.socket, SOCKET, {...payload, requestId, userId: me.id}, gms)) { pending.delete(requestId); clearTimeout(timer); fail(new Error('No GM is connected, so the request cannot be sent.')); }
     });
   }
   /** Every client: receipts for its own requests. The primary GM's client: requests. */
   async function onSocket(msg, senderId) {
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'travel-receipt') {
-      const p = msg.userId === deps.currentUser()?.id && pending.get(msg.requestId);
+      const p = senderIsGM(deps.users, senderId) && msg.userId === deps.currentUser()?.id && pending.get(msg.requestId);
       if (!p) return;
       pending.delete(msg.requestId); clearTimeout(p.timer);
       return msg.ok ? p.ok() : p.fail(new Error(msg.message || 'The GM client refused the request.'));
@@ -35,7 +38,7 @@ export function createTravelChannel(deps) {
     if ((msg.type !== 'travel-declare' && msg.type !== 'travel-propose') || !deps.currentUser()?.isGM || !deps.isPrimaryGM()) return;
     let ok = false, message = '';
     try {
-      if (typeof senderId === 'string' && senderId !== msg.userId) throw new Error('Request sender mismatch.');
+      if (!senderIs(senderId, msg.userId)) throw new Error('Request sender mismatch.');
       const user = deps.users.get(msg.userId);
       if (!user?.active || user.isGM) throw new Error('Unknown requester.');
       const who = {id: user.id, name: user.name, isGM: user.isGM === true};
@@ -46,7 +49,8 @@ export function createTravelChannel(deps) {
       message = e?.message || String(e);
       console.warn(`${SOCKET} | refused Travel request from ${msg.userId}: ${message}`);
     }
-    deps.socket.emit(SOCKET, {type: 'travel-receipt', requestId: msg.requestId, userId: msg.userId, ok, message});
+    // 0.55.2: the receipt goes to the requester only.
+    emitTo(deps.socket, SOCKET, {type: 'travel-receipt', requestId: msg.requestId, userId: msg.userId, ok, message}, [msg.userId]);
   }
   return {send, propose, onSocket};
 }
