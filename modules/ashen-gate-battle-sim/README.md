@@ -9,7 +9,7 @@ Battle Sim plays a fight out on a **sim scene** with real dnd5e rolls. Tokens mo
 - A run happens only on a sim scene: a hidden **test copy** of a scene ("Make a test copy of this scene…") or a scene you **mark** ("Mark this scene as a sim scene…"). It is refused on the active scene, on a scene players are viewing, on a scene with a combat the sim did not make, and when a token is linked to its actor or has no actor. Bad data is reported, never repaired.
 - Creatures are **unlinked tokens**, so damage, spent slots and conditions land on the token (its ActorDelta) and disappear when it is deleted.
 - While the sim works, a **write guard** cancels any change to a real actor or to another scene and stops the run.
-- Dialogs never open: every activity use and roll passes `configure: false` and the `agPanel` marker, so the Utilities Attack and Damage panel stays out of the way.
+- Dialogs never open: every activity use and roll passes `configure: false` and the `agPanel` marker, so the Utilities Combat Rolls panel stays out of the way.
 - Sim chat cards are off by default. Turn them on in Setup → Rules and they are GM whispers.
 
 ## Tabs

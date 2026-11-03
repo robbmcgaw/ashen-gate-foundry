@@ -1,3 +1,7 @@
+## 0.1.1 — 2026-11-03
+
+Docs only, no behaviour change. The README and a code comment now call the Utilities panel that Battle Sim keeps out of the way by its new name, **Combat Rolls** (Utilities 0.44.0).
+
 ## 0.1.0 — 2026-11-03
 
 **Ashen Gate | Battle Sim (GM only).** Plays out a fight on a sim scene with real dnd5e rolls, shows every action in a running report while the tokens move and act on the scene, and ends with a results report. Open it from **Scenes sidebar → Battle Sim**.
