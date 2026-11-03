@@ -1,3 +1,49 @@
+## 0.3.2 — 2026-11-03
+
+**Legendary actions.**
+
+- A creature with legendary action points (dnd5e `system.resources.legact`) uses structured legendary activities (attack, save, damage, heal; cost from the activity's activation value) at the end of another creature's turn. The AI scores each option like a normal action, within the points it has left, and uses the best one at the end of any other creature's turn (allies included, never its own) when it is worth at least the new Setup percentage of its normal action (default 50%). In the last window of the round any useful option is used, so points are not wasted.
+- One option at a time. Not while down or incapacitated. Points come back at the start of its own turn; dnd5e spends them when the activity is used.
+- The log reads "Legendary action (N of M points left): …" with a Why, and the full report lists each legendary option's cost.
+- Text-only legendary actions, Utility legendary activities and lair actions stay in the Skipped actions table.
+- Check in Forge: run a fight with a creature that has legendary action points and a structured legendary Attack; after each enemy turn the report shows a legendary line, and its points come back on its own turn.
+
+## 0.3.1 — 2026-11-03
+
+**Rescues come first, and a downed creature is not attacked by accident.**
+
+- **Priorities, in order, shown in every Why:** 1. rescue a downed ally (0 HP, dying or stable) with a heal that reaches them; 2. heal an ally below the threshold; 3. attack or use the best offence.
+- **Rescue.** A heal is worth what it restores plus the ally's own damage per round times the new Setup rule **Rescue look-ahead** (default 2 rounds), so a cheap heal beats an attack. A bonus-action heal (Healing Word style) is always taken for a downed ally in range and goes before the action, which stays free. An action heal is taken when it is worth at least the best attack. Heals off (threshold 0) turns rescues off too.
+- **2024 spell restriction.** A spell of level 1 or higher cast with the action or the bonus action leaves only cantrips and non-spell options for the other.
+- **Downed enemies at 0 HP** (per side or creature): Never, Only when nothing else is in reach (default), Always. Before this, enemies never attacked downed creatures.
+- Check in Forge: drop a PC to 0 HP in a fight with a cleric that has Healing Word; the log shows "Priority 1 (rescue a downed ally) … as a bonus action, keeping the action free".
+
+## 0.3.0 — 2026-11-03
+
+**Sides by disposition, side banners in Results, a live Combatants panel, death saves per side, and a full report to copy.**
+
+- **Sides setup.** A table in Setup → Sides maps each token disposition (Hostile, Neutral, Friendly, Secret) to a side or to Sits out. New setups default to Friendly = A and Hostile = B; setups saved earlier keep their explicit choices only, so existing runs behave the same. Each creature can follow its disposition (the default), sit out, or have its own side. Up to four sides with editable names; every other side is an enemy (three-way fights work), friendly-fire and area rules use sides, and the last side standing wins (several standing at the round limit is a draw).
+- **Results banners.** One banner per side in a fixed colour from the kit's tokens, with the name and a text status (Winner, Defeated, Fled, Draw, Stopped), standing, damage dealt and taken, kills, rounds survived, first to fall, most damage, and a health bar per creature. The winner comes first. Copy summary matches.
+- **Combatants panel** on the Run tab: portrait, side, state, health bar with numbers and a word, AC, initiative, conditions, concentration, and death saves while dying; grouped by side, ordered by roster or initiative; updated per action, or once per round on Instant. New Setup rule (on): health bars on the tokens of the test copy only.
+- **Death saves per side** (Setup → Sides): Automatic (player characters and NPCs marked important make death saves; other NPCs die at 0 HP), Always, or Never. 2024 rules: unconscious at 0 HP, one roll per turn, three successes Stable, three failures Dead, natural 20 back at 1 HP, natural 1 two failures; damage at 0 HP is a failure (two for a critical hit); damage of at least the maximum HP at 0, or left over when dropping to 0, kills. Dnd5e rolls and counts the saves; Battle Sim adds the damage rules, which dnd5e does not automate. Stable and dying creatures show in the panel and banners.
+- **Multiattack data check.** Any creature with a Multiattack or Extra Attack feature that has no valid `multiattack` flag, or names attacks it does not have, is reported as "Needs Multiattack data": a warning in Setup → Creatures, a line at the top of Results, in Copy summary and in the full report, and in the Skipped actions reasons. The new read-only `api.checkRoster(sceneOrActors)` returns the same rows for other modules. Nothing is written and no attacks are guessed from text.
+- **Full report.** Results has Copy full report and Download report: versions, Setup snapshot, roster (actions read, with expected values, and skipped features with reasons), results, and the whole running log with every Why. If the clipboard refuses, the text appears in a box to select.
+- Check in Forge: set Friendly and Hostile to different sides in Setup → Sides, run a fight with the Run tab open, watch the Combatants panel; open Results for the banners; try Copy full report.
+
+## 0.2.1 — 2026-11-03
+
+**Multiattack in any combination, a friendlier friendly-fire rule, Legendary Resistance, and healing features.**
+
+- **Checked dnd5e 6.0.6 for structured data.** Multiattack and Extra Attack are text only in dnd5e (no activity type, no field). Legendary Resistance is structured (`system.resources.legres`), so Battle Sim uses it. The module's own flags stay under `flags.ashen-gate-battle-sim` and are documented in the README as a public contract.
+- **"X or Y in any combination".** A Multiattack entry can be `{"any": [names], "count": n}` (or `"*"` for any of the creature's attacks). Every combination is considered (capped, pure choices first) and the one with the most expected damage is used.
+- **Friendly fire.** The on/off rule gains an **Ally damage weight** (default 1) and a **Margin** (default 20%): an area that also catches allies is chosen only when enemy damage minus ally damage × weight beats the best ally-free area by the margin. Off ignores allies when choosing.
+- **Legendary Resistance.** New Setup rule (on): a failed save of a creature with Legendary Resistance left (dnd5e's `legres`, or a limited-use feature of that name) becomes a success and spends one use; the running report says so.
+- **Healing features.** A Heal activity on a bonus action (Second Wind and similar) is used when the creature is at or below its heal threshold, as dnd5e's uses allow. Utility activities have no structured effect and are listed under Skipped actions with the fix. `scripts/battle-sim-multiattack-flags.mjs` now also writes the any-combination flag and turns "regains 8 (1d10 + 3) Hit Points" utility features into Heal activities in a pack.
+- **The chat summary** (Copy summary, Post summary to chat) now includes the Skipped actions table (reason, count, creatures) and the Writes to real actors list, not just a count.
+- **Speeds now differ.** Watch: animation, panning (if on) and a pause of about 0.7 s per action. Fast: no animation or panning and about 0.15 s per action. Instant: no animation, panning or pauses, and the running report redraws once per round and at the end. Help says exactly this.
+- Conditions and effects from hits and failed saves, and concentration saves, come next (0.2.2).
+- Check in Forge: a boss with Legendary Resistance fails a save and the line reads "Legendary Resistance spent"; set the flag on a Multiattack with an `any` entry and watch it pick a weapon per attack.
+
 ## 0.2.0 — 2026-11-03
 
 **Fights look like fights: Multiattack, area abilities and a Skipped actions table.**

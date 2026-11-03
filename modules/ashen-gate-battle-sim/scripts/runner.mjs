@@ -3,7 +3,7 @@
  * engine, and cleans up when the run ends. One run at a time.
  */
 import {MODULE_ID, FLAG_RUN} from './constants.mjs';
-import {assertGM, assertSimScene, guardDecision, classifyWrite, originModules, SimRefusal} from './guards.mjs';
+import {simFlag, assertGM, assertSimScene, guardDecision, classifyWrite, originModules, SimRefusal} from './guards.mjs';
 import {participants, setupProblems} from './plan.mjs';
 import {createEngine} from './engine.mjs';
 import {createFoundryWorld} from './foundry-world.mjs';
@@ -58,6 +58,23 @@ export function checkWrite(doc, hook = 'preUpdate', changes = null, options = {}
   return c.allow;
 }
 
+/** Health bars on the tokens of a TEST COPY only (the copy is thrown away). A dedicated or real scene is never changed. */
+export async function showBarsOnCopy(scene, parts, rules, env = globalThis) {
+  if (rules.showBars === false || simFlag(scene)?.kind !== 'copy') return false;
+  try {
+    await scene.updateEmbeddedDocuments('Token', parts.map(p => ({_id: p.tokenId, displayBars: env.CONST?.TOKEN_DISPLAY_MODES?.ALWAYS ?? 50})));
+    return true;
+  } catch (err) { console.warn(`${MODULE_ID} | could not show health bars on the test copy`, err); return false; }
+}
+
+/** Versions, date and scene name for the header of the full report. */
+export function runMeta(scene, env = globalThis) {
+  const ids = ['ashen-gate-manager', 'ashen-gate-utilities', 'ashen-gate-profession-ledger', 'ashen-gate-dock'];
+  const modules = {[MODULE_ID]: env.game?.modules?.get?.(MODULE_ID)?.version ?? 'unknown'};
+  for (const id of ids) { const m = env.game?.modules?.get?.(id); if (m?.active) modules[id] = m.version; }
+  return {date: new Date().toISOString().slice(0, 10), sceneName: scene?.name ?? '', foundry: env.game?.version ?? env.game?.data?.version ?? 'unknown', dnd5e: env.game?.system?.version ?? 'unknown', modules};
+}
+
 /** Hook body for new chat messages: while the sim is working they are dropped, or kept as GM whispers when cards are on. */
 export function checkChat(message, env = globalThis) {
   const run = runtime.active;
@@ -71,7 +88,8 @@ export function checkChat(message, env = globalThis) {
 /** The last report is kept on the sim scene (never in a world setting, which every player's client receives). */
 export function storeReport(scene, report, events) {
   try {
-    const slim = events.length > 1500 ? events.slice(-1500) : events;
+    const start = events.find(e => e.kind === 'start');
+    const slim = events.length > 6000 ? [start, ...events.slice(-5999)].filter(Boolean) : events;
     return scene.update({[`flags.${MODULE_ID}.lastRunJson`]: JSON.stringify({report, events: slim})});
   } catch (err) { console.warn(`${MODULE_ID} | could not store the report`, err); }
 }
@@ -83,24 +101,28 @@ export function loadLastRun(scene) {
  * Validates and starts a run. Returns {engine, done}. Throws SimRefusal with a plain message when it may not run.
  * `speed` is a function so the speed can change while running.
  */
-export async function startRun({scene, setup, speed, onEvent, onState, env = globalThis}) {
+export async function startRun({scene, setup, speed, onEvent, onState, onSnapshot, env = globalThis}) {
   assertGM(env.game);
   if (runtime.active) throw new SimRefusal('A simulation is already running. Stop it first.', 'busy');
   assertSimScene(scene, {game: env.game});
-  const problems = setupProblems(setup);
+  const infos = [...(scene.tokens.values?.() ?? scene.tokens)].map(t => ({id: t.id, disposition: t.disposition}));
+  const problems = setupProblems(setup, infos);
   if (problems.length) throw new SimRefusal(problems.join('\n'), 'setup');
-  const parts = participants(setup);
+  const parts = participants(setup, infos);
   for (const p of parts) {
     const td = scene.tokens.get(p.tokenId);
     if (!td?.actor) throw new SimRefusal(`A creature in the setup is no longer on the scene. Check the Creatures list.`, 'missing-token');
     if (td.actorLink === true) throw new SimRefusal(`${td.name} is linked to its actor.`, 'linked');
   }
   if (env.canvas?.scene?.id !== scene.id) await scene.view();
+  // Health bars on the tokens of a TEST COPY only (the copy is thrown away; a dedicated or real scene is never changed).
+  await showBarsOnCopy(scene, parts, setup.rules, env);
   runtime.active = {sceneId: scene.id, chatCards: setup.rules.chatCards === true, allowFlags: setup.rules.allowFlagWrites === true, who: '', step: '', blocked: new Map()};
   let before = null;
   try { before = snapshotActors(env.game.actors); } catch (err) { console.warn(`${MODULE_ID} | could not snapshot real actors`, err); }
   const world = createFoundryWorld({scene, parts, rules: setup.rules, speed, chatGuard: working, mark: step => { if (runtime.active) runtime.active.step = step; }, env});
-  const engine = createEngine({world, setup, speed, onEvent: ev => { if (ev.actor?.name && runtime.active) runtime.active.who = ev.actor.name; onEvent?.(ev); }, onState,
+  const engine = createEngine({world, setup, speed, meta: runMeta(scene, env),
+    onEvent: ev => { if (ev.actor?.name && runtime.active) runtime.active.who = ev.actor.name; onEvent?.(ev); }, onState, onSnapshot,
     beforeCleanup: async events => {
       try {
         const writes = [...(runtime.active?.blocked?.values() ?? [])];

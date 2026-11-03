@@ -88,16 +88,23 @@ const healing = (me, slot) => me.options.filter(o => o.kind === 'heal' && o.slot
  */
 export function evaluate(me, opt, target, view, at = me.cell) {
   if (opt.area) {
-    let best = null;
-    for (const p of placements(me, opt, view, at).filter(x => x.targets.some(t => t.id === target.id))) {
+    const ff = view.friendlyFire ?? {avoid: view.avoidFriendlyFire !== false, weight: 1, margin: 20};
+    const scoredP = placements(me, opt, view, at).map(p => {
       let gain = 0, cost = 0, foes = 0, friends = 0;
       for (const t of p.targets) {
         if (t.state !== 'up') continue;
         const e = expectedDamage(opt, t).ev;
         if (t.side === me.side) { cost += e; friends++; } else { gain += e; foes++; }
       }
-      const net = gain - (view.avoidFriendlyFire === false ? 0 : cost);
-      if (net > 0 && (!best || net > best.ev)) best = {ev: net, placement: p, why: `${foes} ${foes === 1 ? 'enemy' : 'enemies'}${friends ? ` and ${friends} ${friends === 1 ? 'ally' : 'allies'}` : ''} in the area, ${gain.toFixed(1)} expected on enemies${friends && view.avoidFriendlyFire !== false ? ` minus ${cost.toFixed(1)} on allies` : ''}`};
+      return {p, gain, cost, foes, friends, net: gain - (ff.avoid ? ff.weight * cost : 0)};
+    });
+    // Catching allies is allowed only when it beats the best placement that catches none by the Setup margin.
+    const bestFree = Math.max(0, ...scoredP.filter(x => x.friends === 0).map(x => x.net));
+    let best = null;
+    for (const x of scoredP.filter(y => y.p.targets.some(t => t.id === target.id))) {
+      if (x.net <= 0) continue;
+      if (ff.avoid && x.friends > 0 && x.net < bestFree * (1 + ff.margin / 100)) continue;
+      if (!best || x.net > best.ev) best = {ev: x.net, placement: x.p, why: `${x.foes} ${x.foes === 1 ? 'enemy' : 'enemies'}${x.friends ? ` and ${x.friends} ${x.friends === 1 ? 'ally' : 'allies'}` : ''} in the area, ${x.gain.toFixed(1)} expected on enemies${x.friends && ff.avoid ? ` minus ${(ff.weight * x.cost).toFixed(1)} for allies` : ''}`};
     }
     return best;
   }
@@ -185,35 +192,98 @@ export function planMovement(me, view) {
  * Healing first when an ally (or itself) is at or below the heal threshold and the heal is worth at least the best attack.
  * Returns {option, targetId, ev, why} or null.
  */
-export function chooseAction(me, view, slot, plannedTargetId = null) {
-  const foes = enemiesOf(me, view);
+export const PRIORITIES = Object.freeze(['Rescue a downed ally', 'Heal an ally below the threshold', 'Attack or use the best offence']);
+const isDowned = c => c.state === 'down' || c.state === 'stable';
+
+/** What a creature would do to the enemies in a round if it were back on its feet: its best option's expected damage. */
+export function damagePerRound(c, view) {
+  const foes = view.creatures.filter(f => f.side !== c.side && isUp(f));
+  let best = 0;
+  for (const o of c.options ?? []) {
+    if (o.kind === 'heal' || o.affordable === false) continue;
+    for (const f of foes) best = Math.max(best, expectedDamage(o, f).ev);
+  }
+  return best;
+}
+
+/**
+ * The action to take for a slot ('action' or 'bonus') from where the creature stands now, in this order of priority:
+ *   1. Rescue a downed ally (0 HP, not dead) with a heal that reaches them. A heal is worth what it restores plus the ally's
+ *      own damage per round times the Setup look-ahead (default 2 rounds). A bonus-action heal is always taken: it costs no
+ *      action. An action heal is taken when that value is at least the best attack.
+ *   2. Heal an ally or itself below the heal threshold, when the heal is worth at least the best attack.
+ *   3. Attack or use the best offence. Downed enemies are attacked per the 'attackDowned' parameter.
+ * `restrict.noLeveled` removes leveled spells (a spell of level 1+ cast with one of action or bonus action leaves only
+ * cantrips and non-spell options for the other). Returns {option, targetId, ev, priority, why} or null.
+ */
+export function chooseAction(me, view, slot, plannedTargetId = null, {noLeveled = false, maxCost} = {}) {
+  const ok = o => (!noLeveled || !o.leveled) && (maxCost === undefined || (o.cost ?? 1) <= maxCost);
+  const opts = offensive(me, slot).filter(ok);
+  const upFoes = enemiesOf(me, view);
+  const downedFoes = view.creatures.filter(c => c.side !== me.side && isDowned(c));
+  const inReach = list => list.filter(f => opts.some(o => evaluate(me, o, f, view)));
   let attack = null;
-  const opts = offensive(me, slot);
-  if (opts.length && foes.length) {
-    const reachable = foes.filter(f => opts.some(o => evaluate(me, o, f, view)));
-    const planned = reachable.find(f => f.id === plannedTargetId);
-    const pick = planned ? {target: planned, why: `${me.name} attacks ${planned.name}`} : pickTarget(me, reachable, view);
+  if (opts.length && (upFoes.length || downedFoes.length)) {
+    let pool = inReach(upFoes);
+    const mode = me.params.attackDowned ?? 'nothing-else';
+    if (mode === 'always') pool = [...pool, ...inReach(downedFoes)];
+    else if (mode !== 'never' && !pool.length) pool = inReach(downedFoes);
+    const planned = pool.find(f => f.id === plannedTargetId);
+    const pick = planned ? {target: planned, why: `${me.name} attacks ${planned.name}`} : pickTarget(me, pool, view);
     if (pick) {
       const best = bestOption(me, opts, pick.target, view);
       if (best) {
-        attack = {option: best.option, targetId: pick.target.id, ev: best.ev, why: `${pick.why}. ${best.option.name}: ${best.why} = ${best.ev.toFixed(1)} expected`};
+        attack = {option: best.option, targetId: pick.target.id, ev: best.ev, priority: 3, why: `Priority 3 (${PRIORITIES[2].toLowerCase()}): ${pick.why}${isDowned(pick.target) ? ` (${pick.target.state === 'stable' ? 'stable' : 'dying'} at 0 HP)` : ''}. ${best.option.name}: ${best.why} = ${best.ev.toFixed(1)} expected`};
         if (best.option.kind === 'multi') attack.variant = bestVariant(best.option, pick.target);
         if (best.placement) attack.targetIds = best.placement.targets.map(t => t.id);
       }
     }
   }
-  let heal = null;
+  let rescue = null, heal = null;
   if (me.params.healBelow > 0) {
-    const hurt = [me, ...alliesOf(me, view)].filter(c => c.state !== 'dead' && pctHp(c) <= me.params.healBelow)
+    const heals = healing(me, slot).filter(ok);
+    const horizon = Number(view.rescueHorizon ?? 2);
+    const downed = alliesOf(me, view).filter(isDowned)
+      .sort((a, b) => (a.state === 'down' ? 0 : 1) - (b.state === 'down' ? 0 : 1) || damagePerRound(b, view) - damagePerRound(a, view) || String(a.id).localeCompare(String(b.id)));
+    for (const t of downed) {
+      const dpr = damagePerRound(t, view);
+      const best = heals.filter(o => inRange(me, o, t, view)).map(o => ({o, heal: expectedHeal(o, t)})).filter(x => x.heal > 0)
+        .map(x => ({...x, value: x.heal + dpr * horizon})).sort((a, b) => b.value - a.value)[0];
+      if (best) {
+        rescue = {option: best.o, targetId: t.id, ev: best.value, priority: 1, why: `Priority 1 (${PRIORITIES[0].toLowerCase()}): ${me.name} rescues ${t.name} (0 HP, ${t.state === 'stable' ? 'stable' : 'dying'}) with ${best.o.name} as ${slot === 'bonus' ? 'a bonus action, keeping the action free' : 'its action'}. Worth ${best.value.toFixed(1)}: restores ${best.heal.toFixed(1)} plus ${dpr.toFixed(1)} damage per round x ${horizon} rounds back in the fight`};
+        break;
+      }
+    }
+    const hurt = [me, ...alliesOf(me, view)].filter(c => c.state === 'up' && pctHp(c) <= me.params.healBelow)
       .sort((a, b) => pctHp(a) - pctHp(b) || String(a.id).localeCompare(String(b.id)));
     for (const t of hurt) {
-      const cands = healing(me, slot).filter(o => inRange(me, o, t, view) || (t.id === me.id));
+      const cands = heals.filter(o => inRange(me, o, t, view) || (t.id === me.id));
       const best = cands.map(o => ({o, ev: expectedHeal(o, t)})).sort((a, b) => b.ev - a.ev)[0];
-      if (best && best.ev > 0) { heal = {option: best.o, targetId: t.id, ev: best.ev, why: `${me.name} heals ${t.name}, who is at ${Math.round(pctHp(t))}% (threshold ${me.params.healBelow}%): ${best.o.name} restores up to ${best.ev.toFixed(1)}`}; break; }
+      if (best && best.ev > 0) { heal = {option: best.o, targetId: t.id, ev: best.ev, priority: 2, why: `Priority 2 (${PRIORITIES[1].toLowerCase()}): ${me.name} heals ${t.name}, who is at ${Math.round(pctHp(t))}% (threshold ${me.params.healBelow}%): ${best.o.name} restores up to ${best.ev.toFixed(1)}`}; break; }
     }
   }
+  if (rescue && (slot === 'bonus' || !attack || rescue.ev >= attack.ev)) return rescue;
   if (heal && (!attack || heal.ev >= attack.ev)) return heal;
   return attack;
+}
+
+/**
+ * A legendary action for `me` at the end of another creature's turn, or null. It scores every structured legendary option
+ * with the same rules as a normal action, within the points it has left, and uses the best only when it is worth at least
+ * `minPct` percent of its best normal action. With `leftover` (the end of the round) any useful option is used, so points
+ * are not wasted. At most one option; the engine asks again for the next creature.
+ */
+export function chooseLegendary(me, view, {minPct = 50, leftover = false} = {}) {
+  const left = me.legendary?.value ?? 0;
+  if (left < 1) return null;
+  const choice = chooseAction(me, view, 'legendary', null, {maxCost: left});
+  if (!choice || !(choice.ev > 0)) return null;
+  const normal = chooseAction(me, view, 'action');
+  const ref = normal ? normal.ev : 0;
+  const worth = ref > 0 ? choice.ev / ref * 100 : 100;
+  if (worth < minPct && !leftover) return null;
+  const cost = choice.option.cost ?? 1;
+  return {...choice, legendary: {cost, left: left - cost, max: me.legendary.max}, why: `Legendary action (${left - cost} of ${me.legendary.max} points left after this): ${choice.why}. Worth ${Math.round(worth)}% of a normal action (use at ${minPct}%${leftover ? ', or any use at the end of the round' : ''})`};
 }
 
 /** Opportunity attacks a path provokes: [{step, attackerId}] where step indexes the path cell that leaves reach. */

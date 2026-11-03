@@ -1,10 +1,11 @@
 /** The Battle Sim window (ApplicationV2): Setup, Run and Results. GM only. */
 import {MODULE_ID, VERSION, SPEEDS} from './constants.mjs';
 import {assertGM, simFlag, SimRefusal, runBlockedReason} from './guards.mjs';
-import {normalizeSetup, normalizeParams, sideForDisposition} from './plan.mjs';
-import {windowHtml, lineHtml, planHtml, statusLabel} from './view.mjs';
-import {readActions} from './foundry-world.mjs';
+import {normalizeSetup, normalizeParams, sideOf, OUT, DISPOSITION_KEYS} from './plan.mjs';
+import {windowHtml, lineHtml, planHtml, statusLabel, logHtml, combatantsListHtml} from './view.mjs';
+import {readActions, multiattackProblems} from './foundry-world.mjs';
 import {summaryText} from './report.mjs';
+import {fullReportText} from './report-text.mjs';
 import {windowSize, uiState, bindTablist, bindRadioGroups} from './ag-html.mjs';
 import {confirmDialog, confirmDanger, choiceDialog, formDialog, infoDialog, guardDirty, esc} from './ag-dialogs.mjs';
 import {capture, restore} from './keep-view.mjs';
@@ -32,6 +33,9 @@ export class BattleSimApp extends Base {
     this.engine = null;
     this.guard = guardDirty({status: () => this.element?.querySelector?.('.ag-footer__status'), message: 'Your Setup changes have not been saved.'});
     this.loadedFor = null;
+    this.order = this.ui.get('order', 'roster', ['roster', 'initiative']);
+    this.combatants = [];
+    this.activeId = null;
   }
 
   // ---------- context ----------
@@ -78,13 +82,19 @@ export class BattleSimApp extends Base {
     const flag = simFlag(scene);
     const tokens = this.tokenRows(scene);
     const draft = d?.draft ?? normalizeSetup({}, []);
-    const counts = {};
-    for (const a of Object.values(draft.assignments)) counts[a.side] = (counts[a.side] ?? 0) + 1;
+    const counts = {}, dispCounts = {};
+    for (const r of tokens) {
+      r.side = sideOf(draft, r);
+      if (r.side) counts[r.side] = (counts[r.side] ?? 0) + 1;
+      dispCounts[r.disposition] = (dispCounts[r.disposition] ?? 0) + 1;
+    }
     const source = flag?.sourceSceneId ? this.env.game.scenes?.get?.(flag.sourceSceneId) : null;
     const dirty = d ? JSON.stringify(d.draft) !== d.saved : false;
     const running = this.run.status === 'running' || this.run.status === 'paused';
     return {
-      version: VERSION, tab: this.tab, subtab: this.subtab, speed: this.speed, draft, tokens, counts, dirty, running,
+      version: VERSION, tab: this.tab, subtab: this.subtab, speed: this.speed, draft, tokens, counts, dispCounts, dirty, running,
+      multiRows: list(scene?.tokens).filter(t => t.actor).flatMap(t => multiattackProblems(t.actor).map(m => ({creature: t.name, ...m}))),
+      combatants: this.combatants, activeId: this.activeId, order: this.order, statusInfo: id => this.statusInfo(id),
       selectedToken: this.selectedToken, run: this.run, report: this.report,
       scene: scene ? {id: scene.id, name: scene.name, sim: flag, sourceName: source?.name ?? ''} : null,
       simScenes: list(this.env.game.scenes).filter(s => simFlag(s)).map(s => ({id: s.id, name: s.name, kind: simFlag(s).kind, viewed: s.id === scene?.id})),
@@ -151,20 +161,23 @@ export class BattleSimApp extends Base {
     const [kind, ...rest] = bind.split(':');
     const val = el.type === 'checkbox' ? el.checked : el.value;
     if (kind === 'side') {
-      if (!val) delete d.assignments[rest[0]]; else d.assignments[rest[0]] = {side: val, override: d.assignments[rest[0]]?.override ?? null};
-    } else if (kind === 'sideName') { const s = d.sides.find(x => x.key === rest[0]); if (s) s.name = String(val).trim().slice(0, 40) || s.name; }
+      // '' follows the token's disposition, 'out' sits out, otherwise a side key. Parameter overrides are kept.
+      const keep = d.assignments[rest[0]]?.override ?? null;
+      if (!val && !keep) delete d.assignments[rest[0]]; else d.assignments[rest[0]] = {side: val, override: keep};
+    } else if (kind === 'disp') { if (kind && rest[0] in d.dispositions) d.dispositions[rest[0]] = val === OUT ? '' : val; }
+    else if (kind === 'sideName') { const s = d.sides.find(x => x.key === rest[0]); if (s) s.name = String(val).trim().slice(0, 40) || s.name; }
+    else if (kind === 'sideDeath') { const s = d.sides.find(x => x.key === rest[0]); if (s) s.deathSaves = val; }
     else if (kind === 'sideParam') { const s = d.sides.find(x => x.key === rest[0]); if (s) s.params = normalizeParams({...s.params, [rest[1]]: val}); }
     else if (kind === 'override') {
-      const a = d.assignments[rest[0]];
-      if (a) {
-        const o = {...(a.override ?? {})};
-        if (val === '' || val === undefined) delete o[rest[1]]; else o[rest[1]] = val;
-        const full = normalizeParams(o);
-        a.override = Object.keys(o).length ? Object.fromEntries(Object.keys(o).map(k => [k, full[k]])) : null;
-      }
+      const a = (d.assignments[rest[0]] ??= {side: '', override: null});
+      const o = {...(a.override ?? {})};
+      if (val === '' || val === undefined) delete o[rest[1]]; else o[rest[1]] = val;
+      const full = normalizeParams(o);
+      a.override = Object.keys(o).length ? Object.fromEntries(Object.keys(o).map(k => [k, full[k]])) : null;
+      if (!a.override && !a.side) delete d.assignments[rest[0]];
     } else if (kind === 'rule') {
       const name = rest[0];
-      d.rules[name] = name === 'roundCap' ? Math.max(1, Math.min(200, Math.round(Number(val)) || d.rules.roundCap)) : el.type === 'checkbox' ? Boolean(val) : val;
+      d.rules[name] = name === 'roundCap' ? Math.max(1, Math.min(200, Math.round(Number(val)) || d.rules.roundCap)) : ['allyWeight', 'allyMargin', 'rescueHorizon', 'legendaryMinPct'].includes(name) ? (val === '' ? d.rules[name] : Number(val)) : el.type === 'checkbox' ? Boolean(val) : val;
     }
     this.touch();
     this.redraw();
@@ -178,6 +191,7 @@ export class BattleSimApp extends Base {
       case 'retry': return this.redraw();
       case 'select-token': this.selectedToken = data.token; return this.redraw();
       case 'speed': this.speed = SPEEDS.includes(data.speed) ? data.speed : this.speed; this.ui.set('speed', this.speed); return this.redraw();
+      case 'combatant-order': this.order = data.order === 'initiative' ? 'initiative' : 'roster'; this.ui.set('order', this.order); return this.redraw();
       case 'pause': this.engine?.pause(); return;
       case 'resume': this.engine?.resume(); return;
       case 'step': this.engine?.step(); return;
@@ -216,15 +230,15 @@ export class BattleSimApp extends Base {
         this.tell((await api.addCreature(scene, g.actors.get(r.actor), Math.min(20, Math.max(1, Number(r.count) || 1)))).notes);
         return this.redraw();
       }
-      case 'assign-disposition': {
-        const d = this.draftFor(scene).draft;
-        for (const t of list(scene.tokens)) { const side = sideForDisposition(t.disposition, d.sides); if (side && t.actor) d.assignments[t.id] = {side, override: d.assignments[t.id]?.override ?? null}; }
-        this.touch(); return this.redraw();
-      }
       case 'add-side': { const d = this.draftFor(scene).draft; if (d.sides.length < 4) { d.sides.push(normalizeSetup({sides: [...d.sides, {}]}).sides[d.sides.length]); this.touch(); } return this.redraw(); }
       case 'remove-side': {
         const d = this.draftFor(scene).draft;
-        if (d.sides.length > 2) { const gone = d.sides.pop(); for (const [id, a] of Object.entries(d.assignments)) if (a.side === gone.key) delete d.assignments[id]; this.touch(); }
+        if (d.sides.length > 2) {
+          const gone = d.sides.pop();
+          for (const [id, a] of Object.entries(d.assignments)) if (a.side === gone.key) { if (a.override) a.side = ''; else delete d.assignments[id]; }
+          for (const k of Object.keys(d.dispositions)) if (d.dispositions[k] === gone.key) d.dispositions[k] = '';
+          this.touch();
+        }
         return this.redraw();
       }
       case 'save-setup': return this.saveSetup();
@@ -239,11 +253,32 @@ export class BattleSimApp extends Base {
         if (!(await confirmDialog('Only GMs will see it.', {title: 'Post the summary to chat?', yes: 'Post summary'}))) return;
         await api.postSummary(this.report); this.env.ui?.notifications?.info('Summary posted to the GMs.'); return;
       }
-      case 'copy-summary':
-        try { await this.env.navigator?.clipboard?.writeText(summaryText(this.report)); this.env.ui?.notifications?.info('Summary copied.'); } catch { this.env.ui?.notifications?.warn('The browser did not allow copying.'); }
-        return;
+      case 'copy-summary': return this.copyText(summaryText(this.report), 'Summary');
+      case 'copy-full': return this.copyText(this.fullText(), 'Full report');
+      case 'download-report': return this.download();
       default: return;
     }
+  }
+
+  /** The full report as one string (Setup snapshot, roster, results, whole log). */
+  fullText() { return fullReportText({events: this.run.events, report: this.report, truncated: this.run.events.length >= 6000}); }
+
+  /** Copies text; when the browser refuses, shows it in a selectable box so nothing is lost. */
+  async copyText(text, label) {
+    try {
+      await this.env.navigator.clipboard.writeText(text);
+      this.env.ui?.notifications?.info(`${label} copied (${text.length.toLocaleString()} characters).`);
+    } catch {
+      await infoDialog(`${label}`, `<p>The browser did not allow copying. Select the text below and copy it.</p><textarea class="bsim-copybox" readonly rows="18" aria-label="${esc(label)}">${esc(text)}</textarea>`);
+    }
+  }
+  async download() {
+    const text = this.fullText();
+    const scene = this.scene()?.name ?? 'scene';
+    const name = `battle-sim-report-${scene.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'scene'}.txt`;
+    const save = this.env.foundry?.utils?.saveDataToFile ?? globalThis.foundry?.utils?.saveDataToFile;
+    if (typeof save !== 'function') return this.copyText(text, 'Full report');
+    save(text, 'text/plain', name);
   }
 
   async saveSetup() {
@@ -269,10 +304,11 @@ export class BattleSimApp extends Base {
     const setup = normalizeSetup(d.draft, list(scene.tokens).map(t => t.id));
     this.run = {status: 'running', round: 0, events: []};
     this.report = null;
+    this.combatants = []; this.activeId = null;
     this.tab = 'run';
     await this.redraw();
     try {
-      const {engine, done} = await this.api().run({scene, setup, speed: () => this.speed, onEvent: ev => this.onEvent(ev), onState: s => this.onState(s)});
+      const {engine, done} = await this.api().run({scene, setup, speed: () => this.speed, onEvent: ev => this.onEvent(ev), onState: s => this.onState(s), onSnapshot: s => this.onSnapshot(s)});
       this.engine = engine;
       done.then(res => { this.report = res.report; this.run.status = 'finished'; this.engine = null; this.tab = 'results'; this.redraw(); }).catch(err => this.fail(err));
     } catch (err) {
@@ -288,11 +324,40 @@ export class BattleSimApp extends Base {
     this.setText('[data-round]', s.round ? `Round ${s.round}` : '');
   }
   setText(sel, text) { const el = this.element?.querySelector?.(sel); if (el) el.textContent = text; }
+  /** Name and icon for a condition id, from Foundry's status effects. */
+  statusInfo(id) {
+    const se = this.env.CONFIG?.statusEffects;
+    const e = Array.isArray(se) ? se.find(x => x.id === id) : se?.[id];
+    const name = e?.name ?? e?.label ?? id;
+    return {name: this.env.game.i18n?.localize?.(name) ?? name, img: e?.img ?? e?.icon ?? ''};
+  }
+  /** Live data for the Combatants panel: kept as the latest snapshot and drawn straight away, or once per round on Instant. */
+  onSnapshot({creatures, activeId}) {
+    this.combatants = creatures.map(c => ({id: c.id, name: c.name, side: c.side, img: c.img, hp: c.hp, maxHp: c.maxHp, tempHp: c.tempHp, ac: c.ac, state: c.state, statuses: c.statuses, initiative: c.initiative, death: c.deathSaves ? c.death : null}));
+    this.activeId = activeId;
+    if (this.speed !== 'instant') this.updatePanel();
+  }
+  updatePanel() {
+    const el = this.tab === 'run' ? this.element?.querySelector?.('[data-combatants]') : null;
+    if (el) el.innerHTML = combatantsListHtml({list: this.combatants, sides: this.draftFor(this.scene())?.draft.sides ?? [], activeId: this.activeId, order: this.order, statusInfo: id => this.statusInfo(id)});
+  }
+  /** Rewrites the whole running report from the event list (used by Instant, which redraws once per round). */
+  flushLog() {
+    const log = this.tab === 'run' ? this.element?.querySelector?.('.bsim-log') : null;
+    if (!log) return;
+    log.innerHTML = logHtml(this.run.events);
+    log.scrollTop = log.scrollHeight;
+  }
   onEvent(ev) {
     this.run.events.push(ev);
     const log = this.tab === 'run' ? this.element?.querySelector?.('.bsim-log') : null;
     if (this.tab === 'run' && !log) return this.redraw();
     if (!log) return;
+    // Instant: no per-action drawing. The report catches up at the start of each round and at the end.
+    if (this.speed === 'instant') {
+      if (ev.kind === 'round' || ev.kind === 'end') { this.flushLog(); this.updatePanel(); this.setText('[data-status]', statusLabel(this.run.status)); }
+      return;
+    }
     const near = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
     if (ev.kind === 'plan') {
       const turns = log.querySelectorAll('[data-turn]');

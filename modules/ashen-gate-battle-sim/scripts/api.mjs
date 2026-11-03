@@ -7,6 +7,7 @@ import {assertGM, assertSimScene, runBlockedReason, isSimScene, simFlag} from '.
 import * as ops from './scene-ops.mjs';
 import {startRun, loadLastRun, runtime} from './runner.mjs';
 import {summaryText} from './report.mjs';
+import {multiattackProblems, multiattackHint} from './foundry-world.mjs';
 
 const gm = fn => (...args) => { assertGM(globalThis.game); return fn(...args); };
 
@@ -19,9 +20,27 @@ export async function postSummary(report, env = globalThis) {
   return env.ChatMessage.create({content: `<h3>Battle Sim</h3>${lines}`, whisper, speaker: {alias: 'Battle Sim'}, flags: {[MODULE_ID]: {summary: true}}});
 }
 
+const asList = c => (c?.values ? [...c.values()] : c?.contents ? [...c.contents] : Array.isArray(c) ? c : c ? [c] : []);
+
+/**
+ * Read-only Multiattack data check. Accepts a Scene (its tokens' actors), an Actor, or a list or collection of actors or
+ * tokens. Returns rows {creature, feature, problem, hint}; never writes and never guesses attacks from text.
+ */
+export function checkRoster(subject) {
+  const items = subject?.tokens ? asList(subject.tokens) : asList(subject);
+  const rows = [];
+  for (const it of items) {
+    const actor = it?.actor ?? it;
+    if (!actor?.items) continue;
+    for (const m of multiattackProblems(actor)) rows.push({creature: it?.actor ? (it.name ?? actor.name) : actor.name, feature: m.feature, problem: m.problem, hint: multiattackHint});
+  }
+  return rows;
+}
+
 export function createApi({open}) {
   return {
     version: VERSION,
+    checkRoster: gm(subject => checkRoster(subject)),
     open: gm(open),
     isRunning: () => Boolean(runtime.active),
     isSimScene: gm(scene => isSimScene(scene)),

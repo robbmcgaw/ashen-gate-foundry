@@ -26,7 +26,7 @@ function fakeContent() {
   return c;
 }
 
-const baseCtx = (over = {}) => ({version: '0.2.0', tab: 'setup', subtab: 'scene', speed: 'watch', draft: normalizeSetup({}, []), tokens: [], counts: {}, dirty: false, running: false, selectedToken: null,
+const baseCtx = (over = {}) => ({version: '0.3.2', tab: 'setup', subtab: 'scene', speed: 'watch', draft: normalizeSetup({}, []), tokens: [], counts: {}, dirty: false, running: false, selectedToken: null,
   run: {status: 'idle', round: 0, events: []}, report: null, scene: {id: 'S', name: '[TEST] Arena', sim: null}, simScenes: [], blocked: '', runBlocked: 'View a sim scene to run.', ...over});
 
 test('scroll positions and focus survive a re-render', () => {
@@ -64,7 +64,7 @@ test('a non-GM cannot construct the window', () => {
 test('window: header, three tabs, GM wording, empty states, footer primary on the right', () => {
   const html = windowHtml(baseCtx());
   assert.match(html, /<h1><span class="ag-header__brand">Ashen Gate<\/span> \| Battle Sim<\/h1>/);
-  assert.match(html, /class="ag-version">v0\.2\.0/);
+  assert.match(html, /class="ag-version">v0\.3\.2/);
   for (const t of ['Setup', 'Run', 'Results']) assert.ok(html.includes(`</i>${t}</button>`) || html.includes(`${t}</button>`));
   assert.match(html, /Make a test copy of this scene…/);
   assert.match(html, /Mark this scene as a sim scene…/);
@@ -109,4 +109,24 @@ test('rules tab has the flag-write toggle (off by default); run tab discloses ot
   assert.match(helpHtml(), /Writes to real actors/);
   const res = windowHtml(baseCtx({tab: 'results', report: {winner: null, rounds: 1, reason: 'x', sides: [], timeline: [], writes: [{verdict: 'flags', text: 'Blocked a flag write on the real actor Quest.'}]}}));
   assert.match(res, /Writes to real actors/); assert.match(res, /Blocked a flag write on the real actor Quest/);
+});
+
+test('Instant redraws the running report once per round; Fast and Watch append line by line', () => {
+  const mkApp = speed => {
+    const app = new BattleSimApp({}, {env: {game: {user: {isGM: true, id: 'u'}, scenes: [], combats: [], users: []}, canvas: {scene: null}}, api: () => ({lastRun: () => null, readSetup: () => ({})})});
+    const log = {innerHTML: '', scrollTop: 0, scrollHeight: 100, clientHeight: 50, inserts: 0, insertAdjacentHTML() { this.inserts++; }, querySelectorAll: () => [], };
+    Object.defineProperty(app, 'element', {value: {querySelector: sel => (sel === '.bsim-log' ? log : null)}});
+    app.tab = 'run'; app.speed = speed;
+    return {app, log};
+  };
+  const turn = {kind: 'turn', actor: {id: 'a', name: '[TEST] Bran', side: 'a'}};
+  const inst = mkApp('instant');
+  inst.app.onEvent({kind: 'start', sides: [], creatures: []});
+  inst.app.onEvent(turn); inst.app.onEvent(turn);
+  assert.equal(inst.log.inserts, 0); assert.equal(inst.log.innerHTML, '', 'nothing drawn during the round');
+  inst.app.onEvent({kind: 'round', round: 2});
+  assert.match(inst.log.innerHTML, /\[TEST\] Bran&#39;s turn/, 'caught up at the round start');
+  const fast = mkApp('fast');
+  fast.app.onEvent(turn);
+  assert.equal(fast.log.inserts, 1);
 });

@@ -45,9 +45,21 @@ test('every API call refuses a non-GM', async () => {
 test('the last report is stored on the sim scene, never in a world setting', async () => {
   const { storeReport, loadLastRun } = await import('../scripts/runner.mjs');
   const scene = {flags: {}, async update(u) { for (const [k, v] of Object.entries(u)) { const m = /^flags\.([^.]+)\.(.+)$/.exec(k); (this.flags[m[1]] ??= {})[m[2]] = v; } }, getFlag(m, k) { return this.flags[m]?.[k]; }};
-  await storeReport(scene, {winner: 'a'}, Array.from({length: 2000}, (_, n) => ({n})));
+  await storeReport(scene, {winner: 'a'}, [{kind: 'start'}, ...Array.from({length: 7000}, (_, n) => ({n}))]);
   const back = loadLastRun(scene);
   assert.equal(back.report.winner, 'a');
-  assert.equal(back.events.length, 1500);
+  assert.equal(back.events.length, 6000);
+  assert.equal(back.events[0].kind, 'start', 'the start event (setup and roster) is always kept');
   assert.equal(loadLastRun({getFlag: () => 'not json'}), null);
+});
+
+test('health bars are switched on for the sim tokens of a test copy only, and only when the rule is on', async () => {
+  const { showBarsOnCopy } = await import('../scripts/runner.mjs');
+  const mk = kind => { const calls = []; return {calls, getFlag: (m, k) => ({kind}), flags: {[MODULE_ID]: {sim: {kind}}}, updateEmbeddedDocuments: async (n, u) => calls.push([n, u])}; };
+  const parts = [{tokenId: 't1'}, {tokenId: 't2'}];
+  const copy = mk('copy'), dedicated = mk('dedicated'), off = mk('copy');
+  assert.equal(await showBarsOnCopy(copy, parts, {showBars: true}, {CONST: {TOKEN_DISPLAY_MODES: {ALWAYS: 50}}}), true);
+  assert.deepEqual(copy.calls[0], ['Token', [{_id: 't1', displayBars: 50}, {_id: 't2', displayBars: 50}]]);
+  assert.equal(await showBarsOnCopy(dedicated, parts, {showBars: true}), false); assert.equal(dedicated.calls.length, 0);
+  assert.equal(await showBarsOnCopy(off, parts, {showBars: false}), false); assert.equal(off.calls.length, 0);
 });

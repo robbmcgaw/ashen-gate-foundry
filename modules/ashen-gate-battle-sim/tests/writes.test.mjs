@@ -83,7 +83,7 @@ test('the report lists writes and the summary counts them', () => {
     {kind: 'end', winner: null, reason: 'x', round: 1}];
   const r = buildReport(ev);
   assert.equal(r.writes.length, 1); assert.equal(r.writes[0].verdict, 'flags');
-  assert.match(summaryText(r), /1 write to real actors was blocked or allowed/);
+  assert.match(summaryText(r), /Writes to real actors \(1\):/);
 });
 
 test('the Setup rule defaults off and is kept only when exactly true', () => {
