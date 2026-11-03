@@ -627,7 +627,7 @@
 .agch-app .agch-hotbar__targets { font-size: var(--ag-text-xs); white-space: nowrap; }
 /* 0.30.0: Mastery & marks is one strip that does not fold. The target count, Strain and the title sit together in the
    right corner; the marks wrap onto more lines and grow to the left of them, never under or over them. */
-.agch-app .agch-hotbar--marks, .agch-app .agch-hotbar--conds { display: block; }
+.agch-app .agch-hotbar--marks { display: block; }
 .agch-app .agch-marks { display: flex; align-items: center; gap: var(--ag-space-2); min-width: 0; }
 .agch-app .agch-marks__list { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--ag-space-1); }
 .agch-app .agch-marks__list > .agch-placed { margin: 0; }
@@ -746,15 +746,8 @@
 /* 0.34.0: Compact's GM Strain pill carries − and + (no Strain row in Compact). */
 .agch-app .agch-pill--strain .ag-btn { color: var(--ag-text); }
 
-/* 0.34.0: Conditions, right under Mastery & marks, in the same strip look: chips grow to the left; Self / Target, the
-   condition list and Apply sit in the right corner with the title. */
-.agch-app .agch-conds__end { flex-wrap: wrap; justify-content: flex-end; row-gap: var(--ag-space-1); }
-.agch-app .agch-conds__mode > button { min-height: 0; }
-.agch-app .agch-conds__recent { display: inline-flex; flex-wrap: wrap; gap: 0.25em; }
-.agch-app .agch-conds__quick img { width: 1em; height: 1em; object-fit: contain; }
-.agch-app .agch-conds__pick { width: auto; min-width: 7rem; max-width: 12rem; height: var(--ag-control-h-sm); padding-block: 0; font-size: var(--ag-text-sm); }
+/* 0.75.0: the self-condition chip tint stays (the NPC sheet's Conditions section uses it). */
 .agch-app .agch-placed > li.is-self { border-color: var(--ag-warn); background: var(--ag-warn-soft); }
-.agch-app .agch-hotbars > .agch-hotbar + .agch-hotbar { padding-top: var(--ag-space-1); border-top: 1px dashed var(--ag-border); }
 
 /* 0.34.0: the bottom bar (the Ashen Gate buttons in Full) with the Quick bar toggle at its end, and the quick bar drawer
    under it. Closed, the drawer is hidden and takes no room; open, the window grows by its height (sheet.fitDrawer). */

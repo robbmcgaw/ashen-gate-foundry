@@ -78,11 +78,10 @@ test('Compact Strain: the pill in the HP block for everyone (0.34.0: no Strain r
   assert.doesNotMatch(col, /agch-pill--strain|agch-strain/, 'no Cinders: nothing');
 });
 
-test('Compact Mastery & marks strip sits above the conditions and the quick bar drawer, outside the scrolling column, with the target count', async () => {
+test('Compact Mastery & marks strip sits above the quick bar drawer, outside the scrolling column, with the target count', async () => {
   const {html} = await render({modules: {'ashen-gate-cinders': cinders()}});
   assert.ok(html.indexOf('</aside>') < html.indexOf('aria-label="Mastery and marks"'), 'in the hotbars, not the column');
-  assert.ok(after(html, 'aria-label="Mastery and marks"', 'aria-label="Conditions"'));
-  assert.ok(after(html, 'aria-label="Conditions"', 'data-action="quick-toggle"'));
+  assert.ok(after(html, 'aria-label="Mastery and marks"', 'data-action="quick-toggle"'));
   assert.ok(after(html, 'data-action="quick-toggle"', 'aria-label="Quick bar"'));
   assert.match(html, /agch-hotbar__targets"><i class="fa-solid fa-crosshairs" aria-hidden="true"><\/i> No target/);
   assert.doesNotMatch(html, /agch-hotbar__strain/, '0.34.0: Compact shows Strain once, in the pill beside HP');
@@ -103,10 +102,9 @@ test('Compact stat line: initiative rolls, speed and proficiency; AC joins it on
   assert.match(noSlots, /agch-statline__label">AC<\/span><b>15<\/b>/);
 });
 
-test('Compact conditions: the strip under Mastery & marks (0.34.0), as in Full; no conditions box in the column', async () => {
+test('Compact conditions (0.75.0): no Conditions band anywhere on the Compact sheet', async () => {
   const {html} = await render({actor: makeActor({statuses: ['prone']})});
-  assert.doesNotMatch(column(html), /agch-conds/);
-  assert.match(html, /agch-hotbar--conds[\s\S]*Prone<button type="button" class="agch-placed__off" data-action="cond-remove"/);
+  assert.doesNotMatch(html, /agch-conds|agch-hotbar--conds|cond-remove|cond-apply|aria-label="Conditions"/);
 });
 
 test('Compact order and what stays: name, Cinder chips, art + slots, stat line, HP, abilities; header controls kept; no tabs', async () => {

@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {installGlobals, makeActor, users, FakeActorSheetV2} from './foundry-mock.mjs';
 import {createHubSheetClass, ACTIONS, EDITS} from '../scripts/sheet.mjs';
+import {createNpcSheetClass, NPC_ACTIONS, NPC_EDITS} from '../scripts/npc-sheet.mjs';
 import {identityChips} from '../scripts/character.mjs';
 import {professionsBox, professionIcon, professionLine, PROFESSION_ICON_FALLBACK} from '../scripts/views.mjs';
 import {clampShift, keepInside, placePopovers} from '../scripts/popover.mjs';
@@ -239,27 +240,43 @@ test('F: a player with Utilities follows its condition rules (canApply / canRemo
   assert.deepEqual(me.calls.at(-1), ['toggleStatusEffect', 'prone', {active: true}]);
 });
 
-test('F: chips for this character and the current targets; ✕ only where allowed; it takes the condition off', async () => {
+test('F: NPC sheet section (0.75.0): heading with the count, chips for this creature and the current targets; ✕ only where allowed; it takes the condition off', async () => {
   const me = makeActor({statuses: ['prone']}), enemy = foe('gob'); enemy.statuses.add('blinded');
   conditionWorld({user: users.owner, targets: [token(enemy)], actors: [me]});
-  const sheet = new Hub({document: me});
+  const NpcSheet = createNpcSheetClass(FakeActorSheetV2), sheet = new NpcSheet({document: me});
   let html = await sheet._renderHTML();
-  const strip = html.slice(html.indexOf('agch-hotbar--conds'), html.indexOf('agch-bottombar'));
+  const strip = html.slice(html.indexOf('agnpc-conds'));
+  assert.match(strip, /<h3 class="agnpc-conds__title">Conditions <span class="ag-badge"[^>]*>2<\/span><\/h3>/, 'the heading carries the count');
   assert.match(strip, /<li class="is-self"><img src="[^"]*" alt=""> Prone<button type="button" class="agch-placed__off" data-action="cond-remove" data-uuid="Actor\.actor1" data-status="prone"/);
   assert.match(strip, /<li class="is-target"><img src="[^"]*" alt=""> \[TEST\] gob: Blinded<\/li>/, 'not theirs: no ✕');
   assert.match(strip, /role="radiogroup" aria-label="Put the condition on"><button type="button" role="radio" aria-checked="true"[^>]*data-mode="self"/);
-  assert.match(strip, /data-mode="target"[^>]*>Target <span class="ag-badge">1<\/span>/, 'the target count, as marks use the same targets');
-  assert.ok(html.indexOf('agch-hotbar--marks') < html.indexOf('agch-hotbar--conds'), 'right under Mastery & marks');
-  const r = await sheet.dispatch('cond-remove', {dataset: {uuid: 'Actor.actor1', status: 'prone'}}, {});
+  assert.match(strip, /data-mode="target"[^>]*>Target <span class="ag-badge">1<\/span>/);
+  const r = await NPC_ACTIONS['cond-remove'](sheet, {dataset: {uuid: 'Actor.actor1', status: 'prone'}});
   assert.equal(r.ok, true); assert.deepEqual(me.calls.at(-1), ['toggleStatusEffect', 'prone', {active: false}]);
-  assert.match((await sheet.dispatch('cond-remove', {dataset: {uuid: enemy.uuid, status: 'blinded'}}, {})).error, /You don't own \[TEST\] gob/, 'refused in the action too');
-  await sheet.dispatch('cond-mode', {dataset: {mode: 'target'}}, {});
+  assert.match((await NPC_ACTIONS['cond-remove'](sheet, {dataset: {uuid: enemy.uuid, status: 'blinded'}})).error, /You don't own \[TEST\] gob/, 'refused in the action too');
+  await NPC_ACTIONS['cond-mode'](sheet, {dataset: {mode: 'target'}});
   assert.equal(sheet.condMode, 'target');
-  await EDITS['cond-pick'](sheet, {value: 'poisoned'});
+  NPC_EDITS['cond-pick'](sheet, {value: 'poisoned'});
   html = await sheet._renderHTML();
   assert.match(html, /<option value="poisoned" selected>Poisoned<\/option>/, 'the pick survives a redraw');
-  const apply = await sheet.dispatch('cond-apply', {dataset: {}, closest: () => null}, {});
+  const apply = await NPC_ACTIONS['cond-apply'](sheet, {dataset: {}, closest: () => null});
   assert.match(apply.error, /You don't own \[TEST\] gob/, 'Apply uses the mode and the pick');
+  // empty: the text and a zero count; observers: controls disabled and no ✕
+  game.user.targets = new Set();
+  const none = await new NpcSheet({document: makeActor()})._renderHTML();
+  assert.match(none, /No conditions/); assert.match(none, /agnpc-conds__title">Conditions <span class="ag-badge"[^>]*>0</);
+  installGlobals({user: users.observer});
+  const view = await new NpcSheet({document: makeActor({statuses: ['prone']})})._renderHTML();
+  assert.doesNotMatch(view, /data-action="cond-remove"/); assert.match(view, /data-action="cond-apply"[^>]*disabled/);
+});
+
+test('F: the NPC Conditions section has room: min-height on the chip area, wrapping chips, comfortable controls', () => {
+  const npcCss = fs.readFileSync(new URL('../styles/npc-sheet.css', import.meta.url), 'utf8');
+  assert.match(npcCss, /\.agnpc-conds__chips \{[^}]*min-height: 6\.5rem/);
+  assert.match(npcCss, /\.agnpc-conds__list \{[^}]*\}/);
+  assert.match(npcCss, /\.agnpc-conds__controls \{[^}]*flex-wrap: wrap/);
+  assert.match(npcCss, /\.agnpc-conds__pick \{[^}]*height: var\(--ag-control-h\)/);
+  assert.doesNotMatch(CSS, /agch-conds__|agch-hotbar--conds/, 'the character sheet stylesheet no longer carries the band');
 });
 
 // ---------- G: quick bar drawer ----------

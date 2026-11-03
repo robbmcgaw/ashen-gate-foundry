@@ -177,3 +177,15 @@ test('public API and live refresh: playerVisibility reads, GM-only writes; partn
   assert.equal(isPartnerSetting({key: 'ashen-gate-utilities.stashEnabled'}), true);
   assert.equal(isPartnerSetting({key: 'core.time'}), false);
 });
+
+test('0.75.0: an old saved playerVisibility with a conditions key loads without error; nothing is rewritten', async () => {
+  installGlobals({user: users.owner, settings: {playerVisibility: {conditions: false, hotbars: true, magic: false}}});
+  const saved = JSON.stringify(game.settings.get('ashen-gate-character-hub', 'playerVisibility'));
+  const r = v.readVisibility();
+  assert.equal(r.magic, false); assert.equal(r.hotbars, true);
+  assert.equal('conditions' in r, false, 'the retired key is ignored, not a part');
+  assert.equal(v.PARTS.some(p => p.key === 'conditions'), false);
+  assert.equal(JSON.stringify(game.settings.get('ashen-gate-character-hub', 'playerVisibility')), saved, 'the stored value is untouched');
+  const html = await new (createHubSheetClass(FakeActorSheetV2))({document: makeActor()})._renderHTML();
+  assert.doesNotMatch(html, /agch-conds/);
+});

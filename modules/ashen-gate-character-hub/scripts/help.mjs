@@ -73,10 +73,10 @@ export const HELP_SECTIONS = [
     '<strong>Journey → Biography</strong> is the same Biography as the standard sheet. If you own the character, type and press <strong>Save Changes</strong>. <strong>Cancel</strong> discards your edits. Other players see only the public biography and appearance.',
     'Click a section heading to fold it. The Hub remembers it for you on this computer.'
   ]],
-  ['Marks, conditions and the quick bar', [
+  ['Marks and the quick bar', [
     '<strong>Mastery &amp; marks</strong> (bottom): target a token (T), then click a mark such as Vex or Hunter\'s Mark. Click again to remove it. Marking an enemy needs the GM online.',
     'Sap and Slow put a real effect on the target. Vex marks the creature. Topple asks for the Constitution save. Cleave, Graze, Nick and Push only show their rule. The ✕ removes a mark early.',
-    '<strong>Conditions:</strong> pick <strong>Self</strong> or <strong>Target</strong>, pick a condition, then press <strong>Apply</strong>. Chips show current conditions, and ✕ removes one. These are real Foundry conditions. Your GM\'s rules decide whose you can change.',
+    'Conditions are managed in <strong>Ashen Gate | Utilities</strong> (the conditions window and tab). The Hub does not apply or remove them.',
     '<strong>Quick bar:</strong> the <strong>Quick bar</strong> button at the right end of the bottom bar opens it under the Hub. Drag an item or macro onto a slot. Click a slot to use it.',
     'Right-click a slot, or press Delete, to clear it. <strong>Undo</strong> shows for five seconds.',
     'The quick bar is <strong>always linked</strong> to page 1 of your Foundry hotbar, for the character whose Hub is in front. Change one and the other follows. Other pages are never touched.'
