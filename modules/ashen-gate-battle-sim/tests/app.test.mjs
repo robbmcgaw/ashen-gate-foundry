@@ -133,6 +133,6 @@ test('Instant redraws the running report once per round; Fast and Watch append l
 
 test('rules tab has the five AI priority switches, on by default, with the priority number in the label', () => {
   const rules = windowHtml(baseCtx({subtab: 'rules', scene: {id: 'S', name: 'x', sim: {kind: 'copy'}}}));
-  for (const k of ['aiSelfHealFlee', 'aiFinishLow', 'aiSkipDying', 'aiStabilize', 'aiHealerSafe']) assert.match(rules, new RegExp(`data-bind="rule:${k}" checked`), k);
+  for (const k of ['aiSelfHealFlee', 'aiFinishLow', 'aiSkipDying', 'aiStabilize', 'aiHealerSafe', 'aiValueEffects']) assert.match(rules, new RegExp(`data-bind="rule:${k}" checked`), k);
   assert.match(rules, /Priority 4: stabilize a dying ally/);
 });

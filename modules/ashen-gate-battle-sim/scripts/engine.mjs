@@ -70,7 +70,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       return reachable(me.cell, {w: me.w, h: me.h, maxFt, cellFt: grid.cellFt}, {inBounds: grid.inBounds, blocked: grid.blocked, blockedBy: c => taken.get(cellKey(c)) ?? null});
     };
     return {cellFt: grid.cellFt, creatures, grid, reachFor, lastTargets, rescueHorizon: Number(rules.rescueHorizon ?? 2), legendaryMinPct: Number(rules.legendaryMinPct ?? 50),
-      ai: {skipDying: rules.aiSkipDying !== false, finishLow: rules.aiFinishLow !== false, stabilize: rules.aiStabilize !== false, selfHealFlee: rules.aiSelfHealFlee !== false, healerSafe: rules.aiHealerSafe !== false}, friendlyFire: {avoid: rules.avoidFriendlyFire !== false, weight: Number(rules.allyWeight ?? 1), margin: Number(rules.allyMargin ?? 20)}};
+      ai: {skipDying: rules.aiSkipDying !== false, finishLow: rules.aiFinishLow !== false, stabilize: rules.aiStabilize !== false, selfHealFlee: rules.aiSelfHealFlee !== false, healerSafe: rules.aiHealerSafe !== false, valueEffects: rules.aiValueEffects !== false}, friendlyFire: {avoid: rules.avoidFriendlyFire !== false, weight: Number(rules.allyWeight ?? 1), margin: Number(rules.allyMargin ?? 20)}};
   }
   const find = (v, id) => v.creatures.find(c => c.id === id);
   const pace = async () => { const ms = DELAYS[speed()] ?? 0; if (ms) await world.sleep(ms); };

@@ -113,3 +113,20 @@ test('escape in the Foundry world: the better of Athletics and Acrobatics agains
     assert.equal(s.victim.effects.some(e => e.name === 'Grappled'), !ok);
   }
 });
+
+test('AI valuation: an option that applies prone is worth modestly more, chance-weighted and capped; never for an immune or already-prone target; off by the switch', () => {
+  const knock = {...sword, key: 'k', name: 'Slam', avg: 8, toHit: 6, applies: [{statuses: ['prone']}]};
+  const plain = {...sword, key: 'p', name: 'Stab', avg: 8, toHit: 6};
+  const ally = creature('a2', 'Fighter', 'a', {i: 1, j: 0}, {options: [{...sword, avg: 12, toHit: 8}]});
+  const me = creature('m', 'Brute', 'a', {i: 0, j: 0}, {options: [knock, plain]});
+  const tgt = creature('t', 'Elk', 'b', {i: 0, j: 1}, {ac: 12, options: [sword]});
+  const view = (t, extra = {}) => ({cellFt: 5, creatures: [me, ally, t], grid: openGrid(), lastTargets: new Map(), reachFor: () => new Map(), ...extra});
+  const a = evaluate(me, knock, tgt, view(tgt)), b = evaluate(me, plain, tgt, view(tgt));
+  assert.ok(a.ev > b.ev); assert.ok(a.ev <= b.ev * 1.5 + 0.5 + 1e-9, 'capped');
+  assert.match(a.why, /plus [\d.]+ for prone on the target/);
+  const imm = {...tgt, immune: ['prone']}, down = {...tgt, statuses: ['prone']};
+  assert.equal(evaluate(me, knock, imm, view(imm)).ev, evaluate(me, plain, imm, view(imm)).ev);
+  assert.equal(evaluate(me, knock, down, view(down)).ev, evaluate(me, plain, down, view(down)).ev);
+  const off = view(tgt, {ai: {valueEffects: false}});
+  assert.equal(evaluate(me, knock, tgt, off).ev, evaluate(me, plain, tgt, off).ev);
+});
