@@ -167,15 +167,15 @@ export function appearanceHtml(sheet) {
   return `<span class="agch-lookwrap">${hdrBtn('look-menu', 'Appearance', 'fa-solid fa-palette', 'Change how the Hub looks for you (only for you)', ` aria-haspopup="true" aria-expanded="${open}"`)}${open ? lookMenuHtml(sheet) : ''}</span>`;
 }
 /**
- * The header's "⋯" menu (0.33.0, CH-03/CH-04). 0.46.0: only Configure… (owner, GM), NPC Codex (when General Manager
- * offers it to this user) and Open native sheet, plus Restore backup… for the GM (the one extra GM item; only where
+ * The header's "⋯" menu (0.33.0, CH-03/CH-04). 0.46.0: only Configure… (owner, GM), People (when Codex, or older
+ * General Manager, offers it to this user) and Open native sheet, plus Restore backup… for the GM (the one extra GM item; only where
  * there are level backups). Level up, Appearance and Pop out moved to the header buttons; the name is edited with the
  * pencil beside it. With nothing to offer the button is not shown.
  */
 export function moreItems(sheet, ctx = null) {
   const configure = ctx && !ctx.limited && ctx.actor ? configureBtn(!ctx.editable) : '';
   const restore = ctx && !ctx.limited && ctx.actor ? restoreBtn(ctx.actor) : '';
-  const items = [[configure, 'Configure'], [codexBtn({menu: true}), 'NPC Codex'], [OPEN_NATIVE, 'Open native sheet'], [restore, 'Restore backup']];
+  const items = [[configure, 'Configure'], [codexBtn({menu: true}), 'People'], [OPEN_NATIVE, 'Open native sheet'], [restore, 'Restore backup']];
   return items.filter(([html]) => html);
 }
 const OPEN_NATIVE = btn('open-native', 'Open native sheet', {kind: 'ghost', extra: 'agch-menu__btn', icon: 'fa-solid fa-file-lines', always: true, title: 'Open the standard dnd5e character sheet'});

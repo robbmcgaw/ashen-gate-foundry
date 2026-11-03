@@ -30,7 +30,7 @@ export const HELP_SECTIONS = [
     '<strong>Compact</strong> (top right) shrinks the Hub to one narrow column. <strong>Full</strong> brings everything back.',
     '<strong>Appearance…</strong> changes how the Hub looks for you only. In Compact view it can also make the background see-through.',
     '<strong>Pop out</strong> moves the Hub into its own browser window, for example on a second screen. <strong>Pop in</strong> brings it back. Pop out shows only where Foundry can detach windows.',
-    'The <strong>⋯</strong> menu has <strong>Configure…</strong>, <strong>NPC Codex</strong> (if your GM shares it) and <strong>Open native sheet</strong>.',
+    'The <strong>⋯</strong> menu has <strong>Configure…</strong>, <strong>Open People…</strong> (if your GM shares People; it opens Codex on its People tab) and <strong>Open native sheet</strong>.',
     'If you only observe a character, you can look but not change or roll.',
     'Some tabs and parts show only if your GM has turned them on or the matching module is active.'
   ]],

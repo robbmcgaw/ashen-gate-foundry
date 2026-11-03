@@ -1,6 +1,6 @@
 /**
  * 0.46.0: the header holds Compact, Appearance, Pop out / Pop in and Level up as icon buttons; the ⋯ menu is only
- * Configure…, NPC Codex and Open native sheet (plus Restore backup… for the GM); the hotbar link has no option.
+ * Configure…, Open People… and Open native sheet (plus Restore backup… for the GM); the hotbar link has no option.
  * Mocked Foundry: this proves the markup, the actions and the CSS rules, not the live window or how it wraps.
  */
 import test from 'node:test';
