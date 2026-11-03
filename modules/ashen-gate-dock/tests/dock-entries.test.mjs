@@ -37,7 +37,7 @@ test('player dock with no modules: the same slots and buttons as General Manager
   assert.equal(dock.getAttribute('id'), DOCK_ID);
   assert.deepEqual(DOCK_SLOTS.map(s => s.id), ['portrait', 'combat', 'user-config', 'settings', 'ashen-gate']);
   assert.deepEqual(slotIds(dock), ['portrait', 'combat', 'user-config', 'settings', 'ashen-gate']);
-  assert.deepEqual(buttons(dock).filter(b => !['minimize', 'music', 'macros'].includes(b)), ['combat', 'user-config', 'settings', 'ashen-gate']);
+  assert.deepEqual(buttons(dock).filter(b => !['minimize', 'music', 'macros', 'move'].includes(b)), ['combat', 'user-config', 'settings', 'ashen-gate']);
 });
 
 test('Conditions and Quest Log buttons appear between Combat and User Settings, in that order, only for a module that is on and allows the player', async () => {
@@ -139,15 +139,15 @@ function gmEnv({modules = new Map(), extra = [], layout = '', corner = 'top-left
   const apply = () => applyGmDock({game, doc, registry, getSetting: k => settings[k], getUi: ui, peek: {}, memory: {}, storage: fakeStorage(), fromUuid: async () => null, openCustomize: () => true, setTimer: () => 0, clearTimer: () => {}});
   return {game, registry, doc, apply, settings, modules};
 }
-const gmButtons = d => d.querySelectorAll('[data-agm-dock]').map(b => b.getAttribute('data-agm-dock')).filter(b => b !== 'minimize' && b !== 'music' && b !== 'macros');
+const gmButtons = d => d.querySelectorAll('[data-agm-dock]').map(b => b.getAttribute('data-agm-dock')).filter(b => !['minimize', 'music', 'macros', 'move'].includes(b));
 
-test('GM default layout: the 14 built-in ids in the old order under the three old headings; Downtime is not in it', () => {
+test('GM default layout: the built-in ids in the old order under the three old headings; Downtime joins Prep and rules after Headquarters', () => {
   const e = gmEnv();
   const layout = L.defaultLayout();
   assert.deepEqual(layout.filter(i => i.t === 'h').map(i => [i.id, i.label]), [['h-run', 'Run the table'], ['h-prep', 'Prep and rules'], ['h-setup', 'Setup']]);
   assert.deepEqual(layout.filter(i => i.t === 'b').map(i => i.id),
-    ['combat', 'conditions', 'codex', 'utilities', 'quest-log', 'renown', 'battle-sim', 'professions', 'skill-trees', 'cinders', 'headquarters', 'manager', 'foundry-settings', 'user-settings']);
-  assert.ok(!layout.some(i => i.id === 'downtime' || i.id === 'quest-tracker'));
+    ['combat', 'conditions', 'codex', 'utilities', 'quest-log', 'renown', 'battle-sim', 'professions', 'skill-trees', 'cinders', 'headquarters', 'downtime', 'manager', 'foundry-settings', 'user-settings']);
+  assert.ok(!layout.some(i => i.id === 'quest-tracker'), 'the player-only tracker is not in the GM layout');
   assert.deepEqual(layout.map(i => i.id).slice(0, 9), ['h-run', 'combat', 'conditions', 'codex', 'utilities', 'quest-log', 'renown', 'battle-sim', 'h-prep']);
   assert.ok(e);
 });
@@ -159,10 +159,10 @@ test('GM dock draws core entries always and module entries only while that modul
   assert.deepEqual(gmButtons(dock), ['combat', 'codex', 'battle-sim', 'foundry-settings', 'user-settings', 'customize']);
 });
 
-test('GM entries are never gated by Player Access, and Player-only entries (Downtime, Quest tracker) do not show', async () => {
+test('GM entries are never gated by Player Access (Downtime shows), and the player-only Quest tracker does not', async () => {
   const modules = new Map([['ashen-gate-downtime', mod({open() {}, playerAccess: accessApi(() => {}, {on: false}).playerAccess})], ['ashen-gate-quest-manager', mod({open() {}, tracking: {set() {}, getState() {}}, playerAccess: accessApi(() => {}, {on: false}).playerAccess})]]);
   const e = gmEnv({modules}); const dock = e.apply(); await settle();
-  assert.deepEqual(gmButtons(dock), ['combat', 'quest-log', 'foundry-settings', 'user-settings', 'customize']);
+  assert.deepEqual(gmButtons(dock), ['combat', 'quest-log', 'downtime', 'foundry-settings', 'user-settings', 'customize']);
 });
 
 test('GM toggles: Conditions follows the overlay; a registered entry with a toggle closes when open', async () => {
@@ -235,4 +235,23 @@ test('installPlayerDock wires the registry: a registration reaches an open menu 
   assert.deepEqual(menuIds(dock), ['late']);
   stop(); assert.equal(doc.getElementById(DOCK_ID), null);
   registry.register({id: 'later', moduleId: 'm1', label: 'Later', open: () => {}}); await settle();
+});
+
+test('layout: a built-in missing from a saved layout (Downtime) goes under Prep and rules after Headquarters; one the GM already placed, moved or hid is left alone; nothing is written', () => {
+  const gmEnv2 = gmEnv();
+  const ids = [ 'combat', 'conditions', 'codex', 'utilities', 'quest-log', 'renown', 'battle-sim', 'professions', 'skill-trees', 'cinders', 'headquarters', 'manager', 'foundry-settings', 'user-settings' ];
+  const saved = JSON.stringify({v: 1, items: [{t: 'h', id: 'h-run', label: 'Run the table'}, ...ids.slice(0, 7).map(id => ({t: 'b', id, hidden: false})), {t: 'h', id: 'h-prep', label: 'Prep and rules'}, ...ids.slice(7, 11).map(id => ({t: 'b', id, hidden: false})),
+    {t: 'h', id: 'h-setup', label: 'Setup'}, ...ids.slice(11).map(id => ({t: 'b', id, hidden: false}))]});
+  const order = items => items.map(i => i.id);
+  const out = order(L.resolveLayout(saved).items);
+  assert.equal(out[out.indexOf('headquarters') + 1], 'downtime', 'right after Headquarters');
+  assert.ok(out.indexOf('downtime') < out.indexOf('h-setup'));
+  // The GM's own placement wins: moved to the top of Run the table, or hidden, or after Manager.
+  const moved = JSON.parse(saved); moved.items.splice(1, 0, {t: 'b', id: 'downtime', hidden: true});
+  const kept = L.resolveLayout(JSON.stringify(moved)).items; assert.equal(order(kept)[1], 'downtime'); assert.equal(kept[1].hidden, true); assert.equal(order(kept).filter(x => x === 'downtime').length, 1);
+  // Re-runnable: resolving what was resolved changes nothing, and the stored text is never rewritten by resolving.
+  const again = L.resolveLayout(L.serializeLayout(L.resolveLayout(saved).items)).items; assert.deepEqual(order(again), out);
+  // A layout without the Prep heading puts it at the end instead of inventing one.
+  const noPrep = JSON.stringify({v: 1, items: [{t: 'b', id: 'combat', hidden: false}]}); assert.ok(order(L.resolveLayout(noPrep).items).includes('downtime'));
+  assert.deepEqual(gmEnv2.game.calls, []);
 });

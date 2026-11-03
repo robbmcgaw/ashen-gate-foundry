@@ -117,7 +117,6 @@ export function createSidebarIdleCollapse({
   let timer = null, over = false, bound = null, unbind = null;
   const seconds = () => {
     try {
-      if (game?.user?.isGM) return 0;
       const n = Number(appearance?.getState?.()?.autoCollapseSeconds);
       return Number.isFinite(n) && n > 0 ? n : 0;
     } catch { return 0; }

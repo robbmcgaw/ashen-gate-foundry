@@ -15,7 +15,8 @@ import { ashenSource } from './presets/ashen-source.js';
 import { decideOwnership } from './presets/ashen-handshake.js';
 import { runMigration } from './presets/ashen-migration.js';
 import { installSidebarTabHider } from './sidebar-tabs.js';
-import { installSceneControlHider } from './scene-controls.js';
+import { installSceneToolPolicy } from './scene-tools.js';
+import { clearPosition } from './dock-position.js';
 import { startSidebarCollapsed } from './sidebar-collapse.js';
 import { installSidebarIdleCollapse } from './sidebar-idle.js';
 import { installPlayerDock } from './player-dock.js';
@@ -35,25 +36,32 @@ let failure = '';
 let state = null, registry = null, api = null;
 const stops = [];
 let setupWindow = null;
-let sceneControlsHider = null;
 
 const status = () => ({ state: running, reason: running === 'failed' ? failure : mode.reason, version: VERSION, contract: CONTRACT });
 
 function openSetup({ tab } = {}) {
   const Window = getSetupWindowClass();
   if (!Window) throw new Error('The Dock settings need Foundry V14 windows, which are not available here.');
-  const deps = { game, state, doc: document, fromUuid: globalThis.fromUuid, notify: m => toast(m), banner: running === 'standby' ? STANDBY_BANNER : '', openMaintenance: () => openMaintenance({ game, notify: m => toast(m) }) };
+  const deps = { game, state, doc: document, resetPosition, fromUuid: globalThis.fromUuid, notify: m => toast(m), banner: running === 'standby' ? STANDBY_BANNER : '', openMaintenance: () => openMaintenance({ game, notify: m => toast(m), resetGmView: () => api.resetGmView() }) };
   if (!setupWindow) setupWindow = new Window({ deps, tab: tab ?? 'player' });
   const win = setupWindow;
   return Promise.resolve(win.render({ force: true })).then(() => { if (tab) win.form?.show(tab); return win; });
 }
 
 /** For General Manager's Modules area later (ag-dock-setup/1): renders the same form into a container the host supplies. */
-function mountSetup({ container, tab = 'player', onDirty = () => {} } = {}) {
+function mountSetup({ container, tab = 'player', onDirty = () => {}, hideTabs = false } = {}) {
   if (!container) throw new TypeError('mount needs a container');
-  const form = createSetupForm(container.ownerDocument ?? document, { game, state, fromUuid: globalThis.fromUuid, notify: m => toast(m), onDirty, tab });
+  const form = createSetupForm(container.ownerDocument ?? document, { game, state, fromUuid: globalThis.fromUuid, notify: m => toast(m), onDirty, tab, hideTabs, resetPosition });
   container.append(form.root);
   return form;
+}
+
+/** This person's dock back at its preset on this device. */
+function resetPosition() {
+  const profile = game.user?.isGM ? 'gm' : 'player';
+  const dock = document.getElementById(profile === 'gm' ? 'agm-gm-dock' : 'agm-player-dock');
+  if (dock?.agmPositioner) { dock.agmPositioner.reset(); return true; }
+  return clearPosition(globalThis.localStorage, profile, game.user?.id);
 }
 
 function installChrome() {
@@ -65,6 +73,7 @@ function installChrome() {
   sidebarTabs = keep(() => installSidebarTabHider({ game, hooks: Hooks, doc, getUi, appearance: state }));
   keep(() => { startSidebarCollapsed({ game, hooks: Hooks, getUi, appearance: state }).run(); return null; });
   sidebarIdle = keep(() => installSidebarIdleCollapse({ game, hooks: Hooks, doc, getUi, appearance: state, onCollapsed: () => sidebarTabs?.apply?.(), isDockMenuOpen: () => Boolean(doc.getElementById('agm-player-dock')?.agmIsOpen?.()) }));
+  const sceneTools = keep(() => { const t = installSceneToolPolicy({ game, hooks: Hooks, getUi }); t.attach(state); return () => t.stop(); });
   keep(() => installPlayerDock({ game, hooks: Hooks, doc, getUi, appearance: state, registry, tracker, tabs: sidebarTabs, idle: sidebarIdle?.idle }));
   keep(() => installGmDock({ game, hooks: Hooks, doc, getUi, registry, tracker, getSetting: key => state.read(key), tabs: sidebarTabs, openCustomize: () => api.customize(), appearance: state }));
 }
@@ -75,7 +84,7 @@ Hooks.once('init', () => {
   registry = createRegistry({ game, fallback: ashenFallbackEntries(() => game.modules) });
   registerDockSettings({ game, onChange: (key, value, userId) => state.noteChange(key, value, userId) });
   setEntrySource(() => [...CORE_GM_ENTRIES, ...registry.entries('gm')]);
-  api = createApi({ game, registry, status, openSetup, mountSetup, notify: m => toast(m) });
+  api = createApi({ game, registry, state, status, openSetup, mountSetup, resetPosition, notify: m => toast(m) });
   const self = game.modules.get(MODULE_ID);
   if (self) self.api = api;
   // The Dock's own entry in Configure Settings > Module Settings. The window it opens is the same one api.open() shows.
@@ -86,10 +95,11 @@ Hooks.once('init', () => {
     }
     game.settings.registerMenu(MODULE_ID, 'setup', { name: 'Ashen Gate | Dock', label: 'Dock settings…', hint: 'The player dock, the GM dock and what players see on their own screen.', icon: 'fa-solid fa-grip', type: DockSettingsMenu, restricted: true });
   }
-  if (mode.mode === 'run') {
-    try { sceneControlsHider = installSceneControlHider({ game: { get user() { return globalThis.game?.user; } }, hooks: Hooks, doc: globalThis.document }); }
-    catch (error) { console.warn(`${LOG} Scene controls setting not installed`, error); }
-  }
+  // Recovery path: a keybinding (unbound by default; shown in Configure Controls) next to the Configure Settings button above.
+  try {
+    game.keybindings?.register?.(MODULE_ID, 'openSetup', { name: 'Open Dock settings', hint: 'Opens the Dock settings, even when the docks and tools are hidden.', editable: [], restricted: true,
+      onDown: () => { api.open().catch(error => toast(error?.message ?? String(error), true)); return true; } });
+  } catch (error) { console.warn(`${LOG} Keybinding not registered`, error); }
 });
 
 Hooks.once('ready', () => {
@@ -97,7 +107,6 @@ Hooks.once('ready', () => {
   if (mode.mode !== 'run') { running = 'standby'; Hooks.callAll('ag-dock.ready', api); return; }
   try {
     installChrome();
-    try { sceneControlsHider?.attach(state); } catch (error) { console.warn(`${LOG} Scene controls setting not applied`, error); }
     running = 'running';
     // Automatic, on a GM's load only. Copy-only; players see the same thing through the read-through before it runs.
     if (game.user?.isGM) void runMigration({ game, notify: m => toast(m) }).catch(error => console.warn(`${LOG} Settings not copied`, error));

@@ -43,6 +43,7 @@
  */
 import { isSidebarTabOpen, sharedPeek } from './sidebar-tabs.js';
 import { createPopoutPositions } from './popout-position.js';
+import { createDockPositioner } from './dock-position.js';
 import { applyLauncherHiding, applyPlayersList, createControlsLayout, shouldDockControls, toggleUserConfiguration, userConfigurationOpen } from './dock-controls.js';
 import { make, iconButton, roundToggle, readMinimized, writeMinimized, localStore, createDockShell, createPressedSync, createRunner, createTabToggler, installDockHooks, activateEntry, entryIsOpen,
   LIVE_HOOKS as CORE_LIVE_HOOKS, POPOUT_CLOSE_HOOKS as CORE_POPOUT_CLOSE_HOOKS, ACCESS_KEY_PREFIX as CORE_ACCESS_KEY_PREFIX } from './dock-core.js';
@@ -240,19 +241,20 @@ export function applyPlayerDock({ game, doc, appearance, registry, tracker = nul
   const existing = doc?.getElementById?.(DOCK_ID) ?? null;
   const corner = state.playerDockCorner ?? 'top-left';
   const place = dock => {
+    let where = corner;
+    try { if (dock) where = dock.agmPositioner?.apply?.() ?? corner; } catch { where = corner; }
     try {
       // 0.85.0: the corner always applies, with or without docked controls. (The removed 0.83.0 stack used to override it.)
       const controls = Boolean(dock) && shouldDockControls({ isGM, setting: state.dockSceneControls === true, dockShown: true });
       const pullNav = !isGM && state.pullSceneNavigationLeft === true;
-      if (dock) layout?.enable({ dock, corner, controls, pullNav });
+      if (dock) layout?.enable({ dock, corner: where, controls, pullNav });
       else { layout?.disable(); if (pullNav) layout?.enableNavOnly?.(); }
     } catch (error) { console.warn('[ashen-gate-dock] Scene controls not moved', error); }
   };
   // 0.107.0: the Actors-sidebar launchers hide while the dock shows (a minimized dock still shows), when Setup says so.
   const launchers = dockShown => applyLauncherHiding({ game, doc, dockShown, state });
-  if (!show) { existing?.remove(); place(null); launchers(false); return null; }
+  if (!show) { try { existing?.agmPositioner?.destroy?.(); } catch { /* none */ } existing?.remove(); place(null); launchers(false); return null; }
   if (existing) {
-    if (existing.getAttribute('data-corner') !== corner) existing.setAttribute('data-corner', corner);
     existing.agmRefresh?.();
     place(existing);
     launchers(true);
@@ -281,6 +283,7 @@ export function applyPlayerDock({ game, doc, appearance, registry, tracker = nul
     notify
   } });
   doc.body.append(dock);
+  try { dock.agmPositioner = createDockPositioner({ doc, win: doc.defaultView ?? globalThis.window, dock, profile: 'player', userId, storage, getPreset: () => appearance?.getState?.()?.playerDockCorner ?? 'top-left', onChange: () => { try { layout?.measure(); } catch { /* next render */ } }, noun: 'player dock' }); } catch (error) { console.warn('[ashen-gate-dock] Dock position not wired', error); }
   place(dock);
   launchers(true);
   return dock;

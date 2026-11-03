@@ -42,7 +42,8 @@ test('every control shows what is saved, with scope badges', () => {
   assert.equal(key(e, 'playerDock').checked, true); assert.equal(key(e, 'hideLaunchersWithDock').checked, true); assert.equal(key(e, 'hidePlayersList').checked, false);
   assert.equal(key(e, 'autoCollapseSeconds').value, '30');
   assert.equal(e.root.querySelectorAll('[data-agm-setup-corner="playerDockCorner"]').find(r => r.checked).getAttribute('value'), 'bottom-right');
-  assert.deepEqual(e.root.querySelectorAll('.ag-badge').map(b => b.textContent), ['Everyone (world)', 'Everyone (world)', 'Everyone (world)', 'This device', 'Follows you']);
+  const badges = e.root.querySelectorAll('.ag-badge').map(b => b.textContent);
+  for (const b of ['Everyone (world)', 'This device', 'Follows you', 'Applies now']) assert.ok(badges.includes(b), b);
 });
 
 test('switching sub-tabs loses nothing: the draft is one, and nothing is saved until Save Changes', async () => {
@@ -151,4 +152,130 @@ test('the window class needs Foundry\'s ApplicationV2 and asks before closing wi
 test('Maintenance preview speaks in plain words and shows what will happen', () => {
   const html = previewHtml([{key: 'playerDock', scope: 'world', from: true, to: true, action: 'copy'}, {key: 'hidePlayersList', scope: 'world', from: null, to: null, action: 'skip-unset'}]);
   assert.match(html, /Show the player dock/); assert.match(html, /Will be copied/); assert.match(html, /1 setting from General Manager can still be copied/); assert.doesNotMatch(html, /playerDock|skip-unset/);
+});
+
+// ---- Dock 0.2.0: the matrix, the separate switches, the GM profile
+const D = 'ashen-gate-dock';
+const gmRow = (key, value) => ({key: `${D}.${key}`, value, user: 'g1'});
+const tools = j => JSON.stringify({v: 1, groups: j});
+const panel = (e, name) => e.root.querySelector(`[data-agm-panel="${name}"]`);
+const inPanel = (e, name, sel) => panel(e, name).querySelector(sel);
+const shownTool = (e, profileTab, id) => inPanel(e, profileTab, `[data-agm-matrix-tool="${id}"]`);
+
+test('Region Controls and Journal Note controls are two separate switches in each profile, and a world with the old single switch shows both on', () => {
+  const e = env({rows: [{key: 'ashen-gate-manager.hidePlayerSceneTools', value: true}]});
+  assert.equal(key(e, 'hideRegionControls').checked, true); assert.equal(key(e, 'hideNoteControls').checked, true);
+  assert.ok(key(e, 'gmHideRegionControls') && key(e, 'gmHideNoteControls'), 'the GM profile has its own pair'); assert.equal(key(e, 'gmHideRegionControls').checked, false);
+});
+
+test('each Interface switch saves on its own: Region only, Note only, and the old key is left alone', async () => {
+  const e = env();
+  await tick(key(e, 'hideRegionControls'), {checked: true}); await e.form.save();
+  assert.deepEqual(e.game.calls.map(c => [c[1], c[2]]), [['hideRegionControls', true]]);
+  assert.equal(e.game.world.some(r => r.key === 'ashen-gate-dock.hidePlayerSceneTools'), false, 'the old key is never written');
+  e.game.calls.length = 0; await tick(key(e, 'hideRegionControls'), {checked: false}); await tick(key(e, 'hideNoteControls'), {checked: true}); await e.form.save();
+  assert.deepEqual(e.game.calls.map(c => [c[1], c[2]]).sort(), [['hideNoteControls', true], ['hideRegionControls', false]]);
+});
+
+test('every Interface toggle is there for both profiles and saves to the right key', async () => {
+  const e = env();
+  for (const k of ['hidePlayersList', 'collapsePlayerSidebar', 'gmHidePlayersList', 'gmCollapseSidebar', 'pullSceneNavigationLeft', 'gmPullSceneNavigationLeft', 'dockSceneControls', 'gmDockSceneControls']) await tick(key(e, k), {checked: true});
+  await tick(key(e, 'gmAutoCollapseSeconds'), {value: '20'}); await tick(key(e, 'autoCollapseSeconds'), {value: '0'});
+  assert.equal(await e.form.save(), true);
+  const got = Object.fromEntries(e.game.calls.map(c => [c[1], c[2]]));
+  assert.deepEqual(got, {hidePlayersList: true, collapsePlayerSidebar: true, gmHidePlayersList: true, gmCollapseSidebar: true, pullSceneNavigationLeft: true, gmPullSceneNavigationLeft: true, dockSceneControls: true, gmDockSceneControls: true, gmAutoCollapseSeconds: 20, autoCollapseSeconds: 0});
+});
+
+test('Scene tools: a tool toggle and a group toggle save as deviations into that profile\'s policy only', async () => {
+  const e = env();
+  await tick(shownTool(e, 'player', 'tokens.target'), {checked: false}); await tick(inPanel(e, 'player', '[data-agm-matrix-show="drawings"]'), {checked: false});
+  await tick(shownTool(e, 'gm', 'walls.wall'), {checked: false});
+  assert.match(inPanel(e, 'player', '[data-agm-matrix-summary]').textContent, /2 hidden/);
+  assert.equal(await e.form.save(), true);
+  assert.deepEqual(JSON.parse(e.game.settings.get(D, 'playerTools')), {v: 1, groups: {tokens: {tools: {target: false}}, drawings: {show: false}}});
+  assert.deepEqual(JSON.parse(e.game.settings.get(D, 'gmTools')), {v: 1, groups: {walls: {tools: {wall: false}}}});
+});
+
+test('Scene tools: "New tools added later: Hide", the Token tools only preset (which also sets the Region and Note switches), and Show everything', async () => {
+  const e = env();
+  assert.equal(inPanel(e, 'player', '[data-agm-matrix-group="walls"]'), null, 'players are not offered GM-only groups');
+  inPanel(e, 'player', '[data-agm-matrix-preset="tokens"]').click();
+  assert.equal(key(e, 'hideRegionControls').checked, true); assert.equal(key(e, 'hideNoteControls').checked, true);
+  assert.equal(await e.form.save(), true);
+  const p = JSON.parse(e.game.settings.get(D, 'playerTools'));
+  assert.deepEqual(p.groups.tokens, {tools: {select: true, target: true, ruler: true}, others: 'hide'}); assert.equal(p.groups.drawings.show, false); assert.ok(!p.groups.regions && !p.groups.notes);
+  inPanel(e, 'player', '[data-agm-matrix-preset="everything"]').click();
+  assert.equal(key(e, 'hideRegionControls').checked, false); assert.equal(await e.form.save(), true);
+  assert.equal(e.game.settings.get(D, 'playerTools'), ''); assert.equal(e.game.settings.get(D, 'hideRegionControls'), false);
+});
+
+test('Regions and Notes folds show only tools; their group is the Interface switch (one state, not two)', () => {
+  const e = env();
+  const fold = inPanel(e, 'player', '[data-agm-matrix-group="regions"]');
+  assert.equal(fold.querySelector('[data-agm-matrix-show]'), null); assert.ok(fold.querySelector('[data-agm-matrix-tool="regions.rectangle"]'));
+});
+
+test('lockout guards in the form: a GM cannot switch off Tokens, Select, Chat or Settings; the controls are disabled and say so', () => {
+  const e = env({isGM: true});
+    assert.equal(inPanel(e, 'gm', `[data-agm-matrix-show="tokens"]`).disabled, true); assert.equal(inPanel(e, 'gm', `[data-agm-matrix-tool="tokens.select"]`).disabled, true);
+  assert.equal(inPanel(e, 'gm', `[data-agm-matrix-tool="tokens.target"]`).disabled, false);
+  const tabs = e.root.querySelectorAll('[data-agm-setup-tab][data-agm-profile="gm"]').filter(i => i.disabled).map(i => i.getAttribute('data-agm-setup-tab')).sort(); assert.deepEqual(tabs, ['chat', 'settings']);
+  const playerTabs = e.root.querySelectorAll('[data-agm-setup-tab][data-agm-profile="player"]').filter(i => i.disabled).map(i => i.getAttribute('data-agm-setup-tab')); assert.deepEqual(playerTabs, ['chat']);
+});
+
+test('GM tab sidebar tabs: Keep Chat only still keeps Settings, and saves to the GM key', async () => {
+  const e = env({isGM: true});
+  e.root.querySelector('[data-agm-tab-preset="chat"][data-agm-profile="gm"]').click();
+  assert.equal(await e.form.save(), true);
+  const stored = JSON.parse(e.game.settings.get(D, 'gmSidebarTabs')); assert.ok(!stored.hide.includes('settings') && !stored.hide.includes('chat')); assert.ok(stored.hide.includes('journal'));
+  assert.equal(e.game.settings.get(D, 'playerSidebarTabs'), '', 'the players\' checklist is untouched');
+});
+
+test('a draft that would take the Tokens tools away from docked scene controls is refused with a plain message', async () => {
+  const e = env();
+  await tick(key(e, 'dockSceneControls'), {checked: true});
+  for (const t of ['select', 'target', 'ruler']) await tick(shownTool(e, 'player', `tokens.${t}`), {checked: false});
+  assert.equal(await e.form.save(), false); assert.match(e.root.querySelector('[data-agm-setup-message]').textContent, /Tokens group with at least one tool/); assert.deepEqual(e.game.calls, []);
+  await tick(shownTool(e, 'player', 'tokens.select'), {checked: true}); assert.equal(await e.form.save(), true);
+});
+
+test('safe mode shows a note on the GM tab, and the saved policy still loads into the matrix', async () => {
+  const storage = fakeStorage(); storage.setItem('ashen-gate-dock.safe', '1');
+  const game = makeGame({isGM: true, userId: 'g1', rows: [gmRow('gmTools', tools({tiles: {show: false}}))], storage}); registerDockSettings({game});
+  const state = createDockState({game, source: ashenSource, storage}); const doc = new FakeDocument(); doc.querySelectorAll = s => s.includes('#sidebar-tabs') ? [] : doc.body.querySelectorAll(s);
+  const form = createSetupForm(doc, {game, state, fromUuid: async () => null, askDiscard: async () => true}); doc.body.append(form.root);
+  assert.ok(form.root.querySelector('[data-agm-safe-note]'));
+  const tile = form.root.querySelector('[data-agm-panel="gm"]').querySelector('[data-agm-matrix-show="tiles"]'); assert.equal(tile.checked, false, 'the form edits what is saved; safe mode only stops it hiding anything in this browser');
+});
+
+test('the reset-position button is on the GM Dock tab, applies at once, and says what happened', () => {
+  let calls = 0; const storage = fakeStorage(); const game = makeGame({isGM: true, userId: 'g1', storage}); registerDockSettings({game});
+  const state = createDockState({game, source: ashenSource, storage}); const doc = new FakeDocument(); doc.querySelectorAll = s => s.includes('#sidebar-tabs') ? [] : doc.body.querySelectorAll(s);
+  const form = createSetupForm(doc, {game, state, fromUuid: async () => null, resetPosition: () => { calls++; return true; }}); doc.body.append(form.root);
+  form.root.querySelector('[data-agm-setup-act="reset-position"]').click(); assert.equal(calls, 1); assert.match(form.root.querySelector('[data-agm-position-note]').textContent, /back at its corner/);
+  assert.equal(form.isDirty(), false, 'an applies-now action is not part of the draft');
+});
+
+test('hosted use: hideTabs leaves out the tab row, the host drives show(), and the draft survives detach and attach', async () => {
+  const storage = fakeStorage(); const game = makeGame({isGM: true, userId: 'g1', storage}); registerDockSettings({game});
+  const state = createDockState({game, source: ashenSource, storage}); const doc = new FakeDocument(); doc.querySelectorAll = s => s.includes('#sidebar-tabs') ? [] : doc.body.querySelectorAll(s);
+  const form = createSetupForm(doc, {game, state, fromUuid: async () => null, hideTabs: true, tab: 'gm'});
+  const host = doc.createElement('div'); doc.body.append(host); host.append(form.root);
+  assert.equal(form.root.querySelector('[role="tablist"]'), null); assert.equal(form.root.querySelector('[data-agm-panel="gm"]').hidden, false);
+  form.show('player'); assert.equal(form.root.querySelector('[data-agm-panel="player"]').hidden, false);
+  const box = form.root.querySelector('[data-agm-setup-key="hidePlayersList"]'); box.checked = true; box.dispatch('change'); box.focus();
+  const panels = form.root.querySelector('[data-agm-setup-panels]'); panels.scrollTop = 90;
+  form.detach(); const next = doc.createElement('div'); doc.body.append(next); panels.scrollTop = 0; form.attach(next);
+  assert.equal(panels.scrollTop, 90); assert.equal(doc.activeElement, box); assert.equal(box.checked, true); assert.equal(form.isDirty(), true);
+  let asked = 0; assert.equal(await form.confirmLeave().then(v => { asked++; return v; }), false, 'dirty: leaving asks first (no dialog available here, so it stays)'); assert.equal(asked, 1);
+});
+
+test('confirmLeave: keeping the edits leaves them; discarding drops the draft (controls back to what is saved) and a clean form leaves without asking', async () => {
+  let asked = 0, answer = false;
+  const e = env({askDiscard: async () => { asked++; return answer; }});
+  assert.equal(await e.form.confirmLeave(), true); assert.equal(asked, 0, 'clean: no question');
+  await tick(key(e, 'hidePlayersList'), {checked: true});
+  assert.equal(await e.form.confirmLeave(), false); assert.equal(asked, 1); assert.equal(key(e, 'hidePlayersList').checked, true); assert.equal(e.form.isDirty(), true);
+  answer = true; assert.equal(await e.form.confirmLeave(), true);
+  assert.equal(key(e, 'hidePlayersList').checked, false); assert.equal(e.form.isDirty(), false); assert.deepEqual(e.game.calls, [], 'nothing was written');
 });

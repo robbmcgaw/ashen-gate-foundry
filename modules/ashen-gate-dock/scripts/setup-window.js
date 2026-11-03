@@ -12,8 +12,8 @@ import { infoDialog } from './ag-dialogs.mjs';
 const label = (doc, tag, attrs, value) => { const el = make(doc, tag, attrs); el.textContent = value; return el; };
 
 /** The window chrome around a Setup form: returns {root, form}. Separate from Foundry so it can be tested with a mocked DOM. */
-export function createSetupShell(doc, { game, state, fromUuid, notify, onMaintenance, onHelp, tab, onDirty, onCancel, askDiscard, banner = '' }) {
-  const form = createSetupForm(doc, { game, state, fromUuid, notify, tab, onDirty, onCancel, askDiscard });
+export function createSetupShell(doc, { game, state, fromUuid, notify, onMaintenance, onHelp, tab, onDirty, onCancel, askDiscard, banner = '', resetPosition }) {
+  const form = createSetupForm(doc, { game, state, fromUuid, notify, tab, onDirty, onCancel, askDiscard, resetPosition });
   const helpBtn = make(doc, 'button', { type: 'button', class: 'ag-btn ag-btn--ghost ag-btn--sm', 'data-agm-act': 'help' }, [make(doc, 'i', { class: 'fa-solid fa-circle-question', 'aria-hidden': 'true' })]);
   helpBtn.append(label(doc, 'span', {}, ' Help'));
   const maintBtn = make(doc, 'button', { type: 'button', class: 'ag-btn ag-btn--ghost ag-btn--sm', 'data-agm-act': 'maintenance' }, [make(doc, 'i', { class: 'fa-solid fa-screwdriver-wrench', 'aria-hidden': 'true' })]);

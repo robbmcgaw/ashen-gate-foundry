@@ -70,7 +70,9 @@ export function tabElements(doc, tabId) {
 const inTabColumn = el => Boolean(el.closest?.('#sidebar-tabs') || el.closest?.('#sidebar-tabs li') || el.matches?.('#sidebar-tabs li'));
 
 /** Hide only for a non-GM user, and only a tab the checklist does not keep. */
-export const shouldHideTab = ({ isGM, policy, tabId }) => !isGM && !tabKept(policy, tabId);
+/** Tabs the GM can never hide from themselves: Chat and Settings (how they reach everything else, including the Dock settings). */
+export const GM_PROTECTED_TABS = Object.freeze(['chat', 'settings']);
+export const shouldHideTab = ({ isGM, policy, tabId }) => !tabKept(policy, tabId) && !(isGM && GM_PROTECTED_TABS.includes(tabId));
 
 /**
  * Hides or restores the elements, remembering which ones we hid (and whether Foundry already had them hidden) so showing again
@@ -114,7 +116,7 @@ export function applySidebarTabs({ game, doc, ui, appearance, peek = sharedPeek 
   const state = appearance?.getState?.() ?? {};
   const isGM = Boolean(game?.user?.isGM);
   const policy = cleanPolicy(state.playerSidebarTabs);
-  const limited = !isGM && !isEverything(policy);
+  const limited = !isEverything(policy);
   const active = activeTab(ui);
   if (peek.tab) {
     if (active === peek.tab) peek.armed = true;

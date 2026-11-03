@@ -5,6 +5,7 @@
  */
 import { MODULE_ID } from './config.js';
 import { cleanPolicy, parseStoredPolicy, serializePolicy } from './sidebar-policy.js';
+import { cleanToolPolicy, serializeToolPolicy } from './tool-policy.js';
 
 export const CORNERS = Object.freeze({ 'top-left': 'Top left', 'top-right': 'Top right', 'bottom-left': 'Bottom left', 'bottom-right': 'Bottom right' });
 export const DEFAULT_CORNER = 'top-left';
@@ -24,6 +25,12 @@ const tabs = raw => {
   return policy ? { ok: true, value: serializePolicy(policy) } : { ok: false };
 };
 const text = raw => typeof raw === 'string' ? { ok: true, value: raw } : { ok: false };
+/** '' means not set (hide nothing); anything else must be a valid scene tool policy. */
+const toolPolicy = raw => {
+  if (raw === '' || raw === undefined || raw === null) return { ok: true, unset: true, value: '' };
+  const policy = cleanToolPolicy(raw);
+  return policy ? { ok: true, value: serializeToolPolicy(policy) } : { ok: false };
+};
 
 /** scope: 'world' | 'client' | 'user'. `state` is the name in getState() (the names the chrome files read). */
 export const SETTING_DEFS = Object.freeze([
@@ -37,6 +44,18 @@ export const SETTING_DEFS = Object.freeze([
   { key: 'pullSceneNavigationLeft', state: 'pullSceneNavigationLeft', scope: 'world', type: Boolean, default: false, clean: bool, name: 'Pull the scene navigation to the left', hint: 'Players only.' },
   { key: 'hideLaunchersWithDock', state: 'hideLaunchersWithDock', scope: 'world', type: Boolean, default: true, clean: bool, name: 'Hide the Actors sidebar launchers while the dock is showing', hint: 'On by default.' },
   { key: 'playerSidebarTabs', state: 'playerSidebarTabs', scope: 'world', type: String, default: '', clean: tabs, name: 'Sidebar tabs players keep', hint: 'Which sidebar tabs players see. Chat is always kept.' },
+  { key: 'hideRegionControls', state: 'hideRegionControls', scope: 'world', type: Boolean, default: false, fallbackKey: 'hidePlayerSceneTools', clean: bool, name: 'Hide Region Controls from players\' scene controls', hint: 'Only the buttons are hidden.' },
+  { key: 'hideNoteControls', state: 'hideNoteControls', scope: 'world', type: Boolean, default: false, fallbackKey: 'hidePlayerSceneTools', clean: bool, name: 'Hide Journal Note controls from players\' scene controls', hint: 'Only the buttons are hidden.' },
+  { key: 'playerTools', state: 'playerTools', scope: 'world', type: String, default: '', clean: toolPolicy, name: 'Scene tools players see', hint: 'Deviations from showing everything.' },
+  { key: 'gmHideRegionControls', state: 'gmHideRegionControls', scope: 'user', type: Boolean, default: false, clean: bool, name: 'Hide Region Controls from my scene controls', hint: 'Follows you to every device.' },
+  { key: 'gmHideNoteControls', state: 'gmHideNoteControls', scope: 'user', type: Boolean, default: false, clean: bool, name: 'Hide Journal Note controls from my scene controls', hint: 'Follows you to every device.' },
+  { key: 'gmHidePlayersList', state: 'gmHidePlayersList', scope: 'user', type: Boolean, default: false, clean: bool, name: 'Hide the players list from me', hint: 'Follows you to every device.' },
+  { key: 'gmCollapseSidebar', state: 'gmCollapseSidebar', scope: 'user', type: Boolean, default: false, clean: bool, name: 'Start my sidebar collapsed', hint: 'Applied once when you load the game.' },
+  { key: 'gmAutoCollapseSeconds', state: 'gmAutoCollapseSeconds', scope: 'user', type: Number, default: 0, clean: seconds, name: 'Auto-collapse my chat and Settings after (seconds)', hint: '0 turns it off.' },
+  { key: 'gmSidebarTabs', state: 'gmSidebarTabs', scope: 'user', type: String, default: '', clean: tabs, name: 'Sidebar tabs I keep', hint: 'Chat and Settings are always kept for you.' },
+  { key: 'gmPullSceneNavigationLeft', state: 'gmPullSceneNavigationLeft', scope: 'user', type: Boolean, default: false, clean: bool, name: 'Pull my scene navigation to the left', hint: 'Follows you to every device.' },
+  { key: 'gmDockSceneControls', state: 'gmDockSceneControls', scope: 'user', type: Boolean, default: false, clean: bool, name: 'Move my scene controls under the GM dock', hint: 'Needs the GM dock.' },
+  { key: 'gmTools', state: 'gmTools', scope: 'user', type: String, default: '', clean: toolPolicy, name: 'Scene tools I see', hint: 'Deviations from showing everything.' },
   { key: 'gmDock', state: 'gmDock', scope: 'client', type: Boolean, default: true, clean: bool, name: 'Show the GM dock', hint: 'Kept on this device.' },
   { key: 'gmDockCorner', state: 'gmDockCorner', scope: 'client', type: String, default: DEFAULT_CORNER, clean: corner, choices: CORNERS, name: 'GM dock corner', hint: 'Kept on this device.' },
   { key: 'gmDockLayout', state: 'gmDockLayout', scope: 'user', type: String, default: '', clean: text, name: 'GM dock layout', hint: 'Which entries your GM dock shows, in what order. Kept for your user on every device.' },
@@ -57,3 +76,18 @@ export function registerDockSettings({ game, onChange = () => {} }) {
   }
 }
 export { cleanPolicy };
+
+/**
+ * The two profiles. Each profile's settings are the same set of switches; the player profile is world-scope (everyone), the GM profile is user-scope (follows
+ * the GM). `state` names are what the chrome reads; the controller resolves them for the current user's profile.
+ */
+export const PROFILE_KEYS = Object.freeze({
+  player: Object.freeze({ hideRegionControls: 'hideRegionControls', hideNoteControls: 'hideNoteControls', hidePlayersList: 'hidePlayersList', collapsePlayerSidebar: 'collapsePlayerSidebar',
+    autoCollapseSeconds: 'autoCollapseSeconds', sidebarTabs: 'playerSidebarTabs', pullSceneNavigationLeft: 'pullSceneNavigationLeft', dockSceneControls: 'dockSceneControls', tools: 'playerTools',
+    shown: 'playerDock', corner: 'playerDockCorner' }),
+  gm: Object.freeze({ hideRegionControls: 'gmHideRegionControls', hideNoteControls: 'gmHideNoteControls', hidePlayersList: 'gmHidePlayersList', collapsePlayerSidebar: 'gmCollapseSidebar',
+    autoCollapseSeconds: 'gmAutoCollapseSeconds', sidebarTabs: 'gmSidebarTabs', pullSceneNavigationLeft: 'gmPullSceneNavigationLeft', dockSceneControls: 'gmDockSceneControls', tools: 'gmTools',
+    shown: 'gmDock', corner: 'gmDockCorner' })
+});
+/** The GM profile's hiding settings (user scope): "Reset GM view" puts every one back to its default (hide nothing). */
+export const GM_VIEW_KEYS = Object.freeze(['gmHideRegionControls', 'gmHideNoteControls', 'gmHidePlayersList', 'gmCollapseSidebar', 'gmAutoCollapseSeconds', 'gmSidebarTabs', 'gmPullSceneNavigationLeft', 'gmDockSceneControls', 'gmTools']);

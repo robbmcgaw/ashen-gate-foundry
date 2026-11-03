@@ -9,11 +9,14 @@
  * Nothing in the other module's namespace is ever written.
  */
 import { MODULE_ID } from './config.js';
-import { SETTING_DEFS, DEF_BY_KEY } from './settings.js';
+import { SETTING_DEFS, DEF_BY_KEY, PROFILE_KEYS } from './settings.js';
+import { cleanToolPolicy } from './tool-policy.js';
 import { cleanPolicy, parseStoredPolicy } from './sidebar-policy.js';
 import { readRaw } from './rawstore.js';
 
 export const CLIENT_MARKER_KEY = `${MODULE_ID}.clientCopied`;
+/** localStorage flag: this browser ignores every GM-profile hiding (a way back if a GM hid something they need). */
+export const SAFE_MODE_KEY = `${MODULE_ID}.safe`;
 
 export function createDockState({ game, source = null, storage = (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })() } = {}) {
   const listeners = new Set();
@@ -71,20 +74,38 @@ export function createDockState({ game, source = null, storage = (() => { try { 
       const through = sourceValue(def);
       if (through !== undefined) return through;
     }
+    // A switch that was split out of an older one starts from it while it is unset (the old key is only read, never written or removed).
+    if (def.fallbackKey) return read(def.fallbackKey);
     return def.default;
   }
 
-  function policy() {
-    const text = read('playerSidebarTabs');
-    return parseStoredPolicy(text) ?? cleanPolicy({});
-  }
+  /** Safe mode (localStorage on this browser): the GM profile hides nothing here. */
+  function safeMode() { try { return storage?.getItem?.(SAFE_MODE_KEY) === '1'; } catch { return false; } }
 
+  /** The sidebar tab policy of a profile's stored text. */
+  const policyOf = key => parseStoredPolicy(read(key)) ?? cleanPolicy({});
+
+  /**
+   * The state the chrome reads, for the CURRENT user's profile: a player gets the world (player profile) values, a GM gets the user-scope (GM profile)
+   * values, which hide nothing by default and are ignored entirely in safe mode. Same field names for both, so the chrome code does not care.
+   */
   function getState() {
-    const out = {};
-    for (const def of SETTING_DEFS) if (def.key !== 'migrationMarker' && def.key !== 'gmDockLayout') out[def.state] = read(def.key);
-    out.playerSidebarTabs = policy();
-    out.playerSidebarTabsSaved = parseStoredPolicy(read('playerSidebarTabs')) !== null;
-    return out;
+    const isGM = Boolean(game?.user?.isGM);
+    const gmSafe = isGM && safeMode();
+    const k = PROFILE_KEYS[isGM ? 'gm' : 'player'];
+    const val = name => (gmSafe ? DEF_BY_KEY.get(k[name]).default : read(k[name]));
+    const tabsText = gmSafe ? '' : read(k.sidebarTabs);
+    const tools = cleanToolPolicy(gmSafe ? '' : read(k.tools)) ?? cleanToolPolicy('');
+    return {
+      hideRegionControls: val('hideRegionControls') === true, hideNoteControls: val('hideNoteControls') === true,
+      hideSceneTools: val('hideRegionControls') === true && val('hideNoteControls') === true,
+      hidePlayersList: val('hidePlayersList') === true, collapsePlayerSidebar: val('collapsePlayerSidebar') === true,
+      autoCollapseSeconds: val('autoCollapseSeconds'), pullSceneNavigationLeft: val('pullSceneNavigationLeft') === true, dockSceneControls: val('dockSceneControls') === true,
+      playerSidebarTabs: parseStoredPolicy(tabsText) ?? cleanPolicy({}), playerSidebarTabsSaved: parseStoredPolicy(tabsText) !== null,
+      toolPolicy: tools, safeMode: gmSafe, profile: isGM ? 'gm' : 'player',
+      playerDock: read('playerDock'), playerDockCorner: read('playerDockCorner'), hideLaunchersWithDock: read('hideLaunchersWithDock'),
+      gmDock: read('gmDock'), gmDockCorner: read('gmDockCorner')
+    };
   }
 
   function noteChange(key, value, userId) {
@@ -116,5 +137,5 @@ export function createDockState({ game, source = null, storage = (() => { try { 
     return () => listeners.delete(fn);
   }
   const dispose = () => { closed = true; listeners.clear(); };
-  return Object.freeze({ getState, read, write, noteChange, subscribe, refresh: emit, dispose, copied, ownValue });
+  return Object.freeze({ getState, read, write, noteChange, subscribe, refresh: emit, dispose, copied, ownValue, safeMode, policyOf });
 }
