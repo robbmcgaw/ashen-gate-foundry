@@ -49,7 +49,7 @@ export function createNotesService(deps) {
       if (!loc) throw new Error('No location found with that reference.');
       return loc;
     }
-    if (!deps.playerAccessEnabled(user)) throw new Error('Locations is hidden from players. Ask your GM to enable Player Access.');
+    if (!deps.playerAccessEnabled(user)) throw new Error('The Codex is hidden from players. Ask your GM to enable Player Access.');
     const loc = all.find(l => l.pinKey === ref) ?? all.find(l => l.id === ref && l.state === 'revealed');
     if (!loc || loc.state === 'hidden' || !loc.published || !inAudience(loc, user.id)) throw new Error(NOT_AVAILABLE);
     return loc;
@@ -78,7 +78,7 @@ export function createNotesService(deps) {
     const me = deps.currentUser();
     if (me?.isGM && deps.isPrimaryGM()) return perform(payload, me).then(r => r.notes);
     if (![...deps.users].some(u => u.isGM && u.active)) return direct(payload, me);
-    if (!deps.socket?.emit) return Promise.reject(new Error('The Locations socket is unavailable.'));
+    if (!deps.socket?.emit) return Promise.reject(new Error('The Codex socket is unavailable.'));
     const requestId = deps.randomId?.() ?? globalThis.crypto.randomUUID();
     return new Promise((ok, fail) => {
       const timer = setTimeout(() => { pending.delete(requestId); fail(new Error('The GM client did not answer. Nothing was changed.')); }, deps.timeout ?? 15000);
@@ -93,7 +93,7 @@ export function createNotesService(deps) {
     return serial(async () => {
       if (!me?.id) throw new Error('Unknown user.');
       if (!deps.shared) throw new Error('A GM must be connected to change Party Notes. You can still read them.');
-      if (!deps.playerAccessEnabled(me)) throw new Error('Locations is hidden from players. Ask your GM to enable Player Access.');
+      if (!deps.playerAccessEnabled(me)) throw new Error('The Codex is hidden from players. Ask your GM to enable Player Access.');
       const {op, ref, text, rev} = payload ?? {};
       if (!OPS.has(op)) throw new Error(`Unknown Party Notes action "${op}".`);
       if (op === 'clear') throw new Error('Only the GM can clear Party Notes.');

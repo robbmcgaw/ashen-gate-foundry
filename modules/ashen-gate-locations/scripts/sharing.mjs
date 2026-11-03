@@ -25,7 +25,7 @@ export function createShareService(deps) {
   function perform({ref, userIds} = {}, user) {
     return serial(async () => {
       if (!user?.id || user.isGM) throw new Error('Only players share locations; the GM sets who can see a location on its card.');
-      if (!deps.playerAccessEnabled(user)) throw new Error('Locations is hidden from players. Ask your GM to enable Player Access.');
+      if (!deps.playerAccessEnabled(user)) throw new Error('The Codex is hidden from players. Ask your GM to enable Player Access.');
       if (typeof ref !== 'string' || !ref || ref.length > 64) throw new Error(NOT_AVAILABLE);
       const all = deps.readAll();
       const loc = all.find(l => l.pinKey === ref) ?? all.find(l => l.id === ref && l.state === 'revealed');
@@ -41,7 +41,7 @@ export function createShareService(deps) {
     const me = deps.currentUser();
     if (me?.isGM && deps.isPrimaryGM()) return perform(payload, me);
     if (![...deps.users].some(u => u.isGM && u.active)) return Promise.reject(new Error('A GM must be connected to share a location.'));
-    if (!deps.socket?.emit) return Promise.reject(new Error('The Locations socket is unavailable.'));
+    if (!deps.socket?.emit) return Promise.reject(new Error('The Codex socket is unavailable.'));
     const requestId = deps.randomId?.() ?? globalThis.crypto.randomUUID();
     return new Promise((ok, fail) => {
       const timer = setTimeout(() => { pending.delete(requestId); fail(new Error('The GM client did not answer. Nothing was changed.')); }, deps.timeout ?? 15000);

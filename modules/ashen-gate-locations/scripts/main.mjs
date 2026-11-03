@@ -19,8 +19,10 @@ import {createOverland, useOverland, overland as travelService} from './overland
 import {createTravelChannel} from './overland-socket.mjs';
 import {createEmbed, EMBED_MODES, EMBED_CONTRACT} from './embed.mjs';
 import {isTestPlayer} from './ag-test-players.mjs';
+import {readThings, writeThings, readThingViews} from './things-store.mjs';
+import {itemAccess} from './things.mjs';
 
-const VERSION = '0.51.0';
+const VERSION = '0.52.0';
 const playerAccessEnabled = () => game.settings.get(MODULE_ID, 'playerAccessEnabled') === true;
 /** Player Access as `user` (default: this client) sees it: the world setting, or ON for a Test player (ag-test-players/1, set in General Manager). */
 const playerAccessFor = (user = game.user) => playerAccessEnabled() || isTestPlayer(user, game);
@@ -48,7 +50,7 @@ for (const hook of ['createJournalEntryPage', 'updateJournalEntryPage', 'deleteJ
   Hooks.on(hook, (doc, ...rest) => { if (rest.some(x => x && typeof x === 'object' && x.agBulk === true)) return; if ((doc?.parent ?? doc)?.getFlag?.(MODULE_ID, 'role') !== undefined) listChanged(); });
 
 function attachActorsLauncher(app, html, visible = mayOpen()) {
-  return mountLauncher(launcherRoot(app, html), {moduleId: MODULE_ID, label: 'Locations', icon: 'fa-solid fa-map-location-dot',
+  return mountLauncher(launcherRoot(app, html), {moduleId: MODULE_ID, label: 'Codex', icon: 'fa-solid fa-book-open',
     onClick: () => game.modules.get(MODULE_ID).api.open(), visible});
 }
 function applyPlayerAccess(enabled) {
@@ -79,64 +81,64 @@ for (const hook of ['updateJournalEntry', 'ashenGate.bulkFinished'])
 
 Hooks.once('init', () => {
   game.settings.register(MODULE_ID, 'playerAccessEnabled', {
-    name: 'Locations — Player Access',
-    hint: 'Show the Locations viewer to players. Players only ever see revealed locations and the parts you mark visible.',
+    name: 'Codex — Player Access',
+    hint: 'Show the Codex to players. Players only ever see revealed places and things, and the parts you mark visible.',
     scope: 'world', config: true, type: Boolean, default: true, restricted: true,
     onChange: value => applyPlayerAccess(value === true)
   });
   // Shown on unidentified pins and pages; edited in GM Setup. Changing one re-labels existing pins.
   const resync = () => { if (isGM() && (game.users?.activeGM?.isSelf ?? true)) writeAll(readAll()).catch(notifyError); };
   game.settings.register(MODULE_ID, 'unidentifiedLabel', {
-    name: 'Locations — Unidentified label', scope: 'world', config: false, type: String, default: DEFAULT_UNIDENTIFIED_LABEL, restricted: true, onChange: resync
+    name: 'Codex — Unidentified label', scope: 'world', config: false, type: String, default: DEFAULT_UNIDENTIFIED_LABEL, restricted: true, onChange: resync
   });
   game.settings.register(MODULE_ID, 'unknownPinImage', {
-    name: 'Locations — Unidentified pin image', scope: 'world', config: false, type: String, default: '', restricted: true, onChange: resync
+    name: 'Codex — Unidentified pin image', scope: 'world', config: false, type: String, default: '', restricted: true, onChange: resync
   });
   // 0.21.0: how this module's Map Notes are drawn on every client. Display only: no Note is rewritten.
   game.settings.register(MODULE_ID, 'pinLook', {
-    name: 'Locations — Pin look', scope: 'world', config: false, type: String, default: DEFAULT_PIN_LOOK, restricted: true,
+    name: 'Codex — Pin look', scope: 'world', config: false, type: String, default: DEFAULT_PIN_LOOK, restricted: true,
     choices: PIN_LOOKS, onChange: () => refreshPins()
   });
   // 0.22.2: replaced by pinNameMode ('' = not chosen yet, so the old value is read). Kept registered and never rewritten.
   game.settings.register(MODULE_ID, 'pinNameMode', {
-    name: 'Locations — Name under the pin', scope: 'world', config: false, type: String, default: '', restricted: true, onChange: () => refreshPins()
+    name: 'Codex — Name under the pin', scope: 'world', config: false, type: String, default: '', restricted: true, onChange: () => refreshPins()
   });
   game.settings.register(MODULE_ID, 'pinShowName', {
-    name: 'Locations — Show name under the pin (before 0.22.2)', scope: 'world', config: false, type: Boolean, default: false, restricted: true, onChange: () => refreshPins()
+    name: 'Codex — Show name under the pin (before 0.22.2)', scope: 'world', config: false, type: Boolean, default: false, restricted: true, onChange: () => refreshPins()
   });
   game.settings.register(MODULE_ID, 'pinNameSize', {
-    name: 'Locations — Pin name size', scope: 'world', config: false, type: Number, default: NAME_SIZE.default, restricted: true, onChange: () => refreshPins()
+    name: 'Codex — Pin name size', scope: 'world', config: false, type: Number, default: NAME_SIZE.default, restricted: true, onChange: () => refreshPins()
   });
   game.settings.register(MODULE_ID, 'pinNameWrap', {
-    name: 'Locations — Wrap pin name after (characters)', scope: 'world', config: false, type: Number, default: 0, restricted: true, onChange: () => refreshPins()
+    name: 'Codex — Wrap pin name after (characters)', scope: 'world', config: false, type: Number, default: 0, restricted: true, onChange: () => refreshPins()
   });
   game.settings.register(MODULE_ID, 'pinNameOffset', {
-    name: 'Locations — Pin name distance from the pin (pixels)', scope: 'world', config: false, type: Number, default: 0, restricted: true, onChange: () => refreshPins()
+    name: 'Codex — Pin name distance from the pin (pixels)', scope: 'world', config: false, type: Number, default: 0, restricted: true, onChange: () => refreshPins()
   });
   // 0.48.0: Map Pins per pin state. {revealed: {size}, unidentified: {same, look, nameMode, size, nameSize, wrap, nameOffset}, hidden: {...}}, all optional;
   // a missing key follows Revealed, which keeps living in the settings above (never rewritten from here). Display settings; GM write only.
   game.settings.register(MODULE_ID, 'pinStateLooks', {
-    name: 'Locations — Map Pins per pin state', scope: 'world', config: false, type: Object, default: {}, restricted: true,
+    name: 'Codex — Map Pins per pin state', scope: 'world', config: false, type: Object, default: {}, restricted: true,
     onChange: () => { refreshPins(); resync(); }
   });
   // 0.23.0: what a player's client does when the GM uses Show to Players. On: the Locations window opens. Off: a notification only.
   game.settings.register(MODULE_ID, 'showOpensWindow', {
-    name: 'Locations — Open the window when the GM shows a location', scope: 'world', config: false, type: Boolean, default: true, restricted: true
+    name: 'Codex — Open the window when the GM shows a location', scope: 'world', config: false, type: Boolean, default: true, restricted: true
   });
   // 0.37.0 (public part only since 0.39.0): Travel's day, actions spent, waiting requests and the journal. World settings are readable by every client,
   // so nothing GM-only lives here: the conditions, Mounted and Announce are in the GM Data Journal (store.mjs readOverlandSecret). GM write.
   game.settings.register(MODULE_ID, 'overland', {
-    name: 'Locations — Travel state (public part)', scope: 'world', config: false, type: Object, default: {}, restricted: true,
+    name: 'Codex — Travel state (public part)', scope: 'world', config: false, type: Object, default: {}, restricted: true,
     onChange: () => { const app = LocationsApp.instance; if (app?.rendered && app.tab === 'travel') app.render().catch(notifyError); }
   });
   // 0.39.0: Travel for players (GM Setup). Off: players do not see the Travel tab and the api refuses their calls.
   game.settings.register(MODULE_ID, 'travelForPlayers', {
-    name: 'Locations — Travel for players', scope: 'world', config: false, type: Boolean, default: false, restricted: true,
+    name: 'Codex — Travel for players', scope: 'world', config: false, type: Boolean, default: false, restricted: true,
     onChange: () => { const app = LocationsApp.instance; if (app?.rendered) app.render().catch(notifyError); }
   });
   // 0.49.0: apply a place's saved Travel conditions automatically when the day's destination is set or the party moves. Off by default.
   game.settings.register(MODULE_ID, 'travelAutoConditions', {
-    name: 'Locations — Apply place conditions automatically', scope: 'world', config: false, type: Boolean, default: false, restricted: true
+    name: 'Codex — Apply place conditions automatically', scope: 'world', config: false, type: Boolean, default: false, restricted: true
   });
   registerPinLook();
   registerPinTravel(); // 0.33.0: right-click > Travel on a pin
@@ -203,6 +205,11 @@ Hooks.once('ready', () => {
     // 0.36.0: what this client's canvas shows, so Travel can tell "already here" and "still loading" from a real failure.
     sceneState: () => ({viewingId: globalThis.canvas?.scene?.id ?? null, loading: !!globalThis.canvas?.loading, ready: !!globalThis.canvas?.initialized}),
     setPlayerAccess: value => game.settings.set(MODULE_ID, 'playerAccessEnabled', value),
+    // 0.52.0: Codex Things (things-api.mjs). The item is resolved on this client; Open Item checks Foundry's own permission on the live document.
+    things: {readAll: readThings, writeAll: writeThings, readViews: readThingViews, playerIds: () => players().map(u => u.id),
+      resolveItem: async uuid => { try { return (await fromUuid(uuid)) ?? null; } catch { return null; } },
+      canOpen: uuid => itemAccess(uuid, game.user),
+      open: async uuid => { const doc = await fromUuid(uuid); if (!doc) return ui.notifications.warn('That item is no longer available.'); return doc.sheet.render(true); }},
     readAll, writeAll, readViews, placeNote, viewOptions: presentationOptions, pinsOf, playerIds: () => players().map(u => u.id),
     sharing: {request: sharing.request}, show: {send: show.send},
     tables, storedRoutes: readStoredRoutes,
@@ -220,7 +227,7 @@ Hooks.once('ready', () => {
       if (r.records || r.pages || r.notes) console.info(`${MODULE_ID} | migrated ${r.records} location(s), ${r.pages} page(s), ${r.notes} Map Note(s) to 1.3.0 pin keys`);
       // 1.8.0: Regions that were passing conditions keep doing so; tell the GM which.
       if (r.unsettled) console.info(`${MODULE_ID} | 1.8.0: settled "Pass conditions to places inside" on ${r.unsettled} record(s); kept on for: ${r.inheritance.map(x => x.id).join(', ') || 'none'}`);
-      if (r.inheritance.length) ui.notifications?.info(`Locations 1.8.0: Regions now pass their conditions down only when you switch it on. ${r.inheritance.length} Region(s) were already doing so and still do: ${r.inheritance.map(x => x.name).join(', ')}.`, {permanent: true});
+      if (r.inheritance.length) ui.notifications?.info(`Codex (Places) 1.8.0: Regions now pass their conditions down only when you switch it on. ${r.inheritance.length} Region(s) were already doing so and still do: ${r.inheritance.map(x => x.name).join(', ')}.`, {permanent: true});
     }).then(() => reconcileShared()).catch(notifyError);
   }
   attachActorsLauncher(ui.actors);
@@ -244,7 +251,7 @@ Hooks.on('activateNote', (note, options) => {
   const companion = note?.document?.getFlag?.(MODULE_ID, 'companionKey');
   if (!ref && companion) ref = isGM() ? readAll().find(l => l.companionKey === companion)?.pinKey : companion;
   if (!ref) return;
-  if (!mayOpen()) { ui.notifications.warn('Locations is hidden from players right now.'); return false; }
+  if (!mayOpen()) { ui.notifications.warn('The Codex is hidden from players right now.'); return false; }
   game.modules.get(MODULE_ID).api.openLocation(ref).catch(notifyError);
   return false;
 });
@@ -277,8 +284,8 @@ Hooks.on('canvasReady', () => canvasDrop.attach(globalThis.canvas?.app?.view ?? 
 async function reconcileShared() {
   const r = await syncSharedNotes();
   if (r.created || r.fromPlayers || r.merged) console.info(`${MODULE_ID} | shared Party Notes: ${r.created} page(s) created, ${r.fromPlayers} taken from players' saves, ${r.merged} merged`);
-  if (r.merged) ui.notifications?.info(`Locations: ${r.merged} location(s) had Party Notes changed on both sides; both versions were kept, the older under a divider.`);
-  if (r.truncated) ui.notifications?.warn(`Locations: merged Party Notes for ${r.truncated} location(s) hit the length limit; the end of the older text was cut. See the console.`);
+  if (r.merged) ui.notifications?.info(`Codex: ${r.merged} location(s) had Party Notes changed on both sides; both versions were kept, the older under a divider.`);
+  if (r.truncated) ui.notifications?.warn(`Codex: merged Party Notes for ${r.truncated} location(s) hit the length limit; the end of the older text was cut. See the console.`);
 }
 let reconcileTimer = null;
 Hooks.on('updateJournalEntryPage', (page, _changes, _options, userId) => {
@@ -304,3 +311,21 @@ for (const hook of ['createJournalEntry', 'updateJournalEntry', 'createJournalEn
 Hooks.on('ashenGate.bulkFinished', () => { refresh(); listChanged(); });
 // 0.28.0: Utilities says a shop's presentation may have changed; redraw the Shops cards (the hook never fires without Utilities).
 Hooks.on('ashen-gate-utilities.shopsChanged', refresh);
+
+// 0.52.0: GM-only "Add to Codex" in an item sheet's header menu (V13+/V14 ApplicationV2 header controls). Feature-detected: if the hook never fires or the
+// entry shape differs, nothing else changes; the Things tab (drop an item, Add Thing…) always works.
+Hooks.on('getHeaderControlsApplicationV2', (app, controls) => {
+  try {
+    const doc = app?.document;
+    if (!isGM() || doc?.documentName !== 'Item' || !Array.isArray(controls) || !doc.uuid) return;
+    if (controls.some(c => c?.action === 'agAddToCodex')) return;
+    controls.push({icon: 'fa-solid fa-book-open', label: 'Add to Codex', action: 'agAddToCodex', visible: () => isGM(),
+      onClick: () => {
+        const things = game.modules.get(MODULE_ID)?.api?.things;
+        if (!things) return;
+        const existing = things.list().find(t => t.itemUuid === doc.uuid);
+        if (existing) { ui.notifications.info(`${doc.name} is already in the Codex.`); return; }
+        things.addFromItem(doc.uuid).then(t => ui.notifications.info(`Added ${t.name} to the Codex. It is hidden until you reveal it on the Things tab.`)).catch(notifyError);
+      }});
+  } catch (err) { console.warn(`${MODULE_ID} |`, err); }
+});

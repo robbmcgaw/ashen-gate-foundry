@@ -1,0 +1,342 @@
+/**
+ * Codex > Things tab (0.52.0): the GM list + editor beside it, and the players' lore cards. One controller per Codex window.
+ * It draws strings and handles `thing-*` actions; the window (app.mjs) owns render(), scroll and focus restore (keep-view.mjs) and the discard question.
+ * Everything it changes goes through api.things, which re-checks who may do it.
+ */
+import {MODULE_ID, esc, clone} from './model.mjs';
+import {THING_STATES, THING_STATE_LABELS, DEFAULT_THING_IMG, sanitizeLore, filterThings, groupThings, foldKey, publishable, thingView, itemAccess} from './things.mjs';
+import {fold, bindFolds, uiState} from './ag-html.mjs';
+import {confirmDanger, confirmDialog, formDialog, guardDirty} from './ag-dialogs.mjs';
+import {readDrop, resolveItemDrop} from './ag-item-drop.mjs';
+
+const api = () => game.modules.get(MODULE_ID)?.api;
+const things = () => api().things;
+const STATE_ICONS = {hidden: 'fa-solid fa-eye-slash', revealed: 'fa-solid fa-eye'};
+const OWN_TYPES = new Set(['AshenGateLocation', 'AshenGateLocationMove', 'AshenGateReorder']);
+const worldPlayers = () => [...(game.users ?? [])].filter(u => u?.id && !u.isGM).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+const itemName = uuid => { try { return globalThis.fromUuidSync?.(uuid)?.name ?? ''; } catch { return ''; } };
+const mem = () => uiState(MODULE_ID);
+
+export class ThingsPane {
+  /** h: {btn, tip, mark, notifyError}: the window's small HTML helpers, so the buttons and tooltips are the same ones. */
+  constructor(app, h) {
+    this.app = app; this.h = h;
+    this.query = ''; this.groupFilter = ''; this.stateFilter = ''; this.selectedId = null; this.draft = null;
+    this.filtersOpen = mem().get('thingsFiltersOpen', false, [true, false]);
+    this.guard = guardDirty({status: () => this.app.element?.querySelector?.('[data-editor="thing"] .ag-footer__status'), message: 'You have unsaved changes to this Thing.'});
+  }
+  get gm() { return game.user?.isGM === true; }
+  get dirty() { return this.guard.dirty; }
+  /** All records this user may list: GM full records; a player the published copies. */
+  list() { return things().list(); }
+
+  // ---------- selection ----------
+  select(id) {
+    const rec = id ? things().list().find(t => t.id === id) : null;
+    this.selectedId = rec?.id ?? null;
+    this.draft = rec ? clone(rec) : null;
+    this.guard.markClean();
+  }
+  startNew() { this.selectedId = null; this.draft = {id: '', name: '', img: '', group: '', lore: '', itemUuid: '', showLink: true, state: 'hidden', audience: {mode: 'everyone', userIds: []}, published: null}; this.guard.markClean(); }
+  touch() {
+    this.guard.markDirty();
+    const save = this.app.element?.querySelector?.('[data-thing-action="save"] span, [data-action="thing-save"] span');
+    if (save) save.textContent = 'Save Changes •';
+  }
+
+  // ---------- HTML ----------
+  html() { return this.gm ? this.gmHtml() : this.playerHtml(); }
+  empty(icon, title, text, action = '') {
+    return `<div class="ag-empty"><i class="fa-solid ${icon}" aria-hidden="true"></i><p class="ag-empty__title">${esc(title)}</p><p class="ag-empty__text">${esc(text)}</p>${action}</div>`;
+  }
+  /** A lore card from a player-safe view. `canOpen` decides the Open Item… button; a card reads fine without it. */
+  cardHtml(view, {canOpen = false} = {}) {
+    const {btn} = this.h;
+    const lore = sanitizeLore(view.lore);
+    return `<article class="ag-card agl-thing" data-thing="${esc(view.key)}">
+      <header class="ag-card__head"><h3>${esc(view.name)}</h3></header>
+      <div class="agl-thing__body"><img class="agl-thing__img" src="${esc(view.img || DEFAULT_THING_IMG)}" alt="" loading="lazy">
+        <div class="agl-thing__lore">${lore || '<p class="agl-hint">Nothing is written about this yet.</p>'}</div></div>
+      ${canOpen ? `<footer class="agl-thing__foot">${btn('thing-open', 'Open Item…', {kind: 'sm', icon: 'fa-solid fa-up-right-from-square', data: {key: view.key}, title: `Open ${view.name} in Foundry`})}</footer>` : ''}
+    </article>`;
+  }
+  /** Collapsible groups of cards. Open/closed is remembered per user (kit folds). */
+  cardsHtml(views, {canOpen}) {
+    return groupThings(views).map(g => fold({key: foldKey(g.key), title: g.label, count: g.items.length, open: true,
+      body: `<div class="agl-thing__grid">${g.items.map(v => this.cardHtml(v, {canOpen: canOpen(v)})).join('')}</div>`})).join('');
+  }
+  canOpenView(v) { return !!v.itemUuid && itemAccess(v.itemUuid, game.user); }
+
+  playerHtml() {
+    const all = things().mine();
+    const rows = filterThings(all, {query: this.query});
+    const body = !all.length ? this.empty('fa-gem', 'No things yet', "Your GM hasn't added anything to the Codex for you yet.")
+      : !rows.length ? this.empty('fa-filter', 'Nothing matches', 'No things match this search.', this.h.btn('thing-clear', 'Clear search', {kind: 'sm', icon: 'fa-solid fa-filter-circle-xmark'}))
+        : this.cardsHtml(rows, {canOpen: v => this.canOpenView(v)});
+    return `<div class="ag-toolbar agl-toolbar"><label class="ag-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" id="agl-things-search" placeholder="Search things" value="${esc(this.query)}" aria-label="Search things"></label></div>
+      <div class="agl-things agl-things--cards" data-things="player">${body}</div>`;
+  }
+
+  gmHtml() {
+    const {btn, tip} = this.h;
+    const all = things().list();
+    const rows = filterThings(all, {query: this.query, group: this.groupFilter, state: this.stateFilter});
+    const groups = [...new Set(all.map(t => t.group).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const n = [this.groupFilter, this.stateFilter].filter(Boolean).length;
+    const filterRow = this.filtersOpen ? `<div class="agl-filterrow ag-toolbar" id="agl-things-filter-row">
+        <label class="ag-field ag-field--inline">Group <select data-thing-filter="group" aria-label="Filter by group"><option value="">All groups</option>${groups.map(g => `<option value="${esc(g)}"${g === this.groupFilter ? ' selected' : ''}>${esc(g)}</option>`).join('')}<option value="__none"${this.groupFilter === '__none' ? ' selected' : ''}>Other things</option></select></label>
+        <label class="ag-field ag-field--inline">State <select data-thing-filter="state" aria-label="Filter by state"><option value="">Any state</option>${THING_STATES.map(s => `<option value="${s}"${s === this.stateFilter ? ' selected' : ''}>${THING_STATE_LABELS[s]}</option>`).join('')}</select></label>
+        ${n ? btn('thing-clear', 'Clear filters', {kind: 'sm', icon: 'fa-solid fa-filter-circle-xmark'}) : ''}</div>` : '';
+    const toolbar = `<div class="ag-toolbar agl-toolbar"><label class="ag-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" id="agl-things-search" placeholder="Search name or group" value="${esc(this.query)}" aria-label="Search things"></label>
+      <button type="button" class="ag-chip" id="agl-things-filters-toggle" aria-pressed="${this.filtersOpen}" aria-expanded="${this.filtersOpen}" aria-controls="agl-things-filter-row"${tip('Filter the list by group and state')}><i class="fa-solid fa-filter" aria-hidden="true"></i> Filters${n ? ` (${n})` : ''}</button>
+      <span class="ag-toolbar__count" aria-live="polite">Showing ${rows.length} of ${all.length}</span>
+      <div class="ag-toolbar__end">${btn('thing-new', 'Add Thing…', {icon: 'fa-solid fa-plus', title: 'Pick an item, or start a lore card with no item. You can also drop an item on this tab.'})}</div></div>${filterRow}`;
+    const list = rows.length ? `<ul class="agl-groups">${groupThings(rows).map(g => `<li class="agl-group">${fold({key: `thingslist:${foldKey(g.key)}`, title: g.label, count: g.items.length, open: true,
+        body: `<div class="ag-rows">${g.items.map(t => this.rowHtml(t)).join('')}</div>`})}</li>`).join('')}</ul>`
+      : all.length ? this.empty('fa-filter', 'Nothing matches', 'No things match this search and these filters.', btn('thing-clear', 'Clear filters', {kind: 'sm', icon: 'fa-solid fa-filter-circle-xmark'}))
+        : this.empty('fa-gem', 'No things yet', 'Drop an item here, or choose Add Thing…. Players see a Thing only after you reveal it.', btn('thing-new', 'Add Thing…', {kind: 'sm', icon: 'fa-solid fa-plus'}));
+    return `${toolbar}<div class="agl-things ag-split agl-body" data-things="gm" data-thing-drop="add">
+      <aside class="agl-list ag-split__list">${this.publishAllHtml(all)}${list}<p class="agl-hint">Drop an item on this tab to add it as a Thing.</p></aside>
+      <section class="agl-detail ag-split__detail">${this.editorHtml()}</section></div>`;
+  }
+  publishAllHtml(all) {
+    const n = all.filter(t => t.unpublished).length;
+    const b = this.h.btn('thing-publish-all', 'Publish all changes…', {kind: 'sm', icon: 'fa-solid fa-bullhorn', title: n ? `Show players the saved changes of ${n} ${n === 1 ? 'thing' : 'things'}` : 'Nothing to publish: players already see every saved change'});
+    return `<div class="agl-publishall" role="group" aria-label="Publish all changes">${n ? b : b.replace('<button ', '<button disabled aria-disabled="true" ')}</div>`;
+  }
+  rowHtml(t) {
+    const {mark, tip} = this.h, selected = t.id === this.selectedId;
+    return `<button type="button" class="ag-row agl-row${selected ? ' is-selected' : ''}"${selected ? ' aria-current="true"' : ''} data-action="thing-select" data-id="${esc(t.id)}">
+      <span class="ag-row__main"><span class="ag-row__title agl-row__name">${esc(t.name)}</span></span>
+      <span class="ag-row__end">${t.itemUuid ? mark('fa-solid fa-link', 'Linked to an item') : ''}${t.audience.mode === 'selected' ? mark('fa-solid fa-user-lock', 'Chosen players only') : ''}
+        ${t.unpublished ? `<span class="agl-dot"${tip('Saved changes not published yet')} aria-hidden="true"></span><span class="ag-sr-only">Saved changes not published yet</span>` : ''}${mark(STATE_ICONS[t.state], THING_STATE_LABELS[t.state])}</span></button>`;
+  }
+
+  audienceHtml(d) {
+    const a = d.audience, ids = new Set(a.userIds), players = worldPlayers();
+    const radio = (mode, label) => `<label class="ag-field ag-field--inline agl-switch"><input type="radio" name="agl-thing-audience" data-thing-audience="mode" value="${mode}" ${a.mode === mode ? 'checked' : ''}> ${label}</label>`;
+    const list = a.mode !== 'selected' ? '' : players.length ? `<ul class="ag-list agl-entries agl-audience">${players.map(u => `<li><label class="ag-field ag-field--inline agl-switch"><input type="checkbox" data-thing-audience="user" value="${esc(u.id)}" ${ids.has(u.id) ? 'checked' : ''}> ${esc(u.character?.name ? `${u.name} (${u.character.name})` : u.name)}</label></li>`).join('')}</ul>`
+      : '<p class="agl-hint">No player accounts in this world yet.</p>';
+    return `<section class="ag-card agl-section"><header class="ag-card__head"><h3>Who Can See It</h3>${d.id ? this.h.NOW : '<span class="agl-hint">Saved with Save Changes</span>'}</header>
+      <div class="ag-cluster" role="radiogroup" aria-label="Who can see this thing">${radio('everyone', 'Everyone')}${radio('selected', 'Chosen players')}</div>${list}
+      <p class="agl-hint">${a.mode === 'selected' ? 'Only ticked players can read this card, even a single player, and only while it is Revealed.' : 'Every player can read this card once it is Revealed.'}</p></section>`;
+  }
+
+  editorHtml() {
+    const d = this.draft, {btn, tip} = this.h;
+    if (!d) return this.empty('fa-gem', 'No thing selected', 'Pick one from the list, or choose Add Thing….');
+    const linkName = d.itemUuid ? itemName(d.itemUuid) : '';
+    const link = d.itemUuid
+      ? `<p>${linkName ? `Linked to <strong>${esc(linkName)}</strong>.` : 'The linked item is no longer available. The card still works without it.'}</p>`
+      : '<p class="agl-hint">No item linked: this is a lore card only.</p>';
+    const stateBar = d.id ? `<div class="ag-segmented agl-state" role="group" aria-label="What players see">${THING_STATES.map(st => `<button type="button" aria-pressed="${d.state === st}" data-action="thing-state" data-state="${st}"${
+      tip(d.state === st ? `${THING_STATE_LABELS[st]} (current)` : st === 'revealed' ? 'Reveal and publish the saved content' : 'Withdraw it from players at once')}><i class="${STATE_ICONS[st]}" aria-hidden="true"></i> ${THING_STATE_LABELS[st]}</button>`).join('')}</div>` : '';
+    const card = d.id && d.published ? fold({key: 'thing-card', title: 'Player card', hint: d.unpublished ? 'Players see an older version' : '', body: this.cardHtml(thingView({...d, state: 'revealed'}) ?? {key: 'preview', ...d.published}, {canOpen: false})}) : '';
+    return `<form class="agl-editor" data-editor="thing" autocomplete="off" onsubmit="return false">
+      <header class="agl-editor__head"><h2 class="agl-editor__title">${esc(d.name || 'New thing')}</h2>${stateBar}</header>
+      <div class="ag-cluster agl-actions">
+        ${d.id && d.itemUuid ? btn('thing-open-gm', 'Open Item…', {kind: 'sm', icon: 'fa-solid fa-up-right-from-square'}) : ''}
+        ${d.id ? btn('thing-duplicate', 'Duplicate thing…', {kind: 'sm', icon: 'fa-solid fa-copy', title: 'Make a Hidden copy to rename and change'}) : ''}
+        ${d.id ? btn('thing-delete', 'Delete thing…', {kind: 'danger sm', icon: 'fa-solid fa-trash'}) : ''}
+        ${d.id && d.state !== 'hidden' ? btn('thing-publish', 'Publish', {kind: 'sm', icon: 'fa-solid fa-bullhorn', title: 'Save, then show players the current content'}) : ''}
+      </div>
+      <section class="ag-card agl-section"><header class="ag-card__head"><h3>Card</h3></header>
+        <div class="ag-field agl-field"><label for="agl-thing-name">Name</label><input type="text" id="agl-thing-name" data-thing-bind="name" value="${esc(d.name)}" maxlength="120"></div>
+        <div class="ag-field agl-field"><label for="agl-thing-group">Group</label><input type="text" id="agl-thing-group" data-thing-bind="group" value="${esc(d.group)}" maxlength="60" list="agl-thing-groups">
+          <datalist id="agl-thing-groups">${[...new Set(things().list().map(t => t.group).filter(Boolean))].sort().map(g => `<option value="${esc(g)}">`).join('')}</datalist>
+          <p class="agl-hint">Cards with the same group sit together in a collapsible set. Leave empty for Other things.</p></div>
+        <div class="ag-field agl-field"><label for="agl-thing-img">Image</label><div class="agl-field__row"><input type="text" id="agl-thing-img" data-thing-bind="img" value="${esc(d.img)}" placeholder="${esc(DEFAULT_THING_IMG)}">${btn('thing-browse-img', 'Browse…', {kind: 'sm', icon: 'fa-solid fa-folder-open'})}</div></div>
+        <div class="ag-field agl-field"><label for="agl-thing-lore">Lore</label><textarea id="agl-thing-lore" rows="9" data-thing-bind="lore" placeholder="What the party can look up about this. Blank lines make paragraphs.">${esc(d.lore)}</textarea>
+          <p class="agl-hint">Players read this once it is Revealed and Published. Basic formatting tags (bold, italics, lists, headings) are kept; links, images and scripts are removed.</p></div>
+      </section>
+      <section class="ag-card agl-section" data-thing-drop="link"><header class="ag-card__head"><h3>Item</h3></header>${link}
+        <div class="ag-cluster">${btn('thing-choose-item', d.itemUuid ? 'Change item…' : 'Choose item…', {kind: 'sm', icon: 'fa-solid fa-link'})}
+          ${d.itemUuid ? btn('thing-use-description', 'Use item description', {kind: 'sm', icon: 'fa-solid fa-file-lines', title: "Replace the lore with the item's description (GM-only secret blocks left out)"}) : ''}
+          ${d.itemUuid ? btn('thing-unlink', 'Remove link', {kind: 'ghost sm', icon: 'fa-solid fa-link-slash'}) : ''}</div>
+        <label class="ag-field ag-field--inline agl-switch"><input type="checkbox" data-thing-bind="showLink" ${d.showLink ? 'checked' : ''}> Let players open the item when Foundry allows it</label>
+        <p class="agl-hint">Drop an item here to link it. The link is a pointer: nothing is copied to any character. A player sees Open Item… only if they have permission to view that item; the card is readable either way.</p></section>
+      ${this.audienceHtml(d)}${card}
+      <footer class="ag-footer agl-footer">${btn('thing-cancel', 'Cancel', {kind: 'ghost'})}<span class="ag-footer__status" role="status">${this.dirty ? 'Unsaved changes' : ''}</span>
+        ${btn('thing-save', this.dirty ? 'Save Changes •' : 'Save Changes', {kind: 'primary', icon: 'fa-solid fa-floppy-disk'})}</footer></form>`;
+  }
+
+  // ---------- binding ----------
+  bind(root) {
+    bindFolds(root, mem());
+    const search = root.querySelector('#agl-things-search');
+    search?.addEventListener('input', e => { this.query = e.target.value; this.app.searchSoon('#agl-things-search'); });
+    root.querySelector('#agl-things-filters-toggle')?.addEventListener('click', async () => {
+      this.filtersOpen = mem().set('thingsFiltersOpen', !this.filtersOpen);
+      await this.app.render(); this.app.focusBack('#agl-things-filters-toggle');
+    });
+    for (const el of root.querySelectorAll('[data-thing-filter]')) el.addEventListener('change', () => {
+      if (el.dataset.thingFilter === 'group') this.groupFilter = el.value; else this.stateFilter = el.value;
+      this.app.render().then(() => this.app.focusBack(`[data-thing-filter="${el.dataset.thingFilter}"]`));
+    });
+    for (const el of root.querySelectorAll('[data-thing-bind]')) el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
+      if (!this.draft) return;
+      this.draft[el.dataset.thingBind] = el.type === 'checkbox' ? el.checked : el.value;
+      this.touch();
+    });
+    for (const el of root.querySelectorAll('[data-thing-audience]')) el.addEventListener('change', () => this.onAudience(el).catch(this.h.notifyError));
+    for (const zone of root.querySelectorAll('[data-thing-drop]')) {
+      zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('agl-dragover'); });
+      zone.addEventListener('dragleave', () => zone.classList.remove('agl-dragover'));
+      zone.addEventListener('drop', e => {
+        e.preventDefault(); e.stopPropagation(); zone.classList.remove('agl-dragover');
+        this.onDrop(zone.dataset.thingDrop, readDrop(e)).catch(this.h.notifyError);
+      });
+    }
+  }
+
+  // ---------- actions ----------
+  async onAction(action, el) {
+    const {notifyError} = this.h, app = this.app;
+    const back = sel => app.focusBack(sel);
+    switch (action) {
+      case 'thing-open': return this.openItem(el.dataset.key);
+      case 'thing-clear': this.query = ''; this.groupFilter = ''; this.stateFilter = ''; await app.render(); return back('#agl-things-search');
+      default: break;
+    }
+    if (!this.gm) return;
+    switch (action) {
+      case 'thing-select':
+        if (el.dataset.id === this.selectedId || !(await app.confirmDiscard())) return;
+        this.select(el.dataset.id); return app.render();
+      case 'thing-new': return this.addDialog();
+      case 'thing-choose-item': return this.chooseItem();
+      case 'thing-cancel': if (this.draft?.id) this.select(this.draft.id); else this.select(null); return app.render();
+      case 'thing-save': { const saved = await this.save(); if (!saved) return; ui.notifications.info(saved.state === 'hidden' ? `Saved ${saved.name}.` : `Saved ${saved.name}. Players see the change after you publish.`); return app.render(); }
+      case 'thing-state': return this.setState(el.dataset.state);
+      case 'thing-publish': {
+        const saved = await this.save(); if (!saved) return;
+        await things().publish(saved.id); this.select(saved.id); ui.notifications.info(`Published ${saved.name}.`); return app.render();
+      }
+      case 'thing-publish-all': return this.publishAll();
+      case 'thing-duplicate': {
+        if (!(await app.saveFirst('duplicate it', this.dirty, 'thing'))) return;
+        const saved = await this.save(); if (!saved) return;
+        const copy = await things().duplicate(saved.id); this.select(copy.id); ui.notifications.info(`Made a Hidden copy: ${copy.name}.`); return app.render();
+      }
+      case 'thing-delete': return this.deleteOne();
+      case 'thing-open-gm': return this.draft?.id ? this.openItem(this.draft.key) : undefined;
+      case 'thing-browse-img': {
+        const FP = foundry.applications?.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
+        return new FP({type: 'image', current: this.draft.img, callback: path => { this.draft.img = path; this.touch(); app.render(); }}).render(true);
+      }
+      case 'thing-use-description': {
+        if (this.draft.lore.trim() && !(await confirmDialog('Replace the lore you wrote with the item description?', {title: 'Replace lore?', yes: 'Replace lore'}))) return;
+        this.draft.lore = await things().itemDescription(this.draft.itemUuid); this.touch(); await app.render(); return back('#agl-thing-lore');
+      }
+      case 'thing-unlink': this.draft.itemUuid = ''; this.touch(); await app.render(); return back('[data-action="thing-choose-item"]');
+      default: return undefined;
+    }
+  }
+
+  async save() {
+    const d = this.draft;
+    if (!d) return null;
+    if (!d.name.trim()) { ui.notifications.warn('Give the thing a name first.'); return null; }
+    if (!this.dirty && d.id) return d;
+    const saved = await things().save(d);
+    this.select(saved.id);
+    return saved;
+  }
+  async setState(state) {
+    const d = this.draft;
+    if (!d?.id || (d.state === state && !this.dirty)) return;
+    if (!(await this.app.saveFirst(`make it ${THING_STATE_LABELS[state].toLowerCase()}`, this.dirty, 'thing'))) return;
+    if (state === 'revealed') {
+      const who = d.audience.mode === 'selected' ? `${d.audience.userIds.length} chosen ${d.audience.userIds.length === 1 ? 'player' : 'players'}` : 'every player';
+      if (!(await confirmDialog(`Reveal ${d.name}? ${who[0].toUpperCase() + who.slice(1)} will be able to read its card.`, {title: 'Reveal thing?', yes: 'Reveal thing'}))) return;
+    }
+    const saved = await this.save(); if (!saved) return;
+    await things().setState(saved.id, state);
+    this.select(saved.id);
+    ui.notifications.info(`${saved.name} is now ${THING_STATE_LABELS[state].toLowerCase()}.`);
+    await this.app.render(); this.app.focusBack(`[data-action="thing-state"][data-state="${state}"]`);
+  }
+  async publishAll() {
+    if (!(await this.app.saveFirst('publish all changes', this.dirty, 'thing'))) return;
+    if (this.dirty) { const s = await this.save(); if (!s) return; }
+    const n = things().list().filter(t => t.unpublished).length;
+    if (!n) { ui.notifications.info('Nothing to publish.'); return this.app.render(); }
+    const noun = `${n} ${n === 1 ? 'thing' : 'things'}`;
+    if (!(await confirmDialog(`Show players the saved changes of ${noun}? Hidden things stay hidden.`, {title: `Publish ${noun}?`, yes: `Publish ${noun}`}))) return;
+    const r = await things().publishAll();
+    if (this.selectedId) this.select(this.selectedId);
+    ui.notifications.info(`Published ${r.published} ${r.published === 1 ? 'thing' : 'things'}.`);
+    await this.app.render(); this.app.focusBack('[data-action="thing-publish-all"]');
+  }
+  async deleteOne() {
+    const d = this.draft; if (!d?.id) return;
+    if (!(await confirmDanger(`${d.name} will be removed from the Codex for everyone. The item it points to is not touched.`, {title: `Delete ${d.name}?`, yes: 'Delete thing'}))) return;
+    await things().remove(d.id);
+    this.select(null); ui.notifications.info(`Deleted ${d.name}.`);
+    return this.app.render();
+  }
+  async onAudience(el) {
+    const d = this.draft; if (!d) return;
+    const a = d.audience, next = {mode: a.mode, userIds: [...a.userIds]};
+    if (el.dataset.thingAudience === 'mode') next.mode = el.value;
+    else next.userIds = el.checked ? [...new Set([...next.userIds, el.value])] : next.userIds.filter(u => u !== el.value);
+    if (!d.id) { d.audience = next; this.touch(); return this.app.render(); }
+    const saved = await things().setAudience(d.id, next);
+    d.audience = saved.audience; d.unpublished = saved.unpublished;
+    return this.app.render();
+  }
+
+  // ---------- items ----------
+  /** The picker: a world Item, a pasted uuid (an item on an Actor or in a compendium), or none. Resolves {uuid}|null. */
+  async pickItem({none = true} = {}) {
+    const items = [...(game.items ?? [])].sort((a, b) => String(a.name).localeCompare(String(b.name))).slice(0, 500);
+    const r = await formDialog('Choose an item', [
+      {name: 'world', label: 'World item', type: 'select', value: '', options: [{value: '', label: none ? 'No item: a lore card only' : 'Choose an item'}, ...items.map(i => ({value: i.uuid, label: `${i.name} (${i.type})`}))]},
+      {name: 'uuid', label: 'Or paste an item link', type: 'text', value: '', hint: 'Use this for an item a character holds or one in a compendium: right-click its name in the sheet or compendium and copy its UUID. Dropping the item on this tab works too.'}
+    ], {ok: 'Choose item'});
+    if (!r) return null;
+    return {uuid: String(r.uuid || r.world || '').trim()};
+  }
+  async addDialog() {
+    if (!(await this.app.confirmDiscard())) return;
+    const pick = await this.pickItem(); if (!pick) return;
+    if (!pick.uuid) { this.startNew(); return this.app.render().then(() => this.app.focusBack('#agl-thing-name')); }
+    return this.addItem(pick.uuid);
+  }
+  async addItem(uuid) {
+    const existing = things().list().find(t => t.itemUuid === uuid);
+    if (existing) { ui.notifications.info(`${existing.name} is already in the Codex.`); if (await this.app.confirmDiscard()) { this.select(existing.id); } return this.app.render(); }
+    const t = await things().addFromItem(uuid);
+    this.select(t.id);
+    ui.notifications.info(`Added ${t.name}. It is hidden until you reveal it.`);
+    await this.app.render(); this.app.focusBack('#agl-thing-lore');
+  }
+  async chooseItem() {
+    const pick = await this.pickItem({none: false}); if (!pick?.uuid) return;
+    return this.linkDraft(pick.uuid);
+  }
+  async linkDraft(uuid) {
+    const doc = await fromUuid(uuid).catch(() => null);
+    if (!doc || doc.documentName !== 'Item') return ui.notifications.warn("That item no longer exists or you can't see it.");
+    const d = this.draft; if (!d) return;
+    d.itemUuid = doc.uuid;
+    if (!d.name.trim()) d.name = doc.name;
+    if (!d.img) d.img = doc.img ?? '';
+    this.touch(); await this.app.render();
+  }
+  /** A drop on the tab adds a Thing; a drop on the Item card links the open draft. Folders and non-items are refused with a message. */
+  async onDrop(zone, data) {
+    if (!data?.type && !data?.uuid) return;
+    if (OWN_TYPES.has(data.type)) return;
+    const {ok, items, reason} = await resolveItemDrop(data);
+    if (!ok) return ui.notifications.warn(reason);
+    const doc = items[0];
+    if (zone === 'link' && this.draft) return this.linkDraft(doc.uuid);
+    if (!(await this.app.confirmDiscard())) return;
+    return this.addItem(doc.uuid);
+  }
+  async openItem(key) {
+    try { await things().openItem(key); } catch (err) { ui.notifications.warn(err?.message ?? String(err)); }
+    this.app.focusBack(`[data-action="thing-open"][data-key="${CSS.escape(key)}"]`);
+  }
+}

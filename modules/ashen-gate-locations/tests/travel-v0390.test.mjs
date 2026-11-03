@@ -383,12 +383,12 @@ async function windowWorld({travel = false, user = gm} = {}) {
 const appOf = tab => { const app = new LocationsApp(); app.element = null; app.render = async () => {}; if (tab) app.tab = tab; return app; };
 const tabsOf = html => [...html.matchAll(/<button type="button" role="tab" data-tab="(\w+)" aria-selected="(true|false)" class="([^"]*)"/g)].map(m => ({tab: m[1], selected: m[2] === 'true', cls: m[3]}));
 
-test('window: tab order is Locations, Travel, GM Setup (GM Setup last and GM-only); the GM always has Travel', async () => {
+test('window: tab order is Places, Things, Travel, GM Setup (GM Setup last and GM-only); the GM always has Travel', async () => {
   await windowWorld({travel: false});
   const html = await appOf()._renderHTML();
   const tabs = tabsOf(html);
-  assert.deepEqual(tabs.map(t => t.tab), ['locations', 'travel', 'setup']);
-  assert.doesNotMatch(tabs[1].cls, /ag-tab--gm/); assert.match(tabs[2].cls, /ag-tab--gm/);
+  assert.deepEqual(tabs.map(t => t.tab), ['locations', 'things', 'travel', 'setup']);
+  assert.doesNotMatch(tabs[2].cls, /ag-tab--gm/); assert.match(tabs[3].cls, /ag-tab--gm/);
   assert.match(html, /<i class="fa-solid fa-person-hiking" aria-hidden="true"><\/i> Travel</);
   const travel = await appOf('travel')._renderHTML();
   assert.match(travel, /3 of 3<\/strong> actions left/); assert.match(travel, /data-tab="settings"/); assert.doesNotMatch(travel, /Overland/);
@@ -397,14 +397,14 @@ test('window: tab order is Locations, Travel, GM Setup (GM Setup last and GM-onl
 test('window: a player sees Travel second only while Travel for players is on; off, the tab and even a forced tab are gone', async () => {
   const w = await windowWorld({travel: true, user: player});
   let html = await appOf()._renderHTML();
-  assert.deepEqual(tabsOf(html).map(t => t.tab), ['locations', 'travel']); assert.ok(!/ag-tab--gm/.test(html));
+  assert.deepEqual(tabsOf(html).map(t => t.tab), ['locations', 'things', 'travel']); assert.ok(!/ag-tab--gm/.test(html));
   const view = await appOf('travel')._renderHTML();
   assert.match(view, /3 of 3<\/strong> actions left/); assert.match(view, /data-action="ov-card"/);
   assert.doesNotMatch(view, /Party modifiers in detail|Mounted|Announce|GM only|ov-resolve|data-tab="settings"/);
   w.settings.set('travelForPlayers', false);
   html = await appOf('travel')._renderHTML();
   assert.doesNotMatch(html, /data-tab="travel"|actions left|Overland/);
-  assert.deepEqual(tabsOf(html), [], 'a lone Locations tab shows no tab bar');
+  assert.deepEqual(tabsOf(html).map(t => t.tab), ['locations', 'things'], 'Places and Things remain');
   assert.throws(() => w.api.overland.publicState(), /not open to players/);
 });
 test('window: GM Setup has a Travel for players switch that saves with Save Changes and defaults to off', async () => {

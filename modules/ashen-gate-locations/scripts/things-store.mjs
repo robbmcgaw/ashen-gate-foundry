@@ -1,0 +1,90 @@
+/**
+ * Codex > Things storage (0.52.0). New data only; nothing existing is read differently or rewritten.
+ *  - GM records: the GM Data Journal's `things` flag (ownership NONE for players). Created on demand like the locations list.
+ *  - Player copies: a separate Journal "Codex Things (Player View)" (role `things-view`, players OBSERVER), one page per Thing, bound by the
+ *    opaque `thingKey`. The page's `view` flag is the published snapshot only. A Hidden Thing gets an empty, generically named page with
+ *    ownership NONE; a "chosen players" Thing names every player explicitly (readers get access, everyone else NONE), so Foundry itself decides who
+ *    can read it. Pages of deleted Things are removed.
+ */
+import {MODULE_ID} from './model.mjs';
+import {isGM, assertGM, ownershipFor} from './store.mjs';
+import {folderIdOrNull} from './ag-folders.mjs';
+import {normalizeThing, thingView, cleanView, viewHtml} from './things.mjs';
+
+const ROLE_GM = 'gm-data';
+const ROLE_THINGS = 'things-view';
+const FOLDER_PATH = ['Ashen Gate', 'Locations'];
+const levels = () => globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS ?? {INHERIT: -1, NONE: 0, OBSERVER: 2, OWNER: 3};
+const htmlFormat = () => globalThis.CONST?.JOURNAL_ENTRY_PAGE_FORMATS?.HTML ?? 1;
+const byRole = role => [...game.journal].find(j => j.getFlag(MODULE_ID, 'role') === role) ?? null;
+const sameOwnership = (current, want) => Object.entries(want).every(([k, v]) => current?.[k] === v);
+
+/** GM: every Thing, full records, sorted by name. */
+export function readThings() {
+  assertGM();
+  const raw = byRole(ROLE_GM)?.getFlag(MODULE_ID, 'things');
+  return (Array.isArray(raw) ? raw : []).map(normalizeThing).filter(t => t.id && t.key).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** GM: replaces the stored list, then rebuilds the player copies. */
+export async function writeThings(list) {
+  assertGM();
+  const things = list.map(normalizeThing).filter(t => t.id && t.key);
+  const doc = byRole(ROLE_GM);
+  if (doc) { if (JSON.stringify(doc.getFlag(MODULE_ID, 'things') ?? []) !== JSON.stringify(things)) await doc.update({[`flags.${MODULE_ID}.things`]: things}); }
+  else await JournalEntry.create({name: 'Locations (GM Data)', folder: await folderIdOrNull('JournalEntry', FOLDER_PATH),
+    ownership: {default: levels().NONE}, flags: {[MODULE_ID]: {role: ROLE_GM, things}}});
+  await syncThingViews(things);
+  return things;
+}
+
+async function viewJournal() {
+  const existing = byRole(ROLE_THINGS);
+  if (existing) return existing;
+  return JournalEntry.create({name: 'Codex Things (Player View)', folder: await folderIdOrNull('JournalEntry', FOLDER_PATH),
+    ownership: {default: levels().OBSERVER}, flags: {[MODULE_ID]: {role: ROLE_THINGS}}});
+}
+
+/** The page data for one Thing. Exported for tests. */
+export function thingPageData(thing) {
+  const view = thingView(thing);
+  return {
+    name: view?.name ?? 'Unrevealed thing', type: 'text', text: {content: view ? viewHtml(view) : '', format: htmlFormat()},
+    ownership: ownershipFor(thing, !!view, levels().INHERIT),
+    // A JSON string, not an object: Foundry merges object flags on update, which could keep a field the GM just removed.
+    flags: {[MODULE_ID]: {thingKey: thing.key, view: view ? JSON.stringify(view) : ''}}
+  };
+}
+
+export async function syncThingViews(things) {
+  assertGM();
+  const list = things.map(normalizeThing).filter(t => t.id && t.key);
+  // Nothing to build and nothing built before: do not create an empty Journal.
+  if (!list.length && !byRole(ROLE_THINGS)) return;
+  const journal = await viewJournal();
+  const pages = new Map();
+  for (const p of journal.pages) { const key = p.getFlag(MODULE_ID, 'thingKey'); if (key && !pages.has(key)) pages.set(key, p); }
+  const create = [], update = [], used = new Set();
+  for (const t of list) {
+    const data = thingPageData(t), page = pages.get(t.key);
+    if (!page) { create.push(data); continue; }
+    used.add(page.id);
+    const same = page.name === data.name && page.getFlag(MODULE_ID, 'view') === data.flags[MODULE_ID].view && sameOwnership(page.ownership, data.ownership);
+    if (!same) update.push({_id: page.id, ...data});
+  }
+  const remove = [...journal.pages].filter(p => !used.has(p.id)).map(p => p.id);
+  if (create.length) await journal.createEmbeddedDocuments('JournalEntryPage', create);
+  if (update.length) await journal.updateEmbeddedDocuments('JournalEntryPage', update);
+  if (remove.length) await journal.deleteEmbeddedDocuments('JournalEntryPage', remove);
+}
+
+/** The player-safe views this user may observe (revealed ones only; the GM sees every published copy). */
+export function readThingViews() {
+  const journal = byRole(ROLE_THINGS);
+  if (!journal) return [];
+  return [...journal.pages]
+    .filter(p => isGM() || p.testUserPermission(game.user, 'OBSERVER'))
+    .map(p => { try { return JSON.parse(p.getFlag(MODULE_ID, 'view') || 'null'); } catch { return null; } })
+    .map(cleanView).filter(Boolean)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}

@@ -39,7 +39,7 @@ test('the Player Preview window is resizable and carries the scroll class; kit f
 
 test('every long-content dialog body goes through scrollHtml', () => {
   for (const title of ["'Places inside are not selected'", "'Nothing to change'", '`Delete ${what}?`', '`${verb[0]} ${what}?`',
-    "'Some map pins were left'", "'Convert routes to locations'", "'Convert routes to locations?'", "'Locations Help'"]) {
+    "'Some map pins were left'", "'Convert routes to locations'", "'Convert routes to locations?'", "'Codex Help'"]) {
     const i = app.indexOf(title); assert.ok(i > 0, title);
     assert.match(app.slice(i, i + 140), /scrollHtml\(/, title);
   }

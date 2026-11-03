@@ -18,6 +18,7 @@ import {buildListModel, LIST_CONTRACT} from './list-model.mjs';
 import {OVERLAND_CONTRACT} from './overland.mjs';
 import {playerPlaces} from './travel-places.mjs';
 import {MODIFIER_CONTRACT, MODIFIER_SCOPE, TARGET_IDS, validateModifiers} from './travel-modifiers.mjs';
+import {createThingsApi} from './things-api.mjs';
 import {planBulk, applyArchive, applyRestore, applyDelete, idsWithPrefix} from './bulk.mjs';
 
 export const PLAYER_ACCESS_CONTRACT = 'ag-player-access/1';
@@ -41,7 +42,7 @@ export function createApi(deps) {
   const gm = () => deps.isGM() === true;
   const requireGM = () => { if (!gm()) throw new Error('Only the GM can do that.'); };
   const requireAccess = () => {
-    if (!gm() && !deps.playerAccessEnabled()) throw new Error('Locations is hidden from players. Ask your GM to enable Player Access.');
+    if (!gm() && !deps.playerAccessEnabled()) throw new Error('The Codex is hidden from players. Ask your GM to enable Player Access.');
   };
   // GM: a LOC id or a pinKey (Map Notes carry only the pinKey). Player: a revealed location's LOC id,
   // or a pinKey from a Note/page the player can already see. Unidentified views carry no id, so
@@ -157,7 +158,10 @@ export function createApi(deps) {
     return travelOptions(uuids, {resolve: deps.resolveScene, user: {isGM: true}});
   };
 
+  const things_ = createThingsApi(deps);
   const api = {
+    /** 0.52.0 Codex > Things (contract ag-codex-things/1). Feature-detect: `typeof api.things === 'object'`. */
+    things: things_,
     version: deps.version,
     GATHERING,
     STATES,
@@ -405,7 +409,10 @@ export function createApi(deps) {
       // Records from before 1.8.0 settle "Pass conditions" the way the migration does.
       if (result.created.length) await deps.writeAll(resolvePassConditions([...all, ...result.created]).list);
       // 0.20.0: Route records are skipped, each with ROUTES_RETIRED; the locations in the same file still import.
-      return {created: result.created.map(l => l.id), skipped: result.skipped, errors: result.errors, retired: result.retired};
+      const out = {created: result.created.map(l => l.id), skipped: result.skipped, errors: result.errors, retired: result.retired};
+      // 0.52.0: a `things` list in the same file is imported too (existing ids skipped; new ones arrive Hidden and unpublished).
+      if (Array.isArray(pkg.things) && deps.things) out.things = await things_.importThings(pkg.things);
+      return out;
     },
     /**
      * GM: imports Location records from an ag-foundry-import/0.2 package (General Manager calls this in its
@@ -427,7 +434,10 @@ export function createApi(deps) {
     exportPackage({ids = null} = {}) {
       requireGM();
       const all = deps.readAll();
-      return exportPackage(Array.isArray(ids) ? all.filter(l => ids.includes(l.id)) : all);
+      const pkg = exportPackage(Array.isArray(ids) ? all.filter(l => ids.includes(l.id)) : all);
+      // 0.52.0: Codex Things travel in a top-level `things` list (absent when there are none, so older readers see the same file as before).
+      if (!Array.isArray(ids) && deps.things) { const things = things_.exportThings(); if (things.length) pkg.things = things; }
+      return pkg;
     },
     /**
      * 0.26.0 GM: bulk Archive / Restore / Delete (see bulk.mjs). `previewBulk(action, ids)` writes nothing and returns the plan:

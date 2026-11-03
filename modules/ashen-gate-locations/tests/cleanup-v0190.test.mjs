@@ -191,7 +191,7 @@ test('LOC-NAV-03: Party Notes buttons say what they save; 0.20.0: players get Lo
   const p = new LocationsApp(); p.render = async () => {};
   const html = await p._renderHTML();
   const tabs = [...html.matchAll(/role="tab" data-tab="(\w+)"/g)].map(m => m[1]);
-  assert.deepEqual(tabs, [], 'one section only (Locations), so no tab bar and no Routes tab');
+  assert.deepEqual(tabs, ['locations', 'things'], '0.52.0: Places and Things for a player, no Routes tab');
   p.tab = 'routes';   // an old remembered tab falls back to Locations
   assert.doesNotMatch(await p._renderHTML(), /data-tab="routes"|agl-route/);
   p.tab = 'locations';
@@ -201,8 +201,8 @@ test('LOC-NAV-03: Party Notes buttons say what they save; 0.20.0: players get Lo
   assert.match(notes, /<span>Cancel notes edit<\/span>[\s\S]*<span>Save Party Notes<\/span>/);
 });
 
-test('LOC-NAV-05: the GM Scenes launcher is called Locations', () => {
-  assert.equal(LOCATION_LAUNCHER.label, 'Locations');
+test('LOC-NAV-05: the GM Scenes launcher is called Codex', () => {
+  assert.equal(LOCATION_LAUNCHER.label, 'Codex');
   const made = [];
   const el = tag => ({tagName: tag, dataset: {}, children: [], classList: {add() {}}, setAttribute(k, v) { this[k] = v; }, append(c) { this.children.push(c); c.parentElement = this; },
     querySelector() { return null; }, querySelectorAll() { return []; }, remove() {}});
@@ -212,7 +212,7 @@ test('LOC-NAV-05: the GM Scenes launcher is called Locations', () => {
   try { mountLocationLauncher(root, {isGM: true, onOpen: () => {}}); } catch { /* the DOM stand-in is minimal; the label is what matters */ }
   const button = made.find(e => e.tagName === 'button');
   if (button) {
-    assert.match(button.innerHTML, /<span>Locations<\/span>/);
-    assert.equal(button['aria-label'], 'Open Ashen Gate Locations (GM)');
+    assert.match(button.innerHTML, /<span>Codex<\/span>/);
+    assert.equal(button['aria-label'], 'Open Ashen Gate Codex (GM)');
   }
 });
