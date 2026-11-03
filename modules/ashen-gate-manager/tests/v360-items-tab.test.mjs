@@ -69,12 +69,12 @@ test('sharedMatch: every filter narrows; all off passes everything; records with
 test('old tab ids open the matching sub-tab or tab (0.46.0); other tabs are unchanged', () => {
   assert.deepEqual(resolveTab('browse'), {tab: 'items', view: 'all'});
   assert.deepEqual(resolveTab('library'), {tab: 'items', view: 'records'});
-  assert.deepEqual(resolveTab('library', {librarySection: 'codex'}), {tab: 'codex', view: 'all'});
+  assert.deepEqual(resolveTab('library', {librarySection: 'codex'}), {tab: 'items', view: 'records'}, '0.104.0: the NPC Codex tab is gone');
   assert.deepEqual(resolveTab('library', {librarySection: 'adopt'}), {tab: 'setup', view: 'all', setupTab: 'developer'});
-  assert.deepEqual(resolveTab('items', {view: 'codex'}), {tab: 'codex', view: 'all'}, 'Browse → Open on an NPC (saved itemsView codex)');
+  assert.deepEqual(resolveTab('items', {view: 'codex'}), {tab: 'items', view: 'all'}, 'a saved itemsView codex lands on Browse');
+  assert.deepEqual(resolveTab('codex'), {tab: 'import', view: 'all'}, 'a saved codex tab falls back to Import');
   assert.deepEqual(resolveTab('items', {view: 'adopt'}), {tab: 'setup', view: 'all', setupTab: 'developer'});
   assert.deepEqual(resolveTab('history'), {tab: 'import', view: 'all', importView: 'history'});
-  assert.deepEqual(resolveTab('codex'), {tab: 'codex', view: 'all'});
   assert.deepEqual(resolveTab('nonsense'), {tab: 'import', view: 'all'});
   assert.deepEqual(resolveTab('library', {librarySection: 'check'}), {tab: 'items', view: 'checks'});
   assert.deepEqual(resolveTab('organize'), {tab: 'items', view: 'folders'});
@@ -328,12 +328,12 @@ test('top bar: Items replaces Browse, Library, Organize and Core Links; sub-tabs
   for (const f of ['source', 'type', 'origin', 'rarity', 'folder']) assert.ok(items.includes(`data-ag-items-filter="${f}"`), f);
   for (const h of ['data-ag-items-query', 'data-ag-items-coreref', 'data-ag-items-clear', 'data-ag-browse>'])
     assert.ok(items.includes(h), h);
-  // Every Items view lives inside the Items tab; the NPC Codex is its own tab (0.46.0).
+  // Every Items view lives inside the Items tab; the NPC Codex tab was removed in 0.104.0.
   for (const flag of ['itemsAll', 'libraryRecordsActive', 'organizeActive', 'coreLinksActive', 'libraryCheckActive', 'libraryExportActive'])
     assert.ok(items.includes(`{{#if ${flag}}}`), flag);
-  assert.match(nav, /data-ag-tab="codex"/);
+  assert.doesNotMatch(nav, /data-ag-tab="codex"/);
   assert.ok(nav.indexOf('data-ag-tab="setup"') > nav.indexOf('data-ag-tab="scenes"'), 'GM Setup last');
-  assert.equal((nav.match(/role="tab"/g) ?? []).length, 6, 'six top-level tabs (Import history is a sub-tab of Import)');
+  assert.equal((nav.match(/role="tab"/g) ?? []).length, 5, 'five top-level tabs since 0.104.0 (Import history is a sub-tab of Import)');
 });
 
 test('Organize keeps preview, backup, undo, protected folders, Keep here and confirmation; gains the selection scope', () => {
@@ -361,12 +361,12 @@ test('Core links: Apply and backup use only ticked rows the filters show; Apply 
   assert.match(main, /yes:'Link core items'/);
 });
 
-test('public API names are unchanged and stay GM-gated; Codex open goes to the NPC Codex tab', () => {
+test('public API names are unchanged and stay GM-gated; Browse Open in Codex > People goes through the api.codex forwarder', () => {
   assert.match(main, /coreLinks:\(\(\{preview,apply,undoLast,history,describeSources,saveSources\}\)/);
   assert.match(main, /organize:\(\(\{listSources,preview,apply,undoLast,history,getSchema,saveSchema,resetSchema,setFolderProtected,setKeepFolder,housekeeping,cleanPreview,cleanApply\}\)/,
     'existing names kept; Clean compendiums adds two');
   assert.match(main, /browse:\(\(\{getIndex,search,detail,refresh,loadCompendiums,status,dragData,open\}\)/);
-  assert.match(main, /openCodex:id=>\{activeApp\?\?=new AshenGateManager\(\);return activeApp\.openCodexAt\(id\);\}/);
-  assert.match(main, /async openCodexAt\(id\) \{\s*this\.tab='codex';/);
+  assert.match(main, /openCodex:id=>codexForward\(\)\.openPlayerView\(id\)\}\)/);
+  assert.doesNotMatch(main, /openCodexAt/);
   assert.match(main, /if\(!game\.user\?\.isGM\)throw new Error\('Only GMs can open the General Manager\.'\)/);
 });

@@ -1,5 +1,7 @@
 # NPC Codex: record schema and reveal model
 
+> **Moved in Manager 0.104.0.** The NPC Codex now lives in **Codex > People** (Ashen Gate | Codex 0.54.0+, `api.people`, contract `ag-codex-people/1`, flag `flags.ashen-gate-locations.people`). Manager keeps the old `flags.ashen-gate-manager.codex` data and the `codexPlayerAccess` setting stored and unused, and `api.codex` below is a deprecated forwarder to `api.people`. The shapes in this page still describe the state both modules store.
+
 General Manager 0.33.0 and later (edits and status: 0.96.0). The NPC Codex lives in **General Manager → Items → NPC Codex** (rail icon; it was under Library before 0.36.0). It shows every imported NPC record. For each field, the GM decides who knows it: nobody (hidden), the whole party, or specific characters. Players get a read-only codex of only what has been revealed to them.
 
 ## Where things live

@@ -5,7 +5,6 @@ import {readFileSync} from 'node:fs';
 import {assertNoIds, assertNoMachineText, findId} from '../../../scripts/test-helpers/no-ids.mjs';
 import {createBrowse, searchIndex} from '../scripts/browse.js';
 import {bodyHtml, DEFAULT_STATE} from '../scripts/browse-view.js';
-import {gmEntry, playerEntry, renderPlayerCodexHtml} from '../scripts/codex.js';
 import {buildImportReport} from '../scripts/import-result.js';
 import {summaryText} from '../scripts/world-export.js';
 import {inspectLibrary} from '../scripts/browser.js';
@@ -22,12 +21,12 @@ function world() {
   const warden = doc('Actor', 'a1', '[TEST] Warden Pell', 'NPC-TEST-WARDEN', 'NPC');
   const recipe = doc('Item', 'i1', '[TEST] Field Salve', 'REC-TEST-SALVE', 'Recipe', {effort: 'short', tier: 1});
   const herb = doc('Item', 'i2', '[TEST] Pale Herb', 'MAT-TEST-HERB', 'Material');
-  const codexApi = {list: () => [gmEntry({def: {...warden.flags[M].source.definition, role: 'Gatekeeper', codex: {links: ['LOC-TEST-TOWN', 'FACTION-TEST-GUILD', 'DEITY-TEST-SUN']}},
-    state: {discovery: {party: true, actors: []}, fields: {role: {party: true}}}, uuid: warden.uuid, name: warden.name}, {nameOf: id => id === 'FACTION-TEST-GUILD' ? '[TEST] Guild' : null})]};
+  const peopleApi = {list: () => [{id: 'NPC-TEST-WARDEN', name: '[TEST] Warden Pell', status: 'alive', discovery: {party: true, actors: []}, discoveryMode: 'party', discoveryLabel: 'Party',
+    fields: [{key: 'role', value: 'Gatekeeper'}], revealedCount: 1, links: [{id: 'LOC-TEST-TOWN', name: 'Location record (not in this world)'}, {id: 'FACTION-TEST-GUILD', name: '[TEST] Guild'}]}]};
   const renown = {getFactions: () => [{id: 'FACTION-TEST-GUILD', name: '[TEST] Guild', visibility: 'player'}],
     getDeities: () => [{id: 'DEITY-TEST-SUN', entity_type: 'Deity', status: 'approved', visibility: 'reveal_gated', name: '[TEST] Sun Father', tags: [],
       discovery: {placeholder: false, sharing_enabled: true}, deity: {tier: 'major', domain: 'Light', relations: []}}]};
-  const modules = new Map([[M, {id: M, active: true, api: {codex: codexApi}}], [R, {id: R, active: true, version: '0.11.1', api: renown}]]);
+  const modules = new Map([['ashen-gate-locations', {id: 'ashen-gate-locations', active: true, api: {people: peopleApi}}], [R, {id: R, active: true, version: '0.11.1', api: renown}]]);
   return {user: {isGM: true}, items: coll([recipe, herb]), actors: coll([warden]), journal: coll([]), packs: coll([]), modules: {get: id => modules.get(id), values: () => modules.values()}};
 }
 
@@ -54,15 +53,6 @@ test('Browse messages name the record, not its id', async () => {
   const npc = svc.getIndex().find(e => e.id === 'NPC-TEST-WARDEN');
   const out = await svc.open(npc.key);
   if (out.message) assertNoIds(out.message, 'Browse open message');
-});
-
-test('NPC Codex: GM links and player cards never fall back to an id', () => {
-  const def = {id: 'NPC-TEST-WARDEN', entity_type: 'NPC', codex: {links: ['LOC-TEST-TOWN', 'DEITY-TEST-SUN']}};
-  const gm = gmEntry({def, state: {discovery: {party: true, actors: []}, fields: {}}});
-  assert.equal(gm.name, 'Unnamed NPC');
-  for (const l of gm.links) assertNoIds(l.name, 'GM codex link');
-  const player = playerEntry({def, state: {discovery: {party: true, actors: []}, fields: {links: {party: true}}}}, []);
-  assertNoIds(renderPlayerCodexHtml([player]), 'player codex');
 });
 
 test('Import results and the world-export summary use names', () => {

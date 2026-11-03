@@ -130,7 +130,7 @@ test('Modules tab has Reveal / Hide per card plus Refresh and Hide all; Appearan
   assert.match(main, /changePlayerAccess\(mod,enabled,\{isGM:game\.user\.isGM\}\)/);
   assert.match(main, /\{title:'Hide all player windows\?',yes:'Hide all'\}\);/);
   assert.match(main, /const confirmed=await confirmDanger\(`Hide \$\{targets\.length\}/);
-  assert.match(main, /playerAccess:\{contract:"ag-player-access\/1"/);
+  assert.doesNotMatch(main, /playerAccess:\{contract:"ag-player-access\/1"/, '0.104.0: Manager publishes no Player Access');
 });
 
 // ---- Appearance (0.46.0: the world default lives in GM Setup; the header opens My Appearance) ----
@@ -156,9 +156,8 @@ test('Help and GM Setup point to the new places', () => {
   assert.match(main, /<strong>My Appearance<\/strong> in the header is your own skin and size/);
   assert.match(main, /Reveal and Hide change that module’s own Player Access setting/);
   const setup = tpl.slice(tpl.indexOf('\n  {{#if setupActive}}'), tpl.indexOf('agm-setup-footer'));
-  // 0.46.0: GM Setup → General is the only world-default editor; Player Access (NPC Codex included) is on Modules.
+  // 0.46.0: GM Setup → General is the only world-default editor.
   assert.match(setup, /World appearance/);
   assert.match(setup, /data-ag-setup-skin/);
-  assert.match(setup, /\{\{\{gotoModules\}\}\} tab/);
   assert.match(main, /gotoModules: goto\('Modules','modules'\)/);
 });

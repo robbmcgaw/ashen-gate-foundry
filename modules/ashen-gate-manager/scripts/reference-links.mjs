@@ -7,7 +7,7 @@
  *  - Text: the record's name with a type icon. Never the id. A target the viewer may not see, or that is not in the
  *    world, becomes plain text: the author's label when it is a real name, otherwise a neutral word ("Person", "Handout").
  *  - Players see a document only when they have Observer permission on it and its record is not GM-only. An NPC Actor
- *    is shown to a player only when the NPC Codex reveals it to them (the GM answers that), and it opens the Codex.
+ *    is shown to a player only when the Codex > People reveals it to them (the GM answers that), and it opens Codex > People.
  *  - A quest, order or contract is a link only when the Quest Log reports it to this viewer (GM: any; player: a visible one);
  *    it opens in the Quest Log. Otherwise plain text.
  *  - Clicks go through one delegated listener on our own links (a.agm-ref-link), never through Foundry's or Monk's
@@ -111,7 +111,7 @@ export function resolveReference(id, label, {viewer, index, codex = null, quest 
 /** Markup for a resolved reference. Text mode carries no id or uuid. */
 export function referenceHtml(r) {
   if (r.mode === 'sheet') return `<a href="#" class="agm-ref-link" data-ag-ref-open="sheet" data-ag-ref-uuid="${esc(r.uuid)}" data-tooltip="${esc(`Open ${r.name}`)}"><i class="${esc(r.icon)}" aria-hidden="true"></i> ${esc(r.name)}</a>`;
-  if (r.mode === 'codex') return `<a href="#" class="agm-ref-link" data-ag-ref-open="codex" data-ag-ref-npc="${esc(r.npc)}" data-tooltip="${esc(`Open ${r.name} in the NPC Codex`)}"><i class="${esc(r.icon)}" aria-hidden="true"></i> ${esc(r.name)}</a>`;
+  if (r.mode === 'codex') return `<a href="#" class="agm-ref-link" data-ag-ref-open="codex" data-ag-ref-npc="${esc(r.npc)}" data-tooltip="${esc(`Open ${r.name} in Codex > People`)}"><i class="${esc(r.icon)}" aria-hidden="true"></i> ${esc(r.name)}</a>`;
   if (r.mode === 'quest') return `<a href="#" class="agm-ref-link" data-ag-ref-open="quest" data-ag-ref-quest="${esc(r.quest)}" data-tooltip="${esc(`Open ${r.name} in the Quest Log`)}"><i class="${esc(r.icon)}" aria-hidden="true"></i> ${esc(r.name)}</a>`;
   return `<span class="agm-ref-text">${esc(r.name)}</span>`;
 }

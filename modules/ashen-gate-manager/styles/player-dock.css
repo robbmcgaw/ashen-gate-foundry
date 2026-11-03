@@ -79,7 +79,6 @@ body:has(#sidebar-content:not(.expanded)) .agm-dock[data-corner="top-right"] { r
 .agm-dock [hidden] { display: none !important; }
 .agm-dock__body { display: flex; flex-direction: column; gap: var(--ag-space-2); }
 .agm-dock__head { display: flex; align-items: center; gap: var(--ag-space-2); }
-.agm-dock__head .agm-dock__slot[data-agm-dock-slot="portrait"] { flex: 1 1 auto; min-width: 0; }
 .agm-dock__toggle { flex: none; margin-left: auto; }
 .agm-dock[data-minimized="true"] { padding: var(--ag-space-1); }
 .agm-dock__toggle:focus-visible { outline: 2px solid var(--ag-focus); outline-offset: 2px; }
@@ -151,14 +150,17 @@ body.agm-controls-docked .agm-dock[data-corner="bottom-right"] {
   bottom: calc(var(--agm-dock-bottom) + var(--agm-controls-h, 0px) + var(--ag-space-2, 0.5rem));
 }
 
-/* ---- 0.103.0 ---- */
-/* Music (beside Ashen Gate) and Macros (beside Combat): a round icon-only toggle right of the Ashen Gate button, on the same row (the menu stays anchored to the slot). The pressed
-   look is the shared heavier border (see [aria-pressed="true"] above), so colour is not the only signal. */
-.agm-dock__slot[data-agm-dock-slot="ashen-gate"],
-.agm-dock__slot[data-agm-dock-slot="combat"] { display: flex; align-items: center; gap: var(--ag-space-2); }
-.agm-dock__slot[data-agm-dock-slot="ashen-gate"] > [data-agm-dock="ashen-gate"],
-.agm-dock__slot[data-agm-dock-slot="combat"] > [data-agm-dock="combat"] { flex: 1 1 auto; min-width: max-content; }
-.agm-dock__btn.agm-dock__round { flex: none; width: 2.75rem; height: 2.75rem; min-width: 2.75rem; padding: 0; justify-content: center; border-radius: 50%; }
+/* ---- 0.104.0 ---- */
+/* Music and Macros: two small round icon-only toggles in Manager's own .agm-dock__tools group, in the head row right after the portrait slot (never inside the
+   Hub-filled element). With no portrait the empty slot is display:none and the group simply sits first, so the head row keeps its height and nothing jumps.
+   The visible circle is 1.75rem (28px); an invisible ::after grows the touch target to 2.25rem (36px). The pressed look is the shared heavier border (see
+   [aria-pressed="true"] above), so colour is not the only signal.  Nothing here moves or fades. */
+.agm-dock__head .agm-dock__slot[data-agm-dock-slot="portrait"] { flex: none; min-width: 0; }
+.agm-dock__tools { display: inline-flex; align-items: center; flex: none; gap: var(--ag-space-2); }
+.agm-dock__tools[hidden] { display: none; }
+.agm-dock__btn.agm-dock__round { position: relative; flex: none; width: 1.75rem; height: 1.75rem; min-width: 1.75rem; min-height: 0; padding: 0; justify-content: center; border-radius: 50%; font-size: var(--ag-text-sm, 0.8125rem); line-height: 1; }
+.agm-dock__round::after { content: ""; position: absolute; inset: -0.25rem; border-radius: 50%; }
+.agm-dock__round > i { font-size: var(--ag-text-sm); line-height: 1; pointer-events: none; }
 
 /* ---- 0.85.4 ---- */
 /* Reserved scene-controls column. Core's #ui-left sets --control-columns inline (SceneControls#setPosition: ceil(tools*40/toolsHeight)+1,

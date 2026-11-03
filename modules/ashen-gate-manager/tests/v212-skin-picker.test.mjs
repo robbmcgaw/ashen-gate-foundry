@@ -43,7 +43,7 @@ for(const [name,path] of [['My Appearance','../templates/my-appearance.hbs'],['M
   test(`${name}: picker is a radiogroup of radio cards and no <select> remains for it`,()=>{
     let t=read(path);
     // 0.46.0: the world default is edited only in GM Setup → General (skin cards), not in a header popover.
-    if(path.includes('manager'))t=t.slice(t.indexOf('aria-label="World appearance"'),t.indexOf('aria-label="NPC Codex"'));
+    if(path.includes('manager'))t=t.slice(t.indexOf('aria-label="World appearance"'),t.indexOf('aria-label="Items and players"'));
     assert.match(t,/role="radiogroup"/);assert.match(t,/role="radio"/);assert.match(t,/aria-checked=/);assert.match(t,/aria-describedby=/);
     assert.doesNotMatch(t,/<select/);assert.doesNotMatch(t,/<option/);
   });

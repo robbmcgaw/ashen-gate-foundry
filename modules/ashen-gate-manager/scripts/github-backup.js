@@ -37,7 +37,7 @@ import {parseRepo, parseBranch, encodePath, isSha, maskToken, cleanToken, tokenP
 import {scanWorldEdits, buildEditsFile, EDIT_TYPES} from './world-edits.js';
 import {buildArtExport, ART_FILE} from './art-export.js';
 import {buildPartySheets} from './party-sheets.js';
-import {createCodexService} from './codex-service.js';
+import {legacyBackupLayer} from './legacy-codex-backup.js';
 import {MODULE_ID} from './core.js';
 
 export const GITHUB_API = 'https://api.github.com';
@@ -190,14 +190,23 @@ const fn = (api, ...path) => { let at = api; for (const key of path) at = at?.[k
  * {data, counts?} or throws `Skip(reason)`.
  */
 class Skip extends Error {}
+/** The `npc_codex` rows: Codex's People layer when it can supply one, else Manager's legacy flags (read only). */
+export function npcLayer(game) {
+  const people = activeApi(game, 'ashen-gate-locations').api?.people;
+  const fromPeople = fn(people, 'backupLayer');
+  if (fromPeople) { try { const rows = fromPeople.call(people); if (Array.isArray(rows)) return rows; } catch { /* fall back to the legacy read below */ } }
+  return legacyBackupLayer({game, moduleId: MODULE_ID});
+}
 const SOURCES = [
   {id: 'manager', ids: EDIT_TYPES, path: 'manager-edits.json', label: 'Edited records (General Manager)',
     build: (game, now, found, picked) => {
       const scan = scanWorldEdits(game, {types: picked, includeUnchanged: false, includeWorldOnly: true});
       const file = buildEditsFile(game, scan, {now}).file;
-      // 0.96.0: the NPC Codex layer (edits, status, learned, notes, links, reveals) rides in the same file as an additive `npc_codex`
+      // 0.96.0: the NPC layer (edits, status, learned, notes, links, reveals) rides in the same file as an additive `npc_codex`
       // array beside `records` and `world_only`; the schema string is unchanged. Written with the Actors tick (NPC Actors).
-      if (picked.includes('Actor')) file.npc_codex = createCodexService({game, moduleId: MODULE_ID}).backupLayer();
+      // 0.104.0: the layer comes from Codex > People (`api.people.backupLayer()`, same row shape plus `group`); when Codex is missing or too old,
+      // Manager reads its own legacy flags (read only) so the backup is still complete. Nothing is written or deleted either way.
+      if (picked.includes('Actor')) file.npc_codex = npcLayer(game);
       return {data: file, counts: scan.counts};
     }},
   {id: 'locations', ids: ['locations'], path: 'locations.json', label: 'Locations', module: 'ashen-gate-locations',

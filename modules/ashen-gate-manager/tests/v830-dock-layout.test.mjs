@@ -90,7 +90,7 @@ test('dock: minimize shares the top row with the portrait slot; alone and right-
   const e=dockEnv();const dock=e.apply();
   const head=dock.children[0],slot=dock.querySelector('[data-agm-dock-slot="portrait"]'),toggle=dock.querySelector('[data-agm-dock="minimize"]');
   assert.equal(head.className,'agm-dock__head');assert.equal(slot.parentElement,head);assert.equal(toggle.parentElement,head);
-  assert.equal(head.children[0],slot);assert.equal(head.children[1],toggle);assert.equal(slot.tagName,'SPAN');assert.equal(slot.children.length,0,'empty-safe');
+  assert.equal(head.children[0],slot);assert.equal(head.children[1].className,'agm-dock__tools');assert.equal(head.children[2],toggle,'0.104.0: portrait, Music + Macros, minimize');assert.equal(slot.tagName,'SPAN');assert.equal(slot.children.length,0,'empty-safe');
   // a Hub-like portrait lands in the same row
   const hub=add(e.doc,'span',{'data-agch-dock-portrait':'1'},slot);assert.equal(hub.parentElement.parentElement,head);
   toggle.click();assert.equal(slot.hidden,true);assert.equal(dock.contains(toggle),true);assert.equal(dock.querySelector(`[id="${DOCK_ID}-body"]`).hidden,true);
@@ -102,7 +102,7 @@ test('dock: User Configuration uses the shared pill component; button order is C
     ['ashen-gate-utilities',{active:true,api:{conditions:{openOverlay:async()=>{}},playerAccess:access(true)}}]]);
   const e=dockEnv({modules:mods});const dock=e.apply();await settle();
   const btns=dock.querySelectorAll('button').filter(b=>b.getAttribute('data-agm-dock')&&b.getAttribute('data-agm-dock')!=='minimize').map(b=>b.getAttribute('data-agm-dock'));
-  assert.deepEqual(btns,['combat','macros','conditions','quest-tracker','user-config','settings','ashen-gate','music']);
+  assert.deepEqual(btns,['music','macros','combat','conditions','quest-tracker','user-config','settings','ashen-gate']);
   assert.deepEqual(DOCK_SLOTS.map(s=>s.id),['portrait','combat','conditions','quest-tracker','user-config','settings','ashen-gate']);
   const classes=Object.fromEntries(['combat','settings','user-config','ashen-gate'].map(a=>[a,dock.querySelector(`[data-agm-dock="${a}"]`).className]));
   assert.equal(classes['user-config'],classes.combat);assert.equal(classes.combat,classes.settings);assert.match(classes['user-config'],/ag-btn agm-dock__btn/);
@@ -235,7 +235,7 @@ test('auto-collapse timer is really cleared by cancel()',()=>{
 // ---------- wiring
 test('wiring: version 0.85.3, changelog, Help, no status wording, GM never affected',()=>{
   const man=JSON.parse(read('../module.json')),log=read('../CHANGELOG.md'),main=read('../scripts/main.js');
-  assert.equal(man.version,'0.103.1');assert.ok(man.download.endsWith('/ashen-gate-manager-v0.103.1/ashen-gate-manager.zip'));assert.match(log,/\n## 0\.83\.0 /);assert.match(man.version,/^0\./);
+  assert.equal(man.version,'0.104.0');assert.ok(man.download.endsWith('/ashen-gate-manager-v0.104.0/ashen-gate-manager.zip'));assert.match(log,/\n## 0\.83\.0 /);assert.match(man.version,/^0\./);
   assert.match(main,/Combat, Conditions, Quest Log, User Settings, Foundry Settings, Ashen Gate/);
   const gm=dockEnv({isGM:true,state:{dockSceneControls:true}});controlsDom(gm.doc);gm.apply();
   assert.equal(gm.doc.body.classList.contains(CONTROLS_CLEAN_CLASS),false);

@@ -17,13 +17,12 @@ import {createManagerDefinitionReader, READER_CONTRACT} from './native-definitio
 import {sourceMetadata as projectionSourceMetadata, replacingSourceFlag} from './source-projection.mjs';
 import {MODULE_ID, MANAGED_TYPES, validatePackage, planRecord, exportedFields, getPath, canonical, baselineFields} from "./core.js";
 import {checkContractGraph, isContractImport, selectionIssues, projectedReferences, finalReferenceResolution} from "./contract.js";
-import {createCodexService, CODEX_QUERY, CODEX_ACCESS_SETTING} from "./codex-service.js";
-import {renderPlayerCodexHtml, isNpcDefinition, STATUS_VALUES, STATUS_LABELS} from "./codex.js";
-import {askRevealTo, bulkStatus, runBulkReveal} from "./codex-reveal-dialog.mjs";
+import {CODEX_ACCESS_SETTING, isNpcDefinition} from "./legacy-codex-backup.js";
+import {createCodexForwarder, peopleApi} from "./codex-forwarder.js";
 import {systemOf, browseLibrary, inspectLibrary, describeLaunchers, orderLibraryRows, groupLibraryRows} from "./browser.js";
 import {openAshenLauncher} from "./launchers.js";
 import {mountManagerLauncher} from "./items-launcher.js";
-import {collectPlayerAccess, changePlayerAccess, hideAllPlayerInterfaces, CODEX_SURFACE} from "./player-access.js";
+import {collectPlayerAccess, changePlayerAccess, hideAllPlayerInterfaces} from "./player-access.js";
 import {followHubVisibility} from "./hub-visibility.js";
 import {initialOwnership, releasable, previewRelease, previewText as releasePreviewText, applyRelease, BASELINE_FLAG, ITEMS_READABLE_SETTING, setItemsPolicy} from "./release.js";
 import {planVisibility, applyVisibility} from "./item-visibility.js";
@@ -90,8 +89,6 @@ const MOOD_VIEWS=[{id:'live',label:'Live',icon:'fa-solid fa-sun'},{id:'library',
 /** Sub-tab rows (kit 2.2, 0.46.0): one level under a top-level tab; remembered per user with uiState. */
 const IMPORT_TABS=[{id:'package',label:'Load and preview'},{id:'history',label:'Import history'}];
 const SETUP_TABS=[{id:'general',label:'General'},{id:'screen',label:'Player screen'},{id:'sources',label:'Core sources'},{id:'developer',label:'Developer Tools'}];
-const CODEX_TABS=[{id:'reveals',label:'Reveals'},{id:'notes',label:'Edit details'},{id:'preview',label:'Player preview'}];
-const CODEX_VIEWS=CODEX_TABS.map(t=>t.id);
 /** Kit badge tones for History results, check and pre-session rows (0.46.0). */
 const RESULT_TONE=status=>/^(ok|created|updated|linked|pass|done)/i.test(String(status??''))?'ok':/(error|fail)/i.test(String(status??''))?'danger':/(warn|skip|partial)/i.test(String(status??''))?'warn':'';
 const MOOD_TRANSITIONS=[{value:'',label:'Preset default'},{value:0,label:'Instant'},{value:3000,label:'3 s'},{value:10000,label:'10 s'},{value:30000,label:'30 s'}];
@@ -319,25 +316,25 @@ const statusTone=status=>['active','approved'].includes(status)?'ok':status==='d
 const MANAGER_HELP=['<p><strong>Import</strong> (<em>Load and preview</em>): choose Manager JSON or a ZIP with <strong>Choose JSON or ZIP package…</strong>, pick an <strong>Import profile</strong> under Options (Development includes draft, proposed and example records), press <strong>Validate &amp; Preview</strong>, tick records, then <strong>Import</strong>. Load, ZIP files, Options and Preview fold open or shut (remembered on this device). Errors, review notes, links to other modules’ records and results are in the message bar at the bottom, with their counts; it opens by itself on new errors or a new result. A ZIP with several import files lists them: untick any you do not want, press Import selected files, then preview and Apply each in turn (Manager packages first). Or tick <strong>Import everything without stopping</strong> first: each file’s new records are imported without asking, updates to records already in the world only with <strong>Also apply updates to records that already exist</strong>, and it pauses only on a file with errors or a failed import. Scripts in a ZIP never run. <em>Import history</em> lists the imports applied so far.</p>',
   '<p><strong>Supported documents:</strong> Item, JournalEntry, Actor, RollTable and Macro, plus Locations, Routes and Shops (handed to Codex and Utilities). Existing Tables and Macros are never replaced. Existing Actors change only with <strong>Update existing actors</strong>: name, image, token settings and package items follow the file (art you set yourself, a portrait, token image or ring, is kept); HP, XP, level, conditions, player items, notes, ownership, folders and other modules’ data are kept. Item effects (each with a permanent eff_id) are listed under their Item; your own edits and hand-made effects are never touched.</p>',
   '<p><strong>Icons:</strong> with <strong>Choose icons for records without one</strong> (Options, on by default) a record with no icon or a placeholder one (Foundry\u2019s bag, mystery man or d20, dnd5e\u2019s default art, Manager\u2019s generic icons) gets a fitting icon from Foundry\u2019s icon library, picked from its name and tags. The Icon column shows each pick and why; <strong>Change…</strong> picks another. When nothing fits the name well enough it says <strong>no confident match</strong> and the generic icon is used. An icon set in the file, or by you in Foundry, is never replaced. The library is indexed once per browser (\u201cIndexing icons…\u201d); if it cannot be read, generic icons are used. <strong>Re-pick smart icons</strong> picks again for icons Manager chose before. For documents already in the world, use <em>Items \u2192 Checks \u2192 Improve icons</em>.</p>',
-  '<p><strong>Items</strong> sub-tabs: <strong>Browse</strong> (one search over world documents, Ashen Gate records from every module and, after Load compendiums, compendium indexes), <strong>Records</strong> (Manager-imported records by permanent id), <strong>Folders</strong>, <strong>Core links</strong>, <strong>Checks</strong> (library check, housekeeping report, <strong>Release player-visible records</strong> and Improve icons), <strong>Assets</strong> (browse, add and link art files, below) and <strong>Export</strong>. The search box and <strong>Filters (n)</strong> (source, type, origin, rarity, folder, has core_ref, and on Browse its own facets) apply on Browse, Records, Folders and Core links and stay as you switch between them. Search words, or prefixes such as type:deity, type:npc-codex, tag:, status:, tier:major. Pick an item’s name to see dnd5e’s item card; drag a world or compendium row onto a sheet, the canvas or a journal. Open on an NPC goes to the NPC Codex tab; Open on a deity opens Renown’s Pantheon.</p>',
+  '<p><strong>Items</strong> sub-tabs: <strong>Browse</strong> (one search over world documents, Ashen Gate records from every module and, after Load compendiums, compendium indexes), <strong>Records</strong> (Manager-imported records by permanent id), <strong>Folders</strong>, <strong>Core links</strong>, <strong>Checks</strong> (library check, housekeeping report, <strong>Release player-visible records</strong> and Improve icons), <strong>Assets</strong> (browse, add and link art files, below) and <strong>Export</strong>. The search box and <strong>Filters (n)</strong> (source, type, origin, rarity, folder, has core_ref, and on Browse its own facets) apply on Browse, Records, Folders and Core links and stay as you switch between them. Search words, or prefixes such as type:deity, type:person, tag:, status:, tier:major. Pick an item’s name to see dnd5e’s item card; drag a world or compendium row onto a sheet, the canvas or a journal. Open on an NPC goes to the NPC Codex tab; Open on a deity opens Renown’s Pantheon.</p>',
   '<p><strong>Folders:</strong> <em>Clean compendiums</em> scans the world sidebar and every compendium against the folder rules and lists each document that is not in its folder; nothing moves until Apply, and Undo puts the last 5 runs back. <em>Organize a selection</em> does the same for what the filters pick, or one folder. Default rules: Ashen Gate records go to <strong>Ashen Gate</strong>; other Items go to <strong>Core 5.5e</strong> only with real evidence (a Plutonium import, a core source book, a copy from a dnd5e compendium or a D&amp;D Beyond import, the last two marked weak); anything else goes to <strong>Homebrew</strong>. dnd5e gives every new item rules "2024", so that alone counts as Homebrew. Player characters, player-owned actors, protected folders and documents marked Keep here never move; locked, module and system compendiums are inspect-only. Only the folder changes: nothing is renamed, edited or deleted.</p>',
   '<p><strong>Assets:</strong> browse the Forge Assets Library (or the Foundry data folder) as thumbnails with folders, search and <em>Copy path</em>. Drop several images onto the folder, or use <em>Choose files…</em>: Manager first reads the file names and shows how many fit a record and how many fit none, under <em>Files waiting to upload</em>. Files that fit no record start unticked and are not uploaded unless you tick them (or tick <em>Upload unmatched files too</em>); nothing is uploaded until you press the upload button, and files already there are only replaced if you say so. Afterwards <em>Link files to records</em> lists the files in the folder with <em>Files with no match</em>: tick the ones to delete and copy the list, because Foundry and The Forge give modules no way to delete files, so you delete them in the Assets Library (<em>Open the Assets Library</em>). Manager never deletes a file, and never lists one that is a record’s image. <em>Create folder…</em> adds a folder. <em>Link files to records</em> finds files named after a record’s permanent id (for example NPC-OREN.webp), lists the old and new image, and changes nothing until you press Link; images you set in Foundry stay unless you tick them, and Actors are not changed (use Import with Update existing actors). Files named like <em>Echo_Cinder_Stage_1.webp</em> (Ember, Frost, Gale, Echo, Lumen, Root, Stone, Tide, Veil, Crimson, and any other one-word Cinder you have imported; stages 1 to 5) are grouped per Cinder and shown as one row with its stages in order; Link sets that Cinder’s art stages through Ashen Gate | Cinders. <em>Missing art</em> lists records with no image or a generic one. Rename, move and delete are not available to modules, so use <em>Manage on Forge…</em>.</p>',
-  '<p><strong>NPC Codex:</strong> <em>Reveal to…</em> (on every NPC in the list, on the open NPC and in the header menu of an NPC&rsquo;s Actor sheet) picks characters and fields in one small window. On <em>Reveals</em>, tick several fields, choose Hidden, Whole party or chosen characters, then <em>Apply</em>; <em>Reveal basics</em> and <em>Reveal everything player-safe</em> do it in one click, and <em>Undo last reveal</em> puts the last one back. The chips show who can see each field now; per-field controls below fine-tune one field. All of this applies at once. <em>Edit details</em> edits the NPC&rsquo;s name, role, appearance, signature line, wants, knows, portrayal, session role and GM notes in your world (a layer over the pack record, so a Sync never overwrites it; a changed field shows <em>Edited in your world</em> and <em>Revert to pack text</em>; players see your edited text for anything you have revealed), sets Status (Alive, Deceased or Unknown; players see it only when you reveal Status, and no preset reveals it) and holds what the party has learned, connections and your GM notes, all saved with Save Changes. A lock beside a field, and the single <em>Only you</em> chip by the name, mean players never see it. <em>Player preview</em> shows exactly what the party or one character receives. Whether players can open the codex at all is on the Modules tab.</p>',
+  '<p><strong>NPC Codex moved to Codex &gt; People</strong> (Ashen Gate | Codex). Reveals, Edit details, Player preview and the Reveal in People… control on an NPC&rsquo;s Actor sheet are there now; your existing reveals were copied across (nothing in General Manager was deleted). Manager&rsquo;s old <code>api.codex</code> still answers for macros and other modules by forwarding to Codex, and says so when Codex is off. Browse shows <em>Open in Codex &gt; People</em> on an NPC row.</p>',
   '<p><strong>Who can read imported Items (0.72.0):</strong> by default Items are GM-only: GM Setup &gt; Items and players. To hide or release Items already in your world use Items &gt; Checks &gt; Player access to Items. Handout Items always stay readable.</p>',
   '<p><strong>Materials are visible to players (0.89.0):</strong> an approved Material marked <em>player</em> visibility is created readable by players (default ownership Observer) even while new Items are GM-only, so a player can open one a gather gives them or a recipe links to. A re-import or Sync only raises a plain None default to Observer for such a Material, never lowers anything, and never touches per-player ownership. GM-only and draft Materials and every other Item are untouched. For Materials already in your world use <strong>Items → Checks → Materials visible to players → Make materials visible to players…</strong>: the confirmation lists how many Items change, how many are already visible and how many are skipped, with the reason (draft, GM-only, archived, or hidden on purpose); press the button on the right to apply, Cancel on the left to leave everything as it is. Running it again changes nothing more.</p>',
  '<p><strong>Release items in use (0.95.0):</strong> Skill Trees shows a perk to a player, and the Profession Ledger opens an Item for a player, only when the Item is readable by players, and Manager imports Items GM-only. <strong>Items → Checks → Items your players use → Release items in use…</strong> releases just what the current party uses, one tier at a time: for each character a player owns, the perks and recipes of every profession they hold at their current tier and below (with the materials and output items those recipes need), and for each bound Cinder its signature ability and passive, the core powers whose tier requirement they have reached and the enhancements of powers they have unlocked. Professions and Cinders nobody uses stay GM-only, as do draft, GM-only and revealed-later records. The confirmation lists the Items that would change for each character and profession or Cinder, then <strong>Release N items</strong> on the right and Cancel on the left. Only a default of None is raised, to Observer; nothing is lowered and per-player ownership is untouched. Run it again after a tier-up to release the new tier. Players still see only the recipes they have learned in the Ledger.</p>',
   '<p><strong>Who can see imported records:</strong> since 0.55.0 an Item, Journal entry or Actor whose record is <em>approved</em> and has <em>player</em> visibility is created readable by players (default ownership Observer); GM-only, revealed-later and draft records stay hidden (None). A re-import raises a hidden default to Observer for such a record, never lowers one and never touches a level you set yourself or per-user entries. Worlds imported before 0.55.0 need a one-time fix: <strong>Items → Checks → Release player-visible records…</strong> finds the approved, player-visible records players still cannot read (without it Profession Ledger and other modules show them as <em>Unreleased</em>), lists the counts and a few examples, and releases them in chunks with Cancel. Running it again does nothing. The Pre-session check has a <em>Player visibility</em> line that points here.</p>',
   '<p><strong>Ashen Gate source label (0.91.0):</strong> every Item made from an Ashen Gate record gets the Custom Label <em>Ashen Gate</em> (on the Item sheet, <em>Configure Source</em>), so the sheet header names its source. It is only filled in when the label is empty: a label you typed is never replaced or cleared, and a re-import or Sync fills an empty one but keeps one that is there (since 0.97.0 a Sync also fills an empty label on Items it found already up to date, in the same run and without an extra write for an Item that has one). Core links keeps the label when it adopts a core item (the core item\u2019s description and source book replace the Item\u2019s own for plain gear; an Ashen Gate crafted item is link only, see below). For Items already in your world use <strong>Items \u2192 Checks \u2192 Ashen Gate source label \u2192 Set Ashen Gate source label\u2026</strong>: the confirmation says how many Items change and how many already have a label; press the button on the right to apply, Cancel on the left to leave everything as it is. Items that did not come from an Ashen Gate record are never touched, and running it again changes nothing more.</p>',
   '<p><strong>Core links and crafted items (0.97.0):</strong> an Ashen Gate crafted item (its record names a recipe, profession or tier, or it has Ashen Gate activities or effects) is <em>link only</em>: Core links stores the link, keeps its own description, weight, price and activities, and takes the core item\u2019s image only when the item still has the default image. The scan says <em>Link only: this is an Ashen Gate crafted item</em> on those rows. If an earlier version already replaced a crafted item\u2019s text, use <strong>Items \u2192 Checks \u2192 Crafted items linked to core items \u2192 Restore Ashen Gate text on linked crafted items\u2026</strong>: the confirmation says how many Items change; <em>Restore N items</em> on the right applies, Cancel on the left leaves everything as it is. It puts back the description, weight, price and activities from the Ashen Gate record stored on each Item, keeps quantity, source label, name, folder and ownership, never touches plain gear, keeps what it replaced on the Item so it can be put back, and running it again changes nothing more. Links from activities to effects are made again by the next Sync or re-import.</p>',
-  '<p><strong>Modules:</strong> open each Ashen Gate module and see whether its player window is <strong>Visible to players</strong> or <strong>Hidden</strong>. Reveal and Hide change that module’s own Player Access setting (General Manager’s card is its NPC Codex); <strong>Hide all</strong> asks first. Hiding never deletes progress. The <strong>Pre-session check</strong> is read-only: it reports module versions, GM storage, Player Access, [TEST] data, hidden names in player views and the Codex migration, plus content links (craft recipes whose result or materials are missing, skill tree perks with no Item, Items with a core_ref still to adopt in Items &gt; Core links, Profession Ledger tool and skill names it cannot match, and quest item rewards whose item is gone). <strong>Clear results</strong> only removes the report from this window.</p>',
+  '<p><strong>Modules:</strong> open each Ashen Gate module and see whether its player window is <strong>Visible to players</strong> or <strong>Hidden</strong>. Reveal and Hide change that module’s own Player Access setting (General Manager has no player window; the NPC Codex is Codex &gt; People); <strong>Hide all</strong> asks first. Hiding never deletes progress. The <strong>Pre-session check</strong> is read-only: it reports module versions, GM storage, Player Access, [TEST] data, hidden names in player views and the People migration, plus content links (craft recipes whose result or materials are missing, skill tree perks with no Item, Items with a core_ref still to adopt in Items &gt; Core links, Profession Ledger tool and skill names it cannot match, and quest item rewards whose item is gone). <strong>Clear results</strong> only removes the report from this window.</p>',
   '<p><strong>Scenes:</strong> <em>Live</em> applies a base mood, layers on top and a fine-tune draft to the current scene; <em>Moods &amp; layers</em> edits the presets; <em>Looks</em> saves a mood plus layers and applies it to chosen scenes or a folder after a preview; <em>Export &amp; import</em> shares the presets as a file. Live also has a Time of day blend (fills the fine-tune draft), Random weather (a seeded proposal you preview) and a No flashing switch. Six animated <em>Blight</em> weather layers (Ash fall, Spore drift, Red rain, Blight haze, Glass motes, Warped shimmer) are in the layer list; they are also in Scene Config under Weather as <em>Blight:</em> choices, and players see them. Glass motes and Warped shimmer wink or flicker, so No flashing blocks them. Nothing changes a scene until you press Apply.</p>',
-  '<p><strong>GM Setup:</strong> <em>General</em> sets the world default skin (players who have not picked their own see it live), whether the game pause shows as a small indicator, who can read new Items, and the NPC Codex note. <em>Player screen</em> holds everything about what players see on their own screen; it is all visual only, you always see the normal screen, and nothing is locked, removed or re-permissioned. It has five groups. <strong>Sidebar tabs</strong> is one checklist, <em>Tabs players keep</em>: untick a tab to hide it from players (Chat is always kept; tabs other modules add are listed too), and the remaining tabs close up with no gap; <em>Keep everything</em> and <em>Keep Chat only</em> tick or untick the whole list for you, and nothing changes until Save Changes. A player who had a hidden tab open lands on Chat, and with the player dock on they can still open Combat and Foundry Settings from it. This list replaces the old Hide the Journals tab, Hide the Compendiums tab and Show players only the Chat tab switches: the first time you open the world as GM your old choices are copied into the checklist (nothing else is changed). <strong>Directory filters</strong>: <em>Show players only Player Handouts in the Items tab</em> (the folder named Player Handouts and its subfolders; an empty list if there is none) and <em>Show players only the Players folder in the Actors tab</em> (the same for a folder named Players; the Ashen Gate buttons in that tab stay). Item and Actor access is unchanged. <strong>Scene controls and navigation</strong>: <em>Hide Region Controls and Journal Notes from players\' scene controls</em> and <em>Move players\' scene controls under the player dock</em> (needs the dock; the tools then show as one row of Select, Select Targets, Measure and Find My Token). The scene navigation always stays in its normal top left place; only when the player dock is in the top left corner is it slid to the right of the dock (and of the token controls under it) so nothing overlaps, with no space reserved for its scene list. In any other corner it is not touched. <strong>Player dock</strong>: <em>Show the player dock</em> and <em>Player dock corner</em> (top left, top right, bottom left or bottom right; the dock, the token controls under it and anything docked to it all move with the corner): Combat (with a small round <em>Macros</em> button beside it that shows or hides Foundry\'s Macros tab), <em>Conditions</em> and <em>Quest Log</em> buttons, a <em>User Settings</em> button, a <em>Foundry Settings</em> button, an Ashen Gate menu of the windows that player may open with a small round <em>Music</em> button beside it (it shows or hides Foundry\'s Playlists tab, where players see what is playing and set their own volume), and a minimize button on the top row (beside the character portrait when the Character Hub shows one). Since 0.94.0 the dock stays in front of Ashen Gate and Foundry windows (Character Hub, Skill Trees, Codex, Quest Log, sheets), so a window dragged over it no longer hides it and its buttons keep working; Foundry dialogs, tooltips, notifications and menus still appear above it, and a minimized dock can still be covered; top to bottom: Combat, Conditions, Quest Log, User Settings, Foundry Settings, Ashen Gate. Combat, Conditions, Quest Log, User Settings and Foundry Settings open on the first press and close on the second, and so do Macros and Music (they return to the tab that was open); the Codex entry in the Ashen Gate menu opens the Codex window itself, not the Character Hub (closing User Settings with its own X also resets the button). The combat tracker the dock opens returns to the spot and size you left it (kept per user in this browser, always inside the current window). Each module button, and each window in the Ashen Gate menu, is shown only while its module is active and its Player Access is on, and appears or disappears as soon as you change Player Access, with no reload. Also here: <em>Hide the players list from players</em>. <strong>Collapse</strong>: <em>Start players with the sidebar collapsed</em> (applied once when a player loads the game; they can expand it afterwards) and <em>Auto-collapse chat and Settings after (seconds)</em> (default 8, 0 is off; the sidebar chat or Settings panel a player opened closes after that long unused, never while they type, hover or have a window open from it; you are never collapsed). <em>Core sources</em> tells Core links where to look, and <em>Developer Tools</em> holds the example package, sample files and the Adopt &amp; tag review workflow. Settings save only with <strong>Save Changes</strong>; Cancel drops them. <strong>My Appearance</strong> in the header is your own skin and size.</p>',
+  '<p><strong>GM Setup:</strong> <em>General</em> sets the world default skin (players who have not picked their own see it live), whether the game pause shows as a small indicator, and who can read new Items. <em>Player screen</em> holds everything about what players see on their own screen; it is all visual only, you always see the normal screen, and nothing is locked, removed or re-permissioned. It has five groups. <strong>Sidebar tabs</strong> is one checklist, <em>Tabs players keep</em>: untick a tab to hide it from players (Chat is always kept; tabs other modules add are listed too), and the remaining tabs close up with no gap; <em>Keep everything</em> and <em>Keep Chat only</em> tick or untick the whole list for you, and nothing changes until Save Changes. A player who had a hidden tab open lands on Chat, and with the player dock on they can still open Combat and Foundry Settings from it. This list replaces the old Hide the Journals tab, Hide the Compendiums tab and Show players only the Chat tab switches: the first time you open the world as GM your old choices are copied into the checklist (nothing else is changed). <strong>Directory filters</strong>: <em>Show players only Player Handouts in the Items tab</em> (the folder named Player Handouts and its subfolders; an empty list if there is none) and <em>Show players only the Players folder in the Actors tab</em> (the same for a folder named Players; the Ashen Gate buttons in that tab stay). Item and Actor access is unchanged. <strong>Scene controls and navigation</strong>: <em>Hide Region Controls and Journal Notes from players\' scene controls</em> and <em>Move players\' scene controls under the player dock</em> (needs the dock; the tools then show as one row of Select, Select Targets, Measure and Find My Token). The scene navigation always stays in its normal top left place; only when the player dock is in the top left corner is it slid to the right of the dock (and of the token controls under it) so nothing overlaps, with no space reserved for its scene list. In any other corner it is not touched. <strong>Player dock</strong>: <em>Show the player dock</em> and <em>Player dock corner</em> (top left, top right, bottom left or bottom right; the dock, the token controls under it and anything docked to it all move with the corner): Combat, <em>Conditions</em> and <em>Quest Log</em> buttons, a <em>User Settings</em> button, a <em>Foundry Settings</em> button, an Ashen Gate menu of the windows that player may open, and on the top row two small round buttons beside the character portrait: <em>Music</em> (shows or hides Foundry\'s Playlists tab, where players see what is playing and set their own volume) and <em>Macros</em> (shows or hides Foundry\'s Macros tab), then the minimize button. They sit in the same place with or without a portrait. Since 0.94.0 the dock stays in front of Ashen Gate and Foundry windows (Character Hub, Skill Trees, Codex, Quest Log, sheets), so a window dragged over it no longer hides it and its buttons keep working; Foundry dialogs, tooltips, notifications and menus still appear above it, and a minimized dock can still be covered; top to bottom: Combat, Conditions, Quest Log, User Settings, Foundry Settings, Ashen Gate. Combat, Conditions, Quest Log, User Settings and Foundry Settings open on the first press and close on the second, and so do Macros and Music (they return to the tab that was open); the Codex entry in the Ashen Gate menu opens the Codex window itself, not the Character Hub (closing User Settings with its own X also resets the button). The combat tracker the dock opens returns to the spot and size you left it (kept per user in this browser, always inside the current window). Each module button, and each window in the Ashen Gate menu, is shown only while its module is active and its Player Access is on, and appears or disappears as soon as you change Player Access, with no reload. Also here: <em>Hide the players list from players</em>. <strong>Collapse</strong>: <em>Start players with the sidebar collapsed</em> (applied once when a player loads the game; they can expand it afterwards) and <em>Auto-collapse chat and Settings after (seconds)</em> (default 8, 0 is off; the sidebar chat or Settings panel a player opened closes after that long unused, never while they type, hover or have a window open from it; you are never collapsed). <em>Core sources</em> tells Core links where to look, and <em>Developer Tools</em> holds the example package, sample files and the Adopt &amp; tag review workflow. Settings save only with <strong>Save Changes</strong>; Cancel drops them. <strong>My Appearance</strong> in the header is your own skin and size.</p>',
   '<p><strong>Pull from GitHub</strong> (Import, above the sync switch): reads your content pack straight from a GitHub repository instead of ZIP files. Enter the repository (owner/name), branch and the folder or manifest file of the pack, paste a read-only token (a fine-grained token for that one repository with Contents set to read), press <strong>Find packs</strong>, tick the packs and press <strong>Pull selected packs</strong>. The token is kept on this device only, never in the world and never visible to players; <strong>Remove token…</strong> deletes it. <strong>Check for updates</strong> says whether the files changed since your last pull. Pulled files go to Sync from package for its full preview (or, if you prefer, to the normal import); nothing changes before you confirm. Pulling again does not replace the files Sync already holds: press <strong>Preview in Sync from package</strong> again to load the new pull (Sync says so while it still holds an older one). If any file cannot be read, nothing is sent on. A folder with no manifest is offered as a pack of its JSON files in name order, but starts unticked: tick it only if you want it. Gathering node files are left for the Profession Ledger\u2019s own import.</p>',
   '<p><strong>Back up world to GitHub</strong> (Items &gt; Export, <em>Back up world now…</em>): copies the current state of your content to a branch of a <em>private</em> GitHub repository so it can be read from GitHub without pasting exports. A confirmation lists one tick box per type and writes only the ones you tick: <em>Edited Items</em>, <em>Edited Journals</em>, <em>Edited Actors</em>, <em>Edited Roll Tables</em> and <em>Edited Macros</em> (together the file <code>manager-edits.json</code>, the same bundle as Export edited records, including records made by hand), <em>Locations</em> (<code>locations.json</code>), <em>Quests, Orders and Contracts</em> (<code>quests.json</code>, Quest Log\u2019s own Export JSON), <em>Factions and deities</em> (<code>factions.json</code>, Renown\u2019s own Export, definitions only) <em>Shops</em> (<code>shops.json</code>) and <em>Renown standings and claims</em> (<code>standings.json</code>, from Renown\u2019s <code>exportState</code>, schema <code>ag-factions-state-export/0.1</code>: <strong>play state</strong> such as each faction\u2019s and character\u2019s standing, claims, requests, reveals, membership and Vows, not content; it needs Renown 0.27.0 or later) and <em>Portrait and token art</em> (<code>art.json</code>, schema <code>ag-art-export/0.1</code>: the portrait and prototype-token image paths, token size and ring you set on imported Actors, Items and Journals, only where they differ from the record; paths only, no images; scene tokens and player characters are left out) and <em>Party characters</em> (<code>party.json</code>, schema <code>ag-party-sheets-export/0.1</code>: <strong>play state</strong>, a slim readable copy of each player\u2019s character sheet: class, abilities, HP, AC, proficiencies, features, spells, inventory and, when those modules are active, Ledger professions, Cinders and Skill Trees points; no biography, notes or effects; only characters a player owns), then <em>Skill Trees layouts and progress</em> (<code>skill-trees.json</code>, <code>ag-skill-trees-state-export/0.1</code>), <em>Cinders instances and Strain</em> (<code>cinders.json</code>, <code>ag-cinders-state-export/0.1</code>), <em>Profession Ledger state</em> (<code>ledger.json</code>, <code>ag-ledger-state-export/0.1</code>) and <em>Headquarters state</em> (<code>headquarters.json</code>, <code>ag-headquarters-state-export/0.1</code>): each is that module\u2019s own GM-only state export and is <strong>play state</strong>, not content, and each needs a version of its module that offers the export (Skill Trees 0.25.0, Cinders 0.17.0, Profession Ledger 0.44.0, Headquarters 0.16.0). All are ticked the first time; your last choice is remembered on this device. A type you leave unticked is <strong>not written and not removed</strong>: its earlier file stays on the branch as it was. A module that is missing, inactive or too old to offer its export is not offered and the dialog says why (update Quest Log or Renown if their types are missing; standings need Renown 0.27.0 or later). Quest progress is not included, and a backup changes nothing in your world. Before anything is written, GitHub is asked whether the repository is private, and a public repository or the default branch is refused. The repository, branch (default <em>world-backup</em>, created if missing) and token are set in <strong>GM Setup &gt; General &gt; World backup</strong> and saved with Save Changes; the token stays on this device only and <em>Clear token…</em> removes it. To make the token: (1) on GitHub open Settings, Developer settings, Fine-grained tokens and choose Generate new token; (2) under Repository access choose Only select repositories and pick the backup repository; (3) under Repository permissions set Contents to Read and write.</p>',
   '<p><strong>Sync from package</strong> (Import, switch at the top; off by default): makes the world match the files you choose, as if they were literally the old files. Tick the switch, choose every file of the sync in one go (for the two-ZIP pack, both the main and the sandbox ZIP; a ZIP with an import-order manifest holds a whole pack), press <strong>Preview sync</strong> and read it: <em>Create</em>, <em>Overwrite</em> (open a record for its field-by-field differences), <em>Kept: edited in your world</em>, <em>Delete</em> (every record by name and kind) and <em>Untouched</em>. A record matches by its permanent id, never its name, and a record you have not edited is updated to the package, while one you edited since the import is kept as it is (listed under <em>Kept: edited in your world</em> with what would differ) unless you tick <strong>Also overwrite records I edited</strong>, which lets the package win, your edits included (but never your art: a portrait, token image or token ring you set yourself, for example with Link files to records, is always kept, never makes a record count as edited, and is listed under <em>Keeping your art</em>; only the separate, off-by-default <strong>Also replace art I set</strong> replaces it), and also deletes edited records the files no longer carry (otherwise those are kept too, under <em>Kept: edited in your world, no longer in the package</em>). NPC Actors take the package\u2019s abilities, AC, max HP, items, image and token but keep current and temporary HP, item quantities and uses, and the biography. A record the package <strong>renamed</strong> is renamed in your world too, under <em>Renames</em> (Old name \u2192 New name; the same document, so its id, links, folder, ownership and sheets stay), and when renames are all a run does there is no phrase to type; a name you changed by hand is not renamed unless you tick <em>Also overwrite records I edited</em>. <strong>Also update Actors from the package</strong> (Advanced, off by default) brings an NPC\u2019s new stat block: ability scores, skills, traits, AC, max HP, name and the items, features and spells that came from the package follow the package where it changed since the last import; your art, token settings, ownership, folder, biography notes, items you added, current HP (until the NPC is back at its imported HP), item uses and quantities are kept. They are listed under <em>Actor updates</em>. Only documents Manager imported from the package lines in this sync, and that no chosen file mentions, are deleted; documents Manager did not import are never touched, and neither are Keep here, protected-folder, player-owned, placed-on-a-scene or hotbar documents (listed as <em>Not removed</em>). Character sheets (player characters, their Items, effects and flags, hotbars) are never touched, and an Item that is also on a sheet stays there as it is. <strong>Clear inputs…</strong> empties the Import page (files, preview, ticks, the typed confirmation) without touching your world, backups or settings; after a sync that did not finish it is <strong>Discard the unfinished sync…</strong>, a separate confirmation. The page is three steps (Choose, Preview, Confirm and run) with rarely used options under <strong>Advanced</strong>. An Item activity can link to its effect with <code>effects: [{"eff_id": …}]</code>; Manager points it at the live effect after the effects exist, on every import and sync, and warns about an eff_id it cannot find. Creatures imported earlier into the old Actor folders <em>Draft Frontier Creatures</em> and <em>Draft Ashen Additions</em> are moved once into <em>Ashen Gate/Bestiary</em>; no folder is deleted. A recipe shows one requirement: <em>Workstation</em> for a station recipe, <em>Tools</em> (any one of them) for a tool recipe, or <em>Tools: Profession default</em>. The progress line names the step, the record and the time; if nothing moves for 60 s it says so, <strong>Cancel sync</strong> stops between chunks, and if your connection drops Sync stops with a message: reload the page and run the same Sync again, it resumes without repeating what is done. Quests, trees, factions, deities and the like go to their own modules in update mode (Renown shows what it will update per record, saves a snapshot of the old definitions first, keeps standings, claims, requests, choices and what the party learned, and keeps a definition you edited in Renown unless you tick <strong>Also overwrite records I edited</strong>; an older Renown only adds new ones and the preview says it needs an update); ones a newer package drops are listed as <em>Not removed: remove it in</em> that module. <strong>Locations, routes and shops</strong> (handed to Codex and Utilities) are different: with <strong>Also update existing locations, routes and shops</strong> off (Advanced, the default) Sync never replaces one that Codex or Utilities already holds. It lists them under <em>Kept: update switch off</em> and still creates the new ones; tick the switch to replace their definitions (reveal and play state, shop stock, coins and sales are always kept). <strong>Where the update switches live:</strong> in a plain Import, <em>Update existing locations, routes and shops</em> appears in the file options only when the loaded file has location, route or shop records; in Sync it is the Advanced switch above (it is not remembered between sessions). Quest Log and Renown records are not affected by either: they have their own update mode. Manager remembers what it handed each module, so a record that has not changed since is listed as <em>Already matches the package</em> and is not passed on again; the first Sync after this feature says <em>No earlier import is recorded for this record</em> and passes it on once. A record you edited in that module&rsquo;s own window shows <em>Kept: edited in</em> that module and is replaced only when you tick <strong>Also overwrite records I edited</strong>. Type <strong>Replace content from package</strong> and press the red button; a JSON backup of everything overwritten or deleted downloads first (if it cannot be saved nothing is written). It works in small chunks with <strong>Cancel sync</strong>; running the same files again finishes a cancelled run and changes nothing once done. A deleted id stays retired and is not reused. Records imported by an older Manager have no package line and are kept unless you tick <strong>Also delete records not in these files</strong>.</p>',
   '<p><strong>Allow ids again</strong> (Sync preview, <em>Refused</em>, GM only): a record refused because an earlier Sync deleted its id has <strong>Allow these ids again\u2026</strong> (or <strong>Allow again\u2026</strong> on one row). After you confirm, only those ids come off the retired list and the next Sync can create the records from the pack; no document changes. An id that a newer record replaced (<code>supersedes</code>) always stays retired.</p>',
-  '<p><strong>Replacing a record</strong> (<code>supersedes</code>): when a new record says it replaces an old permanent id and that old document is in your world, the preview shows <em>Replaces &lt;old name&gt;</em> with <strong>Yes, replace it</strong>, <strong>No, add separately</strong> or <strong>Skip</strong>. Yes keeps the same document (tokens, ownership, folder, links, Codex notes) and gives it the new name and content; items and pages you added, current HP and a token ring that is already on stay. A backup of the old documents downloads first; Sync also never deletes a document whose id is replaced. Renown and Quest Log are asked to move their saved ids to the new ones, keeping progress.</p>',
-  '<p><strong>Reference links</strong> (<code>@AGRef[id]{Label}</code>): a reference to a person or a handout in any description, journal page or biography shows the record&rsquo;s name with an icon, never its id. A handout opens its Item twin when there is one and you may see it. Players only get links to what they may open (a person opens in the NPC Codex once it reveals them); otherwise it is plain text. For the GM a person opens the Actor sheet, also inside Monk&rsquo;s Enhanced Journal.</p>',
+  '<p><strong>Replacing a record</strong> (<code>supersedes</code>): when a new record says it replaces an old permanent id and that old document is in your world, the preview shows <em>Replaces &lt;old name&gt;</em> with <strong>Yes, replace it</strong>, <strong>No, add separately</strong> or <strong>Skip</strong>. Yes keeps the same document (tokens, ownership, folder, links, People notes) and gives it the new name and content; items and pages you added, current HP and a token ring that is already on stay. A backup of the old documents downloads first; Sync also never deletes a document whose id is replaced. Renown and Quest Log are asked to move their saved ids to the new ones, keeping progress.</p>',
+  '<p><strong>Reference links</strong> (<code>@AGRef[id]{Label}</code>): a reference to a person or a handout in any description, journal page or biography shows the record&rsquo;s name with an icon, never its id. A handout opens its Item twin when there is one and you may see it. Players only get links to what they may open (a person opens in Codex &gt; People once it reveals them); otherwise it is plain text. For the GM a person opens the Actor sheet, also inside Monk&rsquo;s Enhanced Journal.</p>',
   '<p><strong>Related lists</strong>: an Item whose <em>refs</em> point at a person, a handout or a quest, order or contract ends with a short <strong>Related</strong> list (up to 5 links: handouts, then people, then quests). Import and Sync from package write it and keep it up to date; gear, materials, recipes, shops and locations get none, and an Item you edited in Foundry is left alone. Players see names and only the links they may open.</p>',
   '<p>Back up a test world before importing.</p>'].join('');
 class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
@@ -372,7 +369,6 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     this.ui = uiState(MODULE_ID);
     this.importView = this.ui.get('importView','package',IMPORT_VIEWS);
     this.setupTab = this.ui.get('setupTab','general',SETUP_VIEWS);
-    this.codexTab = this.ui.get('codexTab','reveals',CODEX_VIEWS);
     this.itemFiltersOpen = this.ui.get('itemFiltersOpen',false,[true,false]);
     // 0.47.0 smart icons: the Options switch (remembered per user), Re-pick (per load) and the GM's Change… picks per record id.
     this.smartIcons = this.ui.get('smartIcons',true,[true,false]);
@@ -383,11 +379,9 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     // Items → Assets (0.57.0). Nothing here is saved: it is a view of the file library and of the last scan.
     this.assets = {cinderPickerKey:null, pickerKey:null, source:null, target:'', listing:null, loading:false, query:'', shown:ASSET_PAGE, uploads:[], uploadMessage:'', uploading:false, abort:null,
       scan:null, linkFiles:[], links:null, tokenRing:true, sceneTokens:true, ringRepair:{plan:null,message:'',scene:true}, staged:null, deleteList:new Set(), lastUpload:null, linkMessage:'', scanning:false, missing:{kind:'all', state:'all', query:''}, message:''};
-    // Drafts that survive re-renders (GM Setup, NPC Codex notes); the guards show "Unsaved changes" and ask before discarding.
+    // Drafts that survive re-renders (GM Setup); the guard shows "Unsaved changes" and asks before discarding.
     this.setupDraft = null;
-    this.codexDraft = null;
     this.setupGuard = guardDirty({status:()=>this.element?.querySelector('[data-ag-setup-status]')});
-    this.codexGuard = guardDirty({status:()=>this.element?.querySelector('[data-ag-codex-status]')});
     this.focusAfterRender = null;
     this.busy = false;
     this.importReports = [];
@@ -419,14 +413,6 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     this.itemsView = "all";
     this.itemFilters = {...DEFAULT_FILTERS};
     this.browsePaint = null;
-    this.codexFocus = null;
-    this.codexSearch = "";
-    this.codexFilter = "all";
-    this.codexPreview = "";
-    this.codexMessage = "Reveal an NPC to the party or to single characters: use Reveal to… for a quick pick, or tick several fields on Reveals. Players only ever receive what is revealed.";
-    // 0.67.0: the Reveals tab's multi-field panel keeps its ticks per NPC across re-renders; codexNote is the last reveal's confirmation line.
-    this.codexBulk = new Map();
-    this.codexNote = null;
     this.libraryMessage = "Browse Manager-imported Items, Journals, Actors, Roll Tables and Macros by permanent ID.";
     this.profile = "session-safe";
     this.moodSceneId = "";
@@ -877,8 +863,8 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     this.preview.forEach(row => {summary[row.action] = (summary[row.action] ?? 0) + 1;});
     const history = game.settings.get(MODULE_ID,"importHistory") ?? [];
     const allItems = allCaptureRows();
-    // Old tab and view ids (browse, library, organize, corelinks, history, appearance; Items → codex/adopt) land on
-    // their 0.46.0 home: an Items sub-tab, the NPC Codex tab, Import → Import history or a GM Setup sub-tab.
+    // Old tab and view ids (browse, library, organize, corelinks, history, appearance; Items → adopt) land on
+    // their 0.46.0 home: an Items sub-tab, Import → Import history or a GM Setup sub-tab.
     const resolved=resolveTab(this.tab,{view:this.itemsView,librarySection:this.librarySection});
     this.tab=resolved.tab;
     if(resolved.tab==='items'||ITEM_VIEWS.every(v=>v.id!==this.itemsView))this.itemsView=resolved.view;
@@ -932,7 +918,6 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       fileButtons: {
         import: fileButton({label:'Choose JSON or ZIP package…',accept:'.json,.zip,application/json,application/zip',icon:'fa-solid fa-folder-open',disabled:this.busy,data:{agFileKind:'import'}}),
         rules: fileButton({label:'Import…',accept:'.json,application/json',icon:'fa-solid fa-upload',className:'ag-btn ag-btn--sm',data:{agFileKind:'rules'}}),
-        codex: fileButton({label:'Restore reveals from a codex export…',accept:'.json,application/json',className:'agm-menu-item',data:{agFileKind:'codex'}}),
         moods: fileButton({label:'Choose moods file…',accept:'.json,application/json',data:{agFileKind:'moods'}})
       },
       gotoModules: goto('Modules','modules'), gotoSources: goto('GM Setup → Core sources','setup:sources'),
@@ -968,8 +953,6 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       libraryGroups, libraryFilterCount, libraryHasFilters:libraryFilterCount>0,
       libraryRecordsActive:items&&view==='records',libraryCheckActive:items&&view==='checks',
       libraryExportActive:items&&view==='export',
-      codexActive:this.tab==='codex',
-      codex:this.tab==='codex'?this.#codexContext():null,
       housekeeping:items&&view==='checks'?{report:this.orgReport,message:this.housekeepingMessage}:null,
       librarySystemChips:[{value:'all',label:'All',count:libraryInScope.filter(r=>this.libraryShowArchived||!r.archived).length,selected:this.librarySystem==='all'},...browser.systemOptions],
       libraryMessage:this.libraryMessage, worldExportSummary:this.worldExportSummary??'',
@@ -1008,7 +991,6 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       autoCollapseSeconds: this.tab === "setup" ? Number(this.setupDraft?.autoCollapseSeconds ?? appearanceController?.getState?.()?.autoCollapseSeconds ?? 8) : 8,
       playerDockCorner: this.tab === "setup" ? String(this.setupDraft?.playerDockCorner ?? appearanceController?.getState?.()?.playerDockCorner ?? "top-left") : "top-left",
       dockCornerChoices: Object.entries(DOCK_CORNERS).map(([value,label])=>({value,label,selected:value===String(this.setupDraft?.playerDockCorner ?? appearanceController?.getState?.()?.playerDockCorner ?? "top-left")})),
-      codexPlayerAccess: Boolean(game.settings.get(MODULE_ID,CODEX_ACCESS_SETTING)),
       testPlayerRows: this.tab === "setup" ? testPlayerRows(game.users,readTestPlayers(game),this.setupDraft?.testPlayers) : [],
       testPlayersHint: TEST_PLAYERS_HINT,
       hasPackage: Boolean(this.pkg || this.specialist),
@@ -1066,7 +1048,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#bindNavigation(root);
     this.#bindSetup(root);
     bindFolds(root,this.ui);
-    bindSplitNav(root); // stacked Items records / NPC Codex: scroll to the details, Back to list
+    bindSplitNav(root); // stacked Items records: scroll to the details, Back to list
     bindFileButtons(root,(files,wrap)=>this.#pickFile(wrap.dataset.agFileKind,files[0],files));
     if(this.tab==='items'&&this.itemsView==='records')this.#fillItemPreview(root);
     if(this.tab==='items'&&this.itemsView==='assets'&&!this.assets.listing&&!this.assets.loading)void this.#assetsLoad();
@@ -1089,8 +1071,6 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
   #bindNavigation(root) {
     bindTablist(root.querySelector('.agmanager-nav'));
     const go=async(tab,sub)=>{
-      // 0.96.0: leaving the NPC Codex with unsaved edits asks first.
-      if(this.tab==='codex'&&tab!=='codex'){if(!(await this.codexGuard.confirm()))return;this.codexDraft=null;}
       this.tab=tab;
       if(sub&&tab==='setup')this.setupTab=this.ui.set('setupTab',sub);
       if(sub&&tab==='import')this.importView=this.ui.set('importView',sub);
@@ -1104,7 +1084,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       this.focusAfterRender=`.agmanager-nav [data-ag-tab="${tab}"]`;void go(tab,sub);
     }));
     const sub={'agm-import':['importView',v=>{this.importView=v;}],'agm-items':['itemsView',v=>{this.itemsView=v;this.libraryPage=0;}],
-      'agm-scenes':['moodView',v=>{this.moodView=v;}],'agm-codex':['codexTab',v=>{this.codexTab=v;}]};
+      'agm-scenes':['moodView',v=>{this.moodView=v;}]};
     for(const list of root.querySelectorAll('.ag-tabs--sub')){
       const group=list.querySelector('[role="tab"]')?.id?.replace(/-tab-.*$/,'');
       bindTablist(list);
@@ -1120,8 +1100,6 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       if(!key)continue;
       list.querySelectorAll('[data-tab]').forEach(el=>el.addEventListener('click',async event=>{
         event.preventDefault();
-        // 0.96.0: switching NPC sections with unsaved edits asks first (the draft would otherwise sit unseen on another section).
-        if(key==='codexTab'&&el.dataset.tab!==this.codexTab){if(!(await this.codexGuard.confirm()))return;this.codexDraft=null;}
         if(key!=='itemsView'&&key!=='moodView')this.ui.set(key,el.dataset.tab);
         apply(el.dataset.tab);this.focusAfterRender=`.ag-tabs--sub [data-tab="${el.dataset.tab}"]`;void this.render();
       }));
@@ -1130,32 +1108,25 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Focus survives a re-render (guidelines §9.6): the control that asked for it is matched again by selector. */
   #restoreFocus(root) {
     const selector=this.focusAfterRender;this.focusAfterRender=null;
-    // 0.70.2: a Codex change re-renders the window; the detail pane keeps its scroll and an open Characters menu stays open.
-    const kept=this.codexScroll!=null;
-    if(kept){const pane=root.querySelector('.agcodex .ag-split__detail');if(pane)pane.scrollTop=this.codexScroll;this.codexScroll=null;}
-    if(this.codexReopen){root.querySelector(`[data-ag-codex-actor="${this.codexReopen}"]`)?.closest('details')?.setAttribute('open','');this.codexReopen=null;}
-    if(selector)root.querySelector(selector)?.focus?.(kept?{preventScroll:true}:undefined);
+    if(selector)root.querySelector(selector)?.focus?.();
   }
-  /** Leaving with unsaved GM Setup or NPC Codex notes asks first (kit guardDirty). Resolves true to go on. */
+  /** Leaving with unsaved GM Setup changes asks first (kit guardDirty). Resolves true to go on. */
   async #confirmDiscard() {
     if(!(await this.setupGuard.confirm()))return false;
     this.setupDraft=null;
-    if(!(await this.codexGuard.confirm()))return false;
-    this.codexDraft=null;
     return true;
   }
   async close(options) {
     if(!(await this.#confirmDiscard()))return this;
     return super.close(options);
   }
-  /** Every file button (kit fileButton) in the window: the main import, organize rules, codex restore and moods file. */
+  /** Every file button (kit fileButton) in the window: the main import, organize rules and moods file. */
   async #pickFile(kind,file,files=[file]) {
     if(!file)return;
     if(kind==='sync')return this.#syncPick(files).catch(err=>this.#fail(err));
     if(kind==='assets')return this.#assetsStage(files).catch(err=>this.#fail(err));
     if(kind==='import')return this.#importFile(file);
     if(kind==='rules')return this.#importRules(file).catch(err=>this.#fail(err));
-    if(kind==='codex')return this.#codexImport(file).catch(err=>{this.codexMessage=err.message;toast(err.message,true);void this.render();});
     if(kind==='moods')return this.#moodImportFile(file).catch(err=>this.#fail(err));
   }
   /** GM Setup (0.46.0): the skin cards and boxes write a draft that survives re-renders; Save Changes writes it all. */
@@ -1234,7 +1205,6 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
         this[attribute]=event.target.value;this.libraryPage=0;void this.render();
       });
     }
-    this.#bindCodex(root);
     root.querySelectorAll('[data-ag-library-system-chip]').forEach(el=>el.addEventListener('click',event=>{
       event.preventDefault();this.librarySystem=el.dataset.agLibrarySystemChip;this.libraryPage=0;void this.render();
     }));
@@ -1437,8 +1407,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
   }
   async #action(name) {
     if(!game.user?.isGM) throw new Error('Only GMs can operate the General Manager.');
-    // 0.70.2: Codex reveals only write NPC flags and must never be swallowed by an unrelated busy import.
-    if ((this.busy || this.zipBundle?.autoRunning) && !String(name).startsWith('codex-')) return;
+    if (this.busy || this.zipBundle?.autoRunning) return;
     switch(name) {
       case "demo": {
         const response = await fetch(`modules/${MODULE_ID}/samples/demo-package.json`, {cache:"no-store"});
@@ -1548,9 +1517,6 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
         await this.render();break;
       }
       case "library-next": this.libraryPage++;await this.render();break;
-      case "codex-save": case "codex-cancel": case "codex-close": case "codex-hide-all": case "codex-export": case "codex-player-view": case "codex-open-actor":
-      case "codex-bulk-apply": case "codex-preset-basics": case "codex-preset-everything": case "codex-undo":
-        await this.#codexAction(name);break;
       case "library-previous": this.libraryPage=Math.max(0,this.libraryPage-1);await this.render();break;
       case "library-inspect-clear": this.libraryFocus=null;await this.render();break;
       case "library-clear": this.librarySelected.clear();await this.render();break;
@@ -3177,8 +3143,8 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
   }
   async #openOtherModule(moduleId) {
     if(!game.user.isGM) throw new Error('Only a GM can launch modules from Manager.');
-    // Manager's own card (its NPC Codex, 0.46.0) opens the NPC Codex tab here.
-    if(moduleId===MODULE_ID){this.tab='codex';this.focusAfterRender='.agmanager-nav [data-ag-tab="codex"]';return this.render();}
+    // 0.104.0: Manager no longer has a card of its own (its NPC Codex is Codex > People); nothing to open here.
+    if(moduleId===MODULE_ID)return;
     return openAshenLauncher(moduleId,game.modules,game.settings.menus??new Map());
   }
   #getLibrarySelected() {
@@ -3883,254 +3849,14 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
     } catch(error){say('danger',String(error?.message??error));}
     finally{this.busy=false;await this.render();}
   }
-  /** GM Setup → Save Changes: world appearance, NPC Codex access and core sources save together (D4). */
+  /** GM Setup → Save Changes: world appearance and core sources save together (D4). */
   async #saveSetup() {
     const form=this.element?.querySelector('[data-ag-setup-form]')??this.element;
-    const out=await saveGmSetup(readGmSetupForm(form),{game,moduleId:MODULE_ID,codexAccessKey:CODEX_ACCESS_SETTING,itemsKey:ITEMS_READABLE_SETTING,appearance:appearanceController,coreLinks:coreLinks(),backup:{save:input=>backup.saveBackupSettings(game.user,{store:this.#ghStore(),input})}});
+    const out=await saveGmSetup(readGmSetupForm(form),{game,moduleId:MODULE_ID,itemsKey:ITEMS_READABLE_SETTING,appearance:appearanceController,coreLinks:coreLinks(),backup:{save:input=>backup.saveBackupSettings(game.user,{store:this.#ghStore(),input})}});
     this.setupMessage=out.message;toast(out.message,!out.ok);
     if(out.ok){this.setupDraft=null;this.setupGuard.markClean();}
     if(out.saved.includes('core sources'))this.clPreview=null;
     await this.render();
-  }
-  #codexContext() {
-    const svc=codexService();
-    const all=svc.list(),chars=svc.characters();
-    const text=this.codexSearch.toLowerCase();
-    const rows=all.filter(e=>(this.codexFilter==='all'||(this.codexFilter==='hidden')===(e.discoveryMode==='hidden'))
-      &&(!text||[e.name,e.id,e.fields.find(f=>f.key==='role')?.value].some(v=>String(v??'').toLowerCase().includes(text))))
-      .map(e=>({...e,focused:e.id===this.codexFocus,role:e.fields.find(f=>f.key==='role')?.value??'',
-        initials:initialsOf(e.name)}));
-    const found=all.find(e=>e.id===this.codexFocus)??null;
-    // Who knows: a kit segmented radio group (Hidden | Party) plus a Characters menu; with characters picked neither radio is on.
-    // 0.67.0: chips say at a glance who can see the field now (text, never colour alone).
-    const nameOfChar=id=>chars.find(c=>c.id===id)?.name??'Unknown character';
-    const chipsOf=rule=>rule.party?[{text:'Whole party',cls:'ag-badge--ok'}]:rule.actors.length?rule.actors.map(id=>({text:nameOfChar(id),cls:'ag-badge--accent'})):[{text:'Hidden',cls:''}];
-    const seg=(key,rule,mode)=>({key,isHidden:mode==='hidden',isParty:mode==='party',isActors:mode==='actors',chips:chipsOf(rule),
-      hiddenTab:mode==='party'?-1:0,partyTab:mode==='party'?0:-1,actorCount:rule.actors.length,
-      chars:chars.map(c=>({...c,checked:rule.actors.includes(c.id)}))});
-    const detail=found?{...found,initials:initialsOf(found.name),
-      discoverySeg:{...seg('discovery',found.discovery,found.discoveryMode),label:'who knows this NPC',who:found.discoveryLabel},
-      fields:found.fields.map(f=>({...f,...seg(f.key,f.rule,f.mode),isLinks:f.key==='links'})),
-      gmFields:found.gmFields.map(f=>Array.isArray(f.value)?{label:f.label,items:f.value}:{label:f.label,text:f.value}),
-      linksText:found.gmLinks.join(' ')}:null;
-    if(detail)detail.bulk=this.#bulkView(detail,chars);
-    // Unsaved Notes & links (0.46.0) survive re-renders until Save Changes or Cancel.
-    if(detail&&this.codexDraft?.id===detail.id)Object.assign(detail,{learned:this.codexDraft.learned,notes:this.codexDraft.notes,linksText:this.codexDraft.links});
-    // 0.96.0: NPC text edits and status are part of the same draft. "Edited in your world" = differs from the pack text, live.
-    if(detail){
-      const d=this.codexDraft?.id===detail.id?this.codexDraft:null,life=d?.status??detail.life.value;
-      detail.editFields=detail.editFields.map(f=>{const value=d?.edits?.[f.key]??f.value;return {...f,value,edited:value!==f.pack};});
-      detail.statusOptions=STATUS_VALUES.map(v=>({value:v,label:STATUS_LABELS[v],selected:v===life}));
-            detail.statBlock=detail.gmFields.find(f=>f.label==='Stat block')?.text??'';
-    }
-    // 0.40.0: a deity link opens Renown's Pantheon when Renown is active and knows it; otherwise plain text with a tooltip.
-    if(detail){const how=svc.deityLinks();detail.links=detail.links.map(l=>l.kind==='deity'?{...l,isDeity:true,...how(l)}:l);}
-    let previewHtml='';
-    if(detail&&this.codexPreview&&this.codexTab==='preview'){
-      const ids=this.codexPreview==='party'?[]:[this.codexPreview];
-      const entry=svc.previewAs(ids).filter(e=>e.id===detail.id);
-      previewHtml=entry.length?renderPlayerCodexHtml(entry,{deityLink:svc.deityLinks()}):renderPlayerCodexHtml([],{message:'This player does not know this NPC yet.'});
-      // 0.41.1: Locations, Quest Log and Renown factions can only be checked on the player's own client, so the preview shows them as Unknown.
-      if(entry.some(e=>e.fields.some(f=>f.links?.some(l=>l.unknown&&['location','quest','renown'].includes(l.kind)))))
-        previewHtml+=`<p class="agmanager-tiny">Places, quests and factions show as Unknown here. The player sees a name only if their own Codex, Quest Log or Renown shows it to them.</p>`;
-    }
-    const tab=this.codexTab;
-    return {tabsHtml:detail?subTabs({group:'agm-codex',label:'NPC sections',tabs:CODEX_TABS,selected:tab}):'',panelAttrs:tabPanelAttrs('agm-codex',tab),
-      onReveals:tab==='reveals',onNotes:tab==='notes',onPreview:tab==='preview',
-      rows,total:all.length,known:all.filter(e=>e.discoveryMode!=='hidden').length,
-      hidden:all.filter(e=>e.discoveryMode==='hidden').length,detail,chars,hasChars:chars.length>0,
-      search:this.codexSearch,filterAll:this.codexFilter==='all',filterKnown:this.codexFilter==='known',filterHidden:this.codexFilter==='hidden',
-      previewOptions:[{value:'',label:'GM (everything)'},{value:'party',label:'The party'},...chars.map(c=>({value:c.id,label:c.owners?.length?`${c.name} (${c.owners.join(', ')})`:c.name}))]
-        .map(o=>({...o,selected:o.value===this.codexPreview})),
-      previewHtml,previewing:Boolean(previewHtml),message:this.codexMessage,
-      playerAccess:Boolean(game.settings.get(MODULE_ID,CODEX_ACCESS_SETTING))};
-  }
-  /** 0.67.0: per-NPC ticks for the multi-field panel (selections, not saved data). */
-  /** Re-render after a Codex change without losing the detail pane's scroll position. */
-  #renderCodex() {
-    const pane=this.element?.querySelector?.('.agcodex .ag-split__detail');
-    this.codexScroll=pane?pane.scrollTop:null;
-    return this.render();
-  }
-  #bulkFor(id) {
-    let b=this.codexBulk.get(id);
-    if(!b){b={keys:new Set(),mode:'party',chars:new Set()};this.codexBulk.set(id,b);}
-    return b;
-  }
-  #bulkView(detail,chars) {
-    const b=this.#bulkFor(detail.id),known=new Set(chars.map(c=>c.id));
-    for(const id of [...b.chars])if(!known.has(id))b.chars.delete(id);
-    const rows=[{key:'discovery',label:'Name and portrait',empty:false},...detail.fields.map(f=>({key:f.key,label:f.label,empty:f.empty}))];
-    for(const r of rows)if(r.empty)b.keys.delete(r.key);
-    const st=bulkStatus({count:b.keys.size,mode:b.mode,charCount:b.chars.size});
-    const note=this.codexNote?.id===detail.id?this.codexNote.text:'',noteTone=this.codexNote?.id===detail.id?(this.codexNote.tone??'ok'):'ok';
-    let canUndo=false;try{canUndo=codexService().canUndoReveal(detail.id);}catch{/* not a GM */}
-    return {fields:rows.map(r=>({...r,checked:b.keys.has(r.key)})),
-      isHidden:b.mode==='hidden',isParty:b.mode==='party',isActors:b.mode==='actors',
-      hiddenTab:b.mode==='hidden'?0:-1,partyTab:b.mode==='party'?0:-1,actorsTab:b.mode==='actors'?0:-1,
-      chars:chars.map(c=>({id:c.id,name:c.name,ownerText:(c.owners??[]).join(', '),checked:b.chars.has(c.id)})),
-      applyLabel:st.label,applyDisabled:st.disabled,presetsOk:st.presetsOk,hint:st.hint,note,noteWarn:noteTone==='warn'||noteTone==='danger',canUndo};
-  }
-  /** Reflects the panel's ticks into the open window without a re-render, so focus and scroll stay put. */
-  #syncBulk(root) {
-    const panel=root.querySelector('[data-ag-codex-bulk]');if(!panel)return;
-    const b=this.#bulkFor(this.codexFocus),st=bulkStatus({count:b.keys.size,mode:b.mode,charCount:b.chars.size});
-    panel.querySelectorAll('[data-ag-codex-bulk-mode] [role="radio"]').forEach(r=>{const on=r.dataset.mode===b.mode;r.setAttribute('aria-checked',on?'true':'false');r.setAttribute('tabindex',on?'0':'-1');r.classList?.toggle('is-selected',on);});
-    panel.querySelectorAll('[data-ag-codex-bulk-key]').forEach(el=>{el.checked=b.keys.has(el.dataset.agCodexBulkKey);});
-    panel.querySelectorAll('[data-ag-codex-bulk-char]').forEach(el=>{el.checked=b.chars.has(el.value);});
-    const apply=panel.querySelector('[data-ag-codex-apply]');if(apply){apply.textContent=st.label;apply.disabled=st.disabled;}
-    panel.querySelectorAll('[data-ag-codex-preset]').forEach(el=>{el.disabled=!st.presetsOk;});
-    const why=panel.querySelector('[data-ag-codex-reason]');if(why)why.hidden=st.presetsOk;
-    const hint=panel.querySelector('[data-ag-codex-bulk-hint]');if(hint)hint.textContent=st.hint;
-  }
-  /** {field: text} for every editable NPC text field in the form. */
-  #readCodexEdits(form) {
-    const out={};form.querySelectorAll('[data-ag-codex-edit]').forEach(el=>{out[el.dataset.agCodexEdit]=el.value;});return out;
-  }
-  #bindCodex(root) {
-    const run=fn=>fn().catch(err=>{this.codexMessage=err.message;toast(err.message,true);void this.render();});
-    root.querySelector('[data-ag-codex-search]')?.addEventListener('change',e=>{this.codexSearch=e.target.value.trim();void this.render();});
-    root.querySelectorAll('[data-ag-codex-filter]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();this.codexFilter=el.dataset.agCodexFilter;void this.render();}));
-    root.querySelectorAll('[data-ag-codex-focus]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();void this.#focusCodex(el.dataset.agCodexFocus);}));
-    root.querySelector('[data-ag-codex-preview]')?.addEventListener('change',e=>{this.codexPreview=e.target.value;void this.render();});
-    // Reveals apply at once ("Applies now"); arrow keys move between Hidden and Party like any radio group.
-    root.querySelectorAll('[data-ag-codex-seg]').forEach(group=>bindSkinPicker(group,mode=>run(async()=>{
-      await codexService().setReveal(this.codexFocus,group.dataset.agCodexSeg,{mode});
-      this.focusAfterRender=`[data-ag-codex-seg="${group.dataset.agCodexSeg}"] [data-mode="${mode}"]`;
-      this.codexMessage='Saved. Players see the change next time they open the codex.';await this.#renderCodex();}),{valueKey:'mode'}));
-    const form=root.querySelector('[data-ag-codex-form]');
-    if(form){
-      const note=()=>{this.codexDraft={id:this.codexFocus,learned:form.querySelector('[data-ag-codex-learned]')?.value??'',
-        notes:form.querySelector('[data-ag-codex-notes]')?.value??'',links:form.querySelector('[data-ag-codex-links]')?.value??'',
-        status:form.querySelector('[data-ag-codex-status-select]')?.value,edits:this.#readCodexEdits(form)};
-        // The "Edited in your world" marker and its Revert control follow the text live (differs from the pack text).
-        form.querySelectorAll('[data-ag-codex-edit]').forEach(el=>{const row=el.closest('[data-ag-codex-editrow]')?.querySelector('[data-ag-codex-editmark]');if(row)row.hidden=el.value===el.dataset.pack;});};
-      form.addEventListener('input',note);form.addEventListener('change',note);
-      // Revert to pack text puts the pack text back into the field (an unsaved change); Save Changes then drops the edit.
-      form.querySelectorAll('[data-ag-codex-revert]').forEach(btn=>btn.addEventListener('click',e=>{
-        e.preventDefault();const el=form.querySelector(`[data-ag-codex-edit="${btn.dataset.agCodexRevert}"]`);if(!el)return;
-        el.value=el.dataset.pack??'';el.dispatchEvent(new Event('input',{bubbles:true}));el.focus?.();}));
-      this.codexGuard.watch(form);
-    }
-    root.querySelectorAll('[data-ag-codex-actor]').forEach(el=>el.addEventListener('change',e=>{run(async()=>{
-      this.focusAfterRender=`[data-ag-codex-actor="${el.dataset.agCodexActor}"][value="${el.value}"]`;this.codexReopen=el.dataset.agCodexActor;
-      await codexService().setReveal(this.codexFocus,el.dataset.agCodexActor,{mode:'actor',actorId:el.value,on:el.checked});
-      this.codexMessage='Saved. Players see the change next time they open the codex.';await this.#renderCodex();});}));
-    // 0.67.0: Reveal to... on a list row and on the open NPC; the focus returns to the button that opened it.
-    root.querySelectorAll('[data-ag-codex-revealto]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();
-      run(()=>this.#revealToDialog(el.dataset.agCodexRevealto,el));}));
-    // Multi-field panel: ticks live in this.codexBulk; changes are reflected in place (no re-render).
-    const panel=root.querySelector('[data-ag-codex-bulk]');
-    if(panel&&this.codexFocus){
-      const b=this.#bulkFor(this.codexFocus);
-      panel.querySelectorAll('[data-ag-codex-bulk-key]').forEach(el=>el.addEventListener('change',()=>{
-        if(el.checked)b.keys.add(el.dataset.agCodexBulkKey);else b.keys.delete(el.dataset.agCodexBulkKey);this.#syncBulk(root);}));
-      panel.querySelectorAll('[data-ag-codex-bulk-keys]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();
-        b.keys.clear();
-        if(el.dataset.agCodexBulkKeys==='all')panel.querySelectorAll('[data-ag-codex-bulk-key]:not(:disabled)').forEach(k=>b.keys.add(k.dataset.agCodexBulkKey));
-        this.#syncBulk(root);}));
-      panel.querySelectorAll('[data-ag-codex-bulk-char]').forEach(el=>el.addEventListener('change',()=>{
-        if(el.checked){b.chars.add(el.value);b.mode='actors';}else b.chars.delete(el.value);this.#syncBulk(root);}));
-      panel.querySelectorAll('[data-ag-codex-bulk-chars]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();
-        b.chars.clear();
-        if(el.dataset.agCodexBulkChars==='all'){panel.querySelectorAll('[data-ag-codex-bulk-char]').forEach(c=>b.chars.add(c.value));b.mode='actors';}
-        this.#syncBulk(root);}));
-      bindSkinPicker(panel.querySelector('[data-ag-codex-bulk-mode]'),mode=>{b.mode=mode;this.#syncBulk(root);},{valueKey:'mode'});
-    }
-    bindDeityLinks(root);
-  }
-  /** One reveal result into the visible confirmation line and the toast. */
-  #noteReveal(id,result) {
-    this.codexNote={id,text:result.message};this.codexMessage='Saved.';
-  }
-  /** Reveal to... (row or open NPC): pick characters and fields, confirm, apply through the GM-only service. */
-  async #revealToDialog(id,trigger) {
-    const svc=codexService();
-    const pick=await askRevealTo({entry:svc.get(id),characters:svc.characters()});
-    this.focusAfterRender=`[data-ag-codex-revealto="${id}"]`;
-    if(!pick){await this.#renderCodex();return;}
-    const result=await svc.setRevealMany(id,{fields:pick.fields,mode:pick.mode,characters:pick.characters});
-    this.#noteReveal(id,result);toast(result.message);await this.#renderCodex();
-  }
-  async #codexAction(name) {
-    const svc=codexService();
-    switch(name){
-      case 'codex-save': {
-        const root=this.element;
-        const form=root.querySelector('[data-ag-codex-form]');
-        // A blank name is refused by the service with a message; nothing is saved and the draft stays.
-        let rejected;
-        try{({rejected}=await svc.setDetails(this.codexFocus,{learned:root.querySelector('[data-ag-codex-learned]')?.value??'',
-          notes:root.querySelector('[data-ag-codex-notes]')?.value??'',links:root.querySelector('[data-ag-codex-links]')?.value??'',
-          status:root.querySelector('[data-ag-codex-status-select]')?.value,edits:form?this.#readCodexEdits(form):undefined}));}
-        catch(error){toast(error.message,true);this.codexMessage=error.message;this.focusAfterRender='[data-ag-action="codex-save"]';break;}
-        this.codexDraft=null;this.codexGuard.markClean();this.focusAfterRender='[data-ag-action="codex-save"]';
-        this.codexMessage=rejected.length?`Saved. Not a linkable id, left out: ${rejected.join(', ')}. Use LOC-, FAC-, DEITY-, QUEST-, NPC- style ids.`:'Saved.';
-        toast(this.codexMessage,rejected.length>0);break;
-      }
-      case 'codex-cancel': this.codexDraft=null;this.codexGuard.markClean();this.focusAfterRender='[data-ag-action="codex-cancel"]';this.codexMessage='Changes discarded.';break;
-      case 'codex-close': if(!(await this.codexGuard.confirm()))return;this.codexDraft=null;this.codexFocus=null;break;
-      case 'codex-hide-all': {
-        const entry=svc.get(this.codexFocus);
-        const yes=await confirmDanger(`Hide ${entry.name} and every field from all players? What the party has learned and your notes are kept.`,
-          {title:'Hide this NPC from players?',yes:'Hide from players'});
-        if(!yes)return;
-        for(const key of ['discovery',...entry.fields.map(f=>f.key)])await svc.setReveal(entry.id,key,{mode:'hidden'});
-        this.codexMessage=`${entry.name} is hidden from players.`;break;
-      }
-      case 'codex-bulk-apply': case 'codex-preset-basics': case 'codex-preset-everything': {
-        const b=this.#bulkFor(this.codexFocus),id=this.codexFocus,preset=name==='codex-preset-basics'?'basics':name==='codex-preset-everything'?'everything':null;
-        this.focusAfterRender=`[data-ag-action="${name}"]`;
-        // 0.70.2: always answers on screen (done, nothing to do, or why not); see runBulkReveal.
-        const out=await runBulkReveal({svc,id,bulk:b,preset,confirmHide:()=>confirmDanger(
-          `Hide ${b.keys.size} field${b.keys.size===1?'':'s'} of ${svc.get(id).name} from all players? The Undo button stays available right after.`,
-          {title:'Hide these fields from players?',yes:`Hide ${b.keys.size} field${b.keys.size===1?'':'s'}`})});
-        if(out.cancelled)return;
-        this.codexNote={id,text:out.message,tone:out.tone};this.codexMessage=out.ok?'Saved.':out.message;
-        toast(out.message,out.tone==='danger'||out.tone==='warn');break;
-      }
-      case 'codex-undo': {
-        this.focusAfterRender='[data-ag-codex-apply]';
-        try{const result=await svc.undoReveal(this.codexFocus);
-          this.codexNote={id:this.codexFocus,text:result.message,tone:'ok'};this.codexMessage='Saved.';toast(result.message);}
-        catch(error){this.codexNote={id:this.codexFocus,text:error.message,tone:'warn'};toast(error.message,true);}
-        break;
-      }
-      case 'codex-export': downloadJson(`AG_NPC_Codex_${new Date().toISOString().slice(0,10)}.json`,svc.exportAll());
-        this.codexMessage='Codex exported (GM file: it contains GM-only fields).';break;
-      case 'codex-player-view': await openCodexPlayerView();return;
-      case 'codex-open-actor': {const uuid=svc.get(this.codexFocus).uuid;const doc=uuid?await (globalThis.fromUuid??foundry.utils.fromUuid)(uuid):null;doc?.sheet?.render?.({force:true});return;}
-    }
-    await this.#renderCodex();
-  }
-  /** Picks an NPC in the Codex list; unsaved notes for another NPC ask first. */
-  async #focusCodex(id) {
-    if(this.codexDraft&&this.codexDraft.id!==id){
-      if(!(await this.codexGuard.confirm()))return;
-      this.codexDraft=null;
-    }
-    this.codexFocus=id;this.focusAfterRender=`[data-ag-codex-focus="${id}"]`;
-    return this.render();
-  }
-  /** Items → Browse → Open on an NPC Codex row lands here (Browse checks the GM first). */
-  async openCodexAt(id) {
-    this.tab='codex';
-    if(id&&id!==this.codexFocus&&!(this.codexDraft&&this.codexDraft.id!==id&&!(await this.codexGuard.confirm()))){
-      if(this.codexDraft?.id!==id)this.codexDraft=null;
-      this.codexFocus=id;
-    }
-    return this.render({force:true});
-  }
-  async #codexImport(file) {
-    const svc=codexService();
-    const plan=svc.planImport(JSON.parse(await file.text()));
-    if(plan.errors.length){this.codexMessage=`${file.name} was not used: ${plan.errors.join(' ')}`;toast(this.codexMessage,true);await this.render();return;}
-    const yes=await confirmDanger(`Replace reveals, learned text, links and notes for ${plan.apply.length} NPC(s) with the ones in ${file.name}?${plan.missing.length?`\n${plan.missing.length} NPC(s) in the file are not in this world and are skipped.`:''}\nNPC content is not changed; it comes from the package import.`,
-      {title:'Restore codex reveals?',yes:`Restore ${plan.apply.length} NPC(s)`});
-    if(!yes)return;
-    const out=await svc.applyImport(plan);
-    this.codexMessage=`Restored ${out.done} NPC(s).${out.errors.length?` Failed: ${out.errors.join(' | ')}`:''}`;
-    toast(this.codexMessage,out.errors.length>0);await this.render();
   }
   // ---------- Pull from GitHub (0.59.0) ----------
   // The token lives in a client-scope setting and is read only inside github-pull.js; this window never holds it beyond what the GM types.
@@ -4795,33 +4521,6 @@ class AshenGateMyAppearance extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 }
 
-/** Read-only player Codex (0.33.0). Holds only the projection the GM sent; no Manager handlers. */
-class AshenGateCodexPlayer extends ApplicationV2 {
-  static DEFAULT_OPTIONS={id:'ashen-gate-codex-player',classes:['ag-app','agm-codex-window'],
-    window:{title:'Ashen Gate | NPC Codex',icon:'fa-solid fa-address-book',resizable:true},position:{width:620,height:640}};
-  constructor(options={}){super({...options,position:{...windowSize(AshenGateCodexPlayer.DEFAULT_OPTIONS.position),...options.position}});codexPlayerApp=this;}
-  async _renderHTML(){
-    let entries=[],message='';
-    refLinks().invalidateCodex();
-    try{entries=await codexService().forPlayer();}catch(error){message=error.message;}
-    const version=game.modules.get(MODULE_ID)?.version??'';
-    return `<section class="agm-codex-body"><header class="ag-header"><div class="ag-header__title"><h1><span class="ag-header__brand">Ashen Gate</span> | NPC Codex</h1></div>`
-      +`<div class="ag-header__meta"><button type="button" class="ag-btn ag-btn--ghost ag-btn--sm" data-ag-codex-refresh><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh</button><span class="ag-version">v${escapeHtml(version)}</span><button type="button" class="ag-btn ag-btn--ghost ag-btn--sm" data-ag-codex-help><i class="fa-solid fa-circle-question" aria-hidden="true"></i> Help</button></div></header>`
-      +renderPlayerCodexHtml(entries,{message,deityLink:codexService().deityLinks()})+`</section>`;
-  }
-  _replaceHTML(result,content){
-    content.innerHTML=result;
-    content.querySelector('[data-ag-codex-refresh]')?.addEventListener('click',e=>{e.preventDefault();void this.render();});
-    content.querySelector('[data-ag-codex-help]')?.addEventListener('click',e=>{e.preventDefault();
-      void infoDialog('NPC Codex help','<p>The people your GM has told you about, and only what you have learned about each of them. Some details show <strong>only you</strong>: your character learned them on their own.</p><p>A deity name you can open takes you to Renown\u2019s Pantheon. Press <strong>Refresh</strong> after your GM reveals something new. The GM must be connected for the codex to load.</p>');});
-    bindDeityLinks(content);
-    // 0.68.0: a reference link opened the Codex at one NPC: bring that card into view and give it focus.
-    const focus=this.focusNpc;this.focusNpc=null;
-    if(focus){const card=[...content.querySelectorAll('[data-npc]')].find(el=>el.dataset.npc===focus);
-      if(card){card.classList.add('is-focused');card.setAttribute('tabindex','-1');card.scrollIntoView?.({block:'nearest'});card.focus?.({preventScroll:true});}}
-  }
-}
-/** 0.40.0: Codex deity links open Renown's Pantheon (api.open, feature-detected). A failure is a notice, never a crash. */
 /**
  * After documents are written: binds [[AGREF]] markers and typed references to real UUIDs and refreshes each document's
  * stored baseline. Shared by Import and Sync from package (0.56.0). `rows` are the written rows ({id, action}); plans holds each
@@ -4868,34 +4567,9 @@ async function saveLedgerEntries(entries) {
   await game.settings.set(MODULE_ID,HANDOFF_LEDGER_SETTING,ledger);
 }
 const HANDOFF_KINDS={Location:'Codex',Route:'Codex',Shop:'Utilities',Service:'Utilities',MerchantList:'Utilities'};
-function bindDeityLinks(root){
-  root?.querySelectorAll?.('[data-ag-codex-deity]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();
-    try{codexService().openDeity(el.dataset.agCodexDeity);}catch(err){ui.notifications?.warn?.(err.message);}}));
-}
-const initialsOf=name=>String(name??'').split(/\s+/).filter(w=>/^[A-Za-z]/.test(w)).slice(0,2).map(w=>w[0]).join('')||'?';
-let codexApi=null;
-let codexPlayerApp=null;
-const codexService=()=>codexApi??=createCodexService({game,moduleId:MODULE_ID});
-/** 0.67.0: Reveal to… from outside the Codex window (an NPC Actor sheet, a macro). GM only; the service re-checks. */
-async function openRevealDialog(id){
-  const svc=codexService();
-  const pick=await askRevealTo({entry:svc.get(id),characters:svc.characters()});
-  if(!pick)return null;
-  const result=await svc.setRevealMany(id,{fields:pick.fields,mode:pick.mode,characters:pick.characters});
-  toast(result.message);
-  if(activeApp?.rendered){activeApp.codexNote={id,text:result.message};void activeApp.render();}
-  return result;
-}
-/** Header button on an Ashen Gate NPC's Actor sheet. Reads the sheet it was clicked on, so one handler serves every sheet. */
-let revealSheetBusy=false; // Foundry versions differ on onClick vs action; either way the dialog opens once
-function revealFromSheet(){
-  const doc=this?.document,def=doc?.getFlag?.(MODULE_ID,'source')?.definition;
-  if(revealSheetBusy||!game.user?.isGM||!isNpcDefinition(def))return;
-  revealSheetBusy=true;
-  const opener=globalThis.document?.activeElement;
-  openRevealDialog(def.id).catch(err=>toast(err.message,true)).finally(()=>{revealSheetBusy=false;if(opener?.isConnected)opener.focus?.();});
-}
-const openCodexPlayerView=(focusNpc=null)=>{codexPlayerApp??=new AshenGateCodexPlayer();codexPlayerApp.focusNpc=typeof focusNpc==='string'?focusNpc:null;return codexPlayerApp.render({force:true});};
+/** 0.104.0: api.codex is a deprecated forwarder to Codex > People (codex-forwarder.js). */
+let codexForwarder=null;
+const codexForward=()=>codexForwarder??=createCodexForwarder({game});
 /**
  * Reference links (0.68.0, reference-links.mjs): @AGRef[<id>]{label} is shown, per viewer, as the record's name with its
  * type icon, linking to a handout's Item twin before its journal; hidden or missing targets are plain text.
@@ -4917,9 +4591,10 @@ async function openQuestLog(id){
 }
 const refLinks=()=>refLinksApi??=createReferenceLinks({game,moduleId:MODULE_ID,
   getDocs:()=>[...(game.items?.contents??[]),...(game.journal?.contents??[]),...(game.actors?.contents??[]),...(game.tables?.contents??[])],
-  codexNames:async()=>{if(!game.settings.get(MODULE_ID,CODEX_ACCESS_SETTING)&&!isTestPlayer(game.user,game))return null;
-    return new Map((await codexService().forPlayer()).map(e=>[e.id,e.name]));},
-  openCodex:id=>openCodexPlayerView(id),
+  // 0.104.0: the names a player may see come from Codex > People (it applies its own Player Access / Test player rules); null when unavailable.
+  codexNames:async()=>{const people=peopleApi(game);if(!people||typeof people.forPlayer!=='function')return null;
+    try{return new Map((await people.forPlayer()).map(e=>[e.id,e.name]));}catch{return null;}},
+  openCodex:id=>codexForward().openPlayerView(id),
   questName:questLogName,openQuest:openQuestLog,
   fromUuid:uuid=>(globalThis.fromUuid??foundry.utils.fromUuid)(uuid),
   notify:text=>ui.notifications?.warn?.(text)});
@@ -5012,8 +4687,8 @@ let activeApp;
 let sceneMoodsApi=null;
 let browseApi=null;
 const browse=()=>browseApi??=createBrowse({game,hooks:Hooks,fromUuid:uuid=>(globalThis.fromUuid??foundry.utils.fromUuid)(uuid),
-  // Items → All items → Open on an NPC Codex row: Items → NPC Codex with that NPC selected (GM-only; Browse checks the GM first).
-  openCodex:id=>{activeApp??=new AshenGateManager();return activeApp.openCodexAt(id);}});
+  // Items → Browse → Open in Codex > People on an NPC row (GM-only; Browse checks the GM first).
+  openCodex:id=>codexForward().openPlayerView(id)});
 const sceneMoods=()=>sceneMoodsApi??=createSceneMoods({game});
 let sceneLooksApi=null;
 const sceneLooks=()=>sceneLooksApi??=createSceneLooks({game,moods:sceneMoods()});
@@ -5071,12 +4746,11 @@ Hooks.once("init",()=>{
   game.settings.register(MODULE_ID,SOURCES_SETTING,{name:"Core sources",scope:"world",config:false,type:Object,default:{auto:true,packs:[],folders:[]}});
   game.settings.register(MODULE_ID,LINK_HISTORY_SETTING,{name:"Core link history",scope:"world",config:false,type:Array,default:[]});
   game.settings.register(MODULE_ID,HISTORY_SETTING,{name:"Organize history",scope:"world",config:false,type:Array,default:[]});
-  // NPC Codex (0.33.0): reveal state lives on each NPC Actor (flags.ashen-gate-manager.codex); this only gates the player view.
-  // 0.45.0: the menu follows the setting, so players see NPC Codex in Game Settings only once the GM shares it.
   game.settings.register(MODULE_ID,ITEMS_READABLE_SETTING,{name:"New Items are readable by players",scope:"world",config:false,type:String,default:"gm",onChange:value=>setItemsPolicy(value)});
   setItemsPolicy("gm");
   try{setItemsPolicy(game.settings.get(MODULE_ID,ITEMS_READABLE_SETTING));}catch{/* the GM-only default stays */}
-  game.settings.register(MODULE_ID,CODEX_ACCESS_SETTING,{name:"NPC Codex player access",scope:"world",config:false,type:Boolean,default:false,onChange:value=>syncCodexMenu(value)});
+  // 0.104.0: the old NPC Codex player-access setting stays registered so its stored value is kept; nothing reads it any more (Codex > People has its own).
+  game.settings.register(MODULE_ID,CODEX_ACCESS_SETTING,{name:"NPC Codex player access (moved to Codex > People)",scope:"world",config:false,type:Boolean,default:false});
   // Test players (ag-test-players/1): User ids that see every Ashen Gate module as if Player Access were on. World scope so every
   // client can read it; config:false keeps it out of Game Settings; only the GM can write it (GM Setup > General, or api.testPlayers).
   registerTestPlayersSetting(game,MODULE_ID,{onChange:()=>refreshForTestPlayers()});
@@ -5097,8 +4771,7 @@ Hooks.once("init",()=>{
   game.settings.register(MODULE_ID,FOLDER_RENAMES_SETTING,{name:"Folder renames",scope:"world",config:false,type:Object,default:{}});
   // 0.47.0: Items → Checks → Improve icons keeps its last run here for one-step Undo ({at, applied:[{uuid, before, after}]}).
   game.settings.register(MODULE_ID,ICON_UNDO_SETTING,{name:"Icon change undo",scope:"world",config:false,type:Object,default:{}});
-  // Point-to-point query: a player's client asks the active GM, who answers with that player's projection only.
-  if(globalThis.CONFIG){CONFIG.queries??={};CONFIG.queries[CODEX_QUERY]=(data,options)=>codexService().handleQuery(data,options);}
+  // 0.104.0: Manager's `ashen-gate-manager.codexForPlayer` query handler is gone; players ask Codex's own handler (ashen-gate-locations.peopleForPlayer).
   // 0.68.0: reference links are resolved on each client, for that viewer (feature-detected; without it the label shows).
   const enrichers=globalThis.CONFIG?.TextEditor?.enrichers;
   if(Array.isArray(enrichers)&&!enrichers.some(e=>e?.id==='ag-reference-link'))
@@ -5112,38 +4785,22 @@ Hooks.once("init",()=>{
     hint:"GM-only package validation, preview, import and audit.", type:AshenGateManager, restricted:true
   });
   // 0.45.0: nothing of Manager shows in players' Game Settings. Players open My Appearance from Utilities'
-  // Appearance button (api.appearance.openMyAppearance); NPC Codex appears for them only while the GM shares it.
+  // Appearance button (api.appearance.openMyAppearance); the NPC Codex is Codex > People now.
   game.settings.registerMenu(MODULE_ID,'myAppearance',{
     name:'Ashen Gate | My Appearance',label:'Open My Appearance',
     hint:'Choose your own appearance or inherit the GM world default. Player-safe; no Manager administration.',
     icon:'fa-solid fa-palette',type:AshenGateMyAppearance,restricted:true
   });
-  game.settings.registerMenu(MODULE_ID,'npcCodex',{
-    name:'Ashen Gate | NPC Codex',label:'Open NPC Codex',
-    hint:'The NPCs your GM has revealed to you. Read-only; needs the GM to share the codex and be connected.',
-    icon:'fa-solid fa-address-book',type:AshenGateCodexPlayer,restricted:true
-  });
 });
-/** Shows the player NPC Codex menu in Game Settings only while the GM shares the Codex (Foundry reads `restricted` when it draws the list). */
 /** The list of Test players changed: every client redraws what Player Access decides (launchers; open windows re-check on their next render). */
 function refreshForTestPlayers() {
-  try{syncCodexMenu(Boolean(game.settings.get(MODULE_ID,CODEX_ACCESS_SETTING)));}catch{/* the menu stays as it was */}
   try{globalThis.ui?.actors?.render?.();}catch(error){console.warn(`[${MODULE_ID}] Could not redraw the Actors launchers`,error);}
-}
-function syncCodexMenu(enabled) {
-  // A Test player (ag-test-players/1) opens the NPC Codex as if Player Access were on.
-  enabled=Boolean(enabled)||isTestPlayer(game.user,game);
-  const menus=game.settings?.menus, key=`${MODULE_ID}.npcCodex`;
-  const entry=menus?.get?.(key);
-  if(!entry||typeof menus.set!=='function') return;
-  menus.set(key,{...entry,restricted:!enabled});
 }
 Hooks.once("ready",()=>{
   // 0.103.0: add any Blight weather whose shader classes were not available at init.
   try{registerBlightWeather(blightWeatherEnv);}catch{/* fails soft */}
   // 0.99.0: a change to the system's reduced-motion preference redraws a Blight weather effect on the viewed scene.
   try{globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('change',()=>refreshBlightWeather());}catch{/* optional */}
-  try{syncCodexMenu(Boolean(game.settings.get(MODULE_ID,CODEX_ACCESS_SETTING)));}catch{/* the menu stays GM-only */}
   void runFolderRenames();
   appearanceController=makeFoundryAppearanceController({game,namespace:MODULE_ID});
   definitionsReader=createManagerDefinitionReader({game,hooks:Hooks});
@@ -5269,48 +4926,18 @@ Hooks.once("ready",()=>{
         auditTypedReferences({records,resolver,currentUser:()=>game.user}),
       renderMarkers:(text,resolver)=>renderGmReferenceMarkers({text,resolver,currentUser:()=>game.user})
     },
-    // NPC Codex (0.33.0). GM functions check the GM themselves; forPlayer/mount/openPlayerView are player-safe
-    // (a player gets only revealed NPCs and fields for their own characters, through the active GM).
     // 0.68.0 reference links, any client: what this viewer gets for a reference ({mode:'sheet'|'codex'|'quest'|'text', name, ...};
     // text mode carries no id or uuid). convertLegacy is GM only.
     references:Object.freeze({
       resolve:(id,label)=>refLinks().resolve(id,label),
       convertLegacy:()=>convertLegacyReferenceBlocks()
     }),
-    codex:Object.freeze({
-      list:()=>codexService().list(), get:id=>codexService().get(id), characters:()=>codexService().characters(),
-      setReveal:(id,key,opts)=>codexService().setReveal(id,key,opts), setDetails:(id,patch)=>codexService().setDetails(id,patch),
-      // 0.67.0, GM only: bulk reveals on top of setReveal (one write per call, all checked first), a macro-friendly revealTo,
-      // one level of undo per NPC, and the Reveal to… dialog.
-      setRevealMany:(id,opts)=>codexService().setRevealMany(id,opts), revealTo:(id,opts)=>codexService().revealTo(id,opts),
-      undoReveal:id=>codexService().undoReveal(id), canUndoReveal:id=>codexService().canUndoReveal(id),
-      openRevealTo:id=>openRevealDialog(id),
-      previewAs:actorIds=>codexService().previewAs(actorIds), exportAll:()=>codexService().exportAll(),
-      forPlayer:()=>codexService().forPlayer(),
-      playerAccessEnabled:()=>codexService().playerAccessEnabled(),
-      // 0.68.0: optional NPC id: open at that NPC (only shown if the Codex reveals it to this player).
-      openPlayerView:id=>openCodexPlayerView(id),
-      /** Render the read-only player codex into an element (e.g. a Character Hub tab). Returns a refresh function. */
-      mount:async element=>{
-        const draw=async()=>{let entries=[],message='';try{entries=await codexService().forPlayer();}catch(e){message=e.message;}
-          element.innerHTML=renderPlayerCodexHtml(entries,{message,deityLink:codexService().deityLinks()});bindDeityLinks(element);};
-        await draw();return draw;
-      }
-    }),
-    // ag-player-access/1 for the one player-facing part of Manager, its read-only NPC Codex (0.46.0; the Manager window
-    // itself stays GM-only). State is the existing Codex access setting, so the Modules tab's card and Hide all cover it.
+    // DEPRECATED (0.104.0): the NPC Codex moved to Codex > People. Every old method forwards to `api.people` of Codex and never throws (see codex-forwarder.js).
+    codex:codexForward(),
     // ag-test-players/1: who counts as a Test player (read by every module through its own ag-test-players.mjs).
     testPlayers:testPlayersApi(game,MODULE_ID),
     // 0.100.0, GM only: take ids off Sync's retired list. Needs a Sync preview that carries each id; a superseded id is always refused.
     sync:{allowRetiredIds:ids=>allowRetiredIds(game,MODULE_ID,ids,{set:activeApp?.sync?.set??null})},
-    playerAccess:{contract:"ag-player-access/1",surface:CODEX_SURFACE,
-      getState:()=>({contract:"ag-player-access/1",moduleId:MODULE_ID,audience:"player",playerAccessEnabled:Boolean(game.settings.get(MODULE_ID,CODEX_ACCESS_SETTING)),configurable:Boolean(game.user?.isGM)}),
-      setEnabled:async enabled=>{
-        if(!game.user?.isGM)throw new Error('Only the GM can change who opens the NPC Codex.');
-        if(typeof enabled!=='boolean')throw new TypeError('Player Access value must be Boolean.');
-        await game.settings.set(MODULE_ID,CODEX_ACCESS_SETTING,enabled);
-        return enabled;
-      }},
     open:()=>{
       if(!game.user.isGM) return toast("Only GMs can open the Ashen Gate importer.",true);
       activeApp ??= new AshenGateManager();
@@ -5332,16 +4959,6 @@ function addManagerSidebarButton(app,html) {
     return activeApp.render({force:true});
   }});
 }
-// 0.67.0: GM-only "Reveal to…" in the header menu of an Ashen Gate NPC's Actor sheet (ApplicationV2 header controls).
-// Feature-detected and fail-soft: any problem leaves the sheet exactly as it was.
-if(typeof Hooks.on==='function') Hooks.on('getHeaderControlsApplicationV2',(app,controls)=>{
-  try{
-    if(!game.user?.isGM||!Array.isArray(controls)||app?.document?.documentName!=='Actor')return;
-    if(!isNpcDefinition(app.document.getFlag?.(MODULE_ID,'source')?.definition))return;
-    if(app.options?.actions)app.options.actions.agmRevealTo=revealFromSheet;
-    controls.push({icon:'fa-solid fa-eye',label:'Reveal to…',action:'agmRevealTo',visible:true,onClick:()=>revealFromSheet.call(app)});
-  }catch{/* the sheet keeps its normal header */}
-});
 if(typeof Hooks.on==='function') Hooks.on('renderItemDirectory',addManagerSidebarButton);
 if(typeof Hooks.on==='function') Hooks.on('renderSidebarTab',(app,html)=>{
   const tab=app?.tabName??app?.id??'';

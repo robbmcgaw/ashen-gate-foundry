@@ -272,7 +272,7 @@ function checkLeaks(game, ctx) {
 }
 
 // ---------- 6. Migration state ----------
-function checkMigration(game, ctx) {
+function checkLocationsMigration(game, ctx) {
   const C = 'Migration';
   const {mod, api, state} = partner(game, 'ashen-gate-locations');
   if (!mod || state !== 'active') return [row(C, STATUS.na, `Codex is ${state}.`)];
@@ -291,6 +291,26 @@ function checkMigration(game, ctx) {
   out.push(notice.length ? row(C, STATUS.warn, `A GM notice is pending: on reload Codex will tell you ${plural(notice.length, 'Region')} keep passing conditions (${notice.map(l => l.id).join(', ')}).`)
     : row(C, STATUS.pass, 'No Codex GM notice pending.'));
   return out;
+}
+
+/**
+ * 0.104.0: the NPC Codex moved to Codex > People. `api.people.copyPending()` is a dry run (it writes nothing) that counts the NPC Actors that
+ * still have Manager's old reveals and no People state. Missing or older Codex = N-A; nothing here reads or writes Manager's old flags.
+ */
+async function checkPeopleMigration(game) {
+  const C = 'Migration';
+  const {mod, api, state} = partner(game, 'ashen-gate-locations');
+  if (!mod || state !== 'active') return [row(C, STATUS.na, `People (Codex) is ${state}: enable Ashen Gate | Codex to check the NPC Codex copy.`)];
+  const people = api?.people;
+  if (!people || typeof people.copyPending !== 'function') return [row(C, STATUS.na, `Codex ${mod.version} has no People tab yet; update Codex. The NPC Codex now lives in Codex > People.`)];
+  const pending = Number(await people.copyPending());
+  if (!Number.isFinite(pending)) return [row(C, STATUS.na, 'People: could not read the NPC Codex copy state.')];
+  return [pending > 0
+    ? row(C, STATUS.warn, `${plural(pending, 'NPC')} still ${pending === 1 ? 'has' : 'have'} NPC Codex reveals not copied to Codex > People. Reload Foundry as the GM, or use Codex > GM Setup > Developer Tools > Copy people reveals from Manager.`)
+    : row(C, STATUS.pass, 'NPC Codex reveals are all copied to Codex > People (nothing left to copy).')];
+}
+async function checkMigration(game, ctx) {
+  return [...checkLocationsMigration(game, ctx), ...await checkPeopleMigration(game)];
 }
 
 // ---------- 7. Foundry environment ----------

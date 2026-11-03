@@ -210,7 +210,7 @@ test('6 migration: unsettled inheritance switch warns with a pending Region noti
   assert.ok(rows.some(r => r.status === 'WARN' && /GM notice is pending.*1 Region.*LOC-TEST-REGION/.test(r.text)));
   assert.ok(rows.some(r => r.status === 'PASS' && /audience set/.test(r.text)));
   const ok = by(await runPreSessionCheck(healthy().game, {now}), 'Migration');
-  assert.deepEqual(ok.map(r => r.status), ['PASS', 'PASS', 'PASS']);
+  assert.deepEqual(ok.map(r => r.status), ['PASS', 'PASS', 'PASS', 'N-A'], 'the fourth line is People (Codex 0.54+); this fake Codex has none');
   const old = healthy({overrides: {modules: {'ashen-gate-locations': {id: 'ashen-gate-locations', active: true, version: '1.7.0', api: {listLocations: () => []}}}}});
   assert.equal(by(await runPreSessionCheck(old.game, {now}), 'Migration')[0].status, 'N-A');
 });
@@ -259,9 +259,28 @@ test('0.45.1: Locations 0.18.0 (renumbered from 1.18.0) passes Module versions a
   game.modules.get('ashen-gate-locations').version = '0.18.0';
   const out = await runPreSessionCheck(game, {now});
   assert.ok(by(out, 'Module versions').some(r => r.status === 'PASS' && r.text === 'Codex 0.18.0 is active.'));
-  assert.deepEqual(by(out, 'Migration').map(r => r.status), ['PASS', 'PASS', 'PASS']);
+  assert.deepEqual(by(out, 'Migration').map(r => r.status), ['PASS', 'PASS', 'PASS', 'N-A']);
   // A Locations without the API Manager needs warns by what is missing, whatever its number says.
   const bare = healthy({overrides: {modules: {'ashen-gate-locations': {id: 'ashen-gate-locations', active: true, version: '9.0.0', api: {listLocations: () => []}}}}});
   const rows = by(await runPreSessionCheck(bare.game, {now}), 'Module versions');
   assert.ok(rows.some(r => r.status === 'WARN' && /^Codex 9\.0\.0 does not offer importLocations, previewLocation/.test(r.text)));
+});
+
+test('0.104.0: Migration also checks the NPC Codex copy to Codex > People through api.people.copyPending(), read only', async () => {
+  const withPeople = pending => {
+    const {game} = healthy();
+    let calls = 0;
+    game.modules.get('ashen-gate-locations').api.people = {copyPending: async () => { calls++; return pending; }};
+    return {game, calls: () => calls};
+  };
+  const two = withPeople(2);
+  const warn = by(await runPreSessionCheck(two.game, {now}), 'Migration').find(r => /NPC Codex reveals/.test(r.text));
+  assert.equal(warn.status, 'WARN'); assert.match(warn.text, /2 NPCs still have NPC Codex reveals not copied to Codex > People/);
+  assert.equal(two.calls(), 1);
+  const none = by(await runPreSessionCheck(withPeople(0).game, {now}), 'Migration').find(r => /NPC Codex reveals/.test(r.text));
+  assert.equal(none.status, 'PASS');
+  const failing = healthy();
+  failing.game.modules.get('ashen-gate-locations').api.people = {copyPending: async () => { throw new Error('boom'); }};
+  const out = await runPreSessionCheck(failing.game, {now});
+  assert.ok(out.rows.some(r => r.check === 'Migration' && r.status === 'FAIL' && /could not run/.test(r.text)), 'a failing check is isolated and reported');
 });

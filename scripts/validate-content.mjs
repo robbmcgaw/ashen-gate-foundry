@@ -56,7 +56,7 @@ import { catalogCrosswalk, PROFESSION_KEYS } from '../modules/ashen-gate-profess
 import { professionKey } from '../modules/ashen-gate-profession-ledger/scripts/checks.mjs';
 import { parseBaselineFile } from '../modules/ashen-gate-profession-ledger/scripts/assign.mjs';
 import { parseNodeFile, NODE_SCHEMA } from '../modules/ashen-gate-profession-ledger/scripts/nodes.mjs';
-import { planRevealsImport, isLinkId, REVEAL_FIELDS, LINK_PREFIXES } from '../modules/ashen-gate-manager/scripts/codex.js';
+import { planRevealsImport, isLinkId, REVEAL_FIELDS, LINK_PREFIXES } from '../modules/ashen-gate-manager/scripts/codex-record.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** Core V14 weather effect ids; a world may add more. */
