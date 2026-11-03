@@ -98,7 +98,7 @@ test('header follows the standard: brand span, Compact, the ⋯ menu, version, t
   await sheet.dispatch('more-menu', {dataset: {}}, {});
   const menu = (await sheet._renderHTML()).match(/<div class="agch-menu agch-moremenu"[\s\S]*?<\/div>/)[0];
   assert.match(menu, /data-action="configure"[\s\S]*data-action="open-native"/, 'Configure… then Open native sheet');
-  assert.doesNotMatch(menu, /level-up|look-menu|pop-out|name-edit|hotbar-link|<hr/, '0.46.0: only Configure…, NPC Codex, Open native sheet (and the GM\'s Restore backup…)');
+  assert.doesNotMatch(menu, /level-up|look-menu|pop-out|name-edit|hotbar-link|<hr/, '0.46.0: only Configure…, Open People…, Open native sheet (and the GM\'s Restore backup…)');
 });
 
 test('segmented controls: radiogroup with radios; arrow keys move to the next choice and pick it', () => {

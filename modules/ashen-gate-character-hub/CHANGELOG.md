@@ -1,3 +1,12 @@
+## 0.73.3 — 2026-11-03
+
+**NPC Codex is now People in Codex.** General Manager's NPC Codex is being removed; the header's **⋯** menu opens Codex's People tab instead.
+
+- **Menu item:** the **NPC Codex** item is now **Open People…** (it opens a window). Tooltip, Help and README match.
+- **Where it looks:** Codex's `api.people` first (`playersCanSee()` for players, `openPlayerView()` to open); General Manager's `api.codex` only if Codex has no People (an older Codex, or the forwarder in Manager). With neither, the item is not shown and nothing breaks.
+- **Who sees it:** unchanged. The GM always; players only while People are on for them (Codex: Players can see People).
+- Saved data: none; no migration. The Hub stores no People data. Tests are mocked Foundry. Check in Forge: as GM open a character, click **⋯** in the header: **Open People…** opens Codex on People. As a player, turn **Players can see People** off in Codex > GM Setup > People: the item disappears from the player's **⋯** menu; turn it on: it returns and opens People.
+
 ## 0.73.2 — 2026-11-03
 
 **The Locations module is now called Codex.** Wording only; no behaviour change.

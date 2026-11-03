@@ -154,7 +154,7 @@ test('Appearance with Manager: the menu lists Manager\'s skins and sizes and set
 
 // ---------- NPC Codex ----------
 
-test('NPC Codex button: GM always (with Manager), players only while Manager shares it; nothing without Manager', async () => {
+test('Legacy Manager api.codex fallback (People missing): GM always (with Manager), players only while Manager shares it; nothing without Manager', async () => {
   let access = false;
   const codex = calls => ({playerAccessEnabled: () => access, openPlayerView: async () => { calls.push(['openPlayerView']); return true; }});
   installGlobals({user: users.owner});
