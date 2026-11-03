@@ -10,7 +10,7 @@
  * returns only pages Foundry lets this user open, so for anyone else it answers exactly as for a hidden location.
  */
 import {MODULE_ID, GATHERING, STATES, PARTY_NOTES, ROUTES_RETIRED, notesLockHolder, clone, newLocation, normalizeLocation, parseImport, exportPackage, importRecords, resourcesOf,
-  nodeForGM, nodeMatch, makeLocationId, newKey, SECTIONS, publishable, hasUnpublishedChanges, previewView, wouldCycle, mergeChildren, parentMap, normalizeAudience, AUDIENCE_MODES, isPlaceable, resolvePassConditions, effectivePin} from './model.mjs';
+  nodeForGM, nodeMatch, makeLocationId, newKey, SECTIONS, publishable, hasUnpublishedChanges, previewView, wouldCycle, mergeChildren, parentMap, normalizeAudience, AUDIENCE_MODES, isPlaceable, resolvePassConditions, effectivePin, effectiveConditions} from './model.mjs';
 import {checkMove} from './tree.mjs';
 import {travelOptions, viewDiagnostics, TRAVEL_UNAVAILABLE} from './travel.mjs';
 import {planRouteConversion} from './route-convert.mjs';
@@ -170,6 +170,20 @@ export function createApi(deps) {
     getLocation(ref) {
       requireAccess();
       return clone(gm() ? find(ref) : findView(ref));
+    },
+    /**
+     * 0.51.0: the conditions in play at a place, resolved as a player would see them: [{label, text}]. Inheritance, cascaded overrides (off, rewrite,
+     * Show again here) and the section's player-visibility flag are applied; no keys, sources, override or disabled-by-ancestor fields. GM: any revealed,
+     * published, non-archived place (by LOC id or pin key), from the published content, exactly the list a player who can read it gets; hidden, unidentified,
+     * archived or unknown => []. Player: only a place in their own views (the same list as getLocation(ref).conditions), otherwise [].
+     */
+    resolvedConditions(ref) {
+      requireAccess();
+      if (!gm()) return (findView(ref)?.conditions ?? []).map(c => ({label: c.label, text: c.text}));
+      const all = deps.readAll();
+      const loc = ref ? all.find(l => l.id === ref || l.pinKey === ref) : null;
+      if (!loc || loc.archived || loc.state !== 'revealed' || !loc.published?.sections?.conditions) return [];
+      return effectiveConditions(loc, all, {player: true}).map(c => ({label: c.label, text: c.text}));
     },
     /**
      * 0.33.0, this user's own Travel choices for a location: [{uuid, name}] sorted by name; [] when there is none (unknown, hidden, unidentified,

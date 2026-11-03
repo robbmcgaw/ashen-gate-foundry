@@ -1,3 +1,11 @@
+## 0.51.0 — 2026-11-03
+
+Added: `api.resolvedConditions(ref)` for partners. Docs: README no longer says Character Hub draws the Locations list.
+
+- **`resolvedConditions(idOrPinKey)`.** Returns `[{label, text}]`, the conditions in play at a place exactly as a player would see them (inheritance, cascaded overrides, the section's player-visibility flag). The GM gets it for any revealed, published place; a player only for a place in their own views; hidden, unidentified, archived or unknown places give `[]`. No keys, sources or override fields are returned, and the disabled-by-ancestor details stay in the GM editor. Checked in the API layer. Lets the Character Hub's Locations card show conditions to the GM, whose record holds only raw overrides.
+- **Docs.** README and a code comment now say that since Character Hub 0.73.0 the Hub shows a current-location card with Open Locations… (`activeLocations`, `getLocation`, `childrenOf`, `open`); `listModel` and `embed` stay documented as available for other consumers.
+- Tests are mocked Foundry: they prove the logic and permissions, not the live window. To check in Forge: with the Hub's card showing an active place inside a Region with conditions, the GM console `game.modules.get('ashen-gate-locations').api.resolvedConditions('<pin key>')` lists the same label/text a player sees; as a player the same call for a hidden place returns `[]`.
+
 ## 0.50.0 — 2026-11-02
 
 Changed: players choose travel places from a list you curate; Travel, Scout and Explore open a card first; a destination you confirm stays selected. Fixed: Places Here for narrower audiences; an inherited condition you turn off stays off beneath that place. Clearer pin size fields.

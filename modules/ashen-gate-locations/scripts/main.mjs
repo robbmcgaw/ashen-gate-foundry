@@ -20,7 +20,7 @@ import {createTravelChannel} from './overland-socket.mjs';
 import {createEmbed, EMBED_MODES, EMBED_CONTRACT} from './embed.mjs';
 import {isTestPlayer} from './ag-test-players.mjs';
 
-const VERSION = '0.50.0';
+const VERSION = '0.51.0';
 const playerAccessEnabled = () => game.settings.get(MODULE_ID, 'playerAccessEnabled') === true;
 /** Player Access as `user` (default: this client) sees it: the world setting, or ON for a Test player (ag-test-players/1, set in General Manager). */
 const playerAccessFor = (user = game.user) => playerAccessEnabled() || isTestPlayer(user, game);
@@ -42,7 +42,7 @@ const notifyError = err => { console.error(`${MODULE_ID} |`, err); ui.notificati
 
 // 1.13.0: compact read-only view for partner modules (embed.mjs).
 const embed = createEmbed({mayOpen, readViews, api: () => game.modules.get(MODULE_ID)?.api, notifyError});
-// 0.34.0: a partner that draws its own list (Character Hub) redraws on Hooks 'ashen-gate-locations.listChanged' (no payload; read api.listModel again).
+// 0.34.0: a partner that draws its own list redraws on Hooks 'ashen-gate-locations.listChanged' (no payload; read api.listModel again). Character Hub 0.73.0+ no longer does: it shows a current-location card (activeLocations, getLocation, childrenOf, resolvedConditions) and an Open Locations… button.
 const listChanged = () => { embed.refreshAll(); try { Hooks.callAll('ashen-gate-locations.listChanged'); } catch (err) { console.warn(`${MODULE_ID} |`, err); } };
 for (const hook of ['createJournalEntryPage', 'updateJournalEntryPage', 'deleteJournalEntryPage', 'updateJournalEntry'])
   Hooks.on(hook, (doc, ...rest) => { if (rest.some(x => x && typeof x === 'object' && x.agBulk === true)) return; if ((doc?.parent ?? doc)?.getFlag?.(MODULE_ID, 'role') !== undefined) listChanged(); });
