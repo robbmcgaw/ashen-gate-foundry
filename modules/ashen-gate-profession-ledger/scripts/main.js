@@ -39,7 +39,7 @@ import {NODE_SCHEMA,NODE_ID,ACTIVITIES,ACTIVITY_KEYS,NODE_PROFESSIONS,TABLES,TAB
 import {EXOTIC_SETTING,DEFAULT_EXOTIC_PERCENT,EXOTIC_MODES,DESIGNATED_CONDITIONS,GATHERING_KEYS,clampPercent,normalizeExotics,materialMeta,filterMaterials,
   exoticEligibility,resolveGatherRewards,defaultRoll,nodeProfessionKey,materialMetaOfSource,professionKeyFromId,materialProfessionKeys} from './exotic.mjs';
 const ID='ashen-gate-profession-ledger';
-const VERSION='0.47.0';
+const VERSION='0.47.1';
 const MAX_PROFESSION_LEVEL=16;
 /** Called on the GM client whenever a gather or craft chat card offers an XP award. Nothing listens yet:
  * this is the seam for later automation. Payload: {kind, actorId, professionId, professionName, suggested, messageId, ...};
@@ -1343,6 +1343,23 @@ const publishPreviewsSoon=()=>{
   previewTimer=setTimeout(()=>{void publishAllPreviews().catch(err=>console.warn(`[${ID}] recipe previews`,err));},1500);
   previewTimer?.unref?.();
 };
+/** 0.47.1: does this document hook event change anything the stored recipe previews are built from? The previews are a derived cache, so only these
+ * schedule a republish: a world Actor that is a player character whose KNOWN RECIPES (or who owns it) changed; a recipe Item added, removed or changed on such a
+ * character; a world definition Item (Item, Material, Recipe) the previews are built from. Synthetic token actors (the Battle Sim's), their embedded
+ * Items, actors that are not in the world collection, HP, slots, effects and the preview/favorites flags themselves never do. */
+function previewsAffectedBy(hook,doc,changes){
+  if(!game.user?.isGM||!doc)return false;
+  const realCharacter=a=>!!a&&!a.isToken&&!a.token&&!a.parent&&!!a.id&&game.actors?.get?.(a.id)===a&&isPlayerCharacter(a);
+  if(doc.documentName==='Actor'){
+    if(hook!=='updateActor'||!realCharacter(doc))return false;
+    const mine=changes?.flags?.[ID];
+    if(mine&&typeof mine==='object'&&Object.keys(mine).some(k=>k==='knownRecipes'||k==='-=knownRecipes'))return true;
+    return !!changes&&typeof changes==='object'&&('ownership' in changes||'type' in changes);
+  }
+  if(doc.documentName!=='Item')return false;
+  if(doc.parent)return realCharacter(doc.parent)&&classify(doc)==='Recipe';
+  return !doc.pack&&!!agSourceId(doc);
+}
 /** GM, information only: Items a character's known recipes make or use that none of the players can open in Foundry. Nothing is released. */
 function unreadableItemsReport(){
   if(!game.user?.isGM)throw Error('Only the GM can see this report');
@@ -5296,7 +5313,7 @@ Hooks.once('ready',()=>{
   const refresh=refreshSoon;
   // 0.33.2: a Manager bulk write (options.agBulk) wakes nothing; one refresh follows ashenGate.bulkFinished.
   const isBulk=(...a)=>a.some(x=>x&&typeof x==='object'&&x.agBulk===true);
-  for(const hook of ['updateActor','createItem','updateItem','deleteItem'])Hooks.on(hook,(doc,...rest)=>{if(isBulk(...rest))return;refresh();if(game.user?.isGM&&((doc?.documentName==='Item'&&!doc.parent)||(hook==='updateActor'&&!(rest[0]?.flags?.[ID]&&Object.keys(rest[0].flags[ID]).every(k=>k===PREVIEW_FLAG||k===FAVORITES_FLAG)))))publishPreviewsSoon();});
+  for(const hook of ['updateActor','createItem','updateItem','deleteItem'])Hooks.on(hook,(doc,...rest)=>{if(isBulk(...rest))return;refresh();if(previewsAffectedBy(hook,doc,rest[0]))publishPreviewsSoon();});
   Hooks.on('ashenGate.bulkFinished',()=>{refresh();publishPreviewsSoon();});
   publishPreviewsSoon();
   // 0.37.12: Locations' Active places changed on this client: the player's request picker and the GM's queue notes re-read.
@@ -5339,7 +5356,7 @@ Hooks.on('renderChatMessageHTML',(message,html)=>{try{decorateChatCard(message,h
 Hooks.on('renderChatMessageHTML',(message,html)=>{try{decorateEnchantCard(message,html);}catch(err){console.warn(`[${ID}] enchanting card controls`,err);}});
 
 /** Test seam for the Node suite (mocked Foundry); not part of the public API. */
-export const _test={recipeToggleClick,recipeCardOpen,applyRecipeCard,groupToggleClick,groupOpen,applyGroupState,requirementHTML,skillCheckPart,previewBodyHtml,openPreview,captureFocus,restoreFocus,materialBadge,materialOptions,favoriteClick,favJumpClick,craft,orchestrateCraft,onSocket,performAction,registerTidyTab,renderSheetTab,myCharacters,getBroker,
+export const _test={previewsAffectedBy,recipeToggleClick,recipeCardOpen,applyRecipeCard,groupToggleClick,groupOpen,applyGroupState,requirementHTML,skillCheckPart,previewBodyHtml,openPreview,captureFocus,restoreFocus,materialBadge,materialOptions,favoriteClick,favJumpClick,craft,orchestrateCraft,onSocket,performAction,registerTidyTab,renderSheetTab,myCharacters,getBroker,
   recipeDetails:{key:recipeDetailsKey,isOpen:recipeDetailsOpen,flush:flushRecipeDetails,reset:()=>{recipeDetailsMemory=null;}},refreshRecipes,recipeRefreshParty,recipeRefreshPlanFor,actionDialog,poolReason,presetOfProjection,advantageMarker,startRound,startGather:startRound,recordRoll,rollForRound,revealRound,giveRound,giveByHand,cancelRound,roundView,handoutRows,giveChoices,openHandoutDialog,openGiveDialog,gatherRounds,incomingRounds,playerResults,openRound,roundSummary,
   setReducedMotion:v=>{reducedMotionOverride=v;},reelSkipped,setExoticRoll:fn=>{exoticRoll=fn??defaultRoll;},handleGatherRequest,gatherRequests,publishActorPreviews,publishAllPreviews,unreadableItemsReport,previewOf,itemLinkClick,setIncluded,setAllIncluded,showPlayerGathering,presentLedger,resetLastGather:()=>{lastGather=null;lastDismissed=undefined;},getHistory,clearGatherHistory,clearLastGather,gmLastGather,dismissLastGather,refreshSoon,inRenderPass,passMemo,syncHistory,myGatherRequests,
   setGatherRequestCooldown:ms=>{gatherRequestCooldownMs=ms;},resetGatherRequests:()=>{gatherRequests.clear();lastGatherRequestAt.clear();myGatherRequests.clear();},receiveGatherRoll,decorateChatCard,decorateEnchantCard,requestEnchanting,resolveEnchantRequest,awardXpFromCard,undoAwardFromCard,adjustXP,gatherLocations,
