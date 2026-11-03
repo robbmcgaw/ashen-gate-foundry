@@ -803,25 +803,38 @@ export function createCinders(deps){
 
   // ---- Player requests (relayed to the active GM client, which re-checks everything) ----
   const pending=new Map();
+  /* 0.18.1: every socket message is addressed with Foundry's `recipients` option: a request to the active GM clients, the result to the requester only. */
+  const userList=()=>[...(game.users?.contents??game.users??[])];
+  const activeGmIds=()=>userList().filter(u=>u.isGM&&u.active).map(u=>u.id);
+  /** Sends `message` to `recipients` only; nothing is sent (and false returned) when there is nobody to send it to. */
+  function emitTo(message,recipients){
+    const to=[...new Set([].concat(recipients??[]))].filter(x=>typeof x==='string'&&x);
+    if(!to.length||!game.socket?.emit)return false;
+    game.socket.emit(socket,message,{recipients:to});return true;
+  }
+  /** A result is only believed when Foundry names a GM as its sender. */
+  const fromGM=senderId=>typeof senderId==='string'&&game.users?.get?.(senderId)?.isGM===true;
   function request(type,data){
     if(!game.users?.activeGM)return Promise.reject(Error('A GM must be logged in for this (the GM client checks and records Pushes and socket changes).'));
     const requestId=foundry.utils.randomID(16);
     return new Promise((resolve,reject)=>{
       const timer=setTimeout(()=>{pending.delete(requestId);reject(Error('No answer from the GM client. Check that a GM is connected and try again.'));},20000);
       pending.set(requestId,{resolve,reject,timer});
-      game.socket.emit(socket,{type,requestId,userId:game.user.id,...data});
+      emitTo({type,requestId,userId:game.user.id,...data},activeGmIds());
     });
   }
   async function onSocket(message,senderId){
     if(!message||typeof message!=='object')return;
     if(message.type==='cinder-result'){
-      const wait=pending.get(message.requestId);if(!wait||message.userId!==game.user.id)return;
+      const wait=pending.get(message.requestId);if(!fromGM(senderId)||!wait||message.userId!==game.user.id)return;
       pending.delete(message.requestId);clearTimeout(wait.timer);
       if(message.ok)wait.resolve(message.result);else wait.reject(Error(message.message));return;
     }
     if(!['cinder-push','cinder-use','cinder-socket'].includes(message.type)||!game.user.isGM||game.users?.activeGM?.id!==game.user.id)return;
-    const userId=typeof senderId==='string'&&game.users?.get(senderId)?senderId:message.userId;
-    const reply=(ok,payload)=>game.socket.emit(socket,{type:'cinder-result',requestId:message.requestId,userId,ok,...(ok?{result:payload}:{message:payload})});
+    // The requester is whoever Foundry says sent it; a request that claims to be someone else is dropped.
+    if(typeof senderId!=='string'||!game.users?.get(senderId)||message.userId!==senderId)return;
+    const userId=senderId;
+    const reply=(ok,payload)=>emitTo({type:'cinder-result',requestId:message.requestId,userId,ok,...(ok?{result:payload}:{message:payload})},[userId]);
     try{
       const user=game.users?.get(userId),actor=actorById(message.actorId);
       if(!user||user.isGM)throw Error('Unknown player');
@@ -962,7 +975,7 @@ export function createCinders(deps){
     detach:(actor,instanceId,slot,{opId=null}={})=>requestSocket(actor,instanceId,{kind:'detach',slot,opId}),
     swap:(actor,instanceId,slot,itemId,{opId=null}={})=>requestSocket(actor,instanceId,{kind:'swap',slot,itemId,opId}),
     setLocked,setCount,attachDropped};
-  return {api,modifiersApi,socketsApi,exportState,itemGuards,onDeleteActor,onProgressChanged,onCheckProgress,onSocket,onUseActivity,recoveryBonus,readRegistry,migrationPlan,definitionName,cinderTree,store,
+  return {api,modifiersApi,socketsApi,emitTo,exportState,itemGuards,onDeleteActor,onProgressChanged,onCheckProgress,onSocket,onUseActivity,recoveryBonus,readRegistry,migrationPlan,definitionName,cinderTree,store,
     register(){
       game.settings.register(module,MAX_CINDERS_SETTING,{name:'Cinders per character',hint:'GM: the most Cinders one character can bear at once (default 1).',scope:'world',config:true,type:Number,default:1,range:{min:1,max:9,step:1}});
       game.settings.register(module,SOCKETS_SETTING,{name:'Sockets per Cinder',hint:'GM: how many items a Cinder can hold in its sockets (default 3). A Cinder can have its own number (Manage), and perks or items can add sockets.',scope:'world',config:true,type:Number,default:3,range:{min:0,max:MAX_SOCKETS,step:1}});

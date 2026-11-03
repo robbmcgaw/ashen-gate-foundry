@@ -159,7 +159,7 @@ const items=[
 const tables=[bfJournal('J1','BF-TEST-BODY','[TEST] Body',[{id:'jolt',text:'[TEST] A jolt.',effect:{status:'poisoned',rounds:1}},{id:'ache',text:'[TEST] An ache.'},{id:'scar',text:'[TEST] A scar.'}]),
   bfJournal('J2','BF-TEST-MIND','[TEST] Mind',[{id:'whisper',text:'[TEST] A whisper.'},{id:'omen',text:'[TEST] An omen.'}])];
 const setPath=(obj,path,value)=>{const k=path.split('.');let o=obj;for(const p of k.slice(0,-1))o=o[p]??={};o[k.at(-1)]=structuredClone(value);};
-const gm={id:'gm',isGM:true,name:'GM'},alice={id:'u1',isGM:false,name:'Alice'},bob={id:'u2',isGM:false,name:'Bob'};
+const gm={id:'gm',isGM:true,active:true,name:'GM'},alice={id:'u1',isGM:false,active:true,name:'Alice'},bob={id:'u2',isGM:false,active:true,name:'Bob'};
 function makeActor(id,ownerId){
   const actor={id,name:`[TEST] ${id}`,type:'character',flags:{},items:[],effects:[],system:{attributes:{hp:{value:20}}},
     get isOwner(){return game.user.isGM||game.user.id===ownerId;},testUserPermission:(u)=>u.isGM||u.id===ownerId,
@@ -264,7 +264,7 @@ test('a player Push is relayed to the GM client, which re-checks ownership',asyn
   game.user=gm;rolls.push(99);for(const h of socketHandlers)await h(msg,'u1');
   const reply=emitted.at(-1);assert.equal(reply.ok,true,reply.message);
   game.user=alice;for(const h of socketHandlers)await h(reply,'gm');assert.equal((await pending).backfire,false);
-  game.user=gm;for(const h of socketHandlers)await h({...msg,requestId:'x2'},'u2');assert.match(emitted.at(-1).message,/do not own/);
+  game.user=gm;for(const h of socketHandlers)await h({...msg,requestId:'x2',userId:'u2'},'u2');assert.match(emitted.at(-1).message,/do not own/);
 });
 test('players cannot run GM operations or read the registry',async()=>{
   for(const u of [alice,bob]){game.user=u;
@@ -369,7 +369,7 @@ test('sockets (0.3.0): attach / detach / swap on the GM client, player relay and
   assert.equal(sock.slots(B,id).canDetach,false);
   game.user=gm;for(const fn of socketHandlers)await fn({...msg,requestId:'s0',op:{kind:'detach',slot:3}},'u2');assert.match(emitted.at(-1).message,/Only the GM can detach/,'a forged detach is refused on the GM client');
   assert.ok(sock.slots(B,id).slots.some(x=>x.slot===3),'the item is still attached');assert.equal(sock.slots(B,id).canDetach,true);
-  game.user=gm;for(const fn of socketHandlers)await fn({...msg,requestId:'s2',op:{kind:'attach',itemId:'L4'}},'u1');assert.match(emitted.at(-1).message,/do not own/,'Alice is not the owner');
+  game.user=gm;for(const fn of socketHandlers)await fn({...msg,requestId:'s2',userId:'u1',op:{kind:'attach',itemId:'L4'}},'u1');assert.match(emitted.at(-1).message,/do not own/,'Alice is not the owner');
   await sock.setLocked(id,true);
   game.user=bob;await assert.rejects(sock.attach(B,id,'L4'),/locked/);assert.equal(sock.slots(B,id).canEdit,false);
   game.user=gm;for(const fn of socketHandlers)await fn({...msg,requestId:'s3',op:{kind:'attach',itemId:'L4'}},'u2');assert.match(emitted.at(-1).message,/locked/,'a forged request is refused on the GM client too');

@@ -1,3 +1,11 @@
+## 0.18.1 — 2026-11-03
+
+Socket requests and results are addressed, not broadcast.
+
+- **Changed:** a player's Push, Use or socket-change request now goes only to the connected GM clients, and the GM client's answer goes only to the player who asked. Other players' clients no longer receive either. With no GM connected you still get the same message and nothing is sent.
+- **Checked:** an answer is accepted only when Foundry says a GM sent it, and a request is handled only when its claimed player is the one who sent it.
+- **Audit:** `cinder-runtime.mjs` is the only file that emits: `cinder-push`, `cinder-use`, `cinder-socket` requests to active GM ids; `cinder-result` to the requester id.
+
 ## 0.18.0 — 2026-11-01
 
 **New: Test players.** The Cinders launcher, window and player calls (including Push requests the GM client checks) treat a Test player as if Player Access were on. Which users count is set in General Manager > GM Setup > General > Test players; real players still follow this module's Player Access setting, GM-only actions stay GM-only, and document permissions are unchanged.
