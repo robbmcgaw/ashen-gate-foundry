@@ -82,6 +82,15 @@
 .agl-ing.warn::before{content:'✗ ';color:var(--ag-danger)}
 .agl-recipe-summary{margin:0;font-size:var(--ag-text-sm);color:var(--ag-muted);font-style:italic}
 .agl-recipe-effect{margin:0;font-size:var(--ag-text-sm)}
+/* 0.47.0: structured activity effect (Needs / Check / On success / Lasts and Limit / Earn) */
+.agl-fx{display:flex;flex-direction:column;gap:var(--ag-space-1);min-width:0;overflow-wrap:anywhere}
+.agl-fx-row{margin:0;font-size:var(--ag-text-sm)}
+.agl-fx-row>.agl-label{display:inline;margin-right:var(--ag-space-1)}
+.agl-fx-needs{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ag-space-1) var(--ag-space-2)}
+.agl-fx-needs .agl-recipe-station{font-size:var(--ag-text-sm)}
+.agl-fx-list{margin:var(--ag-space-1) 0 0;padding-left:1.25rem}
+.agl-fx-meta{display:flex;flex-wrap:wrap;gap:var(--ag-space-1) var(--ag-space-4)}
+.agl-fx-flavour{margin-top:var(--ag-space-1)}
 /* 0.33.4: Party and Catalog cards fold the body under the title; the summary is a native disclosure (keyboard: Enter or Space). */
 .agl-recipe-more>summary{display:inline-flex;align-items:center;gap:var(--ag-space-1);cursor:pointer;font-size:var(--ag-text-sm);color:var(--ag-accent);list-style:none;padding:var(--ag-space-1) 0;min-height:1.75rem}
 .agl-recipe-more>summary::-webkit-details-marker{display:none}

@@ -65,6 +65,38 @@ export function effectNoteOf(...sources){
   }
   return null;
 }
+/** 0.47.0: the optional structured `effect` of an ACTIVITY recipe (display only; the GM still adjudicates at the table):
+ * {family?, check, success[1-4], lasts?, limit?, earn?}, all plain text. When present it is the source for the card and `effect_note`
+ * is ignored by the card. Read leniently: whitespace collapsed, over-long text cut with an ellipsis, bullets beyond four dropped,
+ * unknown keys and an unknown family ignored; null when there is neither a check nor a success bullet. The content validator is strict. */
+export const EFFECT_FAMILIES=Object.freeze({inspire:'Inspire',win_over:'Win over',deceive:'Deceive',soothe:'Soothe',unsettle:'Unsettle'});
+export const EFFECT_LIMITS=Object.freeze({check:200,success:240,successMax:4,lasts:80,limit:80,earn:200});
+const effectText=(value,max)=>{
+  if(typeof value!=='string')return null;
+  const text=value.replace(/\s+/g,' ').trim();
+  if(!text)return null;
+  return text.length>max?`${text.slice(0,max-1).trimEnd()}…`:text;
+};
+export function effectOf(...sources){
+  for(const src of sources){
+    const raw=src?.effect;
+    if(!raw||typeof raw!=='object'||Array.isArray(raw))continue;
+    const check=effectText(raw.check,EFFECT_LIMITS.check);
+    const success=(Array.isArray(raw.success)?raw.success:[]).map(x=>effectText(x,EFFECT_LIMITS.success)).filter(Boolean).slice(0,EFFECT_LIMITS.successMax);
+    if(!check&&!success.length)continue;
+    const family=typeof raw.family==='string'&&Object.hasOwn(EFFECT_FAMILIES,raw.family.trim().toLowerCase())?raw.family.trim().toLowerCase():null;
+    return {family,check,success,lasts:effectText(raw.lasts,EFFECT_LIMITS.lasts),limit:effectText(raw.limit,EFFECT_LIMITS.limit),earn:effectText(raw.earn,EFFECT_LIMITS.earn)};
+  }
+  return null;
+}
+/** One plain sentence run for the structured effect (chat card and dialog, which show a single text), cut to the effect-note limit. */
+export function effectPlainText(effect){
+  if(!effect)return null;
+  const end=t=>/[.!?…]$/.test(t)?t:`${t}.`;
+  const parts=[effect.check&&end(effect.check),effect.success?.length&&`On success: ${effect.success.map(s=>s.replace(/[.!?…]+$/,'')).join('; ')}.`,effect.lasts&&`Lasts ${effect.lasts}.`,effect.limit&&`Limit: ${effect.limit}.`,effect.earn&&end(effect.earn)].filter(Boolean);
+  const text=parts.join(' ');
+  return text?(text.length>EFFECT_NOTE_MAX?`${text.slice(0,EFFECT_NOTE_MAX-1).trimEnd()}…`:text):null;
+}
 export function normalizeRecipe(raw) {
   const def=definitionRecord(raw);
   // Manager 0.11.1 stores structured Recipe fields directly in source.definition.
@@ -92,6 +124,8 @@ export function normalizeRecipe(raw) {
     formerStarting:[canonical,src,raw].some(x=>x?.former_starting===true),
     description:src?.description??src?.rules_summary??'',
     effectNote:effectNoteOf(canonical,src,raw),
+    // 0.47.0: structured effect (activities only); the card prefers it over effectNote.
+    effect:kind==='activity'?effectOf(canonical,src,raw):null,
     // Optional crafting requirement: a dnd5e tool key, tool Item UUID/name, or a workstation (text).
     tool:canonical?.tool??canonical?.required_tool??canonical?.tool_key??src?.tool??src?.required_tool??null,
     // required_tools (production catalog): every listed tool is needed, in addition to any single tool above.
