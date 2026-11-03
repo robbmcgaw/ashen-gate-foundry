@@ -31,6 +31,12 @@ export function createJournalStore(deps){
  const usersList=()=>[...deps.users()];
  const userById=id=>deps.users().get?.(id)??usersList().find(u=>u.id===id)??null;
  const players=()=>usersList().filter(u=>u&&!u.isGM);
+ // 0.33.2: every socket message is addressed (Foundry's `recipients` option): a request to the connected GM clients only, a receipt to the requester only.
+ const activeGmIds=()=>usersList().filter(u=>u?.id&&u.isGM&&u.active).map(u=>u.id);
+ /** Sends `msg` to `recipients` only; nothing is sent (false returned) when there is nobody to send it to. */
+ const emitTo=(msg,recipients)=>{const to=[...new Set([].concat(recipients??[]))].filter(x=>typeof x==='string'&&x);if(!to.length||typeof deps.socket?.emit!=='function')return false;deps.socket.emit(SOCKET,msg,{recipients:to});return true;};
+ /** Foundry names the sender; a receipt is accepted only from a GM. */
+ const senderIsGM=senderId=>typeof senderId==='string'&&userById(senderId)?.isGM===true;
  const flagOf=(doc,key)=>{try{return doc?.getFlag?.(MOD,key)??null;}catch{return null;}};
 
  function allowed(user=deps.me()){return canUseJournal(user,{access:deps.access(user),hubShown:deps.hubShown()});}
@@ -176,37 +182,38 @@ export function createJournalStore(deps){
  function request(op,payload){
   const me=deps.me();assertAllowed(me);
   if(me.isGM)return op==='create'?performCreate(payload,me):performRename(payload,me);
-  if(!usersList().some(u=>u.isGM&&u.active))return Promise.reject(new Error(op==='create'?'A GM must be connected to start a new session. You can still write in the sessions you have.':'A GM must be connected to rename a session.'));
+  const gms=activeGmIds();
+  if(!gms.length)return Promise.reject(new Error(op==='create'?'A GM must be connected to start a new session. You can still write in the sessions you have.':'A GM must be connected to rename a session.'));
   if(!deps.socket?.emit)return Promise.reject(new Error('The Quest Log socket is unavailable.'));
   const requestId=deps.randomId?.()??globalThis.crypto.randomUUID();
   return new Promise((ok,fail)=>{
    const timer=setTimeout(()=>{pending.delete(requestId);fail(new Error('The GM client did not answer. Nothing was changed.'));},deps.timeout??15000);
    pending.set(requestId,{ok,fail,timer});
-   deps.socket.emit(SOCKET,{type:JOURNAL_SOCKET_TYPES.request,requestId,userId:me.id,op,
+   if(!emitTo({type:JOURNAL_SOCKET_TYPES.request,requestId,userId:me.id,op,
     id:payload?.id,name:typeof payload?.name==='string'?payload.name.slice(0,500):undefined,subtitle:typeof payload?.subtitle==='string'?payload.subtitle.slice(0,500):undefined,
     date:typeof payload?.date==='string'?payload.date.slice(0,20):undefined,
-    number:typeof payload?.number==='number'||typeof payload?.number==='string'?String(payload.number).slice(0,8):undefined});
+    number:typeof payload?.number==='number'||typeof payload?.number==='string'?String(payload.number).slice(0,8):undefined},gms)){pending.delete(requestId);clearTimeout(timer);fail(new Error(op==='create'?'A GM must be connected to start a new session. You can still write in the sessions you have.':'A GM must be connected to rename a session.'));}
   });
  }
- /** Every client: receipts for its own requests; the primary GM: requests. Receipts carry only the session id. */
+ /** Every client: receipts for its own requests (accepted from a GM sender only); the primary GM: requests (accepted when the sender is the user named). Receipts carry only the session id and go to the requester only. */
  async function onSocket(msg,senderId){
   if(!msg||typeof msg!=='object')return false;
   if(msg.type===JOURNAL_SOCKET_TYPES.receipt){
-   const p=msg.userId===deps.me()?.id&&pending.get(msg.requestId);if(!p)return true;
+   const p=senderIsGM(senderId)&&msg.userId===deps.me()?.id&&pending.get(msg.requestId);if(!p)return true;
    pending.delete(msg.requestId);clearTimeout(p.timer);msg.ok?p.ok(msg.sessionId??null):p.fail(new Error(msg.message||'The GM client refused the request.'));return true;
   }
   if(msg.type!==JOURNAL_SOCKET_TYPES.request)return false;
   if(!deps.me()?.isGM||!deps.isPrimaryGM())return true;
   let ok=false,message='',sessionIdValue=null;
   try{
-   if(typeof senderId==='string'&&senderId!==msg.userId)throw new Error('Request sender mismatch.');
+   if(typeof senderId!=='string'||senderId!==msg.userId)throw new Error('Request sender mismatch.');
    const user=userById(msg.userId);if(!user?.active)throw new Error('Unknown requester.');
    if(!OPS.has(msg.op))throw new Error('Unknown Game Journal request.');
    for(const k of ['name','subtitle','date','number'])if(msg[k]!==undefined&&typeof msg[k]!=='string')throw new TypeError('Names must be text.');
    sessionIdValue=msg.op==='create'?await performCreate({name:msg.name,subtitle:msg.subtitle},user):await performRename({id:msg.id,name:msg.name,subtitle:msg.subtitle,date:msg.date,number:msg.number},user);
    ok=true;
   }catch(e){message=e?.message||String(e);console.warn(`${MOD} | refused Game Journal ${msg.op} from ${msg.userId}: ${message}`);}
-  deps.socket?.emit?.(SOCKET,{type:JOURNAL_SOCKET_TYPES.receipt,requestId:msg.requestId,userId:msg.userId,ok,message,sessionId:ok?sessionIdValue:null});
+  emitTo({type:JOURNAL_SOCKET_TYPES.receipt,requestId:msg.requestId,userId:msg.userId,ok,message,sessionId:ok?sessionIdValue:null},[msg.userId]);
   return true;
  }
 
