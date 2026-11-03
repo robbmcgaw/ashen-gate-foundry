@@ -215,7 +215,7 @@ test('observer view is read only; limited view shows the portrait only', async (
 test('Codex links: GM only, Codex NPCs only, API optional', async () => {
   const flags = {'ashen-gate-manager': {source: {definition: {entity_type: 'NPC', id: 'NPC-TEST'}}}};
   const seen = [];
-  const people = {open: id => seen.push(['open', id]), revealBasics: id => seen.push(['reveal', id])};
+  const people = {openPlayerView: id => seen.push(['open', id]), revealTo: (id, o) => seen.push(['reveal', id, o])};
   const mgr = {codex: {openPlayerView: id => seen.push(['mgr-open', id]), revealTo: (id, o) => seen.push(['mgr-reveal', id, o])}};
   installGlobals({user: users.gm, modules: {}});
   const actor = boss({flags});
@@ -230,14 +230,14 @@ test('Codex links: GM only, Codex NPCs only, API optional', async () => {
   assert.equal((await revealBasics(actor, async () => false)).result, null, 'Cancel reveals nothing');
   assert.equal(seen.length, 0);
   await revealBasics(actor, async () => true);
-  assert.deepEqual(seen.pop(), ['reveal', 'NPC-TEST']);
+  assert.deepEqual(seen.pop(), ['reveal', 'NPC-TEST', {party: true, preset: 'basics'}]);
   installGlobals({user: users.gm, modules: {'ashen-gate-manager': {active: true, api: mgr}}});
   await revealBasics(actor, async () => true);
   assert.deepEqual(seen.pop(), ['mgr-reveal', 'NPC-TEST', {party: true, preset: 'basics'}]);
   assert.equal(codexAvailable(boss()), false, 'not a Codex person');
   installGlobals({user: users.owner, modules: {'ashen-gate-manager': {active: true, api: mgr}}});
   assert.equal(codexAvailable(actor), false); assert.equal((await revealBasics(actor, async () => true)).ok, false);
-  installGlobals({user: users.gm, modules: {'ashen-gate-locations': {active: true, api: {people: {open: () => { throw new Error('boom'); }}}}}});
+  installGlobals({user: users.gm, modules: {'ashen-gate-locations': {active: true, api: {people: {openPlayerView: () => { throw new Error('boom'); }}}}}});
   assert.match((await NPC_ACTIONS['npc-codex-open']({document: actor})).error, /boom/);
 });
 

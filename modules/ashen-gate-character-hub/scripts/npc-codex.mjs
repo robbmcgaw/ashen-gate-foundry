@@ -2,9 +2,10 @@
  * Codex links on the NPC sheet (0.74.0), GM only. A creature is a Codex person when General Manager imported it from an NPC record:
  * flags['ashen-gate-manager'].source.definition has entity_type "NPC" and an id (else a source id that starts with NPC-).
  *
- * Two optional providers, both feature-detected, neither required:
- *   1. Codex: game.modules.get('ashen-gate-locations').api.people with open(npcId) and (optionally) revealBasics(npcId);
- *   2. General Manager: api.codex.openPlayerView(npcId) and api.codex.revealTo(npcId, {party: true, preset: 'basics'}).
+ * Two optional providers with the same calls (Codex 0.54.0 moved the NPC Codex from General Manager; contract ag-codex-people/1), tried in order,
+ * both feature-detected, neither required: game.modules.get('ashen-gate-locations').api.people, then game.modules.get('ashen-gate-manager').api.codex:
+ *   openPlayerView(npcId)                      opens the Codex at that person
+ *   revealTo(npcId, {party: true, preset: 'basics'})   shows the party the basics
  * A missing or failing provider hides the buttons or reports a notice; it never breaks the sheet.
  */
 import {btn} from './buttons.mjs';
@@ -23,12 +24,10 @@ export function codexNpcId(actor) {
 }
 /** What the available providers can do: {open, reveal} as functions of the id, or null for each missing one. */
 export function codexLinks() {
-  const people = activeApi(CODEX)?.people, codex = activeApi(MANAGER)?.codex;
-  const open = typeof people?.open === 'function' ? id => people.open(id)
-    : typeof codex?.openPlayerView === 'function' ? id => codex.openPlayerView(id) : null;
-  const reveal = typeof people?.revealBasics === 'function' ? id => people.revealBasics(id)
-    : typeof codex?.revealTo === 'function' ? id => codex.revealTo(id, {party: true, preset: 'basics'}) : null;
-  return {open, reveal};
+  const providers = [activeApi(CODEX)?.people, activeApi(MANAGER)?.codex];
+  const open = providers.find(p => typeof p?.openPlayerView === 'function');
+  const reveal = providers.find(p => typeof p?.revealTo === 'function');
+  return {open: open ? id => open.openPlayerView(id) : null, reveal: reveal ? id => reveal.revealTo(id, {party: true, preset: 'basics'}) : null};
 }
 /** True when the GM should see the links for this creature. */
 export function codexAvailable(actor, user = globalThis.game?.user) {
