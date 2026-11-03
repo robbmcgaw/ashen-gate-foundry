@@ -78,6 +78,12 @@ const groupDoc=id=>game.journal.find(d=>getGroup(d)?.faction_id===id);
 const loadDef=d=>d?overlayCampaign(getFaction(d),getGroup(groupDoc(getFaction(d)?.id))):null;
 const personalDoc=(id,actor)=>game.journal.find(d=>{const s=getPersonal(d);return s?.faction_id===id&&s?.actor_id===actor;});
 const activeGM=()=>game.users.find(u=>u.active&&u.isGM);
+/* 0.29.1: every socket message is addressed with Foundry's `recipients` option. Requests go to the active GM clients, a receipt to the requester only, the refresh ping to the other connected users. */
+const activeGmIds=()=>[...game.users].filter(u=>u.isGM&&u.active).map(u=>u.id);
+/** Sends `msg` to `recipients` only; nothing is sent (and false returned) when there is nobody to send it to. */
+function emitTo(msg,recipients){const to=[...new Set([].concat(recipients??[]))].filter(x=>typeof x==='string'&&x);if(!to.length||!game.socket?.emit)return false;game.socket.emit(SOCKET,msg,{recipients:to});return true;}
+/** A receipt or refresh is only believed when Foundry names a GM as its sender. */
+const fromGM=senderId=>typeof senderId==='string'&&game.users.get(senderId)?.isGM===true;
 const canActor=(user,actor)=>Boolean(user?.isGM||actor?.testUserPermission(user,OWNER));
 const assignedActors=()=>game.actors.filter(a=>a.type==='character'&&game.users.some(u=>!u.isGM&&(u.character?.id===a.id||a.testUserPermission(u,OWNER))));
 const accessibleActors=(user=game.user)=>assignedActors().filter(a=>canActor(user,a)).sort((a,b)=>a.name.localeCompare(b.name));
@@ -312,7 +318,8 @@ function buildPlayerPayload(user){
   return{version:SCHEMA_VERSION,groupLabel:groupLabel(),folders:shown,factions:visibleFactions,deities:buildDeityPayload(user,actorIds),deityPlaceholders:buildDeityPlaceholders(actorIds)};
 }
 async function projectAll(){assertGM();if(activeGM()?.id!==game.user.id)return;for(const user of game.users.filter(u=>!u.isGM)){const doc=await ensureView(user),record=structuredClone(getView(doc));record.payload=buildPlayerPayload(user);const ownership={default:NONE,[user.id]:OBS};await doc.update({ownership,[`flags.${MODULE_ID}.playerView`]:record});}
-  game.socket.emit(`module.${MODULE_ID}`,{type:'refresh'});
+  // The refresh ping carries no data (a player's dashboard re-reads its own view document), so it goes to every other connected user.
+  emitTo({type:'refresh'},[...game.users].filter(u=>u.active&&u.id!==game.user.id).map(u=>u.id));
 }
 let projecting=false;
 async function reproject(){if(!game.user.isGM||activeGM()?.id!==game.user.id||projecting)return;projecting=true;try{await projectAll()}catch(e){notifyError(e)}finally{projecting=false;}}
@@ -410,18 +417,20 @@ function sendClientAction(message){
   if(!activeGM())throw Error('An online GM is required to process Renown requests.');
   if(!game.socket?.emit)throw Error('Renown socket is unavailable.');
   const requestId=`action_${rid()}`;pendingReplies.set(requestId,{when:Date.now(),type:message.type});
-  game.socket.emit(SOCKET,{...message,requestId});
+  emitTo({...message,requestId},activeGmIds());
   // Reconnecting/reloading clears pending UI notice, not campaign requests.
   return requestId;
 }
-function clientReceipt(msg){
-  if(msg?.type!=='receipt'||msg.userId!==game.user?.id||!pendingReplies.has(msg.requestId))return;
+function clientReceipt(msg,senderId){
+  if(msg?.type!=='receipt'||!fromGM(senderId)||msg.userId!==game.user?.id||!pendingReplies.has(msg.requestId))return;
   pendingReplies.delete(msg.requestId);
   if(msg.ok)ui.notifications.info(msg.message??'Renown action completed.');
   else ui.notifications.error('Renown request was not accepted. Ask the GM to check their notifications.');
 }
+export const __socket={emitTo,activeGmIds,fromGM,sendClientAction,clientReceipt,incoming:(m,s)=>incoming(m,s)};
 const inFlight=new Set();
-async function incoming(msg){if(!['share','request'].includes(msg?.type)||!game.user.isGM||activeGM()?.id!==game.user.id)return;let accepted=false;const requestLock=[msg?.type,msg?.factionId,msg?.audience,msg?.actorId,msg?.rewardId,msg?.userId].join('/');if(inFlight.has(requestLock))return;inFlight.add(requestLock);try{
+async function incoming(msg,senderId){if(!['share','request'].includes(msg?.type)||!game.user.isGM||activeGM()?.id!==game.user.id)return;if(typeof senderId!=='string'||msg.userId!==senderId)return; // the claimed player must be the one who sent it
+let accepted=false;const requestLock=[msg?.type,msg?.factionId,msg?.audience,msg?.actorId,msg?.rewardId,msg?.userId].join('/');if(inFlight.has(requestLock))return;inFlight.add(requestLock);try{
   const user=requestAuthorized(msg),fdoc=definition(msg.factionId);if(!fdoc)throw Error('Faction missing.');const f=loadDef(fdoc),actorIds=ownedActorIds(user);if(!discoverable({discovery:f.discovery,actorIds}))throw Error(`${isDeity(f)?'Deity':'Faction'} undiscovered for this player.`);
   if(msg.type==='share'){
     if(!f.discovery.sharing_enabled)throw Error('Faction sharing disabled.');if(f.discovery.party){accepted=true;return;}
@@ -459,7 +468,7 @@ async function incoming(msg){if(!['share','request'].includes(msg?.type)||!game.
     state.claims[reward.id]={request_id:`AGF-CLAIM-${rid()}`,status:'pending',reward_id:reward.id,milestone_id:reward.milestone_id,requester_id:user.id,requested_at:new Date().toISOString()};
   }
   await stateDoc.setFlag(MODULE_ID,key,state);await reproject();ui.notifications.info(`${user.name} requested ${reward.name}.`);accepted=true;
-}catch(e){notifyError(e)}finally{inFlight.delete(requestLock);if(msg?.requestId&&msg?.userId)game.socket?.emit(SOCKET,{type:'receipt',userId:msg.userId,requestId:msg.requestId,ok:accepted,message:msg.type==='share'?'Discovery shared with party.':'Renown request received by GM.'});}}
+}catch(e){notifyError(e)}finally{inFlight.delete(requestLock);if(msg?.requestId&&msg?.userId)emitTo({type:'receipt',userId:msg.userId,requestId:msg.requestId,ok:accepted,message:msg.type==='share'?'Discovery shared with party.':'Renown request received by GM.'},[msg.userId]);}}
 /* ---- 0.14.0: item rewards follow the shared item-drop standard (ag-item-drop/1). ---- */
 const missingItemText=reward=>`The reward item is missing (${reward.name}). Fix the reward, then approve again.`;
 async function loadDoc(uuid){if(typeof uuid!=='string'||!uuid)return null;try{return (await fromUuid(uuid))??null;}catch{return null;}}
@@ -1323,10 +1332,10 @@ Hooks.once('ready',()=>{
     rewards:Object.freeze({contract:'ag-renown-rewards/1',backfillItemIds:options=>backfillItemIds(options)})
   });
   attachLauncher(ui.actors);
-  game.socket.on(SOCKET,msg=>{
-    if(msg?.type==='receipt')clientReceipt(msg);
-    else if(['request','share'].includes(msg?.type))void incoming(msg);
-    else if(msg?.type==='refresh'&&dashboard?.rendered&&playerMayOpen())dashboard.refresh();
+  game.socket.on(SOCKET,(msg,senderId)=>{
+    if(msg?.type==='receipt')clientReceipt(msg,senderId);
+    else if(['request','share'].includes(msg?.type))void incoming(msg,senderId);
+    else if(msg?.type==='refresh'&&fromGM(senderId)&&dashboard?.rendered&&playerMayOpen())dashboard.refresh();
   });
   // 0.18.2: a Manager bulk write (options.agBulk) wakes nothing; one refresh follows ashenGate.bulkFinished.
   const isBulk=(...a)=>a.some(x=>x&&typeof x==='object'&&x.agBulk===true);

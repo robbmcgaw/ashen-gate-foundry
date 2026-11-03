@@ -67,7 +67,7 @@ globalThis.fromUuid=async uuid=>docsByUuid().get(uuid)??null;
 const settings={},mod={api:null};
 globalThis.game={user:gm,users,actors,journal,folders,items:worldItems,modules:{get:()=>mod},
   settings:{register:(m,k,v)=>{settings[k]=v.default;},get:(m,k)=>settings[k],set:async(m,k,v)=>settings[k]=v},
-  socket:{on:(id,fn)=>socketHandlers.set(id,fn),emit:(id,p)=>socketHandlers.get(id)?.(p)}};
+  socket:{on:(id,fn)=>socketHandlers.set(id,fn),emit:(id,p)=>socketHandlers.get(id)?.(p,p?.type==='receipt'||p?.type==='refresh'?'gm':p?.userId)}};
 globalThis.ui={actors:{},notifications:{info:s=>notes.push(s),warn:s=>notes.push(`WARN ${s}`),error:s=>notes.push(`ERROR ${s}`)}};
 
 const f0=makeFaction({id:'FACTION-QA-R1',trackId:'RENOWN-QA-R1',name:'[TEST] Reward Guild'});

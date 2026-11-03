@@ -33,7 +33,7 @@ const makeActor=(id,player,flags={})=>({id,name:id,type:'character',ownership:{[
 const actor1=makeActor('A1',p1,{vow:{deity_id:'DEITY-QA-SUN',sworn_at:'2026-10-01T00:00:00.000Z'}}),actor1b=makeActor('A1b',p1),actor2=makeActor('A2',p2),actors=[actor1,actor1b,actor2];actors.get=id=>actors.find(x=>x.id===id);
 const settings={},notify=[];
 const mod={api:null};
-globalThis.game={user:gm,users,actors,journal,folders,modules:{get:()=>mod},settings:{register:(m,key,v)=>{settings[key]=v.default;},get:(m,key)=>settings[key],set:async(m,key,v)=>settings[key]=v},socket:{on:(id,fn)=>socketHandlers.set(id,fn),emit:(id,p)=>socketHandlers.get(id)?.(p)}};
+globalThis.game={user:gm,users,actors,journal,folders,modules:{get:()=>mod},settings:{register:(m,key,v)=>{settings[key]=v.default;},get:(m,key)=>settings[key],set:async(m,key,v)=>settings[key]=v},socket:{on:(id,fn)=>socketHandlers.set(id,fn),emit:(id,p)=>socketHandlers.get(id)?.(p,p?.type==='receipt'||p?.type==='refresh'?'gm':p?.userId)}};
 globalThis.ui={actors:{},notifications:{info:s=>notify.push(s),warn:s=>notify.push(s),error:s=>notify.push('ERROR '+s)}};
 globalThis.fromUuid=async()=>null;
 // ---- Seed: every rank carries distinctive strings, so a leak is found by text search ----

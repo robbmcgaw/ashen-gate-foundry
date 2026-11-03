@@ -28,7 +28,7 @@ const gm={id:'gm',name:'GM',isGM:true,active:true},p1={id:'p1',name:'Player One'
 const users=[gm,p1];users.get=id=>users.find(x=>x.id===id);
 const actors=[{id:'A1',name:'A1',type:'character',ownership:{p1:3},items:[],testUserPermission(user,level){return user.isGM||this.ownership[user.id]>=level;}}];actors.get=id=>actors.find(x=>x.id===id);
 const settings={},notify=[],mod={api:null};
-globalThis.game={user:gm,users,actors,journal,folders,modules:{get:()=>mod},settings:{register:(m,key,v)=>{settings[key]=v.default;},get:(m,key)=>settings[key],set:async(m,key,v)=>settings[key]=v},socket:{on:(id,fn)=>socketHandlers.set(id,fn),emit:(id,p)=>socketHandlers.get(id)?.(p)}};
+globalThis.game={user:gm,users,actors,journal,folders,modules:{get:()=>mod},settings:{register:(m,key,v)=>{settings[key]=v.default;},get:(m,key)=>settings[key],set:async(m,key,v)=>settings[key]=v},socket:{on:(id,fn)=>socketHandlers.set(id,fn),emit:(id,p)=>socketHandlers.get(id)?.(p,p?.type==='receipt'||p?.type==='refresh'?'gm':p?.userId)}};
 globalThis.ui={actors:{},notifications:{info:s=>notify.push(s),warn:s=>notify.push(s),error:s=>notify.push('ERROR '+s)}};
 const ns='ashen-gate-factions';
 const factionDoc=key=>makeDoc({name:`[TEST] Guild ${key}`,flags:{[ns]:{faction:sourceDefinition(makeFaction({id:`FACTION-QA-${key}`,trackId:`RENOWN-QA-${key}`,name:`[TEST] Guild ${key}`}))}}});
