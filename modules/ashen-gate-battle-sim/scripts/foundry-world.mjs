@@ -13,7 +13,7 @@ import {attackMods, autoFailSave, effectLinks, escapeInfo, expiryOf, applicableS
 
 const SUPPORTED = new Set(['attack', 'save', 'damage', 'heal']);
 const SKIP_REASONS = {
-  cast: 'Cast activities are not supported in this version.', check: 'Ability check activities are not supported in this version.',
+  cast: 'Cast activities are not supported in this version.', check: 'Ability check activities are not supported in this version (an escape DC is read only from a check activity with a numeric DC and no activation).',
   enchant: 'Enchant activities are not supported in this version.', forward: 'Forward activities are not supported in this version.',
   summon: 'Summoning is not supported in this version.', teleport: 'Teleport activities are not supported in this version.',
   transform: 'Transform activities are not supported in this version.', utility: 'Utility activities are not supported in this version.'
@@ -153,6 +153,8 @@ export function readActions(actor) {
     if (isMultiItem(item)) { multi.push(item); continue; }
     const acts = asArray(item.system?.activities);
     for (const activity of acts) {
+      // Riders belong to another activity of the same item: a save with effects, or a check with a numeric DC (the escape), and no activation.
+      if (!activity.activation?.type && ((activity.type === 'save' && effectLinks(activity).length) || (activity.type === 'check' && escapeInfo(item)))) continue;
       const built = buildOption(actor, item, activity);
       if (built.skip) { if (item.type !== 'feat' || acts.length) skipped.push({name: item.name, reason: built.skip}); continue; }
       built.option.affordable = affordable(actor, item, activity);

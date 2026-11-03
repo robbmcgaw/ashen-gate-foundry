@@ -151,3 +151,13 @@ test('a creature with Speed 0 does not move and says why; the engine notes an as
   const { events } = await createEngine({world: fakeWorld([a, creature('b1', 'Elk', 'b', {i: 0, j: 1}, {hp: 1, maxHp: 1})]), setup: setupFor(['a', 'b'], {roundCap: 1}), speed: () => 'instant'}).run();
   assert.ok(events.some(e => e.kind === 'note' && /no walking or flying speed set, so the sim assumes 30 ft/.test(e.text)));
 });
+
+import {readActions} from '../scripts/foundry-world.mjs';
+test('rider saves and the escape check are not listed as skipped actions; a check without a numeric DC is', () => {
+  const { attacker } = mkScene({escapeDc: 16});
+  const out = readActions(attacker);
+  assert.ok(!out.skipped.some(s => /Only Action|Ability check/.test(s.reason)), JSON.stringify(out.skipped));
+  const bad = mkScene({});
+  bad.attacker.items.get('i3').system.activities.set('c9', {id: 'c9', type: 'check', activation: {type: ''}, check: {dc: {formula: '8 + @abilities.str.mod'}}});
+  assert.ok(readActions(bad.attacker).skipped.some(s => /Ability check activities are not supported/.test(s.reason)));
+});
