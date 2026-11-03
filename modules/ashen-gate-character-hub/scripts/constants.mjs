@@ -1,5 +1,5 @@
 export const MODULE_ID = 'ashen-gate-character-hub';
-export const VERSION = '0.74.2';
+export const VERSION = '0.74.3';
 export const SHEET_LABEL = 'Ashen Gate Character Hub';
 /** The sheet-menu name of the NPC sheet (0.74.0). */
 export const NPC_SHEET_LABEL = 'Ashen Gate NPC Sheet';

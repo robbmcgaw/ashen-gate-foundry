@@ -7,7 +7,11 @@
 .agnpc-app .agnpc-field { display: grid; gap: 0; font-size: var(--ag-text-xs); color: var(--ag-muted); }
 .agnpc-app .agnpc-hp__amount { width: 7rem; text-align: center; }
 .agnpc-app .agnpc-hint { font-size: var(--ag-text-xs); }
-.agnpc-app .agnpc-split { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "pane rail"; }
+/* Layout follows the Hub's breakpoint (container queries on the window, so a narrow window on a wide screen works): the rail is on the right above 900px
+   and one sticky tab row (the Hub's narrow rules for .agch-railcol / .agch-rail) at or below it. These rules must be scoped to a width: an unscoped
+   two-column grid here would beat the Hub's narrow rule and leave the rail in a second column drawn over the content. */
+@container (min-width: 901px) { .agnpc-app .agnpc-split { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "pane rail"; } }
+@container (max-width: 900px) { .agnpc-app .agnpc-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: max-content max-content; grid-template-areas: "rail" "pane"; } }
 .agnpc-app .agnpc-multi { margin: 0 0 var(--ag-space-2); padding: var(--ag-space-2) var(--ag-space-3); border-left: 3px solid var(--ag-accent); background: var(--agch-bg-sunken); border-radius: var(--ag-radius-sm); font-size: var(--ag-text-sm); }
 .agnpc-app .agnpc-boss { display: grid; gap: var(--ag-space-2); margin-bottom: var(--ag-space-3); }
 .agnpc-app .agnpc-boss .agch-heading { margin: 0; }
@@ -20,9 +24,12 @@
 .agnpc-app .agch-use[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 .agnpc-app .agnpc-defenses { margin: 0; }
 .agnpc-app .agnpc-skills { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--ag-space-1); }
-.agnpc-app .agnpc-abilities { width: 100%; }
+.agnpc-app .agnpc-tablewrap { max-width: 100%; overflow-x: auto; }
+.agnpc-app .agnpc-abilities { width: 100%; min-width: 19rem; }
 .agnpc-app .agnpc-notes { display: flex; flex-direction: column; gap: var(--ag-space-2); min-height: 0; }
 .agnpc-app .agnpc-notes__field { display: grid; gap: var(--ag-space-1); }
 .agnpc-app .agnpc-notes__text { width: 100%; min-height: 14rem; resize: vertical; }
+@container (max-width: 640px) { .agnpc-app .agnpc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 900px) { .agnpc-app .agnpc-vitals { grid-template-columns: auto minmax(0, 1fr); } .agnpc-app .agnpc-tiles { grid-column: 1 / -1; } }
+@container (max-width: 420px) { .agnpc-app .agnpc-vitals { grid-template-columns: minmax(0, 1fr); justify-items: start; } .agnpc-app .agnpc-hp__amount { width: 5.5rem; } }
 @media (prefers-reduced-motion: reduce) { .agnpc-app * { transition: none; animation: none; } }

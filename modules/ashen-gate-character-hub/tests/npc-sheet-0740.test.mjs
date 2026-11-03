@@ -312,10 +312,32 @@ test('Help names the sheet buttons and has no status words or ids; sources use n
   assert.equal(NPC_HELP_SECTIONS.length, 5);
 });
 
-test('version is 0.74.2 everywhere and the stylesheet is listed', () => {
-  assert.equal(VERSION, '0.74.2'); assert.equal(manifest.version, '0.74.2');
-  assert.match(manifest.download, /ashen-gate-character-hub-v0\.74\.2\/ashen-gate-character-hub\.zip$/);
+test('version is 0.74.3 everywhere and the stylesheet is listed', () => {
+  assert.equal(VERSION, '0.74.3'); assert.equal(manifest.version, '0.74.3');
+  assert.match(manifest.download, /ashen-gate-character-hub-v0\.74\.3\/ashen-gate-character-hub\.zip$/);
   assert.ok(manifest.styles.includes('styles/npc-sheet.css'));
-  assert.match(read('../CHANGELOG.md'), /^## 0\.74\.2 /);
+  assert.match(read('../CHANGELOG.md'), /^## 0\.74\.3 /);
   assert.match(read('../README.md'), /NPC sheet/);
+});
+
+const CSS = fs.readFileSync(new URL('../styles/npc-sheet.css', import.meta.url), 'utf8');
+const block = q => { const at = CSS.indexOf(q); assert.ok(at >= 0, q); return CSS.slice(at, CSS.indexOf('\n', at)); };
+test('narrow layout (0.74.3): the two-column grid is scoped to wide windows, the Hub tab row applies below 900px', () => {
+  assert.match(block('@container (min-width: 901px)'), /grid-template-areas: "pane rail"/);
+  assert.match(block('@container (max-width: 900px) { .agnpc-app .agnpc-split'), /grid-template-columns: minmax\(0, 1fr\)[^}]*"rail" "pane"/);
+  const unscoped = CSS.split('\n').filter(l => /^\.agnpc-app \.agnpc-split\b/.test(l));
+  assert.deepEqual(unscoped, [], 'no unscoped split rule that would beat the Hub narrow rule');
+  const hub = fs.readFileSync(new URL('../styles/character-hub.css', import.meta.url), 'utf8');
+  assert.match(hub, /@container \(max-width: 900px\) \{\s*\.agch-app \.agch-railcol \{ position: sticky/, 'the Hub rule the sheet relies on');
+});
+test('narrow layout (0.74.3): tiles wrap 2x2, the header stacks later in source order, the abilities table scrolls in its own box', async () => {
+  assert.match(block('@container (max-width: 640px)'), /\.agnpc-tiles \{ grid-template-columns: repeat\(2/);
+  assert.ok(CSS.indexOf('@container (max-width: 420px)') > CSS.indexOf('@container (max-width: 900px) { .agnpc-app .agnpc-vitals'), 'the 420px rule comes after the 900px one so it wins');
+  assert.match(block('.agnpc-app .agnpc-tablewrap'), /overflow-x: auto/);
+  installGlobals({user: users.gm});
+  const actor = boss(); actor.type = 'npc';
+  const s = new Sheet({document: actor}); s.tab = 'info';
+  const html = await s._renderHTML();
+  assert.match(html, /<div class="agnpc-tablewrap"[^>]*><table class="ag-table agnpc-abilities">[\s\S]*<\/table><\/div>/);
+  assert.match(html, /class="agch-split agnpc-split"/); assert.match(html, /class="ag-siderail agch-rail"/);
 });

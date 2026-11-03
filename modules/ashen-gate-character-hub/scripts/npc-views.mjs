@@ -142,7 +142,7 @@ export function infoTab(ctx) {
   const t = tokenInfo(actor);
   const token = t ? `${kv([['Size on the map', esc(t.size)], ['Disposition', esc(t.disposition || '—')], ['Linked to this creature', t.linked ? 'Yes' : 'No']])}${access.editable ? btn('npc-token', 'Configure token…', {kind: 'ghost', extra: 'ag-btn--sm', icon: 'fa-solid fa-circle-dot', title: 'Open the token settings (or right-click the facts above)'}) : ''}` : '<p class="agch-muted">No token settings.</p>';
   return `<div class="agch-overview"><div class="agch-overview__col">
-    ${sectionHtml(sectionKey('npc', 'info', 'abilities'), 'Abilities', `<table class="ag-table agnpc-abilities"><thead><tr><th scope="col">Ability</th><th scope="col">Score</th><th scope="col">Check</th><th scope="col">Save</th></tr></thead><tbody>${abil}</tbody></table>`)}
+    ${sectionHtml(sectionKey('npc', 'info', 'abilities'), 'Abilities', `<div class="agnpc-tablewrap" role="region" tabindex="0" aria-label="Abilities table"><table class="ag-table agnpc-abilities"><thead><tr><th scope="col">Ability</th><th scope="col">Score</th><th scope="col">Check</th><th scope="col">Save</th></tr></thead><tbody>${abil}</tbody></table></div>`)}
     ${sectionHtml(sectionKey('npc', 'info', 'skills'), 'Skills', skills ? `<ul class="agnpc-skills">${skills}</ul>` : '<p class="agch-muted">No skill proficiencies. Use the ability checks above.</p>')}</div>
     <div class="agch-overview__col">
     ${sectionHtml(sectionKey('npc', 'info', 'details'), 'Details', kv([['Challenge', `CR ${esc(h.cr)} (${h.xp.toLocaleString('en-US')} XP)`], ['Proficiency bonus', esc(signed(h.prof))], ['Size', esc(id.size || '—')], ['Type', esc(id.kind || '—')], ['Alignment', esc(id.alignment || '—')]]))}

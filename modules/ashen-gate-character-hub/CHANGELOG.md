@@ -1,3 +1,11 @@
+## 0.74.3 — 2026-11-03
+
+Fix: the NPC sheet in a narrow window.
+
+- **Cause:** the NPC sheet's own two-column layout (content and a tab rail on the right) was not limited to wide windows, so it overrode the Hub's narrow layout. Below about 900 px the tab rail was drawn as a large panel over the right half of the content and hid the Abilities check and save columns.
+- **Now:** the layout follows the Hub's breakpoint (container queries on the window): wide windows keep the rail on the right; at 900 px or less the tabs become one slim row at the top with the icon and name of each tab. The AC, Initiative, Speed and Proficiency tiles wrap two by two at 640 px or less, the header block stacks at 420 px or less, and the Abilities table scrolls sideways inside its own box instead of being covered.
+- Saved data: none. Tests are mocked Foundry and CSS text, not the live window. Check in Forge: drag the NPC sheet narrow (about 360 px) and wide (about 1240 px) and confirm nothing overlaps.
+
 ## 0.74.2 — 2026-11-03
 
 **New: a Defenses block on the Overview tab, and a smaller Professions box.**
