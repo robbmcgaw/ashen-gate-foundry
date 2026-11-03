@@ -80,15 +80,29 @@ test('no legendary action when the creature is incapacitated or down; surprise d
   assert.ok(events.some(e => e.legendary), 'a surprised legendary creature still uses legendary actions');
 });
 
-test('leftover points are spent after the last turn of the round even when it was an ally\'s turn; never after an ally mid-round', async () => {
+test('a window opens after every other creature\'s turn, allies included, and never after the creature\'s own; one option per window', async () => {
+  const scout = creature('a0', 'Scout', 'a', {i: 0, j: 0}, {hp: 100, maxHp: 100, ac: 12, options: []});
+  const b = boss({id: 'b1'});
+  const cultist = creature('c9', 'Cultist', 'b', {i: 3, j: 3}, {hp: 100, maxHp: 100, options: []});
+  const { events } = await run([scout, b, cultist], {legendaryMinPct: 0, roundCap: 1});
+  const turnIdx = id => events.findIndex(e => e.kind === 'turn' && e.actor.id === id);
+  const uses = events.map((e, i) => ({e, i})).filter(x => x.e.legendary);
+  assert.equal(uses.length, 2, 'one after the scout (enemy) and one after the cultist (ally); none after its own turn');
+  assert.ok(uses[0].i > turnIdx('a0') && uses[0].i < turnIdx('b1'), 'after the scout\'s turn');
+  assert.ok(uses[1].i > turnIdx('c9'), 'after the ally\'s turn');
+  assert.ok(uses.every(x => x.e.actor.id === 'b1'));
+  assert.ok(!events.slice(turnIdx('b1'), turnIdx('c9')).some(e => e.legendary), 'never between its own turn and the next creature\'s turn');
+});
+
+test('the percentage still gates a window, and the last window of the round uses leftovers', async () => {
   const scout = creature('a0', 'Scout', 'a', {i: 0, j: 0}, {hp: 100, maxHp: 100, ac: 12, options: []});
   const b = boss({id: 'b1'});
   const cultist = creature('c9', 'Cultist', 'b', {i: 3, j: 3}, {hp: 100, maxHp: 100, options: []});
   const { events } = await run([scout, b, cultist], {legendaryMinPct: 100, roundCap: 1});
-  const uses = events.map((e, i) => ({e, i})).filter(x => x.e.legendary);
-  assert.equal(uses.length, 1, 'refused after the scout (worth under 100%), used as leftovers at the end of the round');
   const cult = events.findIndex(e => e.kind === 'turn' && e.actor.id === 'c9');
-  assert.ok(uses[0].i > cult, 'after the last turn of the round, an ally\'s turn');
+  const uses = events.map((e, i) => ({e, i})).filter(x => x.e.legendary);
+  assert.equal(uses.length, 1, 'refused after the scout (worth under 100%), used in the last window of the round');
+  assert.ok(uses[0].i > cult);
 });
 
 test('the Setup percentage is validated and the legendary rule defaults to 50', () => {

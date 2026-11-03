@@ -20,7 +20,7 @@ Battle Sim plays a fight out on a **sim scene** with real dnd5e rolls. Tokens mo
 
 ## Legendary actions
 
-A creature with `system.resources.legact` points uses structured legendary activities (attack, save, damage, heal; cost = the activity's activation value) at the end of another creature's turn: after an enemy's turn when the best option is worth at least **Legendary actions: use when worth at least (% of a normal action)** (Setup → Rules, default 50%) of its best normal action, and any useful option as leftovers after the last turn of the round. One option at a time; not when down or incapacitated; points refill at the start of its own turn. dnd5e takes the points when the activity is used. Text-only and Utility legendary actions and lair actions are listed under Skipped actions.
+A creature with `system.resources.legact` points uses structured legendary activities (attack, save, damage, heal; cost = the activity's activation value) at the end of any other creature's turn, allies included but never its own, when the best option is worth at least **Legendary actions: use when worth at least (% of a normal action)** (Setup → Rules, default 50%) of its best normal action, and any useful option in the last window of the round, so points are not wasted. One option at a time; not when down or incapacitated; points refill at the start of its own turn. dnd5e takes the points when the activity is used. Text-only and Utility legendary actions and lair actions are listed under Skipped actions.
 
 ## Priorities, rescues and downed creatures
 

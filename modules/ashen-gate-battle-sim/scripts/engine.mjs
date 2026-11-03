@@ -144,15 +144,13 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
 
   /**
    * Legendary actions, at the end of another creature's turn. Only creatures that are up and not incapacitated may use them;
-   * each uses at most one option per window, and only after
-   * an enemy's turn, or as leftovers after the last turn of the round.
+   * each uses at most one option per window. A window opens after every other creature's turn, allies included, never
+   * after the creature's own. Leftover points are used in the last window of the round rather than wasted.
    */
   async function legendaryWindow(actedId, lastOfRound) {
     const v0 = await view();
-    const acted = find(v0, actedId);
     for (const c of v0.creatures) {
       if (c.id === actedId || c.state !== 'up' || !(c.legendary?.value > 0) || c.statuses?.some(s => LOSE_TURN.includes(s))) continue;
-      if (!lastOfRound && !(acted && acted.side !== c.side)) continue;
       const v = await view(), me = find(v, c.id);
       if (!me || me.state !== 'up' || !(me.legendary?.value > 0)) continue;
       const choice = chooseLegendary(me, v, {minPct: v.legendaryMinPct, leftover: lastOfRound});
