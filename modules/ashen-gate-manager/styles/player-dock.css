@@ -162,6 +162,13 @@ body.agm-controls-docked .agm-dock[data-corner="bottom-right"] {
 .agm-dock__round::after { content: ""; position: absolute; inset: -0.25rem; border-radius: 50%; }
 .agm-dock__round > i { font-size: var(--ag-text-sm); line-height: 1; pointer-events: none; }
 
+/* 0.107.0: Actors sidebar launchers. While a player has the player dock (a minimized dock counts), and GM Setup > Player dock > "Hide the Actors
+   sidebar launchers while the dock is showing" is on, scripts/dock-controls.js sets body[data-agm-hide-launchers]. The shared kit launcher group
+   (#ashen-gate-launchers, mounted by each module's ag-launchers.mjs) is then not rendered at all: no gap (its margin goes with it), nothing left in
+   the tab order or the accessibility tree. Nothing in another module is read or changed; clearing the attribute brings the group back as it was.
+   !important only so a skin cannot bring back a display value over a deliberate hide. */
+body[data-agm-hide-launchers] #ashen-gate-launchers { display: none !important; }
+
 /* ---- 0.105.0: the GM dock ---- */
 /* Same shell and look as the player dock (the .agm-dock rules above); these add only what the GM dock has extra. Foundry dialogs (the Customize window
    included) sit one step above it, like the player dock. Presentation only: nothing in Foundry's own UI is hidden or moved. */

@@ -45,7 +45,7 @@
 import { isTestPlayer } from './ag-test-players.mjs';
 import { isSidebarTabOpen, sharedPeek } from './sidebar-tabs.js';
 import { createPopoutPositions } from './popout-position.js';
-import { applyPlayersList, createControlsLayout, shouldDockControls, toggleUserConfiguration, userConfigurationOpen } from './dock-controls.js';
+import { applyLauncherHiding, applyPlayersList, createControlsLayout, shouldDockControls, toggleUserConfiguration, userConfigurationOpen } from './dock-controls.js';
 // 0.105.0: the shell, helpers and hook wiring both docks use live in dock-core.js (the GM dock, gm-dock.js, shares them).
 import { make, iconButton, roundToggle, readMinimized, writeMinimized, localStore, createDockShell, createPressedSync, createRunner, createTabToggler, installDockHooks,
   LIVE_HOOKS as CORE_LIVE_HOOKS, POPOUT_CLOSE_HOOKS as CORE_POPOUT_CLOSE_HOOKS, ACCESS_KEY_PREFIX as CORE_ACCESS_KEY_PREFIX } from './dock-core.js';
@@ -305,11 +305,14 @@ export function applyPlayerDock({ game, doc, appearance, getUi = () => globalThi
       else { layout?.disable(); if (pullNav) layout?.enableNavOnly?.(); }
     } catch (error) { console.warn('[ashen-gate-manager] Scene controls not moved', error); }
   };
-  if (!show) { existing?.remove(); place(null); return null; }
+  // 0.107.0: the Actors-sidebar launchers hide while the dock shows (a minimized dock still shows), when GM Setup says so.
+  const launchers = dockShown => applyLauncherHiding({ game, doc, dockShown, state });
+  if (!show) { existing?.remove(); place(null); launchers(false); return null; }
   if (existing) {
     if (existing.getAttribute('data-corner') !== corner) existing.setAttribute('data-corner', corner);
     existing.agmRefresh?.();
     place(existing);
+    launchers(true);
     return existing;
   }
   const notify = message => { try { getUi()?.notifications?.warn?.(message); } catch { /* nothing to tell the player with */ } };
@@ -339,6 +342,7 @@ export function applyPlayerDock({ game, doc, appearance, getUi = () => globalThi
   } });
   doc.body.append(dock);
   place(dock);
+  launchers(true);
   return dock;
 }
 
@@ -356,5 +360,5 @@ export function installPlayerDock({ game, hooks, storage = localStore(), doc = g
   const positions = createPopoutPositions({ storage, getUserId: () => game.user?.id, win: doc?.defaultView ?? globalThis.window, doc, setTimer, clearTimer });
   const apply = () => { try { applyPlayerDock({ game, doc, appearance, getUi, tabs, idle, layout, setTimer, clearTimer, storage, positions }); } catch (error) { console.warn('[ashen-gate-manager] Player dock not updated', error); } };
   const refresh = () => { try { const dock = doc?.getElementById?.(DOCK_ID); if (dock) void dock.agmRefresh?.(); else apply(); } catch (error) { console.warn('[ashen-gate-manager] Player dock not refreshed', error); } };
-  return installDockHooks({ hooks, doc, dockId: DOCK_ID, apply, refresh, positions, appearance, cleanup: () => layout?.disable() });
+  return installDockHooks({ hooks, doc, dockId: DOCK_ID, apply, refresh, positions, appearance, cleanup: () => { layout?.disable(); applyLauncherHiding({ game, doc, dockShown: false, state: {} }); } });
 }

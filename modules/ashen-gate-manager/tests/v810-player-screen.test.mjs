@@ -24,13 +24,13 @@ const player={user:{isGM:false}},gm={user:{isGM:true}};
 
 test('settings: hidden, restricted world values, off by default, plain wording; corner is a GM choice',()=>{
   const reg=[];registerAppearanceSettings({game:{settings:{register:(n,k,v)=>reg.push({k,v})}},namespace:'m'});
-  assert.deepEqual(PLAYER_SCREEN_FLAGS.map(f=>f.state),['hideSceneTools','collapsePlayerSidebar','playerDock','hidePlayersList','dockSceneControls','pullSceneNavigationLeft']);
+  assert.deepEqual(PLAYER_SCREEN_FLAGS.map(f=>f.state),['hideSceneTools','collapsePlayerSidebar','playerDock','hidePlayersList','dockSceneControls','pullSceneNavigationLeft','hideLaunchersWithDock']);
   for(const f of PLAYER_SCREEN_FLAGS){
     const s=reg.find(r=>r.k===f.key).v;
-    assert.deepEqual([s.scope,s.config,s.restricted,s.type,s.default],['world',false,true,Boolean,false]);
+    assert.deepEqual([s.scope,s.config,s.restricted,s.type,s.default],['world',false,true,Boolean,f.state==='hideLaunchersWithDock']);// 0.107.0: the launcher switch is the one that defaults on
     assert.doesNotMatch(`${s.name} ${s.hint}`,/\b(new|beta|alpha|preview)\b|[A-Z]{3,}-/i);
   }
-  assert.deepEqual(PLAYER_SCREEN_FLAGS.map(f=>f.name),["Hide Region Controls and Journal Notes from players' scene controls",'Start players with the sidebar collapsed','Show the player dock','Hide the players list from players',"Move players' scene controls under the player dock",'Pull the scene navigation to the left']);
+  assert.deepEqual(PLAYER_SCREEN_FLAGS.map(f=>f.name),["Hide Region Controls and Journal Notes from players' scene controls",'Start players with the sidebar collapsed','Show the player dock','Hide the players list from players',"Move players' scene controls under the player dock",'Pull the scene navigation to the left','Hide the Actors sidebar launchers while the dock is showing']);
   const c=reg.find(r=>r.k===DOCK_CORNER_KEY).v;
   assert.deepEqual([c.scope,c.restricted,c.default],['world',true,'top-left']);assert.deepEqual(Object.keys(c.choices),['top-left','top-right','bottom-left','bottom-right']);
 });
@@ -240,13 +240,13 @@ test('dock menu: empty state, failing open notifies, outside click closes (insta
 // ---------- wiring
 test('wiring: settings in GM Setup > Player screen, Help, stylesheet, no core overrides, no unguarded core calls',()=>{
   const tpl=read('../templates/manager.hbs'),main=read('../scripts/main.js'),man=JSON.parse(read('../module.json'));
-  assert.match(tpl,/aria-label="Scene controls and navigation"[\s\S]*data-ag-setup-screen="hideSceneTools"[\s\S]*aria-label="Player dock"[\s\S]*data-ag-setup-screen="playerDock"[\s\S]*data-ag-setup-dock-corner[\s\S]*aria-label="Collapse"[\s\S]*data-ag-setup-screen="collapsePlayerSidebar"/);
+  assert.match(tpl,/aria-label="Dock"[\s\S]*data-ag-setup-screen="playerDock"[\s\S]*data-ag-setup-dock-corner[\s\S]*aria-label="Hide Foundry's own interface"[\s\S]*data-ag-setup-screen="hideSceneTools"[\s\S]*<h4>Collapse<\/h4>[\s\S]*data-ag-setup-screen="collapsePlayerSidebar"[\s\S]*aria-label="Launchers"[\s\S]*data-ag-setup-screen="hideLaunchersWithDock"/);
   for(const f of PLAYER_SCREEN_FLAGS)assert.ok(tpl.includes(f.name.replace("'","'")),f.name);
   assert.match(main,/installSceneControlHider\(\{game:\{get user\(\)/);assert.match(main,/sceneControlHider\?\.attach\(appearanceController\)/);
   assert.match(main,/startSidebarCollapsed\(/);assert.match(main,/installPlayerDock\(\{game,hooks:Hooks/);
   assert.match(main,/<em>Show the player dock<\/em>/);
   assert.ok(man.styles.includes('styles/player-dock.css'));
-  assert.ok(man.version==='0.106.1'&&man.download.endsWith('/ashen-gate-manager-v0.106.1/ashen-gate-manager.zip'));
+  assert.ok(man.version==='0.107.0'&&man.download.endsWith('/ashen-gate-manager-v0.107.0/ashen-gate-manager.zip'));
   for(const f of ['scene-controls','sidebar-collapse','player-dock','sidebar-tabs']){
     const src=read(`../scripts/${f}.js`).replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/.*$/gm,'');
     assert.doesNotMatch(src,/\.prototype|libWrapper|Object\.defineProperty|ownership|setFlag|updateDocuments|settings\.set/,f);
