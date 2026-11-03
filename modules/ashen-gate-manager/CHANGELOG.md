@@ -1,3 +1,7 @@
+## 0.109.1 — 2026-11-04
+
+**Pre-session check: Battle Sim Multiattack data.** When Ashen Gate | Battle Sim is on, one line lists the creatures in the world that have a Multiattack or Extra Attack feature without valid Battle Sim data (WARN with their names; PASS when there are none). Nothing is shown when Battle Sim is off or too old to offer `api.checkRoster`. Read-only: it asks Battle Sim's own check and writes nothing. To fix a creature, correct its record's `flags.ashen-gate-battle-sim.multiattack` in the content pack and re-import. No setting, data or dependency change. Tests are mocked Foundry; they prove the logic, not the live V14 UI.
+
 ## 0.109.0 — 2026-11-04
 
 **The Dock's settings live in the Modules area, and the Pre-session check watches the Dock.** With Ashen Gate | Dock 0.2.0 or later on, the Modules tab gets two more sub-tabs, **Player Dock** and **GM Dock**, next to **Modules**. The Dock draws its settings form there; this window only supplies the container (`ag-dock-setup/1`). Without the Dock, or with Dock 0.1.0, the Modules tab looks exactly as before.
