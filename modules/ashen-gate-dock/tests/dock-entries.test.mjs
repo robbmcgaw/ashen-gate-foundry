@@ -236,3 +236,22 @@ test('installPlayerDock wires the registry: a registration reaches an open menu 
   stop(); assert.equal(doc.getElementById(DOCK_ID), null);
   registry.register({id: 'later', moduleId: 'm1', label: 'Later', open: () => {}}); await settle();
 });
+
+test('layout: a built-in missing from a saved layout (Downtime) goes under Prep and rules after Headquarters; one the GM already placed, moved or hid is left alone; nothing is written', () => {
+  const gmEnv2 = gmEnv();
+  const ids = [ 'combat', 'conditions', 'codex', 'utilities', 'quest-log', 'renown', 'battle-sim', 'professions', 'skill-trees', 'cinders', 'headquarters', 'manager', 'foundry-settings', 'user-settings' ];
+  const saved = JSON.stringify({v: 1, items: [{t: 'h', id: 'h-run', label: 'Run the table'}, ...ids.slice(0, 7).map(id => ({t: 'b', id, hidden: false})), {t: 'h', id: 'h-prep', label: 'Prep and rules'}, ...ids.slice(7, 11).map(id => ({t: 'b', id, hidden: false})),
+    {t: 'h', id: 'h-setup', label: 'Setup'}, ...ids.slice(11).map(id => ({t: 'b', id, hidden: false}))]});
+  const order = items => items.map(i => i.id);
+  const out = order(L.resolveLayout(saved).items);
+  assert.equal(out[out.indexOf('headquarters') + 1], 'downtime', 'right after Headquarters');
+  assert.ok(out.indexOf('downtime') < out.indexOf('h-setup'));
+  // The GM's own placement wins: moved to the top of Run the table, or hidden, or after Manager.
+  const moved = JSON.parse(saved); moved.items.splice(1, 0, {t: 'b', id: 'downtime', hidden: true});
+  const kept = L.resolveLayout(JSON.stringify(moved)).items; assert.equal(order(kept)[1], 'downtime'); assert.equal(kept[1].hidden, true); assert.equal(order(kept).filter(x => x === 'downtime').length, 1);
+  // Re-runnable: resolving what was resolved changes nothing, and the stored text is never rewritten by resolving.
+  const again = L.resolveLayout(L.serializeLayout(L.resolveLayout(saved).items)).items; assert.deepEqual(order(again), out);
+  // A layout without the Prep heading puts it at the end instead of inventing one.
+  const noPrep = JSON.stringify({v: 1, items: [{t: 'b', id: 'combat', hidden: false}]}); assert.ok(order(L.resolveLayout(noPrep).items).includes('downtime'));
+  assert.deepEqual(gmEnv2.game.calls, []);
+});

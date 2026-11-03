@@ -110,7 +110,19 @@ export function resolveLayout(raw) {
       } else continue;
       seen.add(item.id);
     }
-    for (const entry of gmEntries()) if (!seen.has(entry.id)) items.push({ t: 'b', id: entry.id, hidden: false });
+    // A built-in the stored layout does not mention (a new one, or its module registered later) goes where the default layout puts it: right after the closest
+    // entry that precedes it by default order in its own group, else right after its group heading, else at the end. An entry the layout already holds (placed,
+    // moved or hidden by the GM) is never touched. Nothing is written: the stored value stays as it is until the GM next saves Customize.
+    const order = gmEntries();
+    for (const entry of order) {
+      if (seen.has(entry.id)) continue;
+      const sameGroup = order.filter(e => sectionOf(e) === sectionOf(entry));
+      const before = sameGroup.slice(0, sameGroup.findIndex(e => e.id === entry.id)).reverse().find(e => items.some(i => i.t === 'b' && i.id === e.id));
+      let at = before ? items.findIndex(i => i.t === 'b' && i.id === before.id) + 1 : items.findIndex(i => i.t === 'h' && i.id === sectionOf(entry)) + 1;
+      if (at <= 0) at = items.length;
+      items.splice(at, 0, { t: 'b', id: entry.id, hidden: false });
+      seen.add(entry.id);
+    }
     return { items, source: 'stored' };
   } catch {
     return { items: defaultLayout(), source: 'default' };
