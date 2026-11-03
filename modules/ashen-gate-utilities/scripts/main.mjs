@@ -325,7 +325,7 @@ function historyView(app){if(!isGM())return '';
 /** Help, grouped by tab (0.26.0: the explanations that used to sit on the working screens live here). */
 function helpHtml(){const gm=isGM(),sec=(title,body)=>`<h3>${title}</h3>${body}`;
  const rolls=sec('Rolls',gm?'<p>Open <em>Start Rolls</em>, pick characters and skills, and send a roll to players. <em>Group result</em> averages everyone\'s rolls against the DC for one pass or fail (a Group Check); <em>Individual rolls</em> asks each character for one roll of one skill and shows each result (a Roll Request). Only one can run at a time; it ends when everyone has rolled, or you can end it early with <em>End &amp; Record</em>. <em>History</em> lists finished and cancelled checks.</p>':'<p>When the GM asks for a roll, roll it here for your character.</p>');
- const attackPanel=sec('Combat Rolls','<p><em>Cast</em> (or <em>Use</em>), the first step, appears when there is something to choose: the spell slot level with the slots you have left, what changes at that level, concentration (it says when casting ends your current concentration), the costs and whether a template is placed. Press <em>Cast spell</em> and dnd5e takes the costs once (the window steps aside while you place a template; a save spell then offers <em>Roll damage</em>; the cast and the roll that follows are one History entry); the same window then carries on to the attack, damage or healing. Nothing to choose, no step. Turn it off with <em>Start with the Cast step</em> in Rolls.</p><p>When you use a weapon or attack spell, one small window handles the attack and then the damage instead of dnd5e\'s two roll windows. <em>Attack</em>: pick Advantage, Normal or Disadvantage (dnd5e\'s own choice is pre-selected, with the reason when it is known), add a situational bonus, tick <em>Triple advantage</em> for Elven Accuracy, and roll. <em>Result</em>: the d20s, the total and, with targets, hit or miss against their AC. <em>Damage</em>: the formula as dnd5e builds it, a situational bonus, a damage type where the item offers a choice, and <em>Critical hit</em>, which is ticked for a critical attack roll and can always be changed. Auto-advance moves to damage by itself on a hit; turn it off to stay on the result. Esc closes the panel without rolling; <em>Use dnd5e\'s dialogs</em> in the window menu opens dnd5e\'s own window for that roll. Both settings are in Rolls, Combat Rolls panel, and are yours alone.</p><p><em>Healing</em> (a Heal activity such as Cure Wounds) and the damage of <em>save spells and damage-only activities</em> (Fireball) open the same panel in two steps: configure (the formula, a situational bonus, the roll mode, and a type where the item offers a choice) and then the result with a big total, the per-part breakdown and the target names. A save spell shows its save DC and ability above; the targets roll their own saves from the chat card, as in dnd5e. Activities with nothing to roll (a cast-only or utility activity, summon, enchant and similar) are left to dnd5e.</p><p>The <em>History</em> button in the panel header (or Open history in Rolls) lists your last 25 actions, newest first: the d20s and total, hit or miss, the damage or healing with its parts, the save DC, rerolls, and when. It is kept on this browser; <em>Clear history</em> empties it after you confirm. A GM can turn on <em>Show everyone\'s rolls to me</em> to see the players\' actions too.</p><p>Extras appear only when they apply: bonus dice (Bless, Bane, Bardic Inspiration, Hex and similar), cover on the target, once-per-turn damage such as Sneak Attack with a Used this turn marker, a two-handed grip for versatile weapons, a reroll with Heroic Inspiration or Lucky, and short reminders. Hide any you never use under Rolls, Combat Rolls panel, Panel options.</p>');
+ const attackPanel=sec('Combat Rolls','<p><em>Cast</em> (or <em>Use</em>), the first step, appears when there is something to choose: the spell slot level with the slots you have left, what changes at that level, concentration (it says when casting ends your current concentration), the costs and whether a template is placed. Press <em>Cast spell</em> and dnd5e takes the costs once (the window steps aside while you place a template; a save spell then offers <em>Roll damage</em>; the cast and the roll that follows are one History entry); the same window then carries on to the attack, damage or healing. Nothing to choose, no step. Turn it off with <em>Start with the Cast step</em> in Rolls.</p><p>Requests you make (a condition, the stash, a purchase, an ended effect) are sent only to the GM, and the answer only to you.</p><p>When you use a weapon or attack spell, one small window handles the attack and then the damage instead of dnd5e\'s two roll windows. <em>Attack</em>: pick Advantage, Normal or Disadvantage (dnd5e\'s own choice is pre-selected, with the reason when it is known), add a situational bonus, tick <em>Triple advantage</em> for Elven Accuracy, and roll. <em>Result</em>: the d20s, the total and, with targets, hit or miss against their AC. <em>Damage</em>: the formula as dnd5e builds it, a situational bonus, a damage type where the item offers a choice, and <em>Critical hit</em>, which is ticked for a critical attack roll and can always be changed. Auto-advance moves to damage by itself on a hit; turn it off to stay on the result. Esc closes the panel without rolling; <em>Use dnd5e\'s dialogs</em> in the window menu opens dnd5e\'s own window for that roll. Both settings are in Rolls, Combat Rolls panel, and are yours alone.</p><p><em>Healing</em> (a Heal activity such as Cure Wounds) and the damage of <em>save spells and damage-only activities</em> (Fireball) open the same panel in two steps: configure (the formula, a situational bonus, the roll mode, and a type where the item offers a choice) and then the result with a big total, the per-part breakdown and the target names. A save spell shows its save DC and ability above; the targets roll their own saves from the chat card, as in dnd5e. Activities with nothing to roll (a cast-only or utility activity, summon, enchant and similar) are left to dnd5e.</p><p>The <em>History</em> button in the panel header (or Open history in Rolls) lists your last 25 actions, newest first: the d20s and total, hit or miss, the damage or healing with its parts, the save DC, rerolls, and when. It is kept on this browser; <em>Clear history</em> empties it after you confirm. A GM can turn on <em>Show everyone\'s rolls to me</em> to see the players\' actions too.</p><p>Extras appear only when they apply: bonus dice (Bless, Bane, Bardic Inspiration, Hex and similar), cover on the target, once-per-turn damage such as Sneak Attack with a Used this turn marker, a two-handed grip for versatile weapons, a reroll with Heroic Inspiration or Lucky, and short reminders. Hide any you never use under Rolls, Combat Rolls panel, Panel options.</p>');
  const inv=sec('Party Inventory',`<p>The shared party stash${gm?' is an NPC Actor kept by Utilities, named Party (rename it if you like; Utilities finds it by its own marker, not its name). While it is on for players (GM Setup), they get Observer permission on it so they can read item sheets; Utilities moves items for them through the GM client. You can move items freely: <em>Add to stash…</em> (from any character, or a copy from the Items sidebar) or drag from any sheet onto the tab; <em>Take</em> or drag a row onto a sheet':''}.${gm?'':' Use <em>Add to stash…</em> (or drag an item from your character sheet onto the Items tab) to stash it; to take one out, use <em>Take</em> into the character picked in <em>Take into</em>, or drag its row onto your sheet (the party may have to accept).'} <em>Delete…</em> on a row removes the item, or some of a stack, for good after a confirmation (a container goes with what is inside it); there is no vote and it is recorded in History. Use <em>Take</em> to keep an item.</p><p><em>Party Fund</em> holds the party purse (copper to platinum${gm?'; electrum only while <em>Use electrum</em> is on in GM Setup':''}). Pick a character, then <em>Deposit</em> coins from it, <em>Take</em> coins out${gm?'':' (taking out uses the party vote when the GM has it on for coins)'}, or <em>Change coins</em> at the standard rates (${gm?'no fee unless you set one in GM Setup → Party Fund':'no fee unless the GM sets one'}). The <em>Log</em> lists who moved how much, and when.${gm?' You can also Adjust the purse directly, and Undo adjustments and takes in History.':''}</p>`);
  const shops=gm?sec('Shops','<p>In <em>Shops &amp; services</em> each shop is one line (the chevron at its end opens every fact; a wider window shows items, merchant, place and cash). Build shops (and Banks, deprecated: players change coins in Party Fund), then <em>Present</em> one to all or chosen players; they buy, sell or use it until you click <em>Stop showing</em>. The shop editor has <em>Details</em>, <em>Items</em> and <em>Coins &amp; buying</em>; buttons marked <em>Applies now</em> change the saved shop at once, everything else waits for Save Changes. <em>Add item…</em> (Items) and <em>Choose Actor…</em> (Details) do the same as dropping items or an Actor on the editor.</p><p><em>Merchant lists</em> group the shops and services of a settlement or any group. <em>Share…</em> one with the whole party or chosen players; players can browse a shared list. Switch each store <em>Open</em> (shown to the list\'s players, so they can buy, sell or use it) or <em>Closed</em> (stops showing it to every player), or use <em>Open all</em> / <em>Close all</em>.</p>')
   :shopsVisible()?sec('Shops','<p>Shops and services your GM shows you. Pick Buy, choose how many, who gets it and who pays, then confirm. <em>Merchant lists</em> shows the lists your GM shares with you: <em>Open</em> stores you can use, <em>Closed</em> ones you can only look inside.</p>'):'';
@@ -603,6 +603,13 @@ async function removeFromUI(actor,statusId){
  if(isGM()&&!statusConfig(statusId)&&!await confirmDanger(`Remove "${statusName(statusId)}" from ${actor.name}? It is not a native status, so its source effect will be removed.`,{title:'Remove this condition?',yes:'Remove condition'}))return;
  ui.notifications?.info(await removeCondition(actor.id,statusId));
 }
+/* ---- 0.44.2: every socket message is addressed. Foundry's `recipients` option limits who receives it (confirmed live for history-entry). Requests go to the
+   active GM clients only, a receipt to the requester only, a vote request to the voters, a vote to the GM clients. Receivers also check who sent it. ---- */
+const activeGmIds=()=>[...game.users].filter(u=>u.isGM&&u.active).map(u=>u.id);
+/** Sends `msg` to `recipients` only; nothing is sent (and false returned) when there is nobody to send it to. */
+function emitTo(msg,recipients){const to=[...new Set([].concat(recipients??[]))].filter(x=>typeof x==='string'&&x);if(!to.length||!game.socket?.emit)return false;game.socket.emit(SOCKET,msg,{recipients:to});return true;}
+/** A message that only a GM may originate (receipts, vote requests, shop pings): when Foundry names the sender, it must be a GM. */
+const fromGM=senderId=>typeof senderId!=='string'||game.users.get(senderId)?.isGM===true;
 const pendingRequests=new Map();
 function requestGM(type,data,timeout=15000,{timeoutMessage='The GM client did not answer. Nothing was changed.'}={}){
  if(!game.socket?.emit)return Promise.reject(Error('The Utilities socket is unavailable.'));
@@ -611,7 +618,7 @@ function requestGM(type,data,timeout=15000,{timeoutMessage='The GM client did no
  return new Promise((resolve,reject)=>{
   const timer=setTimeout(()=>{pendingRequests.delete(requestId);reject(Error(timeoutMessage));},timeout);
   pendingRequests.set(requestId,{resolve,reject,timer});
-  game.socket.emit(SOCKET,{...data,type,requestId,userId:game.user.id});
+  emitTo({...data,type,requestId,userId:game.user.id},activeGmIds());
  });
 }
 const gmHandlers={
@@ -631,19 +638,19 @@ const gmHandlers={
 };
 /** Broadcasts every client handles: the consent poll itself. */
 const pollHandlers={
- 'stash-vote-request':msg=>{if(Array.isArray(msg.voters)&&msg.voters.includes(game.user?.id))showVotePrompt(msg);},
- 'stash-poll-closed':msg=>{closeVotePrompt(msg.pollId);},
+ 'stash-vote-request':(msg,senderId)=>{if(fromGM(senderId)&&Array.isArray(msg.voters)&&msg.voters.includes(game.user?.id))showVotePrompt(msg);},
+ 'stash-poll-closed':(msg,senderId)=>{if(fromGM(senderId))closeVotePrompt(msg.pollId);},
  'stash-vote':(msg,senderId)=>{if(isGM()&&coordinatorIsMe())receiveVote(msg,senderId);},
  ...tradeSocketHandlers
 };
 async function onSocket(msg,senderId){
  if(!msg||typeof msg!=='object')return;
  if(msg.type==='receipt'){
-  const p=msg.userId===game.user?.id&&pendingRequests.get(msg.requestId);if(!p)return;
+  const p=fromGM(senderId)&&msg.userId===game.user?.id&&pendingRequests.get(msg.requestId);if(!p)return;
   pendingRequests.delete(msg.requestId);clearTimeout(p.timer);msg.ok?p.resolve(msg.message):p.reject(Error(msg.message||'The GM client rejected the request.'));return;
  }
  /** 0.42.0: a player's finished action summary for a GM's history; kept only by a GM client with the switch on. No receipt: nothing is changed in the world. */
- if(msg.type==='history-entry'){if(isGM())receiveRemote(msg,senderId);return;}
+ if(msg.type==='history-entry'){if(isGM()&&typeof senderId==='string')receiveRemote(msg,senderId);return;}
  if(pollHandlers[msg.type]){pollHandlers[msg.type](msg,senderId);return;}
  const handler=gmHandlers[msg.type];if(!handler||!isGM()||!coordinatorIsMe())return;
  let ok=false,message='';
@@ -653,7 +660,7 @@ async function onSocket(msg,senderId){
   const user=game.users.get(msg.userId);if(!user?.active)throw Error('Unknown requester.');
   message=await handler(msg,user);ok=true;
  }catch(e){message=e?.message||String(e);console.warn(`[${ID}] Rejected ${msg.type} from ${msg.userId}: ${message}`);}
- game.socket.emit(SOCKET,{type:'receipt',requestId:msg.requestId,userId:msg.userId,ok,message});
+ emitTo({type:'receipt',requestId:msg.requestId,userId:msg.userId,ok,message},[msg.userId]);
 }
 
 /* ---- Conditions overlay: a per-user pop-out. 0.23.0: a slider fades only its background (0-100 %, saved per user);
@@ -1171,10 +1178,10 @@ function runConsent(poll,info){
  const now=pollOutcome(poll);if(now!=='pending')return Promise.resolve(now);
  return new Promise(resolve=>{
   let timer=null;
-  const settle=outcome=>{if(!polls.has(poll.id))return;polls.delete(poll.id);clearTimeout(timer);game.socket.emit(SOCKET,{type:'stash-poll-closed',pollId:poll.id,outcome});resolve(outcome);};
+  const settle=outcome=>{if(!polls.has(poll.id))return;polls.delete(poll.id);clearTimeout(timer);emitTo({type:'stash-poll-closed',pollId:poll.id,outcome},poll.voters);resolve(outcome);};
   timer=setTimeout(()=>settle('expired'),Math.max(0,poll.expiresAt-Date.now()));
   polls.set(poll.id,{poll,settle});
-  game.socket.emit(SOCKET,{type:'stash-vote-request',pollId:poll.id,voters:poll.voters,expiresAt:poll.expiresAt,...info});
+  emitTo({type:'stash-vote-request',pollId:poll.id,voters:poll.voters,expiresAt:poll.expiresAt,...info},poll.voters);
  });
 }
 function receiveVote(msg,senderId){
@@ -1187,6 +1194,7 @@ function receiveVote(msg,senderId){
 }
 const votePrompts=new Map();
 /** 0.26.0: the prompt's title and buttons name what is being approved (a purchase or a take-out, stash or purse). */
+export const __socket={emitTo,activeGmIds,fromGM,requestGM,pollHandlers,onSocket:(m,s)=>onSocket(m,s)};
 export const votePromptText=r=>r?.purpose==='shop'?{title:'Party purse: approve purchase?',deny:'Deny purchase',allow:'Allow purchase'}
  :r?.purpose==='coins'?{title:'Party purse: approve take-out?',deny:'Deny take-out',allow:'Allow take-out'}
  :{title:'Party stash: approve take-out?',deny:'Deny take-out',allow:'Allow take-out'};
@@ -1206,7 +1214,7 @@ class StashVotePrompt extends ApplicationV2 {
   if(left&&typeof setInterval==='function'){this.ticker=setInterval(()=>{left.textContent=String(secondsLeft(this.request));if(secondsLeft(this.request)<=0)clearInterval(this.ticker);},1000);this.ticker?.unref?.();}
  }
  _onClose(options){clearInterval(this.ticker);super._onClose?.(options);}
- answer(vote){game.socket.emit(SOCKET,{type:'stash-vote',pollId:this.request.pollId,userId:game.user.id,vote});votePrompts.delete(this.request.pollId);this.close().catch(error);}
+ answer(vote){emitTo({type:'stash-vote',pollId:this.request.pollId,userId:game.user.id,vote},activeGmIds());votePrompts.delete(this.request.pollId);this.close().catch(error);}
 }
 function showVotePrompt(request){if(votePrompts.has(request.pollId))return;const app=new StashVotePrompt(request);votePrompts.set(request.pollId,app);app.render({force:true}).catch(error);}
 function closeVotePrompt(pollId){const app=votePrompts.get(pollId);votePrompts.delete(pollId);if(app?.rendered)app.close().catch(error);}
@@ -1590,7 +1598,7 @@ Hooks.once('ready',()=>{
  // 0.24.0: item tooltips and click-to-open for shop, sale and stash items in every window and dialog.
  installItemTips();
  // 0.40.0: the Combat Rolls panel; fail-soft, logs one warning and leaves dnd5e's dialogs alone if dnd5e lacks what it needs.
- try{setGrantBridge(data=>requestGM('consume-grant',data));setHistoryPublisher((entry,gmIds)=>game.socket?.emit?.(SOCKET,{type:'history-entry',entry},{recipients:gmIds}));installAttackPanel();}catch(e){console.warn(`[${ID}] Could not set up the Combat Rolls panel; dnd5e's own roll dialogs are used.`,e);}
+ try{setGrantBridge(data=>requestGM('consume-grant',data));setHistoryPublisher((entry,gmIds)=>emitTo({type:'history-entry',entry},gmIds));installAttackPanel();}catch(e){console.warn(`[${ID}] Could not set up the Combat Rolls panel; dnd5e's own roll dialogs are used.`,e);}
  const m=game.modules.get(ID);
  m.api={version:VERSION,contract:'ag-utilities/0.2-alpha',open,playerAccess:{contract:'ag-player-access/1',getState:()=>({contract:'ag-player-access/1',moduleId:ID,audience:'player',playerAccessEnabled:game.settings.get(ID,'playerAccessEnabled'),configurable:true}),setEnabled:async enabled=>{if(!isGM())throw Error('GM only.');if(typeof enabled!=='boolean')throw TypeError('Boolean required.');await game.settings.set(ID,'playerAccessEnabled',enabled);return m.api.playerAccess.getState();}},
   conditions:{contract:'ag-utilities-conditions/1',canChangeActor,icons:{get:()=>({...conditionIcons()}),set:setConditionIcon,reset:id=>setConditionIcon(id,'')},isPlayerCharacter:a=>isPlayerCharacter(a,[...game.users]),choices:()=>conditionChoices().map(c=>({...c})),choiceReport:()=>{if(!isGM())throw Error('GM only.');const r=analyzeConditionChoices(statusList(),conditionOpts());return {listed:r.rows,removed:r.removed,similar:r.near};},isUnlocked:actorId=>isUnlocked(getUnlocks(),actorId),setUnlocked,canRemove:(actorId,statusId)=>permitted()&&canRemove(game.actors.get(actorId),statusId),remove:removeCondition,canApply:(actorId,statusId)=>permitted()&&applyDecision({user:game.user,actor:game.actors.get(actorId),statusId:resolveStatusId(statusId,nativeIds()),...conditionRules()}).ok,apply:applyCondition,ownersManage,setOwnersManage,isController:(userId=game.user?.id)=>controlsConditions(game.users.get(userId)),controllers:()=>{if(!isGM())throw Error('GM only.');return controllerList();},setController,openOverlay:openOverlayAndRemember,closeOverlay:()=>game.settings.set(ID,'overlayOpen',false),isOverlayOpen,toggleOverlay},

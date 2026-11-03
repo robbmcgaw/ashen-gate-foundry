@@ -1,3 +1,11 @@
+## 0.44.2 — 2026-11-03
+
+**Fixed: Utilities socket messages are now addressed, so other players no longer receive requests, receipts or votes that are not theirs.** A live check found that a Guiding Bolt request (the message and the target's effect) and its receipt reached every connected client, and that a forged history message reached everyone.
+
+- Requests (conditions, stash, purse, shops, services, exchange, ended effects) go only to the active GM clients; the GM's answer goes only to the player who asked; a stash take-out vote request and its closing message go only to the voters, and a vote only to the GM clients; the shop ping goes only to the players it is for (it never named a shop).
+- Receivers also check the sender: a receipt, vote request, vote close or shop ping that did not come from a GM is ignored, and a history summary is kept only when a player's client sent it.
+- With no GM connected nothing changes: "A GM must be connected" as before. No saved data, nothing to migrate. Tests are mocked Foundry; Foundry honouring `recipients` was confirmed live for the history summary.
+
 ## 0.44.1 — 2026-11-03
 
 **Fixed: Combat Rolls no longer covers the canvas while you place a template.** When a cast places a measured template, the window minimizes while you aim and place it, and comes back by itself when dnd5e is done (placed, cancelled or failed). The placement is dnd5e's own and is unchanged. A window you had minimized yourself stays as you left it, and nothing happens without a cast waiting in the window (Battle Sim, the chat card's Place Measured Template button, the panel switched off). No saved data. Tests are mocked Foundry: they prove the logic, not the canvas.

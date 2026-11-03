@@ -284,3 +284,7 @@ General Manager (0.98.0+) can list "Test players" (GM Setup > General). A Test p
 - Reads only the world setting `ashen-gate-manager.testPlayers` (an array of User ids) through this module's own copy of `ag-test-players.mjs`; it never imports Manager code. No Manager, an unregistered setting or a malformed value means no Test players, and it never throws.
 - It grants no GM power: GM-only actions stay GM-only, and document permissions (Actor ownership, Item and journal permissions) are checked as for any player.
 - Contract (`ag-test-players/1`) and the full list of modules: [docs/test-players.md](../../docs/test-players.md).
+
+## Socket messages (0.44.2)
+
+Channel `module.ashen-gate-utilities`. Every emit passes `recipients` (`emitTo` in `main.mjs`; an empty list sends nothing). Requests (`remove-status`, `apply-status`, `stash-deposit`, `stash-withdraw`, `stash-delete`, `purse-deposit`, `purse-take`, `shop-buy`, `shop-sell`, `service-use`, `consume-grant`, `fund-exchange`): active GM user ids. `receipt`: the requesting user only. `stash-vote-request` and `stash-poll-closed`: the poll's voters. `stash-vote`: active GM ids. `shop-presented`: the chosen players (all non-GM users for "all"); it carries no shop id or name. `history-entry`: active GM ids (players' clients only). Receivers check the Foundry-supplied sender: requests must come from the claimed user; `receipt`, `stash-vote-request`, `stash-poll-closed` and `shop-presented` only from a GM; `history-entry` only from a non-GM.

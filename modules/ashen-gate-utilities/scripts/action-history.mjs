@@ -52,7 +52,7 @@ export function recordAction(entry) {
 export function receiveRemote(msg, senderId) {
   try {
     const sender = typeof senderId === 'string' ? game.users?.get?.(senderId) : null;
-    const e = acceptRemote({payload: msg?.entry, sender: sender ? {id: sender.id, name: sender.name} : null, self: game.user, isGM: game.user?.isGM === true, enabled: showAllEnabled()});
+    const e = acceptRemote({payload: msg?.entry, sender: sender ? {id: sender.id, name: sender.name, isGM: sender.isGM === true} : null, self: game.user, isGM: game.user?.isGM === true, enabled: showAllEnabled()});
     if (!e) return false;
     cache = pushEntry(allEntries(), e, HISTORY_MAX); persist(); changed();
     return true;

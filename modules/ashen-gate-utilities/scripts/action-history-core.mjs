@@ -93,7 +93,7 @@ export function toPublic(entry) {
  * comes from the socket sender, never from the payload.
  */
 export function acceptRemote({payload, sender, self, isGM, enabled}) {
-  if (!isGM || enabled !== true || !sender?.id || sender.id === self?.id) return null;
+  if (!isGM || enabled !== true || !sender?.id || sender.id === self?.id || sender.isGM === true) return null; // only a player's client sends these
   const e = normalizeEntry({...(isObj(payload) ? payload : {}), by: sender.id, byName: sender.name});
   return e;
 }
