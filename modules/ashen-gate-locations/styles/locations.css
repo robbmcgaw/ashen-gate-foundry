@@ -360,7 +360,46 @@
 /* 0.53.0: the rich lore editor, the "What They See" switches, and cards with no image */
 .agl-thing__editor { display: block; min-height: 12rem; max-height: 24rem; overflow: auto; border: 1px solid var(--ag-border); border-radius: var(--ag-radius); background: var(--ag-surface); }
 .agl-thing__editor:focus-within { border-color: var(--ag-accent); outline: 2px solid var(--ag-focus); outline-offset: 1px; }
+/* 0.54.0: Things lore is player-facing, so the editor offers no Secret block (things-ui.mjs hides it too, whatever Foundry calls it). */
+.agl-thing__editor [data-action="secret"], .agl-thing__editor [data-tooltip="Secret"] { display: none !important; }
 .agl-lore__label { font-weight: 600; }
 .agl-shows { display: flex; flex-wrap: wrap; gap: var(--ag-space-2) var(--ag-space-4); }
 .agl-thing__body--noimg .agl-thing__lore { flex: 1; }
 .agl-thing--unidentified .agl-thing__img { opacity: .8; }
+
+/* 0.54.0: Codex > People (lore cards for players, list + detail for the GM) */
+.agl-portrait { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; object-fit: cover; background: var(--ag-surface-sunken); color: var(--ag-text-muted); font-weight: 600; font-size: var(--ag-text-sm); }
+.agl-portrait--lg { width: 3.5rem; height: 3.5rem; }
+.agl-person__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--ag-space-3); align-items: start; }
+.agl-person__body { display: flex; gap: var(--ag-space-3); align-items: flex-start; }
+.agl-person__text { min-width: 0; flex: 1; }
+.agl-person__role { margin: 0 0 var(--ag-space-2); }
+.agl-person__facts { margin: 0; display: grid; gap: var(--ag-space-1); }
+.agl-person__facts dt { font-weight: 600; }
+.agl-person__facts dd { margin: 0 0 var(--ag-space-2); overflow-wrap: anywhere; }
+.agl-person.is-focused { outline: 2px solid var(--ag-focus); outline-offset: 1px; }
+.agl-life--deceased, .agl-life--unknown { font-style: italic; }
+.agl-plink { display: inline-block; margin: 0 var(--ag-space-1) var(--ag-space-1) 0; padding: 0 var(--ag-space-2); border: 1px solid var(--ag-border); border-radius: var(--ag-radius); }
+.agl-plink.is-unknown { color: var(--ag-text-muted); border-style: dashed; }
+.agl-prow { display: flex; gap: var(--ag-space-2); align-items: center; }
+.agl-prow > .ag-row { flex: 1; min-width: 0; }
+.agl-pdetail__head { display: flex; flex-wrap: wrap; gap: var(--ag-space-3); align-items: center; margin-bottom: var(--ag-space-3); }
+.agl-pdetail__title { flex: 1; min-width: 10rem; }
+.agl-preveals-head { display: flex; flex-wrap: wrap; gap: var(--ag-space-2); align-items: center; margin-bottom: var(--ag-space-3); }
+.agl-pfield { display: flex; flex-wrap: wrap; gap: var(--ag-space-3); justify-content: space-between; padding: var(--ag-space-3) 0; border-top: 1px solid var(--ag-border); }
+.agl-pfield__body { flex: 1 1 14rem; min-width: 0; }
+.agl-plabel { font-weight: 600; }
+.agl-pvalue { margin: var(--ag-space-1) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.agl-pcontrol__row { display: flex; gap: var(--ag-space-2); align-items: center; flex-wrap: wrap; }
+.agl-pchips { display: flex; gap: var(--ag-space-1); align-items: center; flex-wrap: wrap; margin-top: var(--ag-space-1); }
+.agl-pchars { position: relative; }
+.agl-pchars__pop { display: grid; gap: var(--ag-space-1); padding: var(--ag-space-2); margin-top: var(--ag-space-1); border: 1px solid var(--ag-border); border-radius: var(--ag-radius); background: var(--ag-surface-raised); }
+.agl-pbulk { margin-bottom: var(--ag-space-3); padding: var(--ag-space-3); border: 1px solid var(--ag-border); border-radius: var(--ag-radius); }
+.agl-pbulk__cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--ag-space-3); }
+.agl-pbulk__group { border: 0; margin: 0; padding: 0; min-width: 0; }
+.agl-pbulk__actions { display: flex; flex-wrap: wrap; gap: var(--ag-space-2); align-items: center; margin-top: var(--ag-space-2); }
+.agl-pnote { min-height: 1.2em; margin: var(--ag-space-1) 0 0; }
+.agl-pnote--warn { color: var(--ag-warn-ink); }
+.agl-lock { color: var(--ag-text-muted); }
+.agl-pedit .agl-peditmark { display: flex; gap: var(--ag-space-2); align-items: center; }
+.agl-ppreview { display: grid; gap: var(--ag-space-3); }

@@ -42,9 +42,9 @@ test('header: brand span, version from module.json, Help last; tabs are role="ta
   assert.match(html, /<h1><span class="ag-header__brand">Ashen Gate<\/span> \| Codex<\/h1>[\s\S]*<span class="ag-version">v0\.19\.0<\/span><button[^>]*data-action="help"/);
   assert.match(html, /<nav class="ag-tabs ag-tabs--scroll agl-maintabs" role="tablist"/);
   const tabs = [...html.matchAll(/<button type="button" role="tab" data-tab="(\w+)" aria-selected="(true|false)" class="([^"]*)"/g)].map(m => [m[1], m[2], m[3]]);
-  assert.deepEqual(tabs.map(t => t[0]), ['locations', 'things', 'travel', 'setup']);
+  assert.deepEqual(tabs.map(t => t[0]), ['locations', 'people', 'things', 'travel', 'setup']);
   assert.deepEqual(tabs[0].slice(1), ['true', 'active']);
-  assert.doesNotMatch(tabs[2][2], /ag-tab--gm/, 'Travel is not GM-only'); assert.match(tabs[3][2], /ag-tab--gm/);
+  assert.doesNotMatch(tabs[3][2], /ag-tab--gm/, 'Travel is not GM-only'); assert.match(tabs[4][2], /ag-tab--gm/);
   assert.match(html, /<i class="fa-solid fa-gears" aria-hidden="true"><\/i> GM Setup/);
 });
 

@@ -76,7 +76,8 @@ test('main.js passes Foundry\'s options object straight to the handler; no other
     for (const f of fs.readdirSync(scripts).filter(f => /\.(m?js)$/.test(f))) {
       const src = fs.readFileSync(new URL(f, scripts), 'utf8');
       const hits = (src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').match(/CONFIG\.queries/g) ?? []).length;
-      if (hits) assert.ok(dir === 'ashen-gate-manager' && f === 'main.js', `${dir}/${f} registers a query handler`);
+      // 0.54.0: Codex People (ashen-gate-locations/main.mjs) registers its own query; Manager's goes away with its NPC Codex.
+      if (hits) assert.ok((dir === 'ashen-gate-manager' && f === 'main.js') || (dir === 'ashen-gate-locations' && f === 'main.mjs'), `${dir}/${f} registers a query handler`);
     }
   }
 });
