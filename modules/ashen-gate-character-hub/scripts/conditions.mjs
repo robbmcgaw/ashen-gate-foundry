@@ -237,7 +237,7 @@ function chipsHtml(self, choices, off) {
       const can = !off && conditionDecision({actor: t.actor, name: t.name, statusId: c.id, apply: false, valid, token: t.token}).ok;
       const lvl = c.id === 'exhaustion' ? Number(t.actor?.system?.attributes?.exhaustion) : 0, cl = lvl > 0 ? `${c.label} ${lvl}` : c.label;
       const what = t.self ? cl : `${t.name}: ${cl}`, take = `Take ${c.label} off ${t.name}`;
-      rows.push(`<li class="${t.self ? 'is-self' : 'is-target'}">${byId.get(c.id)?.img ? `<img src="${esc(c.img)}" alt="">` : ''} ${esc(what)}${can
+      rows.push(`<li class="${t.self ? 'is-self' : 'is-target'}">${byId.get(c.id)?.img ? `<img src="${esc(c.img)}" alt="" width="20" height="20">` : ''} ${esc(what)}${can
         ? `<button type="button" class="agch-placed__off" data-action="cond-remove" data-uuid="${esc(t.uuid)}" data-status="${esc(c.id)}" data-tooltip="${esc(take)}" aria-label="${esc(take)}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>` : ''}</li>`);
     }
   }
@@ -261,7 +261,7 @@ export function conditionsStripHtml(ctx) {
     return `<button type="button" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}" data-action="cond-mode" data-mode="${m}" data-tooltip="${esc(tip)}"${off ? ' disabled' : ''}>${label}${m === 'target' && n ? ` <span class="ag-badge">${n}</span>` : ''}</button>`;
   };
   const recent = recentConditions().map(id => choices.find(c => c.id === id)).filter(Boolean);
-  const quick = recent.length ? `<span class="agch-conds__recent agnpc-conds__recent" role="group" aria-label="Recent conditions">${recent.map(c => `<button type="button" class="ag-btn ag-btn--ghost ag-btn--sm agch-conds__quick" data-action="cond-quick" data-status="${esc(c.id)}" data-tooltip="${esc(`${c.label}: put it on ${mode === 'self' ? actor.name : 'your targeted tokens'} now`)}"${off ? ' disabled' : ''}>${c.img ? `<img src="${esc(c.img)}" alt="">` : ''}<span>${esc(c.label)}</span></button>`).join('')}</span>` : '';
+  const quick = recent.length ? `<span class="agch-conds__recent agnpc-conds__recent" role="group" aria-label="Recent conditions">${recent.map(c => `<button type="button" class="ag-btn ag-btn--ghost ag-btn--sm agch-conds__quick" data-action="cond-quick" data-status="${esc(c.id)}" data-tooltip="${esc(`${c.label}: put it on ${mode === 'self' ? actor.name : 'your targeted tokens'} now`)}"${off ? ' disabled' : ''}>${c.img ? `<img src="${esc(c.img)}" alt="" width="20" height="20">` : ''}<span>${esc(c.label)}</span></button>`).join('')}</span>` : '';
   const select = `<select class="agch-conds__pick agnpc-conds__pick" data-edit="cond-pick" aria-label="Condition"${off ? ' disabled' : ''}><option value="">Condition…</option>${choices.map(c => `<option value="${esc(c.id)}"${c.id === pick ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}</select>`;
   const apply = `<button type="button" class="ag-btn agch-conds__apply" data-action="cond-apply" data-tooltip="${esc(mode === 'self' ? `Put the condition on ${actor.name}` : 'Put the condition on your targeted tokens')}"${off ? ' disabled' : ''}><i class="fa-solid fa-check" aria-hidden="true"></i><span>Apply</span></button>`;
   const help = 'Conditions: pick Self (this creature) or Target (your targeted tokens), a condition, then Apply (or click a recent condition for one click). ✕ on a chip takes it off. They are real Foundry conditions, so the token and the Condition Manager show them. Players follow the GM\'s condition rules in Ashen Gate | Utilities.';

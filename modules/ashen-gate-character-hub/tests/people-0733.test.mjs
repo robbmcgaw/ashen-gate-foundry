@@ -87,9 +87,9 @@ test('labels: the menu entry reads Open People… with a People tooltip; no NPC 
   assert.match(readme, /Open People…/);
 });
 
-test('version strings are 0.75.1 everywhere', () => {
+test('version strings are 0.75.2 everywhere', () => {
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(VERSION, '0.75.1'); assert.equal(m.version, '0.75.1');
-  assert.match(m.download, /ashen-gate-character-hub-v0\.75\.1\/ashen-gate-character-hub\.zip$/);
-  assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /^## 0\.75\.1 /);
+  assert.equal(VERSION, '0.75.2'); assert.equal(m.version, '0.75.2');
+  assert.match(m.download, /ashen-gate-character-hub-v0\.75\.2\/ashen-gate-character-hub\.zip$/);
+  assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /^## 0\.75\.2 /);
 });
