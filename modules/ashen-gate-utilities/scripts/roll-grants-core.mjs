@@ -1,4 +1,4 @@
-/* ---- 0.41.1 Attack and Damage panel: the attack mode computed from every detectable source (pure rules, no Foundry globals). ----
+/* ---- 0.41.1 Combat Rolls panel: the attack mode computed from every detectable source (pure rules, no Foundry globals). ----
    Sources: (a) what dnd5e already computed for this roll (read from the roll config, never recomputed), (b) the attacker's own conditions, (c) the
    target's effects and conditions, (d) the situation (long range, a hostile creature next to the attacker). The tables are in roll-grants-table.mjs.
    2024 rule: any advantage and any disadvantage cancel to a straight roll whatever the counts; otherwise the one side present wins.

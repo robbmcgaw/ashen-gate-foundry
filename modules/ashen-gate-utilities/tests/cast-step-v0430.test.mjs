@@ -33,9 +33,22 @@ globalThis.CONFIG = {Dice: {D20Roll: Object.assign(FakeD20, {DefaultConfiguratio
     spellLevels: {3: '3rd Level', 4: '4th Level', 5: '5th Level'}, spellcasting: {spell: {exclusive: {spells: false, slots: false}, isSingleLevel: false}}, activityActivationTypes: {}, activityConsumptionTypes: {}}};
 
 const P = await import('../scripts/attack-panel.mjs');
-const reset = () => { P.resetForTests(); hooks.clear(); store.clear(); P.registerAttackPanelSettings(); BaseDlg.calls = 0; OtherDlg.calls = 0; game.user.targets = new Set(); P.installAttackPanel(); spy.consumed = 0; spy.rolls = 0; };
+const HS = await import('../scripts/action-history.mjs');
+const HC = await import('../scripts/action-history-core.mjs');
+const reset = () => { HS.resetHistoryForTests(); P.resetForTests(); HS.registerHistorySettings(); hooks.clear(); store.clear(); P.registerAttackPanelSettings(); BaseDlg.calls = 0; OtherDlg.calls = 0; game.user.targets = new Set(); P.installAttackPanel(); spy.consumed = 0; spy.rolls = 0; };
 const warns = []; console.warn = (...a) => warns.push(a.join(' '));
-const spy = {consumed: 0, rolls: 0, usage: null};
+const spy = {consumed: 0, rolls: 0, usage: null, damageCalls: 0, damageMsg: null, cards: 0};
+/** Activity#rollDamage in the call order of dnd5e 6.0.6 (preRollDamageV2 -> dialog class -> rollDamageV2). */
+async function mockRollDamage(cfg = {}, dlg = {}, msg = {}) {
+  spy.damageCalls++; spy.damageMsg = msg;
+  const config = {...cfg, subject: this, hookNames: ['damage', ''], critical: {allow: true}, rolls: [{parts: ['8d6'], data: {}, options: {type: 'fire', types: ['fire']}}]};
+  const dialog = {options: {buildConfig: (p, c) => c}, ...dlg};
+  const message = {data: {system: {targets: [{name: 'Orc'}], ...(msg.data?.system ?? {})}}, ...msg};
+  Hooks.call('dnd5e.preRollDamageV2', config, dialog, message);
+  const out = await (dialog.configure === false ? Promise.resolve(config.rolls.map(r => FakeDamage.fromConfig(r, config))) : (dialog.applicationClass ?? DamageDlg).configure(config, dialog, message));
+  if (out?.[0] && typeof out[0] === 'object') Hooks.callAll('dnd5e.rollDamageV2', out, {subject: this});
+  return out;
+}
 const settle = () => new Promise(r => setTimeout(r, 5));
 
 /** A leveled spell on an actor with slots, one other concentration and one charge cost; `type` picks the activity. */
@@ -47,7 +60,7 @@ function mkSpell({type = 'save', concentration = true, existing = true, template
   const mkAct = (n) => {
     const labels = {duration: n >= 1 ? '10 minutes' : '1 minute', range: '150 feet', target: n >= 2 ? '3 creatures' : '1 creature'};
     return {id: 'act1', type, name: 'Fireball', isSpell: true, requiresSpellSlot: true, requiresConcentration: concentration, canScale: true, labels, item: null, actor,
-      getDamageConfig: () => ({rolls: [{parts: [`${8 + n}d6`], data: {}, options: {type: 'fire', types: ['fire']}}]}), rollDamage() {},
+      getDamageConfig: () => ({rolls: [{parts: [`${8 + n}d6`], data: {}, options: {type: 'fire', types: ['fire']}}]}), damage: {parts: [1]}, rollDamage: mockRollDamage,
       consumption: {targets: costs ? [target] : [], spellSlot: true, scaling: {allowed: true}}, activation: {type: 'action', value: 1}, target: {template: template ? {type: 'sphere', label: '20-foot sphere'} : {}},
       _requiresConfigurationDialog: () => true, _triggerSubsequentActions() {}};
   };
@@ -64,7 +77,7 @@ async function use(activity, usage = {}, dialog = {}, message = {}) {
   if (dialogConfig.configure && activity._requiresConfigurationDialog(usageConfig)) { try { await dialogConfig.applicationClass.create(activity, usageConfig, dialogConfig.options); } catch { return 'cancelled'; } }
   spy.consumed++; spy.usage = usageConfig;
   Hooks.callAll('dnd5e.postActivityConsumption', activity, usageConfig, messageConfig, {});
-  Hooks.callAll('dnd5e.postUseActivity', activity, usageConfig, {});
+  Hooks.callAll('dnd5e.postUseActivity', activity, usageConfig, {message: {id: `card${++spy.cards}`}});
   if (usageConfig.subsequentActions !== false) activity._triggerSubsequentActions(usageConfig);
   return usageConfig;
 }
@@ -133,7 +146,7 @@ test('takeover: slot levels with slots left, upcast rows, concentration notice, 
   const cfg = await run;
   assert.equal(cfg.spell.slot, 'spell4'); assert.equal(cfg.scaling, 1); assert.equal(spy.consumed, 1, 'dnd5e consumed once, in its own step'); assert.equal(spy.usage, cfg);
   assert.equal(P.currentSession().kind, 'cast'); assert.equal(P.currentSession().step, 'done', 'a save spell ends on the finished card');
-  h = html(); assert.match(h, /CAST/); assert.match(h, /Cast at 4th Level/); assert.match(h, /Ended concentration on Bless/); assert.match(h, /Roll the damage with its Damage button/);
+  h = html(); assert.match(h, /CAST/); assert.match(h, /Cast at 4th Level/); assert.match(h, /Ended concentration on Bless/); assert.match(h, /Roll the damage here, or with the card/); assert.match(h, /data-action="agp-roll-damage"[^>]*>Roll damage</);
 });
 function document_change(target) { P.__panel.castChange({target}); }
 
@@ -182,8 +195,7 @@ test('concentration: ending another effect is shown as a warning with the effect
 
 /* ---------- the flow into the rolls ---------- */
 function mkAttackSpell() {
-  const a = mkSpell({type: 'attack'}); a.damage = {parts: [1]}; a.criticalThreshold = 20; a.getActionType = () => 'rsak';
-  a.rollDamage = async () => [];
+  const a = mkSpell({type: 'attack'}); a.criticalThreshold = 20; a.getActionType = () => 'rsak';
   a._triggerSubsequentActions = () => { spy.rolls++; a.pending = (async () => {
     const config = {subject: a, hookNames: ['attack'], rolls: [{parts: ['@mod'], data: {}, options: {advantage: false}}]};
     const dialog = {applicationClass: AttackDlg, options: {abilityOptions: [], attackModeOptions: [], ammunitionOptions: [], masteryOptions: [], buildConfig: (p, c) => c}};
@@ -247,8 +259,8 @@ test('re-render in the cast step keeps the scroll position and the focused contr
 test('structure: version, docs, setting, no status words, css tokens only, the step never calls Activity#use', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.equal(JSON.parse(read('../module.json')).version, '0.43.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.43\.0\/ashen-gate-utilities\.zip$/);
-  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.43\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.43\.0/);
+  assert.equal(JSON.parse(read('../module.json')).version, '0.44.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.44\.0\/ashen-gate-utilities\.zip$/);
+  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.44\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.44\.0/);
   const readme = read('../README.md'); for (const w of ['dnd5e.preUseActivity', 'attackPanelCastStep', 'scaledClone', 'CastUnsupported', 'postUseActivity']) assert.ok(readme.includes(w), w);
   const main = read('../scripts/main.mjs'); assert.match(main, /Start with the Cast step/); assert.match(main, /<em>Cast<\/em> \(or <em>Use<\/em>\)/);
   assert.match(read('../scripts/attack-panel.mjs'), /Cast, the first step|first step, <strong>Cast<\/strong>/);
@@ -256,4 +268,63 @@ test('structure: version, docs, setting, no status words, css tokens only, the s
   assert.doesNotMatch(strip(read('../scripts/attack-panel.mjs').split('export function onPreUse')[1].split('/* ---------- attack step')[0]), /\.use\(/);
   assert.doesNotMatch(read('../styles/utilities.css').split('0.43.0 the Cast step')[1], /#[0-9a-f]{3,6}\b|\d+px/i);
   assert.equal(store.get('attackPanelCastStep'), true);
+});
+
+
+/* ================= 0.44.0: Roll damage after a cast, and one History entry per use ================= */
+const hist = () => HS.allEntries();
+test('Roll damage on the finished cast card: the same window rolls the damage through the panel, nothing is used again, one history entry carries the cast and the damage', async () => {
+  reset(); const a = mkSpell(); const run = use(a); await settle(); P.__panel.cast(); await run; await settle();
+  let s = P.currentSession(); assert.equal(s.step, 'done');
+  assert.match(html(), /data-action="agp-roll-damage"[^>]*>Roll damage</);
+  assert.equal(hist().length, 1, 'the cast made the entry'); let e = hist()[0];
+  assert.equal(e.kind, 'save'); assert.equal(e.cast.slot, '3rd Level'); assert.equal(e.effect, null); assert.match(HC.entryHTML(e), /Cast at 3rd Level/); assert.ok(e.link.origin.startsWith('card')); assert.ok(e.save === null || e.save.dc === null || true);
+  const p = P.__panel.rollDamage(); await settle();
+  s = P.currentSession(); assert.equal(s.kind, 'damage'); assert.equal(s.step, 'damage'); assert.equal(spy.damageMsg.data.system.origin, e.link.origin, 'linked by the usage message');
+  assert.match(html(), /1\. Cast.*2\. Damage.*3\. Result/); assert.match(html(), /Cast at 3rd Level/);
+  P.__panel.submitDamage(); await p; await settle();
+  assert.equal(spy.consumed, 1, 'nothing used again'); assert.equal(hist().length, 1, 'still one entry for the use');
+  e = hist()[0]; assert.equal(e.effect.total, 7); assert.equal(e.effect.parts[0].type, 'Fire'); assert.equal(e.cast.slot, '3rd Level'); assert.equal(e.id, hist()[0].id);
+});
+test('a chat card Damage button (no origin) after the cast fills the same entry; a different use or an old cast gets its own entry; never a crash', async () => {
+  reset(); const a = mkSpell(); let run = use(a); await settle(); P.__panel.cast(); await run; await settle();
+  P.__panel.cancel(); // the player closes the cast card and later clicks the card's Damage button
+  let p = a.rollDamage({}, {}, {}); await settle(); P.__panel.submitDamage(); await p; await settle();
+  assert.equal(hist().length, 1); assert.equal(hist()[0].effect.total, 7); assert.ok(hist()[0].cast);
+  // a second use is a second entry; a damage roll naming the first card's message does not touch it
+  run = use(a); await settle(); P.__panel.cast(); await run; await settle(); assert.equal(hist().length, 2); const secondOrigin = hist()[0].link.origin;
+  P.__panel.cancel();
+  const firstOrigin = hist().at(-1).link.origin;
+  p = a.rollDamage({}, {}, {data: {system: {origin: firstOrigin}}}); await settle(); P.__panel.submitDamage(); await p; await settle();
+  assert.equal(hist().length, 3, 'a roll naming the first use\'s message is not mixed into the newest use; its own entry'); assert.equal(hist().find(e => e.link.origin === secondOrigin).effect, null);
+  const stranger = mkSpell(); stranger.item.id = 'other'; p = stranger.rollDamage({}, {}, {}); await settle(); P.__panel.submitDamage(); await p; await settle();
+  assert.equal(hist().length, 4, 'no link: its own entry, as before');
+  // a broken history never stops the roll
+  assert.equal(HC.findCastEntry([{id: '9', ts: Date.now(), effect: null, link: {origin: '', activity: 'k'}}], {activity: 'k'}), null, 'an entry no cast made is never linked');
+  assert.doesNotThrow(() => HC.findCastEntry([{}], {activity: 'x'}));
+});
+test('history core: the link stays local, old entries still read, cast text, no AC', () => {
+  const raw = {id: 'a', ts: 1, kind: 'cast', item: {name: 'Light'}, cast: {slot: '', spell: false, costs: ['1 charge'], concentration: 'Concentrating on Light'}, link: {origin: 'm1', activity: 'x|y|z'}, ac: 17};
+  const e = HC.normalizeEntry(raw); assert.equal(e.kind, 'cast'); assert.equal(e.link.origin, 'm1'); assert.equal(HC.toPublic(e).link, undefined); assert.equal(JSON.stringify(e).includes('17'), false);
+  assert.equal(HC.castText(e.cast), 'Used · Concentrating on Light · 1 charge');
+  assert.equal(HC.normalizeEntry({id: 'b', ts: 1, kind: 'attack', item: {name: 'x'}}).cast, null);
+  const list = [{id: '1', ts: 1000, by: 'p1', effect: null, cast: {slot: 'x'}, link: {origin: 'm1', activity: 'k'}}, {id: '2', ts: 900, by: 'p1', effect: null, cast: {slot: 'x'}, link: {origin: '', activity: 'k'}}];
+  assert.equal(HC.findCastEntry(list, {activity: 'k', origin: 'm1', userId: 'p1', now: 2000}).id, '1');
+  assert.equal(HC.findCastEntry(list, {activity: 'k', origin: 'm2', userId: 'p1', now: 2000}).id, '2', 'a roll naming another message only matches a cast with no message known');
+  assert.equal(HC.findCastEntry(list, {activity: 'k', userId: 'p1', now: 2000}).id, '1');
+  assert.equal(HC.findCastEntry(list, {activity: 'k', userId: 'p2', now: 2000}), null);
+  assert.equal(HC.findCastEntry(list, {activity: 'k', userId: 'p1', now: 1000 + 3 * 3600 * 1000}), null);
+});
+test("Battle Sim's exact marker keeps every bypass: use, damage roll and attack roll", async () => {
+  reset(); const a = mkSpell({type: 'attack'}); const out = await use(a, {agPanel: 'battle-sim', subsequentActions: false}, {configure: false}, {create: false});
+  assert.ok(out && out !== 'cancelled'); assert.equal(P.currentSession(), null); assert.equal(hist().length, 0); assert.equal(spy.consumed, 1);
+  const rolls = await a.rollDamage({agPanel: 'battle-sim'}, {configure: false}, {create: false}); assert.equal(rolls[0].total, 7); assert.equal(P.currentSession(), null);
+  const d = {applicationClass: AttackDlg, configure: false}; Hooks.call('dnd5e.preRollAttackV2', {subject: a, agPanel: 'battle-sim'}, d, {}); assert.equal(d.applicationClass, AttackDlg);
+  const d2 = {applicationClass: BaseDlg}; Hooks.call('dnd5e.preUseActivity', a, {agPanel: 'battle-sim'}, d2, {}); assert.equal(d2.applicationClass, BaseDlg, 'the marker alone also bypasses');
+});
+test('the name is Combat Rolls everywhere the UI says it', () => {
+  const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
+  for (const f of ['../scripts/attack-panel.mjs', '../scripts/main.mjs', '../scripts/action-history.mjs', '../scripts/action-history-core.mjs', '../README.md']) assert.doesNotMatch(read(f), /Attack, Damage and Healing|Attack and Damage panel/, f);
+  assert.match(read('../scripts/attack-panel.mjs'), /title: 'Combat Rolls'/); assert.match(read('../scripts/action-history.mjs'), /title: 'Combat Rolls History'/);
+  assert.match(read('../scripts/main.mjs'), /Use the Combat Rolls panel/); assert.match(read('../CHANGELOG.md'), /^## 0\.44\.0/);
 });

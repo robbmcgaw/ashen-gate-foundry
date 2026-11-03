@@ -1,3 +1,12 @@
+## 0.44.0 — 2026-11-03
+
+**Changed: the panel is now called Combat Rolls.** Added: a **Roll damage** button after a save spell is cast, and the cast in the History.
+
+- **Name.** The window, its Help, the History window, the Rolls card, the setting labels and the docs all say **Combat Rolls**. The setting keys are unchanged, so your choices are kept.
+- **Roll damage after a cast.** The finished Cast card of a save spell (Fireball) has a **Roll damage** button. It rolls the spell's damage, at the level you cast it, through Combat Rolls in the same window (steps 1 Cast, 2 Damage, 3 Result), exactly as the chat card's Damage button does. Nothing is used or consumed again; the panel never calls `Activity#use`.
+- **One History entry per use.** The cast creates the entry: the item, the slot level, the concentration you began or ended, the costs you ticked and whether a template is placed (never an AC or anything GM-only). The attack, damage or healing that follows fills in the same entry, whether you roll it from Combat Rolls, from the chat card's Damage or Heal button, or (for an attack item) from a separate damage card. The entry is matched by the usage chat message when it is known, otherwise by the same character, item and activity (the newest cast of it from the last two hours that has no damage yet). If no match is found the damage gets its own entry, as before. Casts with nothing to roll (a utility spell) are listed too.
+- **Saved data:** history entries may carry two new small fields (`cast`, `link`); older entries are read as before, nothing to migrate. The `link` stays on your browser and is never sent to a GM client. Tests are mocked Foundry and a mocked dnd5e use pipeline: they prove the logic and structure, not dnd5e's live behaviour.
+
 ## 0.43.0 — 2026-11-03
 
 **Added: the Cast step, step 1 of the panel.** Using a leveled spell or an item with something to choose now starts in the panel instead of dnd5e's usage window, and the same window carries on into the attack, the damage or the healing: **Cast (or Use) → Attack → Result → Damage**, or **Cast → Healing → Result**.

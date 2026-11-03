@@ -1,4 +1,4 @@
-// 0.40.0 Attack and Damage panel. Mocked Foundry and a mocked dnd5e rolling pipeline (the same call order as dnd5e 6.0.6 BasicRoll.buildConfigure /
+// 0.40.0 Combat Rolls panel. Mocked Foundry and a mocked dnd5e rolling pipeline (the same call order as dnd5e 6.0.6 BasicRoll.buildConfigure /
 // Activity#rollAttack / Activity#rollDamage): proves our logic and wiring, NOT dnd5e's real behaviour or the live window.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -401,7 +401,7 @@ test('structure: settings, hooks, help, README contract, no status words, kit cl
   assert.doesNotMatch(panel.replace(/\/\*[\s\S]*?\*\//g, ''), /\b(Alpha|Beta|Preview)\b/);
   assert.match(panel, /aria-pressed/); assert.match(panel, /role="status"/); assert.match(panel, /aria-live="polite"/); assert.match(panel, /role="radiogroup"/);
   assert.match(panel, /'Escape'/); assert.doesNotMatch(panel, /\.use\(/);
-  assert.doesNotMatch(readFileSync(new URL('../styles/utilities.css', import.meta.url), 'utf8').split('0.40.0 Attack and Damage panel')[1], /#[0-9a-f]{3,6}\b|\d+px/i);
+  assert.doesNotMatch(readFileSync(new URL('../styles/utilities.css', import.meta.url), 'utf8').split('0.40.0 Combat Rolls panel')[1], /#[0-9a-f]{3,6}\b|\d+px/i);
 });
 test('html escapes names', async () => {
   reset(); P.installAttackPanel();

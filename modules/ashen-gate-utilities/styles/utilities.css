@@ -397,7 +397,7 @@
 .agu-combo-layer .agu-combo__group + .agu-combo__group {margin-top:var(--ag-space-1);border-top:1px solid var(--ag-border);padding-top:var(--ag-space-1);}
 @media (prefers-reduced-motion:no-preference) {.agu-combo__caret {transition:transform .12s ease;}}
 
-/* ---- 0.40.0 Attack and Damage panel: kit classes plus a few layout rules, tokens only ---- */
+/* ---- 0.40.0 Combat Rolls panel: kit classes plus a few layout rules, tokens only ---- */
 .application.ag-app.agp-app > .window-content {padding:0;overflow:hidden;}
 .agp {display:flex;flex-direction:column;min-height:0;height:100%;color:var(--ag-text);}
 .agp-top {display:flex;align-items:center;justify-content:space-between;gap:var(--ag-space-2);padding:var(--ag-space-2) var(--ag-space-3) 0;}
@@ -420,7 +420,7 @@
 .agp .ag-footer {flex:none;}
 .agp-summary {margin:0;color:var(--ag-muted);font-size:var(--ag-text-sm);}
 
-/* ---- 0.41.0 Attack and Damage panel extras: lines, actions, option switches ---- */
+/* ---- 0.41.0 Combat Rolls panel extras: lines, actions, option switches ---- */
 .agp-lines {margin:0;padding-left:var(--ag-space-5);font-size:var(--ag-text-sm);color:var(--ag-text);}
 .agp-line {margin:0;font-size:var(--ag-text-sm);}
 .agp-actions {display:flex;flex-wrap:wrap;gap:var(--ag-space-2);margin-top:var(--ag-space-1);}
