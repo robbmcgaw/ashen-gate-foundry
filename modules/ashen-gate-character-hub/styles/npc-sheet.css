@@ -22,7 +22,6 @@
 .agnpc-app .agnpc-recharge { display: inline-flex; align-items: center; gap: var(--ag-space-1); }
 .agnpc-app .agnpc-codex { display: inline-flex; gap: var(--ag-space-1); }
 .agnpc-app .agch-use[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
-.agnpc-app .agnpc-defenses { margin: 0; }
 .agnpc-app .agnpc-skills { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--ag-space-1); }
 .agnpc-app .agnpc-tablewrap { max-width: 100%; overflow-x: auto; }
 .agnpc-app .agnpc-abilities { width: 100%; min-width: 19rem; }
@@ -33,3 +32,24 @@
 @container (max-width: 900px) { .agnpc-app .agnpc-vitals { grid-template-columns: auto minmax(0, 1fr); } .agnpc-app .agnpc-tiles { grid-column: 1 / -1; } }
 @container (max-width: 420px) { .agnpc-app .agnpc-vitals { grid-template-columns: minmax(0, 1fr); justify-items: start; } .agnpc-app .agnpc-hp__amount { width: 5.5rem; } }
 @media (prefers-reduced-motion: reduce) { .agnpc-app * { transition: none; animation: none; } }
+
+/* 0.74.4: compact item rows (the Hub's rows with a small icon at the left, name and summary beside it), one key/value grid, the Defenses strip. */
+.agnpc-app { --agch-icon-size: var(--ag-icon-chip); }
+.agnpc-app .agch-cards > li { min-height: 0; }
+.agnpc-app .agch-cards > li > .agch-item__img, .agnpc-app .agch-cards > li > .agch-item__icon { justify-self: start; }
+.agnpc-app .agch-item__name { font-weight: 600; font-size: var(--ag-text-md); }
+.agnpc-app .agch-card__summary { font-size: var(--ag-text-sm); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.agnpc-app .agch-card__detail { font-size: var(--ag-text-sm); }
+.agnpc-app .agnpc-kv { display: grid; grid-template-columns: minmax(8rem, 10rem) minmax(0, 1fr); gap: var(--ag-space-1) var(--ag-space-3); margin: 0; font-size: var(--ag-text-md); }
+.agnpc-app .agnpc-kv > dt { color: var(--ag-muted); font-weight: normal; overflow-wrap: anywhere; }
+.agnpc-app .agnpc-kv > dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+@container (max-width: 480px) { .agnpc-app .agnpc-kv { grid-template-columns: minmax(0, 1fr); } .agnpc-app .agnpc-kv > dd { margin-bottom: var(--ag-space-1); } }
+.agnpc-app .agnpc-info .agch-overview__col .agch-heading { margin-top: var(--ag-space-3); }
+.agnpc-app .agnpc-info .agch-overview__col .agch-sec__body { margin-bottom: var(--ag-space-1); }
+.agnpc-app .agnpc-foot { margin: var(--ag-space-3) 0 0; font-size: var(--ag-text-sm); }
+.agnpc-app .agnpc-defs { display: grid; gap: var(--ag-space-1); padding: var(--ag-space-1) var(--ag-space-3); border: 1px solid var(--ag-border); border-radius: var(--ag-radius); background: var(--agch-bg-raised); font-size: var(--ag-text-sm); }
+.agnpc-app .agnpc-defs__head { margin: 0; font-size: var(--ag-text-sm); }
+.agnpc-app .agnpc-defs__body { display: flex; flex-wrap: wrap; gap: var(--ag-space-1) var(--ag-space-4); }
+.agnpc-app .agnpc-defs__body[hidden] { display: none; }
+.agnpc-app .agnpc-defs__group { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--ag-space-1) var(--ag-space-2); min-width: 0; }
+.agnpc-app .agnpc-defs__label { color: var(--ag-muted); font-weight: 600; }

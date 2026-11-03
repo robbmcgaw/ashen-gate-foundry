@@ -40,8 +40,8 @@ const count = (s, re) => (s.match(re) ?? []).length;
 test('Professions box: Artistry shows like the others, "Name - Tier - Level n", with its own icon', () => {
   installGlobals({user: users.owner, modules: {'ashen-gate-profession-ledger': LEDGER}});
   const box = professionsBox(makeActor());
-  assert.match(box, /fa-leaf agch-profbox__icon[^>]*><\/i><span class="agch-profbox__name">\[TEST\] Herbalism - Apprentice - Level 3</);
-  assert.match(box, /fa-palette agch-profbox__icon[^>]*><\/i><span class="agch-profbox__name">\[TEST\] Artistry - Journeyman - Level 4</);
+  assert.match(box, /fa-leaf agch-profbox__icon[^>]*><\/i><span class="agch-profbox__text"><span class="agch-profbox__name">\[TEST\] Herbalism<\/span><span class="agch-profbox__tags"><span class="ag-badge ag-badge--accent agch-profbox__tier">Apprentice<\/span><span class="ag-badge agch-profbox__level">Level 3</);
+  assert.match(box, /fa-palette agch-profbox__icon[^>]*><\/i><span class="agch-profbox__text"><span class="agch-profbox__name">\[TEST\] Artistry<\/span><span class="agch-profbox__tags"><span class="ag-badge ag-badge--accent agch-profbox__tier">Journeyman<\/span><span class="ag-badge agch-profbox__level">Level 4</);
   assert.doesNotMatch(text(box), /PROF-/, 'no raw ids');
   for (const name of ['Painting', 'Music', 'Performance']) assert.equal(professionIcon({name}), 'fa-solid fa-palette');
   assert.equal(professionIcon({name: 'Mining'}), 'fa-solid fa-person-digging', 'existing icons unchanged');

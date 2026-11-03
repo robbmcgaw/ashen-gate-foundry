@@ -124,8 +124,9 @@ test('Professions box: still one real button, same content and labels, wrapped i
   const box = professionsBox(actor);
   assert.match(box, /<div class="agch-profwrap"><button type="button" class="agch-profbox"[^>]*data-action="ag-jump"[^>]*aria-label="Professions: /);
   assert.equal((box.match(/<button type="button" class="agch-profbox"/g) ?? []).length, 1, 'one profession button');
-  assert.match(box, /\[TEST\] Herbalism - Apprentice - Level 3/);
-  assert.match(box, /A very long profession name indeed - Level 1/);
+  assert.equal((box.match(/<button /g) ?? []).length, 2, 'only the section toggle besides it: no button inside the cells');
+  assert.match(box, /<span class="agch-profbox__name">\[TEST\] Herbalism<\/span>/);
+  assert.match(box, /<span class="agch-profbox__name">\[TEST\] A very long profession name indeed<\/span>/);
   assert.match(box, /data-tooltip="Show Ashen Gate → Professions"/);
 });
 
@@ -133,14 +134,14 @@ test('Professions CSS: two columns, one column in a narrow container, names wrap
   assert.match(CSS, /\.agch-profwrap \{ container-type: inline-size;/);
   assert.match(CSS, /\.agch-profbox \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(CSS, /@container agch-prof \(max-width: 16rem\) \{ \.agch-app \.agch-profbox \{ grid-template-columns: minmax\(0, 1fr\); \} \}/);
-  assert.match(CSS, /\.agch-profbox__name \{[^}]*overflow-wrap: anywhere/);
+  assert.match(CSS, /\.agch-profbox__name \{[^}]*overflow-wrap: break-word/);
   const row = CSS.match(/\.agch-profbox__row \{[^}]*\}/)[0];
-  assert.match(row, /padding: 0 var\(--ag-space-2\)/); assert.doesNotMatch(row, /nowrap|text-overflow|overflow: hidden/);
+  assert.match(row, /padding: var\(--ag-space-1\) var\(--ag-space-2\)/); assert.doesNotMatch(row, /nowrap|text-overflow|overflow: hidden/);
   assert.match(CSS, /\.agch-def__item \{[^}]*overflow-wrap: anywhere/);
 });
 
 test('version strings', () => {
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(VERSION, '0.74.3'); assert.equal(m.version, '0.74.3');
-  assert.match(m.download, /ashen-gate-character-hub-v0\.74\.3\/ashen-gate-character-hub\.zip$/);
+  assert.equal(VERSION, '0.74.4'); assert.equal(m.version, '0.74.4');
+  assert.match(m.download, /ashen-gate-character-hub-v0\.74\.4\/ashen-gate-character-hub\.zip$/);
 });

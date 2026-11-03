@@ -1,10 +1,21 @@
-## 0.74.3 — 2026-11-03
+## 0.74.4 — 2026-11-03
 
-Fix: the NPC sheet in a narrow window.
+NPC sheet: narrow-window fix, cleaner rows and Info tab, and an always-visible Defenses strip.
+
+- **Defenses strip:** resistances, immunities, vulnerabilities, damage modifiers and condition immunities sit under the AC / Initiative / Speed / Proficiency tiles on every tab (GM, owners and observers), with dnd5e's damage-type icons, labels and bypass wording (the same builder as the Overview's Defenses). Empty groups and a creature with no defenses show nothing. The **Defenses** heading folds it to one line (remembered per user). Owners and the GM can right-click a group for dnd5e's settings. The fuller block stays on the Info tab.
+- **Item rows (Actions, Traits, Spells):** a small icon at the left of the row with the name and a one- or two-line description beside it, facts (to hit or save DC, damage, range, uses) in aligned columns on the right. A list with no fact columns (Traits) has no header row. The to-hit column shows the save DC when the feature has no attack roll.
+- **Info tab:** one key/value grid with a shared label column for Details, Senses & Languages and Token; the Skills section is left out when the creature has no skill proficiencies; the right-click hint is one muted line under the sections. The Traits tab no longer repeats the Defenses.
 
 - **Cause:** the NPC sheet's own two-column layout (content and a tab rail on the right) was not limited to wide windows, so it overrode the Hub's narrow layout. Below about 900 px the tab rail was drawn as a large panel over the right half of the content and hid the Abilities check and save columns.
 - **Now:** the layout follows the Hub's breakpoint (container queries on the window): wide windows keep the rail on the right; at 900 px or less the tabs become one slim row at the top with the icon and name of each tab. The AC, Initiative, Speed and Proficiency tiles wrap two by two at 640 px or less, the header block stacks at 420 px or less, and the Abilities table scrolls sideways inside its own box instead of being covered.
 - Saved data: none. Tests are mocked Foundry and CSS text, not the live window. Check in Forge: drag the NPC sheet narrow (about 360 px) and wide (about 1240 px) and confirm nothing overlaps.
+
+## 0.74.3 — 2026-11-03
+
+**Changed: the Professions box on the Overview is cleaner.**
+
+- Each profession is now the icon, the **name on its own line**, and the **tier** and **level** as small label chips under it (for example **Apprentice** and **Level 1**), in the same chip style used elsewhere in Ashen Gate. Names wrap at spaces and are never cut off; the chips wrap together under the name; cells in a row are the same height. Still two columns, one when the column is narrow, and still one button that opens Ashen Gate → Professions.
+- When the Profession Ledger gives no tier, only the Level chip shows. Screen readers still hear "Archaeology, Apprentice, Level 1". No setting, no saved data, no migration. Tests are mocked Foundry. Check in Forge: open a character with several professions, **Overview**: see **Professions** under Proficiencies; narrow the window and watch it fall to one column.
 
 ## 0.74.2 — 2026-11-03
 

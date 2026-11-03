@@ -312,11 +312,11 @@ test('Help names the sheet buttons and has no status words or ids; sources use n
   assert.equal(NPC_HELP_SECTIONS.length, 5);
 });
 
-test('version is 0.74.3 everywhere and the stylesheet is listed', () => {
-  assert.equal(VERSION, '0.74.3'); assert.equal(manifest.version, '0.74.3');
-  assert.match(manifest.download, /ashen-gate-character-hub-v0\.74\.3\/ashen-gate-character-hub\.zip$/);
+test('version is 0.74.4 everywhere and the stylesheet is listed', () => {
+  assert.equal(VERSION, '0.74.4'); assert.equal(manifest.version, '0.74.4');
+  assert.match(manifest.download, /ashen-gate-character-hub-v0\.74\.4\/ashen-gate-character-hub\.zip$/);
   assert.ok(manifest.styles.includes('styles/npc-sheet.css'));
-  assert.match(read('../CHANGELOG.md'), /^## 0\.74\.3 /);
+  assert.match(read('../CHANGELOG.md'), /^## 0\.74\.4 /);
   assert.match(read('../README.md'), /NPC sheet/);
 });
 
@@ -340,4 +340,47 @@ test('narrow layout (0.74.3): tiles wrap 2x2, the header stacks later in source 
   const html = await s._renderHTML();
   assert.match(html, /<div class="agnpc-tablewrap"[^>]*><table class="ag-table agnpc-abilities">[\s\S]*<\/table><\/div>/);
   assert.match(html, /class="agch-split agnpc-split"/); assert.match(html, /class="ag-siderail agch-rail"/);
+});
+
+test('Defenses strip (0.74.4): on every tab for GM, owner and observer, shared Hub builder, hidden when empty, configure only for editors', async () => {
+  const withDefs = () => { const a = boss(); a.system.traits.dr = {value: new Set(['fire']), bypasses: new Set(), custom: ''}; a.system.traits.ci = {value: new Set(['charmed']), custom: ''}; a.system.traits.dv = {value: new Set(), custom: 'Radiant Light'}; return a; };
+  for (const [user, editable] of [[users.gm, true], [users.owner, true], [users.observer, false]]) {
+    installGlobals({user});
+    const actor = withDefs();
+    for (const tab of ['actions', 'traits', 'info', 'effects']) {
+      const s = new Sheet({document: actor}); s.tab = tab;
+      const html = await s._renderHTML();
+      assert.match(html, /class="agnpc-defs"/, `${user.name} ${tab}`);
+      assert.match(html, /Resist<\/span>[\s\S]*Fire/); assert.match(html, /Condition immune/); assert.match(html, /Vulnerable<\/span>[\s\S]*Radiant Light/);
+      assert.doesNotMatch(html, /agnpc-defs__group[^>]*aria-label="Damage Immunities"/, 'empty groups are left out');
+      assert.equal(/class="agnpc-defs__group"[^>]*data-config="trait"/.test(html), editable, 'right-click configure only for editors');
+    }
+  }
+  installGlobals({user: users.gm});
+  assert.doesNotMatch(await new Sheet({document: boss()})._renderHTML(), /agnpc-defs/, 'no defenses: no strip');
+  const src = read('../scripts/npc-views.mjs');
+  assert.match(src, /defensesData[^\n]*from '\.\/data\.mjs'/); assert.match(src, /defensesBox\(actor, off\)/, 'Info uses the Hub block');
+  assert.equal(typeof NPC_ACTIONS['configure-trait'], 'function');
+  assert.ok(CSS.indexOf('.agnpc-defs__body { display: flex; flex-wrap: wrap') > 0, 'the strip wraps');
+});
+
+test('Info and rows cleanup (0.74.4): one key/value grid, no Skills section when empty, hint under the tab, compact rows', async () => {
+  installGlobals({user: users.gm});
+  const actor = boss(); actor.type = 'npc';
+  for (const k of Object.keys(actor.system.skills)) actor.system.skills[k].proficient = 0;
+  const s = new Sheet({document: actor}); s.tab = 'info';
+  const html = await s._renderHTML();
+  assert.match(html, /class="agnpc-kv"/); assert.doesNotMatch(html, /class="ag-kv"/);
+  assert.doesNotMatch(html, /No skill proficiencies/); assert.doesNotMatch(html, />Skills</);
+  assert.ok(html.indexOf('agnpc-foot') > html.indexOf('Token'), 'the hint comes after the sections, one muted line');
+  actor.system.skills.ath.proficient = 1;
+  assert.match(await s._renderHTML(), />Skills</);
+  assert.match(block('.agnpc-app .agnpc-kv {'), /grid-template-columns: minmax\(8rem, 10rem\) minmax\(0, 1fr\)/);
+  assert.match(CSS, /--agch-icon-size: var\(--ag-icon-chip\)/);
+  assert.match(block('.agnpc-app .agch-cards > li > .agch-item__img'), /justify-self: start/);
+  s.tab = 'traits';
+  const traits = await s._renderHTML();
+  assert.doesNotMatch(traits, /agch-card__headrow/, 'a list with no fact columns has no ITEM / ACTIONS header');
+  s.tab = 'actions';
+  assert.match(await s._renderHTML(), /agch-card__headrow/); 
 });

@@ -11,7 +11,7 @@
 import {dnd5eConfig, labelOf, num} from './constants.mjs';
 import {itemRow, activitiesOf} from './items.mjs';
 import {plainText} from './cards.mjs';
-import {headerData} from './data.mjs';
+import {headerData, defensesData} from './data.mjs';
 import {canEdit} from './actions.mjs';
 
 const str = v => (v === null || v === undefined ? '' : String(v)).trim();
@@ -131,7 +131,7 @@ const ROW_TYPES = new Set(['weapon', 'feat', 'consumable', 'equipment', 'tool', 
 export function npcRow(item) {
   const row = itemRow(item), activation = activationOf(item), recharge = rechargeOf(item);
   const group = row.usable ? (ACTIVATION_GROUP[activation] ?? 'traits') : 'passive';
-  const facts = {...row.facts, save: saveText(item), recovery: recharge ? recharge.label : row.facts.recovery};
+  const save = saveText(item), facts = {...row.facts, save, toHit: row.facts.toHit || save, recovery: recharge ? recharge.label : row.facts.recovery};
   return {...row, facts, activation, group, recharge, cost: group === 'legendary' ? legendaryCost(item) : null};
 }
 const bySortThenName = (a, b) => (num(a.sort) - num(b.sort)) || String(a.name).localeCompare(String(b.name));
@@ -194,13 +194,8 @@ export function bossData(actor) {
 const keysOf = v => v instanceof Set ? [...v] : Array.isArray(v) ? v : [];
 const labelIn = (map, key) => { for (const [k, v] of Object.entries(map ?? {})) { if (k === key) return labelOf(v); if (v && typeof v === 'object' && v.children) { const f = labelIn(v.children, key); if (f) return f; } } return ''; };
 const traitList = (trait, map) => [...keysOf(trait?.value).map(k => labelIn(map, k) || titleCase(k)), ...str(trait?.custom).split(';').map(x => x.trim()).filter(Boolean)];
-
-/** Damage resistances, immunities, vulnerabilities and condition immunities as label lists (dnd5e's own trait data). */
-export function defensesData(actor) {
-  const cfg = dnd5eConfig(), t = actor?.system?.traits ?? {};
-  return [['Damage Resistances', traitList(t.dr, cfg.damageTypes)], ['Damage Immunities', traitList(t.di, cfg.damageTypes)], ['Damage Vulnerabilities', traitList(t.dv, cfg.damageTypes)],
-    ['Condition Immunities', traitList(t.ci, cfg.conditionTypes)]].map(([label, list]) => ({label, list}));
-}
+/** Defenses: the Hub's own builder (data.mjs defensesData, 0.74.2), shared with the Overview so the sheets never differ. */
+export {defensesData};
 export function sensesAndLanguages(actor) {
   const cfg = dnd5eConfig(), sys = actor?.system ?? {}, senses = sys.attributes?.senses ?? {}, ranges = senses.ranges ?? senses, units = senses.units ?? 'ft';
   const list = Object.keys(cfg.senses ?? {darkvision: 1, blindsight: 1, tremorsense: 1, truesight: 1}).filter(k => num(ranges[k]) > 0)

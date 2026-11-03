@@ -139,6 +139,7 @@ export const NPC_ACTIONS = {
   'look-more': s => { s.menu = null; s.render(); return look.managerAppearance()?.openMyAppearance?.(); },
   'pop-out': s => { s.menu = null; return togglePopOut(s); },
   'open-native': s => { closeMenu(s); return npc.openNativeNpcSheet(s.document); },
+  'configure-trait': (s, t) => openConfig(s.document, 'trait', t.dataset.trait, s),
   'configure': s => { closeMenu(s); return configureAsk(s); },
   'help': () => showNpcHelp(),
   'retry': s => s.render({force: true})

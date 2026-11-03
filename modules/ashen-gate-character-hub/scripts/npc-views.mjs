@@ -5,7 +5,8 @@
 import {esc, signed, MODULE_ID} from './constants.mjs';
 import {btn} from './buttons.mjs';
 import {hpBarHtml} from './character.mjs';
-import {abilitiesData, skillsData} from './data.mjs';
+import {abilitiesData, skillsData, defensesData} from './data.mjs';
+import {defensesBox} from './views.mjs';
 import {sectionHtml, sectionKey} from './collapse.mjs';
 import {cardList, COLUMNS as C} from './cards.mjs';
 import {spellsData} from './items.mjs';
@@ -13,9 +14,10 @@ import {effectsTab} from './effects.mjs';
 import {conditionsStripHtml} from './conditions.mjs';
 import {configAttrs} from './configure.mjs';
 import {appearanceHtml, popOutBtn, panelId} from './views.mjs';
+import {toggleButton, bodyAttrs} from './collapse.mjs';
 import {codexLinksHtml} from './npc-codex.mjs';
 import {readNotes} from './npc-actions.mjs';
-import {npcHeader, actionGroups, traitRows, multiattackHint, bossData, hasSpells, defensesData, sensesAndLanguages, tokenInfo, identityOf, crText, HP_HINT} from './npc-data.mjs';
+import {npcHeader, actionGroups, traitRows, multiattackHint, bossData, hasSpells, sensesAndLanguages, tokenInfo, identityOf, crText, HP_HINT} from './npc-data.mjs';
 import {NOTES_MAX} from './npc-data.mjs';
 import {configureBtn} from './character.mjs';
 
@@ -82,9 +84,12 @@ export function rechargeHtml(row) {
   const set = btn('npc-recharge-set', '', {kind: 'ghost', extra: 'ag-btn--sm ag-btn--icon', icon: r.charged ? 'fa-solid fa-battery-empty' : 'fa-solid fa-battery-full', data: {id: row.id, charged: r.charged ? '0' : '1'}, title: flip, aria: flip});
   return `<span class="agnpc-recharge" role="group" aria-label="${esc(`${row.name}: ${r.label}, ${state.toLowerCase()}`)}"><span class="ag-badge ${r.charged ? 'ag-badge--ok' : 'ag-badge--warn'}" data-tooltip="${esc(r.label)}">${state}</span>${roll}${set}</span>`;
 }
+const HEAD_ROW = /<li class="agch-card__headrow"[\s\S]*?<\/li>/;
+/** Hub item rows (cards.mjs). A list with no fact columns has no header row (nothing to label). */
+export const rowList = (rows, columns, opts) => { const html = cardList(rows, columns, opts); return columns.length ? html : html.replace(HEAD_ROW, ''); };
 function listHtml(rows, columns, ctx, key) {
   const edit = ctx.access.editable;
-  return cardList(rows, columns, {listKey: key, expanded: ctx.sheet?.expanded, card: r => ({
+  return rowList(rows, columns, {listKey: key, expanded: ctx.sheet?.expanded, card: r => ({
     iconUse: edit && !r.blocked,
     badges: `${r.cost ? `<span class="ag-badge" data-tooltip="Costs ${r.cost} of its legendary actions">Costs ${r.cost}</span>` : ''}${r.blocked ? '<span class="ag-badge ag-badge--warn">Needs its lair</span>' : ''}`,
     controls: edit ? `${rechargeHtml(r)}${useBtn(r, ctx)}` : (r.recharge ? `<span class="ag-badge">${r.recharge.charged ? 'Charged' : 'Spent'}</span>` : '')})});
@@ -119,10 +124,9 @@ export function actionsTab(ctx) {
   return `${bossHtml(ctx)}${multi}${sections || empty('No actions yet.', 'Add features with an activity in the native sheet and they appear here.')}`;
 }
 export function traitsTab(ctx) {
-  const rows = traitRows(ctx.actor), defs = defensesData(ctx.actor).filter(d => d.list.length);
-  const list = defs.length ? `<dl class="ag-kv agnpc-defenses">${defs.map(d => `<dt>${esc(d.label)}</dt><dd>${esc(d.list.join(', '))}</dd>`).join('')}</dl>` : '<p class="agch-muted">No resistances, immunities or vulnerabilities.</p>';
-  const body = rows.length ? cardList(rows, [], {listKey: 'npc-traits', expanded: ctx.sheet?.expanded, card: () => ({})}) : empty('No passive traits.');
-  return `${sectionHtml(sectionKey('npc', 'traits', 'defenses'), 'Defenses', list)}${sectionHtml(sectionKey('npc', 'traits', 'list'), `Traits <span class="ag-badge">${rows.length}</span>`, body)}`;
+  const rows = traitRows(ctx.actor);
+  const body = rows.length ? rowList(rows, [], {listKey: 'npc-traits', expanded: ctx.sheet?.expanded, card: () => ({})}) : empty('No passive traits.');
+  return sectionHtml(sectionKey('npc', 'traits', 'list'), `Traits <span class="ag-badge">${rows.length}</span>`, body);
 }
 export function spellsTab(ctx) {
   const d = spellsData(ctx.actor);
@@ -132,24 +136,39 @@ export function spellsTab(ctx) {
 }
 export const effectsPane = ctx => effectsTab({actor: ctx.actor, editable: ctx.access.editable});
 
+const kv = rows => `<dl class="agnpc-kv">${rows.map(([k, v, a = '']) => `<dt>${esc(k)}</dt><dd${a}>${v}</dd>`).join('')}</dl>`;
 export function infoTab(ctx) {
   const {actor, access} = ctx, off = !access.editable, h = npcHeader(actor), id = identityOf(actor), sl = sensesAndLanguages(actor), cfg = (k, key) => off ? '' : configAttrs(k, key);
-  const kv = rows => `<dl class="ag-kv">${rows.map(([k, v, a = '']) => `<dt>${esc(k)}</dt><dd${a}>${v}</dd>`).join('')}</dl>`;
   const abil = abilitiesData(actor).map(a => `<tr${cfg('ability', a.key)}><th scope="row">${esc(a.label)}</th><td>${a.value}</td>
     <td>${btn('roll-check', signed(a.mod), {kind: 'sm', data: {ability: a.key}, disabled: off, title: `Roll ${a.label} check${off ? '' : ' (right-click to configure)'}`, aria: `Roll ${a.label} check ${signed(a.mod)}`})}</td>
     <td>${btn('roll-save', signed(a.save), {kind: 'sm', data: {ability: a.key}, disabled: off, title: `Roll ${a.label} saving throw`, aria: `Roll ${a.label} saving throw ${signed(a.save)}`})}${a.saveProficient ? ' <span class="ag-badge">Proficient</span>' : ''}</td></tr>`).join('');
   const skills = skillsData(actor).filter(s => s.prof > 0).map(s => `<li${cfg('skill', s.key)}>${btn('roll-skill', `${s.label} ${signed(s.total)}`, {kind: 'sm', data: {skill: s.key}, disabled: off, title: `Roll ${s.label} (${s.profLabel})`, aria: `Roll ${s.label} ${signed(s.total)}, ${s.profLabel}`})}</li>`).join('');
   const t = tokenInfo(actor);
-  const token = t ? `${kv([['Size on the map', esc(t.size)], ['Disposition', esc(t.disposition || '—')], ['Linked to this creature', t.linked ? 'Yes' : 'No']])}${access.editable ? btn('npc-token', 'Configure token…', {kind: 'ghost', extra: 'ag-btn--sm', icon: 'fa-solid fa-circle-dot', title: 'Open the token settings (or right-click the facts above)'}) : ''}` : '<p class="agch-muted">No token settings.</p>';
-  return `<div class="agch-overview"><div class="agch-overview__col">
-    ${sectionHtml(sectionKey('npc', 'info', 'abilities'), 'Abilities', `<div class="agnpc-tablewrap" role="region" tabindex="0" aria-label="Abilities table"><table class="ag-table agnpc-abilities"><thead><tr><th scope="col">Ability</th><th scope="col">Score</th><th scope="col">Check</th><th scope="col">Save</th></tr></thead><tbody>${abil}</tbody></table></div>`)}
-    ${sectionHtml(sectionKey('npc', 'info', 'skills'), 'Skills', skills ? `<ul class="agnpc-skills">${skills}</ul>` : '<p class="agch-muted">No skill proficiencies. Use the ability checks above.</p>')}</div>
+  const token = t ? `${kv([['Size on the map', esc(t.size)], ['Disposition', esc(t.disposition || '—')], ['Linked', t.linked ? 'Yes' : 'No']])}${access.editable ? btn('npc-token', 'Configure token…', {kind: 'ghost', extra: 'ag-btn--sm', icon: 'fa-solid fa-circle-dot', title: 'Open the token settings (or right-click the facts above)'}) : ''}` : '';
+  const sec = (k, title, body) => sectionHtml(sectionKey('npc', 'info', k), title, body);
+  return `<div class="agch-overview agnpc-info"><div class="agch-overview__col">
+    ${sec('abilities', 'Abilities', `<div class="agnpc-tablewrap" role="region" tabindex="0" aria-label="Abilities table"><table class="ag-table agnpc-abilities"><thead><tr><th scope="col">Ability</th><th scope="col">Score</th><th scope="col">Check</th><th scope="col">Save</th></tr></thead><tbody>${abil}</tbody></table></div>`)}
+    ${skills ? sec('skills', 'Skills', `<ul class="agnpc-skills">${skills}</ul>`) : ''}</div>
     <div class="agch-overview__col">
-    ${sectionHtml(sectionKey('npc', 'info', 'details'), 'Details', kv([['Challenge', `CR ${esc(h.cr)} (${h.xp.toLocaleString('en-US')} XP)`], ['Proficiency bonus', esc(signed(h.prof))], ['Size', esc(id.size || '—')], ['Type', esc(id.kind || '—')], ['Alignment', esc(id.alignment || '—')]]))}
-    ${sectionHtml(sectionKey('npc', 'info', 'senses'), 'Senses &amp; Languages', kv([['Senses', esc(sl.senses.join(', ') || 'None'), cfg('senses')], ['Languages', esc(sl.languages.join(', ') || 'None'), cfg('trait', 'languages')]]))}
-    ${sectionHtml(sectionKey('npc', 'info', 'defenses'), 'Defenses', kv(defensesData(actor).map(d => [d.label, esc(d.list.join(', ') || 'None')])))}
-    ${sectionHtml(sectionKey('npc', 'info', 'token'), 'Token', `<div${access.editable ? ' data-token-config' : ''}>${token}</div>`)}</div></div>
-    <p class="agch-muted agch-hint">${off ? '' : 'Right-click an ability, skill, AC, speed, initiative or hit points to open dnd5e\'s own settings for it.'}</p>`;
+    ${sec('details', 'Details', kv([['Challenge', `CR ${esc(h.cr)} (${h.xp.toLocaleString('en-US')} XP)`], ['Proficiency bonus', esc(signed(h.prof))], ['Size', esc(id.size || '—')], ['Type', esc(id.kind || '—')], ['Alignment', esc(id.alignment || '—')]]))}
+    ${sec('senses', 'Senses &amp; Languages', kv([['Senses', esc(sl.senses.join(', ') || 'None'), cfg('senses')], ['Languages', esc(sl.languages.join(', ') || 'None'), cfg('trait', 'languages')]]))}
+    ${defensesBox(actor, off)}
+    ${t ? sec('token', 'Token', `<div${access.editable ? ' data-token-config' : ''}>${token}</div>`) : ''}</div></div>
+    ${off ? '' : '<p class="agch-muted agnpc-foot">Right-click an ability, skill, AC, speed, initiative or hit points to open dnd5e\'s own settings for it.</p>'}`;
+}
+
+/**
+ * The Defenses strip (0.74.4): resistances, immunities, vulnerabilities, damage modifiers and condition immunities in one compact block under the tiles,
+ * on every tab. Same builder as the Overview's Defenses (data.mjs defensesData): dnd5e's labels, damage-type icons and bypass wording. Empty groups are
+ * left out and no defenses means no strip. The heading folds it to one line (remembered per user). Owners and the GM can right-click a group for dnd5e's settings.
+ */
+export const DEFENSE_SHORT = {dr: 'Resist', di: 'Immune', dv: 'Vulnerable', dm: 'Modifier', ci: 'Condition immune'};
+export function defenseStripHtml(ctx) {
+  const groups = defensesData(ctx.actor), off = !ctx.access.editable;
+  if (!groups.length) return '';
+  const key = sectionKey('npc', 'defstrip');
+  const rows = groups.map(g => `<div class="agnpc-defs__group" role="group" aria-label="${esc(g.label)}"${off ? '' : configAttrs('trait', g.key)}><span class="agnpc-defs__label" data-tooltip="${esc(g.label)}">${esc(DEFENSE_SHORT[g.key] ?? g.label)}</span><ul class="agch-def__list">${g.items.map(i => `<li class="agch-def__item">${i.icon ? `<img class="agch-def__icon" src="${esc(i.icon)}" alt="" aria-hidden="true">` : ''}<span class="agch-def__name">${esc(i.label)}</span>${i.bypass.map(b => ` <span class="agch-muted agch-def__bypass">(${esc(b)})</span>`).join('')}</li>`).join('')}</ul></div>`).join('');
+  return `<section class="agnpc-defs" data-sec="${esc(key)}" aria-label="Defenses"><h3 class="agnpc-defs__head">${toggleButton(key, 'Defenses')}</h3><div class="agnpc-defs__body"${bodyAttrs(key)}>${rows}</div></section>`;
 }
 
 /** GM notes: a draft kept on the sheet, saved with Save Changes. Plain text. */
@@ -186,7 +205,7 @@ export function shellHtml(ctx) {
   const tabs = npcTabs(ctx), current = tabs.find(t => t.id === ctx.tab) ?? tabs[0];
   const notice = access.editable ? '' : '<p class="ag-notice ag-notice--info agch-notice" role="note"><i class="fa-solid fa-eye" aria-hidden="true"></i> View only: you can look but not change or roll for this creature.</p>';
   const conds = conditionsStripHtml({actor, editable: access.editable, sheet: ctx.sheet});
-  return `<div class="agch-root agnpc-root">${top}${vitalsHtml(ctx)}<div class="agch-split agnpc-split">
+  return `<div class="agch-root agnpc-root">${top}${vitalsHtml(ctx)}${defenseStripHtml(ctx)}<div class="agch-split agnpc-split">
     <section class="agch-pane"><h2 class="agch-pane__title"><i class="${current.icon}" aria-hidden="true"></i> ${esc(current.label)}</h2>${notice}
     <div class="agch-body" id="${panelId(ctx.sheet)}" role="tabpanel" aria-labelledby="${panelId(ctx.sheet)}-tab-${current.id}">${current.render(ctx)}</div></section>${railHtml(tabs, current.id, ctx.sheet)}</div>
     ${conds ? `<div class="agch-hotbars">${conds}</div>` : ''}</div>`;
