@@ -8,6 +8,14 @@
 - **Pre-session check: Dock module.** When the Dock is on, one line reports it: PASS when it is running, FAIL when it is on but not running (the docks are not drawn), WARN when it stands by. Nothing is shown when the Dock is off.
 - No setting key removed or changed; no data change. Tests are mocked Foundry and DOM; they prove the logic, the markup and the wiring, not the live V14 layout.
 
+## 0.108.1 — 2026-11-04
+
+**Sync no longer says an Actor "already matches the package" when it is keeping your edits, and lets you choose the package value.** With *Also update Actors from the package* on, an Actor field you changed that the package had not changed since the last import was kept silently, so an Actor whose token disposition was Neutral while the package says Hostile was reported as matching. The data is unchanged; this is a transparency and control fix.
+
+- The row now says what is kept: "No package changes since your last import. Kept your values: Token disposition is Neutral (the package says Hostile)." (with the keeping-your-art sentence when art is kept). A row with real updates lists both. New **Kept: your Actor edits** group and an "Actors with kept edits" badge.
+- **Use the package value** per field, or for every kept edit of one kind (**Keep all of this kind** undoes it). Nothing changes by default. The package value is written like any other owned field; the run asks a separate confirmation naming the Actor count and fields (**Replace my edits**, Cancel is the default). GM only. Art and the biography are never offered; HP, XP, level, conditions, items you added, ownership and folder are untouched; tokens already placed on scenes are not changed.
+- Import with *Update existing actors* also reports kept edits (no longer "Unchanged") but has no opt-in. Saved data: no change, no migration. Tests are mocked Foundry; they prove the logic and markup, not the live V14 window.
+
 ## 0.108.0 — 2026-11-04
 
 **General Manager hands the docks to the Dock module when it is installed and on.** With Ashen Gate | Dock active, this module no longer draws the player dock or the GM dock and no longer hides or moves anything on the players' screen; the Dock does all of it, looking and behaving the same. With the Dock off or not installed, everything here works exactly as in 0.107.1.

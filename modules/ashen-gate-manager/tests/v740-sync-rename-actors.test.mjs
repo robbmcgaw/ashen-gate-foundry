@@ -341,7 +341,10 @@ test('switch on: the new stat block is written; art, token settings, ownership, 
   assert.equal(world.docs.length, 1);
   // Idempotent: the next preview has nothing to do and a re-run writes nothing.
   const again = world.plan(set);
-  assert.equal(again.rows[0].group, 'untouched', again.rows[0].reason); assert.equal(again.rows[0].unchanged, true);
+  // 0.108.1: the GM's dex, token sight and biography differ from the package, so the row says what is kept instead of "already matches".
+  assert.equal(again.rows[0].group, 'untouched', again.rows[0].reason); assert.equal(again.rows[0].unchanged, undefined); assert.equal(again.rows[0].keptActor, true);
+  assert.match(again.rows[0].reason, /^No package changes since your last import\. Kept your values: /);
+  assert.deepEqual(again.rows[0].keptEdits.map(e => e.path).sort(), ['prototypeToken.sight.enabled', 'system.abilities.dex.value', 'system.details.biography.value']);
   const writes = doc.writes.length;
   const rerun = await executeSync(again, world.adapter(set), {user: GM, confirmation: SYNC_PHRASE});
   assert.equal(rerun.counts.failed, 0); assert.equal(doc.writes.length, writes);
