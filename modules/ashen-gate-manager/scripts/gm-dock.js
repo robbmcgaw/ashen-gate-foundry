@@ -5,7 +5,7 @@
  * hidden, moved or changed. Never drawn for a player, and the player dock is never drawn for the GM.
  *
  * Contents, top to bottom, in the order the GM chose (default: gm-dock-layout.js GM_DOCK_ENTRIES under three headings):
- *   Run the table   Combat, Conditions, Codex, Utilities, Quest Log, Renown
+ *   Run the table   Combat, Conditions, Codex, Utilities, Quest Log, Renown, Battle Sim
  *   Prep and rules  Professions, Skill Trees, Cinders, Headquarters
  *   Setup           Manager, Foundry Settings, User Settings
  *   then always last: Customize... (not hideable, so the GM cannot lock himself out)
