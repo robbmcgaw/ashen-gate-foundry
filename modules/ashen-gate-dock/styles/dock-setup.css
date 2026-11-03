@@ -1,0 +1,15 @@
+/* Dock Setup window and form. Kit tokens only (see ag-ui.css); renders with the default theme when no skin is present. */
+.agm-setup-app .window-content { padding: 0; overflow: hidden; }
+.agm-setup-shell { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.agm-setup { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.agm-setup > .ag-tabs--sub { flex: 0 0 auto; }
+.agm-setup__panels { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--ag-space-3); padding: var(--ag-space-3); }
+.agm-setup__group { display: flex; flex-direction: column; gap: var(--ag-space-2); }
+.agm-setup .ag-section__head { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-space-2); }
+.agm-setup .ag-field { max-width: 40rem; }
+.agm-setup .ag-field--inline { display: inline-flex; align-items: center; gap: var(--ag-space-2); }
+.agm-setup .agm-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: var(--ag-space-1) var(--ag-space-3); }
+.agm-setup__message { margin: 0; padding: 0 var(--ag-space-3); min-height: 1.25em; color: var(--ag-danger-ink, var(--ag-danger)); font-weight: 600; }
+.agm-setup__footer { flex: 0 0 auto; }
+.agm-setup .agm-cust { max-height: none; overflow: visible; }
+.agm-setup :focus-visible { outline: 2px solid var(--ag-focus); outline-offset: 2px; }

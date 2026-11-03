@@ -1,0 +1,37 @@
+# Ashen Gate | Dock
+
+Module ID `ashen-gate-dock` · Foundry V14 · dnd5e 6. Works on its own; no other Ashen Gate module is needed. It adds two small groups of buttons in a screen corner, the **player dock** and the **GM dock**, and holds everything about what players see on their own screen.
+
+## What it does
+- **Player dock** (players only): Combat, Conditions, Quest Log, User Settings, Foundry Settings, an *Ashen Gate* menu of the windows that player may open, round Music and Macros buttons, and a minimize handle.
+- **GM dock** (GMs only): Combat, Conditions and the Ashen Gate windows under headings, your own entries, Foundry Settings, User Settings.
+- **Player-screen chrome**: which sidebar tabs players keep, start with the sidebar collapsed, auto-collapse of chat and Settings, hide the players list, hide Region Controls and Journal Notes, scene controls under the dock, scene navigation pulled left, Actors sidebar launchers hidden while the dock shows. Visual only; nothing is locked, removed or re-permissioned.
+
+## Every window button is a toggle
+A dock button that opens a window closes it on the second click, and is pressed while the window is open. This works for any module without changes on its side: the Dock notices the windows an entry's `open()` brings up (new application instances, and windows that re-render during the call) and closes them on the next click. A window you close with its own X un-presses the button. A window that was already open when you first click (opened from the Actors sidebar) is closed by that click; the Dock remembers what kind of window it was (kept in this browser only), so later it also shows as pressed when opened from elsewhere. A minimized window is closed by the click, not restored. A module may register its own `toggle: {isOpen, close}` and the Dock uses that instead.
+
+## Settings
+**Configure Settings → Module Settings → Ashen Gate | Dock → Dock settings…** (GM) or `game.modules.get('ashen-gate-dock').api.open()`. Tabs: **Player Dock** and **GM Dock** (Customize is part of that tab). Changes are saved with **Save Changes**; **Cancel** puts every control back; **Maintenance…** (header) shows what was copied from General Manager and can copy again. **Help** is in the header.
+
+## With General Manager
+General Manager 0.108.0 and later stand down their own dock and chrome when this module is active, and General Manager's Player dock / GM dock settings tabs point here. With an older General Manager this module stays idle (the old dock keeps running) and the settings window says so. Disable this module and General Manager's dock comes back, using the settings it still holds.
+
+First GM load after enabling: the dock settings are **copied** from General Manager (same names, new namespace). General Manager is only read: nothing in it is changed, moved or deleted. Until a GM has logged in, players read General Manager's values directly, so nothing changes for them.
+
+## Public API (`ag-dock/1`)
+`game.modules.get('ashen-gate-dock').api`. Compare `api.contract === 'ag-dock/1'`, not the module version.
+
+| Member | Who | What |
+|---|---|---|
+| `register(entry)` / `unregister(id)` | any client | Add or remove a dock entry (runtime only, nothing is saved). A duplicate id replaces the earlier entry. A bad entry throws a `TypeError` and registers nothing. |
+| `list({profile})` | any client | A promise of the entries. Players get the player profile, available entries only. A GM gets either profile (`'player'`, `'gm'`) with unavailable entries and why. |
+| `onChange(fn)` | any client | Returns an `off()` function; runs when entries change. |
+| `open({tab})` / `customize()` | GM only | Open the settings window (`tab` is `'player'` or `'gm'`); `customize()` opens the GM Dock tab. |
+| `setup` (`ag-dock-setup/1`) | GM only | `tabs()`, `open()`, `mount({container, tab, onDirty})` for a host that wants to show the same form in its own window. |
+| `migration` | GM only | `preview()` (writes nothing) and `run({replace})`. |
+| `status()` | any client | `{state: 'running' \| 'standby' \| 'failed', reason, version, contract}`. |
+
+An entry: `{ id, moduleId, label, icon, tooltip?, group?, placement?, audience?, gating?, order?, gmOrder?, open(), toggle?: {isOpen(), close()} }`. `placement` is `'menu'` (inside the Ashen Gate menu, the default) or `'button'`; `audience` is `'gm'`, `'players'` or `'both'` (default); `gating` is `'player-access'` (default: shown to players only while the module's `api.playerAccess` says so) or `'none'`; `group` is `'run'`, `'prep'`, `'setup'` or any other name (the GM dock heading). A module registers from its own `ready`, and also listens for the `ag-dock.ready` hook from `init`, so either load order works. Missing Dock or a different `contract` means do nothing.
+
+## Tests
+`node scripts/check.mjs ashen-gate-dock` (Node 22, mocked Foundry). They prove logic, not the live Foundry UI.
