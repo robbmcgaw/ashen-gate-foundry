@@ -97,7 +97,7 @@ API (GM only): `previewBulk('archive'|'restore'|'delete', ids)`, `archiveQuests(
 
 ## Relation to other modules
 
-Independent. General Manager can hand Quest files to `api.previewQuestImport` / `api.importQuests` (GM only); Quest's own Import keeps working. Locations links appear on quests when Locations is active. Factions can reference Objective ids and only reads Quest data through feature-detected, GM-only diagnostics.
+Independent. General Manager can hand Quest files to `api.previewQuestImport` / `api.importQuests` (GM only); Quest's own Import keeps working. Location links appear on quests when Codex is active. Factions can reference Objective ids and only reads Quest data through feature-detected, GM-only diagnostics.
 
 ## Privacy
 
