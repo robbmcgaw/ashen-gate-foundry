@@ -1,3 +1,11 @@
+## 0.106.1 — 2026-11-03
+
+**Fix: importing the same pack file again no longer says "update" for records that did not change.**
+
+- After an import, Manager turns the `[[AGREF:ID|Label]]` markers and `data-ag-ref` cells in a description into links, and remembers that linked text as the last import. The next preview compared the package's unlinked text with it, so every such record showed as "update" (and again after each apply). The planner now treats a marker or ref cell and its link as the same text when the words between them are identical and each link points at the right document (the one with that id, or for a ref cell one of the record's refs for that relation). A link to any other document, a changed source text, and an in-world edit are still reported as before (update, update, local edit or conflict). The comparison is shared with Sync (`scripts/rich-link-match.js`).
+- Saved data: none; no data changed. Tests are mocked Foundry; they prove the planner, not the live V14 world.
+- Check in Forge: (1) General Manager > import a pack file (for example the Materials file), check the import, then apply it. (2) Check the same file again: it should say 0 update (those records "unchanged"). (3) Change a sentence of one record in the source file and preview: only that record says update; apply, then check again: 0 update. (4) Edit a description in the world and preview the unchanged file: that record shows as a kept local edit, not an update.
+
 ## 0.106.0 — 2026-11-03
 
 **Battle Sim is now on the GM dock.**

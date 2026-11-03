@@ -6,6 +6,7 @@ import {validateItemEffects, validateItemFlags, allowedItemFlags} from './item-e
 import {modifierRecordProblems} from './modifier-definitions.js';
 import {recipeGoldFlavorProblems} from './recipe-definitions.js';
 import {validateSupersedes, supersedeMap} from './supersedes.js';
+import {richTextMatches} from './rich-link-match.js';
 import {systemWithRelated} from './related-lists.mjs';
 import {withoutActivityEffectRefs} from './activity-effects.js';
 import {isArtPath, artDecision, artSentence} from './art-fields.js';
@@ -196,7 +197,7 @@ export function validatePackage(input, existingIds = new Set()) {
  * A matched document is represented by its current readable fields and our flag.
  * A source-owned field changed both locally and in the package becomes a conflict.
  */
-export function planRecord(record, matches = [], sameNameUnmanaged = false, includeDrafts = false) {
+export function planRecord(record, matches = [], sameNameUnmanaged = false, includeDrafts = false, {idOfUuid = new Map()} = {}) {
   if (record.scope === 'campaign_state') return {action:'blocked',reason:'Campaign state belongs to the owning gameplay system; Manager does not import mutable state.'};
   const handoff=domainHandoff(record);
   if(handoff) return {action:'blocked',reason:handoff};
@@ -229,6 +230,11 @@ export function planRecord(record, matches = [], sameNameUnmanaged = false, incl
   for (const key of Object.keys(baseline)) {
     if (!own(fields, key) && !coreOwned(key)) return {action:"blocked", reason:`Source removed ${key}; v0.1 requires manual review of removed fields.`};
   }
+  // 0.106.1: the package text holds [[AGREF]] markers and data-ag-ref cells; the world and the baseline hold the links they became.
+  // Such a pair is the same text (see rich-link-match.js); anything else compares as before.
+  const cellIds = new Map();
+  for (const ref of Array.isArray(record.refs) ? record.refs : []) if (typeof ref?.relation === 'string' && typeof ref.target_id === 'string') (cellIds.get(ref.relation) ?? cellIds.set(ref.relation, new Set()).get(ref.relation)).add(ref.target_id);
+  const sameValue = (linked, incoming) => equal(linked, incoming) || richTextMatches(linked, incoming, idOfUuid, cellIds);
   const patch = {};
   const locallyEdited = [];
   const conflicting = [];
@@ -245,14 +251,14 @@ export function planRecord(record, matches = [], sameNameUnmanaged = false, incl
     if (!own(baseline, path)) {
       if (doc.get(path) === undefined) {patch[path] = incoming; continue;}
       // Already the same live value (e.g. a Hub role flag the GM set by hand): adopt it, nothing to write.
-      if (equal(doc.get(path), incoming)) continue;
+      if (sameValue(doc.get(path), incoming)) continue;
       return {action:"blocked", reason:`New managed field ${path} already has a live value; review before adopting.`};
     }
     const live = doc.get(path);
-    const sourceChanged = !equal(incoming, old);
+    const sourceChanged = !sameValue(old, incoming);
     const localChanged = !equal(live, old);
-    if (sourceChanged && localChanged && !equal(live, incoming)) conflicting.push(path);
-    else if (sourceChanged && !equal(live, incoming)) patch[path] = incoming;
+    if (sourceChanged && localChanged && !sameValue(live, incoming)) conflicting.push(path);
+    else if (sourceChanged && !sameValue(live, incoming)) patch[path] = incoming;
     else if (localChanged && !sourceChanged) locallyEdited.push(path);
   }
   const coreNote = link ? ` Core-linked to ${link.name ?? 'a 2024 core item'}: keeps the adopted core image and data${coreKept.length ? ` (${coreKept.length} source change(s) to those fields not applied)` : ''}.` : '';

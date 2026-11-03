@@ -165,6 +165,7 @@ test('0.54.2: import writes no References list into descriptions; re-import remo
     await runtime.actionElements.find(e=>e.dataset.agAction==='select').listeners.click({preventDefault(){}});
     await new Promise(r=>setTimeout(r,25));
   };
+  const noPendingUpdates=()=>{const rows=runtime.instances.at(-1).preview.filter(r=>['update','metadata','conflict'].includes(r.action)&&!(r.action==='conflict'&&r.id==='PROF-HERBALISM'));assert.deepEqual(rows.map(r=>`${r.id}:${r.action}`),[],'re-import of untouched records previews no update');};
   const apply=async n=>{
     await runtime.actionElements.find(e=>e.dataset.agAction==='apply').listeners.click({preventDefault(){}});
     await waitFor(()=>(runtime.settings.get('importHistory')?.length??0)>=n,'import did not finish');
@@ -191,7 +192,7 @@ test('0.54.2: import writes no References list into descriptions; re-import remo
   await load();await apply(2);
   assert.ok(!/ag-managed-links/.test(clean.get('system.description.value')),'unedited document is cleaned');
   assert.equal(edited.get('system.description.value'),editedText,'edited document is left alone');
-  await load();await apply(3);
+  await load();noPendingUpdates();
   assert.equal(edited.get('system.description.value'),editedText,'still untouched on a further re-import');
 });
 
@@ -217,6 +218,7 @@ test('0.60.3: a data-ag-ref cell becomes a content link, re-import is idempotent
     await runtime.actionElements.find(e => e.dataset.agAction === 'select').listeners.click({ preventDefault() {} });
     await new Promise(r => setTimeout(r, 25));
   };
+  const noPendingUpdates=()=>{const rows=runtime.instances.at(-1).preview.filter(r=>['update','metadata','conflict'].includes(r.action)&&!(r.action==='conflict'&&r.id==='PROF-HERBALISM'));assert.deepEqual(rows.map(r=>`${r.id}:${r.action}`),[],'re-import of untouched records previews no update');};
   const apply = async n => {
     await runtime.actionElements.find(e => e.dataset.agAction === 'apply').listeners.click({ preventDefault() {} });
     await waitFor(() => (runtime.settings.get('importHistory')?.length ?? 0) >= n, 'import did not finish');
@@ -235,13 +237,14 @@ test('0.60.3: a data-ag-ref cell becomes a content link, re-import is idempotent
   }
   // Idempotent: the same description after another import.
   const first = desc('ITEM-ALCHEMY-FIELD-MEDIC-S-SALVE');
-  await load(); await apply(2);
+  await load(); noPendingUpdates(); // 0.106.1: nothing left to update, so nothing to apply
   assert.equal(desc('ITEM-ALCHEMY-FIELD-MEDIC-S-SALVE'), first);
   assert.equal((desc('ITEM-ALCHEMY-FIELD-MEDIC-S-SALVE').match(/@UUID/g) ?? []).length, (first.match(/@UUID/g) ?? []).length);
   // An edited description is not touched.
   const item = byId('MAT-HERBALISM-APPRENTICE-COMMON');
   const edited = desc('MAT-HERBALISM-APPRENTICE-COMMON') + '<p>GM note.</p>';
   await item.update({ 'system.description.value': edited });
-  await load(); await apply(3);
+  await load();
+  assert.equal(app.preview.find(r => r.id === 'MAT-HERBALISM-APPRENTICE-COMMON').action, 'local', 'a world edit is kept, not overwritten');
   assert.equal(desc('MAT-HERBALISM-APPRENTICE-COMMON'), edited);
 });
