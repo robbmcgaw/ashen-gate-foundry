@@ -1,6 +1,7 @@
 // 0.84.0 GM Setup > Player screen and the "Tabs players keep" checklist: policy, migration from the three old settings, live
 // application for players (GM exempt), presets, no gap, Help and wiring. Mocked Foundry: proves logic and wiring, not the live V14 sidebar.
 import test from 'node:test';
+import {withoutDock} from './helpers-dock.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createAppearanceController,registerAppearanceSettings,PLAYER_TABS_KEY,HIDE_JOURNALS_KEY,HIDE_COMPENDIUMS_KEY,CHAT_ONLY_KEY} from '../scripts/appearance.js';
@@ -205,7 +206,7 @@ test('save: writes the checklist only when the choice changed; GM only; plain wo
 
 // ---------- wiring
 test('wiring: Player screen sub-tab with five labelled groups, old switches gone, Help, changelog, version',()=>{
-  const tpl=read('../templates/manager.hbs'),main=read('../scripts/main.js'),man=JSON.parse(read('../module.json')),log=read('../CHANGELOG.md');
+  const tpl=withoutDock(read('../templates/manager.hbs')),main=read('../scripts/main.js'),man=JSON.parse(read('../module.json')),log=read('../CHANGELOG.md');
   assert.match(main,/const SETUP_TABS=\[\{id:'general',label:'General'\},\{id:'screen',label:'Player dock'\},\{id:'gmdock',label:'GM dock'\},/);
   const panel=tpl.slice(tpl.indexOf('{{{setupPanels.screen}}}'),tpl.indexOf('{{{setupPanels.sources}}}'));
   const order=['aria-label="Dock"','data-ag-setup-screen="playerDock"','data-ag-setup-dock-corner','data-ag-setup-screen="dockSceneControls"','data-ag-setup-screen="pullSceneNavigationLeft"','aria-label="Hide Foundry\'s own interface"','<h4>Sidebar tabs</h4>','data-ag-setup-tab="{{id}}"','data-ag-tab-preset="everything"','data-ag-tab-preset="chat"','<h4>Directory filters</h4>','data-ag-setup-handouts-only','data-ag-setup-players-only','<h4>Scene controls</h4>','data-ag-setup-screen="hideSceneTools"','<h4>Players list</h4>','data-ag-setup-screen="hidePlayersList"','<h4>Collapse</h4>','data-ag-setup-screen="collapsePlayerSidebar"','data-ag-setup-autocollapse','aria-label="Launchers"','data-ag-setup-screen="hideLaunchersWithDock"'].map(x=>panel.indexOf(x));
@@ -217,7 +218,7 @@ test('wiring: Player screen sub-tab with five labelled groups, old switches gone
   assert.match(main,/<strong>Hide Foundry\\'s own interface<\/strong>: <em>Tabs players keep<\/em> is one checklist/);assert.match(main,/<em>Keep Chat only<\/em>/);assert.match(main,/<strong>Launchers<\/strong>/);
   assert.doesNotMatch(main,/<em>Hide the Journals tab from players<\/em>/);
   assert.match(main,/migrateSidebarTabs/);
-  assert.equal(man.version,'0.107.1');assert.ok(man.download.endsWith('/ashen-gate-manager-v0.107.1/ashen-gate-manager.zip'));assert.match(log,/^## 0\.85\.0 /m);assert.match(log,/^## 0\.84\.1 /m);assert.match(log,/^## 0\.84\.0 /m);
+  assert.equal(man.version,'0.108.0');assert.ok(man.download.endsWith('/ashen-gate-manager-v0.108.0/ashen-gate-manager.zip'));assert.match(log,/^## 0\.85\.0 /m);assert.match(log,/^## 0\.84\.1 /m);assert.match(log,/^## 0\.84\.0 /m);
   assert.match(log,/Why the Journals and Compendiums switches seemed to do nothing/);assert.match(log,/playerSidebarTabs/);assert.match(log,/Show players only the Chat tab\* on: Chat kept/);
   const src=read('../scripts/sidebar-tabs.js').replace(/\/\*[\s\S]*?\*\//g,'')+read('../scripts/sidebar-policy.js').replace(/\/\*[\s\S]*?\*\//g,'');
   assert.doesNotMatch(src,/ownership|permission|setFlag|update\(|updateDocuments|settings\.set/);

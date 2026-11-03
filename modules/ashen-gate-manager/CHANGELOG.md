@@ -1,3 +1,14 @@
+## 0.108.0 — 2026-11-04
+
+**General Manager hands the docks to the Dock module when it is installed and on.** With Ashen Gate | Dock active, this module no longer draws the player dock or the GM dock and no longer hides or moves anything on the players' screen; the Dock does all of it, looking and behaving the same. With the Dock off or not installed, everything here works exactly as in 0.107.1.
+
+- **One dock, never two.** This module declares in its manifest (`flags.ashen-gate.defersDockTo = ag-dock/1`) that it defers, and the Dock declares that it provides `ag-dock/1`; each side reads the other's `active` state and manifest flag once at load, so the order the modules load in does not matter. An older General Manager (before 0.108.0) makes the Dock stand by, so exactly one dock runs in every combination.
+- **What stands down while the Dock is on:** the player dock, the GM dock, the sidebar tab hiding, start-collapsed, the chat and Settings auto-collapse, the scene-controls hiding and docking, the players list hiding and the launcher hiding. The directory filters (*Show players only Player Handouts*, *Show players only the Players folder*) stay here and keep working.
+- **GM Setup > Player dock and GM dock** show *Managed by the Dock module* with an **Open Dock settings…** button instead of the dock controls (the directory filters stay under Player dock). Nothing is lost: every setting key is still registered and keeps its value, so turning the Dock module off brings the old controls and the old dock back.
+- `api.gmDock.customize()` opens the Dock's GM Dock tab while the Dock is on, and the old Customize window otherwise.
+- The old three sidebar switches are no longer copied into the checklist while the Dock is on (the Dock reads them itself); no setting is written or removed by this release.
+- Install order does not matter: update this module, then install and enable the Dock, or the other way round. Saved data: no change, no migration. Tests are mocked Foundry and DOM; they prove the logic, the markup and the wiring, not the live V14 layout.
+
 ## 0.107.1 — 2026-11-03
 
 **The player dock's Ashen Gate menu offers Downtime.** Ashen Gate | Downtime (new module) has an Actors-sidebar launcher like the other player-facing modules, and the dock menu now lists it with the same name and icon, so a player with the dock keeps access. It is shown only when Downtime is installed and enabled and its Player Access allows the player. Nothing else changes; no saved data.

@@ -1346,6 +1346,14 @@
       {{{backupSettingsHtml}}}
     </div>
     <div {{{setupPanels.screen}}} class="agm-subpanel">
+      {{#if dockOwns}}
+      <section class="ag-section agm-setup-group" aria-label="Managed by the Dock module" data-agm-dock-pointer="screen">
+        <div class="ag-section__head"><h3 class="ag-section__title">Managed by the Dock module</h3></div>
+        <p class="agmanager-tiny">The player dock and everything players see on their own screen (the sidebar tabs they keep, the players list, scene controls, collapsing, launchers) are set in the Dock module now, and this General Manager no longer draws them. Nothing was removed: the settings kept here return if you turn the Dock module off. The directory filters below stay here.</p>
+        <p><button type="button" class="ag-btn" data-ag-action="dock-open-settings"><i class="fa-solid fa-grip" aria-hidden="true"></i> Open Dock settings…</button></p>
+      </section>
+      {{/if}}
+      {{#unless dockOwns}}
       <p class="agmanager-tiny">Everything about the player dock and what players see on their own screen, in three groups: <strong>Dock</strong>, <strong>Hide Foundry's own interface</strong> and <strong>Launchers</strong>. You always see the normal screen. Nothing here locks, removes or re-permissions anything: journals, compendium entries, sheets and links still open for players. Saved with Save Changes.</p>
       <section class="ag-section agm-setup-group" aria-label="Dock">
         <div class="ag-section__head"><h3 class="ag-section__title">Dock</h3></div>
@@ -1359,8 +1367,10 @@
         <label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-setup-screen="pullSceneNavigationLeft" {{#if pullSceneNavigationLeft}}checked{{/if}}> Pull the scene navigation to the left</label>
         <p class="agmanager-tiny">Foundry centres the scene navigation bar, so it sits a long way in from the left. With this on, players' bar moves left to sit beside the player dock (dock in the top left corner) or beside the scene controls, with a small gap. It works with or without the dock; the bar and its scene list work as before. GMs always see the normal place.</p>
       </section>
-      <section class="ag-section agm-setup-group" aria-label="Hide Foundry's own interface">
-        <div class="ag-section__head"><h3 class="ag-section__title">Hide Foundry's own interface</h3></div>
+      {{/unless}}
+      <section class="ag-section agm-setup-group" aria-label="{{#if dockOwns}}Directory filters{{else}}Hide Foundry's own interface{{/if}}">
+        <div class="ag-section__head"><h3 class="ag-section__title">{{#if dockOwns}}Directory filters{{else}}Hide Foundry's own interface{{/if}}</h3></div>
+        {{#unless dockOwns}}
         <h4>Sidebar tabs</h4>
         <fieldset class="ag-field"><legend>Tabs players keep</legend>
           <div class="agm-checks">{{#each sidebarTabRows}}<label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-setup-tab="{{id}}" {{#if kept}}checked{{/if}} {{#if locked}}disabled{{/if}}> {{label}}{{#if locked}} (always kept){{/if}}{{#if note}} <span class="agmanager-tiny">({{note}})</span>{{/if}}</label>{{/each}}</div>
@@ -1371,11 +1381,13 @@
           <span class="agmanager-tiny" data-ag-tab-summary role="status">{{sidebarTabSummary}}</span>
         </div>
         <p class="agmanager-tiny">An unticked tab disappears for players and the remaining tabs close up the space; if a player had it open they land on Chat. Tabs other modules add are listed too. With the player dock on, players can still open Combat and Settings from it. Keep Chat only also hides tabs added later.</p>
-        <h4>Directory filters</h4>
+        {{/unless}}
+        {{#unless dockOwns}}<h4>Directory filters</h4>{{/unless}}
         <label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-setup-handouts-only {{#if playerHandoutsOnly}}checked{{/if}}> Show players only Player Handouts in the Items tab</label>
         <p class="agmanager-tiny">Players see only the Items inside a folder named Player Handouts (and its subfolders); with no such folder they see an empty Items tab. Only the list changes: item access, character sheets, compendiums and links are unchanged.</p>
         <label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-setup-players-only {{#if playersFolderOnly}}checked{{/if}}> Show players only the Players folder in the Actors tab</label>
-        <p class="agmanager-tiny">Players see only the Actors inside a folder named Players (and its subfolders), and the Ashen Gate launcher buttons at the top of the tab stay unless the dock hides them (see Launchers below). With no such folder the list is empty. Only the list changes: Actor access, character sheets and links are unchanged.</p>
+        <p class="agmanager-tiny">Players see only the Actors inside a folder named Players (and its subfolders), and the Ashen Gate launcher buttons at the top of the tab stay unless the dock hides them{{#unless dockOwns}} (see Launchers below){{/unless}}. With no such folder the list is empty. Only the list changes: Actor access, character sheets and links are unchanged.</p>
+        {{#unless dockOwns}}
         <h4>Scene controls</h4>
         <label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-setup-screen="hideSceneTools" {{#if hideSceneTools}}checked{{/if}}> Hide Region Controls and Journal Notes from players' scene controls</label>
         <p class="agmanager-tiny">Removes those two tool groups for players. Only the buttons go: permissions, notes and regions are unchanged.</p>
@@ -1388,20 +1400,32 @@
         <label class="ag-field">Auto-collapse chat and Settings after (seconds)
           <input type="number" min="0" max="600" step="1" value="{{autoCollapseSeconds}}" data-ag-setup-autocollapse></label>
         <p class="agmanager-tiny">When a player opens the sidebar chat or the Settings panel, it closes again after this many seconds without use. It stays open while the pointer is over it, something is typed in the chat box, or a window or menu from it is open; any click, key press or mouse movement restarts the count. 0 turns it off.</p>
+        {{/unless}}
       </section>
+      {{#unless dockOwns}}
       <section class="ag-section agm-setup-group" aria-label="Launchers">
         <div class="ag-section__head"><h3 class="ag-section__title">Launchers</h3></div>
         <label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-setup-screen="hideLaunchersWithDock" {{#if hideLaunchersWithDock}}checked{{/if}}> Hide the Actors sidebar launchers while the dock is showing</label>
         <p class="agmanager-tiny">On (the default): a player who has the player dock does not also see the Ashen Gate launcher buttons at the top of the Actors tab, because the dock's Ashen Gate menu opens the same windows. The buttons come back at once if you turn the dock off here, or this switch off. A minimized dock still counts as showing. Only the buttons are hidden: Player Access and permissions are unchanged. GMs always see their launchers, and so does anyone without the dock.</p>
       </section>
+      {{/unless}}
     </div>
     <div {{{setupPanels.gmdock}}} class="agm-subpanel">
+      {{#if dockOwns}}
+      <section class="ag-section agm-setup-group" aria-label="Managed by the Dock module" data-agm-dock-pointer="gmdock">
+        <div class="ag-section__head"><h3 class="ag-section__title">Managed by the Dock module</h3></div>
+        <p class="agmanager-tiny">The GM dock, its corner and Customize are set in the Dock module now (the GM Dock tab), and this General Manager no longer draws it. Your saved choices are kept and return if you turn the Dock module off.</p>
+        <p><button type="button" class="ag-btn" data-ag-action="dock-open-settings"><i class="fa-solid fa-grip" aria-hidden="true"></i> Open Dock settings…</button></p>
+      </section>
+      {{/if}}
+      {{#unless dockOwns}}
       <section class="ag-section" aria-label="GM dock">
         <div class="ag-section__head"><h3 class="ag-section__title">GM dock</h3></div>
         <label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-setup-gmdock {{#if gmDock}}checked{{/if}}> Show the GM dock</label>
         <p class="agmanager-tiny">A small group of navigation buttons in a corner of your screen, like the player dock: Combat, Conditions, Codex, Utilities, Quest Log, Renown, Professions, Skill Trees, Cinders, Headquarters, Manager, Foundry Settings and User Settings, with round Music and Macros buttons and a minimize handle. It only adds buttons: nothing in Foundry's sidebar, hotbar or scene controls is hidden or moved. Kept on this device and saved with Save Changes. Your choice of entries, their order and the corner are set with Customize and kept for your user on every device.</p>
         <p><button type="button" class="ag-btn" data-ag-action="gmdock-customize"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Customize the GM dock…</button></p>
       </section>
+      {{/unless}}
     </div>
     <div {{{setupPanels.sources}}} class="agm-subpanel">
       <section class="ag-section" aria-label="Core sources">

@@ -1,6 +1,7 @@
 // 0.107.0: the Actors sidebar launchers hide while the player dock shows, and the dock settings are bundled in GM Setup > Player dock.
 // Mocked Foundry and DOM: proves the logic, the markup and the wiring, not the live V14 layout.
 import test from 'node:test';
+import {withoutDock} from './helpers-dock.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync, existsSync} from 'node:fs';
 import {FakeDocument, fakeStorage} from '../../../scripts/kit-tests/fake-dom.mjs';
@@ -191,7 +192,7 @@ test('GM Setup save: the new switch and the moved controls write the same keys a
 });
 
 // ---- the bundle in GM Setup
-const tpl = read('../templates/manager.hbs');
+const tpl = withoutDock(read('../templates/manager.hbs'));
 const panel = id => { const a = tpl.indexOf(`{{{setupPanels.${id}}}}`); const next = ['general', 'screen', 'gmdock', 'sources', 'developer'].map(n => tpl.indexOf(`{{{setupPanels.${n}}}}`)).filter(i => i > a).sort((x, y) => x - y)[0]; return tpl.slice(a, next); };
 
 test('GM Setup: sub-tabs General · Player dock · GM dock · Core sources · Developer Tools (one level, at most six)', () => {
@@ -243,5 +244,5 @@ test('copy: Help, README and changelog name the new place and the behaviour; no 
   assert.match(main, /A minimized dock still counts as showing/); assert.match(main, /<em>GM Setup &rarr; GM dock<\/em> has/);
   assert.match(readme, /Player dock sub-tab and Actors-sidebar launchers\*\* \(0\.107\.0\)/); assert.match(log, /^## 0\.107\.0 — /m);
   assert.doesNotMatch(panel('screen'), /\b(Alpha|Beta|Preview)\b|\bNew\b/);
-  const man = JSON.parse(read('../module.json')); assert.equal(man.version, '0.107.1'); assert.ok(man.download.endsWith('/ashen-gate-manager-v0.107.1/ashen-gate-manager.zip')); assert.match(man.version, /^0\./);
+  const man = JSON.parse(read('../module.json')); assert.equal(man.version, '0.108.0'); assert.ok(man.download.endsWith('/ashen-gate-manager-v0.108.0/ashen-gate-manager.zip')); assert.match(man.version, /^0\./);
 });
