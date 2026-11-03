@@ -1,0 +1,205 @@
+/**
+ * The run loop. It talks to the world only through the `world` object (Foundry in play, a fake in tests), keeps the
+ * event log, and never throws: an exception ends that run with an error event.
+ *
+ * world: {
+ *   creatures() -> Creature[] (fresh snapshots, with .side .params .options .skipped), obstacles() -> cell[],
+ *   grid {cellFt,inBounds,blocked,sees}, start({surprisedIds, fullStart}) -> {round,id}, nextTurn() -> {round,id}, end(),
+ *   move(id, cells) -> {completed}, perform(id, option, targetId, {opportunity}) -> result, deathSave(id) -> result,
+ *   markOut(id, why), focus(id), sleep(ms)
+ * }
+ */
+import {chooseAction, planMovement, provokedAttacks, shouldFlee, enemiesOf, bestOption, isUp} from './ai.mjs';
+import {reachable, key as cellKey, footprint} from './grid.mjs';
+
+const STOP = Symbol('stop');
+const LOSE_TURN = ['incapacitated', 'paralyzed', 'stunned', 'unconscious', 'petrified'];
+export const DELAYS = Object.freeze({watch: 700, fast: 0, instant: 0});
+
+/** Who has won? Pure. creatures carry .side and .state ('up'|'down'|'dead'|'fled'). */
+export function outcome(creatures, {fledDefeated = true} = {}) {
+  const sides = [...new Set(creatures.map(c => c.side))];
+  const up = sides.filter(s => creatures.some(c => c.side === s && c.state === 'up'));
+  if (up.length > 1) return null;
+  if (up.length === 0) return {winner: null, reason: 'Every creature has fallen or fled.'};
+  const others = creatures.filter(c => c.side !== up[0]);
+  if (!fledDefeated && others.some(c => c.state === 'fled')) return {winner: null, reason: 'Only fled creatures remain on the other side, so the fight is a draw.'};
+  return {winner: up[0], reason: 'Every creature on the other sides has fallen or fled.'};
+}
+
+export function createEngine({world, setup, speed = () => 'watch', onEvent = () => {}, onState = () => {}}) {
+  const events = [];
+  const state = {status: 'idle', round: 0, activeId: null, result: null};
+  const ctl = {paused: false, stopped: false, waiters: []};
+  const release = () => { const w = ctl.waiters.splice(0); w.forEach(r => r()); };
+  const rules = setup.rules;
+  let round = 0, names = new Map(), sideNames = new Map(setup.sides.map(s => [s.key, s.name]));
+  const unusable = new Set(), lastTargets = new Map(), reactions = new Set();
+
+  const emit = ev => { const e = {n: events.length + 1, round, ...ev}; events.push(e); onEvent(e); return e; };
+  const setState = patch => { Object.assign(state, patch); onState({...state}); };
+  const who = c => ({id: c.id, name: c.name, side: c.side});
+
+  async function gate() {
+    if (ctl.stopped) throw STOP;
+    if (!ctl.paused) return;
+    setState({status: 'paused'});
+    await new Promise(r => ctl.waiters.push(r));
+    if (ctl.stopped) throw STOP;
+    setState({status: 'running'});
+  }
+  const pause = () => { if (state.status === 'running') ctl.paused = true; };
+  const resume = () => { ctl.paused = false; release(); };
+  const step = () => { if (!ctl.paused) { ctl.paused = true; return; } ctl.waiters.shift()?.(); };
+  const stop = () => { ctl.stopped = true; release(); };
+
+  async function snapshot() {
+    const list = await world.creatures();
+    for (const c of list) { names.set(c.id, c.name); c.options = c.options.filter(o => !unusable.has(`${c.id}:${o.key}`)); }
+    return list;
+  }
+  async function view() {
+    const creatures = await snapshot();
+    const obstacles = await world.obstacles();
+    const grid = world.grid;
+    const reachFor = (me, maxFt) => {
+      const taken = new Map();
+      for (const c of creatures) if (c.id !== me.id && (c.state === 'up' || c.state === 'down')) for (const f of footprint(c.cell, c.w, c.h)) taken.set(cellKey(f), c.side === me.side ? 'ally' : 'enemy');
+      for (const o of obstacles) taken.set(cellKey(o), 'enemy');
+      return reachable(me.cell, {w: me.w, h: me.h, maxFt, cellFt: grid.cellFt}, {inBounds: grid.inBounds, blocked: grid.blocked, blockedBy: c => taken.get(cellKey(c)) ?? null});
+    };
+    return {cellFt: grid.cellFt, creatures, grid, reachFor, lastTargets};
+  }
+  const find = (v, id) => v.creatures.find(c => c.id === id);
+  const pace = async () => { const ms = DELAYS[speed()] ?? 0; if (ms) await world.sleep(ms); };
+
+  async function act(me, choice, view0, {opportunity = false} = {}) {
+    await gate();
+    const target = find(view0, choice.targetId);
+    if (rules.pan && speed() === 'watch') await world.focus(me.id);
+    const res = await world.perform(me.id, choice.option, choice.targetId, {opportunity});
+    if (!res?.ok) {
+      unusable.add(`${me.id}:${choice.option.key}`);
+      emit({kind: 'skipped', actor: who(me), what: choice.option.name, reason: res?.reason ?? 'It could not be used.'});
+      return;
+    }
+    const after = find(await view(), choice.targetId);
+    emit({kind: res.type, actor: who(me), target: target ? who(target) : null, option: choice.option.name, opportunity, why: choice.why, ...res.details, targetHp: res.targetHp});
+    lastTargets.set(me.id, choice.targetId);
+    if (target && target.state === 'up' && after && after.state !== 'up') emit({kind: 'downed', actor: who(after), by: who(me), state: after.state});
+    await pace();
+  }
+
+  async function doMove(me, plan, v) {
+    const path = plan.path;
+    const prov = provokedAttacks(me, path, v, reactions);
+    let cursor = 0, done = true;
+    const from = me.cell;
+    if (rules.pan && speed() === 'watch') await world.focus(me.id);
+    for (const p of [...prov, {step: path.length}]) {
+      await gate();
+      const seg = path.slice(cursor, p.step);
+      if (seg.length) { const r = await world.move(me.id, seg); if (!r?.completed) { done = false; break; } }
+      cursor = p.step;
+      if (p.attackerId) {
+        const fresh = await view();
+        const atk = find(fresh, p.attackerId), mover = find(fresh, me.id);
+        if (atk && mover && atk.state === 'up' && mover.state === 'up') {
+          const opts = atk.options.filter(o => o.kind === 'attack' && o.melee && o.slot === 'action');
+          const best = bestOption(atk, opts, mover, {...fresh, grid: world.grid}, atk.cell);
+          if (best) { reactions.add(atk.id); await act(atk, {option: best.option, targetId: me.id, ev: best.ev, why: `${atk.name} uses its reaction for an opportunity attack as ${me.name} leaves its reach`}, fresh, {opportunity: true}); }
+        }
+        if (find(await view(), me.id)?.state !== 'up') return {done: false, fell: true};
+      }
+    }
+    emit({kind: 'move', actor: who(me), ft: (done ? path.length : cursor) * world.grid.cellFt, dash: plan.dash, why: plan.why, completed: done, from, to: path[Math.max(0, (done ? path.length : cursor) - 1)] ?? from});
+    await pace();
+    return {done, fell: false};
+  }
+
+  async function takeTurn(id) {
+    let v = await view();
+    let me = find(v, id);
+    if (!me || me.state === 'dead' || me.state === 'fled') return false;
+    setState({activeId: id});
+    emit({kind: 'turn', actor: who(me)});
+    if (me.state === 'down') {
+      if (me.deathSaves) { await gate(); const r = await world.deathSave(id); emit({kind: 'deathSave', actor: who(me), ...r}); await pace(); }
+      return true;
+    }
+    if (me.statuses?.some(s => LOSE_TURN.includes(s))) { emit({kind: 'note', actor: who(me), text: `${me.name} is ${me.statuses.find(s => LOSE_TURN.includes(s))} and loses the turn.`}); return true; }
+    reactions.delete(id);
+    if (shouldFlee(me, v)) {
+      await gate();
+      emit({kind: 'fled', actor: who(me), why: `${me.name} flees: HP is at or below ${me.params.fleeAt}%`});
+      await world.markOut(id, 'fled');
+      await pace();
+      return true;
+    }
+    const plan = planMovement(me, v);
+    emit({kind: 'plan', actor: who(me), text: plan.why});
+    let dashed = false;
+    if (plan.kind === 'move' && plan.path?.length) {
+      const r = await doMove(me, plan, v);
+      if (r.fell) return true;
+      dashed = Boolean(plan.dash);
+    }
+    for (const slot of ['action', 'bonus']) {
+      if (slot === 'action' && dashed) continue;
+      v = await view(); me = find(v, id);
+      if (!me || me.state !== 'up') return true;
+      const choice = chooseAction(me, v, slot, plan.target?.id);
+      if (choice) await act(me, choice, v);
+      if (outcome((await snapshot()).filter(c => c.side), rules)) return true;
+    }
+    return true;
+  }
+
+  async function run() {
+    setState({status: 'running', round: 0, activeId: null, result: null});
+    let ended = null;
+    try {
+      const v0 = await view();
+      const sides = setup.sides.map(s => ({key: s.key, name: s.name}));
+      emit({kind: 'start', sides, creatures: v0.creatures.map(c => ({...who(c), hp: c.hp, maxHp: c.maxHp, ac: c.ac})), rules});
+      for (const c of v0.creatures) for (const s of c.skipped ?? []) emit({kind: 'skipped', actor: who(c), what: s.name, reason: s.reason});
+      await gate();
+      const surprised = rules.ambush ? v0.creatures.filter(c => c.side === setup.sides[1]?.key).map(c => c.id) : [];
+      let cur = await world.start({surprisedIds: surprised, fullStart: rules.fullStart});
+      round = cur.round; setState({round});
+      emit({kind: 'round', round});
+      ended = outcome(await snapshot(), rules);
+      while (!ended) {
+        await takeTurn(cur.id);
+        ended = outcome(await snapshot(), rules);
+        if (ended) break;
+        const next = await world.nextTurn();
+        if (next.round !== round) {
+          const snap = await snapshot();
+          emit({kind: 'roundEnd', round, hp: snap.map(c => ({id: c.id, hp: c.hp, state: c.state}))});
+          reactions.clear();
+          if (next.round > rules.roundCap) { ended = {winner: null, reason: `The ${rules.roundCap}-round limit was reached.`, capped: true}; break; }
+          round = next.round; setState({round});
+          emit({kind: 'round', round});
+        }
+        cur = next;
+      }
+    } catch (err) {
+      if (err === STOP) ended = {winner: null, reason: 'You stopped the simulation.', stopped: true};
+      else { console.error('ashen-gate-battle-sim | run failed', err); ended = {winner: null, reason: `The run stopped because of a problem: ${err?.message ?? err}`, error: true}; }
+    }
+    try {
+      const final = await snapshot();
+      const roundEnd = {kind: 'roundEnd', round, hp: final.map(c => ({id: c.id, hp: c.hp, state: c.state}))};
+      if (!events.some(e => e.kind === 'roundEnd' && e.round === round)) emit(roundEnd);
+      emit({kind: 'end', winner: ended.winner, winnerName: ended.winner ? sideNames.get(ended.winner) : null, reason: ended.reason, stopped: Boolean(ended.stopped), error: Boolean(ended.error), capped: Boolean(ended.capped)});
+      await world.end();
+    } catch (err) { console.error('ashen-gate-battle-sim | cleanup failed', err); }
+    ctl.stopped = false; ctl.paused = false;
+    setState({status: 'finished', activeId: null, result: ended});
+    return {events, result: ended};
+  }
+
+  const note = text => emit({kind: 'note', text});
+  return {run, pause, resume, step, stop, note, state, events};
+}

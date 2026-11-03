@@ -1,0 +1,37 @@
+# Ashen Gate | Battle Sim
+
+Module ID `ashen-gate-battle-sim` · Foundry V14 · dnd5e 6 (2024 rules). GM only. Open it from **Scenes sidebar → Battle Sim**.
+
+Battle Sim plays a fight out on a **sim scene** with real dnd5e rolls. Tokens move and act on the scene while the **Run** tab lists every action; **Results** shows a report afterwards. Real actors and your live scenes are never changed.
+
+## How it keeps your game safe
+
+- A run happens only on a sim scene: a hidden **test copy** of a scene ("Make a test copy of this scene…") or a scene you **mark** ("Mark this scene as a sim scene…"). It is refused on the active scene, on a scene players are viewing, on a scene with a combat the sim did not make, and when a token is linked to its actor or has no actor. Bad data is reported, never repaired.
+- Creatures are **unlinked tokens**, so damage, spent slots and conditions land on the token (its ActorDelta) and disappear when it is deleted.
+- While the sim works, a **write guard** cancels any change to a real actor or to another scene and stops the run.
+- Dialogs never open: every activity use and roll passes `configure: false` and the `agPanel` marker, so the Utilities Attack and Damage panel stays out of the way.
+- Sim chat cards are off by default. Turn them on in Setup → Rules and they are GM whispers.
+
+## Tabs
+
+- **Setup**: Scene (copy, mark, baseline, reset), Sides (names, defaults), Creatures (side per token, per-creature overrides, Add creature…), Rules.
+- **Run**: speed (Watch, Fast, Instant), Pause, Step, Stop, and the running report. Open "Why" on a line to see the choice.
+- **Results**: the report, **Copy summary**, **Post summary to chat (GM only)…**.
+
+## Rules calls
+
+- **Surprise**: Ambush uses dnd5e's own Surprised condition. In the 2024 rules data of dnd5e 6.0.6 it gives disadvantage on the initiative roll; the condition is removed once initiative is rolled.
+- Fled creatures count as defeated (a Setup rule). The fight ends in a draw at the round limit (30 by default).
+
+## Not in this version
+
+Batch runs, legendary and lair actions, summons, Multiattack, area effects beyond the chosen creature, spell conditions, concentration checks, reactions other than opportunity attacks, difficult terrain, cover, hex and gridless grids. Skipped features are listed in the running report.
+
+## Check it in Forge
+
+1. Install or update **Ashen Gate | Battle Sim**, enable it in your world, and open the Scenes sidebar: a **Battle Sim** button appears for the GM only.
+2. View a live scene that has a few tokens. Open Battle Sim → Setup → Scene → **Make a test copy of this scene…**. You land on "[Sim] name"; the original is unchanged.
+3. Setup → Creatures: put tokens on Side A or Side B (or **Sort by token disposition**). Use **Add creature…** for an actor that has no token.
+4. Run → **Run simulation**. With Watch speed the tokens walk and act; the running report scrolls. Try Pause, Step, Stop and the speed switch.
+5. Results: read the report, then **Post summary to chat (GM only)…** (players see nothing).
+6. Confirm the real actors are unchanged (HP, slots), and that the test copy has the damage. **Reset scene…** brings the tokens back; **Discard test scene…** deletes the copy.

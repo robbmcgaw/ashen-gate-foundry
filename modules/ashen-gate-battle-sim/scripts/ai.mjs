@@ -1,0 +1,188 @@
+/**
+ * Decision making. Pure: it reads a snapshot (view) and returns a choice plus a plain-words reason. dnd5e does the rolling.
+ * Every creature, player character or monster, uses the same rules with its own parameters.
+ * Creature: {id,name,side,cell,w,h,hp,maxHp,tempHp,ac,speedFt,state,saves,options,params}
+ * Option: {key,name,kind:'attack'|'save'|'damage'|'heal',slot:'action'|'bonus',melee,reach,range,leveled,toHit,avg,saveDc,saveAbility,onSave}
+ * view: {cellFt, creatures, grid:{sees}, reachFor(creature, maxFt), lastTargets:Map}
+ */
+import {gapFt, pathTo, key} from './grid.mjs';
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+export const isUp = c => c.state === 'up';
+export const enemiesOf = (me, view) => view.creatures.filter(c => c.side !== me.side && isUp(c));
+export const alliesOf = (me, view) => view.creatures.filter(c => c.side === me.side && c.id !== me.id && c.state !== 'dead' && c.state !== 'fled');
+const pctHp = c => (c.maxHp > 0 ? (c.hp / c.maxHp) * 100 : 100);
+
+/** Expected damage of an option against a target, with the numbers that explain it. */
+export function expectedDamage(opt, target) {
+  const avg = opt.avg ?? 0;
+  if (opt.kind === 'damage') return {ev: avg, why: `${avg.toFixed(1)} damage, no roll to hit`};
+  if (opt.kind === 'attack') {
+    const need = (target.ac ?? 10) - (opt.toHit ?? 0);
+    const hit = clamp((21 - need) / 20, 0.05, 0.95);
+    return {ev: hit * avg, why: `${Math.round(hit * 100)}% to hit AC ${target.ac} x ${avg.toFixed(1)} damage`};
+  }
+  if (opt.kind === 'save') {
+    const mod = target.saves?.[opt.saveAbility] ?? 0;
+    const fail = clamp((opt.saveDc - mod - 1) / 20, 0.05, 0.95);
+    const half = opt.onSave === 'half' ? (1 - fail) * avg / 2 : 0;
+    return {ev: fail * avg + half, why: `${Math.round(fail * 100)}% to fail DC ${opt.saveDc} x ${avg.toFixed(1)} damage`};
+  }
+  return {ev: 0, why: ''};
+}
+export const expectedHeal = (opt, target) => Math.min(opt.avg ?? 0, Math.max(0, target.maxHp - target.hp));
+
+export function inRange(me, opt, target, view, at = me.cell) {
+  const from = {...me, cell: at};
+  const gap = gapFt(from, target, view.cellFt);
+  const reach = opt.melee ? (opt.reach ?? 5) : (opt.range ?? 5);
+  if (gap > reach) return false;
+  return opt.melee || view.grid.sees(at, target.cell);
+}
+
+const threatOf = (c, me) => Math.max(0, ...c.options.filter(o => o.kind !== 'heal').map(o => expectedDamage(o, me).ev));
+
+/** Picks a target by the creature's priority. Returns {target, why} or null. */
+export function pickTarget(me, pool, view) {
+  if (!pool.length) return null;
+  const near = c => gapFt(me, c, view.cellFt);
+  const metric = {
+    nearest: c => [near(c)], 'lowest-hp': c => [c.hp + (c.tempHp ?? 0), near(c)], 'lowest-ac': c => [c.ac, near(c)],
+    'highest-threat': c => [-threatOf(c, me), near(c)], 'focus-fire': c => [near(c)]
+  }[me.params.target] ?? (c => [near(c)]);
+  let list = pool;
+  let label = {nearest: 'nearest', 'lowest-hp': 'lowest HP', 'lowest-ac': 'lowest AC', 'highest-threat': 'most dangerous', 'focus-fire': 'nearest'}[me.params.target] ?? 'nearest';
+  if (me.params.target === 'focus-fire') {
+    const last = list.find(c => c.id === view.lastTargets?.get(me.id));
+    if (last) return {target: last, why: `${me.name} keeps attacking ${last.name}`};
+  }
+  const sorted = [...list].sort((a, b) => {
+    const ma = metric(a), mb = metric(b);
+    for (let i = 0; i < ma.length; i++) if (ma[i] !== mb[i]) return ma[i] - mb[i];
+    return near(a) - near(b) || String(a.id).localeCompare(String(b.id));
+  });
+  const t = sorted[0];
+  const detail = me.params.target === 'lowest-hp' ? ` (${t.hp} HP)` : me.params.target === 'lowest-ac' ? ` (AC ${t.ac})` : me.params.target === 'nearest' || me.params.target === 'focus-fire' ? ` (${near(t)} ft away)` : '';
+  return {target: t, why: `${me.name} targets ${t.name}: ${label}${detail}`};
+}
+
+const offensive = (me, slot) => me.options.filter(o => o.kind !== 'heal' && o.slot === slot && o.affordable !== false);
+const healing = (me, slot) => me.options.filter(o => o.kind === 'heal' && o.slot === slot && o.affordable !== false);
+
+/** Options allowed by the spell policy and the melee/ranged preference, given what is in range. */
+function allowed(me, options, target, view, at) {
+  let opts = options.filter(o => inRange(me, o, target, view, at));
+  if (me.params.spells === 'never') opts = opts.filter(o => !o.leveled);
+  const ev = o => expectedDamage(o, target).ev;
+  if (me.params.spells === 'conserve') {
+    const free = opts.filter(o => !o.leveled);
+    const bestFree = Math.max(0, ...free.map(ev));
+    opts = opts.filter(o => !o.leveled || ev(o) > 1.5 * bestFree);
+  }
+  if (me.params.prefer !== 'any') {
+    const want = opts.filter(o => (me.params.prefer === 'melee') === o.melee);
+    if (want.length) opts = want;
+  }
+  return opts;
+}
+export function bestOption(me, options, target, view, at) {
+  const opts = allowed(me, options, target, view, at);
+  const scored = opts.map(o => ({o, ...expectedDamage(o, target)})).sort((a, b) => b.ev - a.ev || a.o.name.localeCompare(b.o.name));
+  return scored[0] ? {option: scored[0].o, ev: scored[0].ev, why: scored[0].why} : null;
+}
+
+export const shouldFlee = (me, view) => me.params.fleeAt > 0 && pctHp(me) <= me.params.fleeAt && enemiesOf(me, view).length > 0;
+
+/**
+ * Movement for the turn. Returns {kind:'stay'|'move', target?, path?, dash?, why}.
+ * Stays when something is already in range or the stance is hold; otherwise goes to the nearest cell from which the
+ * best option reaches the target, Dashing (movement doubled, no action) when that is the only way.
+ */
+export function planMovement(me, view) {
+  const foes = enemiesOf(me, view);
+  if (!foes.length) return {kind: 'stay', why: 'No enemies are left standing'};
+  const picked = pickTarget(me, foes, view);
+  const target = picked.target;
+  const opts = offensive(me, 'action');
+  if (!opts.length) return {kind: 'stay', target, why: `${me.name} has no supported attack, so it takes the Dodge action`};
+  if (bestOption(me, opts, target, view)) return {kind: 'stay', target, why: `${picked.why}; already in range`};
+  if (me.params.stance === 'hold') {
+    return {kind: 'stay', target, why: `${me.name} holds position`};
+  }
+  const tryReach = (maxFt, dash) => {
+    const map = view.reachFor(me, maxFt);
+    let best = null;
+    for (const [k, node] of map) {
+      if (node.passOnly || !node.prev) continue;
+      if (!bestOption(me, opts, target, view, node.cell)) continue;
+      if (!best || node.cost < best.node.cost || (node.cost === best.node.cost && k < best.k)) best = {k, node, map};
+    }
+    if (best) return {kind: 'move', target, path: pathTo(best.map, best.node.cell), dash, ft: best.node.cost, why: `${picked.why}; moves ${best.node.cost} ft${dash ? ' (Dash)' : ''} into range`};
+    return {map};
+  };
+  const normal = tryReach(me.speedFt, false);
+  if (normal.kind) return normal;
+  const dashed = tryReach(me.speedFt * 2, true);
+  if (dashed.kind) return dashed;
+  // Cannot reach this turn: run at the target as far as possible.
+  const map = dashed.map;
+  let closest = null;
+  for (const node of map.values()) {
+    if (node.passOnly || !node.prev) continue;
+    const gap = gapFt({...me, cell: node.cell}, target, view.cellFt);
+    if (!closest || gap < closest.gap || (gap === closest.gap && node.cost < closest.node.cost)) closest = {gap, node};
+  }
+  if (!closest) return {kind: 'stay', target, why: `${me.name} cannot find a way toward ${target.name}`};
+  return {kind: 'move', target, path: pathTo(map, closest.node.cell), dash: true, ft: closest.node.cost, why: `${picked.why}; cannot reach this turn, so it Dashes toward it`};
+}
+
+/**
+ * The action to take for a slot ('action' or 'bonus') from where the creature stands now.
+ * Healing first when an ally (or itself) is at or below the heal threshold and the heal is worth at least the best attack.
+ * Returns {option, targetId, ev, why} or null.
+ */
+export function chooseAction(me, view, slot, plannedTargetId = null) {
+  const foes = enemiesOf(me, view);
+  let attack = null;
+  const opts = offensive(me, slot);
+  if (opts.length && foes.length) {
+    const reachable = foes.filter(f => opts.some(o => inRange(me, o, f, view)));
+    const planned = reachable.find(f => f.id === plannedTargetId);
+    const pick = planned ? {target: planned, why: `${me.name} attacks ${planned.name}`} : pickTarget(me, reachable, view);
+    if (pick) {
+      const best = bestOption(me, opts, pick.target, view);
+      if (best) attack = {option: best.option, targetId: pick.target.id, ev: best.ev, why: `${pick.why}. ${best.option.name}: ${best.why} = ${best.ev.toFixed(1)} expected`};
+    }
+  }
+  let heal = null;
+  if (me.params.healBelow > 0) {
+    const hurt = [me, ...alliesOf(me, view)].filter(c => c.state !== 'dead' && pctHp(c) <= me.params.healBelow)
+      .sort((a, b) => pctHp(a) - pctHp(b) || String(a.id).localeCompare(String(b.id)));
+    for (const t of hurt) {
+      const cands = healing(me, slot).filter(o => inRange(me, o, t, view) || (t.id === me.id));
+      const best = cands.map(o => ({o, ev: expectedHeal(o, t)})).sort((a, b) => b.ev - a.ev)[0];
+      if (best && best.ev > 0) { heal = {option: best.o, targetId: t.id, ev: best.ev, why: `${me.name} heals ${t.name}, who is at ${Math.round(pctHp(t))}% (threshold ${me.params.healBelow}%): ${best.o.name} restores up to ${best.ev.toFixed(1)}`}; break; }
+    }
+  }
+  if (heal && (!attack || heal.ev >= attack.ev)) return heal;
+  return attack;
+}
+
+/** Opportunity attacks a path provokes: [{step, attackerId}] where step indexes the path cell that leaves reach. */
+export function provokedAttacks(me, path, view, spentReactions = new Set()) {
+  const out = [];
+  for (const foe of enemiesOf(me, view)) {
+    if (spentReactions.has(foe.id) || foe.statuses?.some?.(s => ['incapacitated', 'paralyzed', 'stunned', 'unconscious'].includes(s))) continue;
+    const reach = Math.max(0, ...foe.options.filter(o => o.kind === 'attack' && o.melee && o.slot === 'action' && o.affordable !== false).map(o => o.reach ?? 5));
+    if (!reach) continue;
+    let prev = me.cell;
+    for (let s = 0; s < path.length; s++) {
+      const was = gapFt({...me, cell: prev}, foe, view.cellFt) <= reach;
+      const now = gapFt({...me, cell: path[s]}, foe, view.cellFt) <= reach;
+      if (was && !now) { out.push({step: s, attackerId: foe.id}); break; }
+      prev = path[s];
+    }
+  }
+  return out.sort((a, b) => a.step - b.step);
+}
+export const cellKey = key;

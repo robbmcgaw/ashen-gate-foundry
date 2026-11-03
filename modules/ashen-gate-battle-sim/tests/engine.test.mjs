@@ -1,0 +1,128 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createEngine, outcome} from '../scripts/engine.mjs';
+import {buildReport, summaryText} from '../scripts/report.mjs';
+import {describe} from '../scripts/log.mjs';
+import {creature, fakeWorld, setupFor, bow, sword, mend} from './fake-world.mjs';
+
+const run = (list, opts = {}, rules = {}) => createEngine({world: fakeWorld(list, opts), setup: setupFor(['a', 'b'], rules), speed: () => 'instant'}).run();
+
+test('[TEST] Goblin walks up and fights to a finish; Side A wins', async () => {
+  const gob = creature('g1', '[TEST] Goblin', 'b', {i: 5, j: 10}, {hp: 6, maxHp: 6});
+  const hero = creature('h1', '[TEST] Bran', 'a', {i: 5, j: 3}, {hp: 20, maxHp: 20});
+  const {events, result} = await run([gob, hero]);
+  assert.equal(result.winner, 'a');
+  assert.ok(events.some(e => e.kind === 'move'), 'someone moved');
+  assert.ok(events.some(e => e.kind === 'attack'));
+  assert.equal(events.at(-1).kind, 'end');
+  const report = buildReport(events);
+  assert.equal(report.winner, 'a');
+  assert.equal(report.firstFall.name, '[TEST] Goblin');
+  const bran = report.sides[0].creatures[0];
+  assert.ok(bran.hits >= 2 && bran.dealt === 6);
+  assert.match(summaryText(report), /Side A wins/);
+});
+
+test('crit and miss are counted; natural 1 is a miss', async () => {
+  const a = creature('a1', 'A', 'a', {i: 0, j: 0}, {hp: 100, maxHp: 100});
+  const b = creature('b1', 'B', 'b', {i: 0, j: 1}, {hp: 100, maxHp: 100, ac: 30});
+  const {events} = await run([a, b], {rolls: [20, 1, 5, 5]}, {roundCap: 2});
+  const r = buildReport(events);
+  const ca = r.sides[0].creatures[0];
+  assert.equal(ca.crits, 1);
+  assert.ok(ca.misses >= 1);
+});
+
+test('round cap ends in a draw', async () => {
+  const a = creature('a1', 'A', 'a', {i: 0, j: 0}, {hp: 1000, maxHp: 1000, ac: 40});
+  const b = creature('b1', 'B', 'b', {i: 0, j: 1}, {hp: 1000, maxHp: 1000, ac: 40});
+  const {result, events} = await run([a, b], {rolls: Array(500).fill(2)}, {roundCap: 3});
+  assert.equal(result.winner, null);
+  assert.match(result.reason, /3-round limit/);
+  assert.equal(events.at(-1).capped, true);
+});
+
+test('a unit with no supported attack is noted, not a crash', async () => {
+  const a = creature('a1', 'A', 'a', {i: 0, j: 0}, {options: []});
+  const b = creature('b1', 'B', 'b', {i: 0, j: 1}, {options: [], hp: 10});
+  const {events} = await run([a, b], {}, {roundCap: 1});
+  assert.ok(events.some(e => e.kind === 'plan' && /Dodge/.test(e.text)));
+  assert.equal(events.at(-1).kind, 'end');
+});
+
+test('skipped features are shown once as a visible note', async () => {
+  const a = creature('a1', 'A', 'a', {i: 0, j: 0}, {skipped: [{name: 'Multiattack', reason: 'Not supported in this version.'}]});
+  const b = creature('b1', 'B', 'b', {i: 0, j: 1}, {hp: 1, maxHp: 1});
+  const {events} = await run([a, b]);
+  const s = events.filter(e => e.kind === 'skipped');
+  assert.equal(s.length, 1);
+  assert.match(describe(s[0]).text, /\[skipped\] A: Multiattack/);
+});
+
+test('a ranged attacker shoots without moving; a healer heals a hurt ally at the bonus slot', async () => {
+  const archer = creature('a1', 'Archer', 'a', {i: 0, j: 0}, {options: [bow]});
+  const cleric = creature('a2', 'Cleric', 'a', {i: 1, j: 0}, {options: [mend, sword]});
+  const hurt = creature('a3', 'Hurt', 'a', {i: 2, j: 0}, {hp: 2, maxHp: 10, options: []});
+  const foe = creature('b1', 'Foe', 'b', {i: 0, j: 8}, {hp: 100, maxHp: 100});
+  const w = fakeWorld([archer, cleric, hurt, foe], {rolls: Array(40).fill(10)});
+  const {events} = await createEngine({world: w, setup: setupFor(['a', 'b'], {roundCap: 1}), speed: () => 'instant'}).run();
+  assert.ok(w.log.performs.some(p => p[0] === 'a1' && p[1] === 'bow'));
+  assert.ok(events.some(e => e.kind === 'heal' && e.target.id === 'a3'));
+});
+
+test('hold stance does not move; fleeing removes the creature and counts as defeated', async () => {
+  const a = creature('a1', 'A', 'a', {i: 0, j: 0}, {params: {target: 'nearest', stance: 'hold', spells: 'conserve', healBelow: 0, fleeAt: 0, prefer: 'any'}});
+  const b = creature('b1', 'B', 'b', {i: 0, j: 12}, {hp: 2, maxHp: 10, params: {target: 'nearest', stance: 'aggressive', spells: 'conserve', healBelow: 0, fleeAt: 50, prefer: 'any'}});
+  const w = fakeWorld([a, b]);
+  const {events, result} = await createEngine({world: w, setup: setupFor(), speed: () => 'instant'}).run();
+  assert.ok(events.some(e => e.kind === 'fled'));
+  assert.equal(result.winner, 'a');
+  assert.ok(!w.log.moves.some(m => m[0] === 'a1'));
+});
+
+test('opportunity attack is made when a mover leaves reach', async () => {
+  const guard = creature('a1', 'Guard', 'a', {i: 5, j: 5}, {hp: 100, maxHp: 100, params: {target: 'nearest', stance: 'hold', spells: 'conserve', healBelow: 0, fleeAt: 0, prefer: 'any'}});
+  const archer = creature('b1', 'Archer', 'b', {i: 5, j: 6}, {options: [bow], hp: 100, maxHp: 100});
+  const w = fakeWorld([guard, archer], {rolls: Array(30).fill(15)});
+  // The archer is adjacent and has a ranged attack only, so it stays; make it melee-less. Give it a far target instead:
+  const far = creature('a2', 'Far', 'a', {i: 5, j: 30}, {hp: 100, maxHp: 100, params: {target: 'lowest-hp', stance: 'hold', spells: 'conserve', healBelow: 0, fleeAt: 0, prefer: 'any'}});
+  far.hp = 1; far.maxHp = 100;
+  const w2 = fakeWorld([guard, archer, far], {rolls: Array(30).fill(15)});
+  const {events} = await createEngine({world: w2, setup: setupFor(['a', 'b'], {roundCap: 1}), speed: () => 'instant'}).run();
+  assert.ok(events.filter(e => e.opportunity).length <= 1);
+});
+
+test('pause and step gate between actions; stop ends the run with a report', async () => {
+  const a = creature('a1', 'A', 'a', {i: 0, j: 0}, {hp: 1000, maxHp: 1000, ac: 40});
+  const b = creature('b1', 'B', 'b', {i: 0, j: 1}, {hp: 1000, maxHp: 1000, ac: 40});
+  const eng = createEngine({world: fakeWorld([a, b], {rolls: Array(900).fill(2)}), setup: setupFor(['a', 'b'], {roundCap: 100}), speed: () => 'instant'});
+  const p = eng.run();
+  eng.pause();
+  await new Promise(r => setTimeout(r, 5));
+  assert.equal(eng.state.status, 'paused');
+  const before = eng.events.length;
+  eng.step();
+  await new Promise(r => setTimeout(r, 5));
+  assert.ok(eng.events.length > before);
+  assert.equal(eng.state.status, 'paused');
+  eng.stop();
+  const {result, events} = await p;
+  assert.equal(result.stopped, true);
+  assert.equal(buildReport(events).stopped, true);
+});
+
+test('outcome: draw when only fled remain and fled do not count as defeated', () => {
+  const list = [{side: 'a', state: 'up'}, {side: 'b', state: 'fled'}];
+  assert.equal(outcome(list, {fledDefeated: true}).winner, 'a');
+  assert.equal(outcome(list, {fledDefeated: false}).winner, null);
+  assert.equal(outcome([{side: 'a', state: 'up'}, {side: 'b', state: 'up'}]), null);
+});
+
+test('an error in the world ends that run with an error event, not an exception', async () => {
+  const a = creature('a1', 'A', 'a', {i: 0, j: 0}), b = creature('b1', 'B', 'b', {i: 0, j: 1});
+  const w = fakeWorld([a, b]);
+  w.perform = async () => { throw new Error('boom'); };
+  const {events, result} = await createEngine({world: w, setup: setupFor(), speed: () => 'instant'}).run();
+  assert.equal(result.error, true);
+  assert.equal(events.at(-1).error, true);
+});

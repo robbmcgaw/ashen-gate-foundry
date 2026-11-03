@@ -1,0 +1,101 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {capture, restore, focusSelector} from '../scripts/keep-view.mjs';
+import {windowHtml, logHtml, lineHtml} from '../scripts/view.mjs';
+import {normalizeSetup} from '../scripts/plan.mjs';
+import {MODULE_ID} from '../scripts/constants.mjs';
+import {creature, fakeWorld, setupFor} from './fake-world.mjs';
+import {createEngine} from '../scripts/engine.mjs';
+import {buildReport} from '../scripts/report.mjs';
+
+globalThis.foundry = {applications: {api: {ApplicationV2: class { constructor(o) { this.options = o; } }}}};
+const {BattleSimApp} = await import('../scripts/app.mjs');
+
+class El {
+  constructor(attrs = {}, tag = 'div') { this.attrs = attrs; this.tagName = tag.toUpperCase(); this.scrollTop = 0; this.scrollLeft = 0; this.focused = false; }
+  getAttribute(k) { return this.attrs[k] ?? null; }
+  focus() { this.focused = true; }
+}
+function fakeContent() {
+  const c = {els: [], focusables: [], dataset: {}, addEventListener() {}, matches: () => false,
+    set innerHTML(html) { this._html = html; this.els = [...html.matchAll(/data-keep="([^"]+)"/g)].map(m => new El({'data-keep': m[1]})); this.btn = /data-action="run"/.test(html) ? new El({'data-action': 'run'}, 'button') : null; },
+    get innerHTML() { return this._html; },
+    querySelectorAll(sel) { return sel === '[data-keep]' ? this.els : []; },
+    querySelector(sel) { return this.btn && sel.includes('data-action="run"') ? this.btn : null; },
+    contains(el) { return el === this.old; }};
+  return c;
+}
+
+const baseCtx = (over = {}) => ({version: '0.1.0', tab: 'setup', subtab: 'scene', speed: 'watch', draft: normalizeSetup({}, []), tokens: [], counts: {}, dirty: false, running: false, selectedToken: null,
+  run: {status: 'idle', round: 0, events: []}, report: null, scene: {id: 'S', name: '[TEST] Arena', sim: null}, simScenes: [], blocked: '', runBlocked: 'View a sim scene to run.', ...over});
+
+test('scroll positions and focus survive a re-render', () => {
+  const content = fakeContent();
+  content.innerHTML = '<div data-keep="pane"></div><ol data-keep="log"></ol><button data-action="run">';
+  const [pane, log] = content.els;
+  pane.scrollTop = 240; log.scrollTop = 900;
+  const old = new El({'data-action': 'run'}, 'button'); content.old = old;
+  const snap = capture(content, old);
+  assert.equal(snap.focus, 'button[data-action="run"]');
+  content.innerHTML = '<div data-keep="pane"></div><ol data-keep="log"></ol><button data-action="run">';
+  assert.equal(content.els[0].scrollTop, 0, 'a fresh element starts at the top');
+  restore(content, snap);
+  assert.equal(content.els[0].scrollTop, 240);
+  assert.equal(content.els[1].scrollTop, 900);
+  assert.equal(content.btn.focused, true);
+});
+
+test('the app re-render keeps scroll (replaceHTML path) for a GM', async () => {
+  const game = {user: {isGM: true, id: 'u'}, scenes: [], settings: {}, modules: {get: () => ({api: {lastRun: () => null, readSetup: () => ({})}})}, combats: [], users: []};
+  const app = new BattleSimApp({}, {env: {game, canvas: {scene: null}}, api: () => ({lastRun: () => null, readSetup: () => ({})})});
+  const content = fakeContent();
+  const html = await app._renderHTML();
+  assert.match(html, /Ashen Gate<\/span> \| Battle Sim/);
+  app._replaceHTML(html, content);
+  content.els.find(e => e.getAttribute('data-keep') === 'pane').scrollTop = 123;
+  app._replaceHTML(await app._renderHTML(), content);
+  assert.equal(content.els.find(e => e.getAttribute('data-keep') === 'pane').scrollTop, 123);
+});
+
+test('a non-GM cannot construct the window', () => {
+  assert.throws(() => new BattleSimApp({}, {env: {game: {user: {isGM: false}}}}), /Only the GM/);
+});
+
+test('window: header, three tabs, GM wording, empty states, footer primary on the right', () => {
+  const html = windowHtml(baseCtx());
+  assert.match(html, /<h1><span class="ag-header__brand">Ashen Gate<\/span> \| Battle Sim<\/h1>/);
+  assert.match(html, /class="ag-version">v0\.1\.0/);
+  for (const t of ['Setup', 'Run', 'Results']) assert.ok(html.includes(`</i>${t}</button>`) || html.includes(`${t}</button>`));
+  assert.match(html, /Make a test copy of this scene…/);
+  assert.match(html, /Mark this scene as a sim scene…/);
+  assert.match(html, /<footer class="ag-footer">.*Cancel.*Run simulation/s);
+  assert.doesNotMatch(html, /\b(alpha|beta|preview|experimental)\b/i);
+  assert.match(windowHtml(baseCtx({tab: 'run'})), /Nothing has run yet/);
+  assert.match(windowHtml(baseCtx({tab: 'results'})), /No results yet/);
+});
+test('every clickable is a button or link; icon-only buttons are not used', () => {
+  const html = windowHtml(baseCtx({tab: 'run', run: {status: 'running', round: 1, events: []}, running: true}));
+  assert.doesNotMatch(html, /<(div|span|li)[^>]*data-action/);
+  assert.match(html, /role="radiogroup" aria-label="Speed"/);
+  assert.match(html, /data-action="stop"/);
+});
+test('the running report shows lines with a collapsed Why, and results show the table', async () => {
+  const a = creature('a1', '[TEST] Bran', 'a', {i: 0, j: 0}, {hp: 20, maxHp: 20}), b = creature('b1', '[TEST] Goblin', 'b', {i: 0, j: 4}, {hp: 6, maxHp: 6});
+  const {events} = await createEngine({world: fakeWorld([a, b], {rolls: Array(20).fill(15)}), setup: setupFor(), speed: () => 'instant'}).run();
+  const log = logHtml(events);
+  assert.match(log, /\[TEST\] Bran moves \d+ ft/);
+  assert.match(log, /<details class="bsim-why"><summary>Why<\/summary>/);
+  assert.match(log, /vs AC 12, hit/);
+  const html = windowHtml(baseCtx({tab: 'results', report: buildReport(events)}));
+  assert.match(html, /Side A wins/);
+  assert.match(html, /Post summary to chat \(GM only\)…/);
+  assert.match(html, /<th scope="row">\[TEST\] Bran<\/th>/);
+  assert.equal(lineHtml({kind: 'plan', text: 'x'}), '');
+});
+test('creatures tab: a blocked token shows its reason in words, with no raw ids', () => {
+  const ctx = baseCtx({subtab: 'creatures', scene: {id: 'S', name: 'x', sim: {kind: 'copy'}}, tokens: [{id: 'TKN123', name: '[TEST] Bran', actorName: 'Bran', hp: '5/5', ac: 14, speed: 30, disposition: 1, usable: ['Sword'], skipped: [{name: 'Multiattack', reason: 'Not modelled.'}], problem: 'This token is linked to its actor.'}]});
+  const html = windowHtml(ctx);
+  assert.match(html, /This token is linked to its actor\./);
+  assert.match(html, /Multiattack \(Not modelled\.\)/);
+  assert.doesNotMatch(html.replace(/data-[a-z-]+="[^"]*"|value="[^"]*"/g, ''), /TKN123/);
+});

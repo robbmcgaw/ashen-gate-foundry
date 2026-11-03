@@ -1,0 +1,59 @@
+/** Builds the post-combat report from the event log (so it is the same at every speed). Pure. */
+import {describe} from './log.mjs';
+
+const blank = c => ({id: c.id, name: c.name, side: c.side, dealt: 0, taken: 0, hits: 0, misses: 0, crits: 0, savesForced: 0, savesFailed: 0, healGiven: 0, healReceived: 0, kills: 0, state: 'up', hp: null, maxHp: null, fellRound: null});
+
+export function buildReport(events) {
+  const start = events.find(e => e.kind === 'start');
+  const end = events.find(e => e.kind === 'end');
+  if (!start) return null;
+  const by = new Map(start.creatures.map(c => [c.id, {...blank(c), maxHp: c.maxHp, hp: c.hp}]));
+  const row = p => p && by.get(p.id);
+  const timeline = new Map();
+  const note = (round, text) => { if (!timeline.has(round)) timeline.set(round, {round, notes: [], hp: null}); timeline.get(round).notes.push(text); };
+  let firstFall = null, skipped = 0;
+  const hpDelta = ev => (ev.targetHp ? Math.max(0, ev.targetHp.before - ev.targetHp.after) : 0);
+  for (const ev of events) {
+    const a = row(ev.actor), t = row(ev.target);
+    if (ev.kind === 'attack') {
+      if (a) { if (ev.crit) { a.crits++; a.hits++; } else if (ev.hit) a.hits++; else a.misses++; }
+      if (ev.hit) { if (a) a.dealt += hpDelta(ev); if (t) t.taken += hpDelta(ev); }
+    } else if (ev.kind === 'save' || ev.kind === 'damage') {
+      if (ev.kind === 'save') { if (a) a.savesForced++; if (t && !ev.success) t.savesFailed++; }
+      if (a) a.dealt += hpDelta(ev); if (t) t.taken += hpDelta(ev);
+    } else if (ev.kind === 'heal') {
+      const amt = ev.targetHp ? Math.max(0, ev.targetHp.after - ev.targetHp.before) : 0;
+      if (a) a.healGiven += amt; if (t) t.healReceived += amt;
+    } else if (ev.kind === 'downed') {
+      const v = row(ev.actor); if (v) { v.state = ev.state; v.fellRound = ev.round; }
+      if (ev.by) { const k = row(ev.by); if (k) k.kills++; }
+      if (!firstFall) firstFall = {name: ev.actor.name, round: ev.round};
+      note(ev.round, describe(ev).text);
+    } else if (ev.kind === 'fled') {
+      const v = row(ev.actor); if (v) { v.state = 'fled'; v.fellRound = ev.round; }
+      note(ev.round, describe(ev).text);
+    } else if (ev.kind === 'skipped') skipped++;
+    else if (ev.kind === 'roundEnd') {
+      if (!timeline.has(ev.round)) timeline.set(ev.round, {round: ev.round, notes: [], hp: null});
+      timeline.get(ev.round).hp = ev.hp.map(h => ({name: by.get(h.id)?.name ?? '', hp: h.hp, state: h.state}));
+      for (const h of ev.hp) { const r = by.get(h.id); if (r) { r.hp = h.hp; if (r.state === 'up' && h.state !== 'up') r.state = h.state; } }
+    }
+  }
+  const rounds = Math.max(0, ...events.map(e => e.round ?? 0));
+  const sides = start.sides.map(s => ({...s, creatures: [...by.values()].filter(c => c.side === s.key)}));
+  for (const s of sides) { s.dealt = s.creatures.reduce((n, c) => n + c.dealt, 0); s.taken = s.creatures.reduce((n, c) => n + c.taken, 0); s.standing = s.creatures.filter(c => c.state === 'up').length; }
+  return {winner: end?.winner ?? null, winnerName: end?.winnerName ?? null, reason: end?.reason ?? 'The run did not finish.', stopped: Boolean(end?.stopped), rounds, firstFall, skipped, sides, timeline: [...timeline.values()].sort((x, y) => x.round - y.round)};
+}
+
+/** Short plain text for the GM-only chat summary and for copying. */
+export function summaryText(report) {
+  if (!report) return 'No report yet.';
+  const lines = [`${report.winnerName ? `${report.winnerName} wins` : report.stopped ? 'Stopped' : 'Draw'} after ${report.rounds} round${report.rounds === 1 ? '' : 's'}. ${report.reason}`];
+  if (report.firstFall) lines.push(`First to fall: ${report.firstFall.name} (round ${report.firstFall.round}).`);
+  for (const s of report.sides) {
+    lines.push(`${s.name}: ${s.standing} of ${s.creatures.length} standing, ${s.dealt} damage dealt, ${s.taken} taken.`);
+    for (const c of s.creatures) lines.push(`  ${c.name}: ${c.dealt} dealt, ${c.taken} taken, ${c.hits} hits, ${c.misses} misses, ${c.crits} crits, ${c.healGiven} healed, ${c.kills} kills, ${c.state === 'up' ? 'standing' : c.state}.`);
+  }
+  if (report.skipped) lines.push(`${report.skipped} action${report.skipped === 1 ? ' was' : 's were'} skipped (see the running report).`);
+  return lines.join('\n');
+}
