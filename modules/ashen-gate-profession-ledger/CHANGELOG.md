@@ -1,3 +1,9 @@
+## 0.47.2 — 2026-11-03
+
+**Profession names with a colon now read cleanly in the Ledger.** The Ledger drops a trailing "Profession" from a profession Item name (when the Item has no Manager definition name) after an em dash, en dash, hyphen or colon, any case, so "Alchemy: Profession" is "Alchemy". Before, only dash forms with spaces on both sides were stripped.
+
+- Saved data: unchanged; no migration. Tests are mocked Foundry. Check in Forge: after Manager Sync, the Ledger lists "Alchemy" for the Alchemy profession and still finds its recipes.
+
 ## 0.47.1 — 2026-11-03
 
 **The Ledger no longer writes to player characters because of unrelated changes.** The Battle Sim's write guard caught the recipe-preview republish writing `flags.ashen-gate-profession-ledger.recipePreviews` on real characters while its unlinked token actors (and their Items and effects) fired hooks.
