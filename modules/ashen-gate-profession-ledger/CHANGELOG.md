@@ -1,3 +1,11 @@
+## 0.47.1 — 2026-11-03
+
+**The Ledger no longer writes to player characters because of unrelated changes.** The Battle Sim's write guard caught the recipe-preview republish writing `flags.ashen-gate-profession-ledger.recipePreviews` on real characters while its unlinked token actors (and their Items and effects) fired hooks.
+
+- **Which events republish previews** (still GM client only, debounced 1.5 s, writes only when a preview changed): a world Actor that is a player character whose known recipes (or owner or type) changed; a Recipe Item added, changed or removed on such a character; a world definition Item (Item, Material or Recipe record) changed. Nothing else does: synthetic token actors and their Items and effects, actors that are not in the world, NPCs, HP, spell slots, effects, other Items, and the preview and favorites flags themselves.
+- Other hook handlers do not write flags: the other `updateActor`/Item/Journal hooks only refresh open windows. Every other `setFlag`/`update` in the Ledger runs from a button, a socket request or a Manager progression event, not from a document hook.
+- Saved data: unchanged; no migration. Tests are mocked Foundry. Check in Forge: run a Battle Sim on a scene with player characters (no Guard block naming the Ledger); give a character a recipe (Learn, or Refresh recipes) and open Individual: the preview still appears.
+
 ## 0.47.0 — 2026-11-03
 
 **Activity cards are organized.** A Recipe with `kind: "activity"` can now carry a structured `effect` (docs/activity-effect-schema.md), and its card shows it as labelled rows instead of one long Effect paragraph.

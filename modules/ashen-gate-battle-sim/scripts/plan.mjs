@@ -22,7 +22,7 @@ export function normalizeParams(raw = {}, base = DEFAULT_PARAMS) {
 /** Side defaults overlaid with the token's own overrides (only keys it sets). */
 export const effectiveParams = (sideParams, override) => normalizeParams(override ?? {}, normalizeParams(sideParams ?? {}));
 
-export const DEFAULT_RULES = Object.freeze({fullStart: true, ambush: false, fledDefeated: true, roundCap: DEFAULT_ROUND_CAP, chatCards: false, pan: true, allowFlagWrites: false});
+export const DEFAULT_RULES = Object.freeze({fullStart: true, ambush: false, fledDefeated: true, roundCap: DEFAULT_ROUND_CAP, chatCards: false, pan: true, allowFlagWrites: false, avoidFriendlyFire: true});
 
 const sideName = i => `Side ${SIDE_KEYS[i].toUpperCase()}`;
 
@@ -43,7 +43,7 @@ export function normalizeSetup(raw = {}, tokenIds = []) {
   const cap = Math.round(Number(r.roundCap));
   const rules = {
     fullStart: r.fullStart !== false, ambush: r.ambush === true, fledDefeated: r.fledDefeated !== false,
-    roundCap: Number.isFinite(cap) && cap >= 1 ? Math.min(200, cap) : DEFAULT_ROUND_CAP, chatCards: r.chatCards === true, pan: r.pan !== false, allowFlagWrites: r.allowFlagWrites === true
+    roundCap: Number.isFinite(cap) && cap >= 1 ? Math.min(200, cap) : DEFAULT_ROUND_CAP, chatCards: r.chatCards === true, pan: r.pan !== false, allowFlagWrites: r.allowFlagWrites === true, avoidFriendlyFire: r.avoidFriendlyFire !== false
   };
   return {sides, assignments, rules};
 }

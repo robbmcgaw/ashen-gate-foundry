@@ -2,6 +2,7 @@ import {MODULE_ID, planRecord, flatten, getPath, equal, isPlainObject, baselineF
 import {withSourceLabel} from './source-label.js';
 import {canonicalDefinition, replacingSourceFlag} from './source-projection.mjs';
 import {isArtPath, artDecision, artLabel, artSentence} from './art-fields.js';
+import {keptEdit, keptSentence} from './kept-edits.js';
 /**
  * Opt-in update of existing Actors on re-import (0.19.0).
  * An Actor is matched only by the canonical id in Manager's source flag, never by name.
@@ -65,13 +66,13 @@ export function planActor(record, raws, {updateExisting = false, includeDrafts =
   if (!isPlainObject(baseline)) return {action: 'blocked', reason: 'No record of the last import on this Actor, so GM edits cannot be told apart from package changes. Update it by hand.', changes: []};
   if (raw.type !== data.type) return {action: 'blocked', reason: `Actor type differs (${raw.type} in the world, ${data.type} in the package).`, changes: []};
 
-  const changes = [], notes = [], fields = {}, artKept = [];
+  const changes = [], notes = [], fields = {}, artKept = [], keptEdits = [];
   for (const [path, incoming] of Object.entries(ownedActorFields(data))) {
     const live = getPath(raw, path);
     if (equal(live, incoming)) continue;
     // 0.70.0 "art is always yours": a portrait, token image or ring the GM changed is kept, never replaced by an update.
     if (isArtPath(path) && artDecision(path, live, incoming, baseline) === 'keep') { artKept.push({path, label: artLabel(path, 'Actor'), live: show(live), package: show(incoming)}); continue; }
-    if (own(baseline, path) && equal(baseline[path], incoming)) continue; // GM edit; package unchanged
+    if (own(baseline, path) && equal(baseline[path], incoming)) { keptEdits.push(keptEdit(path, live, incoming, show)); continue; } // GM edit; package unchanged (0.108.1: reported, not silent)
     if (typeof incoming === 'string' && isBundled(incoming)) {notes.push(`${path} points to ZIP artwork; not changed on update`); continue;}
     fields[path] = incoming;
     const gmEdit = own(baseline, path) && !equal(live, baseline[path]);
@@ -129,9 +130,11 @@ export function planActor(record, raws, {updateExisting = false, includeDrafts =
     if (textKeys.length) changes.push(`record text: ${textKeys.join(', ')} (NPC Codex and other readers see the new text)`);
   }
   if (artKept.length) notes.push(`${artSentence(artKept.map(a => a.path), 'Actor')} (${artKept.map(a => a.label).join(', ')})`);
+  if (!changes.length && keptEdits.length) return {action: 'local', reason: `No package changes since your last import. Kept your values: ${keptSentence(keptEdits)}.${notes.length ? ` ${notes.join('; ')}.` : ''}`, changes: [], artKept, keptEdits};
   if (!changes.length) return {action: 'unchanged', reason: `Actor already matches the package.${notes.length ? ` ${notes.join('; ')}.` : ''}`, changes: [], artKept};
+  if (keptEdits.length) notes.push(`Kept your values: ${keptSentence(keptEdits)}`);
   return {action: 'update', reason: `Updates ${changes.length} definition change(s); HP, XP, level, conditions, player items, folder, ownership and other modules' data are kept.${notes.length ? ` ${notes.join('; ')}.` : ''}`,
-    patch: {fields, items, touched}, changes, artKept};
+    patch: {fields, items, touched}, changes, artKept, keptEdits};
 }
 
 /** Writes a planned update. GM only. Items first, so a failed run leaves the old baseline and can be re-run. */

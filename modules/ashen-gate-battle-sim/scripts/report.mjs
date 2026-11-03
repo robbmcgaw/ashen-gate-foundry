@@ -13,6 +13,7 @@ export function buildReport(events) {
   const note = (round, text) => { if (!timeline.has(round)) timeline.set(round, {round, notes: [], hp: null}); timeline.get(round).notes.push(text); };
   let firstFall = null, skipped = 0;
   const writes = [];
+  const skippedRows = new Map();
   const hpDelta = ev => (ev.targetHp ? Math.max(0, ev.targetHp.before - ev.targetHp.after) : 0);
   for (const ev of events) {
     const a = row(ev.actor), t = row(ev.target);
@@ -34,7 +35,11 @@ export function buildReport(events) {
       const v = row(ev.actor); if (v) { v.state = 'fled'; v.fellRound = ev.round; }
       note(ev.round, describe(ev).text);
     } else if (ev.kind === 'write') writes.push(ev);
-    else if (ev.kind === 'skipped') skipped++;
+    else if (ev.kind === 'skipped') {
+      skipped++;
+      const row = skippedRows.get(ev.reason) ?? {reason: ev.reason, count: 0, creatures: new Set()};
+      row.count++; row.creatures.add(ev.actor?.name ?? ''); skippedRows.set(ev.reason, row);
+    }
     else if (ev.kind === 'roundEnd') {
       if (!timeline.has(ev.round)) timeline.set(ev.round, {round: ev.round, notes: [], hp: null});
       timeline.get(ev.round).hp = ev.hp.map(h => ({name: by.get(h.id)?.name ?? '', hp: h.hp, state: h.state}));
@@ -44,7 +49,7 @@ export function buildReport(events) {
   const rounds = Math.max(0, ...events.map(e => e.round ?? 0));
   const sides = start.sides.map(s => ({...s, creatures: [...by.values()].filter(c => c.side === s.key)}));
   for (const s of sides) { s.dealt = s.creatures.reduce((n, c) => n + c.dealt, 0); s.taken = s.creatures.reduce((n, c) => n + c.taken, 0); s.standing = s.creatures.filter(c => c.state === 'up').length; }
-  return {winner: end?.winner ?? null, winnerName: end?.winnerName ?? null, reason: end?.reason ?? 'The run did not finish.', stopped: Boolean(end?.stopped), rounds, firstFall, skipped, writes: writes.map(w => ({verdict: w.verdict, text: w.text, actor: w.actor, count: w.count})), sides, timeline: [...timeline.values()].sort((x, y) => x.round - y.round)};
+  return {winner: end?.winner ?? null, winnerName: end?.winnerName ?? null, reason: end?.reason ?? 'The run did not finish.', stopped: Boolean(end?.stopped), rounds, firstFall, skipped, skippedTable: [...skippedRows.values()].map(r => ({reason: r.reason, count: r.count, creatures: [...r.creatures].filter(Boolean).sort()})).sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason)), writes: writes.map(w => ({verdict: w.verdict, text: w.text, actor: w.actor, count: w.count})), sides, timeline: [...timeline.values()].sort((x, y) => x.round - y.round)};
 }
 
 /** Short plain text for the GM-only chat summary and for copying. */
