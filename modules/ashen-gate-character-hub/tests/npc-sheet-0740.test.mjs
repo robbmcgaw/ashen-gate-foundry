@@ -425,3 +425,11 @@ test('GM sections are GM only and nothing parses or rewrites Details', async () 
   const src = read('../scripts/npc-gm-sections.mjs') + read('../scripts/npc-views.mjs') + read('../scripts/npc-sheet.mjs');
   assert.doesNotMatch(src, /biography|parseGm|splitBlocks|gmSectionsBackup|Move GM sections/, 'no Details parsing or move actions');
 });
+
+test('header polish (0.74.4): bigger tile numbers, HP controls centered', () => {
+  assert.match(block('.agnpc-app .agnpc-tiles .agch-tile__value'), /font-size: calc\(var\(--ag-text-lg\) \* 1\.5\); font-weight: 600/);
+  assert.match(block('.agnpc-app .agnpc-hp__adjust {'), /justify-content: center/);
+  assert.match(block('.agnpc-app .agnpc-hp {'), /justify-items: center/);
+  assert.match(block('.agnpc-app .agnpc-hp__adjust .agnpc-hint'), /text-align: center/);
+  assert.match(block('@container (max-width: 640px)'), /repeat\(2/, 'the 2x2 wrap stays');
+});

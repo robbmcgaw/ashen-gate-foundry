@@ -3,7 +3,10 @@
 .agnpc-app .agnpc-portrait { display: block; width: calc(var(--ag-row-h) * 2.5); height: calc(var(--ag-row-h) * 2.5); object-fit: cover; border-radius: var(--ag-radius); border: 1px solid var(--ag-border); }
 .agnpc-app .agnpc-portrait__btn { padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--ag-radius); }
 .agnpc-app .agnpc-portrait__btn:focus-visible { outline: 2px solid var(--ag-accent); outline-offset: 2px; }
-.agnpc-app .agnpc-hp__adjust { align-items: flex-end; }
+.agnpc-app .agnpc-hp { justify-items: center; }
+.agnpc-app .agnpc-hp > .agch-hp__bar { width: 100%; }
+.agnpc-app .agnpc-hp__adjust { align-items: flex-end; justify-content: center; text-align: center; }
+.agnpc-app .agnpc-hp__adjust .agnpc-hint { flex: 1 1 100%; text-align: center; }
 .agnpc-app .agnpc-field { display: grid; gap: 0; font-size: var(--ag-text-xs); color: var(--ag-muted); }
 .agnpc-app .agnpc-hp__amount { width: 7rem; text-align: center; }
 .agnpc-app .agnpc-hint { font-size: var(--ag-text-xs); }
@@ -58,3 +61,6 @@
 .agnpc-app .agnpc-readaloud__text { margin: 0; padding: var(--ag-space-3) var(--ag-space-4); border-left: 3px solid var(--ag-accent); border-radius: var(--ag-radius-sm); background: var(--agch-bg-sunken); font-style: italic; }
 .agnpc-app .agnpc-readaloud__text p, .agnpc-app .agnpc-gmtext { margin: 0 0 var(--ag-space-2); white-space: pre-line; overflow-wrap: anywhere; }
 .agnpc-app .agnpc-gmsec { margin-bottom: var(--ag-space-3); }
+/* 0.74.4: bigger stat numbers; the tiles keep one height (the grid stretches them) and the 2x2 wrap. */
+.agnpc-app .agnpc-tiles .agch-tile__value, .agnpc-app .agnpc-tiles .agch-tile__roll { font-size: calc(var(--ag-text-lg) * 1.5); font-weight: 600; line-height: 1.2; }
+.agnpc-app .agnpc-tiles .agch-tile { align-content: center; }
