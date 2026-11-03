@@ -18,7 +18,7 @@ export const GM_PROTECT = Object.freeze({ groups: ['tokens'], tools: { tokens: [
 export function hidingInput(state, isGM) {
   return {
     policy: state?.toolPolicy ?? { v: 1, groups: {} },
-    options: { switches: { regions: state?.hideRegionControls === true, notes: state?.hideNoteControls === true }, protect: isGM ? GM_PROTECT : {}, keepTokens: state?.dockSceneControls === true }
+    options: { switches: { regions: state?.hideRegionControls === true, notes: state?.hideNoteControls === true }, protect: isGM ? GM_PROTECT : {}, keepTokens: state?.dockSceneControls === true, tokensOnly: !isGM && state?.dockSceneControls === true }
   };
 }
 /** A stand-in controls object with every catalog group and tool, to learn which groups a policy removes. */

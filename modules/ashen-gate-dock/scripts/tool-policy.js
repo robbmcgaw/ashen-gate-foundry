@@ -78,9 +78,9 @@ export function hiddenCount(policy, groupId) {
 /**
  * What to hide in a controls object as the hook gives it (object keyed by group name; older cores an array of {name}):
  * `{ groups: [names], tools: {group: [ids]} }`. `switches` = {regions: bool, notes: bool} (true = hide that group). `protect` = {groups, tools:{group:[ids]}} that are
- * never hidden. `keepTokens` forces Select visible in the Tokens group (the docked layout needs a tool to stay).
+ * never hidden. `tokensOnly` hides every group but Tokens (the player view while the scene controls are docked: before 0.2.1 the dock hid the group buttons, so a docked player only ever had the Tokens group; they must not gain groups). `keepTokens` forces Select visible in the Tokens group (the docked layout needs a tool to stay).
  */
-export function planHiding(controls, policy, { switches = {}, protect = {}, keepTokens = false } = {}) {
+export function planHiding(controls, policy, { switches = {}, protect = {}, keepTokens = false, tokensOnly = false } = {}) {
   const groups = [], tools = {};
   const list = Array.isArray(controls) ? controls.map(c => [c?.name, c]) : Object.entries(controls ?? {});
   const protectedGroup = id => (protect.groups ?? []).includes(id);
@@ -88,7 +88,7 @@ export function planHiding(controls, policy, { switches = {}, protect = {}, keep
   for (const [id, group] of list) {
     if (!id || !group) continue;
     const switched = SWITCHED_GROUPS[id] ? switches[id] === true : false;
-    const hideGroup = (switched || !groupVisible(policy, id)) && !protectedGroup(id);
+    const hideGroup = (switched || !groupVisible(policy, id) || (tokensOnly && id !== 'tokens')) && !protectedGroup(id);
     if (hideGroup) { groups.push(id); continue; }
     const present = Array.isArray(group.tools) ? group.tools.map(t => t?.name) : Object.keys(group.tools ?? {});
     for (const tid of present) {
