@@ -1,3 +1,7 @@
+## 0.107.1 — 2026-11-03
+
+**The player dock's Ashen Gate menu offers Downtime.** Ashen Gate | Downtime (new module) has an Actors-sidebar launcher like the other player-facing modules, and the dock menu now lists it with the same name and icon, so a player with the dock keeps access. It is shown only when Downtime is installed and enabled and its Player Access allows the player. Nothing else changes; no saved data.
+
 ## 0.107.0 — 2026-11-03
 
 **Players with the dock no longer see the Actors sidebar launchers, and the dock settings are in one place.**
