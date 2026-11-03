@@ -127,3 +127,27 @@ test('the engine reports applied, refused and ended effects, expires at turn edg
   assert.deepEqual(rep.effects.find(e => e.name === 'Prone'), {name: 'Prone', applied: 1, blocked: 0, ended: 1});
   assert.match(summaryText(rep), /Conditions and effects: Prone applied 1, ended 1; Poisoned applied 0, did not apply 1\./);
 });
+
+import {speedOf} from '../scripts/foundry-world.mjs';
+import {planMovement} from '../scripts/ai.mjs';
+import {openGrid} from '../scripts/grid.mjs';
+
+test('speed comes from the prepared speeds: 0 stays 0, 30 is assumed only when nothing is set', () => {
+  assert.deepEqual(speedOf({speeds: {walk: 0}}), {ft: 0, assumed: false});
+  assert.deepEqual(speedOf({speeds: {walk: 0, fly: 40}}), {ft: 40, assumed: false});
+  assert.deepEqual(speedOf({speeds: {walk: 25}}), {ft: 25, assumed: false});
+  assert.deepEqual(speedOf({speeds: {walk: null, fly: ''}}), {ft: 30, assumed: true});
+  assert.deepEqual(speedOf({walk: 40}), {ft: 30, assumed: true}, 'the deprecated movement.walk shim is not read');
+  assert.deepEqual(speedOf(undefined), {ft: 30, assumed: true});
+});
+
+test('a creature with Speed 0 does not move and says why; the engine notes an assumed speed', async () => {
+  const me = creature('m', 'Grappled', 'a', {i: 0, j: 0}, {speedFt: 0, statuses: ['grappled']});
+  const foe = creature('f', 'Foe', 'b', {i: 0, j: 6}, {});
+  const v = {cellFt: 5, creatures: [me, foe], grid: openGrid(), lastTargets: new Map(), reachFor: (c, ft) => new Map([['0,0', {cell: {i: 0, j: 0}, cost: 0, prev: null}], ...(ft > 0 ? [['0,1', {cell: {i: 0, j: 1}, cost: 5, prev: '0,0'}]] : [])])};
+  const p = planMovement(me, v);
+  assert.equal(p.kind, 'stay'); assert.match(p.why, /cannot move \(Speed 0: grappled\)/);
+  const a = creature('a1', 'Wolf', 'a', {i: 0, j: 0}, {speedAssumed: true});
+  const { events } = await createEngine({world: fakeWorld([a, creature('b1', 'Elk', 'b', {i: 0, j: 1}, {hp: 1, maxHp: 1})]), setup: setupFor(['a', 'b'], {roundCap: 1}), speed: () => 'instant'}).run();
+  assert.ok(events.some(e => e.kind === 'note' && /no walking or flying speed set, so the sim assumes 30 ft/.test(e.text)));
+});

@@ -96,7 +96,7 @@ test('Legendary Resistance comes from dnd5e legres or a limited-use feature, and
 
   // in a save: the failed save becomes a success, takes no damage with onSave none, and one resistance is used
   let spent = 0;
-  const mkA = (id, hp, extra = {}) => ({id, name: id, system: {attributes: {hp: {value: hp, max: hp, temp: 0}, ac: {value: 12}, movement: {walk: 30}}, abilities: {}, ...extra}, items: new Map(), statuses: new Set(),
+  const mkA = (id, hp, extra = {}) => ({id, name: id, system: {attributes: {hp: {value: hp, max: hp, temp: 0}, ac: {value: 12}, movement: {speeds: {walk: 30}}}, abilities: {}, ...extra}, items: new Map(), statuses: new Set(),
     async applyDamage(d, o) { this.hit = (this.hit ?? 0) + 1; }, async rollSavingThrow() { return [{total: 3}]; }, async toggleStatusEffect() {}, async update() { spent++; }});
   const boss = mkA('boss', 100, {resources: {legres: {max: 2, spent: 0, value: 2}}}), cas = mkA('cas', 30);
   const activity = {id: 'a1', async use() { return {ok: true}; }, async rollDamage() { return [{total: 20, options: {type: 'fire'}}]; }, damage: {parts: [1]}};

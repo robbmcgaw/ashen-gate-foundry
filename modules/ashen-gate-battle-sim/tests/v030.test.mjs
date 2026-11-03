@@ -13,7 +13,7 @@ globalThis.foundry = globalThis.foundry ?? {applications: {api: {ApplicationV2: 
 // ---------- death saves, per side ----------
 function rig({type = 'character', mode = 'auto', hp = 10, max = 10, death = {success: 0, failure: 0}, damage = 4, crit = false, important = false} = {}) {
   const calls = [];
-  const mkActor = (id, t, hpv, extra = {}) => { const a = {id, name: id, type: t, system: {attributes: {hp: {value: hpv, max, temp: 0}, ac: {value: 5}, movement: {walk: 30}, death: {...death}}, abilities: {}, traits: {important}}, items: new Map(), statuses: new Set(), ...extra};
+  const mkActor = (id, t, hpv, extra = {}) => { const a = {id, name: id, type: t, system: {attributes: {hp: {value: hpv, max, temp: 0}, ac: {value: 5}, movement: {speeds: {walk: 30}}, death: {...death}}, abilities: {}, traits: {important}}, items: new Map(), statuses: new Set(), ...extra};
     a.applyDamage = async (d, o) => { const dmg = d.reduce((n, x) => n + x.value, 0) * (o.multiplier ?? 1); a.system.attributes.hp.value = Math.max(0, a.system.attributes.hp.value - dmg); };
     a.calculateDamage = (d, o) => ({amount: d.reduce((n, x) => n + x.value, 0) * (o.multiplier ?? 1)});
     a.toggleStatusEffect = async (s, o) => { calls.push(['status', id, s, o?.active]); if (o?.active === false) a.statuses.delete(s); else a.statuses.add(s); };

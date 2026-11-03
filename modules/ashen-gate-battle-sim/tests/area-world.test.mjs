@@ -9,7 +9,7 @@ globalThis.Roll = class { constructor(f) { this.f = f; } evaluateSync({maximize}
 
 function mk(id, hp, saveTotal) {
   const calls = [];
-  const a = {id, name: id, system: {attributes: {hp: {value: hp, max: hp, temp: 0}, ac: {value: 12}, movement: {walk: 30}}, abilities: {}}, items: new Map(), statuses: new Set(),
+  const a = {id, name: id, system: {attributes: {hp: {value: hp, max: hp, temp: 0}, ac: {value: 12}, movement: {speeds: {walk: 30}}}, abilities: {}}, items: new Map(), statuses: new Set(),
     async applyDamage(d, o) { calls.push(['apply', d.reduce((n, x) => n + x.value, 0), o.multiplier]); a.system.attributes.hp.value = Math.max(0, hp - Math.floor(d.reduce((n, x) => n + x.value, 0) * o.multiplier)); },
     async rollSavingThrow(c, d, m) { calls.push(['save', c.ability, c.target, d, m]); return [{total: saveTotal}]; }, async toggleStatusEffect() {}};
   return {a, calls};

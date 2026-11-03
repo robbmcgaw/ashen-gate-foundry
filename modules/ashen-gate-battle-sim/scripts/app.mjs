@@ -60,7 +60,7 @@ export class BattleSimApp extends Base {
       const hp = t.actor?.system?.attributes?.hp;
       return {
         id: t.id, name: t.name, actorName: t.actor?.name ?? '', hp: hp ? `${hp.value}/${hp.max}` : '-', ac: t.actor?.system?.attributes?.ac?.value ?? '-',
-        speed: t.actor?.system?.attributes?.movement?.walk ?? '-', disposition: t.disposition, usable, skipped,
+        speed: t.actor?.system?.attributes?.movement?.speeds?.walk ?? '-', disposition: t.disposition, usable, skipped,
         problem: t.actorLink === true ? 'This token is linked to its actor, so the sim would change the real actor. Turn off Link Actor Data in the token settings, or delete it and use Add creature….'
           : !t.actor ? 'This token has no actor.' : ''
       };

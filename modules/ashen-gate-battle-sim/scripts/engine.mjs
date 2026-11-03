@@ -271,6 +271,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
           options: c.options.map(o => ({key: o.key, name: o.name, kind: o.kind, slot: o.slot, melee: o.melee, reach: o.reach, range: o.range, avg: o.avg, toHit: o.toHit, estimated: o.estimated, saveAbility: o.saveAbility, saveDc: o.saveDc, onSave: o.onSave, area: o.area, leveled: o.leveled, affordable: o.affordable,
             variants: o.variants?.map(v => v.map(x => ({count: x.count, option: {name: x.option.name}})))})),
           skipped: c.skipped ?? [], multi: c.multi ?? []}))});
+      for (const c of v0.creatures) if (c.speedAssumed) emit({kind: 'note', actor: who(c), text: `${c.name} has no walking or flying speed set, so the sim assumes 30 ft. Set its speed on the record if that is wrong.`});
       for (const c of v0.creatures) for (const s of c.skipped ?? []) emit({kind: 'skipped', actor: who(c), what: s.name, reason: s.reason});
       await gate();
       const surprised = rules.ambush ? v0.creatures.filter(c => c.side === setup.sides[1]?.key).map(c => c.id) : [];

@@ -41,6 +41,15 @@ function averageDamage(activity, data) {
   for (const p of parts) { const f = partFormula(p); const a = averageOf(f, data); if (a === null) return null; total += a; }
   return total;
 }
+/**
+ * Speed in feet from dnd5e's prepared data (system.attributes.movement.speeds, which already includes conditions and
+ * effects: a grappled, restrained or paralyzed creature has 0). 0 stays 0. The sim moves on a flat grid, so the higher of
+ * walking and flying counts. Only when neither is set at all is 30 assumed, and `assumed` says so.
+ */
+export function speedOf(movement) {
+  const set = ['walk', 'fly'].map(k => movement?.speeds?.[k]).filter(v => v !== null && v !== undefined && v !== '').map(Number).filter(Number.isFinite);
+  return set.length ? {ft: Math.max(...set), assumed: false} : {ft: 30, assumed: true};
+}
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : null);
 
 /**
@@ -271,7 +280,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
     return {
       id: td.id, name: td.name, img: td.texture?.src ?? '', initiative: combat?.combatants?.find?.(c => c.tokenId === td.id)?.initiative ?? null, side: m.side, params: m.params, cell: cellOf(td), w: unitW(td), h: unitH(td),
       hp: sys.attributes.hp.value, maxHp: sys.attributes.hp.max, tempHp: sys.attributes.hp.temp ?? 0, ac: sys.attributes.ac?.value ?? 10,
-      speedFt: Number(sys.attributes.movement?.walk) || Number(sys.attributes.movement?.fly) || 30, state: stateOf(td), statuses: [...(a.statuses ?? [])], conds: condsOf(a), saves,
+      speedFt: speedOf(sys.attributes.movement).ft, speedAssumed: speedOf(sys.attributes.movement).assumed, state: stateOf(td), statuses: [...(a.statuses ?? [])], conds: condsOf(a), saves,
       options: acts.options, skipped: acts.skipped, multi: multiattackProblems(a), legendary: sys.resources?.legact?.max > 0 ? {max: sys.resources.legact.max, value: sys.resources.legact.value ?? Math.max(0, sys.resources.legact.max - (sys.resources.legact.spent ?? 0))} : null, deathSaves: makesDeathSaves(td), death: {success: sys.attributes.death?.success ?? 0, failure: sys.attributes.death?.failure ?? 0}
     };
   }

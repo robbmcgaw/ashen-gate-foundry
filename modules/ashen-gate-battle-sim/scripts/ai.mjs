@@ -183,16 +183,19 @@ export function planMovement(me, view) {
     const label = `Priority 4 (${PRIORITIES[3].toLowerCase()})`;
     if (gapFt(me, stab, view.cellFt) <= 5) return {kind: 'stay', target: stab, why: `${label}: ${me.name} is next to ${stab.name} and will stabilize them`};
     const map = view.reachFor(me, me.speedFt);
-    const next = [...map.values()].filter(n => !n.passOnly && n.prev && gapFt({...me, cell: n.cell}, stab, view.cellFt) <= 5).sort((a, b) => a.cost - b.cost)[0];
+    const next = !(me.speedFt > 0) ? null : [...map.values()].filter(n => !n.passOnly && n.prev && gapFt({...me, cell: n.cell}, stab, view.cellFt) <= 5).sort((a, b) => a.cost - b.cost)[0];
     if (next) return {kind: 'move', target: stab, path: pathTo(map, next.cell), dash: false, ft: next.cost, why: `${label}: ${me.name} has no heal, so it moves ${next.cost} ft to ${stab.name} to stabilize them`};
   }
-  const healer = healerPosition(me, view);
+  const rooted = !(me.speedFt > 0);
+  const healer = rooted ? null : healerPosition(me, view);
   if (healer) return healer;
   const picked = pickTarget(me, foes, view);
   const target = picked.target;
+  if (rooted && !bestOption(me, offensive(me, 'action'), target, view)) return {kind: 'stay', target, why: `${me.name} cannot move (Speed 0${me.statuses?.length ? `: ${me.statuses.join(', ')}` : ''}), and nothing is in reach`};
   const opts = offensive(me, 'action');
   if (!opts.length) return {kind: 'stay', target, why: `${me.name} has no supported attack, so it takes the Dodge action`};
   if (bestOption(me, opts, target, view)) return {kind: 'stay', target, why: `${picked.why}; already in range`};
+  if (rooted) return {kind: 'stay', target, why: `${me.name} cannot move (Speed 0), and nothing is in reach`};
   if (me.params.stance === 'hold') {
     return {kind: 'stay', target, why: `${me.name} holds position`};
   }
