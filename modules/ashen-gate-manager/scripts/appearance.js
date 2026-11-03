@@ -52,7 +52,12 @@ export const PLAYER_SCREEN_FLAGS = Object.freeze([
   // 0.85.3, off by default, visual only, never for the GM (see dock-controls.js).
   Object.freeze({key:'pullSceneNavigationLeft',state:'pullSceneNavigationLeft',setter:'setPullSceneNavigationLeft',who:'where players\' scene navigation sits',
     name:'Pull the scene navigation to the left',
-    hint:'Foundry centres the scene navigation bar, so it sits a long way in from the left. With this on, players\' bar moves left to sit beside the player dock (dock in the top left corner) or beside the scene controls, with a small gap. Works with or without the dock. The bar and its scene list work as before. GMs always see the normal place.'})
+    hint:'Foundry centres the scene navigation bar, so it sits a long way in from the left. With this on, players\' bar moves left to sit beside the player dock (dock in the top left corner) or beside the scene controls, with a small gap. Works with or without the dock. The bar and its scene list work as before. GMs always see the normal place.'}),
+  // 0.107.0, ON by default (the one flag that is), visual only, never for the GM: while the player dock shows, the shared Ashen Gate launcher group in the
+  // Actors sidebar is hidden (the dock's Ashen Gate menu reaches the same windows). See dock-controls.js (applyLauncherHiding) and styles/player-dock.css.
+  Object.freeze({key:'hideLaunchersWithDock',state:'hideLaunchersWithDock',setter:'setHideLaunchersWithDock',who:'whether the Actors sidebar launchers hide while the player dock shows',default:true,
+    name:'Hide the Actors sidebar launchers while the dock is showing',
+    hint:'While a player has the player dock, the Ashen Gate launcher buttons at the top of the Actors sidebar are hidden, because the dock\'s Ashen Gate menu opens the same windows. Turn the dock off, or this off, and the launchers are back at once. A minimized dock still counts as showing. Only the buttons are hidden: Player Access and permissions are unchanged. GMs always see their launchers.'})
 ]);
 // REVERTED (0.85.0): 0.83.0's "Move the scene navigation to the bottom left". The key stays registered (hidden, never shown in GM Setup)
 // so old worlds that stored it load without error; nothing reads or writes it any more.
@@ -208,7 +213,7 @@ export function createAppearanceController({getSetting,setSetting,currentUser,su
   function readHandouts(){try{const v=read(PLAYER_HANDOUTS_KEY);return v===undefined||v===null?DEFAULT_PLAYER_HANDOUTS:Boolean(v);}catch{return DEFAULT_PLAYER_HANDOUTS;}}
   function readPlayersFolder(){try{const v=read(PLAYERS_FOLDER_KEY);return v===undefined||v===null?DEFAULT_PLAYERS_FOLDER:Boolean(v);}catch{return DEFAULT_PLAYERS_FOLDER;}}
   function readHideCompendiums(){try{const v=read(HIDE_COMPENDIUMS_KEY);return v===undefined||v===null?DEFAULT_HIDE_COMPENDIUMS:Boolean(v);}catch{return DEFAULT_HIDE_COMPENDIUMS;}}
-  function readFlag(flag){try{const v=read(flag.key);return v===undefined||v===null?false:Boolean(v);}catch{return false;}}
+  function readFlag(flag){const fallback=flag.default===true;try{const v=read(flag.key);return v===undefined||v===null?fallback:Boolean(v);}catch{return fallback;}}
   function readAutoCollapse(){try{const v=read(AUTO_COLLAPSE_KEY);return v===undefined||v===null||v===''?DEFAULT_AUTO_COLLAPSE_SECONDS:cleanAutoCollapse(v);}catch{return DEFAULT_AUTO_COLLAPSE_SECONDS;}}
   function readDockCorner(){try{const v=read(DOCK_CORNER_KEY);return Object.hasOwn(DOCK_CORNERS,v)?v:DEFAULT_DOCK_CORNER;}catch{return DEFAULT_DOCK_CORNER;}}
   function user(){const u=currentUser();if(!u?.id)throw new Error('Appearance requires an authenticated Foundry user');return u;}
@@ -392,7 +397,7 @@ export function registerAppearanceSettings({game,namespace,onSettingChange=()=>{
     scope:'world',config:false,restricted:true,type:Boolean,default:false
   });
   for(const flag of PLAYER_SCREEN_FLAGS)game.settings.register(namespace,flag.key,{
-    name:flag.name,hint:flag.hint,scope:'world',config:false,restricted:true,type:Boolean,default:false,onChange:value=>onSettingChange(flag.key,value)
+    name:flag.name,hint:flag.hint,scope:'world',config:false,restricted:true,type:Boolean,default:flag.default===true,onChange:value=>onSettingChange(flag.key,value)
   });
   game.settings.register(namespace,DOCK_CORNER_KEY,{
     name:'Player dock corner',hint:'Which corner of the screen the player dock sits in.',

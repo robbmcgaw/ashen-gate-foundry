@@ -1,3 +1,13 @@
+## 0.107.0 — 2026-11-03
+
+**Players with the dock no longer see the Actors sidebar launchers, and the dock settings are in one place.**
+
+- **Launchers hide while the dock shows.** For a player, while the player dock is showing, the Ashen Gate launcher buttons at the top of the Actors tab are hidden: the dock's Ashen Gate menu opens the same windows. A minimized dock still counts as showing. With the dock off, or in a world without General Manager, every launcher behaves as before. GMs are never affected. The group is hidden with CSS keyed on a `body[data-agm-hide-launchers]` hook Manager owns, so it leaves no gap, is skipped by Tab, and no other module's code is touched. If keyboard focus was on a launcher when it hid, it moves to the dock's Ashen Gate button.
+- **New switch, on by default:** GM Setup > Player dock > Launchers > *Hide the Actors sidebar launchers while the dock is showing*. Untick it and Save Changes to show the launchers beside the dock again.
+- **GM Setup regrouped.** *Player screen* is now **Player dock**, in three groups: **Dock** (Show the player dock, corner, scene controls under the dock, pull the scene navigation left), **Hide Foundry's own interface** (Tabs players keep, directory filters, Region Controls and Journal Notes, the players list, collapse and auto-collapse) and **Launchers**. The GM dock settings (Show the GM dock, Customize…) have their own **GM dock** sub-tab next to it, out of General. Controls only moved: same setting keys, same defaults, same saved values.
+- Saved data: one new world setting, `hideLaunchersWithDock` (default on); nothing existing changes; no migration. Tests are mocked Foundry and DOM; they prove the logic, the markup and the wiring, not the live V14 layout.
+- Check in Forge: (1) as GM, GM Setup: sub-tabs General, Player dock, GM dock, Core sources, Developer Tools; Player dock shows Dock, Hide Foundry's own interface, Launchers; GM dock shows Show the GM dock and Customize…; your own Actors tab still shows the launchers. (2) Tick *Show the player dock* and leave the new switch ticked, Save Changes. As a player (second browser) with Player Access on for some modules: the Actors tab has no Ashen Gate buttons and no gap, and the dock's Ashen Gate menu lists the windows. (3) Minimize the dock: still no launchers. (4) GM Setup: untick the new switch, Save Changes: the launchers appear at once for the player. (5) Re-tick it, then untick *Show the player dock*, Save Changes: the launchers appear. (6) Player, dock on: Tab through the Actors tab; focus never lands on a hidden button.
+
 ## 0.106.1 — 2026-11-03
 
 **Fix: importing the same pack file again no longer says "update" for records that did not change.**

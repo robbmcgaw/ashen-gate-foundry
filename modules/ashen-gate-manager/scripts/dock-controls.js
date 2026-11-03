@@ -127,6 +127,41 @@ export function applyPlayersList({ game, doc, state }) {
   return setBodyClass(doc, PLAYERS_LIST_CLASS, shouldHidePlayersList({ isGM: Boolean(game?.user?.isGM), setting: state?.hidePlayersList === true }));
 }
 
+/** The hook on <body> that styles/player-dock.css reads to hide the Actors-sidebar launcher group (0.107.0). */
+export const LAUNCHERS_HIDDEN_ATTR = 'data-agm-hide-launchers';
+/** The shared kit launcher group (every module's ag-launchers.mjs mounts its button in it). Read as an id only; no module's code is touched. */
+export const LAUNCHER_GROUP_ID = 'ashen-gate-launchers';
+/** The dock's own Ashen Gate button: where keyboard focus goes if it was on a launcher that just hid. */
+const DOCK_ASHEN_BUTTON = '[data-agm-dock="ashen-gate"]';
+
+/**
+ * Launcher group in the Actors sidebar (0.107.0): hidden for a non-GM while the player dock is showing (a minimized dock still counts as
+ * showing: its handle is there and the Ashen Gate menu is one press away) and the GM Setup switch is on. Anything else leaves the launchers as they are.
+ */
+export function shouldHideLaunchers({ isGM, dockShown, setting }) { return !isGM && dockShown === true && setting === true; }
+
+/**
+ * Sets or clears the hook on <body>. Idempotent; live. The hiding itself is CSS (display: none on the group), so the group leaves no gap, drops out of the
+ * tab order and the accessibility tree, and reappears the moment the hook is cleared. If keyboard focus was on a launcher, it moves to the dock's Ashen Gate
+ * button (else it is released) so focus is never left on a hidden control. Returns true when the launchers are hidden.
+ */
+export function applyLauncherHiding({ game, doc, dockShown, state }) {
+  const hide = shouldHideLaunchers({ isGM: Boolean(game?.user?.isGM), dockShown, setting: state?.hideLaunchersWithDock === true });
+  try {
+    const body = doc?.body;
+    if (!body) return hide;
+    if (!hide) { body.removeAttribute?.(LAUNCHERS_HIDDEN_ATTR); return false; }
+    const active = doc.activeElement;
+    const group = doc.getElementById?.(LAUNCHER_GROUP_ID) ?? null;
+    if (body.getAttribute?.(LAUNCHERS_HIDDEN_ATTR) !== '') body.setAttribute?.(LAUNCHERS_HIDDEN_ATTR, '');
+    if (active && group?.contains?.(active)) {
+      const target = doc.querySelector?.(DOCK_ASHEN_BUTTON);
+      if (target?.focus) target.focus(); else active.blur?.();
+    }
+  } catch (error) { console.warn('[ashen-gate-manager] Launchers not updated', error); }
+  return hide;
+}
+
 /**
  * Keeps the layout numbers for the dock group. `enable({dock, corner, controls})` / `disable()` are idempotent; `measure()`
  * re-reads the sizes (call it after a render of the dock or the controls). `enable` always records the corner on <body>
