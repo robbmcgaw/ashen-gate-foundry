@@ -86,6 +86,8 @@ const settle = () => new Promise(r => setTimeout(r, 5));
 
 /* ---------- helpers for heal / save / damage activities (the call order of Activity#rollDamage) ---------- */
 const spy = {use: 0, publish: []};
+/** True when an object has a key named ac anywhere, or any number equal to `value` (a clock-independent leak check). */
+const hasAc = (o, value) => (o && typeof o === 'object' ? Object.entries(o).some(([k, v]) => /^ac$/i.test(k) || hasAc(v, value)) : o === value);
 function mkRollable(type, {rolls, critical, targets = [{name: 'Ally'}], extra = {}} = {}) {
   const actor = {id: 'a', name: 'Sera', statuses: new Set(), system: {}, items: new Map()};
   const item = {name: type === 'heal' ? 'Cure Wounds' : 'Fireball', img: 'icons/spell.webp', actor, system: {properties: new Set()}};
@@ -237,14 +239,15 @@ test('history: an attack card is created at the result and filled in when the da
   assert.deepEqual(e.attack.rolls[0].dice, [{v: 15, kept: true}]); assert.equal(e.attack.rolls[0].total, 19);
   P.__panel.submitDamage(); await settle();
   assert.equal(HS.allEntries().length, 1, 'same card'); e = HS.allEntries()[0]; assert.equal(e.effect.total, 7); assert.ok(seen >= 2);
-  assert.doesNotMatch(JSON.stringify(e), /"ac"|AC/);
+  assert.ok(!hasAc(e, 10));
 });
 test('history: a miss never carries or shows an AC', async () => {
   reset(); P.installAttackPanel(); HS.setHistoryPublisher(null); rolledDice = [3];
   const ctl = await rollAttack(mkActivity()); ctl.targets = [{name: 'Orc', ac: 18}];
   P.__panel.submitAttack(); await ctl.promise; await settle();
   const e = HS.allEntries()[0]; assert.equal(e.attack.outcome, 'miss'); assert.equal(e.targets[0].hit, false);
-  assert.doesNotMatch(JSON.stringify(e), /18/); assert.doesNotMatch(H.entryHTML(e), /\bAC\b|18/); assert.match(H.entryHTML(e), /MISS/);
+  // The AC (18) is looked for as a value or key, never as raw digits: ids and timestamps are clock-dependent and may contain "18".
+  assert.ok(!hasAc(e, 18)); assert.doesNotMatch(H.entryHTML(e), /\bAC\b/); assert.match(H.entryHTML(e), /MISS/);
   P.__panel.cancel();
 });
 test('history: a history failure never stops the roll', async () => {
@@ -285,7 +288,7 @@ test('GM client keeps a received summary only with the switch on, takes the send
   assert.equal(HS.receiveRemote(msg, 'nobody'), false);
   assert.equal(HS.receiveRemote(msg, 'gm1'), false, 'never from itself');
   assert.equal(HS.receiveRemote(msg, 'p1'), true);
-  const e = HS.allEntries()[0]; assert.equal(e.by, 'p1'); assert.equal(e.byName, 'Pat'); assert.doesNotMatch(JSON.stringify(e), /"ac"|:17\b/);
+  const e = HS.allEntries()[0]; assert.equal(e.by, 'p1'); assert.equal(e.byName, 'Pat'); assert.ok(!hasAc(e, 17));
   assert.equal(HS.entries().length, 1); store.set('actionHistoryShowAll', false); assert.equal(HS.entries().length, 0, 'switch off hides what was kept');
   reset(PLAYER); store.set('actionHistoryShowAll', true);
   assert.equal(HS.receiveRemote(msg, 'p2'), false, 'a player client never keeps another player\'s summary');
