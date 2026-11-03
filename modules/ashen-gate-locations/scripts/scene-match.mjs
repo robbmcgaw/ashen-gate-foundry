@@ -139,8 +139,16 @@ export function safeImageSrc(src) {
 /** The art file a scene uses: its background image (Foundry 14 keeps it on the scene or on its first level). */
 export function sceneArt(scene) {
   const first = scene?.levels?.contents?.[0] ?? (Array.isArray(scene?.levels) ? scene.levels[0] : null);
-  const src = scene?.background?.src ?? first?.background?.src ?? scene?.img ?? '';
-  return typeof src === 'string' ? src : '';
+  const str = v => (typeof v === 'string' && v ? v : '');
+  // 0.55.1: Foundry 14 deprecates Scene#background (reading it logs a warning), so the first level is read first and the legacy field only when the scene has no levels.
+  let src = '';
+  if (first) {
+    const tex = first.textures;
+    src = str(first.background?.src) || str(tex?.background?.src) || str(tex?.src) || str(Array.isArray(tex) ? tex[0]?.src : '');
+  } else {
+    try { src = str(scene?.background?.src); } catch { src = ''; }
+  }
+  return src || str(scene?.img);
 }
 
 /** A plain row for the picker. `linkedHere` / `elsewhere` come from the locations' saved sceneUuids (see markLinks). */

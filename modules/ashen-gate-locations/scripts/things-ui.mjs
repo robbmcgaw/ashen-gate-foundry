@@ -81,20 +81,22 @@ export class ThingsPane {
 
   // ---------- selection ----------
   select(id) {
-    this.editorBase = null;
+    this.editorBase = null; this.editorTouched = false;
     const rec = id ? things().list().find(t => t.id === id) : null;
     this.selectedId = rec?.id ?? null;
     this.draft = rec ? clone(rec) : null;
     this.guard.markClean();
   }
   startNew() {
-    this.selectedId = null; this.editorBase = null;
+    this.selectedId = null; this.editorBase = null; this.editorTouched = false;
     this.draft = {id: '', name: '', img: '', group: '', lore: '', itemUuid: '', ...(this.tabSel !== 'all' ? {tabId: this.tabSel} : {}), showLink: true, show: {...THING_SHOW_DEFAULTS}, unidentifiedLabel: '', teaser: '', state: 'hidden', audience: {mode: 'everyone', userIds: []}, published: null};
     this.guard.markClean();
   }
   /**
    * Copies what was typed in the rich editor into the draft (and marks it unsaved). Only a value that differs from what the editor started with counts, so
    * the editor tidying the HTML it was given is never taken as an edit. No editor, or a value it cannot read: nothing happens.
+   * 0.55.1: <prose-mirror> normalises the HTML a moment after the render, so the baseline read at render time can be stale. Until the person has done
+   * something in the editor (`editorTouched`) a changed value is the editor tidying: it becomes the new baseline and is never counted as an edit.
    */
   syncEditor(el = this.app.element?.querySelector?.('prose-mirror[data-thing-lore]')) {
     if (!el || !this.draft) return false;
@@ -102,6 +104,7 @@ export class ThingsPane {
     try { v = typeof el.value === 'string' ? el.value : null; } catch { v = null; }
     if (v === null || v === this.editorBase) return false;
     this.editorBase = v;
+    if (!this.editorTouched) return false;
     if (v === this.draft.lore) return false;
     this.draft.lore = v; this.touch();
     return true;
@@ -407,10 +410,12 @@ export class ThingsPane {
     // The rich lore editor: Foundry's <prose-mirror> fires no input event for a toolbar button, a paste or a drop, so these all read it.
     const editor = root.querySelector('prose-mirror[data-thing-lore]');
     if (editor) {
+      this.editorTouched = false;
       try { this.editorBase = typeof editor.value === 'string' ? editor.value : null; } catch { this.editorBase = null; }
       watchSecretControl(editor);   // 0.54.0: no Secret block in player-facing lore
       for (const type of ['change', 'input', 'keyup', 'paste', 'drop', 'click', 'focusout']) editor.addEventListener(type, ev => {
         if (!editorEdit(ev)) return;
+        if (type !== 'focusout') this.editorTouched = true;   // leaving the editor alone is not an edit; typing, pasting, dropping and toolbar buttons are
         if (type === 'paste' || type === 'drop' || type === 'click') setTimeout(() => this.syncEditor(editor), 0); else this.syncEditor(editor);
       });
     }
