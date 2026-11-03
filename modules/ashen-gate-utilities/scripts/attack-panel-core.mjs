@@ -1,19 +1,20 @@
-/* ---- 0.40.0 Attack and Damage panel: the pure rules. No Foundry globals are read at import time; everything that
+/* ---- 0.40.0 Attack and Damage panel (0.41.0: option registry kinds, cover in the hit test): the pure rules. No Foundry globals are read at import time; everything that
    touches dnd5e or Foundry is passed in or read lazily, so the logic is testable with plain objects. ----
    The panel replaces dnd5e's two roll dialogs (attack, then damage) by taking the place of the dialog class that dnd5e's
    own rolling pipeline asks to configure the rolls (BasicRoll.buildConfigure -> `dialog.applicationClass.configure`).
    Everything below rebuilds rolls the way dnd5e 6.0.6's RollConfigurationDialog does (module/applications/dice/
    roll-configuration-dialog.mjs `#buildRolls`, `#buildConfig`, `_finalizeRolls`), so a roll made through the panel is the
    same roll dnd5e would have made. */
-import {escapeHTML as E} from './core.mjs';
+import {ID, escapeHTML as E} from './core.mjs';
 
-export const SETTING = Object.freeze({ENABLED: 'attackPanelEnabled', AUTO: 'attackPanelAutoAdvance', MODE: 'attackPanelRollMode', POSITION: 'attackPanelPosition'});
+export const SETTING = Object.freeze({ENABLED: 'attackPanelEnabled', AUTO: 'attackPanelAutoAdvance', MODE: 'attackPanelRollMode', POSITION: 'attackPanelPosition',
+  HIDDEN: 'attackPanelHiddenOptions', DICE: 'attackPanelBonusDice', SHOW_AC_MISS: 'attackPanelShowAcOnMiss'});
 export const PANEL_ID = 'ashen-gate-utilities-attack-panel';
 export const STEPS = Object.freeze(['attack', 'rolling', 'result', 'damage', 'rolled']);
 /** Fallback for CONFIG.Dice.D20Roll.ADV_MODE (dnd5e 6.0.6 d20-roll.mjs). */
 export const ADV = Object.freeze({NORMAL: 0, ADVANTAGE: 1, DISADVANTAGE: -1});
 export const PANEL_MIN_WIDTH = 280;
-export const PANEL_DEFAULT_WIDTH = 360;
+export const PANEL_DEFAULT_WIDTH = 420;
 
 const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const isObj = v => v !== null && typeof v === 'object';
@@ -157,11 +158,12 @@ export function evaluateHit({total, natural, isCritical, isFumble, targets = []}
   const rows = targets.map(t => {
     const ac = num(t.ac);
     let hit = null, why = '';
-    if (isCritical) { hit = true; why = 'critical hit'; }
+    if (t.cover?.status === 'total') why = 'total cover: it cannot be targeted directly';
+    else if (isCritical) { hit = true; why = 'critical hit'; }
     else if (isFumble || natural === 1) { hit = false; why = 'natural 1 misses'; }
     else if (ac !== null && num(total) !== null) { hit = total >= ac; why = hit ? `${total} meets AC ${ac}` : `${total} is under AC ${ac}`; }
     else why = 'AC not known';
-    return {name: t.name ?? '', ac, hit, why, token: t.token, actor: t.actor};
+    return {name: t.name ?? '', ac, hit, why, token: t.token, actor: t.actor, cover: t.cover};
   });
   const known = rows.filter(r => r.hit !== null);
   let overall = 'unknown';
@@ -270,7 +272,7 @@ export const TARGET_REMINDERS = Object.freeze({
  * A best-effort list of what touches this roll. Never complete: it reads active effects, dnd5e's applied rules, a few item and actor fields, and
  * the status-based reminders above. Each row: {name, what, adv (1|0|-1|undefined), source: 'effect'|'item'|'condition'|'feature'|'reminder'}.
  */
-export function buildEffects({kind = 'attack', actor, item, activity, actionType, ability, targets = [], statusName = s => s} = {}) {
+export function buildEffects({kind = 'attack', actor, item, activity, actionType, ability, targets = [], statusName = s => s, skipAttacker = [], skipTarget = []} = {}) {
   const out = [];
   const ctx = {actionType, ability};
   const seen = new Set();
@@ -331,8 +333,8 @@ export function buildEffects({kind = 'attack', actor, item, activity, actionType
   // Status reminders (attacks only).
   if (kind === 'attack') {
     const own = safe(() => [...(actor?.statuses ?? [])]) ?? [];
-    for (const s of own) if (ATTACKER_REMINDERS[s]) add({name: statusName(s), what: ATTACKER_REMINDERS[s].what, adv: undefined, remind: ATTACKER_REMINDERS[s].adv, source: 'reminder'});
-    for (const t of targets) for (const s of t.statuses ?? []) if (TARGET_REMINDERS[s]) add({name: `${t.name || 'Target'}: ${statusName(s)}`, what: TARGET_REMINDERS[s].what, adv: undefined, remind: TARGET_REMINDERS[s].adv, source: 'reminder'});
+    for (const s of own) if (ATTACKER_REMINDERS[s] && !skipAttacker.includes(s)) add({name: statusName(s), what: ATTACKER_REMINDERS[s].what, adv: undefined, remind: ATTACKER_REMINDERS[s].adv, source: 'reminder'});
+    for (const t of targets) for (const s of t.statuses ?? []) if (TARGET_REMINDERS[s] && !skipTarget.includes(s)) add({name: `${t.name || 'Target'}: ${statusName(s)}`, what: TARGET_REMINDERS[s].what, adv: undefined, remind: TARGET_REMINDERS[s].adv, source: 'reminder'});
   }
   return out;
 }
@@ -345,47 +347,92 @@ export function sortEffects(rows) {
 
 /* ---------- option toggle registry ---------- */
 const TOGGLES = new Map();
-export const TOGGLE_STEPS = Object.freeze(['attack', 'damage', 'both']);
+/** Where an option shows. `both` is attack and damage; `result` is the step between them. */
+export const TOGGLE_STEPS = Object.freeze(['attack', 'damage', 'result', 'both']);
+/** `toggle` is a checkbox that changes the roll; `select` and `note` show fields or lines; `action` shows buttons. */
+export const OPTION_KINDS = Object.freeze(['toggle', 'select', 'note', 'action']);
 /**
- * Register an option toggle (the contract later toggles follow: bonus-die chips, cover, once-per-turn riders, versatile grip, rerolls, reminders).
+ * Register an option (the contract later options follow: bonus-die chips, cover, once-per-turn riders, versatile grip, rerolls, reminders).
  *   id        unique string
- *   label     text of the checkbox
- *   step      'attack' | 'damage' | 'both'
- *   detect(ctx)   pure; returns false (not shown), true (shown), or a metadata object (shown; `{detail}` is merged into the toggle's context).
- *                 ctx = {actor, item, activity, targets, step, mode, defaults, crit, allowCritical, adv}. Detection reads the actor only.
+ *   label     text of the checkbox (or the heading of a select, note or action option)
+ *   step      'attack' | 'damage' | 'result' | 'both'
+ *   kind      optional: 'toggle' (default, needs `apply`), 'select', 'note', 'action'
+ *   group     optional: the player's "Panel options" switch that hides it (ctx.hidden lists hidden groups)
+ *   order     optional number (default 100): the order options are applied and shown in; lower first
+ *   always    optional true: a toggle's `apply` is also called when it is off (with on = false)
+ *   detect(ctx)   pure; returns false (not shown), true (shown), or a metadata object (shown; it becomes `option.detail`).
+ *                 `{variants: [{key, label, ...}]}` shows one toggle per variant (ids `<id>:<key>`, `option.detail` = the variant).
+ *                 ctx = {actor, item, activity, targets, step, mode, defaults, crit, allowCritical, adv, form, env, hidden, attack, config}. Detection reads only.
  *   initial(ctx)  optional; boolean or {checked, reason, hints}
- *   apply(ctx, process, on)  pure change of a clone of the process config before rolls are built; called only when the toggle is on
+ *   apply(ctx, process, on)  pure change of a clone of the process config before rolls are built; called only when on (always: also off)
  *   text(ctx)     optional display text under the checkbox (a hint or reminder); `hint` is the static form
+ *   fields(ctx)   optional [{name, label, type: 'select'|'text', options, value, hint}] shown with the option; values live in ctx.form.fields
+ *   lines(ctx)    optional [string] shown as a list (notes)
+ *   actions(ctx)  optional [{id, label, confirm: {title, body, yes}}]; the button calls run(ctx, id)
+ *   run(ctx, actionId)  optional; async work for an action (reaches Foundry through ctx.env only)
  *   remember      optional true: the checked state is kept per user between rolls
  * Returns false (registering nothing) for a duplicate id or a malformed entry. Entries are frozen.
  */
 export function registerOptionToggle(def) {
   if (!def || typeof def.id !== 'string' || !def.id || TOGGLES.has(def.id)) return false;
-  if (!TOGGLE_STEPS.includes(def.step) || typeof def.label !== 'string' || typeof def.apply !== 'function') return false;
+  const kind = def.kind ?? 'toggle';
+  if (!OPTION_KINDS.includes(kind) || !TOGGLE_STEPS.includes(def.step) || typeof def.label !== 'string') return false;
+  if (kind === 'toggle' && typeof def.apply !== 'function') return false;
   const detect = typeof def.detect === 'function' ? def.detect : typeof def.available === 'function' ? def.available : () => true;
-  TOGGLES.set(def.id, Object.freeze({initial: () => false, remember: false, ...def, detect}));
+  TOGGLES.set(def.id, Object.freeze({initial: () => false, remember: false, ...def, kind, order: Number.isFinite(def.order) ? def.order : 100, detect}));
   return true;
 }
 export function unregisterOptionToggle(id) { return TOGGLES.delete(id); }
-/** Toggles shown for a step, with the metadata detect returned. A throwing detect hides only that toggle. */
+export const getOption = id => TOGGLES.get(id) ?? null;
+const warnedOptions = new Set();
+/** A failing option logs once per page load and is then simply absent. */
+function logOptionOnce(id, err) {
+  if (warnedOptions.has(id)) return;
+  warnedOptions.add(id);
+  try { console.warn(`[${ID}] Panel option "${id}" could not be used and is hidden.`, err ?? ''); } catch { /* no console */ }
+}
+export function resetOptionLogForTests() { warnedOptions.clear(); }
+const safeOption = (id, fn, fallback) => { try { return fn(); } catch (e) { logOptionOnce(id, e); return fallback; } };
+/** Options shown for a step, with the metadata detect returned. A throwing detect hides only that option (one console warning). */
 export function optionToggles(step, ctx = {}) {
+  const hidden = ctx.hidden ? new Set(ctx.hidden) : null;
+  const wanted = [...TOGGLES.values()].filter(t => t.step === step || (t.step === 'both' && (step === 'attack' || step === 'damage'))).sort((a, b) => a.order - b.order);
   const out = [];
-  for (const t of TOGGLES.values()) {
-    if (t.step !== step && t.step !== 'both') continue;
-    let r; try { r = t.detect({...ctx, step}); } catch { r = false; }
+  for (const t of wanted) {
+    if (hidden && t.group && hidden.has(t.group)) continue;
+    const r = safeOption(t.id, () => t.detect({...ctx, step}), false);
     if (r === false || r === null || r === undefined) continue;
-    out.push(isObj(r) ? Object.freeze({...t, detail: r}) : t);
+    if (isObj(r) && Array.isArray(r.variants)) {
+      for (const v of r.variants) out.push(Object.freeze({...t, id: `${t.id}:${v.key}`, baseId: t.id, label: label(v.label) || t.label, detail: v}));
+      continue;
+    }
+    out.push(Object.freeze({...t, baseId: t.id, ...(isObj(r) ? {detail: r} : {})}));
   }
   return out;
 }
+const withOption = (t, ctx) => ({...ctx, option: t});
 export function toggleInitial(toggle, ctx) {
-  let r; try { r = toggle.initial(ctx); } catch { r = false; }
+  let r; try { r = toggle.initial(withOption(toggle, ctx)); } catch { r = false; }
   if (isObj(r)) return {checked: r.checked === true, reason: label(r.reason), hints: Array.isArray(r.hints) ? r.hints : []};
   return {checked: r === true, reason: '', hints: []};
 }
 export function toggleText(toggle, ctx) {
-  if (typeof toggle.text === 'function') { try { return label(toggle.text(ctx)); } catch { return ''; } }
+  if (typeof toggle.text === 'function') return safeOption(toggle.id, () => label(toggle.text(withOption(toggle, ctx))), '');
   return label(toggle.hint);
+}
+const list = v => (Array.isArray(v) ? v : v ? [v] : []);
+export const optionLines = (t, ctx) => (typeof t.lines === 'function' ? list(safeOption(t.id, () => t.lines(withOption(t, ctx)), [])).map(label).filter(Boolean) : []);
+export const optionFields = (t, ctx) => (typeof t.fields === 'function' ? list(safeOption(t.id, () => t.fields(withOption(t, ctx)), [])).filter(f => f && typeof f.name === 'string') : []);
+export const optionActions = (t, ctx) => (typeof t.actions === 'function' ? list(safeOption(t.id, () => t.actions(withOption(t, ctx)), [])).filter(a => a && typeof a.id === 'string') : []);
+/** Applies every checked toggle of a step to a clone of the process (and, for `always` toggles, the unchecked ones too). A disabled toggle never applies. */
+export function applyOptionToggles(step, ctx, process, checked = {}, {skip = []} = {}) {
+  for (const t of optionToggles(step, ctx)) {
+    if (t.kind !== 'toggle' || skip.includes(t.id) || skip.includes(t.baseId) || t.detail?.disabled === true) continue;
+    const on = checked[t.id] === true;
+    if (!on && !t.always) continue;
+    safeOption(t.id, () => t.apply(withOption(t, ctx), process, on));
+  }
+  return process;
 }
 
 /* The two shipped toggles. */
@@ -427,7 +474,7 @@ export function transition(step, event) { return NEXT[step]?.[event] ?? step; }
 export function resultSentence({total, natural, isCritical, isFumble, rows = [], overall = 'unknown'}) {
   const bits = [`Attack total ${total}`];
   if (isCritical) bits.push('critical hit'); else if (isFumble || natural === 1) bits.push('natural 1');
-  if (rows.length) bits.push(rows.map(r => `${r.name || 'Target'}${r.ac !== null ? ` (AC ${r.ac})` : ''}: ${r.hit === true ? 'hit' : r.hit === false ? 'miss' : 'unknown'}`).join('; '));
+  if (rows.length) bits.push(rows.map(r => `${r.name || 'Target'}${r.hit === true && r.ac !== null ? ` (AC ${r.ac})` : ''}: ${r.hit === true ? 'hit' : r.hit === false ? 'miss' : 'unknown'}`).join('; '));
   else bits.push('no target selected');
   return `${bits.join(', ')}.`;
 }

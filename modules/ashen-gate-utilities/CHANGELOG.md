@@ -1,3 +1,18 @@
+## 0.41.0 — 2026-11-03
+
+**Added: extras in the Attack and Damage panel.** Each one appears only when it applies, and each can be hidden for yourself in **Rolls, Attack and Damage panel, Panel options**.
+
+- **Bonus dice.** Bless (+1d4) and Bane (-1d4) on the attack, Bardic Inspiration (die from its effect, or the bard's level, else a "Bonus die" chip with a size choice remembered for the character), and Hex, Hunter's Mark and Divine Favor on the damage step. Tick a chip to add its die to the roll; the formula shows it. A chip is left out when the effect already adds its bonus through dnd5e, so nothing counts twice. Bardic Inspiration's effect is switched off once you have rolled with it.
+- **Cover.** The Result step says "Cover: half (+2 AC)" and the hit or miss uses the target's AC with it (dnd5e already includes a cover status in AC; it is not added twice). A cover choice per target on the Attack step (None, Half, Three-quarters) changes the hit test only. Total cover says the target cannot be targeted.
+- **Once-per-turn damage.** Sneak Attack, Colossus Slayer and Divine Fury (and any item or effect flagged `oncePerTurn`) get a tick on the Damage step, with the dice read from the feature (a Dice field if they cannot be read). After you roll with it ticked it shows **Used this turn** until your next turn in combat, the end of combat, or **Reset**; outside combat it stays until Reset or the next combat round.
+- **Two-handed grip** for versatile weapons on the Damage step, picking dnd5e's versatile damage.
+- **Reroll** on the Result step: Heroic Inspiration ("Spend Heroic Inspiration and reroll?", you keep the new roll) and Lucky (you keep the higher roll). The reroll is posted to chat marked as a reroll, uses no ammunition, and spends its source once, after it posts. Halfling Lucky is already part of dnd5e's roll, so the panel says so instead of offering a button.
+- **Reminders** (short "Reminder:" lines, nothing applied): long range, a ranged attack with a hostile creature within 5 feet, Prone targets, you or the target Invisible or Hiding, and your weapon's mastery property.
+- **Clearer result and damage.** The header shows the item's image. The Result step opens with a large banner (CRITICAL HIT, NATURAL 1: MISS, HIT, MISS; icon plus text), the d20 faces and the total big, the formula small beneath, then a row per target. After damage is rolled the panel stays on a "Damage rolled" summary: a big total, the damage type names and a breakdown such as "2d6 + 4 Piercing = 11". The panel opens a little wider (420 wide; your saved width still wins) and taller.
+- **AC is no longer shown on a miss.** Result rows show Hit or Miss only; a target's AC appears as a small line on a hit. The GM can turn on **Show AC on misses (GM only)** in Rolls, Attack and Damage panel for their own rolls (client setting `attackPanelShowAcOnMiss`, default off).
+- The option registry gains `kind`, `group`, `order`, `always`, `variants`, `fields`, `lines`, `actions` and a `result` step (see the README). A failing option is hidden and logged once.
+- **Saved data:** two new client settings (hidden options, remembered die sizes) and an actor flag `flags.ashen-gate-utilities.oncePerTurn` for the Used this turn marker; nothing to migrate. Tests are mocked Foundry and prove the logic and structure, not dnd5e's live behaviour or the canvas.
+
 ## 0.40.0 — 2026-11-03
 
 **New: the Attack and Damage panel.** One small window for the attack and then the damage, instead of dnd5e's attack roll window followed by a hunt for the chat card's Damage button and a second window.

@@ -1,4 +1,4 @@
-/* ---- 0.40.0 Attack and Damage panel: the window and the dnd5e wiring. ----
+/* ---- 0.40.0 Attack and Damage panel (0.41.0: extras wiring): the window and the dnd5e wiring. ----
    One small ApplicationV2 that takes the place of dnd5e's two roll dialogs for item/activity attacks. It is never opened by us: dnd5e's own
    rolling pipeline (BasicRoll.buildConfigure) asks `dialog.applicationClass.configure(config, dialog, message)` for the rolls, and in the pre-roll hooks
    (`dnd5e.preRollAttackV2`, `dnd5e.preRollDamageV2`) we hand it a class whose `configure` shows the panel instead. dnd5e then evaluates, posts the chat
@@ -7,12 +7,19 @@
 import {ID, VERSION, escapeHTML as E} from './core.mjs';
 import {button, tip, focusKey, restoreFocus, guardKeys} from './ui-parts.mjs';
 import {bindRadioGroups} from './ag-html.mjs';
-import {infoDialog} from './ag-dialogs.mjs';
+import {infoDialog, confirmDialog} from './ag-dialogs.mjs';
 import {
   SETTING, PANEL_ID, ADV, PANEL_DEFAULT_WIDTH, clampPosition, positionToSave, rollModeChoices, pickRollMode, preselectMode, modeReason,
   applyAdvantageChoice, applyCriticalChoice, FormValues, buildRolls, d20Summary, evaluateHit, tokensAdjacent, critDecision, criticalRangeText,
-  buildEffects, sortEffects, EFFECT_SOURCE_LABEL, optionToggles, toggleText, afterAttack, transition, resultSentence, damageRows
+  buildEffects, sortEffects, EFFECT_SOURCE_LABEL, optionToggles, toggleText, afterAttack, transition, resultSentence, damageRows,
+  toggleInitial, optionLines, optionFields, optionActions, applyOptionToggles, getOption
 } from './attack-panel-core.mjs';
+import {
+  OPTION_GROUPS, hiddenGroups, applyCoverToTargets, consumedEffects, usedRiders, keptRoll, REPLACED_REMINDERS
+} from './panel-extras-core.mjs';
+import {
+  installExtraHooks, readMarkers, markRiderUsed, resetRider, worldFacts, coverBonuses, consumeEffect, spendInspiration, spendLuckPoint
+} from './panel-extras.mjs';
 
 const safe = (fn, fallback) => { try { return fn(); } catch { return fallback; } };
 let installed = false, warned = false, panel = null, session = null, sessionSeq = 0, positionTimer = null;
@@ -31,12 +38,19 @@ export const currentSession = () => session;
 /* ---------- settings ---------- */
 export const panelEnabled = () => safe(() => game.settings.get(ID, SETTING.ENABLED) !== false, false);
 export const autoAdvance = () => safe(() => game.settings.get(ID, SETTING.AUTO) !== false, true);
+export const hiddenOptions = () => safe(() => hiddenGroups(game.settings.get(ID, SETTING.HIDDEN)), []);
+/** AC is shown on a hit only; the GM can also see it on a miss for their own rolls. */
+export const showAcOnMiss = () => safe(() => game.user.isGM === true && game.settings.get(ID, SETTING.SHOW_AC_MISS) === true, false);
+const diceMemory = () => safe(() => game.settings.get(ID, SETTING.DICE) ?? {}, {});
 const rememberedMode = () => safe(() => game.settings.get(ID, SETTING.MODE), '');
 export function registerAttackPanelSettings() {
   game.settings.register(ID, SETTING.ENABLED, {name: 'Utilities: Use the Attack and Damage panel', scope: 'client', config: false, type: Boolean, default: true});
   game.settings.register(ID, SETTING.AUTO, {name: 'Utilities: Attack and Damage panel auto-advance', scope: 'client', config: false, type: Boolean, default: true, onChange: () => panel?.rendered && panel.render().catch(() => {})});
   game.settings.register(ID, SETTING.MODE, {name: 'Utilities: Attack and Damage panel roll mode', scope: 'client', config: false, type: String, default: ''});
   game.settings.register(ID, SETTING.POSITION, {name: 'Utilities: Attack and Damage panel position', scope: 'client', config: false, type: Object, default: {}});
+  game.settings.register(ID, SETTING.HIDDEN, {name: 'Utilities: Attack and Damage panel options you hide', scope: 'client', config: false, type: Object, default: {}});
+  game.settings.register(ID, SETTING.SHOW_AC_MISS, {name: 'Utilities: Attack and Damage panel shows AC on misses (GM)', scope: 'client', config: false, type: Boolean, default: false});
+  game.settings.register(ID, SETTING.DICE, {name: 'Utilities: Attack and Damage panel remembered bonus dice', scope: 'client', config: false, type: Object, default: {}});
 }
 
 /* ---------- install ---------- */
@@ -58,6 +72,7 @@ export function installAttackPanel() {
   Hooks.on('dnd5e.preRollAttackV2', onPreAttack);
   Hooks.on('dnd5e.preRollDamageV2', onPreDamage);
   Hooks.on('dnd5e.postRollAttack', onPostAttack);
+  try { installExtraHooks(); } catch (e) { warnOnce('Once-per-turn markers could not be set up.', e); }
   installed = true;
   return true;
 }
@@ -142,7 +157,8 @@ function newSession(kind, activity, original, config, dialog, message) {
   return {
     id: `agp-${++sessionSeq}`, kind, step: kind === 'attack' ? 'attack' : 'damage', activity, item: activity.item, actor: actorOf(activity),
     original, config, dialog, message, resolveConfigure: null, configured: null, attack: null, damage: null, error: '',
-    form: {situational: '', rollMode: '', mode: ADV.NORMAL, triple: false, toggles: {}, touched: {}, selects: {}, damageType: {}, damageSituational: {}},
+    form: {situational: '', rollMode: '', mode: ADV.NORMAL, triple: false, toggles: {}, touched: {}, selects: {}, fields: {}, damageType: {}, damageSituational: {}},
+    reroll: null, usedChips: [], usedRiderKeys: [], consumed: new Set(),
     effects: [], defaults: {}
   };
 }
@@ -189,7 +205,17 @@ function attackFormValues(s) {
 /** What a registry toggle's detect/apply/text see. */
 function toggleCtx(s, step) {
   return {actor: s.actor, item: s.item, activity: s.activity, targets: step === 'attack' ? currentTargets() : (s.attack?.targets ?? currentTargets()), step,
-    mode: s.form.mode, adv: ADV, defaults: s.defaults, roll: null, crit: s.crit, allowCritical: s.allowCritical};
+    mode: s.form.mode, adv: ADV, defaults: s.defaults, roll: null, crit: s.crit, allowCritical: s.allowCritical,
+    form: s.form, config: s.config, attack: s.attack, rerollState: s.reroll, hidden: hiddenOptions(), memory: diceMemory(),
+    facts: () => (s.facts ??= worldFacts({actor: s.actor, speaker: s.message?.data?.speaker, targets: currentTargets()})), env: envFor(s)};
+}
+/** What registry entries may ask of the world; every call is made by the panel, once, at the right moment. */
+function envFor(s) {
+  return {
+    markers: () => readMarkers(s.actor), rollData: () => safe(() => s.item.getRollData(), {}), origin: uuid => safe(() => fromUuidSync(uuid, {strict: false}), null),
+    resetRider: key => resetRider(s.actor, key).then(() => panel?.render()).catch(e => { s.error = 'The marker could not be cleared.'; warnOnce('Could not clear the Used this turn marker.', e); panel?.render(); }),
+    reroll: id => rerollAttack(s, id)
+  };
 }
 function attackBuild(s, {final = false, raw = false} = {}) {
   const f = s.form;
@@ -198,7 +224,7 @@ function attackBuild(s, {final = false, raw = false} = {}) {
     process: s.config, RollType: CONFIG.Dice.D20Roll, buildConfig: s.dialog.options?.buildConfig, form: attackFormValues(s), app: panel,
     finalize: raw ? null : work => {
       for (const r of work.rolls ?? []) applyAdvantageChoice(r, {mode: f.mode, triple: false}, ADV);
-      for (const t of optionToggles('attack', ctx)) if (f.toggles[t.id] === true) t.apply(ctx, work, true);
+      applyOptionToggles('attack', ctx, work, f.toggles);
     }
   });
 }
@@ -213,14 +239,25 @@ function setupAttack(s) {
   s.defaults = {elvenAccuracy: raw[0]?.options?.elvenAccuracy === true};
   f.toggles.tripleAdvantage = s.defaults.elvenAccuracy;
   f.rollMode = pickRollMode(rememberedMode(), rollModeChoices(CONFIG.ChatMessage.modes), s.message.rollMode ?? safe(() => CONFIG.Dice.BasicRoll.getMessageMode(), 'public'));
+  seedToggles(s, 'attack');
   refreshAttackEffects(s);
+}
+/** Initial checked states of registry toggles that are not seeded elsewhere. */
+function seedToggles(s, step) {
+  const ctx = toggleCtx(s, step);
+  for (const t of optionToggles(step, ctx)) {
+    if (t.kind !== 'toggle' || t.id === 'tripleAdvantage' || t.id === 'critical' || s.form.toggles[t.id] !== undefined) continue;
+    s.form.toggles[t.id] = toggleInitial(t, ctx).checked;
+  }
 }
 function refreshAttackEffects(s) {
   const ab = s.form.selects.ability ?? s.config.ability, mode = s.form.selects.attackMode ?? s.config.attackMode;
-  s.effects = sortEffects(buildEffects({kind: 'attack', actor: s.actor, item: s.item, activity: s.activity, actionType: safe(() => s.activity.getActionType(mode)), ability: ab, targets: currentTargets(), statusName}));
+  s.effects = sortEffects(buildEffects({kind: 'attack', actor: s.actor, item: s.item, activity: s.activity, actionType: safe(() => s.activity.getActionType(mode)), ability: ab, targets: currentTargets(), statusName, ...skipFor()}));
 }
+const skipFor = () => (hiddenOptions().includes('reminders') ? {} : {skipAttacker: REPLACED_REMINDERS.attacker, skipTarget: REPLACED_REMINDERS.target});
 function submitAttack(s) {
   const rolls = attackBuild(s, {final: true});
+  s.usedChips = consumedEffects(optionToggles('attack', toggleCtx(s, 'attack')), s.form.toggles);
   s.message.rollMode = s.form.rollMode;
   saveRollMode(s.form.rollMode);
   s.step = transition(s.step, 'rolled');
@@ -229,18 +266,82 @@ function submitAttack(s) {
 }
 
 /* ---------- result step ---------- */
-function attackRolled(s, rolls) {
+/** Reads the posted attack rolls into the panel's result (also used again after a reroll). Cover on the targets changes the AC the hit test sees, never the roll. */
+function setAttackResult(s, rolls, extra = {}, fallbackTargets = null) {
   const roll = rolls?.[0];
   const msg = roll?.parent ?? null;
   const d = d20Summary(roll);
-  const targets = targetsOf(msg);
+  const found = targetsOf(msg);
+  const rawTargets = found.length || !fallbackTargets ? found : fallbackTargets;
+  const targets = applyCoverToTargets(rawTargets, coverOverrides(s), coverBonuses());
   const hit = evaluateHit({total: roll?.total, natural: d.natural, isCritical: roll?.isCritical === true, isFumble: roll?.isFumble === true, targets});
   hit.rows.forEach((r, i) => { r.statuses = targets[i]?.statuses ?? new Set(); r.adjacent = adjacency(msg, targets[i] ?? {}); });
-  s.attack = {rolls, roll, message: msg, d20: d, hit, targets, total: roll?.total, isCritical: roll?.isCritical === true, isFumble: roll?.isFumble === true, formula: roll?.formula ?? ''};
+  s.attack = {rolls, roll, message: msg, d20: d, hit, targets, total: roll?.total, isCritical: roll?.isCritical === true, isFumble: roll?.isFumble === true, formula: roll?.formula ?? '', rawTargets, ...extra};
+}
+/** The manual cover choices, keyed by target token. */
+function coverOverrides(s) {
+  const out = {};
+  for (const [k, v] of Object.entries(s.form.fields)) if (k.startsWith('cover:') && v) out[k.slice(6)] = v;
+  return out;
+}
+function attackRolled(s, rolls) {
+  setAttackResult(s, rolls);
   s.step = transition('rolling', 'result');
   s.error = '';
-  const next = afterAttack({overall: hit.overall, hasDamage: hasDamage(s.activity), auto: autoAdvance()});
+  consumeUsedChips(s);
+  const next = afterAttack({overall: s.attack.hit.overall, hasDamage: hasDamage(s.activity), auto: autoAdvance()});
   if (next === 'damage') startDamage(s); else panel?.render();
+}
+/** Bardic Inspiration and similar are used up once, after dnd5e has rolled with them. */
+function consumeUsedChips(s) {
+  for (const id of s.usedChips) {
+    if (s.consumed.has(id)) continue;
+    s.consumed.add(id);
+    Promise.resolve(consumeEffect(s.actor, id)).catch(e => warnOnce('A used bonus die could not be marked as used.', e));
+  }
+  s.usedChips = [];
+}
+
+/* ---------- reroll ---------- */
+const rerollSentence = (id, kept, total) => (id === 'lucky' ? `Rolled again with Lucky: ${kept === 'after' ? `the new total ${total} is kept` : `the earlier roll is kept (the new total ${total} was lower)`}.` : `Rerolled with Heroic Inspiration: the new total ${total} is used.`);
+/**
+ * Rolls the same attack again through dnd5e's own roll classes (not Activity#use or rollAttack, so ammunition is not used again), posts it marked as a reroll,
+ * updates the result, and only then spends the source. One reroll per attack; the lock is set before anything is awaited, so a second click does nothing.
+ */
+async function rerollAttack(s, sourceId) {
+  if (session !== s || s.step !== 'result' || !s.attack || s.reroll) return false;
+  const label = sourceId === 'lucky' ? 'Lucky' : 'Heroic Inspiration';
+  s.reroll = {busy: true, source: sourceId};
+  s.error = '';
+  panel?.render();
+  try {
+    const before = s.attack;
+    const rolls = attackBuild(s, {final: true});
+    for (const r of rolls) await r.evaluate();
+    const data = foundry.utils.deepClone(s.message?.data ?? {});
+    data.flavor = `${data.flavor ?? `${s.item?.name ?? ''} - Attack Roll`} (Reroll: ${label})`;
+    data.flags = {...(data.flags ?? {}), [ID]: {...(data.flags?.[ID] ?? {}), reroll: {source: sourceId, of: before.message?.id ?? null}}};
+    const msgConfig = {create: true, rollMode: s.form.rollMode, data};
+    await CONFIG.Dice.D20Roll.buildPost(rolls, s.config, msgConfig);
+    const after = {total: rolls[0]?.total};
+    const keep = keptRoll(sourceId, before, after);
+    if (keep === 'after') setAttackResult(s, rolls, {}, before.rawTargets); else s.attack = {...before, otherTotal: after.total};
+    let spendError = '';
+    try {
+      const ok = sourceId === 'lucky' ? await spendLuckPoint(findItem(s, 'lucky')) : await spendInspiration(s.actor);
+      if (!ok) spendError = `${label} could not be marked as used. Update your character sheet.`;
+    } catch (e) { warnOnce(`${label} could not be marked as used.`, e); spendError = `${label} could not be marked as used. Update your character sheet.`; }
+    s.reroll = {done: true, source: sourceId, sentence: rerollSentence(sourceId, keep, after.total)};
+    s.error = spendError;
+  } catch (e) {
+    warnOnce('The Attack and Damage panel could not reroll the attack.', e);
+    s.reroll = null; s.error = 'The reroll could not be made, and nothing was spent.';
+  }
+  panel?.render();
+  return true;
+}
+function findItem(s, identifier) {
+  return safe(() => [...s.actor.items].find(i => (i.system?.identifier || i.identifier) === identifier || String(i.name).toLowerCase() === identifier), null);
 }
 function originId(s) { return s.attack?.message?.system?.origin?.id ?? s.attack?.message?.id; }
 function startDamage(s) {
@@ -279,6 +380,7 @@ function setupDamage(s, config, dialog, message) {
   s.allowCritical = config.critical?.allow !== false;
   s.step = 'damage';
   s.effects = sortEffects(buildEffects({kind: 'damage', actor: s.actor, item: s.item, activity: s.activity, actionType: safe(() => s.activity.getActionType(config.attackMode)), ability: config.ability, targets: [], statusName}));
+  seedToggles(s, 'damage');
   s.damageRolls = damageBuild(s);
 }
 async function enterDamage(s, original, config, dialog, message) {
@@ -298,13 +400,14 @@ function damageFormValues(s) {
 function damageBuild(s) {
   return buildRolls({process: s.config, RollType: CONFIG.Dice.DamageRoll, buildConfig: s.dialog.options?.buildConfig, form: damageFormValues(s), app: panel,
     finalize: work => {
+      // Extras first (a grip change rebuilds the rolls), the critical flag last so every roll, added ones included, carries it.
+      applyOptionToggles('damage', toggleCtx(s, 'damage'), work, s.form.toggles, {skip: ['critical']});
       applyCriticalChoice(work, s.allowCritical !== false && s.form.crit === true);
-      const ctx = toggleCtx(s, 'damage');
-      for (const t of optionToggles('damage', ctx)) if (t.id !== 'critical' && s.form.toggles[t.id] === true) t.apply(ctx, work, true);
     }});
 }
 function submitDamage(s) {
   const rolls = damageBuild(s);
+  s.usedRiderKeys = usedRiders(optionToggles('damage', toggleCtx(s, 'damage')), s.form.toggles);
   s.message.rollMode = s.form.rollMode;
   saveRollMode(s.form.rollMode);
   s.step = 'rolling'; s.posting = 'damage';
@@ -314,9 +417,13 @@ function submitDamage(s) {
 function finishDamage(s, rolls) {
   s.damageCall = null; s.posting = null;
   if (session !== s) return;
-  if (rolls?.length) { s.damageResult = rolls.map(r => ({total: r.total, type: r.options?.type ?? '', formula: r.formula, critical: r.isCritical === true})); s.step = 'rolled'; }
+  if (rolls?.length) { markUsedRiders(s); s.damageResult = rolls.map(r => ({total: r.total, type: r.options?.type ?? '', formula: r.formula, critical: r.isCritical === true})); s.step = 'rolled'; }
   else if (s.step === 'rolling' || s.step === 'damage') s.step = s.attack ? 'result' : 'closed';
   if (s.step === 'closed') closePanelQuietly(); else panel?.render();
+}
+function markUsedRiders(s) {
+  const keys = s.usedRiderKeys ?? []; s.usedRiderKeys = [];
+  for (const key of keys) Promise.resolve(markRiderUsed(s.actor, key)).catch(e => warnOnce('The Used this turn marker could not be saved.', e));
 }
 const saveRollMode = mode => { try { game.settings.set(ID, SETTING.MODE, mode)?.catch?.(() => {}); } catch { /* the choice is simply not remembered */ } };
 
@@ -390,9 +497,13 @@ function stepsHTML(s) {
   const cur = s.step === 'rolling' ? (s.posting === 'damage' ? 'damage' : 'attack') : s.step === 'rolled' ? 'damage' : s.step;
   return `<ol class="agp-steps" aria-label="Steps">${order.map((x, i) => `<li${x === cur ? ' aria-current="step" class="is-current"' : ''}>${i + 1}. ${stepName[x]}</li>`).join('')}</ol>`;
 }
+function iconHTML(s) {
+  const src = s.activity?.img || s.item?.img;
+  return src && !/mystery-man/.test(src) ? `<img class="agp-icon" src="${E(src)}" alt="" width="40" height="40" data-agp-icon>` : '<span class="agp-icon agp-icon--fallback" aria-hidden="true"><i class="fa-solid fa-hand-fist"></i></span>';
+}
 function headHTML(s) {
   const auto = autoAdvance();
-  return `<div class="agp-top"><h2 class="agp-title">${E(s.item?.name ?? 'Attack')}${s.activity?.name && s.activity.name !== s.item?.name ? ` <small>${E(s.activity.name)}</small>` : ''}</h2>`
+  return `<div class="agp-top"><div class="agp-head">${iconHTML(s)}<h2 class="agp-title">${E(s.item?.name ?? 'Attack')}${s.activity?.name && s.activity.name !== s.item?.name ? ` <small>${E(s.activity.name)}</small>` : ''}</h2></div>`
     + (s.kind === 'attack' ? `<button type="button" class="ag-chip agp-auto" data-agp-auto aria-pressed="${auto}" ${tip('Move to damage by itself when the attack hits')}>Auto-advance</button>` : '')
     + `</div>${stepsHTML(s)}`;
 }
@@ -412,10 +523,37 @@ function modeHTML(s) {
     `<button type="button" role="radio" aria-checked="${f.mode === v}" data-agp-mode="${v}">${E(t)}</button>`).join('')}</div>`
     + `<p class="ag-field__hint" data-agp-reason role="status">${E(modeReason(s.effects, f.mode, ADV))}</p></fieldset>`;
 }
-function toggleHTML(t, s) {
+function fieldHTML(f) {
+  const v = f.value ?? '';
+  const control = f.type === 'select'
+    ? `<select name="${E(f.name)}" data-agp-field="${E(f.name)}">${(f.options ?? []).map(o => `<option value="${E(o.value)}"${String(o.value) === String(v) ? ' selected' : ''}>${E(o.label)}</option>`).join('')}</select>`
+    : `<input type="text" name="${E(f.name)}" data-agp-field="${E(f.name)}" value="${E(v)}" autocomplete="off">`;
+  return `<label class="ag-field">${E(f.label ?? '')}${control}${f.hint ? `<span class="ag-field__hint">${E(f.hint)}</span>` : ''}</label>`;
+}
+function actionsHTML(t, ctx) {
+  const list = optionActions(t, ctx);
+  return list.length ? `<div class="agp-actions">${list.map(a => button('agp-run', a.label, {kind: 'ghost sm', attrs: `data-agp-run="${E(t.id)}|${E(a.id)}"${a.tip ? ` aria-label="${E(a.tip)}" ${tip(a.tip)}` : ''}`})).join('')}</div>` : '';
+}
+function toggleHTML(t, s, ctx = toggleCtx(s, s.step === 'damage' ? 'damage' : 'attack')) {
   const checked = s.form.toggles[t.id] === true;
-  const hint = t.id === 'critical' ? '' : toggleText(t, toggleCtx(s, s.step === 'damage' ? 'damage' : 'attack'));
-  return `<div class="agp-toggle"><label class="ag-field ag-field--inline"><input type="checkbox" name="toggle:${E(t.id)}" data-agp-toggle="${E(t.id)}"${checked ? ' checked' : ''}> ${E(t.label)}</label>${hint ? `<p class="ag-field__hint">${E(hint)}</p>` : ''}</div>`;
+  const off = t.detail?.disabled === true;
+  const hint = t.id === 'critical' ? '' : toggleText(t, ctx);
+  const fields = optionFields(t, ctx).map(fieldHTML).join('');
+  return `<div class="agp-toggle"><label class="ag-field ag-field--inline"><input type="checkbox" name="toggle:${E(t.id)}" data-agp-toggle="${E(t.id)}"${checked && !off ? ' checked' : ''}${off ? ' disabled' : ''}> ${E(t.label)}</label>${hint ? `<p class="ag-field__hint">${E(hint)}</p>` : ''}${fields}${actionsHTML(t, ctx)}</div>`;
+}
+/** Everything the registry shows for a step except the Critical hit checkbox (the damage step draws that itself). */
+function optionsHTML(s, step) {
+  const ctx = toggleCtx(s, step);
+  return optionToggles(step, ctx).filter(t => t.id !== 'critical').map(t => {
+    if (t.kind === 'toggle') return toggleHTML(t, s, ctx);
+    if (t.kind === 'select') return optionFields(t, ctx).map(fieldHTML).join('');
+    if (t.kind === 'action') return `${optionLines(t, ctx).map(l => `<p class="agp-line" role="status" aria-live="polite">${E(l)}</p>`).join('')}${actionsHTML(t, ctx)}`;
+    return linesHTML(t, ctx);
+  }).join('');
+}
+function linesHTML(t, ctx) {
+  const lines = optionLines(t, ctx);
+  return lines.length ? `<ul class="agp-lines" data-agp-lines="${E(t.id)}" aria-label="${E(t.label)}">${lines.map(l => `<li>${E(l)}</li>`).join('')}</ul>` : '';
 }
 function rollModeHTML(s) {
   const choices = rollModeChoices(CONFIG.ChatMessage.modes, x => localize(x, x));
@@ -427,32 +565,51 @@ function attackBodyHTML(s) {
   const abilityOpts = (o.abilityOptions ?? []).length > 1 ? o.abilityOptions : [];
   const fields = [['ability', 'Ability', abilityOpts], ['attackMode', 'Attack mode', o.attackModeOptions ?? []], ['ammunition', 'Ammunition', o.ammunitionOptions ?? []], ['mastery', 'Mastery', o.masteryOptions ?? []]]
     .filter(([, , list]) => list.length).map(([k, l, list]) => selectField(k, l, list.map(x => ({value: x.value, label: x.label})), s.form.selects[k])).join('');
-  const toggles = optionToggles('attack', toggleCtx(s, 'attack')).map(t => toggleHTML(t, s)).join('');
+  const toggles = optionsHTML(s, 'attack');
   return `<form class="agp-form" id="agp-form" data-agp-form autocomplete="off"><div class="agp-formula"><span class="agp-label">Attack roll</span><code data-agp-formula>${E(preview)}</code></div>`
     + `${fields}<label class="ag-field">${E(localize('DND5E.RollSituationalBonus', 'Situational Bonus'))}<input type="text" name="situational" value="${E(s.form.situational)}" inputmode="text"></label>`
     + `${rollModeHTML(s)}${modeHTML(s)}${toggles}</form>${effectsHTML(s)}`;
 }
+/** The AC line of a target row: only after a hit (players should not learn AC from misses); the GM may also see it on a miss. */
+function acLine(r) {
+  if (r.hit === true || (r.hit === false && showAcOnMiss())) {
+    if (r.ac === null) return '';
+    return `AC ${E(r.ac)}${r.cover?.bonus && r.cover.baseAc !== null ? ` (${E(r.cover.baseAc)} + ${E(r.cover.bonus)} cover)` : ''}`;
+  }
+  if (r.hit === null) return r.cover?.status === 'total' ? E(r.cover.warn) : 'Compare the total with its AC';
+  return '';
+}
 function targetRowHTML(r) {
   const badge = r.hit === true ? '<span class="ag-badge ag-badge--ok"><i class="fa-solid fa-check" aria-hidden="true"></i> Hit</span>'
-    : r.hit === false ? '<span class="ag-badge ag-badge--danger"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Miss</span>' : '<span class="ag-badge">Check AC</span>';
-  return `<li class="ag-row"><div class="ag-row__main"><span class="ag-row__title">${E(r.name || 'Target')}</span><span class="ag-row__meta">${r.ac !== null ? `AC ${E(r.ac)}` : 'AC not known'}${r.why ? ` · ${E(r.why)}` : ''}</span></div><div class="ag-row__end">${badge}</div></li>`;
+    : r.hit === false ? '<span class="ag-badge ag-badge--danger"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Miss</span>' : '<span class="ag-badge">Compare with AC</span>';
+  const meta = acLine(r);
+  return `<li class="ag-row"><div class="ag-row__main"><span class="ag-row__title">${E(r.name || 'Target')}</span>${meta ? `<span class="ag-row__meta">${meta}</span>` : ''}</div><div class="ag-row__end">${badge}</div></li>`;
+}
+/** The big banner: text and an icon, never colour alone. */
+function bannerFor(a) {
+  const o = a.hit.overall;
+  if (a.isCritical) return {cls: 'crit', icon: 'fa-burst', text: 'CRITICAL HIT'};
+  if (a.isFumble || a.d20.natural === 1) return {cls: 'fumble', icon: 'fa-skull', text: 'NATURAL 1: MISS'};
+  if (o === 'hit') return {cls: 'hit', icon: 'fa-check', text: 'HIT'};
+  if (o === 'miss') return {cls: 'miss', icon: 'fa-xmark', text: 'MISS'};
+  if (o === 'mixed') return {cls: 'mixed', icon: 'fa-circle-half-stroke', text: 'HITS SOME TARGETS'};
+  return {cls: 'unknown', icon: 'fa-circle-question', text: 'CHECK AGAINST AC'};
 }
 function resultBodyHTML(s) {
   const a = s.attack; if (!a) return '<p>No attack result.</p>';
-  const dice = a.d20.results.map(r => r.kept ? `<strong>${E(r.value)}</strong>` : `<s>${E(r.value)}</s> <span class="ag-sr-only">(not kept)</span>`).join(', ');
+  const dice = a.d20.results.map(r => r.kept ? `<span class="agp-die is-kept">${E(r.value)}</span>` : `<span class="agp-die is-dropped"><s>${E(r.value)}</s><span class="ag-sr-only"> (not kept)</span></span>`).join('');
   const notes = [];
-  if (a.isCritical) notes.push('Critical hit');
   if (a.d20.natural === 20) notes.push('Natural 20');
-  if (a.isFumble || a.d20.natural === 1) notes.push('Natural 1');
   if (a.d20.count === 3) notes.push('Three d20 rolled, highest kept');
-  const overall = a.hit.overall;
-  const head = overall === 'miss' ? '<span class="ag-badge ag-badge--danger"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Miss</span>'
-    : overall === 'hit' ? '<span class="ag-badge ag-badge--ok"><i class="fa-solid fa-check" aria-hidden="true"></i> Hit</span>' : overall === 'mixed' ? '<span class="ag-badge ag-badge--warn">Hits some targets</span>' : '<span class="ag-badge">Check against AC</span>';
+  if (a.otherTotal !== undefined) notes.push(`Lucky: the other roll totalled ${a.otherTotal}`);
+  const overall = a.hit.overall, ban = bannerFor(a);
   const sentence = resultSentence({total: a.total, natural: a.d20.natural, isCritical: a.isCritical, isFumble: a.isFumble, rows: a.hit.rows, overall});
-  return `<div class="agp-result"><p class="agp-total"><span class="agp-label">Total</span> <span class="agp-big">${E(a.total)}</span> ${head}</p>`
-    + `<p class="agp-dice"><span class="agp-label">d20</span> ${dice}${a.formula ? ` <code>${E(a.formula)}</code>` : ''}</p>`
+  return `<div class="agp-result"><p class="agp-banner agp-banner--${ban.cls}" role="status" aria-live="polite"><i class="fa-solid ${ban.icon}" aria-hidden="true"></i> ${E(ban.text)}</p>`
+    + `<div class="agp-readout"><div class="agp-dice" aria-label="d20 results">${dice}</div><div class="agp-totalbox"><span class="agp-label">Total</span><span class="agp-big">${E(a.total)}</span></div></div>`
+    + (a.formula ? `<p class="agp-formula-line"><code>${E(a.formula)}</code></p>` : '')
     + (notes.length ? `<ul class="agp-notes">${notes.map(n => `<li>${E(n)}</li>`).join('')}</ul>` : '')
     + (a.hit.rows.length ? `<ul class="ag-rows">${a.hit.rows.map(targetRowHTML).join('')}</ul>` : '<p class="ag-field__hint">No target is selected, so compare the total with the target\'s AC.</p>')
+    + optionsHTML(s, 'result')
     + `<p class="ag-sr-only" role="status" aria-live="polite" data-agp-live>${E(sentence)}</p>${s.error ? `<p class="ag-field__hint is-error" role="alert">${E(s.error)}</p>` : ''}</div>`;
 }
 function damageBodyHTML(s) {
@@ -468,12 +625,25 @@ function damageBodyHTML(s) {
   const reason = s.form.crit ? (s.form.touched.crit ? 'Ticked by you.' : crit.reasons.join(' ')) : (s.form.touched.crit ? 'Unticked by you.' : '');
   const critHtml = s.allowCritical === false ? '' : `<div class="agp-toggle"><label class="ag-field ag-field--inline"><input type="checkbox" name="toggle:critical" data-agp-toggle="critical"${s.form.crit ? ' checked' : ''}> ${E(localize('DND5E.CriticalHit', 'Critical Hit'))}</label>`
     + `<p class="ag-field__hint" role="status" aria-live="polite" data-agp-crit>${E(reason)}</p>${crit.hints.length ? `<ul class="agp-hints">${crit.hints.map(h => `<li>${E(h)}</li>`).join('')}</ul>` : ''}</div>`;
-  const registry = optionToggles('damage', toggleCtx(s, 'damage')).filter(t => t.id !== 'critical').map(t => toggleHTML(t, s)).join('');
+  const registry = optionsHTML(s, 'damage');
   return `${summary}<form class="agp-form" id="agp-form" data-agp-form autocomplete="off"><ul class="agp-drows">${rowsHtml || '<li>No damage formula.</li>'}</ul>${rollModeHTML(s)}${critHtml}${registry}</form>${effectsHTML(s)}${s.error ? `<p class="ag-field__hint is-error" role="alert">${E(s.error)}</p>` : ''}`;
 }
+function typeInfo(type) {
+  const cfg = CONFIG.DND5E?.damageTypes?.[type] ?? CONFIG.DND5E?.healingTypes?.[type];
+  return {label: cfg?.label ?? (type || ''), icon: typeof cfg?.icon === 'string' ? cfg.icon : ''};
+}
 function rolledBodyHTML(s) {
-  const list = (s.damageResult ?? []).map(r => `<li class="ag-row"><div class="ag-row__main"><span class="ag-row__title">${E(r.total)} ${E(r.type ? (CONFIG.DND5E?.damageTypes?.[r.type]?.label ?? CONFIG.DND5E?.healingTypes?.[r.type]?.label ?? r.type) : '')}</span><span class="ag-row__meta">${E(r.formula)}${r.critical ? ' · critical hit' : ''}</span></div></li>`).join('');
-  return `<div class="agp-result"><p class="ag-sr-only" role="status" aria-live="polite">Damage rolled and posted to chat.</p><h3>Damage rolled</h3><ul class="ag-rows">${list}</ul></div>`;
+  const parts = s.damageResult ?? [];
+  const sum = parts.reduce((n, r) => n + (Number(r.total) || 0), 0);
+  const crit = parts.some(r => r.critical);
+  const rows = parts.map(r => { const t = typeInfo(r.type);
+    return `<li class="ag-row"><div class="ag-row__main"><span class="ag-row__title">${t.icon ? `<img class="agp-type-icon" src="${E(t.icon)}" alt="" width="16" height="16"> ` : ''}${E(r.formula)}${t.label ? ` ${E(t.label)}` : ''} = ${E(r.total)}</span></div></li>`; }).join('');
+  const attack = s.attack ? `<p class="agp-summary">Attack ${E(s.attack.total)}: ${s.attack.hit.overall === 'hit' ? 'hit' : s.attack.hit.overall === 'miss' ? 'miss' : s.attack.hit.overall === 'mixed' ? 'hits some targets' : 'not compared with AC'}.</p>` : '';
+  const kinds = [...new Set(parts.map(r => typeInfo(r.type).label).filter(Boolean))].join(', ');
+  return `<div class="agp-result"><p class="agp-banner agp-banner--${crit ? 'crit' : 'hit'}" role="status" aria-live="polite"><i class="fa-solid ${crit ? 'fa-burst' : 'fa-droplet'}" aria-hidden="true"></i> ${crit ? 'CRITICAL HIT: DAMAGE ROLLED' : 'DAMAGE ROLLED'}</p>`
+    + `<div class="agp-readout"><div class="agp-totalbox"><span class="agp-label">Damage</span><span class="agp-big">${E(sum)}</span></div>${kinds ? `<span class="agp-label">${E(kinds)}</span>` : ''}</div>`
+    + `<ul class="ag-rows">${rows}</ul>${attack}<p class="ag-field__hint">Posted to chat.</p>`
+    + `<p class="ag-sr-only" role="status" aria-live="polite">Damage rolled: ${E(sum)} total${crit ? ', critical hit' : ''}.</p></div>`;
 }
 function footerHTML(s) {
   const L = (action, text, attrs = '') => button(action, text, {kind: 'ghost', attrs});
@@ -499,10 +669,17 @@ export function panelHTML(s) {
 }
 export function panelHelpHtml() {
   return `<p>The Attack and Damage panel replaces dnd5e's attack and damage roll windows when you use an item or activity. Roll the attack, see the result and the targets, then roll the damage in the same window.</p>`
-    + `<ul><li><strong>Auto-advance</strong> moves to damage by itself when the attack hits a target (kept for you on this browser). Off, the panel waits on the result with Continue to damage.</li>`
+    + `<ul><li>The Result step shows Hit or Miss only. A target's AC is shown after a hit, never after a miss (the GM can turn on AC on misses in Rolls).</li><li><strong>Auto-advance</strong> moves to damage by itself when the attack hits a target (kept for you on this browser). Off, the panel waits on the result with Continue to damage.</li>`
     + `<li><strong>Triple advantage</strong> rolls three d20 and keeps the highest, when you roll with Advantage.</li>`
     + `<li><strong>Critical hit</strong> is ticked for a critical attack roll. Other cases (a Paralyzed or Unconscious target within 5 feet) are suggested in a note, and you can always tick it yourself.</li>`
     + `<li><strong>Use dnd5e's dialogs</strong> in the window menu opens dnd5e's own window for this roll. Turn the panel off for good in Utilities, Rolls, Attack and Damage panel.</li>`
+    + `<li><strong>Bonus dice</strong> (Bless, Bane, Bardic Inspiration, Hex and similar) appear only when your character has the effect and dnd5e is not already counting it. Tick one to add its die to the roll. Bardic Inspiration is switched off after you roll with it. If its die size cannot be told, pick it once; it is remembered for the character.</li>`
+    + `<li><strong>Cover</strong> on the target (half +2, three-quarters +5) is already in its AC; the result shows it. Pick a different cover per target on the Attack step if the token is wrong. Total cover cannot be targeted. The roll itself does not change.</li>`
+    + `<li><strong>Once-per-turn damage</strong> such as Sneak Attack is a tick on the Damage step. After you roll damage with it ticked it shows Used this turn until your next turn in combat, the end of combat, or Reset. Outside combat it stays until Reset or the next combat round.</li>`
+    + `<li><strong>Two-handed grip</strong> switches a versatile weapon between its normal and versatile damage.</li>`
+    + `<li><strong>Reroll</strong> on the Result step spends Heroic Inspiration (you keep the replacement roll) or a Luck Point (you keep the higher roll) after you confirm. It posts a second attack roll marked as a reroll and uses no ammunition. Halfling Lucky is already built into the roll.</li>`
+    + `<li><strong>Reminders</strong> are short notes about long range, a hostile creature next to you, Prone and unseen creatures, and weapon mastery. They never change a roll.</li>`
+    + `<li>Hide any of these for yourself in Rolls, Attack and Damage panel, Panel options.</li>`
     + `<li>Esc closes the panel without rolling.</li></ul>`;
 }
 
@@ -513,9 +690,15 @@ function updatePreview(content) {
     refreshAttackEffects(s);
     const f = content.querySelector('[data-agp-formula]'); if (f) f.textContent = safe(() => attackBuild(s)[0]?.formula, '') || '';
     const r = content.querySelector('[data-agp-reason]'); if (r) r.textContent = modeReason(s.effects, s.form.mode, ADV);
+    const ctx = toggleCtx(s, 'attack');
+    for (const el of content.querySelectorAll('[data-agp-lines]')) {
+      const t = optionToggles('attack', ctx).find(x => x.id === el.dataset.agpLines);
+      el.innerHTML = t ? optionLines(t, ctx).map(l => `<li>${E(l)}</li>`).join('') : '';
+    }
   } else if (s.step === 'damage') {
     s.damageRolls = safe(() => damageBuild(s), s.damageRolls);
     const rows = content.querySelectorAll('.agp-drow code'); (s.damageRolls ?? []).forEach((roll, i) => { if (rows[i]) rows[i].textContent = roll.formula; });
+    if (rows.length !== (s.damageRolls ?? []).length) panel?.render();
   }
 }
 function bindPanel(content) {
@@ -525,6 +708,8 @@ function bindPanel(content) {
     ev.currentTarget.setAttribute('aria-pressed', String(next));
     try { game.settings.set(ID, SETTING.AUTO, next)?.catch?.(() => {}); } catch { /* not remembered */ }
   });
+  const img = content.querySelector('[data-agp-icon]');
+  img?.addEventListener('error', () => { const f = globalThis.document?.createElement('span'); if (f) { f.className = 'agp-icon agp-icon--fallback'; f.setAttribute('aria-hidden', 'true'); f.innerHTML = '<i class="fa-solid fa-hand-fist"></i>'; img.replaceWith(f); } });
   const form = content.querySelector('[data-agp-form]');
   form?.addEventListener('submit', ev => { ev.preventDefault(); if (s.step === 'attack') submitAttack(s); else if (s.step === 'damage') submitDamage(s); });
   form?.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.preventDefault(); cancel(); } });
@@ -533,18 +718,25 @@ function bindPanel(content) {
     const t = ev.target, name = t.name ?? '';
     if (name === 'situational') s.form.situational = t.value;
     else if (/^roll\.(\d+)\.situational$/.test(name)) s.form.damageSituational[name.split('.')[1]] = t.value;
+    else if (t.dataset.agpField !== undefined && t.tagName !== 'SELECT') s.form.fields[name] = t.value;
     else return;
     updatePreview(content);
   });
   form?.addEventListener('change', ev => {
     const t = ev.target, name = t.name ?? '';
     if (name === 'rollMode') { s.form.rollMode = t.value; return; }
+    if (t.dataset.agpField !== undefined) {
+      s.form.fields[name] = t.value;
+      if (name.startsWith('die:')) rememberDie(s, name.slice(4), t.value);
+      updatePreview(content); if (s.step === 'damage') panel?.render(); return;
+    }
     if (['ability', 'attackMode', 'ammunition', 'mastery'].includes(name)) { s.form.selects[name] = t.value; updatePreview(content); return; }
     if (/^roll\.(\d+)\.damageType$/.test(name)) { s.form.damageType[name.split('.')[1]] = t.value; updatePreview(content); return; }
     if (t.dataset.agpToggle) {
       s.form.toggles[t.dataset.agpToggle] = t.checked;
       if (t.dataset.agpToggle === 'critical') { s.form.crit = t.checked; s.form.touched.crit = true; const c = content.querySelector('[data-agp-crit]'); if (c) c.textContent = t.checked ? 'Ticked by you.' : 'Unticked by you.'; }
       updatePreview(content);
+      if (t.dataset.agpToggle !== 'critical' && s.step === 'damage') panel?.render();
     }
   });
   for (const b of content.querySelectorAll('[data-agp-mode]')) b.addEventListener('click', () => {
@@ -558,12 +750,31 @@ function bindPanel(content) {
     if (a === 'agp-cancel') cancel();
     else if (a === 'agp-back') backToResult(s);
     else if (a === 'agp-continue') { s.error = ''; startDamage(s); }
+    else if (a === 'agp-run') runAction(s, b.dataset.agpRun);
   });
+}
+
+function rememberDie(s, id, value) {
+  const key = s.actor?.uuid ?? s.actor?.id; if (!key) return;
+  const all = diceMemory();
+  try { game.settings.set(ID, SETTING.DICE, {...all, [key]: {...(all[key] ?? {}), [id]: value}})?.catch?.(() => {}); } catch { /* not remembered */ }
+}
+/** A registry action button: confirm when the action asks, then run it. Reaches the world only through the entry's env calls. */
+export async function runAction(s, token) {
+  const [entryId, actionId, expanded] = String(token).split('|');
+  const step = s.step === 'result' ? 'result' : s.step === 'damage' ? 'damage' : 'attack';
+  const ctx = toggleCtx(s, step);
+  const t = optionToggles(step, ctx).find(x => x.id === (expanded ?? entryId)) ?? optionToggles(step, ctx).find(x => x.id === entryId);
+  const a = t && optionActions(t, ctx).find(x => x.id === actionId);
+  if (!t || !a || typeof getOption(t.baseId)?.run !== 'function') return false;
+  if (a.confirm && !(await confirmDialog(a.confirm.body, {title: a.confirm.title, yes: a.confirm.yes}))) return false;
+  try { await t.run({...ctx, option: t}, actionId); } catch (e) { warnOnce('A panel action failed.', e); s.error = 'That did not work.'; panel?.render(); }
+  return true;
 }
 
 /** Entry points for tests that drive the panel without a DOM. */
 export const __panel = {
   submitAttack: () => submitAttack(session), submitDamage: () => submitDamage(session), startDamage: () => startDamage(session),
   fallbackNow, cancel, backToResult: () => backToResult(session), html: () => panelHTML(session),
-  critFor: () => critFor(session), updatePreview: () => updatePreview({querySelector: () => null, querySelectorAll: () => []})
+  critFor: () => critFor(session), run: token => runAction(session, token), updatePreview: () => updatePreview({querySelector: () => null, querySelectorAll: () => []})
 };
