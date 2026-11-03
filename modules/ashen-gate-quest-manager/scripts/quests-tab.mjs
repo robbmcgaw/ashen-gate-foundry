@@ -71,7 +71,7 @@ export function questRow({source,state,changed=null},ctx={}){
  const locName=id=>ctx.locationName?.(id)||UNKNOWN_LOCATION;
  return {id:source.id,name:source.name||UNTITLED,kind:source.objective_kind,kindLabel:KIND_LABELS[source.objective_kind]||source.objective_kind,
   detail:questDetail(source),level:questLevel(source),regions:[...new Set(locations.map(id=>ctx.locationRegion?.(id)).filter(x=>typeof x==='string'&&x.trim()))].sort((a,b)=>a.localeCompare(b)),
-  chip:statusChip(source,state),visible:isPlayerVisible(source,state),archived:state.archived===true,
+  chip:statusChip(source,state),visible:isPlayerVisible(source,state),archived:state.archived===true,onBoard:state.board?.pinned===true,
   packs:(Array.isArray(source.provenance?.sources)?source.provenance.sources:[]).filter(x=>typeof x==='string'&&x.trim()),
   locations,locationNames:locations.map(locName),givers:questGivers(source).map(giverLabel),giverIds:questGivers(source),sourceText:questSource(source),tags:questTags(source),
   audience:state.scope==='individual'?{scope:'individual',actorId:state.actorId,name:(state.actorId&&ctx.actorName?.(state.actorId))||(state.actorId?'Unknown character':'No character chosen')}:{scope:'party'},
@@ -180,7 +180,7 @@ export function gmViewState(raw){
  return {nav:pick(r.nav,SUBVIEWS.map(v=>v.key),'all'),sort:pick(r.sort,SORTS.map(x=>x[0]),'name'),group:pick(r.group,GROUPS.map(x=>x[0]),'status'),sections};
 }
 // Actions that author or manage content. GM Setup must never offer these.
-export const CONTENT_ACTIONS=Object.freeze(['new','gm-select','save-quest','cancel-edit','clear-filters','delete','import','export','add-objective','save-assignment','edit-assignment','cancel-assignment','remove-assignment','toggle-filters','collapse-groups','expand-groups','bulk-status','bulk-hide','bulk-reveal','bulk-duplicate','bulk-delete','bulk-archive','bulk-restore','undo-archive','bulk-all','bulk-clear']);
+export const CONTENT_ACTIONS=Object.freeze(['new','gm-select','save-quest','cancel-edit','clear-filters','delete','import','export','add-objective','save-assignment','edit-assignment','cancel-assignment','remove-assignment','toggle-filters','collapse-groups','expand-groups','bulk-status','bulk-hide','bulk-reveal','bulk-duplicate','bulk-delete','bulk-archive','bulk-restore','bulk-board','board-pin-quest','board-unpin-quest','board-select','board-save','board-cancel','board-unpin','board-move-up','board-move-down','undo-archive','bulk-all','bulk-clear']);
 // GM Setup saves every setting with one Save Changes (Player Access included, D4); Cancel puts the form back.
 export const SETUP_ACTIONS=Object.freeze(['save-setup','cancel-setup']);
 /** Text for the GM with permanent ids swapped for what they stand for: quests by name, anything else by a neutral phrase.

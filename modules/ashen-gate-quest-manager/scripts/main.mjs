@@ -23,8 +23,13 @@ import {rewardsSection,playerRewardsSection,grantPanel,grantSummary,receiveList,
 import {createJournalStore} from './journal-store.mjs';
 import {installJournal,bindRadios} from './journal-ui.mjs';
 import {createShowToPlayers,showQuestFlow,revealFlow,hideFlow,SHOW_SOCKET_TYPE} from './show-to-players.mjs';
+import {createBoardApi,acceptedState} from './board-api.mjs';
+import {moveId,planBoardBulk,runBoardBulk,isPinned,matchesCard} from './board.mjs';
+import {postedCards} from './board-store.mjs';
+import {gmBoard,playerBoard,gmList as boardRows,cardGroups,filterPostings} from './board-ui.mjs';
+const cardsMatching=(cards,search)=>cards.filter(c=>matchesCard(c,search)).length;
 
-const VERSION='0.32.1';
+const VERSION='0.33.0';
 let instance=null;
 let objectiveConsumer=null;
 let questDefinitionReader=null;
@@ -238,9 +243,15 @@ function stateFromForm(root,source,old){
  if(next.scope==='party')next.actorId=null;
  return next;
 }
+// 0.33.0 Post to board / Unpin from board, at the top of the quest's editor.
+function boardButton(selected){
+ return isPinned(selected.state)
+  ?safeButton('Unpin from board','board-unpin-quest',{sm:true,icon:'fa-thumbtack-slash',data:{id:selected.source.id},title:'Take this quest off the Bounty Board. Its posting text is kept'})
+  :safeButton('Post to board','board-pin-quest',{sm:true,icon:'fa-thumbtack',data:{id:selected.source.id},title:'Put this quest on the Bounty Board as a posting. This does not reveal the quest'});
+}
 function editorHead(selected,dirty){
  const name=selected?.source?.name||UNTITLED;
- const actions=selected?`<span class="agq-edit__actions">${safeButton('Show to Players','show-to-players',{sm:true,icon:'fa-bullseye',title:'Pop the tracker with this quest on every other connected player\'s screen that may see it'})}${safeButton('Delete quest…','delete',{kind:'danger',sm:true,icon:'fa-trash'})}</span>`:'';
+ const actions=selected?`<span class="agq-edit__actions">${safeButton('Show to Players','show-to-players',{sm:true,icon:'fa-bullseye',title:'Pop the tracker with this quest on every other connected player\'s screen that may see it'})}${boardButton(selected)}${safeButton('Delete quest…','delete',{kind:'danger',sm:true,icon:'fa-trash'})}</span>`:'';
  return `<header class="agq-edit__head"><h2 class="agq-detail__title">${selected?E(name):'New quest'}</h2><span class="ag-badge ag-badge--warn agq-dirty-badge"${dirty?'':' hidden'}><i class="fa-solid fa-pen" aria-hidden="true"></i>Unsaved changes</span>${actions}</header>`;
 }
 const linksSummary=(source,state)=>{const l=readLinks(source,state),n=(l.giver?1:0)+(l.faction?1:0)+l.locations.length+l.prerequisites.length;return n?`${n} linked`:'None yet';};
@@ -287,7 +298,8 @@ function questsPanel(app,rewardsHtml=''){
  <section class="ag-split__detail agq-edit${app.unsavedSource?' is-dirty':''}" data-ag-scroll="gm-edit:${E(selected?.source.id??'new')}">${questEditor(selected,rewardsHtml,{sections:app.gmPrefs.sections,dirty:app.unsavedSource})}</section></div></div>`;
 }
 function setupTab(){return setupPanel({playerAccess:game.settings.get(MOD,'playerAccessEnabled'),packIds:game.settings.get(MOD,'compendiumPackIds'),openForPlayers:game.settings.get(MOD,'openForPlayers')===true,showOpensWindow:game.settings.get(MOD,'showOpensWindow')!==false});}
-const TABS=[['party','Party','fa-users',false],['individual','Individual','fa-user',false],['journal','Journal','fa-book',false],['quests','Quests','fa-scroll',true],['setup','GM Setup','fa-gears',true]];
+// 0.33.0 Bounty Board sits before the GM-only tabs: players and the GM both have it, so six tabs at most (GM) and the same tabs every time for a role.
+const TABS=[['party','Party','fa-users',false],['individual','Individual','fa-user',false],['journal','Journal','fa-book',false],['board','Bounty Board','fa-thumbtack',false],['quests','Quests','fa-scroll',true],['setup','GM Setup','fa-gears',true]];
 /* ---- Game Journal: session notes for the party and each player (journal-core.mjs, journal-store.mjs, journal-ui.mjs).
    Players see it when Player Access is on and the Character Hub (if active) shows 'quests'. ---- */
 function hubShowsQuests(){
@@ -320,10 +332,24 @@ class QuestLogApplication extends Base {
  // Compact size here; Comfortable scales it when the window opens (windowSize).
  constructor(options={}){super({...options,position:{...windowSize(QuestLogApplication.DEFAULT_OPTIONS.position),...options.position}});this.ui=uiState(MOD);this.filtersOpen=this.ui.get('filtersOpen',false,[true,false]);this.tab='party';this.actorId=actorsOwned()[0]?.id??null;this.selectedId=null;this.gmId=null;this.filter='';this.unsavedSource=false;this.sourceJsonEdited=false;this.statusFilter='all';
   // 0.15.0 The GM's last sub-view, sort, group and editor sections come back (User flag gmView); search starts empty.
-  this.gmPrefs=gmViewState(hasGM()?game.user?.getFlag?.(MOD,'gmView'):null);this.qv={...DEFAULT_VIEW,nav:this.gmPrefs.nav,sort:this.gmPrefs.sort,group:this.gmPrefs.group};this.picked=new Set();this.openCards=new Set();this.shownIds=[];this.lastArchive=null;this.archiveTimer=null;}
+  this.gmPrefs=gmViewState(hasGM()?game.user?.getFlag?.(MOD,'gmView'):null);this.qv={...DEFAULT_VIEW,nav:this.gmPrefs.nav,sort:this.gmPrefs.sort,group:this.gmPrefs.group};this.picked=new Set();this.boardId=null;this.bf={search:'',tag:'all',state:'all'};this.openCards=new Set();this.shownIds=[];this.lastArchive=null;this.archiveTimer=null;}
  // 0.17.0 The quest editor's unsaved state is a kit guardDirty: tab switch, picking another quest, New quest, Cancel and
  // closing the window all ask "Discard unsaved changes?" (Keep editing is the default).
  get guard(){return this._guard??=guardDirty({status:()=>this.element?.querySelector?.('[data-source-status]'),message:'Your quest changes have not been saved.'});}
+ // 0.33.0 The posting editor has its own guard: tab switch, picking another posting, Cancel and closing the window ask first.
+ get boardGuard(){return this._boardGuard??=guardDirty({status:()=>this.element?.querySelector?.('[data-board-status]'),message:'Your posting changes have not been saved.',onChange:d=>this.paintBoardDirty(d)});}
+ paintBoardDirty(dirty){
+  const root=this.element;if(!root?.querySelector)return;
+  const badge=root.querySelector('#agb-dirty');if(badge){badge.hidden=!dirty;if(dirty)badge.removeAttribute?.('hidden');else badge.setAttribute?.('hidden','');}
+  root.querySelector('.agq-savebar')?.classList?.toggle('is-dirty',dirty);root.querySelector('.agq-edit')?.classList?.toggle('is-dirty',dirty);
+ }
+ get unsavedBoard(){return this._boardGuard?.dirty===true;}
+ boardHTML(){
+  if(!hasGM())return playerBoard(boardApi.mine(),{search:this.bf.search});
+  const list=boardApi.list();
+  if(this.boardId&&!list.some(p=>p.questId===this.boardId)){this.boardId=null;this.boardGuard.markClean();}
+  return gmBoard(list,{selectedId:this.boardId,filters:this.bf,knownTags:boardApi.tags(),dirty:this.boardGuard.dirty});
+ }
  get unsavedSource(){return this.guard.dirty;}
  set unsavedSource(v){if(v)this.guard.markDirty();else this.guard.markClean();}
  saveGmView(patch){
@@ -333,7 +359,7 @@ class QuestLogApplication extends Base {
  async _renderHTML(){assertUI(game.user,openAllowed());
   let rows=[],detail=null;
   if(this.tab==='journal'&&!journalAllowed())this.tab='party';
-  const gmTab=this.tab==='quests'||this.tab==='setup'||this.tab==='journal';
+  const gmTab=this.tab==='quests'||this.tab==='setup'||this.tab==='journal'||this.tab==='board';
   if(!gmTab){rows=roleViewList(this.tab,this.actorId).filter(x=>(this.statusFilter==='all'||x.view.status===this.statusFilter)&&[x.view.name,x.view.summary,x.view.id].some(t=>t.toLowerCase().includes(this.filter.toLowerCase())));if(!rows.some(x=>x.view.id===this.selectedId&&!x.view.hiddenByGM))this.selectedId=rows.find(x=>!x.view.hiddenByGM)?.view.id??null;detail=rows.find(x=>x.view.id===this.selectedId)?.view??null;}
   const allowed=actorsOwned(),actorOption=options(allowed.map(a=>[a.id,a.name]),this.actorId);
   const version=game.modules.get(MOD)?.version||VERSION;
@@ -341,7 +367,7 @@ class QuestLogApplication extends Base {
   // 0.17.0 Header: brand, then version and Help only (QL-03). The overlay toggle lives in the Party and Individual toolbar.
   return `<div class="ag-window agq-root"><header class="ag-header"><div class="ag-header__title"><h1><span class="ag-header__brand">Ashen Gate</span> | Quest Log</h1></div><div class="ag-header__meta"><span class="ag-version">v${E(version)}</span>${safeButton('Help','help',{kind:'ghost',sm:true,icon:'fa-circle-question'})}</div></header>
   <nav class="ag-tabs ag-tabs--scroll" role="tablist" aria-label="Quest Log sections">${tabs}</nav>
-  <div class="agq-panel" id="agq-panel" role="tabpanel" aria-labelledby="agq-tab-${this.tab}">${this.tab==='journal'?this.journalHTML():this.tab==='quests'?questsPanel(this,await this.rewardsHtml()):this.tab==='setup'?setupTab():playerPane(this.tab,rows,detail,{filter:this.filter,statusFilter:this.statusFilter,actorOption,actorId:this.actorId,selectedId:this.selectedId})}</div></div>`;
+  <div class="agq-panel" id="agq-panel" role="tabpanel" aria-labelledby="agq-tab-${this.tab}">${this.tab==='journal'?this.journalHTML():this.tab==='board'?this.boardHTML():this.tab==='quests'?questsPanel(this,await this.rewardsHtml()):this.tab==='setup'?setupTab():playerPane(this.tab,rows,detail,{filter:this.filter,statusFilter:this.statusFilter,actorOption,actorId:this.actorId,selectedId:this.selectedId})}</div></div>`;
  }
  // GM editor: the selected quest's Item rewards. A quest that can't be listed shows no section rather than breaking the editor.
  async rewardsHtml(){
@@ -409,6 +435,7 @@ class QuestLogApplication extends Base {
   return infoDialog('Quest Log Help',`<p><strong>Quest Log</strong> shows the quests, work orders and contracts your party is working on.</p>
   <h3>Party and Individual</h3><ul><li><strong>Party</strong> lists the quests the whole party can see. Pick one to read its objectives; choose a character in the <em>Character notes</em> heading to write that character's notes.</li><li><strong>Individual</strong> lists a character's own quests; choose the character in the toolbar.</li><li>Tick <em>Track</em> on a quest to show it in your objectives overlay; the overlay's header has an <em>Open Quest Log</em> button. <em>Show objectives overlay</em> (right of the toolbar) shows or hides it. Drag the overlay by its header to move it; the slider fades its background (text stays solid); the minus button by a quest stops tracking it. Its place and fade are kept for you only.</li>${gm?'<li>Players see only the quests you reveal; Journal and Actor permissions apply.</li>':''}</ul>
   <h3>Journal</h3><p>Session notes. <em>New session</em> starts one with a party journal and a journal for each player${gm?'':' (a player needs a GM connected for this)'}. Pick a session on the left; ${gm?'choose <em>Whose journal</em> to read':'switch between <em>My journal</em> and <em>Party journal</em>'} above the book. Your own journal is only yours${gm?' (the GM can read it)':''}; everyone can write the party journal. Pages save when you click away and with <em>Save</em> (Ctrl+S). <em><em>Export</em> opens the list of downloads: <em>Export Journal</em> (on a player journal) and <em>Export Group Journal</em> download every session of that journal as one Markdown file. The GM and whoever started a session can rename it (pencil); the GM can also set its date and its <em>Session number</em> (the first session is 0). <em>More… &gt; Next session number…</em> sets the number the next <em>New session</em> uses. The toolbar has bold, italic, underline, strikethrough, highlight, headings, lists, quote and divider; <em>Auto format…</em> shows what it would tidy (spaces, blank lines, bullet and numbered lines, punctuation spacing) and <em>Undo auto format</em> puts the text back.${gm?' Under the party journal, <em>GM-only notes</em> is a section players cannot see. <em>Export GM Journal</em>, <em>Export This Session</em>, <em>Archive session</em> and, for an archived session, <em>Delete session…</em> sit under the session title.':''}</p>
+  <h3>Bounty Board</h3><p>${gm?'Postings you pin for the players: hunts, deliveries, work orders and the like. Pin any quest, order or contract with <em>Post to board</em> at the top of its editor, or tick several quests and use <em>Post to board…</em>. Pinning does not reveal the quest: players see only the posting card (title, short pitch, poster, difficulty, expiry note, reward and tags) until you reveal the quest, drafts and GM-only quests cannot be posted, and objectives and notes are never on a card. On the <em>Bounty Board</em> tab pick a posting to edit its card (<em>Save posting</em>); an empty field uses the quest\'s own text where there is one. <em>Move up</em> and <em>Move down</em> change the order players see (they work from the keyboard), <em>Unpin</em> takes a posting off the board and keeps its text, and each row says who accepted it. The expiry note is text only; nothing is removed automatically.':'Work your GM has posted. Cards are grouped by tag (open or close a group). <em>Accept posting</em> adds the job to your tracked quests; <em>Open quest</em> appears once your GM has shared the quest with you. A card shows whether it is Open, Accepted, Completed or Failed.'}</p>
   ${gm?`<h3>Quests (GM)</h3><ul><li>Every quest is one line: the title and status, then progress, visibility, kind, level, location, giver and last change as the list gets wider (a long title ends in an ellipsis; hover it for the full name). The chevron at the end of a row opens every fact in place. The views under the tabs (All, Drafts, Hidden, Active, Completed / Failed, Orders, Contracts) show counts and are remembered for you, with your sort and grouping. Search matches title, location, giver and tags; <em>Filters</em> opens type, location, level, region, giver and visibility; group by status, location, type, level, region or giver. Each group header folds open and closed (Enter or Space on it too), with <em>Collapse all</em> and <em>Expand all</em> next to Sort; while a search or filter is on, groups with matches stay open. Your open and closed choices are remembered for you, per grouping.</li><li>Tick cards to set status, hide, reveal, duplicate or delete several at once; the actions appear in a row above the list (drafts are never revealed that way).</li><li>Pick a card to edit it. Its sections fold open and closed, and one <em>Save changes</em> at the bottom saves the whole quest. Objective progress and rewards are GM controlled; nothing is granted automatically. Drafts stay GM only.</li><li>A new quest's ID is made from its title and never changes; you never type one. In <em>Links</em>, pick the quest giver, faction, locations and prerequisite quests by name. A link to something that has been deleted reads <em>Missing</em> with <em>Replace…</em>.</li><li>Item rewards save as you change them (<em>Applies now</em>). Delegated assignments have their own section and <em>Save assignment</em>.</li><li>General Manager is the usual way to import quest files. Quest Log's own <em>Import JSON…</em> is under <em>Advanced</em> at the end of the list; it shows what a file adds before writing anything.</li></ul>
   <h3>Select, Archive and Delete (GM)</h3><ul><li>Tick quests on the Quests list (or <em>Select all N shown</em> after narrowing the list: Search, <em>Filters</em> → Type, Location, Source pack, <em>Id starts with</em> such as <code>QUEST-FRONTIER-</code>, and the rest). A bar above the list counts what is selected.</li><li><strong>Archive…</strong> shows which quests it will archive, then takes them off the list and away from players, as if Hidden. Status, progress, notes and rewards are kept. <em>Undo</em> shows for 30 seconds; the <strong>Archived</strong> view (with its count) lists them, where <strong>Restore…</strong> brings them back exactly as they were.</li><li><strong>Delete…</strong> lists what goes, downloads a JSON backup of exactly those quests (the same file <em>Export JSON</em> writes, with their play state under <code>states</code>), then asks <em>Delete N quests</em>; Cancel is the default. Quests with assignments are left alone until the assignments are removed. Character notes are kept in a GM archive. Codex and other modules that still name a deleted or archived quest just ignore the link.</li><li>A quest that Manager imports again keeps its archived state: an import never changes play state.</li></ul>
   <h3>Show to Players and Reveal</h3><p>At the top of a quest's editor, <em>Show to Players</em> pops the small <em>Tracked objectives</em> window on every other connected player's screen that may see the quest (a character-only quest goes to that character's players) and tells you how many players it reached. It does not open or switch the players' Quest Log; one that is already open is just refreshed. If a player tracks nothing they can see, the quest is tracked for them; if they already track something, their choice is kept, the window shows their tracked quests and they get a notification naming the new quest. A player with nothing to see yet (no revealed objective) only gets the notification. The window has an <em>Open Quest Log</em> button in its header, and their saved Show/Hide choice for it is not changed. If the quest is not visible to players yet, you are asked <em>Reveal it, then show it?</em> first; drafts and GM-only quests are never revealed this way. Turn off <em>Players' windows open automatically when the GM shows a quest</em> in GM Setup to send notifications only. With <em>Open the tracker for players when a quest is revealed to them</em> on, a newly revealed quest does the same without the button.</p><h3>Hide from players</h3><p>On <em>Party</em> and <em>Individual</em>, each quest row has <em>Hide from players</em> (GM only). It takes the quest away from every player at once (an Individual quest from that character's players): their lists, tracker, API and exports. Nothing is deleted: status, progress, notes and what was revealed are kept, and the quest stays in your list marked <em>Hidden from players</em>. <em>Reveal to players</em> on the same row brings it back as it was and pops the tracker like any reveal, with no confirmation either way. Individual quests are visible only to their character's players, so hiding one hides it from them only.</p>
@@ -430,7 +457,7 @@ class QuestLogApplication extends Base {
  }
  bind(root){
    const tablist=root.querySelector('nav.ag-tabs');if(tablist)bindTablist(tablist);
-   for(const b of root.querySelectorAll('[data-tab]'))b.addEventListener('click',async e=>{const tab=e.currentTarget.dataset.tab;if(!await this.flushJournal())return;if(!await this.guard.confirm())return;this.tab=tab;this.focusTab=tab;this.sourceJsonEdited=false;await this.render();});
+   for(const b of root.querySelectorAll('[data-tab]'))b.addEventListener('click',async e=>{const tab=e.currentTarget.dataset.tab;if(!await this.flushJournal())return;if(!await this.guard.confirm())return;if(!await this.boardGuard.confirm())return;this.tab=tab;this.focusTab=tab;this.sourceJsonEdited=false;await this.render();});
    root.querySelector('#ag-actor')?.addEventListener('change',async e=>{this.actorId=e.target.value;this.selectedId=null;await this.render();});
    root.querySelector('#ag-player-filter')?.addEventListener('change',async e=>{this.statusFilter=e.target.value;this.selectedId=null;await this.render();});
    this.bindToolbar(root);this.bindNav(root);
@@ -459,12 +486,37 @@ class QuestLogApplication extends Base {
    for(const b of root.querySelectorAll('[data-action]:not([data-reward-zone] *)'))b.addEventListener('click',()=>this.action(b,root));
    this.bindRewards(root);
    if(this.tab==='journal')this.bindJournal(root);
+   if(this.tab==='board')this.bindBoard(root);
  }
  // Unsaved journal text is saved before the window closes; unsaved quest edits ask first (QL-14).
  async close(options){
-  if(!await this.guard.confirm())return this;
+  if(!await this.guard.confirm()||!await this.boardGuard.confirm())return this;
   try{await this.flushJournal();}catch(err){console.error(`[${MOD}]`,err);}
   this.jSelection?.abort?.();return super.close(options);
+ }
+ // 0.33.0 Bounty Board. Search and filters redraw only the list/cards, so typing keeps focus; the posting editor keeps its text.
+ bindBoard(root){
+  const search=root.querySelector('#agb-search');search?.addEventListener('input',()=>{this.bf.search=search.value;this.paintBoard(root);});
+  for(const [id,key] of [['tag','tag'],['state','state']])root.querySelector(`#agb-filter-${id}`)?.addEventListener('change',e=>{this.bf[key]=e.target.value;this.paintBoard(root);});
+  const form=root.querySelector('#agb-form');if(form)this.boardGuard.watch(form);
+ }
+ paintBoard(root){
+  const wrap=root.querySelector(hasGM()?'#agb-list':'#agb-cards'),count=root.querySelector('#agb-count');if(!wrap)return;
+  if(hasGM()){
+   const list=boardApi.list();wrap.innerHTML=boardRows(list,this.boardId,this.bf);
+   if(count){const n=filterPostings(list,this.bf).length;count.textContent=`${n} of ${list.length} ${list.length===1?'posting':'postings'}`;}
+  }else{
+   const cards=boardApi.mine();wrap.innerHTML=cardGroups(cards,{search:this.bf.search});
+   if(count){const n=cardsMatching(cards,this.bf.search);count.textContent=`${n} ${n===1?'posting':'postings'}`;}
+   bindFolds(wrap,this.ui);
+  }
+  wrap.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>this.action(b,root)));
+ }
+ say(text){const live=this.element?.querySelector?.('#agb-live');if(live)live.textContent=text;}
+ // GM: the posting form's fields, as the posting API takes them (an empty field clears it).
+ readPosting(root){
+  const v=id=>root.querySelector(`#agb-${id}`)?.value??'';
+  return {title:v('title'),pitch:v('pitch'),poster:v('poster'),difficulty:v('difficulty'),reward:v('reward'),tags:v('tags'),expiry:v('expiry')};
  }
  // QL-10 Once the source JSON is edited it is what Save changes saves: the save bar says so and the form fields are marked.
  markJsonEdited(root){
@@ -604,10 +656,28 @@ class QuestLogApplication extends Base {
   else ui.notifications.info(`${q(report.created.length)} imported. No campaign state was overwritten.`);
   return await this.render();
  }
+ // 0.33.0 Post to board…: the ticked quests that can be posted get a posting with default text; nothing is revealed.
+ async bulkBoard(root){
+  const entries=stateForGM(),ids=[...this.picked].filter(id=>entries.some(e=>e.source.id===id));
+  if(!ids.length)throw new Error('Tick one or more quests first.');
+  if(this.unsavedSource)throw new Error('Save or cancel your changes to the open quest first.');
+  const plan=planBoardBulk(entries,ids),n=plan.changes.length,q=n===1?'quest':'quests';
+  const left=plan.skipped.map(s=>`<li><strong>${E(s.name)}</strong>: ${E(s.reason)}</li>`).join('');
+  if(!n)return await infoDialog('Nothing to post',`<ul>${left}</ul>`);
+  const hidden=plan.changes.filter(c=>c.hidden).map(c=>c.name);
+  const lines=[`Post ${n} ${q} to the Bounty Board: ${plan.changes.map(c=>c.name).join(', ')}.`,hidden.length?`Players will see only the board card of ${hidden.join(', ')}; the quest stays hidden until you reveal it.`:'',plan.skipped.length?`Left as they are: ${plan.skipped.map(s=>`${s.name} (${s.reason})`).join('; ')}`:''].filter(Boolean);
+  if(!await confirmDialog(lines.join('\n'),{title:`Post ${n} ${q} to the board?`,yes:`Post ${n} ${q}`}))return;
+  const res=await runBoardBulk(plan,boardApi.pin);
+  for(const d of res.done)this.picked.delete(d.id);
+  if(res.failed.length)await infoDialog('Post to board finished',`<p>${res.done.length} posted.</p><ul>${res.failed.map(f=>`<li><strong>${E(f.name)}</strong>: ${E(f.reason)}</li>`).join('')}</ul>`);
+  else ui.notifications.info(`${res.done.length} ${res.done.length===1?'quest':'quests'} posted to the Bounty Board.`);
+  return await this.render();
+ }
  // 0.15.0 Bulk actions on the ticked quests. Each quest is saved through the same GM-checked store calls as the editor.
  async bulk(kind,root){
   if(kind==='all'){this.picked=new Set(this.shownIds);return this.paintList(root);}
   if(kind==='clear'){this.picked.clear();return this.paintList(root);}
+  if(kind==='board')return await this.bulkBoard(root);
   const entries=stateForGM(),ids=[...this.picked].filter(id=>entries.some(e=>e.source.id===id));
   if(!ids.length)throw new Error('Tick one or more quests first.');
   // A bulk action redraws the window; it never runs over unsaved edits in the editor.
@@ -656,6 +726,17 @@ class QuestLogApplication extends Base {
    if(action==='save-note'){
      assertUI(game.user,openAllowed());await savePersonalNote(this.selectedId,this.actorId,root.querySelector('#ag-my-note')?.value||'');ui.notifications.info('Character notes saved.');return;
    }
+   // 0.33.0 Bounty Board, player side: Accept adds the quest to this player's own tracked list; Open quest needs the quest to be visible to them.
+   if(action==='board-accept'){
+    const res=await boardApi.accept(id);
+    ui.notifications.info(res.canOpen?'Accepted. It is in your tracked quests.':'Accepted. Your GM has not shared the quest yet; it will show in your tracked quests once they do.');
+    await this.render();this.element?.querySelector?.(`.agb-card[data-qid="${id}"]`)?.focus?.();return;
+   }
+   if(action==='board-open'){
+    const res=await openObjective(id);
+    if(res.status!=='opened')ui.notifications.warn('Your GM has not shared this quest yet.');
+    return;
+   }
    assertGM(game.user);
    if(action==='copy-id'){try{await navigator.clipboard.writeText(String(id));ui.notifications.info('ID copied.');}catch{ui.notifications.warn('Could not copy. Select the ID and copy it by hand.');}return;}
    if(action==='gm-select'){if(!await this.guard.confirm())return;this.gmId=id;this.rewardNote='';this.grantOpen=false;this.sourceJsonEdited=false;return await this.render();}
@@ -681,6 +762,38 @@ class QuestLogApplication extends Base {
      const wrap=root.querySelector('#ag-source-objective-list');const used=new Set([...wrap.querySelectorAll('.ag-src-obj-key')].map(x=>x.value));let n=1;while(used.has(`step_${n}`))n++;wrap.insertAdjacentHTML('beforeend',objectiveFormRow({key:`step_${n}`,goal:'New objective',visibility:'player'}));return this.markDirty(root);
    }
    if(action==='undo-archive'){const m=this.lastArchive;if(!m)return;clearTimeout(this.archiveTimer);this.lastArchive=null;await (m.kind==='archive'?bulkApi.restoreQuests(m.ids,{source:'window'}):bulkApi.archiveQuests(m.ids,{source:'window'}));ui.notifications.info(`${m.ids.length} ${m.ids.length===1?'quest':'quests'} ${m.kind==='archive'?'restored':'archived'} again.`);return await this.render();}
+   // 0.33.0 Bounty Board, GM side.
+   if(action==='board-select'){if(!await this.boardGuard.confirm())return;this.boardId=id;return await this.render();}
+   if(action==='board-cancel'){if(!await this.boardGuard.confirm())return;return await this.render();}
+   if(action==='board-save'){
+    const target=this.boardId;if(!target)return;
+    await boardApi.update(target,this.readPosting(root));this.boardGuard.markClean();
+    ui.notifications.info('Posting saved.');return await this.render();
+   }
+   if(action==='board-unpin'){
+    if(id===this.boardId&&!await this.boardGuard.confirm())return;
+    const title=boardApi.list().find(p=>p.questId===id)?.posting.title||'The posting';
+    await boardApi.unpin(id);if(id===this.boardId)this.boardId=null;
+    ui.notifications.info('Unpinned. Players no longer see it on the board; its posting text is kept.');this.say(`${title} unpinned.`);return await this.render();
+   }
+   if(action==='board-move-up'||action==='board-move-down'){
+    if(this.unsavedBoard)throw new Error('Save or cancel your posting changes first.');
+    const ids=boardApi.list().map(p=>p.questId),delta=action==='board-move-up'?-1:1,next=moveId(ids,id,delta);
+    if(next.join()!==ids.join())await boardApi.reorder(next);
+    await this.render();
+    const at=next.indexOf(id)+1,total=next.length;this.say(`Moved to place ${at} of ${total}.`);
+    // Focus follows the control that was used; at either end the other arrow takes it, since a disabled button cannot hold focus.
+    const root2=this.element,pick=[`#agb-${delta<0?'up':'down'}-${id}`,`#agb-${delta<0?'down':'up'}-${id}`].map(sel=>root2?.querySelector?.(sel)).find(b=>b&&!b.disabled);
+    pick?.focus?.();return;
+   }
+   if(action==='board-pin-quest'||action==='board-unpin-quest'){
+    if(this.unsavedSource)throw new Error('Save or cancel your changes to the open quest first.');
+    const e=stateForGM().find(x=>x.source.id===id);if(!e)throw new Error('Quest not found.');
+    if(action==='board-unpin-quest'){await boardApi.unpin(id);ui.notifications.info('Unpinned from the Bounty Board.');return await this.render();}
+    if(!isPlayerVisible(e.source,e.state)&&!await confirmDialog('Players will see only its board card (title, pitch, reward and tags). The quest itself stays hidden until you reveal it.',{title:`Post ${e.source.name||UNTITLED} to the board?`,yes:'Post to board'}))return;
+    await boardApi.pin(id,{});this.boardId=id;
+    ui.notifications.info('Posted to the Bounty Board. Edit the posting on the Bounty Board tab.');return await this.render();
+   }
    if(action.startsWith('bulk-'))return await this.bulk(action.slice(5),root);
    if(action==='cancel-edit'){if(!await this.guard.confirm())return;this.sourceJsonEdited=false;return await this.render();}
    if(action==='toggle-filters')return this.toggleFilters(root);
@@ -755,6 +868,19 @@ function trackedSnapshot(){
  assertUI(game.user,openAllowed());
  return structuredClone(selectTrackedViews(visibleViews().map(x=>x.view),trackedIds()));
 }
+/* ---- 0.33.0 Bounty Board (ag-bounty-board/1): board-api.mjs holds the rules, this wires them to Foundry. A player's acceptances are
+   a User flag `board` ({accepted:[quest ids]}); accepting also adds the quest to the player's tracked list (changeTracking). ---- */
+const boardItem=id=>{const item=worldItemById(id);return item?{name:item.name,img:item.img}:null;};
+const boardApi=createBoardApi({
+ assertGM:()=>assertGM(game.user),assertUI:()=>assertUI(game.user,openAllowed()),isGM:hasGM,
+ entries:()=>stateForGM(),updateState,itemById:boardItem,
+ postedCards:()=>postedCards(),canOpen:id=>!!visibleById(id),
+ acceptances:()=>[...game.users].filter(u=>!u.isGM).map(u=>({userId:u.id,name:u.name||'A player',ids:acceptedState(u.getFlag?.(MOD,'board')).accepted})),
+ acceptedIds:()=>acceptedState(game.user?.getFlag?.(MOD,'board')).accepted,
+ setAccepted:async ids=>{if(typeof game.user?.setFlag!=='function')throw new Error('User flag persistence unavailable for the Bounty Board.');await game.user.setFlag(MOD,'board',acceptedState({accepted:ids}));},
+ trackAdd:async id=>{const ids=trackedIds();if(!ids.includes(id))await changeTracking({ids:[...ids,id]});},
+ knownTags:()=>{try{const v=game.settings.get(MOD,'boardTags');return Array.isArray(v)?v:[];}catch{return [];}},
+ setKnownTags:list=>game.settings.set(MOD,'boardTags',list)});
 // 0.14.0 The overlay can be dragged by its header (kept on screen), fades its background with the slider and has a
 // remove button per quest. Its place and fade are this user's (User flag `overlay`); text and header stay opaque.
 const overlayPrefs=()=>overlayState(game.user?.getFlag?.(MOD,'overlay'));
@@ -903,7 +1029,7 @@ function mountEmbed(element,{actorId=null,mode='character'}={}){
  return {unmount:ctrl.unmount,refresh:()=>ctrl.render()};
 }
 const refreshEmbeds=()=>{for(const e of [...embeds])e.render().catch(notifyError);};
-function updateWindows(){refreshLaunchers();renderTracker();refreshEmbeds();if(instance?.rendered&&instance.tab==='journal'){instance.journalExternal();return;}if(instance?.rendered&&!instance.unsavedSource){instance.externalRender=true;instance.render().catch(notifyError);}}
+function updateWindows(){refreshLaunchers();renderTracker();refreshEmbeds();if(instance?.rendered&&instance.tab==='journal'){instance.journalExternal();return;}if(instance?.rendered&&!instance.unsavedSource&&!instance.unsavedBoard){instance.externalRender=true;instance.render().catch(notifyError);}}
 // 0.15.0 The GM's Quests view prefs are already shown; saving them needs no redraw.
 const onlyGmView=change=>onlyOwnFlags(change)&&Object.keys(change.flags[MOD]??{}).every(k=>k==='gmView'||k==='-=gmView');
 const onlyOwnFlags=change=>!!change&&typeof change==='object'&&Object.keys(change).every(k=>k==='_id'||k==='flags')&&!!change.flags&&Object.keys(change.flags).every(k=>k===MOD);
@@ -913,7 +1039,7 @@ const onlyOwnFlags=change=>!!change&&typeof change==='object'&&Object.keys(chang
    Quest Log window at it, never the journal. ---- */
 const AUTO_OPEN_MS=2000;
 const writtenAt=new Map(),seenReveals=new Set();
-const questJournal=doc=>{try{return ['public','private','notesFor','session'].some(k=>doc?.getFlag?.(MOD,k));}catch{return false;}};
+const questJournal=doc=>{try{return ['public','private','notesFor','session','boardCard'].some(k=>doc?.getFlag?.(MOD,k));}catch{return false;}};
 const journalOf=doc=>doc?.documentName==='JournalEntryPage'?doc.parent:doc;
 function noteWrite(doc,userId){const j=journalOf(doc);if(!hasGM()&&j?.id&&userId!==game.user?.id&&questJournal(j))writtenAt.set(j.id,Date.now());}
 function closeAutoOpened(app,options){
@@ -945,6 +1071,8 @@ Hooks.once('init',()=>{
  game.settings.register(MOD,'playerAccessEnabled',{name:'Quest Log: Player Access',hint:'Show the player Quest Log interface (new module defaults Hidden). Does not change gameplay, documents or GM access.',scope:'world',config:false,type:Boolean,default:false,onChange:updateWindows});
  game.settings.register(MOD,'nextSessionNumber',{name:'Quest Log: Next session number',hint:'Set from Journal > More… > Next session number…. Empty means one more than the highest session number.',scope:'world',config:false,type:Number,default:null,nullable:true});
  game.settings.register(MOD,'showOpensWindow',{name:'Quest Log: Open quests the GM shows',hint:'GM Setup. On by default: when the GM presses Show to Players on a quest, it opens in the Quest Log on each player\'s screen that may see it. Off: players only get a notification.',scope:'world',config:false,type:Boolean,default:true});
+ // 0.33.0 Tags the GM has used on Bounty Board postings, remembered for the editor's suggestions (labels only; config:false).
+ game.settings.register(MOD,'boardTags',{name:'Quest Log: Bounty Board tags',hint:'Tags used on Bounty Board postings, remembered as suggestions.',scope:'world',config:false,type:Array,default:[]});
  game.settings.register(MOD,'openForPlayers',{name:'Quest Log: Open newly revealed quests for players',hint:'GM Setup. Off by default: nothing opens on players\' screens.',scope:'world',config:false,type:Boolean,default:false});
 });
 Hooks.once('ready',()=>{
@@ -994,6 +1122,8 @@ Hooks.once('ready',()=>{
   getGMState:(id)=>{assertGM(game.user);return structuredClone(getPrivate(id)?.getFlag(MOD,'state')??null);},
   setGMState:(id,patch)=>{assertGM(game.user);return updateState(id,patch);},
   rewards:rewardsApi(),
+  // 0.33.0 Bounty Board (ag-bounty-board/1). GM only: list, pin, unpin, update, reorder, tags. Players: mine, accept. Feature-detect with `api.board`.
+  board:Object.freeze({contract:boardApi.contract,list:o=>boardApi.list(o),pin:(id,posting)=>boardApi.pin(id,posting),unpin:id=>boardApi.unpin(id),update:(id,posting)=>boardApi.update(id,posting),reorder:ids=>boardApi.reorder(ids),tags:()=>boardApi.tags(),mine:()=>boardApi.mine(),accept:id=>boardApi.accept(id)}),
   // Game Journal (ag-quest-journal/1): every call checks the caller (journal-core.mjs rules) before reading or writing.
   journal:Object.freeze({contract:journalStore.contract,isAvailable:()=>journalAllowed(),list:o=>journalStore.list(o),get:id=>journalStore.get(id),
    pages:id=>journalStore.pages(id),read:(id,target)=>journalStore.read(id,target),write:(id,target,html,o)=>journalStore.write(id,target,html,o),

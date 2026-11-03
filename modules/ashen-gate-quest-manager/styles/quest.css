@@ -275,3 +275,20 @@
 
 /* 0.24.0 GM session tools in the sidebar; Archive / Restore / Delete sit beside Export as plain buttons. */
 .agq-jside__gm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-2); }
+
+/* 0.33.0 Bounty Board: cards grouped by tag for players; the GM's posting list beside its editor. Kit classes and tokens only. */
+.agb-scroll { flex: 1; min-height: 0; overflow: auto; }
+.agb-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: var(--ag-space-3); }
+.agb-card { margin: 0; display: flex; flex-direction: column; gap: var(--ag-space-2); }
+.agb-card:focus-visible { outline: 2px solid var(--ag-accent); outline-offset: 2px; }
+.agb-card .ag-card__head { margin: 0; }
+.agb-card__badges, .agb-card__tags, .agb-card__facts, .agb-row__meta { display: flex; flex-wrap: wrap; gap: var(--ag-space-1); align-items: center; }
+.agb-card__facts { flex-direction: column; align-items: flex-start; color: var(--ag-muted); }
+.agb-card__fact i, .agb-card__reward i { margin-inline-end: var(--ag-space-1); }
+.agb-card__label { font-weight: 600; }
+.agb-card__pitch > :first-child { margin-top: 0; }
+.agb-card__reward { margin: 0; }
+.agb-row { align-items: flex-start; padding-block: var(--ag-space-2); }
+.agb-row__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--ag-space-1); padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; font-weight: 400; text-align: left; }
+.agb-row__main:hover:not(:disabled) { background: transparent; }
+.agb-form { display: flex; flex-direction: column; gap: var(--ag-space-3); }
