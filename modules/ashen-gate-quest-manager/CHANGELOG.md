@@ -1,3 +1,11 @@
+## 0.32.1 — 2026-11-03
+
+**The Locations module is now called Codex.** Wording only; no behaviour change.
+
+- The Links section's message when the module is off now reads "Ashen Gate | Codex is not active, so these links are kept as they are."; opening a location from a quest without it says "Codex is not active."; Help and README name Codex.
+- **Unchanged on purpose:** the quest's own "Locations" and "Locations shown to players" link fields and the Locations heading on a quest card name the linked records (the data kind), not the module.
+- Saved data: none; no migration. Tests are mocked Foundry. Check in Forge: with Codex disabled, open a quest > Links: the greyed location fields say "Ashen Gate | Codex is not active".
+
 ## 0.32.0 — 2026-11-01
 
 **New: Test players.** The Quest Log launcher, window, tracker, Game Journal and objective lookups treat a Test player as if Player Access were on. "Show to players" from the GM still needs Player Access on for the world. Which users count is set in General Manager > GM Setup > General > Test players; real players still follow this module's Player Access setting, GM-only actions stay GM-only, and document permissions are unchanged.
