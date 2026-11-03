@@ -12,11 +12,10 @@
  *     stack them (a ResizeObserver, feature-detected, keeps the numbers current). Tool buttons, the active-tool highlight and
  *     flyout sub-tools stay Foundry's own, with their handlers intact. When the setting goes off, the class and variables are
  *     removed and Foundry's layout returns by itself.
- *  3. (0.83.0; Dock 0.2.0) Token controls row: while the controls are docked for a player, the group buttons (`#scene-controls-controls`, a <menu> of
- *     `button.control[data-control]`) are hidden and the tools sit in one horizontal row. WHICH tools exist is no longer decided here: the scene tool
- *     policy (tool-policy.js / scene-tools.js) removes tools in the data layer through `getSceneControlButtons`, so the row shows whatever is left (the
- *     migration lists a module's Find My Token tool explicitly). The GM's docked controls keep the group switcher. If the open group is not the token group
- *     nothing is hidden. Only a marker attribute is set on the core buttons; handlers, the active-tool highlight and flyouts stay Foundry's own.
+ *  3. (Dock 0.2.1) Two rows: docked, the stylesheet lays Foundry's two menus out as rows, the group buttons on top and the open group's tools below
+ *     (styles/player-dock.css). No script touches the buttons: nothing is hidden, moved or reordered here, so the tab order is the DOM order (groups, then
+ *     tools). WHICH groups and tools exist is decided by the scene tool policy (tool-policy.js / scene-tools.js) in the data layer through
+ *     `getSceneControlButtons`. Same for the player and the GM profile.
  *  4. (0.85.0, 0.85.3) Scene navigation: left exactly where Foundry (or Monk's Scene Navigation) puts it. Only when the dock is in
  *     the top-left corner AND the navigation's own rect would overlap the dock column (dock plus docked controls) are
  *     `body.agm-nav-offset` and `--agm-nav-shift` set, moving it right by the overlap and nothing more. Never set on the navigation element itself. Nothing is reserved above, below or for its
@@ -36,7 +35,6 @@
 export const PLAYERS_LIST_CLASS = 'agm-hide-players';
 export const CONTROLS_DOCKED_CLASS = 'agm-controls-docked';
 export const CONTROLS_SELECTOR = '#scene-controls';
-export const CONTROLS_CLEAN_CLASS = 'agm-controls-clean';
 export const NAV_OFFSET_CLASS = 'agm-nav-offset';
 /** Diagnostic on <body>: present (value in px) only while Manager is nudging the navigation. */
 export const NAV_ATTR = 'data-agm-nav-shift';
@@ -44,9 +42,6 @@ export const NAV_ATTR = 'data-agm-nav-shift';
 export const NAV_PARENT_ATTR = 'data-agm-nav-parent';
 /** V14 (14.367) id first, the V11 to V13 id second. The one place that names the scene navigation. */
 export const NAVIGATION_SELECTORS = Object.freeze(['#scene-navigation', '#navigation']);  // Monk's Scene Navigation keeps #scene-navigation (adds .monks-navigation)
-export const GROUP_BUTTON_SELECTOR = 'button[data-control]';
-export const TOOL_BUTTON_SELECTOR = 'button[data-tool]';
-const HIDE_MARK = 'agmToolHidden';
 
 export const shouldHidePlayersList = ({ setting }) => setting === true;
 export const shouldDockControls = ({ setting, dockShown }) => setting === true && dockShown === true;
@@ -61,36 +56,6 @@ export function sceneNavigationElement(doc) {
     try { const el = doc?.querySelector?.(selector); if (el) return el; } catch { /* try the next selector */ }
   }
   return null;
-}
-
-const wrapperOf = el => { try { return el.closest?.('li') ?? el; } catch { return el; } };
-function hideEl(el, hide) {
-  if (hide) { el.hidden = true; if (el.dataset) el.dataset[HIDE_MARK] = '1'; }
-  else if (el.dataset?.[HIDE_MARK]) { el.hidden = false; delete el.dataset[HIDE_MARK]; }
-}
-
-/**
- * The docked layout (Dock 0.2.0): with the token group open, the group buttons are hidden and the tools sit in one row. WHICH tools show is no longer decided
- * here: the scene tool policy (tool-policy.js) removes tools from the controls in the data layer, so whatever is left is what the row shows. `on` false
- * restores what was hidden. Returns {clean, hidden} (group button names); never throws. Nothing is hidden unless the token group is the open one (so nobody
- * is left without a way to switch group).
- */
-export function applyControlsFilter({ doc, on }) {
-  const result = { clean: false, hidden: [] };
-  try {
-    const root = doc?.querySelector?.(CONTROLS_SELECTOR) ?? null;
-    const groups = [...(root?.querySelectorAll?.(GROUP_BUTTON_SELECTOR) ?? [])];
-    const tools = [...(root?.querySelectorAll?.(TOOL_BUTTON_SELECTOR) ?? [])];
-    const names = tools.map(el => el.dataset?.tool);
-    const activeGroup = groups.find(el => el.getAttribute?.('aria-pressed') === 'true')?.dataset?.control;
-    const tokenGroup = activeGroup ? /^tokens?$/.test(activeGroup) : names.includes('target') || names.includes('ruler');
-    const clean = Boolean(on) && tokenGroup && tools.length > 0;
-    setBodyClass(doc, CONTROLS_CLEAN_CLASS, clean);
-    for (const el of groups) hideEl(wrapperOf(el), clean);
-    result.clean = clean;
-    if (clean) result.hidden = groups.map(el => el.dataset?.control).filter(Boolean);
-  } catch (error) { console.warn('[ashen-gate-dock] Scene controls not tidied', error); }
-  return result;
 }
 
 /** Adds or removes a class on <body>; works with classList.toggle or, failing that, add/remove. Returns true when it is set. */
@@ -145,11 +110,11 @@ export function applyLauncherHiding({ game, doc, dockShown, state }) {
 /**
  * Keeps the layout numbers for the dock group. `enable({dock, corner, controls})` / `disable()` are idempotent; `measure()`
  * re-reads the sizes (call it after a render of the dock or the controls). `enable` always records the corner on <body>
- * (`data-agm-dock-corner`), whatever else is on; `controls` also docks and tidies the token controls; a top-left dock also
+ * (`data-agm-dock-corner`), whatever else is on; `controls` also docks the scene controls as two rows under the dock; a top-left dock also
  * slides the scene navigation to its right.
  */
 export function createControlsLayout({ doc, win = globalThis.window ?? globalThis }) {
-  let observer = null, on = false, dockEl = null, corner = 'top-left', controlsOn = false, tidyOn = true, navShift = 0, pull = false, resizeBound = false;
+  let observer = null, on = false, dockEl = null, corner = 'top-left', controlsOn = false, navShift = 0, pull = false, resizeBound = false;
   const root = () => doc?.documentElement ?? null;
   const setVar = (name, value) => { try { root()?.style?.setProperty?.(name, value); } catch { /* the stylesheet falls back to 0 */ } };
   const clearVars = () => { try { for (const name of ['--agm-dock-h', '--agm-controls-h', '--agm-dock-w', '--agm-nav-shift', '--agm-dock-x', '--agm-dock-y']) root()?.style?.removeProperty?.(name); } catch { /* nothing to clear */ } };
@@ -235,10 +200,9 @@ export function createControlsLayout({ doc, win = globalThis.window ?? globalThi
   return {
     get active() { return on; },
     get pulling() { return pull; },
-    enable({ dock, corner: where = 'top-left', controls: dockControls = false, pullNav = false, tidy = true }) {
-      dockEl = dock; corner = where; on = true; controlsOn = Boolean(dockControls); tidyOn = tidy !== false; pull = Boolean(pullNav);
+    enable({ dock, corner: where = 'top-left', controls: dockControls = false, pullNav = false }) {
+      dockEl = dock; corner = where; on = true; controlsOn = Boolean(dockControls); pull = Boolean(pullNav);
       setBodyClass(doc, CONTROLS_DOCKED_CLASS, controlsOn);
-      applyControlsFilter({ doc, on: controlsOn && tidyOn });
       try { doc.body?.setAttribute?.('data-agm-dock-corner', corner); } catch { /* the default corner rules apply */ }
       watch();
       measure();
@@ -257,7 +221,6 @@ export function createControlsLayout({ doc, win = globalThis.window ?? globalThi
       const cl = doc?.body?.classList;
       if (!on && !pull && !cl?.contains?.(CONTROLS_DOCKED_CLASS) && !cl?.contains?.(NAV_OFFSET_CLASS) && !doc?.body?.hasAttribute?.('data-agm-dock-corner') && !doc?.body?.hasAttribute?.(NAV_ATTR) && !doc?.body?.hasAttribute?.(NAV_PARENT_ATTR)) return false;
       on = false; dockEl = null; controlsOn = false; navShift = 0; pull = false;
-      applyControlsFilter({ doc, on: false });
       unwatch();
       setBodyClass(doc, CONTROLS_DOCKED_CLASS, false);
       setBodyClass(doc, NAV_OFFSET_CLASS, false);

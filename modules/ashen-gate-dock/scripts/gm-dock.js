@@ -236,7 +236,7 @@ export function applyGmDock({ game, doc, registry, tracker = null, appearance = 
     try { where = dock ? dock.agmPositioner?.apply?.() ?? cleanGmDockCorner(getSetting(GM_DOCK_CORNER_KEY)) : where; } catch { /* preset */ }
     try {
       const pullNav = state.pullSceneNavigationLeft === true;
-      if (dock) layout?.enable({ dock, corner: where, controls: state.dockSceneControls === true, pullNav, tidy: false });
+      if (dock) layout?.enable({ dock, corner: where, controls: state.dockSceneControls === true, pullNav });
       else { layout?.disable(); if (pullNav) layout?.enableNavOnly?.(); }
     } catch (error) { console.warn('[ashen-gate-dock] Scene controls not moved', error); }
   };
