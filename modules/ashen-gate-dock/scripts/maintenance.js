@@ -11,16 +11,21 @@ export function previewHtml(rows) {
 <p class="ag-field__hint">Copying only reads General Manager. It never changes or deletes anything there, and a value the Dock already holds is kept.</p>`;
 }
 
-export async function openMaintenance({ game, notify = () => {}, storage = globalThis.localStorage } = {}) {
+export async function openMaintenance({ game, notify = () => {}, storage = globalThis.localStorage, resetGmView = null } = {}) {
   if (!game?.user?.isGM) throw new Error('Only GMs may open Dock maintenance');
   const rows = previewMigration({ game, storage });
   const choice = await choiceDialog('Dock maintenance', previewHtml(rows), [
     { action: 'copy', label: 'Copy settings now', icon: 'fa-solid fa-copy', default: true },
-    { action: 'replace', label: 'Replace from General Manager…', icon: 'fa-solid fa-rotate', danger: true }
+    { action: 'replace', label: 'Replace from General Manager…', icon: 'fa-solid fa-rotate', danger: true },
+    ...(resetGmView ? [{ action: 'reset-gm', label: 'Reset GM view…', icon: 'fa-solid fa-eye', danger: true }] : [])
   ], { cancel: 'Close' });
   if (choice === 'copy') {
     const out = await runMigration({ game, replace: false, storage, notify });
     notify(out.failed ? 'Some settings could not be copied. Try again.' : out.copied ? `${out.copied} setting${out.copied === 1 ? '' : 's'} copied.` : 'Nothing to copy.');
+  } else if (choice === 'reset-gm') {
+    if (await confirmDanger('Put your GM view back to showing everything? Every hidden tab, scene tool, scene control group and interface switch in your GM profile is turned back on. Players are not affected.', { title: 'Reset GM view?', yes: 'Reset GM view' })) {
+      try { await resetGmView(); notify('Your GM view shows everything again.'); } catch (error) { notify(error?.message ?? 'The GM view could not be reset.'); }
+    }
   } else if (choice === 'replace') {
     if (await confirmDanger('Replace the Dock\'s settings with the values stored in General Manager? Changes you made in the Dock to those settings are overwritten. Nothing in General Manager changes.', { title: 'Replace Dock settings?', yes: 'Replace Dock settings' })) {
       const out = await runMigration({ game, replace: true, storage, notify });

@@ -23,7 +23,7 @@ const drow = (key, value, user = null) => ({key: `${D}.${key}`, value, user});
 const managerSnapshot = e => JSON.stringify([e.game.world.filter(r => r.key.startsWith(`${M}.`)), [...e.storage.map].filter(([k]) => k.startsWith(`${M}.`))]);
 
 test('defaults: today\'s Manager defaults (launchers hide is the one that is on), GM dock on, nothing else', () => {
-  const s = env().state.getState();
+  const s = env({isGM: false}).state.getState();
   assert.equal(s.playerDock, false); assert.equal(s.playerDockCorner, 'top-left'); assert.equal(s.dockSceneControls, false); assert.equal(s.hideSceneTools, false);
   assert.equal(s.hidePlayersList, false); assert.equal(s.collapsePlayerSidebar, false); assert.equal(s.autoCollapseSeconds, 8); assert.equal(s.pullSceneNavigationLeft, false);
   assert.equal(s.hideLaunchersWithDock, true); assert.equal(s.gmDock, true); assert.equal(s.gmDockCorner, 'top-left');
@@ -44,7 +44,7 @@ test('the Dock\'s own stored value always wins over General Manager\'s, even whe
 });
 
 test('malformed values read as the default and are never repaired: the Dock\'s malformed value does not fall back to Manager', () => {
-  const e = env({rows: [drow('playerDockCorner', 'nowhere'), mrow('playerDockCorner', 'bottom-left'), mrow('autoCollapseSeconds', 'soon'), mrow('playerDock', 'yes'),
+  const e = env({isGM: false, rows: [drow('playerDockCorner', 'nowhere'), mrow('playerDockCorner', 'bottom-left'), mrow('autoCollapseSeconds', 'soon'), mrow('playerDock', 'yes'),
     drow('playerSidebarTabs', '{broken')]});
   const s = e.state.getState();
   assert.equal(s.playerDockCorner, 'top-left'); assert.equal(s.autoCollapseSeconds, 8); assert.equal(s.playerDock, false); assert.deepEqual(s.playerSidebarTabs, {keep: [], hide: [], others: 'keep'});
@@ -59,10 +59,10 @@ test('the migration marker ends the read-through', () => {
 });
 
 test('legacy sidebar switches (Chat only, Journals, Compendiums) read as one policy while no checklist is stored', () => {
-  assert.deepEqual(env({rows: [mrow('chatOnlySidebar', true)]}).state.getState().playerSidebarTabs.others, 'hide');
-  const j = env({rows: [mrow('hideJournalsTab', true), mrow('hideCompendiumsTab', true)]}).state.getState().playerSidebarTabs;
+  assert.deepEqual(env({isGM: false, rows: [mrow('chatOnlySidebar', true)]}).state.getState().playerSidebarTabs.others, 'hide');
+  const j = env({isGM: false, rows: [mrow('hideJournalsTab', true), mrow('hideCompendiumsTab', true)]}).state.getState().playerSidebarTabs;
   assert.deepEqual(j.hide.sort(), ['compendium', 'journal']);
-  assert.deepEqual(env({rows: [mrow('hideJournalsTab', true), mrow('playerSidebarTabs', JSON.stringify({keep: [], hide: [], others: 'keep'}))]}).state.getState().playerSidebarTabs.hide, [], 'a stored checklist wins');
+  assert.deepEqual(env({isGM: false, rows: [mrow('hideJournalsTab', true), mrow('playerSidebarTabs', JSON.stringify({keep: [], hide: [], others: 'keep'}))]}).state.getState().playerSidebarTabs.hide, [], 'a stored checklist wins');
 });
 
 test('client keys (GM dock, corner): this device\'s Manager value is read through, and the Dock\'s own wins', () => {
@@ -96,7 +96,7 @@ test('run: copies what Manager stored, keeps what the Dock holds, writes the mar
   assert.equal(out.failed, 0); assert.equal(out.marker, true);
   assert.equal(e.game.settings.get(D, 'playerDock'), true); assert.equal(e.game.settings.get(D, 'playerDockCorner'), 'top-right', 'present is never overwritten');
   assert.equal(e.game.settings.get(D, 'gmDock'), false); assert.equal(e.game.settings.get(D, 'gmDockLayout'), '{"v":1,"items":[]}');
-  assert.deepEqual(JSON.parse(e.game.settings.get(D, 'migrationMarker')), {v: 1, from: null});
+  assert.deepEqual(JSON.parse(e.game.settings.get(D, 'migrationMarker')), {v: 2, from: null});
   assert.equal(e.game.calls.at(-1)[1], 'migrationMarker', 'the marker is written after the copies');
   assert.ok(e.game.calls.every(([ns]) => ns === D), 'only the Dock namespace was written');
   assert.equal(managerSnapshot(e), before, 'Manager rows and keys are byte-identical afterwards');

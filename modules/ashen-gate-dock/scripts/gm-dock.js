@@ -20,7 +20,8 @@
  */
 import { resolveLayout, serializeLayout, builtinEntry, gmEntries, CORE_GM_ENTRIES, setEntrySource, GM_DOCK_CORNERS, cleanGmDockCorner } from './gm-dock-layout.js';
 import { createPopoutPositions } from './popout-position.js';
-import { toggleUserConfiguration, userConfigurationOpen } from './dock-controls.js';
+import { createDockPositioner } from './dock-position.js';
+import { toggleUserConfiguration, userConfigurationOpen, createControlsLayout } from './dock-controls.js';
 import { sharedPeek } from './sidebar-tabs.js';
 import { make, iconButton, roundToggle, readMinimized, writeMinimized, localStore, createDockShell, createPressedSync, createRunner, createTabToggler, sidebarToggleOpen, installDockHooks, activateEntry, entryIsOpen } from './dock-core.js';
 
@@ -221,12 +222,25 @@ export function buildGmDock(doc, { corner = 'top-left', actions, minimized = fal
  * Draws, updates or removes the GM dock for the current user. Idempotent. A changed layout redraws the dock (keeping the focused control);
  * an unchanged one is only refreshed. Returns the element when showing, else null.
  */
-export function applyGmDock({ game, doc, registry, tracker = null, getSetting, getUi = () => globalThis.ui, tabs = null, peek = sharedPeek, storage = localStore(), memory, positions = null,
+export function applyGmDock({ game, doc, registry, tracker = null, appearance = null, layout = null, getSetting, getUi = () => globalThis.ui, tabs = null, peek = sharedPeek, storage = localStore(), memory, positions = null,
   toggleConfig = toggleUserConfiguration, configOpen = userConfigurationOpen, fromUuid = globalThis.fromUuid, openCustomize = () => false, setTimer = null, clearTimer = null }) {
   const isGM = Boolean(game?.user?.isGM);
   const existing = doc?.getElementById?.(GM_DOCK_ID) ?? null;
+  const state = appearance?.getState?.() ?? {};
+  // The GM profile's scene controls and navigation: docked under the GM dock (all tools stay reachable: the group switcher is not hidden) and pulled left.
+  const place = dock => {
+    let where = 'top-left';
+    try { where = dock ? dock.agmPositioner?.apply?.() ?? cleanGmDockCorner(getSetting(GM_DOCK_CORNER_KEY)) : where; } catch { /* preset */ }
+    try {
+      const pullNav = state.pullSceneNavigationLeft === true;
+      if (dock) layout?.enable({ dock, corner: where, controls: state.dockSceneControls === true, pullNav, tidy: false });
+      else { layout?.disable(); if (pullNav) layout?.enableNavOnly?.(); }
+    } catch (error) { console.warn('[ashen-gate-dock] Scene controls not moved', error); }
+  };
   if (!shouldShowGmDock({ isGM, setting: getSetting(GM_DOCK_KEY) })) {
+    try { existing?.agmPositioner?.destroy?.(); } catch { /* none */ }
     existing?.remove();
+    place(null);
     try { doc?.body?.removeAttribute?.('data-agm-gm-dock'); } catch { /* attribute already gone */ }
     return null;
   }
@@ -235,8 +249,8 @@ export function applyGmDock({ game, doc, registry, tracker = null, getSetting, g
   const layoutSig = serializeLayout(resolveLayout(rawLayout).items);
   try { doc?.body?.setAttribute?.('data-agm-gm-dock', 'true'); } catch { /* the dialog layering rule just does not apply */ }
   if (existing && existing.getAttribute('data-layout') === layoutSig) {
-    if (existing.getAttribute('data-corner') !== corner) existing.setAttribute('data-corner', corner);
     existing.agmRefresh?.();
+    place(existing);
     return existing;
   }
   const notify = message => { try { getUi()?.notifications?.warn?.(message); } catch { /* nothing to tell the GM with */ } };
@@ -274,12 +288,15 @@ export function applyGmDock({ game, doc, registry, tracker = null, getSetting, g
     }
   });
   dock.setAttribute('data-layout', layoutSig);
+  try { dock.agmPositioner = createDockPositioner({ doc, win: doc.defaultView ?? globalThis.window, dock, profile: 'gm', userId, storage, getPreset: () => cleanGmDockCorner(getSetting(GM_DOCK_CORNER_KEY)), onChange: () => { try { layout?.measure(); } catch { /* next render */ } }, noun: 'GM dock' }); } catch (error) { console.warn('[ashen-gate-dock] Dock position not wired', error); }
   if (existing) {
+    try { existing.agmPositioner?.destroy?.(); } catch { /* none */ }
     // A changed layout replaces the element: keep the focus on the same control (or Customize).
     const focused = doc.activeElement && existing.contains(doc.activeElement) ? doc.activeElement.getAttribute?.('data-agm-dock') : null;
     existing.replaceWith(dock);
     if (focused) (dock.querySelector(`[data-agm-dock="${focused}"]`) ?? dock.querySelector('[data-agm-dock="customize"]'))?.focus?.();
   } else doc.body.append(dock);
+  place(dock);
   return dock;
 }
 
@@ -287,14 +304,15 @@ export function applyGmDock({ game, doc, registry, tracker = null, getSetting, g
  * Applies on install, when a setting changes (a client setting fires no hook, so `.apply` is called by its onChange), on ready, and on the
  * live hooks. Returns a function that stops listening; `.apply` re-runs it.
  */
-export function installGmDock({ game, hooks, registry, tracker = null, getSetting, storage = localStore(), doc = globalThis.document, getUi = () => globalThis.ui, tabs = null, fromUuid, openCustomize, setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = id => clearTimeout(id), appearance }) {
+export function installGmDock({ game, hooks, registry, tracker = null, layout = null, getSetting, storage = localStore(), doc = globalThis.document, getUi = () => globalThis.ui, tabs = null, fromUuid, openCustomize, setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = id => clearTimeout(id), appearance }) {
   const positions = createPopoutPositions({ storage, getUserId: () => game.user?.id, win: doc?.defaultView ?? globalThis.window, doc, setTimer, clearTimer });
+  const lay = layout ?? createControlsLayout({ doc });
   setEntrySource(() => [...CORE_GM_ENTRIES, ...(registry?.entries?.('gm') ?? [])]);
-  const apply = () => { try { applyGmDock({ game, doc, registry, tracker, getSetting, getUi, tabs, storage, positions, fromUuid: fromUuid ?? globalThis.fromUuid, openCustomize, setTimer, clearTimer }); } catch (error) { console.warn('[ashen-gate-dock] GM dock not updated', error); } };
+  const apply = () => { try { applyGmDock({ game, doc, registry, tracker, appearance, layout: lay, getSetting, getUi, tabs, storage, positions, fromUuid: fromUuid ?? globalThis.fromUuid, openCustomize, setTimer, clearTimer }); } catch (error) { console.warn('[ashen-gate-dock] GM dock not updated', error); } };
   const offRegistry = registry?.onChange?.(apply);
   const offTracker = tracker?.onChange?.(() => { try { void doc?.getElementById?.(GM_DOCK_ID)?.agmSyncPressed?.(); } catch { /* the next refresh syncs */ } });
   const off = () => { offRegistry?.(); offTracker?.(); };
-  const stop = installDockHooks({ hooks, doc, dockId: GM_DOCK_ID, apply, refresh: apply, positions, appearance, cleanup: () => { try { off?.(); doc?.body?.removeAttribute?.('data-agm-gm-dock'); } catch { /* gone */ } } });
+  const stop = installDockHooks({ hooks, doc, dockId: GM_DOCK_ID, apply, refresh: apply, positions, appearance, cleanup: () => { try { off?.(); lay?.disable?.(); doc?.body?.removeAttribute?.('data-agm-gm-dock'); } catch { /* gone */ } } });
   stop.apply = apply;
   return stop;
 }

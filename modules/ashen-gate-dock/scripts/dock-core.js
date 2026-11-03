@@ -57,6 +57,9 @@ export function createDockShell(doc, { id, corner = 'top-left', ariaLabel, noun,
   const root = make(doc, 'div', { id, class: `agm-dock${extraClass ? ` ${extraClass}` : ''}`, role: 'group', 'aria-label': ariaLabel, 'data-corner': corner });
   const head = make(doc, 'div', { class: 'agm-dock__head' });
   const toggleGlyph = make(doc, 'i', { class: 'fa-solid fa-grip', 'aria-hidden': 'true' });
+  // Dock 0.2.0: the handle that moves the dock (drag, arrow keys, or its menu). dock-position.js wires it.
+  const move = make(doc, 'button', { type: 'button', class: 'ag-btn ag-btn--ghost ag-btn--icon agm-dock__move', 'data-agm-dock': 'move', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
+    'aria-label': `Move the ${noun}`, 'data-tooltip': `Move the ${noun}: drag, use the arrow keys, or press Enter for the position menu` }, [make(doc, 'i', { class: 'fa-solid fa-up-down-left-right', 'aria-hidden': 'true' })]);
   const toggle = make(doc, 'button', { type: 'button', class: 'ag-btn ag-btn--ghost ag-btn--icon agm-dock__toggle', 'data-agm-dock': 'minimize', 'aria-controls': `${id}-body` }, [toggleGlyph]);
   const body = make(doc, 'div', { id: `${id}-body`, class: 'agm-dock__body' });
   root.append(head, body);
@@ -65,7 +68,7 @@ export function createDockShell(doc, { id, corner = 'top-left', ariaLabel, noun,
   const slots = {};
   for (const slot of [...slotDefs].sort((a, b) => a.order - b.order)) {
     slots[slot.id] = make(doc, 'span', { class: 'agm-dock__slot', 'data-agm-dock-slot': slot.id });
-    if (slot.id === 'portrait') head.append(slots[slot.id], tools, toggle); else body.append(slots[slot.id]);
+    if (slot.id === 'portrait') head.append(slots[slot.id], tools, move, toggle); else body.append(slots[slot.id]);
   }
   // Minimize: only .agm-dock__body hides; the handle (this button) stays, keeps focus and restores the dock.
   let min = false;
@@ -73,7 +76,7 @@ export function createDockShell(doc, { id, corner = 'top-left', ariaLabel, noun,
     min = Boolean(value);
     onMinimize();
     body.hidden = min;
-    slots.portrait.hidden = min; tools.hidden = min;
+    slots.portrait.hidden = min; tools.hidden = min; move.hidden = min;
     root.setAttribute('data-minimized', min ? 'true' : 'false');
     toggle.setAttribute('aria-expanded', String(!min));
     const label = min ? `Show the ${noun}` : `Minimize the ${noun}`;
@@ -86,7 +89,7 @@ export function createDockShell(doc, { id, corner = 'top-left', ariaLabel, noun,
   setMinimized(minimized, { persist: false });
   root.agmSetMinimized = setMinimized;
   root.agmIsMinimized = () => min;
-  return { root, head, body, tools, toggle, slots, setMinimized, isMinimized: () => min };
+  return { root, head, body, tools, toggle, move, slots, setMinimized, isMinimized: () => min };
 }
 
 /** Sets aria-pressed on each toggle from the real open state (`isOpen(id)`, sync or async). Never throws; a stale pass stops early. */
@@ -192,6 +195,8 @@ export function installDockHooks({ hooks, doc, dockId, apply, refresh, positions
     for (const [name, id] of ids) if (id !== undefined) hooks?.off?.(name, id);
     if (typeof stop === 'function') stop();
     cleanup();
-    doc?.getElementById?.(dockId)?.remove();
+    const gone = doc?.getElementById?.(dockId);
+    try { gone?.agmPositioner?.destroy?.(); } catch { /* nothing bound */ }
+    gone?.remove();
   };
 }

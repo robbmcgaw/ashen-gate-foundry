@@ -8,7 +8,7 @@ async function boot({managerFlags, managerActive = true, isGM = false, dockOn = 
   const once = {}, on = [];
   const modules = new Map([['ashen-gate-dock', {active: true}]]);
   if (managerActive !== null) modules.set('ashen-gate-manager', {active: managerActive, flags: managerFlags});
-  const game = makeGame({isGM, userId: 'u1', modules, rows});
+  const game = makeGame({isGM, userId: 'u1', modules, rows}); const keys = []; game.keybindings = {register: (ns, key, cfg) => keys.push([ns, key, cfg])};
   const hooks = {once: (n, fn) => { (once[n] ??= []).push(fn); }, on: (n, fn) => { on.push(n); return on.length; }, off() {}, callAll: (n, ...a) => { hooks.fired.push(n); }, fired: []};
   const doc = new FakeDocument(); doc.body.classList = {add() {}, remove() {}, toggle: () => false, contains: () => false}; doc.documentElement = {style: {setProperty() {}, removeProperty() {}}};
   doc.querySelector = s => (/[#\s\\]/.test(s) ? null : doc.body.querySelector(s)); doc.querySelectorAll = s => (/[#\s\\]/.test(s) ? [] : doc.body.querySelectorAll(s)); doc.addEventListener = () => {}; doc.removeEventListener = () => {};
@@ -21,7 +21,7 @@ async function boot({managerFlags, managerActive = true, isGM = false, dockOn = 
   const api = modules.get('ashen-gate-dock').api;
   for (const fn of once.ready ?? []) fn();
   await settle();
-  return {game, hooks, doc, api, on};
+  return {game, hooks, doc, api, on, keys};
 }
 const dockRows = [{key: 'ashen-gate-dock.playerDock', value: true}];
 
@@ -52,4 +52,17 @@ test('the first GM load copies settings (marker written); a player load writes n
   assert.ok(gm.game.calls.some(c => c[1] === 'migrationMarker')); assert.ok(gm.game.calls.every(c => c[0] === 'ashen-gate-dock'));
   const player = await boot({managerActive: true, managerFlags: {'ashen-gate': {defersDockTo: 'ag-dock/1'}}, isGM: false, rows: [{key: 'ashen-gate-manager.playerDock', value: true}]});
   assert.equal(player.game.calls.length, 0); assert.ok(player.doc.getElementById('agm-player-dock'), 'read through: the dock shows before any GM has copied');
+});
+
+test('0.2.0 wiring: the scene tool hook is registered at ready (after other modules\' init listeners), the recovery keybinding is restricted and unbound, and the position reset is public', async () => {
+  const b = await boot({managerActive: null, isGM: true});
+  assert.ok(b.on.includes('getSceneControlButtons'));
+  assert.equal(b.keys.length, 1); assert.deepEqual([b.keys[0][0], b.keys[0][1]], ['ashen-gate-dock', 'openSetup']); assert.equal(b.keys[0][2].restricted, true); assert.deepEqual(b.keys[0][2].editable, []);
+  assert.equal(typeof b.api.resetPosition, 'function'); assert.equal(typeof b.api.resetGmView, 'function'); assert.equal(b.api.resetPosition(), true);
+  assert.ok(b.doc.getElementById('agm-gm-dock').querySelector('[data-agm-dock="move"]'), 'the GM dock has its move handle');
+});
+
+test('0.2.0: a player\'s position record is applied to the dock they see', async () => {
+  const b = await boot({managerActive: null, rows: dockRows});
+  assert.ok(b.doc.getElementById('agm-player-dock').agmPositioner, 'the positioner is wired');
 });

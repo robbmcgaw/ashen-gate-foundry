@@ -58,8 +58,8 @@ export function ashenFallbackEntries(modules) {
     launcher('codex', 'ashen-gate-locations', 'Codex', 'fa-solid fa-map-location-dot', 50, 30, 'run', 'Open the Codex'),
     launcher('headquarters', 'ashen-gate-headquarters', 'Headquarters', 'fa-solid fa-building', 60, 110, 'prep', 'Open Headquarters'),
     launcher('cinders', 'ashen-gate-cinders', 'Cinders', 'fa-solid fa-fire', 70, 100, 'prep', 'Open Cinders'),
-    // Downtime (Manager 0.107.1): a player dock menu entry only; the GM dock never listed it.
-    launcher('downtime', 'ashen-gate-downtime', 'Downtime', 'fa-solid fa-campground', 80, 115, 'prep', 'Open Downtime', 'players'),
+    // Downtime: a player dock menu entry since Manager 0.107.1, and (Dock 0.2.0) in the GM dock's Prep and rules group, after Headquarters.
+    launcher('downtime', 'ashen-gate-downtime', 'Downtime', 'fa-solid fa-campground', 80, 115, 'prep', 'Open Downtime'),
     launcher('utilities', 'ashen-gate-utilities', 'Utilities', 'fa-solid fa-dice-d20', 100, 40, 'run', 'Open Utilities: party stash, shops and rolls'),
     launcher('battle-sim', 'ashen-gate-battle-sim', 'Battle Sim', 'fa-solid fa-chess-knight', 110, 70, 'run', 'Open Battle Sim', 'gm', 'none'),
     launcher('manager', 'ashen-gate-manager', 'Manager', 'fa-solid fa-book-skull', 120, 120, 'setup', 'Open General Manager', 'gm', 'none'),

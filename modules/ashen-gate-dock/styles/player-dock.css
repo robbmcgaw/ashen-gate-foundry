@@ -118,17 +118,12 @@ body.agm-controls-docked .agm-dock[data-corner="bottom-left"] {
 }
 
 /* ---- 0.83.0 ---- */
-/* Token controls as one horizontal row (JS sets body.agm-controls-clean only when the token group is open and marks hidden tools
-   with [data-agm-tool-hidden]). V14 ids from foundry.mjs 14.367: #scene-controls-controls = the group buttons, #scene-controls-tools
-   = the tools. The :has() rule is a fallback that hides unknown tools before the script has run; [data-agm-keep] is set by the script
-   for a Find My Token tool from another module. Flyouts and the active-tool highlight are Foundry's own and untouched. */
+/* Token controls as one horizontal row (JS sets body.agm-controls-clean only when the token group is open; which tools exist is decided by the scene tool policy in the data layer). V14 ids from foundry.mjs 14.367: #scene-controls-controls = the group buttons, #scene-controls-tools
+   = the tools. Flyouts and the active-tool highlight are Foundry's own and untouched. */
 body.agm-controls-clean #scene-controls-controls,
 body.agm-controls-clean #scene-controls-layers { display: none !important; }
 body.agm-controls-clean #scene-controls { flex-direction: row !important; width: max-content !important; height: auto !important; overflow: visible !important; }
 body.agm-controls-clean #scene-controls > menu { flex-direction: row !important; flex-wrap: nowrap !important; height: auto !important; }
-body.agm-controls-clean #scene-controls-tools > li[data-agm-tool-hidden],
-body.agm-controls-clean #scene-controls-tools > li:has(> button.tool:not([data-tool="select"]):not([data-tool="target"]):not([data-tool="ruler"]):not([data-agm-keep])) { display: none !important; }
-body.agm-controls-clean #scene-controls-tools [data-agm-tool-hidden] { display: none !important; }
 
 /* ---- 0.85.0 ---- */
 /* Scene navigation (0.85.3): left where Foundry (or Monk's Scene Navigation) puts it. Only when the dock is top left AND the bar's own
@@ -210,3 +205,22 @@ body[data-agm-gm-dock] .application.dialog { z-index: calc(var(--agm-dock-z, 500
 body.agm-controls-docked #ui-left { --control-columns: 0 !important; column-gap: 0 !important; }
 body.agm-controls-docked #ui-left #ui-left-column-1 { width: 0 !important; min-width: 0 !important; }
 .agm-dock__item[aria-checked="true"] { border-color: var(--ag-focus); border-width: 2px; font-weight: 600; }
+
+/* ---- 0.2.0: the dock can be moved ---- */
+/* The handle (drag it, or focus it and use the arrow keys, or press Enter for the position menu). touch-action none lets a finger drag it. */
+.agm-dock__move { flex: none; cursor: grab; touch-action: none; }
+.agm-dock__move:active { cursor: grabbing; }
+.agm-dock__move:focus-visible { outline: 2px solid var(--ag-focus); outline-offset: 2px; }
+/* A dock the person placed by hand: position comes from inline left/top (dock-position.js); the menus open toward the screen's middle. */
+.agm-dock[data-corner="custom"][data-menu-side="left"] .agm-dock__menu { left: auto; right: calc(100% + var(--ag-space-3)); }
+.agm-dock[data-corner="custom"][data-menu-v="up"] .agm-dock__menu { top: auto; bottom: 0; }
+body.agm-controls-docked[data-agm-dock-corner="custom"] #scene-controls {
+  left: var(--agm-dock-x, 0px) !important;
+  top: calc(var(--agm-dock-y, 0px) + var(--agm-dock-h, 0px) + var(--ag-space-2, 0.5rem)) !important;
+}
+/* A short glide when the dock snaps to a corner; none at all under reduced motion (the script also skips the class then). */
+.agm-dock--settling { transition: left var(--ag-dur-fast) var(--ag-ease), top var(--ag-dur-fast) var(--ag-ease); }
+@media (prefers-reduced-motion: reduce) {
+  .agm-dock--settling { transition: none; }
+}
+/* Setup: the scene tools matrix */

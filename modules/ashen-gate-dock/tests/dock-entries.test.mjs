@@ -37,7 +37,7 @@ test('player dock with no modules: the same slots and buttons as General Manager
   assert.equal(dock.getAttribute('id'), DOCK_ID);
   assert.deepEqual(DOCK_SLOTS.map(s => s.id), ['portrait', 'combat', 'user-config', 'settings', 'ashen-gate']);
   assert.deepEqual(slotIds(dock), ['portrait', 'combat', 'user-config', 'settings', 'ashen-gate']);
-  assert.deepEqual(buttons(dock).filter(b => !['minimize', 'music', 'macros'].includes(b)), ['combat', 'user-config', 'settings', 'ashen-gate']);
+  assert.deepEqual(buttons(dock).filter(b => !['minimize', 'music', 'macros', 'move'].includes(b)), ['combat', 'user-config', 'settings', 'ashen-gate']);
 });
 
 test('Conditions and Quest Log buttons appear between Combat and User Settings, in that order, only for a module that is on and allows the player', async () => {
@@ -139,15 +139,15 @@ function gmEnv({modules = new Map(), extra = [], layout = '', corner = 'top-left
   const apply = () => applyGmDock({game, doc, registry, getSetting: k => settings[k], getUi: ui, peek: {}, memory: {}, storage: fakeStorage(), fromUuid: async () => null, openCustomize: () => true, setTimer: () => 0, clearTimer: () => {}});
   return {game, registry, doc, apply, settings, modules};
 }
-const gmButtons = d => d.querySelectorAll('[data-agm-dock]').map(b => b.getAttribute('data-agm-dock')).filter(b => b !== 'minimize' && b !== 'music' && b !== 'macros');
+const gmButtons = d => d.querySelectorAll('[data-agm-dock]').map(b => b.getAttribute('data-agm-dock')).filter(b => !['minimize', 'music', 'macros', 'move'].includes(b));
 
-test('GM default layout: the 14 built-in ids in the old order under the three old headings; Downtime is not in it', () => {
+test('GM default layout: the built-in ids in the old order under the three old headings; Downtime joins Prep and rules after Headquarters', () => {
   const e = gmEnv();
   const layout = L.defaultLayout();
   assert.deepEqual(layout.filter(i => i.t === 'h').map(i => [i.id, i.label]), [['h-run', 'Run the table'], ['h-prep', 'Prep and rules'], ['h-setup', 'Setup']]);
   assert.deepEqual(layout.filter(i => i.t === 'b').map(i => i.id),
-    ['combat', 'conditions', 'codex', 'utilities', 'quest-log', 'renown', 'battle-sim', 'professions', 'skill-trees', 'cinders', 'headquarters', 'manager', 'foundry-settings', 'user-settings']);
-  assert.ok(!layout.some(i => i.id === 'downtime' || i.id === 'quest-tracker'));
+    ['combat', 'conditions', 'codex', 'utilities', 'quest-log', 'renown', 'battle-sim', 'professions', 'skill-trees', 'cinders', 'headquarters', 'downtime', 'manager', 'foundry-settings', 'user-settings']);
+  assert.ok(!layout.some(i => i.id === 'quest-tracker'), 'the player-only tracker is not in the GM layout');
   assert.deepEqual(layout.map(i => i.id).slice(0, 9), ['h-run', 'combat', 'conditions', 'codex', 'utilities', 'quest-log', 'renown', 'battle-sim', 'h-prep']);
   assert.ok(e);
 });
@@ -159,10 +159,10 @@ test('GM dock draws core entries always and module entries only while that modul
   assert.deepEqual(gmButtons(dock), ['combat', 'codex', 'battle-sim', 'foundry-settings', 'user-settings', 'customize']);
 });
 
-test('GM entries are never gated by Player Access, and Player-only entries (Downtime, Quest tracker) do not show', async () => {
+test('GM entries are never gated by Player Access (Downtime shows), and the player-only Quest tracker does not', async () => {
   const modules = new Map([['ashen-gate-downtime', mod({open() {}, playerAccess: accessApi(() => {}, {on: false}).playerAccess})], ['ashen-gate-quest-manager', mod({open() {}, tracking: {set() {}, getState() {}}, playerAccess: accessApi(() => {}, {on: false}).playerAccess})]]);
   const e = gmEnv({modules}); const dock = e.apply(); await settle();
-  assert.deepEqual(gmButtons(dock), ['combat', 'quest-log', 'foundry-settings', 'user-settings', 'customize']);
+  assert.deepEqual(gmButtons(dock), ['combat', 'quest-log', 'downtime', 'foundry-settings', 'user-settings', 'customize']);
 });
 
 test('GM toggles: Conditions follows the overlay; a registered entry with a toggle closes when open', async () => {

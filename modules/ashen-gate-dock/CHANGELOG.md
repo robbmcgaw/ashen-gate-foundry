@@ -1,3 +1,17 @@
+## 0.2.0
+
+**Hide anything, per profile, with a way back; and move the docks.** The Dock settings now have the same sections in the Player Dock and GM Dock tabs. The player view keeps today's behaviour by default; the GM view hides nothing until you choose.
+
+- **Region Controls and Journal Note controls are two separate switches** (they were one). A world that had the old single switch on starts with both on; nothing is rewritten and the old setting is kept.
+- **Scene tools matrix.** Every scene control group (Tokens, Tiles, Drawings, Walls, Lighting, Sounds, Regions, Journal Notes, and groups other modules add) and each tool in it can be shown or hidden, with "New tools added later: Show / Hide" per group and the presets *Show everything* and *Token tools only*. It works through Foundry's scene controls data, so tool handlers, flyouts and the keyboard stay Foundry's, other modules' tools are covered, and a change applies without a reload.
+- **GM view.** The same switches for you: hide the players list, start collapsed, auto-collapse (off), sidebar tabs, scene navigation pull, scene controls under the GM dock, and your own scene tools. They follow you to every device.
+- **Lockout guards.** Your Tokens group and its Select tool, the Chat and Settings tabs, and Customize can never be hidden from yourself. Ways back: Configure Settings > Module Settings > Ashen Gate | Dock > Dock settings…, a keybinding (*Open Dock settings*, unbound by default, in Configure Controls), `api.resetGmView()` and Maintenance… > *Reset GM view…*, safe mode (set `ashen-gate-dock.safe` to `1` in this browser's local storage and the GM view hides nothing there), and turning the module off.
+- **Movable docks.** Drag the new handle on either dock, or focus it and use the arrow keys (Shift for bigger steps), or press Enter for the *Move the dock* menu with the four corners and *Reset position*. A dock released near a corner snaps to it. The position is remembered per person, per device and per profile, kept on screen when the window or the sidebar changes, and an off-screen saved position falls back to the corner. Scene controls docked under the dock follow it. No animation under reduced motion. *Reset dock position* is also in the GM Dock settings.
+- **Downtime joins the GM dock** (Prep and rules, after Headquarters). A GM with a saved layout finds it added at the end.
+- **Find My Token.** The runtime name-matching rule is gone; the first GM load after this update lists any module tool the old rule kept for players (when the scene controls are docked) in the player scene tools, and the Maintenance preview says which. Nothing a player has today goes missing.
+- **Hosting.** General Manager 0.109.0 hosts this settings form in its Modules area; the Dock's own window defers to it while it is there (`api.setup.registerHost`). Standalone, the Dock keeps its own window.
+- Saved data: new settings in the Dock's own namespace only (player: `hideRegionControls`, `hideNoteControls`, `playerTools`; GM profile, user scope: `gmHideRegionControls`, `gmHideNoteControls`, `gmHidePlayersList`, `gmCollapseSidebar`, `gmAutoCollapseSeconds`, `gmSidebarTabs`, `gmPullSceneNavigationLeft`, `gmDockSceneControls`, `gmTools`); the migration marker moves to version 2. Positions live in this browser's local storage.
+
 ## 0.1.0
 
 First release. The Dock takes over the player dock, the GM dock and the player-screen chrome that General Manager 0.107.0 drew, and looks and behaves the same.

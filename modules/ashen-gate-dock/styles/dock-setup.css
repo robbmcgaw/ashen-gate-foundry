@@ -13,3 +13,6 @@
 .agm-setup__footer { flex: 0 0 auto; }
 .agm-setup .agm-cust { max-height: none; overflow: visible; }
 .agm-setup :focus-visible { outline: 2px solid var(--ag-focus); outline-offset: 2px; }
+.agm-matrix { display: flex; flex-direction: column; gap: var(--ag-space-2); }
+.agm-matrix__list { display: flex; flex-direction: column; gap: var(--ag-space-2); }
+.agm-matrix .ag-fold__body { display: flex; flex-direction: column; gap: var(--ag-space-1); }

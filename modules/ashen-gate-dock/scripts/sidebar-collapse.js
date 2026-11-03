@@ -24,7 +24,8 @@ export function isSidebarExpanded({ ui = globalThis.ui, doc = globalThis.documen
   } catch { /* unknown */ }
   return null;
 }
-export const shouldCollapse = ({ isGM, setting }) => !isGM && setting === true;
+/** Both profiles have the setting (the GM's is off by default); the profile is already resolved in the state. */
+export const shouldCollapse = ({ setting }) => setting === true;
 
 /** Calls Foundry's collapse. Returns true when a call was made; never throws. */
 export function collapseSidebar(ui) {
