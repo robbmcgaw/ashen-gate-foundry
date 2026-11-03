@@ -1,0 +1,259 @@
+// 0.43.0 The Cast step (step 1 of the panel). Mocked Foundry and a mocked dnd5e use pipeline in the call order of dnd5e 6.0.6 Activity#use
+// (preUseActivity -> dialogConfig.applicationClass.create -> consume -> postActivityConsumption -> postUseActivity -> _triggerSubsequentActions):
+// these prove our logic and wiring, NOT dnd5e's real behaviour, the live window, scaled clones or template placement.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import * as K from '../scripts/cast-core.mjs';
+import * as V from '../scripts/cast-view.mjs';
+
+const deep = (a, b) => { for (const [k, v] of Object.entries(b ?? {})) a[k] = (v && typeof v === 'object' && !Array.isArray(v) && a[k] && typeof a[k] === 'object') ? deep(a[k], v) : v; return a; };
+const clone = v => Array.isArray(v) ? v.map(clone) : (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clone(x)])) : v;
+const hooks = new Map();
+globalThis.Hooks = {on: (n, f) => { hooks.set(n, [...(hooks.get(n) ?? []), f]); }, call: (n, ...a) => { for (const f of hooks.get(n) ?? []) if (f(...a) === false) return false; return true; }, callAll: (n, ...a) => { for (const f of hooks.get(n) ?? []) f(...a); }};
+class FakeApp { constructor(o = {}) { this.options = o; this.rendered = false; } async render() { this.rendered = true; return this; } async close() { this.rendered = false; this._onClose({}); } _onClose() {} }
+globalThis.foundry = {applications: {api: {ApplicationV2: FakeApp}}, utils: {deepClone: clone, mergeObject: (a, b) => deep(clone(a), b)}};
+const store = new Map();
+globalThis.game = {system: {id: 'dnd5e'}, user: {targets: new Set(), id: 'p1', name: 'Pat', isGM: false}, users: [], i18n: {localize: k => k},
+  settings: {register: (ns, k, o) => store.set(k, o.default), get: (ns, k) => store.get(k) ?? (k === 'disableConcentration' ? false : undefined), set: async (ns, k, v) => { store.set(k, v); }}};
+class FakeD20 {
+  static fromConfig(c) { const r = new FakeD20(); r.options = {...c.options}; r.formula = '1d20 + 4'; return r; }
+  evaluate() { this.d20 = {total: 15, results: [{result: 15, active: true}]}; this.total = 19; }
+}
+class FakeDamage { static fromConfig(c) { const r = new FakeDamage(); r.options = {...c.options}; r.formula = c.parts.join(' + '); r.total = 7; return r; } }
+class AttackDlg { static async configure() { return ['dnd5e-attack-rolls']; } }
+class DamageDlg { static async configure() { return ['dnd5e-damage-rolls']; } }
+class BaseDlg { static async create(a, c) { BaseDlg.calls++; BaseDlg.last = c; return c; } } BaseDlg.calls = 0;
+class OtherDlg { static async create() { OtherDlg.calls++; } } OtherDlg.calls = 0;
+class SubDlg extends BaseDlg {}
+globalThis.dnd5e = {applications: {activity: {ActivityUsageDialog: BaseDlg}, dice: {AttackRollConfigurationDialog: AttackDlg, DamageRollConfigurationDialog: DamageDlg}}};
+globalThis.CONFIG = {Dice: {D20Roll: Object.assign(FakeD20, {DefaultConfigurationDialog: AttackDlg}), DamageRoll: FakeDamage, BasicRoll: {getMessageMode: () => 'public'}},
+  ChatMessage: {modes: {public: {label: 'Public'}, gm: {label: 'GM'}}}, statusEffects: [],
+  DND5E: {damageTypes: {fire: {label: 'Fire'}}, healingTypes: {healing: {label: 'Healing'}}, abilities: {dex: {label: 'Dexterity'}}, conditionTypes: {},
+    spellLevels: {3: '3rd Level', 4: '4th Level', 5: '5th Level'}, spellcasting: {spell: {exclusive: {spells: false, slots: false}, isSingleLevel: false}}, activityActivationTypes: {}, activityConsumptionTypes: {}}};
+
+const P = await import('../scripts/attack-panel.mjs');
+const reset = () => { P.resetForTests(); hooks.clear(); store.clear(); P.registerAttackPanelSettings(); BaseDlg.calls = 0; OtherDlg.calls = 0; game.user.targets = new Set(); P.installAttackPanel(); spy.consumed = 0; spy.rolls = 0; };
+const warns = []; console.warn = (...a) => warns.push(a.join(' '));
+const spy = {consumed: 0, rolls: 0, usage: null};
+const settle = () => new Promise(r => setTimeout(r, 5));
+
+/** A leveled spell on an actor with slots, one other concentration and one charge cost; `type` picks the activity. */
+function mkSpell({type = 'save', concentration = true, existing = true, template = true, costs = true, level = 3, slots, labelsThrow = false} = {}) {
+  const spells = slots ?? {spell3: {value: 2, max: 3, level: 3, type: 'spell', label: '3rd Level'}, spell4: {value: 1, max: 2, level: 4, type: 'spell', label: '4th Level'}, spell5: {value: 0, max: 1, level: 5, type: 'spell', label: '5th Level'}};
+  const effect = {id: 'e1', getFlag: () => ({data: {name: 'Bless'}})};
+  const actor = {id: 'a', name: 'Sera', statuses: new Set(), items: new Map(), system: {spells, attributes: {concentration: {limit: 1}}}, concentration: {effects: new Set(existing ? [effect] : [])}};
+  const target = {type: 'itemUses', hasZeroCost: () => false, getConsumptionLabels: (c, o) => { if (labelsThrow) throw Error('boom'); return {label: 'Consume 1 <em>Wand</em> charge', hint: '(<strong>5</strong> remaining)', warn: false, notes: o.consumed ? [{type: 'warn', message: 'Wand <em>will</em> crumble'}] : null}; }};
+  const mkAct = (n) => {
+    const labels = {duration: n >= 1 ? '10 minutes' : '1 minute', range: '150 feet', target: n >= 2 ? '3 creatures' : '1 creature'};
+    return {id: 'act1', type, name: 'Fireball', isSpell: true, requiresSpellSlot: true, requiresConcentration: concentration, canScale: true, labels, item: null, actor,
+      getDamageConfig: () => ({rolls: [{parts: [`${8 + n}d6`], data: {}, options: {type: 'fire', types: ['fire']}}]}), rollDamage() {},
+      consumption: {targets: costs ? [target] : [], spellSlot: true, scaling: {allowed: true}}, activation: {type: 'action', value: 1}, target: {template: template ? {type: 'sphere', label: '20-foot sphere'} : {}},
+      _requiresConfigurationDialog: () => true, _triggerSubsequentActions() {}};
+  };
+  const item = {id: 'i1', name: 'Fireball', type: 'spell', actor, system: {level, method: 'spell'}, scaledClone: n => { const c = {id: 'i1', system: {activities: new Map()}}; const a = mkAct(n); a.item = c; c.system.activities.set('act1', a); return c; }};
+  const activity = mkAct(0); activity.item = item;
+  return activity;
+}
+/** Activity#use in the call order of dnd5e 6.0.6. Consumption happens once, here, after the dialog. */
+async function use(activity, usage = {}, dialog = {}, message = {}) {
+  const usageConfig = clone({scaling: 0, spell: {slot: 'spell3'}, consume: {action: false, spellSlot: true, resources: [0]}, concentration: {begin: true}, create: {measuredTemplate: true}, ...usage});
+  const dialogConfig = {configure: true, applicationClass: BaseDlg, ...dialog};
+  const messageConfig = {...message};
+  if (Hooks.call('dnd5e.preUseActivity', activity, usageConfig, dialogConfig, messageConfig) === false) return;
+  if (dialogConfig.configure && activity._requiresConfigurationDialog(usageConfig)) { try { await dialogConfig.applicationClass.create(activity, usageConfig, dialogConfig.options); } catch { return 'cancelled'; } }
+  spy.consumed++; spy.usage = usageConfig;
+  Hooks.callAll('dnd5e.postActivityConsumption', activity, usageConfig, messageConfig, {});
+  Hooks.callAll('dnd5e.postUseActivity', activity, usageConfig, {});
+  if (usageConfig.subsequentActions !== false) activity._triggerSubsequentActions(usageConfig);
+  return usageConfig;
+}
+const dialogWith = (extra = {}) => ({applicationClass: BaseDlg, configure: true, ...extra});
+const html = () => P.__panel.html();
+
+/* ---------- pure parts ---------- */
+test('core: a slot choice sets the scaling as the dialog does; the scaling value is increase + 1; resources toggle; concentration keeps its end', () => {
+  const facts = {currentSlot: 'spell3', itemLevel: 3, slotLevel: k => ({spell3: 3, spell5: 5})[k], max: 4, resources: [0, 2]};
+  assert.deepEqual(K.controlPatch('spell.slot', 'spell5', facts), {spell: {slot: 'spell5'}, scaling: 2});
+  assert.deepEqual(K.controlPatch('spell.slot', '', facts), {spell: {slot: 'spell3'}, scaling: 0});
+  assert.deepEqual(K.controlPatch('scalingValue', '9', facts), {scaling: 3});
+  assert.deepEqual(K.controlPatch('scalingValue', 'x', facts), {});
+  assert.deepEqual(K.controlPatch('consume.resources.1', true, facts), {consume: {resources: [0, 1, 2]}});
+  assert.deepEqual(K.controlPatch('consume.resources.0', false, facts), {consume: {resources: [2]}});
+  assert.deepEqual(K.controlPatch('concentration.end', 'e1'), {concentration: {end: 'e1'}});
+  assert.deepEqual(K.controlPatch('bogus', 1), {});
+  const t = {consume: {spellSlot: true}}; K.assignInto(t, {consume: {resources: [1]}, scaling: 1}); assert.deepEqual(t, {consume: {spellSlot: true, resources: [1]}, scaling: 1});
+});
+test('core: bypass reasons and who may be taken over', () => {
+  const act = {type: 'save', item: {}, _requiresConfigurationDialog: () => true}, base = class {};
+  const ok = {activity: act, usageConfig: {}, dialogConfig: {configure: true, applicationClass: base}, messageConfig: {}, base};
+  assert.equal(K.mayTakeCast(ok), true);
+  assert.equal(K.mayTakeCast({...ok, dialogConfig: {configure: false, applicationClass: base}}), false);
+  for (const where of ['usageConfig', 'dialogConfig', 'messageConfig']) assert.equal(K.mayTakeCast({...ok, [where]: {...ok[where], agPanel: 'x'}}), false, where);
+  assert.equal(K.mayTakeCast({...ok, usageConfig: {cause: {activity: 'x'}}}), false);
+  assert.equal(K.mayTakeCast({...ok, activity: {...act, type: 'cast'}}), false);
+  assert.equal(K.mayTakeCast({...ok, activity: {...act, type: 'forward'}}), false);
+  assert.equal(K.mayTakeCast({...ok, dialogConfig: {configure: true, applicationClass: class extends base {}}}), false);
+  assert.equal(K.mayTakeCast({...ok, activity: {...act, _requiresConfigurationDialog: () => false}}), false);
+  assert.equal(K.shouldDisplay({}, 'scaling'), true); assert.equal(K.shouldDisplay({display: {all: false}}, 'consume.resources'), false);
+  assert.equal(K.shouldDisplay({display: {consume: false}}, 'consume.resources'), false); assert.equal(K.shouldDisplay({display: {consume: false, 'consume.resources': true}}, 'consume.resources'), false === true);
+});
+test('core: the concentration notice says plainly what happens', () => {
+  const ex = [{value: 'e1', label: 'Bless'}];
+  assert.match(K.concentrationNotice({begin: true, end: 'e1', existing: ex, limit: 1, itemName: 'Fireball'}).text, /ends your concentration on Bless/);
+  assert.equal(K.concentrationNotice({begin: true, end: 'e1', existing: ex, limit: 1}).tone, 'warn');
+  assert.match(K.concentrationNotice({begin: true, existing: ex, limit: 2, itemName: 'Fireball'}).text, /concentrating on Bless/);
+  assert.match(K.concentrationNotice({begin: false, existing: ex, limit: 1, itemName: 'Fireball'}).text, /will not begin concentration/);
+  assert.match(K.concentrationNotice({begin: true, existing: [], limit: 1, itemName: 'Fireball'}).text, /begin concentrating on Fireball/);
+  assert.equal(K.concentrationNotice({begin: true, existing: [], limit: 0}).tone, 'warn');
+  assert.deepEqual(K.castVerb({isSpell: true}), {step: 'Cast', button: 'Cast spell'}); assert.equal(K.castVerb({item: {type: 'feat'}}).button, 'Use feature'); assert.equal(K.castVerb({item: {type: 'weapon'}}).button, 'Use item');
+});
+
+/* ---------- the step ---------- */
+test('takeover: slot levels with slots left, upcast rows, concentration notice, costs, template; Cast merges into dnd5e\'s own config and dnd5e consumes once', async () => {
+  reset(); const a = mkSpell();
+  const run = use(a); await settle();
+  const s = P.currentSession();
+  assert.equal(s.kind, 'cast'); assert.equal(s.step, 'cast'); assert.equal(BaseDlg.calls, 0, "dnd5e's window never opened");
+  let h = html();
+  assert.match(h, /Cast at Level/); assert.match(h, /3rd Level: 2 of 3 · 4th Level: 1 of 2 · 5th Level: 0 of 1/);
+  assert.match(h, /name="spell\.slot"/); assert.match(h, /1\. Cast/); assert.match(h, /2\. Result/); assert.match(h, />Cast spell</); assert.match(h, /Cancel/);
+  assert.match(h, /name="concentration\.begin"[^>]* checked/); assert.match(h, /ends your concentration on Bless/);
+  assert.match(h, /Consume 1 Wand charge/); assert.match(h, /\(5 remaining\)/); assert.doesNotMatch(h, /<em>|<strong>5/); assert.match(h, /Wand will crumble/);
+  assert.match(h, /name="create\.measuredTemplate"[^>]* checked/); assert.match(h, /20-foot sphere/); assert.match(h, /name="consume\.spellSlot"/);
+  assert.match(h, /aria-live="polite"/);
+  // upcast to 5th is disabled at 0 slots; choose 4th: scaling 1
+  assert.match(h, /<option value="spell5" disabled>/);
+  const sel = {dataset: {agpCast: 'spell.slot'}, value: 'spell4', type: 'select-one'};
+  s.draft.consume.spellSlot = true; document_change(sel);
+  h = html(); assert.match(h, /At 4th Level/); assert.match(h, /Damage \(Fire\):<\/strong> 8d6 <span aria-hidden="true">→<\/span>[^9]*9d6/);
+  assert.match(h, /Duration:<\/strong> 1 minute/); assert.match(h, /10 minutes/); assert.doesNotMatch(h, /Targets:/);
+  assert.equal(s.config.scaling, 0, 'nothing is written to dnd5e\'s config before Cast');
+  P.__panel.cast();
+  const cfg = await run;
+  assert.equal(cfg.spell.slot, 'spell4'); assert.equal(cfg.scaling, 1); assert.equal(spy.consumed, 1, 'dnd5e consumed once, in its own step'); assert.equal(spy.usage, cfg);
+  assert.equal(P.currentSession().kind, 'cast'); assert.equal(P.currentSession().step, 'done', 'a save spell ends on the finished card');
+  h = html(); assert.match(h, /CAST/); assert.match(h, /Cast at 4th Level/); assert.match(h, /Ended concentration on Bless/); assert.match(h, /Roll the damage with its Damage button/);
+});
+function document_change(target) { P.__panel.castChange({target}); }
+
+test('empty: a use with nothing to choose has no step 1 and dnd5e carries on as today', async () => {
+  reset(); const a = mkSpell({concentration: false, costs: false, template: false, slots: {}}); a.requiresSpellSlot = false; a.consumption.spellSlot = false; a.consumption.scaling.allowed = false;
+  const cfg = await use(a);
+  assert.equal(P.currentSession(), null); assert.equal(spy.consumed, 1); assert.equal(BaseDlg.calls, 0); assert.ok(cfg);
+});
+test('bypass: dialog off, the panel marker (Battle Sim), a held-key skip, another dialog class, the settings: dnd5e is not interrupted, no session, nothing consumed twice', async () => {
+  const cases = [['configure false', a => use(a, {}, {configure: false})], ['agPanel usage', a => use(a, {agPanel: 'sim'})], ['agPanel dialog', a => use(a, {}, {agPanel: 'sim'})], ['agPanel message', a => use(a, {}, {}, {agPanel: 'sim'})],
+    ['battle sim', a => use(a, {agPanel: 'sim'}, {configure: false})], ['other class', a => use(a, {}, {applicationClass: OtherDlg})], ['subclass', a => use(a, {}, {applicationClass: SubDlg})],
+    ['cause', a => use(a, {cause: {activity: 'x'}})]];
+  for (const [name, go] of cases) {
+    reset(); const a = mkSpell(); const out = await go(a);
+    assert.equal(P.currentSession(), null, name); assert.equal(spy.consumed, 1, `${name}: consumed once`); assert.ok(out && out !== 'cancelled', name);
+  }
+  reset(); store.set('attackPanelEnabled', false); let a = mkSpell(); let r = use(a); await settle(); assert.equal(P.currentSession(), null); assert.equal(BaseDlg.calls, 1, 'master off: dnd5e\'s own window'); await r;
+  reset(); store.set('attackPanelCastStep', false); a = mkSpell(); r = use(a); await settle(); assert.equal(P.currentSession(), null); assert.equal(BaseDlg.calls, 1, 'cast step off: dnd5e\'s own window'); await r;
+  reset(); a = mkSpell({type: 'cast'}); r = use(a); await settle(); assert.equal(BaseDlg.calls, 1); await r;
+});
+test('cancel: closing the step cancels the use like closing dnd5e\'s window; nothing is consumed', async () => {
+  reset(); const a = mkSpell(); const run = use(a); await settle();
+  P.__panel.cancel(); assert.equal(await run, 'cancelled'); assert.equal(spy.consumed, 0); assert.equal(P.currentSession(), null);
+});
+test('no slot left: Cast refuses with the reason and nothing is sent to dnd5e', async () => {
+  reset(); const a = mkSpell({slots: {spell3: {value: 0, max: 3, level: 3, type: 'spell', label: '3rd Level'}}}); const run = use(a); await settle();
+  const s = P.currentSession(); assert.equal(s.model.slots.noneLeft, true);
+  P.__panel.cast(); assert.equal(s.step, 'cast'); assert.match(html(), /no available spell slots/); assert.equal(spy.consumed, 0);
+  P.__panel.cancel(); await run;
+});
+test('unreadable data: dnd5e\'s own window opens (never repaired)', async () => {
+  reset(); const a = mkSpell({labelsThrow: true}); const run = use(a); await run;
+  assert.equal(P.currentSession(), null); assert.equal(BaseDlg.calls, 1); assert.equal(spy.consumed, 1);
+});
+test('Use dnd5e\'s dialogs from step 1: dnd5e\'s window opens with the choices so far, and dnd5e consumes once', async () => {
+  reset(); const a = mkSpell(); const run = use(a); await settle();
+  document_change({dataset: {agpCast: 'concentration.begin'}, checked: false, type: 'checkbox'});
+  P.__panel.fallbackNow(); const cfg = await run;
+  assert.equal(BaseDlg.calls, 1); assert.equal(cfg.concentration.begin, false); assert.equal(spy.consumed, 1); assert.equal(P.currentSession(), null);
+});
+test('concentration: ending another effect is shown as a warning with the effect\'s name', async () => {
+  reset(); const a = mkSpell(); const run = use(a, {concentration: {begin: true, end: 'e1'}}); await settle();
+  const h = html(); assert.match(h, /agp-notice--warn/); assert.match(h, /Using Fireball ends your concentration on Bless/); assert.match(h, /name="concentration\.end"/); assert.doesNotMatch(h, /e1<\/|>e1</);
+  P.__panel.cancel(); await run;
+});
+
+/* ---------- the flow into the rolls ---------- */
+function mkAttackSpell() {
+  const a = mkSpell({type: 'attack'}); a.damage = {parts: [1]}; a.criticalThreshold = 20; a.getActionType = () => 'rsak';
+  a.rollDamage = async () => [];
+  a._triggerSubsequentActions = () => { spy.rolls++; a.pending = (async () => {
+    const config = {subject: a, hookNames: ['attack'], rolls: [{parts: ['@mod'], data: {}, options: {advantage: false}}]};
+    const dialog = {applicationClass: AttackDlg, options: {abilityOptions: [], attackModeOptions: [], ammunitionOptions: [], masteryOptions: [], buildConfig: (p, c) => c}};
+    const message = {data: {system: {targets: []}}};
+    Hooks.call('dnd5e.preRollAttackV2', config, dialog, message);
+    return dialog.applicationClass.configure(config, dialog, message);
+  })(); };
+  return a;
+}
+test('flow: after Cast the roll takes the same window over: Cast, Attack, Result, Damage; the cast summary stays under the header', async () => {
+  reset(); const a = mkAttackSpell(); const run = use(a); await settle();
+  assert.match(html(), /1\. Cast.*2\. Attack.*3\. Result.*4\. Damage/);
+  P.__panel.cast(); await run; await settle();
+  const s = P.currentSession(); assert.equal(s.kind, 'attack'); assert.equal(s.step, 'attack'); assert.deepEqual(s.cast.lines, ['Cast at 3rd Level', 'Ended concentration on Bless', 'Measured template to place']);
+  const h = html(); assert.match(h, /1\. Cast/); assert.match(h, /2\. Attack/); assert.match(h, /Roll attack/); assert.match(h, /Cast at 3rd Level · Ended concentration on Bless · Measured template to place/);
+  assert.equal(spy.consumed, 1); assert.equal(spy.rolls, 1);
+  P.__panel.cancel(); await a.pending;
+});
+test('flow: a roll that never comes (nothing to roll) leaves the finished card after the wait; a use dnd5e refuses shows Not finished', async () => {
+  reset(); const timers = []; const real = globalThis.setTimeout, realClear = globalThis.clearTimeout; globalThis.setTimeout = (fn, ms) => { timers.push({fn, ms}); return timers.length; }; globalThis.clearTimeout = id => { if (timers[id - 1]) timers[id - 1].dead = true; };
+  try {
+    const a = mkAttackSpell(); a._triggerSubsequentActions = () => {}; const p = use(a); await new Promise(r => real(r, 5));
+    P.__panel.cast(); await p;
+    const live = () => timers.filter(t => !t.dead);
+    assert.equal(P.currentSession().step, 'using'); assert.equal(live().at(-1).ms, K.CAST_WAIT.roll);
+    live().at(-1).fn(); assert.equal(P.currentSession().step, 'done');
+    reset();
+    const b = mkSpell(); const q = use(b); await new Promise(r => real(r, 5));
+    // dnd5e refuses the use after the dialog (no consumption, no post hooks)
+    b._requiresConfigurationDialog = () => true; P.__panel.cast();
+    const stall = timers.filter(t => !t.dead).at(-1); assert.equal(stall.ms, K.CAST_WAIT.stall); stall.fn();
+    assert.equal(P.currentSession().step, 'stalled'); assert.match(html(), /NOT FINISHED/); assert.match(html(), /Nothing was changed by the panel/);
+    await q;
+  } finally { globalThis.setTimeout = real; globalThis.clearTimeout = realClear; }
+});
+
+/* ---------- rendering ---------- */
+test('view: kit classes, labelled controls, no raw ids, keyboard-only controls', async () => {
+  reset(); const a = mkSpell(); const run = use(a); await settle();
+  const h = html();
+  assert.match(h, /<label class="ag-field">Cast at Level<select/); assert.doesNotMatch(h, /<div[^>]*onclick|tabindex="[1-9]"/);
+  assert.doesNotMatch(h, /spell3<\/|e1<\/|act1|i1</); assert.doesNotMatch(h, /\b(Alpha|Beta|Preview)\b/);
+  for (const m of h.match(/<button[^>]*>/g) ?? []) assert.match(m, /type="(button|submit)"/);
+  P.__panel.cancel(); await run;
+  assert.match(V.castBodyHTML(null), /Nothing to choose/);
+});
+test('re-render in the cast step keeps the scroll position and the focused control', async () => {
+  reset(); const a = mkSpell(); const run = use(a); await settle();
+  const w = P.__panel.window(); const scroll = {scrollTop: 87}, next = {scrollTop: 0};
+  let first = true, focused = null;
+  const target = {disabled: false, focus: () => { focused = 'conc'; }};
+  const content = {dataset: {agpStep: 'cast'}, contains: () => true, set innerHTML(v) { this.html = v; first = false; },
+    querySelector: sel => (sel === '.agp-scroll' ? (first ? scroll : next) : sel.includes('data-agp-cast="concentration.begin"') ? target : null), querySelectorAll: () => [], addEventListener() {}};
+  globalThis.document = {activeElement: {id: '', tagName: 'INPUT', attributes: [{name: 'data-agp-cast', value: 'concentration.begin'}, {name: 'name', value: 'x'}], getAttribute: () => null}};
+  w._replaceHTML(html(), content); delete globalThis.document;
+  assert.equal(next.scrollTop, 87, 'scroll kept'); assert.equal(focused, 'conc', 'focus kept on the same control');
+  P.__panel.cancel(); await run;
+});
+
+/* ---------- structure ---------- */
+test('structure: version, docs, setting, no status words, css tokens only, the step never calls Activity#use', () => {
+  const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
+  const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.equal(JSON.parse(read('../module.json')).version, '0.43.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.43\.0\/ashen-gate-utilities\.zip$/);
+  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.43\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.43\.0/);
+  const readme = read('../README.md'); for (const w of ['dnd5e.preUseActivity', 'attackPanelCastStep', 'scaledClone', 'CastUnsupported', 'postUseActivity']) assert.ok(readme.includes(w), w);
+  const main = read('../scripts/main.mjs'); assert.match(main, /Start with the Cast step/); assert.match(main, /<em>Cast<\/em> \(or <em>Use<\/em>\)/);
+  assert.match(read('../scripts/attack-panel.mjs'), /Cast, the first step|first step, <strong>Cast<\/strong>/);
+  for (const f of ['cast-core.mjs', 'cast-dnd5e.mjs', 'cast-view.mjs']) { const src = strip(read(`../scripts/${f}`)); assert.doesNotMatch(src, /\b(Alpha|Beta|Preview)\b/, f); assert.doesNotMatch(src, /\.use\(/, `${f} never calls use`); }
+  assert.doesNotMatch(strip(read('../scripts/attack-panel.mjs').split('export function onPreUse')[1].split('/* ---------- attack step')[0]), /\.use\(/);
+  assert.doesNotMatch(read('../styles/utilities.css').split('0.43.0 the Cast step')[1], /#[0-9a-f]{3,6}\b|\d+px/i);
+  assert.equal(store.get('attackPanelCastStep'), true);
+});

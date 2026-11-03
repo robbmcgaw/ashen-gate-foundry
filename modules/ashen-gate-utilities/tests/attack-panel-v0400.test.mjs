@@ -270,7 +270,7 @@ test('install registers the four hooks once and settings are client-side with th
   for (const n of ['dnd5e.preRollAttackV2', 'dnd5e.preRollDamageV2', 'dnd5e.postRollAttack', 'dnd5e.rollDamageV2']) assert.equal(hooks.get(n).length, 1);
   assert.equal(P.panelEnabled(), true); assert.equal(P.autoAdvance(), true);
   const src = readFileSync(new URL('../scripts/attack-panel.mjs', import.meta.url), 'utf8');
-  assert.equal((src.match(/scope: 'client'/g) ?? []).length, 8);
+  assert.equal((src.match(/scope: 'client'/g) ?? []).length, 9);
 });
 test('install is fail-soft when dnd5e lacks what it needs: one warning, no hooks', () => {
   reset(); warns.length = 0;
