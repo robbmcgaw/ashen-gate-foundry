@@ -188,3 +188,12 @@ test('version 0.104.0, 0.x only, download URL', () => {
   const m = JSON.parse(read('../module.json'));
   assert.equal(m.version, '0.104.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.104.0/ashen-gate-manager.zip'));
 });
+
+test('codex-record.js keeps what the content validator imports, unchanged', async () => {
+  const m = await import('../scripts/codex-record.js');
+  assert.deepEqual([...m.REVEAL_FIELDS], ['role', 'status', 'appearance', 'signature_line', 'wants', 'knows', 'learned', 'links']);
+  assert.ok(m.isLinkId('LOC-TEST-A') && !m.isLinkId('nope') && m.LINK_PREFIXES.includes('DEITY'));
+  assert.equal(m.planRevealsImport({schema_version: 'x', reveals: {}}).errors.length, 1);
+  const plan = m.planRevealsImport({schema_version: m.CODEX_EXPORT_SCHEMA, reveals: {'NPC-TEST-A': {}, 'NPC-TEST-B': {}}}, ['NPC-TEST-A']);
+  assert.deepEqual([plan.apply.map(a => a.id), plan.missing], [['NPC-TEST-A'], ['NPC-TEST-B']]);
+});
