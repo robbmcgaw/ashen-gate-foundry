@@ -3,12 +3,15 @@
  * changed it since the last import. That used to be silent; these helpers name each kept field in readable words so the preview can
  * list it and offer "Use the package value". Pure; the Node suite covers it. Art paths never come through here (art is always yours).
  */
+import {ITEM_FLAG_NAMESPACES, parseItemFlagPath} from './item-flags.js';
 export const DISPOSITIONS = {'-2': 'Secret', '-1': 'Hostile', '0': 'Neutral', '1': 'Friendly'};
 const NOT_OPT_IN = new Set(['system.details.biography.value']); // the GM's notes: listed as kept, never offered for replacement
 const words = s => String(s).replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[._]+/g, ' ').trim().toLowerCase();
 const sentence = s => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function keptLabel(path) {
+  const flag = parseItemFlagPath(path); // 0.108.2: "Battle Sim multiattack on Multiattack"
+  if (flag) return `${ITEM_FLAG_NAMESPACES[flag.namespace]} ${words(flag.flagKey)} on ${flag.itemKey.replace(/^[^:]*:/, '').replace(/#(\d+)$/, ' #$1')}`;
   if (path === 'prototypeToken.disposition') return 'Token disposition';
   if (path === 'name') return 'Name';
   if (path === 'system.details.biography.value') return 'Biography';

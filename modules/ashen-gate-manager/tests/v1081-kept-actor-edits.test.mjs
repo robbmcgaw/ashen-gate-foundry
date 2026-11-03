@@ -176,8 +176,8 @@ test('Import with Update existing actors also reports the kept edit (a local row
   assert.equal(both.action, 'update'); assert.ok(!('prototypeToken.disposition' in both.patch.fields)); assert.match(both.reason, /Kept your values: Token disposition is Neutral/);
 });
 
-test('version 0.108.1, 0.x only, download URL, changelog entry, README and Help mention', () => {
+test('version 0.108.2, 0.x only, download URL, changelog entry, README and Help mention', () => {
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.108.1'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.108.1/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
-  assert.match(read('../CHANGELOG.md'), /^## 0\.108\.1/); assert.match(read('../README.md'), /Kept: your Actor edits/); assert.match(read('../scripts/main.js'), /Kept: your Actor edits<\/em>/);
+  assert.equal(m.version, '0.108.2'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.108.2/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
+  assert.match(read('../CHANGELOG.md'), /^## 0\.108\.2/m); assert.match(read('../README.md'), /Kept: your Actor edits/); assert.match(read('../scripts/main.js'), /Kept: your Actor edits<\/em>/);
 });

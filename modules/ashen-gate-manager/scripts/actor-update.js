@@ -3,6 +3,8 @@ import {withSourceLabel} from './source-label.js';
 import {canonicalDefinition, replacingSourceFlag} from './source-projection.mjs';
 import {isArtPath, artDecision, artLabel, artSentence} from './art-fields.js';
 import {keptEdit, keptSentence} from './kept-edits.js';
+import {planItemFlags, itemFlagPath, addedFlagsNote} from './item-flags.js';
+export {ITEM_FLAG_NAMESPACES, itemFlagLeaves, itemFlagPath, parseItemFlagPath, planItemFlags, addedFlagsNote} from './item-flags.js';
 /**
  * Opt-in update of existing Actors on re-import (0.19.0).
  * An Actor is matched only by the canonical id in Manager's source flag, never by name.
@@ -86,7 +88,7 @@ export function planActor(record, raws, {updateExisting = false, includeDrafts =
   const marked = new Map(liveItems.filter(keyOf).map(item => [keyOf(item), item]));
   const unmarked = (type, name) => liveItems.filter(item => !keyOf(item) && item?.type === type && item.name === name);
   const legacy = !raw.flags?.[MODULE_ID]?.[ACTOR_ITEMS_FLAG];
-  const items = {create: [], update: [], adopt: []}, touched = [];
+  const items = {create: [], update: [], adopt: []}, touched = [], flagsAdded = [];
   defs.forEach((def, i) => {
     const key = keys[i], baseDef = baseByKey.get(key);
     let live = marked.get(key);
@@ -107,6 +109,10 @@ export function planActor(record, raws, {updateExisting = false, includeDrafts =
     }
     const baseLeaves = baseDef ? itemLeaves(baseDef) : {};
     const patch = {};
+    // 0.108.2: allow-listed package-owned Item flags (Battle Sim multiattack, ...).
+    const flagPlan = planItemFlags(def, live, baseDef);
+    for (const w of flagPlan.write) {patch[w.path] = w.value; if (w.added) flagsAdded.push(w.path);}
+    for (const k of flagPlan.kept) keptEdits.push(keptEdit(itemFlagPath(key, k.path), k.live, k.incoming, show));
     for (const [path, incoming] of Object.entries(itemLeaves(def))) {
       if (ITEM_PLAY_STATE.has(path)) continue;
       if (equal(getPath(live, path), incoming)) continue;
@@ -118,6 +124,7 @@ export function planActor(record, raws, {updateExisting = false, includeDrafts =
       changes.push(`update item "${def.name}": ${Object.keys(patch).join(', ')}`);
     }
   });
+  if (flagsAdded.length) notes.push(addedFlagsNote(flagsAdded));
   const kept = [...marked.keys()].filter(key => !keys.includes(key));
   if (kept.length) notes.push(`${kept.length} item(s) no longer in the package kept on the Actor`);
 
