@@ -5,6 +5,8 @@
  * Players only ever read `thingView()`: the published snapshot under an opaque `key`, delivered by a Journal page whose ownership Foundry enforces.
  */
 import {PIN_KEY, text, line, bool, safePath, safeUuid, esc, newPinKey, clone} from './model.mjs';
+import {sanitizeRich, stripSecretBlocks} from './rich-html.mjs';
+import {TAB_ID, FOLDER_ID, NAME_MAX, MAX_DEPTH, placementOf} from './things-layout.mjs';
 
 export const THINGS_CONTRACT = 'ag-codex-things/1';
 export const THING_ID = /^THING-[A-Z0-9]{4,24}$/;
@@ -20,6 +22,7 @@ export const THING_SCHEMA = 'ag-codex-thing/1';
 export const DEFAULT_THING_IMG = 'icons/svg/item-bag.svg';
 export const UNTITLED_THING = 'Untitled thing';
 const PLAYER_ID = /^[A-Za-z0-9]{1,64}$/;
+const LORE_MAX = 60000;
 
 /** Who may see a Thing: everyone, or the listed player user ids (one player is a list of one). */
 export function normalizeThingAudience(raw) {
@@ -34,53 +37,18 @@ export function normalizeThingAudience(raw) {
 }
 
 // ---------- lore text ----------
-const ALLOWED = new Set(['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'ul', 'ol', 'li', 'h2', 'h3', 'h4', 'blockquote', 'hr']);
-const VOID = new Set(['br', 'hr']);
-/**
- * Removes every GM-only secret block (`<section class="secret">`, which Foundry's rich text editor writes), content included, nesting-safe.
- * An unclosed block loses everything after it.
- */
-export function stripSecretBlocks(html) {
-  const src = String(html ?? '');
-  if (!/<section\b/i.test(src)) return src;
-  const tag = /<(\/?)section\b[^>]*>/gi, secret = /\bclass\s*=\s*("[^"]*\bsecret\b[^"]*"|'[^']*\bsecret\b[^']*'|[^\s>]*\bsecret\b[^\s>]*)/i;
-  let out = '', last = 0, depth = 0, m;
-  while ((m = tag.exec(src))) {
-    const closing = !!m[1];
-    if (!depth) {
-      if (!closing && secret.test(m[0])) { out += src.slice(last, m.index); depth = 1; }
-    } else {
-      depth += closing ? -1 : 1;
-      if (!depth) last = tag.lastIndex;
-    }
-  }
-  return depth ? out : out + src.slice(last);
-}
+// 0.55.0: one rich sanitizer for lore, teasers and item descriptions (rich-html.mjs). It keeps the formatting an item description carries (headings, tables,
+// styled blocks, links, images, text alignment) and still removes scripts, event handlers, secret blocks and unknown markup.
+export {stripSecretBlocks};
 /** Lore as the editor should show it: plain text (no tags) becomes paragraphs, HTML is sanitized. Display only: nothing is saved until the GM saves. */
 export const loreForEditor = lore => sanitizeLore(lore);
-/** Lore as stored by Save Changes: HTML is sanitized (secret blocks, links, scripts removed); plain text without tags is kept as typed. */
-export const loreForSave = lore => { const src = text(lore, 20000); return src.includes('<') ? sanitizeLore(src) : src; };
+/** Lore as stored by Save Changes: HTML is sanitized (secret blocks, scripts, event handlers removed); plain text without tags is kept as typed. */
+export const loreForSave = lore => { const src = text(lore, LORE_MAX); return src.includes('<') ? sanitizeLore(src) : src; };
 /**
- * Lore the player's client may draw. Plain text becomes paragraphs; HTML keeps only a few formatting tags with every attribute removed
- * (no links, images, scripts, styles or event handlers). Applied when the GM publishes and again when a card is drawn.
+ * Lore the player's client may draw. Plain text becomes paragraphs; HTML keeps formatting tags and safe attributes (see rich-html.mjs).
+ * Applied when the GM publishes and again when a card is drawn.
  */
-export function sanitizeLore(input) {
-  const src = stripSecretBlocks(text(input, 20000));
-  if (!src.trim()) return '';
-  if (!src.includes('<')) {
-    return src.trim().split(/\n{2,}/).map(p => `<p>${esc(p.trim()).replace(/\n/g, '<br>')}</p>`).join('');
-  }
-  const cleaned = src.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style|iframe|object|embed|template)\b[\s\S]*?<\/\1\s*>/gi, '');
-  return cleaned.split(/(<[^>]*>)/).map(token => {
-    const m = /^<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b[^>]*>$/.exec(token);
-    if (m) {
-      const name = m[2].toLowerCase();
-      if (!ALLOWED.has(name)) return '';
-      return VOID.has(name) ? (m[1] ? '' : `<${name}>`) : `<${m[1]}${name}>`;
-    }
-    return token.startsWith('<') && token.endsWith('>') ? '' : token.replace(/</g, '&lt;');
-  }).join('').trim();
-}
+export const sanitizeLore = input => sanitizeRich(input, {max: LORE_MAX});
 /** An item's description as a starting point for lore: GM-only secret blocks removed, then sanitized. */
 export function itemDescriptionLore(item) {
   const html = item?.system?.description?.value ?? item?.system?.description ?? '';
@@ -89,6 +57,16 @@ export function itemDescriptionLore(item) {
 
 // ---------- records ----------
 const PENDING = Symbol('item description resolved at publish');
+/** 0.55.0: where a published Thing sits for players (tab name, folder names, an opaque order key) and when it was last published. Kept out of "unpublished changes": placement follows the GM's layout by itself. */
+const PLACE_KEYS = ['tab', 'folderPath', 'sortKey', 'at'];
+function placeBits(raw) {
+  const o = {};
+  if (typeof raw.tab === 'string' && line(raw.tab, NAME_MAX)) o.tab = line(raw.tab, NAME_MAX);
+  if (Array.isArray(raw.folderPath)) { const p = raw.folderPath.map(x => line(x, NAME_MAX)).filter(Boolean).slice(0, MAX_DEPTH); if (p.length) o.folderPath = p; }
+  if (typeof raw.sortKey === 'string' && /^[0-9.]{1,60}$/.test(raw.sortKey)) o.sortKey = raw.sortKey;
+  if (Number.isFinite(raw.at) && raw.at > 0) o.at = Math.floor(raw.at);
+  return o;
+}
 /** 0.54.0: the unidentified copy for the players outside a chosen audience: only the label and teaser, nothing of the real Thing. */
 function normalizeOthers(raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -97,7 +75,7 @@ function normalizeOthers(raw) {
 /** Two snapshots show players the same thing. The item description text is not compared (it is read from the item when published). */
 function sameContent(a, b) {
   if (!a || !b) return false;
-  const flat = p => JSON.stringify(Object.keys(p).sort().map(k => [k, k === 'itemDescription' ? 1 : p[k]]));
+  const flat = p => JSON.stringify(Object.keys(p).filter(k => !PLACE_KEYS.includes(k)).sort().map(k => [k, k === 'itemDescription' ? 1 : p[k]]));
   return flat(a) === flat(b);
 }
 /**
@@ -114,7 +92,7 @@ function normalizePublished(raw) {
   if ('itemDescription' in raw) out.itemDescription = sanitizeLore(raw.itemDescription);
   const uuid = safeUuid(raw.itemUuid);
   if (uuid) out.itemUuid = uuid;
-  return out;
+  return Object.assign(out, placeBits(raw));
 }
 /** What players see of a Revealed Thing: one switch per field. Missing means the 0.52.0 behaviour (image, group and lore shown, item description not). */
 export function normalizeThingShow(raw) {
@@ -131,12 +109,17 @@ export function normalizeThing(raw = {}) {
   return {
     id: THING_ID.test(r.id ?? '') ? r.id : '',
     key,
-    name: line(r.name, 120), img: safePath(r.img), group: line(r.group, 60), lore: text(r.lore, 20000),
+    name: line(r.name, 120), img: safePath(r.img), group: line(r.group, 60), lore: text(r.lore, LORE_MAX),
     itemUuid: safeUuid(r.itemUuid), showLink: bool(r.showLink, true), show: normalizeThingShow(r.show),
     unidentifiedLabel: line(r.unidentifiedLabel, 80), teaser: text(r.teaser, 2000),
     state: THING_STATES.includes(r.state) ? r.state : 'hidden',
     audience,
     published: normalizePublished(r.published),
+    // 0.55.0, GM-only: where the Thing sits (folder, tab, GM order) and when it was added and last saved. Written only when set, so older records read unchanged.
+    ...(FOLDER_ID.test(r.folderId ?? '') ? {folderId: r.folderId} : {}), ...(TAB_ID.test(r.tabId ?? '') ? {tabId: r.tabId} : {}),
+    ...(Number.isFinite(r.order) && r.order !== 0 ? {order: Math.max(-1e6, Math.min(1e6, Math.floor(r.order)))} : {}),
+    ...(Number.isFinite(r.addedAt) && r.addedAt > 0 ? {addedAt: Math.floor(r.addedAt)} : {}), ...(Number.isFinite(r.updatedAt) && r.updatedAt > 0 ? {updatedAt: Math.floor(r.updatedAt)} : {}),
+    ...(r.organized === true ? {organized: true} : {}),
     // 0.54.0, GM-only play state of "Everyone else sees it as unidentified": the opaque key of the companion page (never the Thing's key) and the
     // label and teaser published for it. Present only while the option is on; a Thing without it is byte-for-byte what 0.53.0 stored.
     ...(others ? {companionKey: PIN_KEY.test(r.companionKey ?? '') && r.companionKey !== key ? r.companionKey : newPinKey(), othersPublished: normalizeOthers(r.othersPublished)} : {})
@@ -150,14 +133,14 @@ export function newThingId(taken = []) {
   }
   throw new Error('Could not make a Thing id.');
 }
-export const newThing = (data = {}, taken = []) => normalizeThing({...data, id: newThingId(taken), key: newPinKey(), state: 'hidden', audience: undefined, published: null});
+export const newThing = (data = {}, taken = [], now = Date.now()) => normalizeThing({...data, id: newThingId(taken), key: newPinKey(), state: 'hidden', audience: undefined, published: null, addedAt: data.addedAt || now, updatedAt: now});
 
 /**
  * What players would see after Publish for the Thing's current state. Revealed: the name, plus only the fields the GM chose to show (a field not shown is
  * absent). The item description is read from the item at publish time: pass it as `itemDescription` (a string; '' when the item cannot be read); without it a
  * placeholder stands in, which is enough to compare. Unidentified: the label and teaser only. Hidden: null.
  */
-export function publishable(raw, {itemDescription = PENDING} = {}) {
+export function publishable(raw, {itemDescription = PENDING, place = null, at = 0} = {}) {
   const t = normalizeThing(raw);
   if (t.state === 'hidden') return null;
   if (t.state === 'unidentified') return {unidentified: true, label: t.unidentifiedLabel, teaser: t.teaser};
@@ -167,6 +150,9 @@ export function publishable(raw, {itemDescription = PENDING} = {}) {
   if (t.show.lore) out.lore = sanitizeLore(t.lore);
   if (t.show.itemDescription && t.itemUuid) out.itemDescription = itemDescription === PENDING ? '' : sanitizeLore(itemDescription);
   if (t.showLink && t.itemUuid) out.itemUuid = t.itemUuid;
+  // 0.55.0: this Thing's own tab and folder names (only while "Folder" is shown), never the layout.
+  if (place && t.show.group) Object.assign(out, placeBits({tab: place.tab, folderPath: place.folderPath, sortKey: place.sortKey}));
+  if (at) out.at = Math.floor(at);
   return out;
 }
 /**
@@ -208,7 +194,7 @@ export function thingView(raw, {label = ''} = {}) {
   }
   if (p.unidentified) return null;
   const view = {key: t.key, name: p.name};
-  for (const k of ['img', 'group', 'lore', 'itemDescription', 'itemUuid']) if (k in p) view[k] = k === 'lore' || k === 'itemDescription' ? sanitizeLore(p[k]) : p[k];
+  for (const k of ['img', 'group', 'lore', 'itemDescription', 'itemUuid', ...PLACE_KEYS]) if (k in p) view[k] = k === 'lore' || k === 'itemDescription' ? sanitizeLore(p[k]) : p[k];
   return view;
 }
 /**
@@ -236,7 +222,7 @@ export function cleanView(v) {
   if ('lore' in v) out.lore = sanitizeLore(v.lore);
   if ('itemDescription' in v) out.itemDescription = sanitizeLore(v.itemDescription);
   if ('itemUuid' in v) { const u = safeUuid(v.itemUuid); if (u) out.itemUuid = u; }
-  return out;
+  return Object.assign(out, placeBits(v));
 }
 /** The Journal page body for a view (readable in Foundry's own journal too). */
 export function viewHtml(view) {
@@ -312,10 +298,12 @@ export const foldKey = group => { const slug = String(group || '').toLowerCase()
  * 0.53.0 adds the optional keys `show`, `unidentifiedLabel` and `teaser` to the same `ag-codex-thing/1` records: older readers ignore them, and files
  * from 0.52.0 (without them) import with the 0.52.0 behaviour.
  */
-export const exportThings = list => list.map(raw => {
+export const exportThings = (list, layout = null) => list.map(raw => {
   const t = normalizeThing(raw);
+  // 0.55.0: optional `folder` (names, top down) and `tab` (name) when the Thing has a place; older readers ignore them.
+  const p = layout ? placementOf(layout, t) : null;
   return {schema: THING_SCHEMA, id: t.id, name: t.name, img: t.img, group: t.group, lore: t.lore, itemUuid: t.itemUuid, showLink: t.showLink, show: {...t.show},
-    unidentifiedLabel: t.unidentifiedLabel, teaser: t.teaser, state: t.state};
+    unidentifiedLabel: t.unidentifiedLabel, teaser: t.teaser, state: t.state, ...(p?.folderPath.length ? {folder: p.folderPath} : {}), ...(p?.tab ? {tab: p.tab} : {})};
 });
 /**
  * Things from an export. Ids already in the world are skipped (user edits win). New ones arrive Hidden, for everyone, with nothing

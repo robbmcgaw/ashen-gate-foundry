@@ -11,6 +11,8 @@ import {MODULE_ID} from '../scripts/model.mjs';
 import {bindFolds} from '../scripts/ag-html.mjs';
 import {LOCATION_LAUNCHER} from '../scripts/launcher.js';
 import {focusSelector} from '../scripts/keep-view.mjs';
+import {buildPlayerTree} from '../scripts/things-layout.mjs';
+import {treeHtml, toggleNode, openKey} from '../scripts/things-tree-ui.mjs';
 
 globalThis.foundry = {applications: {api: {ApplicationV2: class { constructor(o) { this.options = o; } }}}};
 const {LocationsApp} = await import('../scripts/app.mjs');
@@ -25,9 +27,9 @@ async function world() {
   game.users = [gm, player, p2, p3];
   game.user = gm;
   const items = new Map([[SWORD.uuid, SWORD]]);
-  const mod = {version: '0.54.1', active: true};
+  const mod = {version: '0.55.0', active: true};
   const playerIds = () => [player.id, p2.id, p3.id];
-  mod.api = createApi({version: '0.54.1', isGM: () => game.user.isGM, playerAccessEnabled: () => access, setPlayerAccess: async v => { access = v; },
+  mod.api = createApi({version: '0.55.0', isGM: () => game.user.isGM, playerAccessEnabled: () => access, setPlayerAccess: async v => { access = v; },
     readAll, writeAll, readViews, placeNote, open: () => {}, openLocation: () => {}, playerIds,
     things: {readAll: readThings, writeAll: writeThings, readViews: readThingViews, playerIds, resolveItem: async uuid => items.get(uuid) ?? null,
       canOpen: uuid => itemAccess(uuid, game.user, {fromUuidSync: u => items.get(u)}), open: async () => {}}});
@@ -37,10 +39,10 @@ async function world() {
 }
 const as = (game, user) => { game.user = user; };
 
-test('lore is sanitized: plain text becomes paragraphs, HTML keeps a few tags and loses attributes, links, scripts and handlers', () => {
+test('lore is sanitized: plain text becomes paragraphs, HTML keeps formatting and loses unsafe links, scripts and handlers (0.55.0: rich-html.mjs)', () => {
   assert.equal(sanitizeLore('One\n\nTwo & more'), '<p>One</p><p>Two &amp; more</p>');
   const out = sanitizeLore('<p onclick="x()">Hi <b>there</b> <a href="javascript:alert(1)">link</a><img src=x onerror=y><script>bad()</script></p>');
-  assert.equal(out, '<p>Hi <b>there</b> link</p>');
+  assert.equal(out, '<p>Hi <b>there</b> link<img src="x" alt="" loading="lazy"></p>', 'a javascript: link keeps only its text; a relative image stays; onclick, onerror and script go');
   assert.equal(sanitizeLore(''), '');
 });
 
@@ -91,7 +93,7 @@ test('a Hidden Thing is never delivered; Revealed to everyone reaches every play
     as(game, u);
     const mine = api.things.mine();
     assert.equal(mine.length, 1, u.id);
-    assert.deepEqual(Object.keys(mine[0]).sort(), ['group', 'img', 'itemUuid', 'key', 'lore', 'name']);
+    assert.deepEqual(Object.keys(mine[0]).sort(), ['at', 'group', 'img', 'itemUuid', 'key', 'lore', 'name', 'sortKey'], '0.55.0 adds `at`, the time it was last published');
     assert.doesNotMatch(JSON.stringify(mine), /THING-|hidden|revealed|audience|userIds|published/);
     assert.equal(api.things.get(mine[0].key).name, '[TEST] Ember Blade');
   }
@@ -182,24 +184,22 @@ test('a lore card renders without any item, with the default image and an empty-
   assert.match(html, /<img[^>]*alt=""/);
 });
 
-test('cards sit in collapsible groups with their own remembered fold keys; folds open and close from the stored choice', () => {
+test('0.55.0: a snapshot from before folders (a `group` only) is a one-level folder; the folders open and close in place from the stored choice', () => {
   const views = [{key: 'aaaaaaaaaaaa', name: 'B', group: '[TEST] Weapons'}, {key: 'bbbbbbbbbbbb', name: 'A', group: '[TEST] Weapons'}, {key: 'cccccccccccc', name: 'C', group: ''}];
   const g = groupThings(views);
-  assert.deepEqual(g.map(x => [x.label, x.items.map(i => i.name)]), [['[TEST] Weapons', ['A', 'B']], ['Other things', ['C']]]);
-  assert.equal(groupThings([{name: 'Z', group: ''}])[0].label, 'Things');
+  assert.deepEqual(g.map(x => [x.label, x.items.map(i => i.name)]), [['[TEST] Weapons', ['A', 'B']], ['Other things', ['C']]], 'the 0.52.0 helper still groups');
   const pane = new ThingsPane({}, {btn: () => '', tip: () => '', mark: () => '', notifyError() {}});
-  const html = pane.cardsHtml(views, {canOpen: () => false});
-  assert.match(html, /data-ag-fold-key="things:g-test-weapons"/); assert.match(html, /data-ag-fold-key="things:other"/);
+  const tree = buildPlayerTree(views, {});
+  assert.deepEqual(tree.children.map(f => [f.name, f.items.map(i => i.name)]), [['[TEST] Weapons', ['A', 'B']]]);
+  assert.deepEqual(tree.items.map(i => i.name), ['C'], 'no group means the top level');
+  const html = treeHtml(tree, {isOpen: () => true, itemsHtml: n => n.items.map(v => pane.cardHtml(v)).join('')});
+  assert.match(html, /data-action="thing-fold" data-node="root\/\[TEST\] Weapons" aria-expanded="true"/);
   assert.equal(foldKey('[TEST] Weapons'), 'things:g-test-weapons');
-  // remembered per user: a stored false closes the fold when the window is bound again
-  const store = new Map([['ag-ui:ashen-gate-locations:u1', JSON.stringify({'fold:things:g-test-weapons': false})]]);
-  const storage = {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v)};
-  const el = {open: true, dataset: {agFoldKey: 'things:g-test-weapons'}, addEventListener(ev, fn) { this.fn = fn; }, removeEventListener() {}};
-  const {uiState} = globalThis.__ui ?? {};
-  const state = (name => ({get: (n, f) => { const v = JSON.parse(store.get('ag-ui:ashen-gate-locations:u1'))[n]; return v === undefined ? f : v; }, set: (n, v) => { store.set('ag-ui:ashen-gate-locations:u1', JSON.stringify({...JSON.parse(store.get('ag-ui:ashen-gate-locations:u1')), [n]: v})); return v; }}))();
-  bindFolds({querySelectorAll: () => [el]}, state);
-  assert.equal(el.open, false); el.open = true; el.fn(); assert.equal(state.get('fold:things:g-test-weapons'), true);
-  void storage;
+  // remembered per user and in place: the stored choice closes the folder; toggling stores the new one
+  const store = {}, state = {get: (n, f) => (n in store ? store[n] : f), set: (n, v) => { store[n] = v; return v; }};
+  const body = {hidden: false}, chev = {classList: {toggle() {}}};
+  const btn = {dataset: {node: 'root/[TEST] Weapons'}, getAttribute: () => 'true', setAttribute(k, v) { this[k] = v; }, closest: () => ({querySelector: () => body}), querySelector: () => chev};
+  assert.equal(toggleNode(btn, state), false); assert.equal(body.hidden, true); assert.equal(store[openKey('root/[TEST] Weapons')], false);
 });
 
 test('the GM list and editor sit in the standard split; the editor has Cancel left, Save Changes right and the delete is a labelled danger button', async () => {

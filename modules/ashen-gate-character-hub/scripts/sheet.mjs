@@ -129,6 +129,8 @@ export const ACTIONS = {
   'help': s => showHelp(s),
   'open-native': s => { closeMenu(s); return openNativeSheet(s.document); },
   'configure': s => { closeMenu(s); return configureAsk(s); },
+  // 0.74.2: the Defenses block's Configure button (the same window as right-clicking the group).
+  'configure-trait': (s, t) => openConfig(s.document, 'trait', t.dataset.trait, s),
   'art-change': (s, t) => { closeMenu(s); return changeArtFor(s, t.dataset.art); },
   'char-fold': s => { s.charFolded = s.charFolded !== true; hubUi().set('charFolded', s.charFolded); return s.render(); },
   'filters-menu': (s, t) => toggleMenu(s, `filters:${t.dataset.tab}`),
