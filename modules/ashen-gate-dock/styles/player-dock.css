@@ -1,0 +1,212 @@
+/*
+ * Ashen Gate player dock (Manager 0.81.0; 0.82.0 adds the minimize handle, Quest Tracker, Conditions and User Configuration,
+ * the players-list hider and the scene controls under the dock). Presentation only; drawn by scripts/player-dock.js for players when the GM
+ * turns on "Show the player dock". Colours, sizes and spacing come from the shared kit tokens (styles/ag-ui.css, loaded by
+ * this module, so the default theme applies without any skin; a chosen skin re-themes it).
+ *
+ * Layout assumptions (Foundry V14, state verified against 14.367; change --agm-dock-* on :root or a world stylesheet to nudge):
+ *  - top-left: the scene controls column sits at the left edge, so the dock starts a column's width in (--agm-dock-left).
+ *  - top-right: the sidebar is the right-hand column; the dock stops short of it, and moves to the edge while the sidebar is
+ *    collapsed (#sidebar-content without .expanded: V14 has no collapsed class; a fresh sidebar starts collapsed). Chat notifications sit at the bottom of that column, away from the top.
+ *  - bottom-left: sits above the players list and hotbar (--agm-dock-bottom).
+ * The buttons keep visible text labels at every size (a column about 7rem wide).
+ */
+:root {
+  --agm-dock-left: 5rem;
+  --agm-dock-bottom: 9rem;
+  --agm-dock-top: var(--ag-space-3, 0.5rem);
+  /* 0.94.0 layering (Foundry V14 14.367): windows (ApplicationV2 and Dialogs alike) start at --z-index-window (100) and each
+     bring-to-front adds 1 inline; tooltips are 9999 and notifications 99999; context menus are top-layer popovers. The dock
+     sits in a tier far above any realistic window counter and well below tooltips and notifications. Dialogs are raised one step above it. */
+  --agm-dock-z: 5000;
+}
+.agm-dock {
+  position: fixed;
+  z-index: var(--agm-dock-z, 5000);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--ag-space-2);
+  padding: var(--ag-space-2);
+  border: 1px solid var(--ag-border);
+  border-radius: var(--ag-radius);
+  background: var(--ag-surface-raised);
+  color: var(--ag-text);
+  font-family: var(--ag-font-body);
+  font-size: var(--ag-text-md);
+  box-shadow: var(--ag-shadow);
+}
+/* 0.94.0: minimized keeps the old layering (an open window may cover the small handle). */
+.agm-dock[data-minimized="true"] { z-index: 30; }
+/* Foundry's own dialogs (DialogV2 and Confirm/Prompt, class "dialog") share the window counter, so a tier alone cannot put them
+   above the dock: give them one step above it. Tooltips (9999), notifications (99999) and context menus stay above both. */
+body[data-agm-dock-corner] .application.dialog { z-index: calc(var(--agm-dock-z, 5000) + 1) !important; }
+.agm-dock[data-corner="top-left"] { top: var(--agm-dock-top); left: var(--agm-dock-left); }
+.agm-dock[data-corner="top-right"] { top: var(--agm-dock-top); right: calc(var(--sidebar-width, 18.75rem) + var(--ag-space-4)); }
+body:has(#sidebar-content:not(.expanded)) .agm-dock[data-corner="top-right"] { right: 4rem; }
+.agm-dock[data-corner="bottom-left"] { bottom: var(--agm-dock-bottom); left: var(--ag-space-3); }
+.agm-dock__slot { position: relative; display: block; }
+.agm-dock__slot:empty { display: none; }
+.agm-dock__btn { width: 100%; justify-content: flex-start; gap: var(--ag-space-2); white-space: nowrap; }
+.agm-dock__btn:focus-visible,
+.agm-dock__item:focus-visible { outline: 2px solid var(--ag-focus); outline-offset: 2px; }
+.agm-dock__menu {
+  position: absolute;
+  top: 0;
+  left: calc(100% + var(--ag-space-3));
+  z-index: 31;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ag-space-1);
+  min-width: 11rem;
+  padding: var(--ag-space-2);
+  border: 1px solid var(--ag-border);
+  border-radius: var(--ag-radius);
+  background: var(--ag-surface-raised);
+  box-shadow: var(--ag-shadow);
+}
+.agm-dock__menu[hidden] { display: none; }
+.agm-dock[data-corner="top-right"] .agm-dock__menu { left: auto; right: calc(100% + var(--ag-space-3)); }
+.agm-dock[data-corner="bottom-left"] .agm-dock__menu { top: auto; bottom: 0; }
+.agm-dock__item { width: 100%; justify-content: flex-start; gap: var(--ag-space-2); white-space: nowrap; color: var(--ag-text); }
+.agm-dock__item[aria-disabled="true"] { color: var(--ag-muted-strong); cursor: default; }
+.agm-dock .ag-btn { transition: background var(--ag-dur-fast) var(--ag-ease), border-color var(--ag-dur-fast) var(--ag-ease); }
+@media (prefers-reduced-motion: reduce) {
+  .agm-dock .ag-btn { transition: none; }
+}
+
+/* ---- 0.82.0 ---- */
+.agm-dock [hidden] { display: none !important; }
+.agm-dock__body { display: flex; flex-direction: column; gap: var(--ag-space-2); }
+.agm-dock__head { display: flex; align-items: center; gap: var(--ag-space-2); }
+.agm-dock__toggle { flex: none; margin-left: auto; }
+.agm-dock[data-minimized="true"] { padding: var(--ag-space-1); }
+.agm-dock__toggle:focus-visible { outline: 2px solid var(--ag-focus); outline-offset: 2px; }
+/* 0.83.0: a pressed toggle (Combat, Conditions, Quest Log, User Settings, Foundry Settings) is marked by more than colour: a heavier border. */
+.agm-dock__btn[aria-pressed="true"] { border-color: var(--ag-focus); border-width: 2px; font-weight: 600; }
+
+/* Players list: the players / latency / FPS panel is hidden (only a class; Foundry keeps updating the element).
+   #players is the V13/V14 id of that panel (unconfirmed in a live world). The dock may then sit lower. */
+body.agm-hide-players #players { display: none !important; }
+body.agm-hide-players { --agm-dock-bottom: var(--ag-space-3, 0.5rem); }
+
+/* Scene controls under the dock: the same #scene-controls element, re-anchored with position:fixed (no re-parenting), stacked
+   with the dock by the measured --agm-dock-h / --agm-controls-h (set in dock-controls.js). The corner rules below follow
+   body[data-agm-dock-corner], which is set whenever the dock shows. Change the --agm-* values on :root to nudge. */
+body.agm-controls-docked { --agm-dock-left: var(--ag-space-3, 0.5rem); }
+body.agm-controls-docked #scene-controls {
+  position: fixed !important;
+  z-index: 30;
+  margin: 0 !important;
+  inset: auto !important;
+}
+body.agm-controls-docked[data-agm-dock-corner="top-left"] #scene-controls {
+  left: var(--agm-dock-left) !important;
+  top: calc(var(--agm-dock-top) + var(--agm-dock-h, 0px) + var(--ag-space-2, 0.5rem)) !important;
+}
+body.agm-controls-docked[data-agm-dock-corner="top-right"] #scene-controls {
+  right: calc(var(--sidebar-width, 18.75rem) + var(--ag-space-4, 1rem)) !important;
+  top: calc(var(--agm-dock-top) + var(--agm-dock-h, 0px) + var(--ag-space-2, 0.5rem)) !important;
+}
+body.agm-controls-docked:has(#sidebar-content:not(.expanded))[data-agm-dock-corner="top-right"] #scene-controls { right: 4rem !important; }
+body.agm-controls-docked[data-agm-dock-corner="bottom-left"] #scene-controls {
+  left: var(--agm-dock-left) !important;
+  bottom: var(--agm-dock-bottom) !important;
+}
+body.agm-controls-docked .agm-dock[data-corner="bottom-left"] {
+  bottom: calc(var(--agm-dock-bottom) + var(--agm-controls-h, 0px) + var(--ag-space-2, 0.5rem));
+}
+
+/* ---- 0.83.0 ---- */
+/* Token controls as one horizontal row (JS sets body.agm-controls-clean only when the token group is open and marks hidden tools
+   with [data-agm-tool-hidden]). V14 ids from foundry.mjs 14.367: #scene-controls-controls = the group buttons, #scene-controls-tools
+   = the tools. The :has() rule is a fallback that hides unknown tools before the script has run; [data-agm-keep] is set by the script
+   for a Find My Token tool from another module. Flyouts and the active-tool highlight are Foundry's own and untouched. */
+body.agm-controls-clean #scene-controls-controls,
+body.agm-controls-clean #scene-controls-layers { display: none !important; }
+body.agm-controls-clean #scene-controls { flex-direction: row !important; width: max-content !important; height: auto !important; overflow: visible !important; }
+body.agm-controls-clean #scene-controls > menu { flex-direction: row !important; flex-wrap: nowrap !important; height: auto !important; }
+body.agm-controls-clean #scene-controls-tools > li[data-agm-tool-hidden],
+body.agm-controls-clean #scene-controls-tools > li:has(> button.tool:not([data-tool="select"]):not([data-tool="target"]):not([data-tool="ruler"]):not([data-agm-keep])) { display: none !important; }
+body.agm-controls-clean #scene-controls-tools [data-agm-tool-hidden] { display: none !important; }
+
+/* ---- 0.85.0 ---- */
+/* Scene navigation (0.85.3): left where Foundry (or Monk's Scene Navigation) puts it. Only when the dock is top left AND the bar's own
+   position would overlap the dock column does dock-controls.js set body.agm-nav-offset and --agm-nav-shift (the overlap, plus a
+   small gap). `translate` moves it visually without changing layout or the position the next measurement reads. Nothing else
+   applies, and the class and variable are removed in every other case. */
+body.agm-nav-offset #scene-navigation,
+body.agm-nav-offset #navigation { translate: var(--agm-nav-shift, 0px) 0; }
+/* Bottom-right corner (0.85.0): beside the sidebar, like the top-right dock, from the bottom. */
+.agm-dock[data-corner="bottom-right"] { bottom: var(--agm-dock-bottom); right: calc(var(--sidebar-width, 18.75rem) + var(--ag-space-4)); }
+body:has(#sidebar-content:not(.expanded)) .agm-dock[data-corner="bottom-right"] { right: 4rem; }
+.agm-dock[data-corner="bottom-right"] .agm-dock__menu { top: auto; bottom: 0; left: auto; right: calc(100% + var(--ag-space-3)); }
+body.agm-controls-docked[data-agm-dock-corner="bottom-right"] #scene-controls {
+  right: calc(var(--sidebar-width, 18.75rem) + var(--ag-space-4, 1rem)) !important;
+  bottom: var(--agm-dock-bottom) !important;
+}
+body.agm-controls-docked:has(#sidebar-content:not(.expanded))[data-agm-dock-corner="bottom-right"] #scene-controls { right: 4rem !important; }
+body.agm-controls-docked .agm-dock[data-corner="bottom-right"] {
+  bottom: calc(var(--agm-dock-bottom) + var(--agm-controls-h, 0px) + var(--ag-space-2, 0.5rem));
+}
+
+/* ---- 0.104.0 ---- */
+/* Music and Macros: two small round icon-only toggles in Manager's own .agm-dock__tools group, in the head row right after the portrait slot (never inside the
+   Hub-filled element). With no portrait the empty slot is display:none and the group simply sits first, so the head row keeps its height and nothing jumps.
+   The visible circle is 1.75rem (28px); an invisible ::after grows the touch target to 2.25rem (36px). The pressed look is the shared heavier border (see
+   [aria-pressed="true"] above), so colour is not the only signal.  Nothing here moves or fades. */
+.agm-dock__head .agm-dock__slot[data-agm-dock-slot="portrait"] { flex: none; min-width: 0; }
+.agm-dock__tools { display: inline-flex; align-items: center; flex: none; gap: var(--ag-space-2); }
+.agm-dock__tools[hidden] { display: none; }
+.agm-dock__btn.agm-dock__round { position: relative; flex: none; width: 1.75rem; height: 1.75rem; min-width: 1.75rem; min-height: 0; padding: 0; justify-content: center; border-radius: 50%; font-size: var(--ag-text-sm, 0.8125rem); line-height: 1; }
+.agm-dock__round::after { content: ""; position: absolute; inset: -0.25rem; border-radius: 50%; }
+.agm-dock__round > i { font-size: var(--ag-text-sm); line-height: 1; pointer-events: none; }
+
+/* 0.107.0: Actors sidebar launchers. While a player has the player dock (a minimized dock counts), and GM Setup > Player dock > "Hide the Actors
+   sidebar launchers while the dock is showing" is on, scripts/dock-controls.js sets body[data-agm-hide-launchers]. The shared kit launcher group
+   (#ashen-gate-launchers, mounted by each module's ag-launchers.mjs) is then not rendered at all: no gap (its margin goes with it), nothing left in
+   the tab order or the accessibility tree. Nothing in another module is read or changed; clearing the attribute brings the group back as it was.
+   !important only so a skin cannot bring back a display value over a deliberate hide. */
+body[data-agm-hide-launchers] #ashen-gate-launchers { display: none !important; }
+
+/* ---- 0.105.0: the GM dock ---- */
+/* Same shell and look as the player dock (the .agm-dock rules above); these add only what the GM dock has extra. Foundry dialogs (the Customize window
+   included) sit one step above it, like the player dock. Presentation only: nothing in Foundry's own UI is hidden or moved. */
+body[data-agm-gm-dock] .application.dialog { z-index: calc(var(--agm-dock-z, 5000) + 1) !important; }
+/* Taller than the viewport: the body scrolls inside the dock (the head row with the minimize handle stays put). A minimized dock is one handle. */
+.agm-dock--gm { max-height: calc(100vh - var(--agm-dock-top) - var(--ag-space-3, 0.5rem)); max-height: calc(100dvh - var(--agm-dock-top) - var(--ag-space-3, 0.5rem)); max-width: calc(100vw - var(--ag-space-3, 0.5rem) * 2); box-sizing: border-box; }
+.agm-dock--gm[data-corner="bottom-left"],
+.agm-dock--gm[data-corner="bottom-right"] { max-height: calc(100vh - var(--agm-dock-bottom) - var(--ag-space-3, 0.5rem)); max-height: calc(100dvh - var(--agm-dock-bottom) - var(--ag-space-3, 0.5rem)); }
+.agm-dock--gm .agm-dock__head { flex: none; }
+.agm-dock--gm .agm-dock__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.agm-dock--gm[data-minimized="true"] { max-height: none; }
+.agm-dock__section { display: flex; flex-direction: column; gap: var(--ag-space-1); }
+.agm-dock__section-body { display: flex; flex-direction: column; gap: var(--ag-space-2); }
+.agm-dock__heading { margin: var(--ag-space-1) 0 0; color: var(--ag-muted-strong); font-size: var(--ag-text-sm, 0.8125rem); font-weight: 600; }
+.agm-dock__portrait { flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%; object-fit: cover; border: 1px solid var(--ag-border); }
+.agm-dock__btn[disabled] { cursor: default; opacity: 0.8; text-decoration: line-through; }
+
+/* Customize window */
+.agm-cust { display: flex; flex-direction: column; gap: var(--ag-space-3, 0.75rem); max-height: 70vh; overflow-y: auto; padding-right: var(--ag-space-1); }
+.agm-cust__dirty { margin: 0; min-height: 1.25em; font-weight: 600; color: var(--ag-text); }
+.agm-cust__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ag-space-1); }
+.agm-cust__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-2); padding: var(--ag-space-1) var(--ag-space-2); border: 1px solid var(--ag-border); border-radius: var(--ag-radius); background: var(--ag-surface-raised); cursor: grab; }
+.agm-cust__row--heading { border-style: dashed; font-weight: 600; }
+.agm-cust__name { flex: 1 1 8rem; min-width: 6rem; }
+.agm-cust__kind { color: var(--ag-muted-strong); font-size: var(--ag-text-sm, 0.8125rem); }
+.agm-cust__add { display: flex; flex-direction: column; gap: var(--ag-space-2); }
+.agm-cust :focus-visible { outline: 2px solid var(--ag-focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .agm-dock--gm .agm-dock__body { scroll-behavior: auto; }
+}
+
+/* ---- 0.85.4 ---- */
+/* Reserved scene-controls column. Core's #ui-left sets --control-columns inline (SceneControls#setPosition: ceil(tools*40/toolsHeight)+1,
+   foundry.mjs 14.367) and #ui-left-column-1 is (n*32px + (n-1)*8px) wide; the scene navigation sits in #ui-left-column-2 after it.
+   A one-row docked control strip is only ~32px tall, so n comes out large (8 columns = 312px) and the bar starts hundreds of px in.
+   The controls are position:fixed while docked, so nothing needs that column: collapse its width and remove the flex column gap (16px) so the
+   bar starts at #ui-left's own padding edge. !important is needed because core sets the variable inline. The column keeps its
+   children (the players panel stays in it, overflowing visibly). Removed with body.agm-controls-docked (undocked, GM, setting off). */
+body.agm-controls-docked #ui-left { --control-columns: 0 !important; column-gap: 0 !important; }
+body.agm-controls-docked #ui-left #ui-left-column-1 { width: 0 !important; min-width: 0 !important; }
+.agm-dock__item[aria-checked="true"] { border-color: var(--ag-focus); border-width: 2px; font-weight: 600; }

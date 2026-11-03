@@ -1,6 +1,6 @@
 # Ashen Gate — Foundry VTT modules
 
-Eleven Foundry VTT (V14, dnd5e) modules for the Ashen Gate D&D 2024 supplement. Each module installs on its own and keeps its own id, settings and public API (`game.modules.get(id)?.api`). **General Manager** is the optional GM hub: it owns source-definition import and shared appearance. Every other module opens and works without it and feature-detects its partners. Each module's own state (Actor progression, Renown, Headquarters, Codex, Quests, Cinders) belongs to that module.
+Twelve Foundry VTT (V14, dnd5e) modules for the Ashen Gate D&D 2024 supplement. Each module installs on its own and keeps its own id, settings and public API (`game.modules.get(id)?.api`). **General Manager** is the optional GM hub: it owns source-definition import and shared appearance. Every other module opens and works without it and feature-detects its partners. Each module's own state (Actor progression, Renown, Headquarters, Codex, Quests, Cinders) belongs to that module.
 
 | Module | What it does | Where it opens |
 |---|---|---|
@@ -15,6 +15,7 @@ Eleven Foundry VTT (V14, dnd5e) modules for the Ashen Gate D&D 2024 supplement. 
 | Utilities | Group checks, roll requests, conditions, party stash, shops and a Bank, RollTable sharing | Actors sidebar → Utilities |
 | Cinders | Cinder instances with their own powers and points, sockets, Push and Backfire, and the shared Strain resource (with a Strain chip on tokens) | Actors sidebar → Cinders; also a tab in the Character Hub |
 | Battle Sim | GM-only fight simulator: plays a fight out on a test copy or sim scene with real dnd5e rolls, a running report and a results report | GM: Scenes sidebar → Battle Sim |
+| Dock | The player dock and the GM dock, and the player-screen chrome that goes with them (sidebar tabs, players list, scene controls, collapse). Other modules add their own buttons | Corner of the screen; GM: Configure Settings → Module Settings → Ashen Gate \| Dock |
 
 Actors-sidebar launchers are player-facing and gated by each module's Player Access setting. Each module's README has its tabs, public API and install steps.
 
@@ -36,6 +37,7 @@ After that, updates show up through Foundry's normal **Check for Updates** / For
 | Utilities | `ashen-gate-utilities` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-utilities/module.json` |
 | Cinders | `ashen-gate-cinders` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-cinders/module.json` |
 | Battle Sim | `ashen-gate-battle-sim` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-battle-sim/module.json` |
+| Dock | `ashen-gate-dock` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-dock/module.json` |
 
 Every version is also on the [Releases page](https://github.com/robbmcgaw/ashen-gate-foundry/releases) for manual install or rollback. Each module's `CHANGELOG.md` and the Releases page are the change history.
 
