@@ -179,14 +179,14 @@ test('README, Help and CHANGELOG say where the NPC Codex went; api.codex is mark
   assert.match(readme, /NPC Codex moved to Codex > People/);
   assert.match(readme, /`codex` \(\*\*deprecated since 0\.104\.0\*\*/);
   assert.match(main, /NPC Codex moved to Codex &gt; People/);
-  assert.match(log, /^## 0\.104\.0 /);
+  assert.match(log, /\n## 0\.104\.0 /);
   assert.match(log, /NPC Codex moved to Codex > People/);
   assert.doesNotMatch(log, /\b(Alpha|Beta|Preview)\b/);
 });
 
-test('version 0.104.0, 0.x only, download URL', () => {
+test('version 0.105.0, 0.x only, download URL', () => {
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.104.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.104.0/ashen-gate-manager.zip'));
+  assert.equal(m.version, '0.105.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.105.0/ashen-gate-manager.zip'));
 });
 
 test('codex-record.js keeps what the content validator imports, unchanged', async () => {
