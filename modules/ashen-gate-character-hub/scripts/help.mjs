@@ -102,7 +102,7 @@ export const HELP_SECTIONS = [
 ];
 /** Shown to the GM only, after the player groups. */
 export const GM_HELP_SECTION = ['For the GM', [
-  '<strong>GM Setup</strong> is the last tab. <strong>Player visibility</strong> chooses which parts players see. Hidden parts show a <em>Hidden from players</em> badge to you. <strong>Quick set</strong> asks first.',
+  '<strong>GM Setup</strong> is the last tab. <strong>Player visibility</strong> chooses which parts players see. Hidden parts show a <em>Hidden from players</em> badge to you. <strong>Quick set</strong> asks first. <strong>Favourite conditions</strong> chooses the quick condition buttons on the NPC sheet (up to 6, in order; <strong>Save Changes</strong> applies them).',
   '<strong>Hub appearance</strong> sets the look players start from. <strong>Spell preparation</strong> has <strong>Enforce spell preparation limits</strong>. You are never blocked, only told.',
   '<strong>Pet slots</strong> sets how many Pet boxes a character has. <strong>Companion types</strong> overrides what kind of companion an NPC counts as.',
   'Each level-up keeps a copy of the character in the Actors sidebar under Ashen Gate / Backups. <strong>Restore backup…</strong> in the <strong>⋯</strong> menu puts one back. It asks first and keeps the current character as another copy.',

@@ -11,6 +11,8 @@ import {tooltipAttrs, itemUuid} from './tooltips.mjs';
 import {PARTS, PRESETS, readVisibility, hiddenReason} from './visibility.mjs';
 import {sectionKey, toggleButton, bodyAttrs} from './collapse.mjs';
 import {lookSetupCard} from './look.mjs';
+import {favouritesCard} from './condition-favourites.mjs';
+import {conditionChoices} from './conditions.mjs';
 
 const options = (items, placeholder) => `<option value="">${esc(placeholder)}</option>${items.map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join('')}`;
 const GIVES = {key: 'gives', label: 'Gives', render: r => esc(r.gives || '—')};
@@ -214,7 +216,13 @@ function preparationCard() {
     <label class="agch-switchrow"><input type="checkbox" data-edit="prep-enforce"${enforcementOn() ? ' checked' : ''}> <span>Enforce spell preparation limits</span> <span class="ag-badge">Applies now</span></label></div></section>`;
 }
 
-/** GM Setup: settings only (player visibility, pet slots, companion types, spell preparation, look). */
-export function gmSetupTab() {
-  return `${visibilityCard()}${petSlotsCard()}${companionTypesCard()}${preparationCard()}${lookSetupCard()}`;
+/** GM Setup → Favourite conditions (0.76.0): the NPC sheet's quick condition buttons. A draft form: Save Changes / Cancel. */
+function favouritesSetupCard(sheet) {
+  const key = sectionKey('gm', 'favouriteconditions');
+  return favouritesCard(sheet, conditionChoices(null), {head: toggleButton(key, 'Favourite conditions'), bodyAttrs: bodyAttrs(key)});
+}
+
+/** GM Setup: settings only (player visibility, pet slots, companion types, spell preparation, favourite conditions, look). */
+export function gmSetupTab(ctx = {}) {
+  return `${visibilityCard()}${petSlotsCard()}${companionTypesCard()}${preparationCard()}${favouritesSetupCard(ctx.sheet)}${lookSetupCard()}`;
 }

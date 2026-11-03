@@ -75,7 +75,7 @@
 .agnpc-app .agnpc-conds__mode > button { min-height: var(--ag-control-h); padding-inline: var(--ag-space-3); }
 .agnpc-app .agnpc-conds__pick { width: auto; min-width: 9rem; max-width: 16rem; height: var(--ag-control-h); padding-block: 0; font-size: var(--ag-text-md); }
 .agnpc-app .agnpc-conds .agch-conds__apply { min-height: var(--ag-control-h); padding-inline: var(--ag-space-4); }
-.agnpc-app .agnpc-conds__recent { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-2); min-width: 0; max-width: 100%; }
+.agnpc-app .agnpc-conds__favourites { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-2); min-width: 0; max-width: 100%; }
 .agnpc-app .agnpc-conds__chips { min-height: 6.5rem; max-height: 12rem; overflow-y: auto; padding: var(--ag-space-2); border: 1px dashed var(--ag-border); border-radius: var(--ag-radius); }
 .agnpc-app .agnpc-conds__list { margin: 0; gap: var(--ag-space-2); font-size: var(--ag-text-sm); }
 .agnpc-app .agnpc-conds .agnpc-conds__list > li { padding: var(--ag-space-1) var(--ag-space-1) var(--ag-space-1) var(--ag-space-3); min-height: var(--ag-control-h-sm); white-space: normal; }
