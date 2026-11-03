@@ -229,7 +229,15 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       await pace();
       return true;
     }
-    const plan = planMovement(me, v);
+    // A prone creature with speed stands up first, which costs half its speed (2024 rules); at Speed 0 it cannot.
+    let planMe = me;
+    if (me.statuses?.includes('prone') && me.speedFt > 0 && world.standUp) {
+      await gate();
+      await world.standUp(id);
+      emit({kind: 'note', actor: who(me), text: `${me.name} stands up from prone, which costs ${Math.floor(me.speedFt / 2)} ft of its ${me.speedFt} ft of movement.`});
+      v = await view(); planMe = {...find(v, id), speedFt: Math.floor(me.speedFt / 2)};
+    }
+    const plan = planMovement(planMe, v);
     emit({kind: 'plan', actor: who(me), text: plan.why});
     let dashed = false;
     if (plan.kind === 'move' && plan.path?.length) {

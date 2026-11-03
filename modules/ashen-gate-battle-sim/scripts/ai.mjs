@@ -7,6 +7,7 @@
  */
 import {gapFt, pathTo, key} from './grid.mjs';
 import {placements} from './area.mjs';
+import {attackMods, autoFailSave} from './effects.mjs';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export const isUp = c => c.state === 'up';
@@ -15,31 +16,57 @@ export const alliesOf = (me, view) => view.creatures.filter(c => c.side === me.s
 const pctHp = c => (c.maxHp > 0 ? (c.hp / c.maxHp) * 100 : 100);
 
 /** Expected damage of an option against a target, with the numbers that explain it. */
-export function expectedDamage(opt, target) {
+export function expectedDamage(opt, target, ctx = null) {
   if (opt.kind === 'multi') {
     let best = null;
     for (const v of opt.variants) {
       let ev = 0;
       const parts = [];
-      for (const {option, count} of v) { ev += count * expectedDamage(option, target).ev; parts.push(`${count} x ${option.name}`); }
+      for (const {option, count} of v) { ev += count * expectedDamage(option, target, ctx).ev; parts.push(`${count} x ${option.name}`); }
       if (!best || ev > best.ev) best = {ev, why: `Multiattack ${parts.join(' + ')}`};
     }
     return best ?? {ev: 0, why: ''};
   }
   const avg = opt.avg ?? 0;
-  if (opt.kind === 'damage') return {ev: avg, why: `${avg.toFixed(1)} damage, no roll to hit`};
+  if (opt.kind === 'damage') return withEffects({ev: avg, why: `${avg.toFixed(1)} damage, no roll to hit`}, opt, target, ctx, 1);
   if (opt.kind === 'attack') {
     const need = (target.ac ?? 10) - (opt.toHit ?? 0);
-    const hit = clamp((21 - need) / 20, 0.05, 0.95);
-    return {ev: hit * avg, why: `${Math.round(hit * 100)}% to hit AC ${target.ac} x ${avg.toFixed(1)} damage`};
+    let hit = clamp((21 - need) / 20, 0.05, 0.95), note = '';
+    const m = ctx?.me ? attackMods({attacker: ctx.me, target, distFt: gapFt({...ctx.me, cell: ctx.at ?? ctx.me.cell}, target, ctx.view?.cellFt ?? 5), ranged: !opt.melee, sees: id => { const s = ctx.view?.creatures?.find(c => c.id === id); return s ? (ctx.view.grid?.sees?.(ctx.at ?? ctx.me.cell, s.cell) ?? true) : false; }}) : null;
+    if (m?.adv) { hit = 1 - (1 - hit) ** 2; note = ' with advantage'; } else if (m?.dis) { hit = hit ** 2; note = ' with disadvantage'; }
+    return withEffects({ev: hit * avg, why: `${Math.round(hit * 100)}%${note} to hit AC ${target.ac} x ${avg.toFixed(1)} damage`}, opt, target, ctx, hit);
   }
   if (opt.kind === 'save') {
     const mod = target.saves?.[opt.saveAbility] ?? 0;
-    const fail = clamp((opt.saveDc - mod - 1) / 20, 0.05, 0.95);
+    const auto = autoFailSave(target, opt.saveAbility);
+    const fail = auto ? 1 : clamp((opt.saveDc - mod - 1) / 20, 0.05, 0.95);
     const half = opt.onSave === 'half' ? (1 - fail) * avg / 2 : 0;
-    return {ev: fail * avg + half, why: `${Math.round(fail * 100)}% to fail DC ${opt.saveDc} x ${avg.toFixed(1)} damage`};
+    return withEffects({ev: fail * avg + half, why: `${auto ? `automatic failure (${auto})` : `${Math.round(fail * 100)}% to fail DC ${opt.saveDc}`} x ${avg.toFixed(1)} damage`}, opt, target, ctx, fail);
   }
   return {ev: 0, why: ''};
+}
+
+/** Condition value (modest, behind the Setup switch): what applying the option's effects is worth, chance-weighted, capped at half the damage. */
+const GIVES_ADVANTAGE = ['prone', 'restrained', 'blinded', 'paralyzed', 'stunned', 'petrified'];
+const WEAKENS_ATTACKS = ['prone', 'restrained', 'blinded', 'poisoned', 'frightened'];
+function withEffects(r, opt, target, ctx, chance) {
+  if (!ctx?.me || ctx.view?.ai?.valueEffects === false || !opt.applies?.length) return r;
+  const gone = new Set([...(target.immune ?? []), ...(target.statuses ?? [])]);
+  const allies = ctx.view.creatures.filter(c => c.side === ctx.me.side && c.id !== ctx.me.id && c.state === 'up');
+  let bonus = 0; const parts = [];
+  for (const a of opt.applies) {
+    const own = opt.kind === 'save' ? (a.onSave === false ? chance : 1) : chance;
+    for (const s of a.statuses) {
+      if (gone.has(s)) continue;
+      let v = 0;
+      if (GIVES_ADVANTAGE.includes(s)) v += 0.25 * allies.reduce((n, c) => n + Math.max(0, ...c.options.filter(o => o.kind !== 'heal' && (s !== 'prone' || o.melee)).map(o => expectedDamage(o, target).ev), 0), 0);
+      if (WEAKENS_ATTACKS.includes(s)) v += 0.2 * Math.max(0, ...target.options.filter(o => o.kind !== 'heal').map(o => expectedDamage(o, ctx.me).ev), 0);
+      if (v > 0) { bonus += v * own; parts.push(s); }
+    }
+  }
+  if (!(bonus > 0)) return r;
+  const capped = Math.min(bonus, r.ev * 0.5 + 0.5);
+  return {ev: r.ev + capped, why: `${r.why}, plus ${capped.toFixed(1)} for ${parts.join(' and ')} on the target`};
 }
 export const expectedHeal = (opt, target) => Math.min(opt.avg ?? 0, Math.max(0, target.maxHp - target.hp));
 
@@ -93,7 +120,7 @@ export function evaluate(me, opt, target, view, at = me.cell) {
       let gain = 0, cost = 0, foes = 0, friends = 0;
       for (const t of p.targets) {
         if (t.state !== 'up') continue;
-        const e = expectedDamage(opt, t).ev;
+        const e = expectedDamage(opt, t, null).ev;
         if (t.side === me.side) { cost += e; friends++; } else { gain += e; foes++; }
       }
       return {p, gain, cost, foes, friends, net: gain - (ff.avoid ? ff.weight * cost : 0)};
@@ -109,7 +136,7 @@ export function evaluate(me, opt, target, view, at = me.cell) {
     return best;
   }
   if (!inRange(me, opt, target, view, at)) return null;
-  const e = expectedDamage(opt, target);
+  const e = expectedDamage(opt, target, {me, view, at});
   return {ev: e.ev, why: e.why};
 }
 
@@ -398,7 +425,7 @@ export function chooseLegendary(me, view, {minPct = 50, leftover = false} = {}) 
 export function provokedAttacks(me, path, view, spentReactions = new Set()) {
   const out = [];
   for (const foe of enemiesOf(me, view)) {
-    if (spentReactions.has(foe.id) || foe.statuses?.some?.(s => ['incapacitated', 'paralyzed', 'stunned', 'unconscious'].includes(s))) continue;
+    if (spentReactions.has(foe.id) || foe.statuses?.some?.(s => ['incapacitated', 'paralyzed', 'stunned', 'unconscious', 'petrified'].includes(s))) continue;
     const reach = Math.max(0, ...foe.options.filter(o => o.kind === 'attack' && o.melee && o.slot === 'action' && o.affordable !== false).map(o => o.reach ?? 5));
     if (!reach) continue;
     let prev = me.cell;

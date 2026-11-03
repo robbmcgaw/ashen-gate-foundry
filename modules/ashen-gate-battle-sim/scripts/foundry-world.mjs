@@ -5,11 +5,11 @@
  * against the V14 build 367 client source; dnd5e names against release 6.0.6. Lines marked UNVERIFIED were not run live.
  */
 import {MODULE_ID, FLAG_RUN, AG_PANEL} from './constants.mjs';
-import {key as cellKey, footprint} from './grid.mjs';
+import {key as cellKey, footprint, gapFt} from './grid.mjs';
 import {isolateActor} from './isolate.mjs';
 import {AREA_SHAPES} from './area.mjs';
 import {validMultiattack, expandMultiattack} from './multiattack.mjs';
-import {effectLinks, escapeInfo, expiryOf, applicableStatuses, conditionImmunities, ESCAPABLE, INCAPACITATING} from './effects.mjs';
+import {attackMods, autoFailSave, effectLinks, escapeInfo, expiryOf, applicableStatuses, conditionImmunities, ESCAPABLE, INCAPACITATING} from './effects.mjs';
 
 const SUPPORTED = new Set(['attack', 'save', 'damage', 'heal']);
 const SKIP_REASONS = {
@@ -90,7 +90,8 @@ export function buildOption(actor, item, activity) {
     range, selfOnly: units === 'self', leveled: item.type === 'spell' && (item.system?.level ?? 0) > 0,
     toHit: toHit ?? 4, estimated: type === 'attack' && toHit === null, avg,
     saveDc: num(activity.save?.dc?.value) ?? 10, saveAbility: ability ?? 'dex', onSave: activity.damage?.onSave ?? 'none',
-    area
+    area,
+    applies: effectLinks(activity).map(l => ({statuses: [...(item.effects?.get?.(l.id)?.statuses ?? [])], onSave: l.onSave})).filter(a => a.statuses.length)
   };
   return {option};
 }
@@ -241,6 +242,14 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
    * the effect is kept in a flag the sim itself ends on the right turn edge (see expire). `failed` is true or false for a
    * saving throw, null for an attack: a link with onSave false applies only when failed is not false.
    */
+  const snap1 = x => ({id: x.id, statuses: [...(x.actor.statuses ?? [])], conds: condsOf(x.actor)});
+  /** Advantage, Disadvantage and automatic critical hits for an attack from one token on another (2024 condition rules). */
+  function modsFor(td, tt, ranged) {
+    const box = x => ({cell: cellOf(x), w: unitW(x), h: unitH(x)});
+    const distFt = gapFt(box(td), box(tt), cellFt);
+    return attackMods({attacker: snap1(td), target: snap1(tt), distFt, ranged, sees: id => { const s = tokens.get(id); return s ? !collides('sight', cellOf(td), cellOf(s)) : false; }});
+  }
+
   async function applyEffects(td, tt, item, activity, failed) {
     const results = [];
     for (const l of effectLinks(activity)) {
@@ -280,7 +289,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
     return {
       id: td.id, name: td.name, img: td.texture?.src ?? '', initiative: combat?.combatants?.find?.(c => c.tokenId === td.id)?.initiative ?? null, side: m.side, params: m.params, cell: cellOf(td), w: unitW(td), h: unitH(td),
       hp: sys.attributes.hp.value, maxHp: sys.attributes.hp.max, tempHp: sys.attributes.hp.temp ?? 0, ac: sys.attributes.ac?.value ?? 10,
-      speedFt: speedOf(sys.attributes.movement).ft, speedAssumed: speedOf(sys.attributes.movement).assumed, state: stateOf(td), statuses: [...(a.statuses ?? [])], conds: condsOf(a), saves,
+      speedFt: speedOf(sys.attributes.movement).ft, speedAssumed: speedOf(sys.attributes.movement).assumed, state: stateOf(td), statuses: [...(a.statuses ?? [])], conds: condsOf(a), immune: conditionImmunities(a), saves,
       options: acts.options, skipped: acts.skipped, multi: multiattackProblems(a), legendary: sys.resources?.legact?.max > 0 ? {max: sys.resources.legact.max, value: sys.resources.legact.value ?? Math.max(0, sys.resources.legact.max - (sys.resources.legact.spent ?? 0))} : null, deathSaves: makesDeathSaves(td), death: {success: sys.attributes.death?.success ?? 0, failure: sys.attributes.death?.failure ?? 0}
     };
   }
@@ -402,6 +411,8 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
       }
       return ended;
     },
+    /** Stands a prone creature up (the sim copy's Prone condition is removed). */
+    async standUp(id) { const td = tokens.get(id); await chatGuard(() => td.actor.toggleStatusEffect('prone', {active: false}), 'standing up'); },
     async perform(id, option, targetId, extra = {}) {
       const td = tokens.get(id), tt = tokens.get(targetId);
       if (option.kind === 'stabilize') {
@@ -448,17 +459,20 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
           return r;
         }
         if (option.kind === 'attack') {
-          const attack = await activity.rollAttack({target: tt.actor.system.attributes.ac?.value, ...roll}, noDialog, msg);
+          const mods = modsFor(td, tt, !option.melee);
+          const rolls = mods.adv ? [{options: {advantage: true}}] : mods.dis ? [{options: {disadvantage: true}}] : undefined;
+          const attack = await activity.rollAttack({target: tt.actor.system.attributes.ac?.value, ...roll, ...(rolls ? {rolls} : {})}, noDialog, msg);
           const a = attack?.[0];
           if (!a) return {ok: false, reason: 'The attack roll returned nothing.'};
           const ac = tt.actor.system.attributes.ac?.value ?? 10;
-          const crit = Boolean(a.isCritical), fumble = Boolean(a.isFumble), hit = crit || (!fumble && a.total >= ac);
+          const nat = Boolean(a.isCritical), fumble = Boolean(a.isFumble), hit = nat || (!fumble && a.total >= ac);
+          const crit = nat || (hit && mods.autoCrit);
           let dmg = 0, dt = [];
           if (hit) {
             const rolls = await activity.rollDamage({isCritical: crit, ...roll}, noDialog, msg);
             if (rolls?.length) { await apply(rolls, 1, crit); dt = types(rolls); }
           }
-          const r = await finish('attack', {total: a.total, ac, hit, crit, fumble, damage: 0, damageTypes: dt});
+          const r = await finish('attack', {total: a.total, ac, hit, crit, fumble, damage: 0, damageTypes: dt, roll: mods.adv ? 'advantage' : mods.dis ? 'disadvantage' : mods.flat ? 'normal' : 'normal', reasons: [...mods.advantage, ...mods.disadvantage], autoCrit: Boolean(mods.autoCrit && !nat && hit)});
           dmg = Math.max(0, r.hpTotalBefore - hpOf(tt.actor));
           r.details.damage = dmg;
           r.effects = [];
@@ -471,7 +485,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
               const ability = [...(rider.save?.ability ?? [])][0] ?? 'dex', dc = num(rider.save?.dc?.value) ?? 10;
               const sv = await saveRoll(td, tt, ability, dc, roll);
               if (!sv) continue;
-              r.riders.push({name: rider.name || item.name, ability, dc, total: sv.total, success: sv.success, legendary: sv.legendary ?? null});
+              r.riders.push({name: rider.name || item.name, ability, dc, total: sv.total, success: sv.success, auto: sv.auto ?? null, legendary: sv.legendary ?? null});
               r.effects.push(...await applyEffects(td, tt, item, rider, !sv.success));
             }
           }
@@ -490,7 +504,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
               const sv = await saveRoll(td, t, option.saveAbility, option.saveDc, roll);
               if (!sv) { entries.push({targetId: id, details: {ability: option.saveAbility, dc: option.saveDc, total: 0, success: false, damage: 0, damageTypes: [], skipped: true}, targetHp: {before: hp0, after: hp0}}); continue; }
               mult = sv.success ? (option.onSave === 'half' ? 0.5 : 0) : 1;
-              details = {ability: option.saveAbility, dc: option.saveDc, total: sv.total, success: sv.success, damage: 0, damageTypes: dt, ...(sv.legendary ? {legendary: sv.legendary} : {})};
+              details = {ability: option.saveAbility, dc: option.saveDc, total: sv.total, success: sv.success, damage: 0, damageTypes: dt, ...(sv.auto ? {auto: sv.auto} : {}), ...(sv.legendary ? {legendary: sv.legendary} : {})};
             }
             if (rolls?.length && mult > 0) await deal(t, rolls, mult);
             await afterDamage(t);
@@ -508,15 +522,16 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
 
   /** One saving throw through dnd5e (dialogs off), with Legendary Resistance. Returns {total, success, legendary} or null. */
   async function saveRoll(td, t, ability, dc, roll) {
-    const saves = await t.actor.rollSavingThrow({ability, target: dc, ...roll}, {configure: false}, {create: false});
+    const auto = autoFailSave({statuses: [...(t.actor.statuses ?? [])]}, ability);
+    const saves = auto ? [{total: 0}] : await t.actor.rollSavingThrow({ability, target: dc, ...roll}, {configure: false}, {create: false});
     const sv = saves?.[0];
     if (!sv) return null;
-    let success = sv.total >= dc, legendary = null;
+    let success = !auto && sv.total >= dc, legendary = null;
     if (!success && rules.legendaryResistance !== false) {
       const lr = legendaryResistance(t.actor);
       if (lr && lr.left > 0) { await lr.spend(); success = true; legendary = {left: lr.left - 1}; }
     }
-    return {total: sv.total, success, legendary};
+    return {total: sv.total, success, legendary, auto};
   }
 
   async function markDead(td) {
