@@ -24,6 +24,8 @@ export const TARGET_EFFECT_GRANTS = Object.freeze([
 export const TARGET_CONDITION_GRANTS = Object.freeze([
   {id: 'target.blinded', label: 'Blinded', mode: 'advantage', scope: 'all', statuses: ['blinded']},
   {id: 'target.paralyzed', label: 'Paralyzed', mode: 'advantage', scope: 'all', statuses: ['paralyzed']},
+  // 2024 Petrified: attack rolls against the creature have Advantage.
+  {id: 'target.petrified', label: 'Petrified', mode: 'advantage', scope: 'all', statuses: ['petrified']},
   {id: 'target.stunned', label: 'Stunned', mode: 'advantage', scope: 'all', statuses: ['stunned']},
   {id: 'target.unconscious', label: 'Unconscious', mode: 'advantage', scope: 'all', statuses: ['unconscious']},
   {id: 'target.restrained', label: 'Restrained', mode: 'advantage', scope: 'all', statuses: ['restrained']},

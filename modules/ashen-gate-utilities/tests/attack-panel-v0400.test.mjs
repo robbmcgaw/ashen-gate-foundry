@@ -264,10 +264,10 @@ async function rollAttack(activity, {dialogExtra = {}, cfgExtra = {}} = {}) {
 }
 const settle = () => new Promise(r => setTimeout(r, 5));
 
-test('install registers the three hooks once and settings are client-side with the right defaults', () => {
+test('install registers the four hooks once and settings are client-side with the right defaults', () => {
   reset();
   assert.equal(P.installAttackPanel(), true); assert.equal(P.installAttackPanel(), true);
-  for (const n of ['dnd5e.preRollAttackV2', 'dnd5e.preRollDamageV2', 'dnd5e.postRollAttack']) assert.equal(hooks.get(n).length, 1);
+  for (const n of ['dnd5e.preRollAttackV2', 'dnd5e.preRollDamageV2', 'dnd5e.postRollAttack', 'dnd5e.rollDamageV2']) assert.equal(hooks.get(n).length, 1);
   assert.equal(P.panelEnabled(), true); assert.equal(P.autoAdvance(), true);
   const src = readFileSync(new URL('../scripts/attack-panel.mjs', import.meta.url), 'utf8');
   assert.equal((src.match(/scope: 'client'/g) ?? []).length, 8);
