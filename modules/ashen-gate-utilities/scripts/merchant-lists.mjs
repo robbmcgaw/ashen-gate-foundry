@@ -167,7 +167,7 @@ function card(l,index,locations){
 function editorHTML(d,index,locations){
  const opt=(v,label,sel)=>`<option value="${E(v)}"${String(v)===String(sel)?' selected':''}>${E(label)}</option>`;
  // 0.26.0: the same Settlement select as the shop editor (Locations' settlements only).
- const city=settlementSelect(d,{attr:'data-mlist-field',hint:'Optional. Players see its name only once it is revealed in Locations.'})??'';
+ const city=settlementSelect(d,{attr:'data-mlist-field',hint:'Optional. Players see its name only once it is revealed in Codex.'})??'';
  const rows=d.shopIds.map((id,i)=>{const e=index.get(id)??{name:'Deleted shop or service',what:'Missing (deleted)'};
   return `<li class="ag-row"><div class="ag-row__main"><span class="ag-row__title">${E(e.name)}</span><span class="ag-row__meta">${E(e.what)}</span></div><div class="ag-row__end">
   ${button('mlist-up','',{kind:'icon sm',ic:'fa-arrow-up',disabled:i===0,attrs:`data-index="${i}" aria-label="Move ${E(e.name)} up" ${tip('Move up')}`})}${button('mlist-down','',{kind:'icon sm',ic:'fa-arrow-down',disabled:i===d.shopIds.length-1,attrs:`data-index="${i}" aria-label="Move ${E(e.name)} down" ${tip('Move down')}`})}${button('mlist-remove','',{kind:'icon sm danger',ic:'fa-xmark',attrs:`data-index="${i}" aria-label="Take ${E(e.name)} off the list" ${tip('Take off the list')}`})}</div></li>`;}).join('');

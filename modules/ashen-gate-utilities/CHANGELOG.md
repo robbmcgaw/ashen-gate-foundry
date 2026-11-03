@@ -1,3 +1,11 @@
+## 0.38.1 — 2026-11-03
+
+**The Locations module is now called Codex.** Wording only; no behaviour change.
+
+- The shop and merchant-list editors' Settlement field says "Ashen Gate | Codex is not active, so type the settlement" and "Typed while Codex was off"; the hint reads "Settlements from Codex. Players see the name only once it is revealed in Codex."; README names Codex.
+- **Unchanged:** ids, API calls, and the words "location" and "place" for the records.
+- Saved data: none; no migration. Tests are mocked Foundry. Check in Forge: with Codex disabled, Shops > New shop: the Settlement field explains that Ashen Gate | Codex is not active.
+
 ## 0.38.0 — 2026-11-02
 
 **Changed: the condition picker shows icons, groups and no duplicates, and the overlay can show only your character.**
