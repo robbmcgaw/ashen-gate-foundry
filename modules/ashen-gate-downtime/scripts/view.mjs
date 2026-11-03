@@ -1,0 +1,271 @@
+/**
+ * HTML for the Downtime window. Pure: a context in, a string out, using the shared kit's classes. The first tab is drawn by
+ * `VIEWS.downtime`; the Camp view can replace that one entry without touching the rest of the window.
+ */
+import {esc} from './ag-dialogs.mjs';
+import {subTabs, tabPanelAttrs} from './ag-html.mjs';
+import {freeSlots} from './plan.mjs';
+import {countLabel, extendedValue} from './rules.mjs';
+import {TYPE_LABELS, PERIOD_TYPES, INTERVAL_TYPES, PAY_SOURCES, PAY_LABELS} from './constants.mjs';
+
+const icon = c => (c ? `<i class="${esc(c)}" aria-hidden="true"></i> ` : '');
+export const btn = (action, label, {kind = '', ic = '', data = {}, disabled = false, tip = '', aria = ''} = {}) =>
+  `<button type="button" class="ag-btn${kind ? ` ag-btn--${kind.split(' ').join(' ag-btn--')}` : ''}" data-action="${esc(action)}"${Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')}${disabled ? ' disabled' : ''}${tip ? ` data-tooltip="${esc(tip)}"` : ''}${aria ? ` aria-label="${esc(aria)}"` : ''}>${icon(ic)}${esc(label)}</button>`;
+const field = (label, control, hint = '') => `<label class="ag-field"><span>${esc(label)}</span>${control}${hint ? `<span class="ag-field__hint">${esc(hint)}</span>` : ''}</label>`;
+const checkbox = (bind, label, checked, hint = '') => `<label class="ag-field agdt-check"><span><input type="checkbox" data-bind="${esc(bind)}"${checked ? ' checked' : ''}> ${esc(label)}</span>${hint ? `<span class="ag-field__hint">${esc(hint)}</span>` : ''}</label>`;
+const options = (pairs, value) => pairs.map(([k, l]) => `<option value="${esc(k)}"${String(k) === String(value) ? ' selected' : ''}>${esc(l)}</option>`).join('');
+const empty = (title, text) => `<div class="ag-empty"><p class="ag-empty__title">${esc(title)}</p><p class="ag-empty__text">${esc(text)}</p></div>`;
+const notice = (tone, text, ic = 'fa-circle-info') => `<p class="ag-notice ag-notice--${tone}" role="${tone === 'danger' ? 'alert' : 'status'}"><i class="fa-solid ${ic}" aria-hidden="true"></i><span>${esc(text)}</span></p>`;
+const cap = s => `${s[0].toUpperCase()}${s.slice(1)}`;
+const TONE = {pending: 'warn', approved: 'accent', resolved: 'ok', rejected: 'danger', cancelled: ''};
+const statusBadge = r => `<span class="ag-badge${TONE[r.status] ? ` ag-badge--${TONE[r.status]}` : ''}">${esc(r.statusLabel)}</span>`;
+const goldText = (gold, payLabel) => (gold === null || gold === undefined ? `Cost set when approved · ${payLabel}` : `${gold} gp · ${payLabel}`);
+const rangeOf = (from, to, unit) => (from === to ? `${cap(unit)} ${from}` : `${cap(unit)}s ${from} to ${to}`);
+
+export const TABS = [
+  {id: 'downtime', label: 'Downtime', icon: 'fa-campground'},
+  {id: 'activities', label: 'Activities', icon: 'fa-list-check'},
+  {id: 'log', label: 'Log', icon: 'fa-clock-rotate-left'},
+  {id: 'period', label: 'Period', icon: 'fa-hourglass-half', gm: true},
+  {id: 'requests', label: 'Requests', icon: 'fa-inbox', gm: true},
+  {id: 'setup', label: 'GM Setup', icon: 'fa-sliders', gm: true},
+];
+export const tabsFor = role => TABS.filter(t => role === 'gm' || !t.gm);
+
+// ---------- Downtime (player view; the GM sees the table) ----------
+function segments(character, drafts) {
+  const out = [];
+  for (const s of character.slots) {
+    const draft = drafts.find(d => s.n >= d.start && s.n < d.start + d.span);
+    const key = s.request ? `r:${s.request.id}` : draft ? `d:${drafts.indexOf(draft)}` : 'free';
+    const last = out.at(-1);
+    if (last && last.key === key && key !== 'free' || last && key === 'free' && last.key === 'free') last.to = s.n;
+    else out.push({key, from: s.n, to: s.n, request: s.request, draft: draft ?? null, index: draft ? drafts.indexOf(draft) : -1});
+  }
+  return out;
+}
+
+const EFFORT_LABELS = {short: 'Short', long: 'Long', extended: 'Extended'};
+function planForm(c, character) {
+  const f = c.form, unit = c.model.unit, offered = c.model.offered, iv = c.model.settings.intervals;
+  const act = offered.find(a => a.id === f.activityId);
+  const free = freeSlots(character, c.drafts);
+  const scribing = act?.kind === 'scribing', crafting = act?.kind === 'crafting';
+  const cantrip = scribing && String(f.level).trim() === '0';
+  const fixed = act && act.slots !== null && !scribing && !crafting;
+  const needsSpan = !scribing && !crafting ? true : crafting ? f.effort === 'extended' : cantrip;
+  const cost = c.planCost;
+  let hint = '';
+  if (scribing) hint = cantrip ? `A cantrip has no set time or gold. Propose the ${unit}s; the GM sets the time and gold when approving.` : cost?.span ? `Takes ${countLabel(cost.span, unit)} and ${cost.gold} gp.` : 'Enter the spell and its level to see the time and gold.';
+  else if (crafting) hint = `Short takes ${countLabel(iv.short, unit)}, Long ${countLabel(iv.long, unit)}. For Extended, propose the ${unit}s and the GM sets them when approving. ${goldText(act.gold, act.payLabel)}.`;
+  else if (act) hint = `${act.slots === null ? `You choose how many ${unit}s it takes; the GM can change it.` : `Takes ${countLabel(act.slots, unit)}.`} ${goldText(act.gold, act.payLabel)}.`;
+  const spanLabel = crafting || cantrip ? `${cap(unit)}s you propose` : `${cap(unit)}s it takes`;
+  return `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Add an activity</h3></div>
+    ${free.length ? `<div class="ag-form-grid">
+      ${field('Activity', `<select data-bind="activityId"><option value="">Choose an activity</option>${options(offered.map(a => [a.id, a.name]), f.activityId)}</select>`)}
+      ${field(`First ${unit}`, `<select data-bind="start">${options(free.map(n => [n, `${cap(unit)} ${n}`]), f.start || free[0])}</select>`)}
+      ${crafting ? field('What are you making?', `<input type="text" maxlength="80" data-bind="what" value="${esc(f.what)}">`) + field('Effort', `<select data-bind="effort"><option value="">Choose the effort</option>${options(Object.entries(EFFORT_LABELS), f.effort)}</select>`) : ''}
+      ${scribing ? field('Spell', `<input type="text" maxlength="80" data-bind="spell" value="${esc(f.spell)}">`) + field('Spell level (0 for a cantrip)', `<input type="number" min="0" max="9" step="1" data-bind="level" value="${esc(f.level)}">`) : ''}
+      ${needsSpan ? field(spanLabel, `<input type="number" min="1" step="1" data-bind="span" value="${esc(fixed ? act.slots : f.span)}"${fixed ? ' readonly' : ''}>`) : ''}
+    </div>
+    ${field(crafting ? 'Notes for the GM (optional)' : 'Details for the GM', `<textarea rows="2" maxlength="500" data-bind="details">${esc(f.details)}</textarea>`, hint)}
+    ${c.planError ? notice('danger', c.planError, 'fa-triangle-exclamation') : ''}
+    <div class="ag-card__actions">${btn('plan-add', 'Add to plan', {ic: 'fa-solid fa-plus'})}</div>`
+    : notice('info', `Every ${unit} already has an activity.`)}</div>`;
+}
+
+function slotRows(c, character) {
+  const unit = c.model.unit;
+  return `<ul class="ag-rows">${segments(character, c.drafts).map(seg => {
+    const label = rangeOf(seg.from, seg.to, unit);
+    if (seg.key === 'free') return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(label)}</span><span class="ag-row__meta">Free</span></span></li>`;
+    if (seg.draft) return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(label)}: ${esc(seg.draft.name)}${seg.draft.what ? ` (${esc(seg.draft.what)})` : ''}</span><span class="ag-row__meta"><span class="ag-badge">Not submitted</span></span></span>
+      <span class="ag-row__end">${btn('plan-remove', 'Remove', {kind: 'sm', data: {index: seg.index}, aria: `Remove ${seg.draft.name} from the plan`})}</span></li>`;
+    const r = seg.request;
+    const detail = [r.spell ? `${r.spell}, level ${r.level}` : '', r.details].filter(Boolean).join(' · ');
+    return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(label)}: ${esc(r.name)}${r.what ? ` (${esc(r.what)})` : ''}</span><span class="ag-row__meta">${statusBadge(r)}${r.effort ? ` ${esc(EFFORT_LABELS[r.effort])} effort` : ''}${detail ? ` ${esc(detail)}` : ''}${r.reply ? ` · GM: ${esc(r.reply)}` : ''}</span></span>
+      <span class="ag-row__end">${r.status === 'pending' ? btn('request-cancel', 'Cancel request…', {kind: 'sm', data: {id: r.id}, aria: `Cancel ${r.name}`}) : ''}</span></li>`;
+  }).join('')}</ul>`;
+}
+
+function resultsBlock(c) {
+  const done = c.model.results;
+  if (!done.length) return '';
+  return `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">Results</h3></div><ul class="ag-rows">${done.map(r => `<li class="ag-row agdt-result"><span class="ag-row__main"><span class="ag-row__title">${esc(r.actorName)}: ${esc(r.name)} (${esc(r.range)})</span><span class="agdt-text">${esc(r.result)}</span></span>
+    <span class="ag-row__end">${r.announced ? '<span class="ag-badge ag-badge--ok">Announced</span>' : btn('announce', 'Announce to the table', {kind: 'sm', data: {id: r.id}, ic: 'fa-solid fa-bullhorn', aria: `Announce ${r.name} to the table`})}</span></li>`).join('')}</ul></div>`;
+}
+
+function playerDowntime(c) {
+  const m = c.model;
+  if (!m.period) return m.results.length ? resultsBlock(c) : empty('No downtime right now', 'Your GM will start one. It appears here when it begins.');
+  if (!m.characters.length) return empty('No character of yours is in this downtime', 'Ask your GM to add your character.');
+  const ch = m.characters.find(x => x.actorId === c.actorId) ?? m.characters[0];
+  const picker = m.characters.length > 1 ? field('Character', `<select data-bind="actorId">${options(m.characters.map(x => [x.actorId, x.name]), ch.actorId)}</select>`) : '';
+  const pct = ch.total ? Math.round((ch.remaining / ch.total) * 100) : 0;
+  return `<div class="ag-section__head"><h2 class="ag-section__title">${esc(m.period.label)}</h2><span class="ag-badge">${esc(m.period.typeLabel)} · ${esc(m.period.lengthLabel)}</span></div>
+    ${picker}
+    <div class="ag-meter"><span class="ag-meter__label">${esc(ch.name)}</span><span class="ag-meter__value">${esc(countLabel(ch.remaining, m.unit))} left of ${ch.total}</span><span class="ag-meter__track" role="progressbar" aria-label="${esc(`${m.unit}s left`)}" aria-valuemin="0" aria-valuemax="${ch.total}" aria-valuenow="${ch.remaining}" aria-valuetext="${esc(`${countLabel(ch.remaining, m.unit)} left of ${ch.total}`)}" style="--ag-meter:${pct}%"><span class="ag-meter__fill"></span></span></div>
+    <div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">Your ${esc(m.unit)}s</h3></div>${slotRows(c, ch)}</div>
+    ${planForm(c, ch)}${resultsBlock(c)}`;
+}
+
+const partyTable = m => `<div class="ag-table-wrap"><table class="ag-table"><thead><tr><th scope="col">Character</th><th scope="col">Time left</th><th scope="col">Status</th></tr></thead><tbody>
+    ${m.characters.map(x => `<tr><th scope="row">${esc(x.name)}</th><td>${esc(countLabel(x.remaining, m.unit))} of ${x.total}</td><td>${esc(x.status)}</td></tr>`).join('')}</tbody></table></div>`;
+
+function gmDowntime(c) {
+  const m = c.model;
+  if (!m.period) return empty('No downtime period', 'Open the Period tab to set one up and present it to the players.');
+  return `<div class="ag-section__head"><h2 class="ag-section__title">${esc(m.period.label)}</h2><span class="ag-badge">${esc(m.period.typeLabel)} · ${esc(m.period.lengthLabel)}</span><span class="ag-badge ${m.period.status === 'presented' ? 'ag-badge--ok' : ''}">${esc(m.period.statusLabel)}</span></div>${partyTable(m)}`;
+}
+
+/** The first tab. Replace this entry for the Camp view. */
+export const VIEWS = {downtime: c => (c.model.role === 'gm' ? gmDowntime(c) : playerDowntime(c))};
+
+// ---------- Activities ----------
+function activityRow(a, c) {
+  const time = a.kind === 'scribing' ? 'Time and gold per spell level (see GM Setup)' : a.kind === 'crafting' ? 'Short, Long or Extended effort' : a.slots === null ? 'Time set when you choose' : countLabel(a.slots, c.model.unit);
+  const cost = a.kind === 'scribing' ? '' : ` · ${goldText(a.gold, a.payLabel)}`;
+  const gmEnd = c.model.role === 'gm' && !a.registered ? `<span class="ag-row__end">${btn('activity-edit', 'Edit…', {kind: 'sm', data: {id: a.id}, aria: `Edit ${a.name}`})}${btn('activity-delete', 'Delete…', {kind: 'sm danger', data: {id: a.id}, aria: `Delete ${a.name}`})}</span>` : '';
+  return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(a.name)}${a.visibility === 'gm' ? ' <span class="ag-badge">GM only</span>' : ''}${a.registered ? ' <span class="ag-badge">From another module</span>' : ''}</span>
+    <span class="ag-row__meta">${esc(a.summary || a.description)} · ${esc(time)}${esc(cost)}${a.needsApproval ? ' · Needs GM approval' : ''}</span></span>${gmEnd}</li>`;
+}
+export function activitiesHtml(c) {
+  const list = c.model.activities, gm = c.model.role === 'gm';
+  const groups = [...new Set(list.map(a => a.category || 'Other'))];
+  const toolbar = gm ? `<div class="ag-toolbar"><span class="ag-toolbar__count">${list.length} ${list.length === 1 ? 'activity' : 'activities'}</span><span class="ag-toolbar__end">${c.fileButton}${btn('activity-new', 'New activity…', {ic: 'fa-solid fa-plus'})}</span></div>` : '';
+  const problems = gm && c.libraryProblems.length ? notice('danger', `${c.libraryProblems.length} stored ${c.libraryProblems.length === 1 ? 'activity has' : 'activities have'} a problem and ${c.libraryProblems.length === 1 ? 'is' : 'are'} left out: ${c.libraryProblems[0]}`, 'fa-triangle-exclamation') : '';
+  const body = list.length ? groups.map(g => `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">${esc(g)}</h3></div><ul class="ag-rows">${list.filter(a => (a.category || 'Other') === g).map(a => activityRow(a, c)).join('')}</ul></div>`).join('')
+    : empty('No activities yet', gm ? 'Create one, or import an activity file.' : 'Your GM has not added any activities.');
+  return `${toolbar}${problems}${body}`;
+}
+
+// ---------- Log ----------
+export function logHtml(c) {
+  const rows = c.model.log;
+  if (!rows.length) return empty('Nothing has happened yet', 'Requests, approvals and results appear here.');
+  const periods = [...new Set(rows.map(r => r.period))];
+  return periods.map(p => `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">${esc(p)}</h3></div><ol class="ag-rows agdt-log">${rows.filter(r => r.period === p).map(r => `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(r.text)}</span></span></li>`).join('')}</ol></div>`).join('');
+}
+
+// ---------- Period (GM) ----------
+const extendedBad = d => d.type === 'extended' && extendedValue(d.extendedDays) === null;
+function extendedField(d, unit) {
+  const bad = extendedBad(d), msg = String(d.extendedDays ?? '').trim() === '' ? `Enter how many ${unit}s this downtime lasts.` : `Enter a whole number of ${unit}s, 1 or more.`;
+  return `<label class="ag-field"><span>Length (${esc(unit)}s)</span><input type="number" min="1" step="1" data-bind="p:extendedDays" value="${esc(d.extendedDays)}"${bad ? ' aria-invalid="true" aria-describedby="agdt-ext-msg"' : ''} required>
+    <span class="ag-field__hint" id="agdt-ext-msg"${bad ? ' role="status"' : ''}>${bad ? esc(msg) : 'Any whole number.'}</span></label>`;
+}
+function periodSetup(c) {
+  const d = c.periodDraft, m = c.model, cfg = c.settings;
+  return `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Set up a downtime</h3></div>
+    <p class="ag-field__hint">Players see nothing until you present it.</p>
+    <div class="ag-field"><span id="agdt-type-label">Kind of downtime</span><div class="ag-segmented" role="radiogroup" aria-labelledby="agdt-type-label">${PERIOD_TYPES.map(t => `<button type="button" role="radio" aria-checked="${d.type === t}" tabindex="${d.type === t ? 0 : -1}" data-action="period-type" data-type="${t}">${esc(TYPE_LABELS[t])}${t === 'extended' ? '' : ` (${esc(cfg.intervals[t])})`}</button>`).join('')}</div></div>
+    <div class="ag-form-grid">
+      ${d.type === 'extended' ? extendedField(d, m.unit) : ''}
+      ${field('Name', `<input type="text" maxlength="80" data-bind="p:label" value="${esc(d.label)}" placeholder="${esc(`${TYPE_LABELS[d.type]} downtime`)}">`)}
+      ${field('Most activities each', `<input type="number" min="1" step="1" data-bind="p:maxActivities" value="${esc(d.maxActivities)}">`, 'Leave empty for no limit.')}
+    </div>
+    ${checkbox('p:carryOver', 'Keep unspent time for the next downtime', d.carryOver, 'Off: unspent time is lost.')}
+    <fieldset class="ag-field"><legend>Activities on offer</legend>${c.library.map(a => `<label class="agdt-check"><input type="checkbox" data-bind="p:act" value="${esc(a.id)}"${d.activities.includes(a.id) ? ' checked' : ''}> ${esc(a.name)}</label>`).join('') || '<span class="ag-field__hint">Add activities first.</span>'}</fieldset>
+    <fieldset class="ag-field"><legend>Characters</legend>${c.candidates.map(a => `<label class="agdt-check"><input type="checkbox" data-bind="p:char" value="${esc(a.id)}"${d.participants.includes(a.id) ? ' checked' : ''}> ${esc(a.name)}</label>`).join('') || '<span class="ag-field__hint">No player-owned characters were found.</span>'}</fieldset>
+    ${c.periodError ? notice('danger', c.periodError, 'fa-triangle-exclamation') : ''}</div>`;
+}
+function periodActive(c) {
+  const p = c.model.period, m = c.model;
+  return `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">${esc(p.label)}</h3><span class="ag-badge">${esc(p.typeLabel)} · ${esc(p.lengthLabel)}</span><span class="ag-badge ${p.status === 'presented' ? 'ag-badge--ok' : ''}">${esc(p.statusLabel)}</span></div>
+    <dl class="ag-kv"><dt>Unspent time</dt><dd>${p.carryOver ? 'Kept for next time' : 'Lost'}</dd><dt>Most activities each</dt><dd>${p.maxActivities === null ? 'No limit' : esc(p.maxActivities)}</dd>
+    <dt>On offer</dt><dd>${m.offered.map(a => esc(a.name)).join(', ') || 'Nothing'}</dd></dl>
+    <div class="ag-card__actions">${btn('period-activities', 'Change activities…')}${btn('period-limits', 'Change limits…')}${p.status === 'setup' ? btn('period-present', 'Present to players…', {kind: 'primary', ic: 'fa-solid fa-bullhorn'}) : ''}${btn('period-close', 'End downtime…', {kind: 'danger', ic: 'fa-solid fa-flag-checkered'})}</div></div>
+    ${partyTable(m)}`;
+}
+export const periodHtml = c => (c.model.period ? periodActive(c) : periodSetup(c));
+
+// ---------- Requests (GM) ----------
+function requestRow(r) {
+  const detail = [r.spell ? `${r.spell}, level ${r.level}` : '', r.what, r.effort ? `${EFFORT_LABELS[r.effort]} effort` : '', r.details].filter(Boolean).join(' · ');
+  const actions = r.status === 'pending'
+    ? btn('req-approve', 'Approve…', {kind: 'sm', data: {id: r.id}, aria: `Approve ${r.name} for ${r.actorName}`}) + btn('req-reject', 'Decline…', {kind: 'sm', data: {id: r.id}, aria: `Decline ${r.name} for ${r.actorName}`})
+    : btn('req-resolve', 'Write result…', {kind: 'sm', data: {id: r.id}, aria: `Write the result of ${r.name} for ${r.actorName}`}) + btn('req-adjust', 'Adjust…', {kind: 'sm', data: {id: r.id}, aria: `Adjust ${r.name} for ${r.actorName}`});
+  return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(r.actorName)}: ${esc(r.name)} (${esc(r.range)})</span>
+    <span class="ag-row__meta">${statusBadge(r)} ${esc(goldText(r.gold, r.payLabel))}${detail ? ` · ${esc(detail)}` : ''}</span></span><span class="ag-row__end">${actions}</span></li>`;
+}
+/** Only what needs the GM: waiting for approval, and approved but still waiting for a result. Finished requests are in the Log. */
+export function requestsHtml(c) {
+  const q = c.model.queue;
+  const note = c.unreleased ? notice('info', `${c.unreleased} ${c.unreleased === 1 ? 'result is' : 'results are'} written but not released. Finished requests are in the Log.`) : '';
+  if (!q.length) return note + empty('Nothing needs you', c.model.period?.status === 'presented' ? 'Requests from your players appear here. Finished ones are in the Log.' : 'Present a downtime on the Period tab to receive requests.');
+  const groups = [['Waiting for approval', q.filter(r => r.status === 'pending')], ['Approved, waiting for a result', q.filter(r => r.status === 'approved')]];
+  return note + groups.filter(([, l]) => l.length).map(([t, l]) => `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">${esc(t)}</h3><span class="ag-badge">${l.length}</span></div><ul class="ag-rows">${l.map(requestRow).join('')}</ul></div>`).join('');
+}
+
+// ---------- GM Setup ----------
+export const SETUP_TABS = [{id: 'periods', label: 'Periods'}, {id: 'scribing', label: 'Scribing'}, {id: 'camp', label: 'Camp'}, {id: 'access', label: 'Access'}];
+export function setupHtml(c) {
+  const d = c.setupDraft, u = d.unit || 'day';
+  const panes = {
+    periods: `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Periods</h3></div>
+      <p class="ag-field__hint">Each ${esc(u)} is one slot a player fills with an activity. An Extended downtime has no fixed length: you enter it when you set one up.</p>
+      <div class="ag-form-grid">${INTERVAL_TYPES.map(t => field(`${TYPE_LABELS[t]} period (${u}s)`, `<input type="number" min="1" step="1" data-bind="intervals:${t}" value="${esc(d.intervals[t])}">`)).join('')}
+      ${field('Name of one slot', `<input type="text" maxlength="20" data-bind="unit" value="${esc(d.unit)}">`, 'For example day or week.')}
+      ${field('Most activities each', `<input type="number" min="1" step="1" data-bind="maxActivities" value="${esc(d.maxActivities)}">`, 'Leave empty for no limit.')}</div>
+      ${checkbox('carryOver', 'Keep unspent time for the next downtime', d.carryOver, 'The default for a new downtime. You can change it per downtime.')}
+      ${checkbox('requireApproval', 'Require GM approval', d.requireApproval, 'On: every request waits for you. An activity can also ask for approval itself.')}</div>`,
+    scribing: `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Scribing</h3></div>
+      <p class="ag-field__hint">Copying a spell into a spellbook. The time and gold come from the spell's level.</p>
+      <div class="ag-form-grid">${field(`${cap(u)}s per spell level`, `<input type="number" min="1" max="50" step="1" data-bind="scribing:slotsPerLevel" value="${esc(d.scribing.slotsPerLevel)}">`)}
+      ${field('Gold per spell level', `<input type="number" min="0" step="1" data-bind="scribing:goldPerLevel" value="${esc(d.scribing.goldPerLevel)}">`)}</div></div>`,
+    camp: `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Campsite</h3></div>
+      <p class="ag-field__hint">Saved for the Camp view: a 16:9 picture (1920x1080, WebP or JPG, under about 500 KB) with calm edges and a calm strip along the top.</p>
+      ${field('Campsite image', `<input type="text" maxlength="300" data-bind="camp:image" value="${esc(d.camp.image)}" placeholder="Choose a file">`)}
+      <div class="ag-card__actions">${btn('choose-image', 'Choose image…', {ic: 'fa-solid fa-image'})}</div>
+      <div class="ag-form-grid">${field('Campfire, left to right (%)', `<input type="number" min="0" max="100" step="1" data-bind="camp:focalX" value="${esc(d.camp.focalX)}">`, '50 is the middle.')}
+      ${field('Campfire, top to bottom (%)', `<input type="number" min="0" max="100" step="1" data-bind="camp:focalY" value="${esc(d.camp.focalY)}">`, '50 is the middle.')}
+      ${field('Panel look', `<select data-bind="camp:surface">${options([['frosted', 'Frosted glass'], ['fade', 'Fade']], d.camp.surface)}</select>`)}</div></div>`,
+    access: `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Player access</h3></div>
+      ${checkbox('playerAccess', 'Show Downtime to players', d.playerAccess, 'Off hides the launcher and the window from players. Nothing is deleted.')}</div>`,
+  };
+  const sub = c.subtab;
+  return `${subTabs({group: 'agdt-setup', label: 'GM Setup sections', tabs: SETUP_TABS, selected: sub})}
+    <div ${tabPanelAttrs('agdt-setup', sub)} class="agdt-panel ag-scroll" data-keep="setup-panel">${c.setupErrors.length ? notice('danger', c.setupErrors[0], 'fa-triangle-exclamation') : ''}${panes[sub] ?? panes.periods}</div>`;
+}
+
+// ---------- window ----------
+export function footerHtml(c) {
+  const status = `<span class="ag-footer__status" role="status">${c.dirty ? 'Unsaved changes' : ''}</span>`;
+  if (c.tab === 'setup') return `<footer class="ag-footer">${btn('setup-cancel', 'Cancel')}${status}${btn('setup-save', 'Save Changes', {kind: 'primary'})}</footer>`;
+  if (c.tab === 'downtime' && c.model.role === 'player' && c.model.period) return `<footer class="ag-footer">${btn('plan-cancel', 'Cancel', {disabled: !c.drafts.length})}${status}${btn('plan-submit', c.drafts.length ? `Submit to GM (${c.drafts.length})` : 'Submit to GM', {kind: 'primary', disabled: !c.drafts.length})}</footer>`;
+  if (c.tab === 'period' && !c.model.period) return `<footer class="ag-footer">${btn('period-reset', 'Cancel')}${status}${btn('period-create', 'Set up downtime', {kind: 'primary', disabled: extendedBad(c.periodDraft)})}</footer>`;
+  if (c.tab === 'requests') return `<footer class="ag-footer"><span></span>${status}${btn('release', c.unreleased ? `Release results (${c.unreleased})` : 'Release results', {kind: 'primary', disabled: !c.unreleased, ic: 'fa-solid fa-paper-plane'})}</footer>`;
+  return '';
+}
+
+export function bodyHtml(c) {
+  const t = c.tab;
+  if (t === 'activities') return activitiesHtml(c);
+  if (t === 'log') return logHtml(c);
+  if (t === 'period' && c.model.role === 'gm') return periodHtml(c);
+  if (t === 'requests' && c.model.role === 'gm') return requestsHtml(c);
+  if (t === 'setup' && c.model.role === 'gm') return setupHtml(c);
+  return (VIEWS.downtime)(c);
+}
+
+export function windowHtml(c) {
+  const tabs = tabsFor(c.model.role);
+  return `<div class="ag-window agdt-root">
+    <header class="ag-header"><div class="ag-header__title"><h1><span class="ag-header__brand">Ashen Gate</span> | Downtime</h1></div>
+      <div class="ag-header__meta"><span class="ag-version">v${esc(c.version)}</span>${btn('help', 'Help', {kind: 'ghost sm', ic: 'fa-solid fa-circle-question'})}</div></header>
+    <nav class="ag-tabs agdt-tabs" role="tablist" aria-label="Downtime sections">${tabs.map(t => `<button type="button" role="tab" id="agdt-tab-${t.id}" data-tab="${t.id}" aria-controls="agdt-pane" aria-selected="${c.tab === t.id}" class="${c.tab === t.id ? 'active' : ''}${t.gm ? ' ag-tab--gm' : ''}">${icon(`fa-solid ${t.icon}`)}${esc(t.label)}</button>`).join('')}</nav>
+    <div class="agdt-pane ag-scroll" id="agdt-pane" role="tabpanel" aria-labelledby="agdt-tab-${c.tab}" data-keep="pane">${bodyHtml(c)}</div>
+    ${footerHtml(c)}</div>`;
+}
+
+/** The small window a player sees when the GM releases a result. */
+export function popupHtml(r) {
+  return `<div class="ag-window agdt-popup"><div class="ag-scroll agdt-pane" data-keep="popup">
+    <p class="ag-eyebrow">${esc(r.actorName)}</p><h2 class="ag-section__title">${esc(r.name)}</h2><p class="ag-field__hint">${esc(r.range)}</p>
+    <p class="agdt-text">${esc(r.text)}</p>
+    ${r.reply ? `<p class="ag-field__hint">From the GM: ${esc(r.reply)}</p>` : ''}
+    ${r.gold !== null && r.gold !== undefined ? `<p class="ag-field__hint">${esc(goldText(r.gold, r.pay))}</p>` : ''}
+    <p class="ag-field__hint" data-announce-status role="status"></p></div>
+    <footer class="ag-footer">${btn('close', 'Close')}<span class="ag-footer__status"></span>${btn('announce', 'Announce to the table', {ic: 'fa-solid fa-bullhorn'})}</footer></div>`;
+}
+export {PAY_SOURCES, PAY_LABELS};

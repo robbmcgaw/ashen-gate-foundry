@@ -1,0 +1,264 @@
+/**
+ * State changes for Downtime, as plain functions over the state object. They check the business rules (slots, statuses,
+ * lengths) and throw a DowntimeRefusal with a plain sentence; WHO may call them is the service's job (service.mjs).
+ * No Foundry globals. `env`: {cfg, library ({id: activity}), actorName(id) -> string|null, now()}.
+ */
+import {DowntimeRefusal, refuse} from './guards.mjs';
+import {PERIOD_TYPES, TYPE_LABELS, PAY_SOURCES, LIVE_STATUSES, LIMITS} from './constants.mjs';
+import {periodLength, requestProblems, approvalNeeded, slotMap, capacityOf, participant, requestList, liveRequests, costOf, countLabel} from './rules.mjs';
+
+export const emptyState = () => ({rev: 0, seq: 0, activeId: null, carry: {}, periods: {}});
+const plain = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+
+/** Stored state with its top-level shape guaranteed. A broken value reads as an empty state; it is never "repaired" in place. */
+export function readState(raw) {
+  if (!plain(raw) || !plain(raw.periods)) return emptyState();
+  return {rev: Number(raw.rev) || 0, seq: Number(raw.seq) || 0, activeId: typeof raw.activeId === 'string' ? raw.activeId : null, carry: plain(raw.carry) ? raw.carry : {}, periods: raw.periods};
+}
+const nextId = (state, prefix) => `${prefix}-${String(++state.seq).padStart(4, '0')}`;
+export const activePeriod = state => (state.activeId ? state.periods[state.activeId] ?? null : null);
+const EVENTS_KEPT = 500;
+
+function event(state, period, env, {type, actorId = null, requestId = null, text, gm = false}) {
+  period.events.push({id: nextId(state, 'DT-LOG'), at: env.now(), type, actorId, requestId, text, gm});
+  if (period.events.length > EVENTS_KEPT) period.events.splice(0, period.events.length - EVENTS_KEPT);
+}
+const nameOf = (env, id) => env.actorName(id) ?? 'A character';
+const wholeIn = (v, lo, hi) => Number.isSafeInteger(v) && v >= lo && v <= hi;
+
+// ---------- periods ----------
+export function createPeriod(state, input, env) {
+  const open = activePeriod(state);
+  if (open) refuse('Close the current downtime before starting another.');
+  const len = periodLength(input.type, env.cfg, input.extendedDays);
+  if (len.error) refuse(len.error);
+  const label = input.label === undefined || input.label === '' ? `${TYPE_LABELS[input.type]} downtime` : input.label;
+  if (typeof label !== 'string' || label.length > LIMITS.maxName || /[<>]/.test(label)) refuse('Give the downtime a name of up to 80 characters, without < or >.');
+  const activities = Array.isArray(input.activities) ? [...new Set(input.activities)] : [];
+  if (!activities.length) refuse('Choose at least one activity for this downtime.');
+  for (const id of activities) if (!env.library[id]) refuse('One of the chosen activities no longer exists.');
+  const actors = Array.isArray(input.participants) ? [...new Set(input.participants)] : [];
+  if (!actors.length) refuse('Choose at least one character.');
+  for (const id of actors) if (env.actorName(id) === null) refuse('One of the chosen characters no longer exists.');
+  const carryOver = input.carryOver ?? env.cfg.carryOver;
+  const max = input.maxActivities === undefined ? env.cfg.maxActivities : input.maxActivities;
+  if (typeof carryOver !== 'boolean') refuse('Carry over must be on or off.');
+  if (max !== null && !wholeIn(max, 1, LIMITS.maxActivities)) refuse('Maximum activities must be empty or a whole number of 1 or more.');
+  const period = {
+    id: nextId(state, 'DT-PER'), type: input.type, label, unit: env.cfg.unit, length: len.length, activities,
+    participants: actors.map(actorId => ({actorId, extra: wholeIn(state.carry[actorId], 1, LIMITS.maxSlots) ? state.carry[actorId] : 0})),
+    carryOver, maxActivities: max, status: 'setup', requests: {}, events: [], notes: '', created: env.now(), closed: null,
+  };
+  for (const id of actors) delete state.carry[id];
+  state.periods[period.id] = period;
+  state.activeId = period.id;
+  event(state, period, env, {type: 'period', text: `${label} set up for ${countLabel(period.length, period.unit)}.`, gm: true});
+  return period;
+}
+
+function open(state) {
+  const p = activePeriod(state);
+  if (!p) refuse('There is no open downtime period.');
+  return p;
+}
+
+export function updatePeriod(state, patch, env) {
+  const p = open(state);
+  if (patch.label !== undefined) {
+    if (typeof patch.label !== 'string' || !patch.label || patch.label.length > LIMITS.maxName || /[<>]/.test(patch.label)) refuse('Give the downtime a name of up to 80 characters, without < or >.');
+    p.label = patch.label;
+  }
+  if (patch.activities !== undefined) {
+    const list = Array.isArray(patch.activities) ? [...new Set(patch.activities)] : [];
+    if (!list.length) refuse('Keep at least one activity.');
+    for (const id of list) if (!env.library[id]) refuse('One of the chosen activities no longer exists.');
+    const inUse = requestList(p).filter(r => LIVE_STATUSES.includes(r.status) && r.activityId && !list.includes(r.activityId));
+    if (inUse.length) refuse(`${env.library[inUse[0].activityId]?.name ?? 'An activity'} has requests, so it cannot be removed from this downtime.`);
+    p.activities = list;
+  }
+  if (patch.carryOver !== undefined) { if (typeof patch.carryOver !== 'boolean') refuse('Carry over must be on or off.'); p.carryOver = patch.carryOver; }
+  if (patch.maxActivities !== undefined) {
+    if (patch.maxActivities !== null && !wholeIn(patch.maxActivities, 1, LIMITS.maxActivities)) refuse('Maximum activities must be empty or a whole number of 1 or more.');
+    p.maxActivities = patch.maxActivities;
+  }
+  return p;
+}
+
+export function presentPeriod(state, env) {
+  const p = open(state);
+  if (p.status !== 'setup') refuse('This downtime has already been presented.');
+  p.status = 'presented';
+  event(state, p, env, {type: 'period', text: `${p.label} began.`});
+  return p;
+}
+
+/** Closes the period. Requests still waiting are cancelled; unspent slots are kept for next time only when the period's carry over is on. */
+export function closePeriod(state, env) {
+  const p = open(state);
+  for (const r of requestList(p)) if (r.status === 'pending') {
+    r.status = 'cancelled'; r.reply = r.reply || 'The downtime ended before the GM answered.';
+    event(state, p, env, {type: 'cancelled', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)}: ${env.library[r.activityId]?.name ?? 'Activity'} cancelled because the downtime ended.`});
+  }
+  for (const part of p.participants) {
+    const unspent = Math.max(0, capacityOf(p, part.actorId) - slotMap(p, part.actorId).size);
+    if (p.carryOver && unspent > 0) state.carry[part.actorId] = unspent; else delete state.carry[part.actorId];
+  }
+  p.status = 'closed';
+  p.closed = env.now();
+  state.activeId = null;
+  event(state, p, env, {type: 'period', text: `${p.label} ended.`});
+  return p;
+}
+
+// ---------- requests ----------
+function requestIn(state, id, { anyPeriod = true } = {}) {
+  for (const p of Object.values(state.periods)) {
+    const r = p.requests[id];
+    if (r && (anyPeriod || p.id === state.activeId)) return {period: p, request: r};
+  }
+  return refuse('That request no longer exists.');
+}
+export const findRequest = (state, id) => requestIn(state, id);
+
+/** who: {userId, isGM}. A player's request waits for approval unless approval is off; the GM's own request is approved at once. */
+export function submitRequest(state, input, who, env) {
+  const p = open(state);
+  if (p.status !== 'presented') refuse('This downtime has not been presented to the players yet.');
+  const activity = env.library[input.activityId];
+  if (activity && activity.visibility === 'gm' && !who.isGM) refuse('That activity is not available in this downtime.');
+  const problems = requestProblems(p, activity, input, env.cfg);
+  if (problems.length) refuse(problems[0]);
+  const c = costOf(activity, input, env.cfg);
+  const status = who.isGM || !approvalNeeded(activity, env.cfg) ? 'approved' : 'pending';
+  const r = {
+    id: nextId(state, 'DT-REQ'), periodId: p.id, actorId: input.actorId, userId: who.userId, activityId: activity.id, external: null,
+    start: input.start, span: c.span, inputs: c.inputs, effort: c.effort ?? null, status, gold: c.gold, pay_source: activity.pay_source, reply: '', gm_note: '',
+    result: {text: '', released: false, announced: false}, created: env.now(),
+  };
+  p.requests[r.id] = r;
+  event(state, p, env, {type: 'request', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)} ${status === 'pending' ? 'asked to do' : 'will do'} ${activity.name}.`});
+  return r;
+}
+
+function adjustFields(p, r, adj, env) {
+  if (adj.pay_source !== undefined) { if (!PAY_SOURCES.includes(adj.pay_source)) refuse('Choose who pays.'); r.pay_source = adj.pay_source; }
+  if (adj.gold !== undefined) {
+    if (adj.gold !== null && !(typeof adj.gold === 'number' && Number.isFinite(adj.gold) && adj.gold >= 0 && adj.gold <= 1e9)) refuse('Gold must be empty or 0 or more.');
+    r.gold = adj.gold;
+  }
+  for (const key of ['reply', 'gm_note']) if (adj[key] !== undefined) {
+    if (typeof adj[key] !== 'string' || adj[key].length > LIMITS.maxText) refuse('That note is too long.');
+    r[key] = adj[key];
+  }
+  const start = adj.start ?? r.start, span = adj.span ?? r.span;
+  if (start !== r.start || span !== r.span) {
+    const total = capacityOf(p, r.actorId);
+    if (!wholeIn(start, 1, total) || !wholeIn(span, 1, LIMITS.maxSlots)) refuse(`Choose a first ${p.unit} from 1 to ${total} and a whole number of ${p.unit}s.`);
+    if (start + span - 1 > total) refuse(`That runs past the end of the period (${p.unit} ${total}).`);
+    const taken = slotMap(p, r.actorId, r.id);
+    for (let n = start; n < start + span; n++) if (taken.has(n)) refuse(`${p.unit[0].toUpperCase()}${p.unit.slice(1)} ${n} already has an activity.`);
+    r.start = start; r.span = span;
+  }
+}
+
+export function approveRequest(state, id, adj, env) {
+  const {period: p, request: r} = requestIn(state, id);
+  if (r.status !== 'pending') refuse('Only a waiting request can be approved.');
+  adjustFields(p, r, adj ?? {}, env);
+  r.status = 'approved';
+  event(state, p, env, {type: 'approved', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)}: ${env.library[r.activityId]?.name ?? 'Activity'} approved.`});
+  return r;
+}
+
+export function adjustRequest(state, id, adj, env) {
+  const {period: p, request: r} = requestIn(state, id);
+  if (!['pending', 'approved'].includes(r.status)) refuse('Only a waiting or approved request can be adjusted.');
+  adjustFields(p, r, adj ?? {}, env);
+  event(state, p, env, {type: 'adjusted', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)}: ${env.library[r.activityId]?.name ?? 'Activity'} adjusted.`, gm: true});
+  return r;
+}
+
+export function rejectRequest(state, id, adj, env) {
+  const {period: p, request: r} = requestIn(state, id);
+  if (!['pending', 'approved'].includes(r.status)) refuse('Only a waiting or approved request can be declined.');
+  for (const key of ['reply', 'gm_note']) if (adj?.[key] !== undefined) {
+    if (typeof adj[key] !== 'string' || adj[key].length > LIMITS.maxText) refuse('That note is too long.');
+    r[key] = adj[key];
+  }
+  r.status = 'rejected';
+  event(state, p, env, {type: 'rejected', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)}: ${env.library[r.activityId]?.name ?? 'Activity'} declined.`});
+  return r;
+}
+
+/** Writes the result. It stays hidden from players until released. May be called again to reword a result that is not released yet. */
+export function resolveRequest(state, id, input, env) {
+  const {period: p, request: r} = requestIn(state, id);
+  if (r.status === 'pending') refuse('Approve the request before resolving it.');
+  if (!(r.status === 'approved' || (r.status === 'resolved' && !r.result.released))) refuse(r.status === 'resolved' ? 'That result has already been released.' : 'Only an approved request can be resolved.');
+  const text = input?.text;
+  if (typeof text !== 'string' || !text.trim() || text.length > LIMITS.maxText) refuse('Write the result (up to 2000 characters).');
+  r.result = {text, released: false, announced: false};
+  r.status = 'resolved';
+  event(state, p, env, {type: 'resolved', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)}: ${env.library[r.activityId]?.name ?? 'Activity'} resolved.`, gm: true});
+  return r;
+}
+
+/** Releases resolved results (the given request ids, or every unreleased one). Returns the requests released. */
+export function releaseResults(state, ids, env) {
+  const all = Object.values(state.periods).flatMap(p => requestList(p));
+  const chosen = Array.isArray(ids) ? ids.map(id => requestIn(state, id).request) : all.filter(r => r.status === 'resolved' && !r.result.released);
+  const out = [];
+  for (const r of chosen) {
+    if (r.status !== 'resolved' || r.result.released) continue;
+    const p = state.periods[r.periodId];
+    r.result.released = true;
+    event(state, p, env, {type: 'released', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)}: result for ${env.library[r.activityId]?.name ?? 'an activity'} is ready.`});
+    out.push(r);
+  }
+  return out;
+}
+
+export function cancelRequest(state, id, env) {
+  const {period: p, request: r} = requestIn(state, id);
+  if (r.status !== 'pending') refuse('Only a waiting request can be cancelled.');
+  r.status = 'cancelled';
+  event(state, p, env, {type: 'cancelled', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)} cancelled ${env.library[r.activityId]?.name ?? 'an activity'}.`});
+  return r;
+}
+
+export function markAnnounced(state, id) {
+  const {request: r} = requestIn(state, id);
+  if (!(r.status === 'resolved' && r.result.released)) refuse('There is no released result to announce.');
+  if (r.result.announced) refuse('That result was already announced.');
+  r.result.announced = true;
+  return r;
+}
+
+/**
+ * ag-downtime/1 charge: spends `amount` slots of one character for another module's work, in the first free run.
+ * It is recorded as an approved request with no activity; it never needs approval.
+ */
+export function chargeSlots(state, input, who, env) {
+  const p = open(state);
+  if (p.status !== 'presented') refuse('This downtime has not been presented to the players yet.');
+  if (!participant(p, input.actorId)) refuse('That character is not part of this downtime.');
+  const amount = input.amount;
+  if (!wholeIn(amount, 1, LIMITS.maxSlots)) refuse('Charge a whole number of 1 or more.');
+  if (typeof input.source !== 'string' || !input.source || input.source.length > 80) refuse('Say which module is charging the time.');
+  if (input.reason !== undefined && (typeof input.reason !== 'string' || input.reason.length > LIMITS.maxDetails)) refuse('The reason is too long.');
+  const total = capacityOf(p, input.actorId), taken = slotMap(p, input.actorId);
+  let start = null;
+  for (let s = 1; s + amount - 1 <= total && start === null; s++) if (Array.from({length: amount}, (_, i) => s + i).every(n => !taken.has(n))) start = s;
+  if (start === null) refuse(`There is no free run of ${countLabel(amount, p.unit)} left for that character.`);
+  if (p.maxActivities !== null && p.maxActivities !== undefined && liveRequests(p, input.actorId).length >= p.maxActivities) refuse(`This downtime allows ${p.maxActivities} ${p.maxActivities === 1 ? 'activity' : 'activities'} each.`);
+  const r = {
+    id: nextId(state, 'DT-REQ'), periodId: p.id, actorId: input.actorId, userId: who.userId, activityId: null, external: {source: input.source, reason: input.reason ?? ''},
+    start, span: amount, inputs: {details: input.reason ?? ''}, effort: null, status: 'approved', gold: null, pay_source: 'gm', reply: '', gm_note: '',
+    result: {text: '', released: false, announced: false}, created: env.now(),
+  };
+  p.requests[r.id] = r;
+  event(state, p, env, {type: 'charge', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)} spent ${countLabel(amount, p.unit)} on ${input.reason || input.source}.`});
+  return r;
+}
+
+export { DowntimeRefusal };
