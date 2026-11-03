@@ -15,16 +15,16 @@ const foe = (o = {}) => creature('f', 'Foe', 'b', o.cell ?? {i: 0, j: 3}, {hp: 1
 const downed = (o = {}) => creature('d', 'Velwin', 'a', o.cell ?? {i: 0, j: 2}, {hp: 0, maxHp: 20, state: 'down', deathSaves: true, options: [sword], ...o});
 
 test('the priority list is explicit and shows in the Why text', () => {
-  assert.deepEqual(PRIORITIES, ['Rescue a downed ally', 'Heal an ally below the threshold', 'Attack or use the best offence']);
+  assert.deepEqual(PRIORITIES, ['Survive: heal itself before fleeing', 'Rescue a downed ally', 'Heal an ally below the threshold', 'Stabilize a dying ally', 'Attack or use the best offence']);
   const me = creature('m', 'Cleric', 'a', {i: 0, j: 0}, {options: [word, sword]});
   const rescue = chooseAction(me, view([me, downed(), foe()]), 'bonus');
-  assert.equal(rescue.priority, 1);
-  assert.match(rescue.why, /^Priority 1 \(rescue a downed ally\): Cleric rescues Velwin \(0 HP, dying\) with Healing Word as a bonus action, keeping the action free\./);
+  assert.equal(rescue.priority, 2);
+  assert.match(rescue.why, /^Priority 2 \(rescue a downed ally\): Cleric rescues Velwin \(0 HP, dying\) with Healing Word as a bonus action, keeping the action free\./);
   const attack = chooseAction(me, view([me, foe({cell: {i: 0, j: 1}})]), 'action');
-  assert.equal(attack.priority, 3); assert.match(attack.why, /^Priority 3 \(attack or use the best offence\)/);
+  assert.equal(attack.priority, 5); assert.match(attack.why, /^Priority 5 \(attack or use the best offence\)/);
   const hurt = creature('h', 'Hurt', 'a', {i: 0, j: 1}, {hp: 3, maxHp: 20, options: []});
   const heal = chooseAction(me, view([me, hurt, foe()]), 'bonus');
-  assert.equal(heal.priority, 2); assert.match(heal.why, /^Priority 2 \(heal an ally below the threshold\)/);
+  assert.equal(heal.priority, 3); assert.match(heal.why, /^Priority 3 \(heal an ally below the threshold\)/);
 });
 
 test('a bonus-action heal is always taken for a downed ally in range; out of range or dead or heals off, it is not', () => {
@@ -33,7 +33,7 @@ test('a bonus-action heal is always taken for a downed ally in range; out of ran
   assert.equal(chooseAction(me, view([me, downed({cell: {i: 0, j: 20}}), foe()]), 'bonus'), null, 'more than 60 ft away');
   assert.equal(chooseAction(me, view([me, downed({state: 'dead'}), foe()]), 'bonus'), null);
   assert.equal(chooseAction({...me, params: {...me.params, healBelow: 0}}, view([me, downed(), foe()]), 'bonus'), null, 'heals off in Setup');
-  assert.equal(chooseAction(me, view([me, downed({state: 'stable'}), foe()]), 'bonus').priority, 1, 'stable allies are rescued too');
+  assert.equal(chooseAction(me, view([me, downed({state: 'stable'}), foe()]), 'bonus').priority, 2, 'stable allies are rescued too');
 });
 
 test('an action heal on a downed ally beats an attack when its value, counting the ally damage per round, is higher', () => {
@@ -42,10 +42,10 @@ test('an action heal on a downed ally beats an attack when its value, counting t
   const v = view([me, strong, foe({ac: 10})]);
   assert.ok(damagePerRound(strong, v) > 5);
   const pick = chooseAction(me, v, 'action');
-  assert.equal(pick.priority, 1); assert.match(pick.why, /restores \d+\.\d plus \d+\.\d damage per round x 2 rounds/);
+  assert.equal(pick.priority, 2); assert.match(pick.why, /restores \d+\.\d plus \d+\.\d damage per round x 2 rounds/);
   const weak = downed({options: []});
-  assert.equal(chooseAction(me, view([me, weak, foe({ac: 10})]), 'action').priority, 3, 'a weak ally is not worth the action');
-  assert.equal(chooseAction(me, view([me, strong, foe({ac: 10})], {rescueHorizon: 0}), 'action').priority, 3, 'horizon 0 values only the heal');
+  assert.equal(chooseAction(me, view([me, weak, foe({ac: 10})]), 'action').priority, 5, 'a weak ally is not worth the action');
+  assert.equal(chooseAction(me, view([me, strong, foe({ac: 10})], {rescueHorizon: 0}), 'action').priority, 5, 'horizon 0 values only the heal');
 });
 
 test('bonus then action: the rescue goes first and the action stays free; a leveled bonus spell limits the action to non-leveled options', async () => {
@@ -59,7 +59,7 @@ test('bonus then action: the rescue goes first and the action stays free; a leve
   assert.equal(mine[0], 'hw', 'bonus rescue first');
   assert.equal(mine[1], 'bolt', 'then the action, restricted to the cantrip because Healing Word is a level 1 spell');
   assert.ok(!mine.includes('slam'));
-  assert.ok(events.some(e => e.kind === 'heal' && /Priority 1 \(rescue a downed ally\)/.test(e.why)));
+  assert.ok(events.some(e => e.kind === 'heal' && /Priority 2 \(rescue a downed ally\)/.test(e.why)));
 });
 
 test('a non-spell bonus action does not restrict the action', async () => {

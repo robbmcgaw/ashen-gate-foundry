@@ -55,7 +55,7 @@ function setupWorld({chatCards = false} = {}) {
   tokens.get('vic').actor.system.attributes.death = null;
   const scene = {id: 'S', tokens: Object.assign(new Map(tokens), {}), grid: {distance: 5, getOffset: p => ({i: Math.floor(p.y / 100), j: Math.floor(p.x / 100)}), getTopLeftPoint: c => ({x: c.j * 100, y: c.i * 100}), getCenterPoint: c => ({x: c.j * 100 + 50, y: c.i * 100 + 50})}};
   const world = createFoundryWorld({scene, parts: [{tokenId: 'att', side: 'a', params: {}}, {tokenId: 'vic', side: 'b', params: {}}], rules: {chatCards}, env: {CONFIG: {DND5E: {healingTypes: {healing: 1}}}}});
-  return {world, calls, victim};
+  return {world, calls, victim, attacker};
 }
 const opt = {itemId: 'i1', activityId: 'a1', kind: 'attack', key: 'i1.a1', avg: 5};
 
@@ -103,4 +103,23 @@ test('targets are not touched unless chat cards are on (dnd5e takes the AC from 
   const on = setupWorld({chatCards: true});
   await on.world.perform('att', opt, 'vic');
   assert.ok(on.calls.some(c => c[0] === 'target'));
+});
+
+test('stabilize: a Medicine check at DC 10 or more sets three death save successes on the target only', async () => {
+  for (const [total, ok] of [[12, true], [7, false]]) {
+    const {world, calls, victim, attacker} = setupWorld();
+    victim.system.attributes.hp.value = 0;
+    victim.system.attributes.death = {success: 0, failure: 1};
+    victim.update = async d => { calls.push(['update', 'vic', d]); };
+    attacker.rollSkill = async (c, d, m) => { calls.push(['rollSkill', c, d, m]); return [{total}]; };
+    const res = await world.perform('att', {kind: 'stabilize', key: 'stabilize', name: 'Stabilize'}, 'vic');
+    assert.equal(res.ok, true); assert.equal(res.type, 'stabilize');
+    assert.deepEqual([res.details.total, res.details.dc, res.details.success], [total, 10, ok]);
+    const roll = calls.find(c => c[0] === 'rollSkill');
+    assert.equal(roll[1].skill, 'med'); assert.equal(roll[1].agPanel, 'battle-sim');
+    assert.deepEqual(roll[2], {configure: false}); assert.equal(roll[3].create, false);
+    const upd = calls.filter(c => c[0] === 'update');
+    assert.equal(upd.length, ok ? 1 : 0);
+    if (ok) assert.deepEqual(upd[0][2], {'system.attributes.death.success': 3});
+  }
 });

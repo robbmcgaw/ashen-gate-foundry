@@ -9,7 +9,7 @@
  *   markOut(id, why), focus(id), sleep(ms)
  * }
  */
-import {chooseAction, chooseLegendary, planMovement, provokedAttacks, shouldFlee, enemiesOf, bestOption, pickTarget, inRange} from './ai.mjs';
+import {chooseAction, chooseLegendary, chooseSelfHeal, pickAttackTarget, targetPool, planMovement, provokedAttacks, shouldFlee, enemiesOf, bestOption, inRange} from './ai.mjs';
 import {reachable, key as cellKey, footprint} from './grid.mjs';
 
 const STOP = Symbol('stop');
@@ -69,7 +69,8 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       for (const o of obstacles) taken.set(cellKey(o), 'enemy');
       return reachable(me.cell, {w: me.w, h: me.h, maxFt, cellFt: grid.cellFt}, {inBounds: grid.inBounds, blocked: grid.blocked, blockedBy: c => taken.get(cellKey(c)) ?? null});
     };
-    return {cellFt: grid.cellFt, creatures, grid, reachFor, lastTargets, rescueHorizon: Number(rules.rescueHorizon ?? 2), legendaryMinPct: Number(rules.legendaryMinPct ?? 50), friendlyFire: {avoid: rules.avoidFriendlyFire !== false, weight: Number(rules.allyWeight ?? 1), margin: Number(rules.allyMargin ?? 20)}};
+    return {cellFt: grid.cellFt, creatures, grid, reachFor, lastTargets, rescueHorizon: Number(rules.rescueHorizon ?? 2), legendaryMinPct: Number(rules.legendaryMinPct ?? 50),
+      ai: {skipDying: rules.aiSkipDying !== false, finishLow: rules.aiFinishLow !== false, stabilize: rules.aiStabilize !== false, selfHealFlee: rules.aiSelfHealFlee !== false, healerSafe: rules.aiHealerSafe !== false}, friendlyFire: {avoid: rules.avoidFriendlyFire !== false, weight: Number(rules.allyWeight ?? 1), margin: Number(rules.allyMargin ?? 20)}};
   }
   const find = (v, id) => v.creatures.find(c => c.id === id);
   const pace = async () => { const ms = DELAYS[speed()] ?? 0; if (ms) await world.sleep(ms); };
@@ -96,19 +97,30 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     await pace();
   }
 
-  /** A Multiattack: its attacks one after another, each choosing its own target from what is in range at that moment. */
+  /**
+   * A Multiattack: its attacks one after another, each choosing its own target from what is in range at that moment. With
+   * the Setup switch on, the rest of it is not spent on dying targets: standing enemies first, and a downed one gets at most
+   * one attack of the sequence.
+   */
   async function actMulti(me, choice) {
     const total = choice.variant.reduce((n, c) => n + c.count, 0);
-    let n = 0;
+    let n = 0, downedHits = 0;
     for (const {option, count} of choice.variant) {
       for (let k = 0; k < count; k++) {
         n++;
         const v = await view(), m = find(v, me.id);
         if (!m || m.state !== 'up') return;
-        const foes = enemiesOf(m, v).filter(f => inRange(m, option, f, v));
-        if (!foes.length) { emit({kind: 'note', actor: who(m), text: `${m.name} has no target in range for ${option.name}, so the rest of that part of the Multiattack is lost.`}); break; }
-        const planned = foes.find(f => f.id === choice.targetId);
-        const pick = planned ? {target: planned, why: `${m.name} keeps attacking ${planned.name}`} : pickTarget(m, foes, v);
+        const skip = v.ai.skipDying && (n > 1 || downedHits > 0);
+        const pick = pickAttackTarget(m, v, [option], choice.targetId, {excludeDowned: skip});
+        if (!pick) {
+          const dying = skip && targetPool(m, v, [option]).length > 0;
+          emit({kind: 'note', actor: who(m), text: dying
+            ? `Priority 5 (attack or use the best offence): ${m.name} does not spend the rest of the Multiattack on a dying target, so it stops.`
+            : `${m.name} has no target in range for ${option.name}, so the rest of that part of the Multiattack is lost.`});
+          if (dying) return;
+          break;
+        }
+        if (pick.target.state !== 'up') downedHits++;
         await act(m, {option, targetId: pick.target.id, ev: 0, why: `Multiattack ${n} of ${total}. ${pick.why}`}, v);
         if (outcome((await snapshot()).filter(c => c.side), rules)) return;
       }
@@ -179,6 +191,19 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     }
     if (me.statuses?.some(s => LOSE_TURN.includes(s))) { emit({kind: 'note', actor: who(me), text: `${me.name} is ${me.statuses.find(s => LOSE_TURN.includes(s))} and loses the turn.`}); return true; }
     reactions.delete(id);
+    // Priority 1, survive: a creature at or below its flee threshold first uses any heal on itself, then decides whether to flee.
+    const used = new Set();
+    let leveledCast = false;
+    if (v.ai.selfHealFlee && shouldFlee(me, v)) {
+      for (const slot of ['bonus', 'action']) {
+        v = await view(); me = find(v, id);
+        if (!me || me.state !== 'up' || !shouldFlee(me, v)) break;
+        const c = chooseSelfHeal(me, v, slot, {noLeveled: leveledCast});
+        if (c) { await act(me, c, v); used.add(slot); if (c.option.leveled) leveledCast = true; }
+      }
+      v = await view(); me = find(v, id);
+      if (!me || me.state !== 'up') return true;
+    }
     if (shouldFlee(me, v)) {
       await gate();
       emit({kind: 'fled', actor: who(me), why: `${me.name} flees: HP is at or below ${me.params.fleeAt}%`});
@@ -199,13 +224,13 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     {
       v = await view(); me = find(v, id);
       if (!me || me.state !== 'up') return true;
-      if (chooseAction(me, v, 'bonus', plan.target?.id)?.priority === 1) order = ['bonus', 'action'];
+      if (chooseAction(me, v, 'bonus', plan.target?.id)?.priority === 2) order = ['bonus', 'action'];
     }
     // 2024 rule: a spell of level 1 or higher cast with one of the action or the bonus action leaves only cantrips (and
     // non-spell options) for the other.
-    let leveledCast = false;
     for (const slot of order) {
       if (slot === 'action' && dashed) continue;
+      if (used.has(slot)) continue;
       v = await view(); me = find(v, id);
       if (!me || me.state !== 'up') return true;
       const choice = chooseAction(me, v, slot, plan.target?.id, {noLeveled: leveledCast});
