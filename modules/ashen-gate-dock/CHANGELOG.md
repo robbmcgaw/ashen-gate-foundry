@@ -1,3 +1,11 @@
+## 0.2.1
+
+**Scene controls under the dock are two rows.** With *Move players' scene controls under the player dock* or *Move my scene controls under the GM dock* on, Foundry's scene controls were shown as two vertical columns. They are now two rows directly under the dock: the group buttons on the top row, the open group's tools on the bottom row, for both profiles.
+
+- Layout only (CSS). Foundry's own buttons and handlers are used as they are, in their own order, so the keyboard goes through the groups first, then the tools. The active group and tool keep their look, button sizes stay Foundry's, and tools hidden by the Scene tools matrix stay hidden.
+- Follows the dock in every corner, including a dock you dragged. At a bottom corner the rows sit at the bottom edge with the dock above them (a wrapped row grows upward); at a right corner they are right-aligned. A row too wide for the screen wraps onto another line instead of being clipped.
+- Players' view is unchanged: with the controls docked, a player still has only the Tokens group (its button is now shown on the top row; before, the group buttons were hidden), and the same tools. Other groups stay out of a docked player's controls. The GM keeps every group the matrix leaves on.
+
 ## 0.2.0
 
 **Hide anything, per profile, with a way back; and move the docks.** The Dock settings now have the same sections in the Player Dock and GM Dock tabs. The player view keeps today's behaviour by default; the GM view hides nothing until you choose.

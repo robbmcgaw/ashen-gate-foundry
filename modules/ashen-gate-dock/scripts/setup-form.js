@@ -159,12 +159,12 @@ export function createSetupForm(doc, { game, state, fromUuid = globalThis.fromUu
       ? section('Dock', 'world',
         checkbox(k.shown, 'Show the player dock', 'A small group of buttons for players in the corner you pick: Combat (with a small round Macros button beside it), Conditions and Quest Log (each only while its module is on and the player may open it), User Settings, Foundry Settings and an Ashen Gate menu of the windows that player may open (with a small round Music button beside it), plus a button that minimizes the dock to a small handle. Each player can also move their own dock with its handle. GMs never see the player dock.'),
         corners(k.corner, 'Player dock corner', 'player-corner'),
-        checkbox(k.dockSceneControls, 'Move players\' scene controls under the player dock', 'Needs the player dock. Moves the players\' tool column to just under the dock, as one row of the tools you leave on in Tokens (Select, Select Targets, Measure by default). The tools work as before.'),
+        checkbox(k.dockSceneControls, 'Move players\' scene controls under the player dock', 'Needs the player dock. Moves the players\' scene controls to just under the dock in two rows: the Tokens group on top, its tools below (docked players only get the Tokens group, as before). The buttons work as before.'),
         checkbox(k.pullSceneNavigationLeft, 'Pull the scene navigation to the left', 'Moves the players\' scene navigation bar to sit beside the player dock (dock in the top left corner) or beside the scene controls. It works with or without the dock.'))
       : section('Dock', 'client',
         checkbox(k.shown, 'Show the GM dock', 'A small group of navigation buttons in a corner of your screen, like the player dock: Combat, Conditions, the Ashen Gate windows, Manager and your settings, with round Music and Macros buttons and a minimize handle. Nothing in Foundry\'s sidebar, hotbar or scene controls is hidden or moved by it. The dock and its corner are kept on this device.'),
         corners(k.corner, 'GM dock corner', 'gm-corner'),
-        checkbox(k.dockSceneControls, 'Move my scene controls under the GM dock', 'Needs the GM dock. Your tool column sits just under the dock; every group and tool stays reachable. Follows you to every device.'),
+        checkbox(k.dockSceneControls, 'Move my scene controls under the GM dock', 'Needs the GM dock. Your scene controls sit just under the dock in two rows: the groups on top, the open group\'s tools below; every group and tool stays reachable. Follows you to every device.'),
         checkbox(k.pullSceneNavigationLeft, 'Pull my scene navigation to the left', 'Moves your scene navigation bar to sit beside the GM dock or the scene controls. Follows you to every device.'),
         (() => {
           const row = make(doc, 'div', { class: 'ag-field' });

@@ -58,10 +58,10 @@ function gmEnv({state = {}, layoutCalls = []} = {}) {
   return {apply, doc, settings, layoutCalls};
 }
 
-test('the GM dock docks the GM\'s scene controls and pulls the navigation, keeping every group reachable (no tidy); it follows the position record', () => {
+test('the GM dock docks the GM\'s scene controls and pulls the navigation, keeping every group reachable; it follows the position record', () => {
   const calls = []; const e = gmEnv({state: {dockSceneControls: true, pullSceneNavigationLeft: true}, layoutCalls: calls});
   const dock = e.apply(); assert.ok(dock); const enable = calls.find(c => c[0] === 'enable')[1];
-  assert.equal(enable.controls, true); assert.equal(enable.pullNav, true); assert.equal(enable.tidy, false, 'the group switcher stays for a GM'); assert.equal(enable.corner, 'top-left');
+  assert.equal(enable.controls, true); assert.equal(enable.pullNav, true); assert.equal('tidy' in enable, false); assert.equal(enable.corner, 'top-left');
   e.settings.gmDock = false; e.apply(); assert.deepEqual(calls.at(-2), ['disable']); assert.deepEqual(calls.at(-1), ['navOnly']);
   assert.equal(e.doc.getElementById(GM_DOCK_ID), null);
 });
