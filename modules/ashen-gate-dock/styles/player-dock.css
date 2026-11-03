@@ -105,10 +105,10 @@ body.agm-controls-docked[data-agm-dock-corner="top-left"] #scene-controls {
   top: calc(var(--agm-dock-top) + var(--agm-dock-h, 0px) + var(--ag-space-2, 0.5rem)) !important;
 }
 body.agm-controls-docked[data-agm-dock-corner="top-right"] #scene-controls {
-  right: calc(var(--sidebar-width, 18.75rem) + var(--ag-space-4, 1rem)) !important;
+  left: calc(100vw - var(--agm-controls-w, 0px) - var(--sidebar-width, 18.75rem) - var(--ag-space-4, 1rem)) !important;
   top: calc(var(--agm-dock-top) + var(--agm-dock-h, 0px) + var(--ag-space-2, 0.5rem)) !important;
 }
-body.agm-controls-docked:has(#sidebar-content:not(.expanded))[data-agm-dock-corner="top-right"] #scene-controls { right: 4rem !important; }
+body.agm-controls-docked:has(#sidebar-content:not(.expanded))[data-agm-dock-corner="top-right"] #scene-controls { left: calc(100vw - var(--agm-controls-w, 0px) - 4rem) !important; }
 body.agm-controls-docked[data-agm-dock-corner="bottom-left"] #scene-controls {
   left: var(--agm-dock-left) !important;
   bottom: var(--agm-dock-bottom) !important;
@@ -117,6 +117,9 @@ body.agm-controls-docked .agm-dock[data-corner="bottom-left"] {
   bottom: calc(var(--agm-dock-bottom) + var(--agm-controls-h, 0px) + var(--ag-space-2, 0.5rem));
 }
 
+/* 0.2.2: right corners are placed by `left`, never `right`. #ui-left has a transform, so it is the containing block of this position:fixed element and `right`
+   would be measured from #ui-left's right edge, not the screen's. #ui-left starts at x=0 and is full height, so left, top and bottom are already screen
+   coordinates; `left` is the viewport width minus the controls' measured width (--agm-controls-w, dock-controls.js) minus the same offset the dock uses. */
 /* ---- 0.83.0 ---- */
 /* ---- 0.2.1: the docked scene controls are two rows ---- */
 /* Foundry's V14 #scene-controls holds two <menu>s in DOM order: the group buttons first (#scene-controls-layers; the 0.83 build notes call it
@@ -167,10 +170,10 @@ body.agm-nav-offset #navigation { translate: var(--agm-nav-shift, 0px) 0; }
 body:has(#sidebar-content:not(.expanded)) .agm-dock[data-corner="bottom-right"] { right: 4rem; }
 .agm-dock[data-corner="bottom-right"] .agm-dock__menu { top: auto; bottom: 0; left: auto; right: calc(100% + var(--ag-space-3)); }
 body.agm-controls-docked[data-agm-dock-corner="bottom-right"] #scene-controls {
-  right: calc(var(--sidebar-width, 18.75rem) + var(--ag-space-4, 1rem)) !important;
+  left: calc(100vw - var(--agm-controls-w, 0px) - var(--sidebar-width, 18.75rem) - var(--ag-space-4, 1rem)) !important;
   bottom: var(--agm-dock-bottom) !important;
 }
-body.agm-controls-docked:has(#sidebar-content:not(.expanded))[data-agm-dock-corner="bottom-right"] #scene-controls { right: 4rem !important; }
+body.agm-controls-docked:has(#sidebar-content:not(.expanded))[data-agm-dock-corner="bottom-right"] #scene-controls { left: calc(100vw - var(--agm-controls-w, 0px) - 4rem) !important; }
 body.agm-controls-docked .agm-dock[data-corner="bottom-right"] {
   bottom: calc(var(--agm-dock-bottom) + var(--agm-controls-h, 0px) + var(--ag-space-2, 0.5rem));
 }

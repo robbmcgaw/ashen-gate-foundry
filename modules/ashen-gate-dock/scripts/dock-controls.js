@@ -107,22 +107,29 @@ export function applyLauncherHiding({ game, doc, dockShown, state }) {
   return hide;
 }
 
+/** Body attribute naming the profile ('player' | 'gm') that owns the shared docked state (class, corner, variables). */
+export const OWNER_ATTR = 'data-agm-dock-owner';
+
 /**
  * Keeps the layout numbers for the dock group. `enable({dock, corner, controls})` / `disable()` are idempotent; `measure()`
  * re-reads the sizes (call it after a render of the dock or the controls). `enable` always records the corner on <body>
  * (`data-agm-dock-corner`), whatever else is on; `controls` also docks the scene controls as two rows under the dock; a top-left dock also
- * slides the scene navigation to its right.
+ * slides the scene navigation to its right. `owner` ('player' | 'gm') is recorded on <body>; `disable(owner)` does nothing while the other profile owns the state.
  */
 export function createControlsLayout({ doc, win = globalThis.window ?? globalThis }) {
   let observer = null, on = false, dockEl = null, corner = 'top-left', controlsOn = false, navShift = 0, pull = false, resizeBound = false;
   const root = () => doc?.documentElement ?? null;
   const setVar = (name, value) => { try { root()?.style?.setProperty?.(name, value); } catch { /* the stylesheet falls back to 0 */ } };
-  const clearVars = () => { try { for (const name of ['--agm-dock-h', '--agm-controls-h', '--agm-dock-w', '--agm-nav-shift', '--agm-dock-x', '--agm-dock-y']) root()?.style?.removeProperty?.(name); } catch { /* nothing to clear */ } };
+  const clearVars = () => { try { for (const name of ['--agm-dock-h', '--agm-controls-h', '--agm-controls-w', '--agm-dock-w', '--agm-nav-shift', '--agm-dock-x', '--agm-dock-y']) root()?.style?.removeProperty?.(name); } catch { /* nothing to clear */ } };
   const controls = () => { try { return doc?.querySelector?.(CONTROLS_SELECTOR) ?? null; } catch { return null; } };
   const rect = el => { try { return el?.getBoundingClientRect?.() ?? null; } catch { return null; } };
   const px = el => { const h = rect(el)?.height; return Number.isFinite(h) ? Math.round(h) : 0; };
   const topLeftDock = () => shouldOffsetNavigation({ corner, dockShown: on });
   const finite = n => Number.isFinite(n);
+  // The shared body state (docked class, corner attribute, variables) belongs to one profile at a time. The GM and the player dock each have their own layout
+  // object, so the owner lives on the body, where both can read it.
+  const currentOwner = () => { try { return doc?.body?.getAttribute?.(OWNER_ATTR) || null; } catch { return null; } };
+  const setOwner = owner => { try { if (owner) doc?.body?.setAttribute?.(OWNER_ATTR, owner); else doc?.body?.removeAttribute?.(OWNER_ATTR); } catch { /* diagnostic and guard only */ } };
   function measure() {
     if (!on && !pull) return false;
     let groupRight = null;
@@ -130,6 +137,9 @@ export function createControlsLayout({ doc, win = globalThis.window ?? globalThi
       const d = rect(dockEl), c = controlsOn ? rect(controls()) : null;
       setVar('--agm-dock-h', `${px(dockEl)}px`);
       setVar('--agm-controls-h', `${px(controls())}px`);
+      // The controls' width, so right corners can place them by `left` (position:fixed inside the transformed #ui-left is positioned from #ui-left's box, never the viewport: `right` is wrong there).
+      const cw = rect(controls())?.width;
+      setVar('--agm-controls-w', `${finite(cw) ? Math.ceil(cw) : 0}px`);
       const left = finite(d?.left) ? d.left : 0;
       groupRight = Math.max(finite(d?.right) ? d.right : 0, finite(c?.right) ? c.right : 0);
       setVar('--agm-dock-w', `${Math.max(0, Math.round(groupRight - left))}px`);
@@ -200,24 +210,29 @@ export function createControlsLayout({ doc, win = globalThis.window ?? globalThi
   return {
     get active() { return on; },
     get pulling() { return pull; },
-    enable({ dock, corner: where = 'top-left', controls: dockControls = false, pullNav = false }) {
+    enable({ dock, corner: where = 'top-left', controls: dockControls = false, pullNav = false, owner = null }) {
       dockEl = dock; corner = where; on = true; controlsOn = Boolean(dockControls); pull = Boolean(pullNav);
       setBodyClass(doc, CONTROLS_DOCKED_CLASS, controlsOn);
       try { doc.body?.setAttribute?.('data-agm-dock-corner', corner); } catch { /* the default corner rules apply */ }
+      setOwner(owner);
       watch();
       measure();
       return true;
     },
     /** No dock, but "Pull the scene navigation to the left" is on: the bar goes beside core's scene controls. */
-    enableNavOnly() {
+    enableNavOnly(owner = null) {
       const was = on;
-      if (was) this.disable();
+      if (was) this.disable(owner);
       pull = true;
+      setOwner(owner);
       watch();
       measure();
       return true;
     },
-    disable() {
+    /** `owner` ('player' | 'gm'): when given, a no-op while the shared body state belongs to the other profile (a profile never tears down the other's layout). */
+    disable(owner = null) {
+      const current = currentOwner();
+      if (owner && current && current !== owner) return false;
       const cl = doc?.body?.classList;
       if (!on && !pull && !cl?.contains?.(CONTROLS_DOCKED_CLASS) && !cl?.contains?.(NAV_OFFSET_CLASS) && !doc?.body?.hasAttribute?.('data-agm-dock-corner') && !doc?.body?.hasAttribute?.(NAV_ATTR) && !doc?.body?.hasAttribute?.(NAV_PARENT_ATTR)) return false;
       on = false; dockEl = null; controlsOn = false; navShift = 0; pull = false;
@@ -226,6 +241,7 @@ export function createControlsLayout({ doc, win = globalThis.window ?? globalThi
       setBodyClass(doc, NAV_OFFSET_CLASS, false);
       try { doc.body?.removeAttribute?.(NAV_ATTR); doc.body?.removeAttribute?.(NAV_PARENT_ATTR); doc.body?.removeAttribute?.('data-agm-dock-corner'); } catch { /* attribute already gone */ }
       clearVars();
+      setOwner(null);
       return true;
     },
     measure
