@@ -362,7 +362,7 @@ export const OPTION_KINDS = Object.freeze(['toggle', 'select', 'note', 'action']
  *   always    optional true: a toggle's `apply` is also called when it is off (with on = false)
  *   detect(ctx)   pure; returns false (not shown), true (shown), or a metadata object (shown; it becomes `option.detail`).
  *                 `{variants: [{key, label, ...}]}` shows one toggle per variant (ids `<id>:<key>`, `option.detail` = the variant).
- *                 ctx = {actor, item, activity, targets, step, mode, defaults, crit, allowCritical, adv, form, env, hidden, attack, config}. Detection reads only.
+ *                 ctx = {actor, item, activity, type, targets, step, mode, defaults, crit, allowCritical, adv, form, env, hidden, attack, config}. Detection reads only.
  *   initial(ctx)  optional; boolean or {checked, reason, hints}
  *   apply(ctx, process, on)  pure change of a clone of the process config before rolls are built; called only when on (always: also off)
  *   text(ctx)     optional display text under the checkbox (a hint or reminder); `hint` is the static form
@@ -371,6 +371,8 @@ export const OPTION_KINDS = Object.freeze(['toggle', 'select', 'note', 'action']
  *   actions(ctx)  optional [{id, label, confirm: {title, body, yes}}]; the button calls run(ctx, id)
  *   run(ctx, actionId)  optional; async work for an action (reaches Foundry through ctx.env only)
  *   remember      optional true: the checked state is kept per user between rolls
+ *   activities    optional [activity type]; where it shows: default ['attack']. 0.42.0: healing, save and damage activities (ctx.type 'heal' | 'save' | 'damage') only get
+ *                 the options that list their type, so weapon riders (Sneak Attack, Hex, a two-handed grip) never appear on a heal or a Fireball.
  * Returns false (registering nothing) for a duplicate id or a malformed entry. Entries are frozen.
  */
 export function registerOptionToggle(def) {
@@ -379,7 +381,8 @@ export function registerOptionToggle(def) {
   if (!OPTION_KINDS.includes(kind) || !TOGGLE_STEPS.includes(def.step) || typeof def.label !== 'string') return false;
   if (kind === 'toggle' && typeof def.apply !== 'function') return false;
   const detect = typeof def.detect === 'function' ? def.detect : typeof def.available === 'function' ? def.available : () => true;
-  TOGGLES.set(def.id, Object.freeze({initial: () => false, remember: false, ...def, kind, order: Number.isFinite(def.order) ? def.order : 100, detect}));
+  const activities = Array.isArray(def.activities) && def.activities.length ? [...def.activities] : ['attack'];
+  TOGGLES.set(def.id, Object.freeze({initial: () => false, remember: false, ...def, activities, kind, order: Number.isFinite(def.order) ? def.order : 100, detect}));
   return true;
 }
 export function unregisterOptionToggle(id) { return TOGGLES.delete(id); }
@@ -400,6 +403,7 @@ export function optionToggles(step, ctx = {}) {
   const out = [];
   for (const t of wanted) {
     if (hidden && t.group && hidden.has(t.group)) continue;
+    if (!t.activities.includes(ctx.type ?? 'attack')) continue;
     const r = safeOption(t.id, () => t.detect({...ctx, step}), false);
     if (r === false || r === null || r === undefined) continue;
     if (isObj(r) && Array.isArray(r.variants)) {
@@ -444,7 +448,7 @@ registerOptionToggle({
   apply: (ctx, process, on) => { for (const r of process.rolls ?? []) applyAdvantageChoice(r, {mode: ctx.mode, triple: on}, ctx.adv ?? ADV); }
 });
 registerOptionToggle({
-  id: 'critical', label: 'Critical hit', step: 'damage', remember: false,
+  id: 'critical', label: 'Critical hit', step: 'damage', remember: false, activities: ['attack', 'save', 'damage', 'heal'],
   hint: 'Doubles the damage dice as dnd5e does for a critical hit. You can always change it.',
   detect: ctx => ctx.allowCritical !== false,
   initial: ctx => critDecision(ctx.crit ?? {}),

@@ -1,4 +1,4 @@
-/* ---- 0.40.0 Attack and Damage panel (0.41.0: extras wiring; 0.41.1: modes computed from the target and conditions): the window and the dnd5e wiring. ----
+/* ---- 0.40.0 Attack and Damage panel (0.41.0: extras wiring; 0.41.1: modes computed from the target and conditions; 0.42.0: healing, save and damage-only activities, history): the window and the dnd5e wiring. ----
    One small ApplicationV2 that takes the place of dnd5e's two roll dialogs for item/activity attacks. It is never opened by us: dnd5e's own
    rolling pipeline (BasicRoll.buildConfigure) asks `dialog.applicationClass.configure(config, dialog, message)` for the rolls, and in the pre-roll hooks
    (`dnd5e.preRollAttackV2`, `dnd5e.preRollDamageV2`) we hand it a class whose `configure` shows the panel instead. dnd5e then evaluates, posts the chat
@@ -22,6 +22,9 @@ import {
 } from './panel-extras.mjs';
 import {computeAttackMode, dndFlags, whyLines, grantRows, consumeRequests, MODE_TEXT} from './roll-grants-core.mjs';
 import {APPLIED_STATUSES} from './roll-grants-table.mjs';
+import {saveText} from './action-history-core.mjs';
+import {recordAction, openHistory} from './action-history.mjs';
+import {activityKind, rollableConfig, saveInfo, targetNames, rollSummary, entryOutcome, effectSummary, wordsFor} from './activity-kinds-core.mjs';
 
 const safe = (fn, fallback) => { try { return fn(); } catch { return fallback; } };
 let grantWarned = false, grantBridge = null;
@@ -35,7 +38,7 @@ export function warnOnce(message, err) {
   console.warn(`[${ID}] ${message} dnd5e's own roll dialogs are used instead.`, err ?? '');
   return true;
 }
-export function resetForTests() { grantWarned = false; grantBridge = null; warned = false; installed = false; session = null; panel = null; sessionSeq = 0; }
+export function resetForTests() { historyWarned = false; grantWarned = false; grantBridge = null; warned = false; installed = false; session = null; panel = null; sessionSeq = 0; }
 export const currentSession = () => session;
 
 /* ---------- settings ---------- */
@@ -51,7 +54,7 @@ export const setGrantBridge = fn => { grantBridge = typeof fn === 'function' ? f
 const diceMemory = () => safe(() => game.settings.get(ID, SETTING.DICE) ?? {}, {});
 const rememberedMode = () => safe(() => game.settings.get(ID, SETTING.MODE), '');
 export function registerAttackPanelSettings() {
-  game.settings.register(ID, SETTING.ENABLED, {name: 'Utilities: Use the Attack and Damage panel', scope: 'client', config: false, type: Boolean, default: true});
+  game.settings.register(ID, SETTING.ENABLED, {name: 'Utilities: Use the Attack, Damage and Healing panel', scope: 'client', config: false, type: Boolean, default: true});
   game.settings.register(ID, SETTING.AUTO, {name: 'Utilities: Attack and Damage panel auto-advance', scope: 'client', config: false, type: Boolean, default: true, onChange: () => panel?.rendered && panel.render().catch(() => {})});
   game.settings.register(ID, SETTING.MODE, {name: 'Utilities: Attack and Damage panel roll mode', scope: 'client', config: false, type: String, default: ''});
   game.settings.register(ID, SETTING.POSITION, {name: 'Utilities: Attack and Damage panel position', scope: 'client', config: false, type: Object, default: {}});
@@ -80,6 +83,7 @@ export function installAttackPanel() {
   Hooks.on('dnd5e.preRollAttackV2', onPreAttack);
   Hooks.on('dnd5e.preRollDamageV2', onPreDamage);
   Hooks.on('dnd5e.postRollAttack', onPostAttack);
+  Hooks.on('dnd5e.rollDamageV2', onPostDamage);
   Hooks.on('targetToken', onTargetsChanged);
   try { installExtraHooks(); } catch (e) { warnOnce('Once-per-turn markers could not be set up.', e); }
   installed = true;
@@ -88,6 +92,8 @@ export function installAttackPanel() {
 
 /* ---------- hooks ---------- */
 const isAttackActivity = a => a?.type === 'attack' && typeof a.rollDamage === 'function' && a.item && typeof a.getActionType === 'function';
+/* 0.42.0: heal, save and damage activities have no attack roll; dnd5e 6.0.6 rolls their healing or damage with Activity#rollDamage (HealActivity#rollDamage and
+   SaveActivity#rollDamage only add message data and call the shared one), so the same `dnd5e.preRollDamageV2` hook and dialog class carry them. */
 const diceApps = () => globalThis.dnd5e?.applications?.dice ?? {};
 /** The dialog class dnd5e chose is its own default (or none), so the panel may stand in for it. A class set by another module is left alone. */
 export function mayReplace(dialog, base) {
@@ -111,7 +117,7 @@ export function onPreDamage(config, dialog, message) {
   try {
     if (!panelEnabled() || dialog?.configure === false) return;
     const activity = config?.subject;
-    if (!isAttackActivity(activity)) return;
+    if (!isAttackActivity(activity) && !rollableConfig(config)) return;
     const base = diceApps().DamageRollConfigurationDialog;
     if (!mayReplace(dialog, base)) return;
     // Our own request for the damage step, or a damage roll from the chat card button or a macro.
@@ -125,6 +131,19 @@ export function onPostAttack(rolls, data) {
     if (!s || s.kind !== 'attack' || s.step !== 'rolling' || s.activity !== data?.subject) return;
     attackRolled(s, rolls);
   } catch (e) { warnOnce('The Attack and Damage panel could not show the attack result.', e); }
+}
+
+/**
+ * 0.42.0: dnd5e calls `dnd5e.rollDamageV2(rolls, {subject})` once `Activity#rollDamage` has rolled and posted (module/documents/activity/mixin.mjs). A roll that did not
+ * start from an attack in this panel (healing, a save spell, a damage activity, a chat card's Damage button) has nobody awaiting its rolls, so this is what moves the
+ * panel to the result. An attack's own damage step finishes through its promise (startDamage), which also runs `finishDamage` once and only once.
+ */
+export function onPostDamage(rolls, data) {
+  try {
+    const s = session;
+    if (!s || s.kind !== 'damage' || s.step !== 'rolling' || s.posting !== 'damage' || s.damageCall || s.activity !== data?.subject) return;
+    finishDamage(s, rolls);
+  } catch (e) { warnOnce('The Attack and Damage panel could not show the result.', e); }
 }
 
 /** The player picked other targets while the attack step is open: the computed mode follows (unless they chose a mode themselves). */
@@ -180,7 +199,7 @@ const hasDamage = activity => Boolean((activity.damage?.parts?.length) || activi
 
 function newSession(kind, activity, original, config, dialog, message) {
   return {
-    id: `agp-${++sessionSeq}`, kind, step: kind === 'attack' ? 'attack' : 'damage', activity, item: activity.item, actor: actorOf(activity),
+    id: `agp-${++sessionSeq}`, kind, type: activityKind(activity), hist: null, step: kind === 'attack' ? 'attack' : 'damage', activity, item: activity.item, actor: actorOf(activity),
     original, config, dialog, message, resolveConfigure: null, configured: null, attack: null, damage: null, error: '',
     form: {situational: '', rollMode: '', mode: ADV.NORMAL, triple: false, toggles: {}, touched: {}, selects: {}, fields: {}, damageType: {}, damageSituational: {}},
     reroll: null, usedChips: [], usedRiderKeys: [], consumed: new Set(),
@@ -229,7 +248,7 @@ function attackFormValues(s) {
 }
 /** What a registry toggle's detect/apply/text see. */
 function toggleCtx(s, step) {
-  return {actor: s.actor, item: s.item, activity: s.activity, targets: step === 'attack' ? currentTargets() : (s.attack?.targets ?? currentTargets()), step,
+  return {actor: s.actor, item: s.item, activity: s.activity, type: s.type ?? 'attack', targets: step === 'attack' ? currentTargets() : (s.attack?.targets ?? currentTargets()), step,
     mode: s.form.mode, adv: ADV, defaults: s.defaults, roll: null, crit: s.crit, allowCritical: s.allowCritical,
     form: s.form, config: s.config, attack: s.attack, rerollState: s.reroll, hidden: hiddenOptions(), memory: diceMemory(), auto: autoDetect(),
     facts: () => (s.facts ??= worldFacts({actor: s.actor, speaker: s.message?.data?.speaker, targets: currentTargets()})), env: envFor(s)};
@@ -339,6 +358,7 @@ function attackRolled(s, rolls) {
   s.error = '';
   consumeUsedChips(s);
   endGrants(s);
+  recordAttack(s);
   const next = afterAttack({overall: s.attack.hit.overall, hasDamage: hasDamage(s.activity), auto: autoAdvance()});
   if (next === 'damage') startDamage(s); else panel?.render();
 }
@@ -408,6 +428,7 @@ async function rerollAttack(s, sourceId) {
       const ok = sourceId === 'lucky' ? await spendLuckPoint(findItem(s, 'lucky')) : await spendInspiration(s.actor);
       if (!ok) spendError = `${label} could not be marked as used. Update your character sheet.`;
     } catch (e) { warnOnce(`${label} could not be marked as used.`, e); spendError = `${label} could not be marked as used. Update your character sheet.`; }
+    recordAttack(s, [rollSummary(before.d20, before.total, 'First roll', keep === 'before'), rollSummary(d20Summary(rolls[0]), after.total, 'Reroll', keep === 'after')]);
     s.reroll = {done: true, source: sourceId, sentence: rerollSentence(sourceId, keep, after.total)};
     s.error = spendError;
   } catch (e) {
@@ -451,6 +472,7 @@ function critFor(s) {
 /* ---------- damage step ---------- */
 function setupDamage(s, config, dialog, message) {
   s.damage = {config, dialog, message};
+  s.targetNames = safe(() => targetNames(message), []);
   s.form.rollMode = pickRollMode(rememberedMode(), rollModeChoices(CONFIG.ChatMessage.modes), message.rollMode ?? safe(() => CONFIG.Dice.BasicRoll.getMessageMode(), 'public'));
   const crit = critFor(s);
   s.crit = crit; s.form.crit = crit.checked;
@@ -494,13 +516,40 @@ function submitDamage(s) {
 function finishDamage(s, rolls) {
   s.damageCall = null; s.posting = null;
   if (session !== s) return;
-  if (rolls?.length) { markUsedRiders(s); s.damageResult = rolls.map(r => ({total: r.total, type: r.options?.type ?? '', formula: r.formula, critical: r.isCritical === true})); s.step = 'rolled'; }
+  if (rolls?.length) { markUsedRiders(s); s.damageResult = rolls.map(r => ({total: r.total, type: r.options?.type ?? '', formula: r.formula, critical: r.isCritical === true})); s.step = 'rolled'; recordEffect(s); }
   else if (s.step === 'rolling' || s.step === 'damage') s.step = s.attack ? 'result' : 'closed';
   if (s.step === 'closed') closePanelQuietly(); else panel?.render();
 }
 function markUsedRiders(s) {
   const keys = s.usedRiderKeys ?? []; s.usedRiderKeys = [];
   for (const key of keys) Promise.resolve(markRiderUsed(s.actor, key)).catch(e => warnOnce('The Used this turn marker could not be saved.', e));
+}
+/* ---------- history (0.42.0) ---------- */
+let historyWarned = false;
+function logHistoryOnce(err) { if (historyWarned) return; historyWarned = true; try { console.warn(`[${ID}] The history could not record an action; the roll was not affected.`, err ?? ''); } catch { /* no console */ } }
+/** The one history entry of this session: created with the first thing that finishes, then updated in place (the damage after the attack, a reroll). */
+function histEntry(s) {
+  return (s.hist ??= {id: `${safe(() => game.user.id, 'u')}-${Date.now().toString(36)}-${s.id}`, ts: Date.now(), kind: s.type ?? 'damage', item: {name: s.item?.name ?? '', img: s.item?.img || s.activity?.img || ''},
+    actor: s.actor?.name ?? '', targets: [], attack: null, save: saveInfo(s.activity, a => safe(() => CONFIG.DND5E.abilities[a]?.label, '') || a), effect: null});
+}
+function pushHistory(s) { const h = s.hist; h.kind = h.kind === 'attack' && !h.attack ? 'damage' : h.kind; recordAction(h); }
+/** Never lets a history problem touch the roll. `rolls` are the attack rolls to show (two after a reroll). */
+function recordAttack(s, rolls = null) {
+  try {
+    const a = s.attack; if (!a) return;
+    const h = histEntry(s);
+    h.targets = a.hit.rows.map(r => ({name: r.name || 'Target', hit: r.hit}));
+    h.attack = {outcome: entryOutcome(a), rolls: rolls ?? [rollSummary(a.d20, a.total, 'Roll', true)]};
+    pushHistory(s);
+  } catch (e) { logHistoryOnce(e); }
+}
+function recordEffect(s) {
+  try {
+    const h = histEntry(s);
+    if (!s.attack) h.targets = (s.targetNames ?? []).map(name => ({name, hit: null}));
+    h.effect = effectSummary(s.damageResult, s.type, t => typeInfo(t).label);
+    pushHistory(s);
+  } catch (e) { logHistoryOnce(e); }
 }
 const saveRollMode = mode => { try { game.settings.set(ID, SETTING.MODE, mode)?.catch?.(() => {}); } catch { /* the choice is simply not remembered */ } };
 
@@ -524,12 +573,12 @@ function panelClass() {
   PanelClass = class AttackDamagePanel extends ApplicationV2 {
     static DEFAULT_OPTIONS = {
       id: PANEL_ID, classes: ['ag-app', 'agp-app'], tag: 'div',
-      window: {title: 'Attack and Damage', resizable: false, minimizable: true, controls: [
+      window: {title: 'Attack, Damage and Healing', resizable: false, minimizable: true, controls: [
         {action: 'agpFallback', icon: 'fa-solid fa-rotate-left', label: 'Use dnd5e\'s dialogs'},
         {action: 'agpHelp', icon: 'fa-solid fa-circle-question', label: 'Help'}
       ]},
       position: {width: PANEL_DEFAULT_WIDTH},
-      actions: {agpFallback: () => fallbackNow(), agpHelp: () => infoDialog('Attack and Damage Help', panelHelpHtml())}
+      actions: {agpFallback: () => fallbackNow(), agpHelp: () => infoDialog('Attack, Damage and Healing Help', panelHelpHtml())}
     };
     async _renderHTML() { return panelHTML(session); }
     _replaceHTML(html, content) {
@@ -570,9 +619,11 @@ function backToResult(s) { const r = s.resolveConfigure; s.step = 'result'; r?.(
 /* ---------- html ---------- */
 const stepName = {attack: 'Attack', result: 'Result', damage: 'Damage'};
 function stepsHTML(s) {
-  const order = s.kind === 'attack' ? ['attack', 'result', 'damage'] : ['damage'];
-  const cur = s.step === 'rolling' ? (s.posting === 'damage' ? 'damage' : 'attack') : s.step === 'rolled' ? 'damage' : s.step;
-  return `<ol class="agp-steps" aria-label="Steps">${order.map((x, i) => `<li${x === cur ? ' aria-current="step" class="is-current"' : ''}>${i + 1}. ${stepName[x]}</li>`).join('')}</ol>`;
+  // 0.42.0: a roll with no attack (healing, a save spell's damage, a damage activity, or the Damage button of a card) has two steps: configure, then the result.
+  const order = s.kind === 'attack' ? ['attack', 'result', 'damage'] : ['damage', 'rolled'];
+  const cur = s.step === 'rolling' ? (s.posting === 'damage' ? 'damage' : 'attack') : s.kind === 'attack' && s.step === 'rolled' ? 'damage' : s.step;
+  const name = x => (x === 'damage' && s.kind !== 'attack' ? wordsFor(s.type).noun : x === 'rolled' ? 'Result' : stepName[x]);
+  return `<ol class="agp-steps" aria-label="Steps">${order.map((x, i) => `<li${x === cur ? ' aria-current="step" class="is-current"' : ''}>${i + 1}. ${name(x)}</li>`).join('')}</ol>`;
 }
 function iconHTML(s) {
   const src = s.activity?.img || s.item?.img;
@@ -580,8 +631,9 @@ function iconHTML(s) {
 }
 function headHTML(s) {
   const auto = autoAdvance();
-  return `<div class="agp-top"><div class="agp-head">${iconHTML(s)}<h2 class="agp-title">${E(s.item?.name ?? 'Attack')}${s.activity?.name && s.activity.name !== s.item?.name ? ` <small>${E(s.activity.name)}</small>` : ''}</h2></div>`
-    + (s.kind === 'attack' ? `<button type="button" class="ag-chip agp-auto" data-agp-auto aria-pressed="${auto}" ${tip('Move to damage by itself when the attack hits')}>Auto-advance</button>` : '')
+  return `<div class="agp-top"><div class="agp-head">${iconHTML(s)}<h2 class="agp-title">${E(s.item?.name ?? (s.type === 'heal' ? 'Healing' : 'Attack'))}${s.activity?.name && s.activity.name !== s.item?.name ? ` <small>${E(s.activity.name)}</small>` : ''}</h2></div>`
+    + `<div class="agp-top-end">${s.kind === 'attack' ? `<button type="button" class="ag-chip agp-auto" data-agp-auto aria-pressed="${auto}" ${tip('Move to damage by itself when the attack hits')}>Auto-advance</button>` : ''}`
+    + `<button type="button" class="ag-btn ag-btn--icon ag-btn--sm agp-history" data-action="agp-history" aria-label="History" ${tip('History')}><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i></button></div>`
     + `</div>${stepsHTML(s)}`;
 }
 function selectField(name, label, options, value) {
@@ -724,7 +776,7 @@ function damageBodyHTML(s) {
   const allTypes = safe(() => foundry.utils.mergeObject(CONFIG.DND5E.damageTypes, CONFIG.DND5E.healingTypes, {inplace: false}), {});
   const rolls = s.damageRolls ?? [];
   const rows = damageRows(rolls, allTypes);
-  const summary = recapHTML(s);
+  const summary = recapHTML(s) || standaloneHeadHTML(s);
   const rowsHtml = rows.map(r => `<li class="agp-drow"><div class="agp-formula"><code>${E(r.formula)}</code> ${r.choices.length
     ? `<label class="agp-type">Damage type<select name="roll.${r.index}.damageType">${r.choices.map(c => `<option value="${E(c.value)}"${c.value === r.type ? ' selected' : ''}>${E(c.label)}</option>`).join('')}</select></label>`
     : `<span class="agp-label">${E(r.typeLabel || localize('DND5E.Formula', 'Formula'))}</span>`}</div>`
@@ -735,6 +787,20 @@ function damageBodyHTML(s) {
     + `<p class="ag-field__hint" role="status" aria-live="polite" data-agp-crit>${E(reason)}</p>${crit.hints.length ? `<ul class="agp-hints">${crit.hints.map(h => `<li>${E(h)}</li>`).join('')}</ul>` : ''}</div>`;
   const registry = optionsHTML(s, 'damage');
   return `${summary}<form class="agp-form" id="agp-form" data-agp-form autocomplete="off"><ul class="agp-drows">${rowsHtml || '<li>No damage formula.</li>'}</ul>${rollModeHTML(s)}${critHtml}${registry}</form>${effectsHTML(s)}${s.error ? `<p class="ag-field__hint is-error" role="alert">${E(s.error)}</p>` : ''}`;
+}
+/** 0.42.0: above a roll with no attack: the save DC and ability of a save spell, and who it is for. */
+function saveLineHTML(s) {
+  const info = saveInfo(s.activity, a => safe(() => CONFIG.DND5E.abilities[a]?.label, '') || a);
+  const text = info ? saveText(info) : '';
+  return text ? `<p class="agp-saveline"><i class="fa-solid fa-shield-heart" aria-hidden="true"></i> <strong>${E(text)}</strong></p>` : '';
+}
+function targetsLineHTML(s) {
+  const names = s.targetNames ?? [];
+  const label = s.type === 'heal' ? 'Healing' : 'Targets';
+  return names.length ? `<p class="agp-targets-line">${label}: ${names.map(E).join(', ')}</p>` : '<p class="agp-targets-line ag-field__hint">No target is selected.</p>';
+}
+function standaloneHeadHTML(s) {
+  return s.kind === 'attack' ? '' : `<section class="agp-recap agp-recap--solo" aria-label="${E(wordsFor(s.type).noun)} details">${saveLineHTML(s)}${targetsLineHTML(s)}</section>`;
 }
 function typeInfo(type) {
   const cfg = CONFIG.DND5E?.damageTypes?.[type] ?? CONFIG.DND5E?.healingTypes?.[type];
@@ -747,10 +813,13 @@ function rolledBodyHTML(s) {
   const rows = parts.map(r => { const t = typeInfo(r.type);
     return `<li class="ag-row"><div class="ag-row__main"><span class="ag-row__title">${t.icon ? `<img class="agp-type-icon" src="${E(t.icon)}" alt="" width="16" height="16"> ` : ''}${E(r.formula)}${t.label ? ` ${E(t.label)}` : ''} = ${E(r.total)}</span></div></li>`; }).join('');
   const kinds = [...new Set(parts.map(r => typeInfo(r.type).label).filter(Boolean))].join(', ');
-  return `<div class="agp-result">${recapHTML(s)}<p class="agp-banner agp-banner--${crit ? 'crit' : 'hit'}" role="status" aria-live="polite"><i class="fa-solid ${crit ? 'fa-burst' : 'fa-droplet'}" aria-hidden="true"></i> ${crit ? 'CRITICAL HIT: DAMAGE ROLLED' : 'DAMAGE ROLLED'}</p>`
-    + `<div class="agp-readout"><div class="agp-totalbox"><span class="agp-label">Damage</span><span class="agp-big">${E(sum)}</span></div>${kinds ? `<span class="agp-label">${E(kinds)}</span>` : ''}</div>`
-    + `<ul class="ag-rows">${rows}</ul><p class="ag-field__hint">Posted to chat.</p>`
-    + `<p class="ag-sr-only" role="status" aria-live="polite">Damage rolled: ${E(sum)} total${crit ? ', critical hit' : ''}.</p></div>`;
+  const w = wordsFor(s.type);
+  const names = (s.targetNames ?? []);
+  return `<div class="agp-result">${recapHTML(s) || saveLineHTML(s)}<p class="agp-banner agp-banner--${crit ? 'crit' : 'hit'}" role="status" aria-live="polite"><i class="fa-solid ${crit ? 'fa-burst' : w.icon}" aria-hidden="true"></i> ${crit ? w.critDone : w.done}</p>`
+    + `<div class="agp-readout"><div class="agp-totalbox"><span class="agp-label">${w.noun}</span><span class="agp-big">${E(sum)}</span></div>${kinds ? `<span class="agp-label">${E(kinds)}</span>` : ''}</div>`
+    + (s.kind !== 'attack' ? `<p class="agp-targets-line">${s.type === 'heal' ? 'Healing' : 'Targets'}: ${names.length ? names.map(E).join(', ') : 'none selected'}</p>` : '')
+    + `<ul class="ag-rows">${rows}</ul><p class="ag-field__hint">${w.posted}</p>`
+    + `<p class="ag-sr-only" role="status" aria-live="polite">${w.noun} rolled: ${E(sum)} total${crit ? ', critical hit' : ''}.</p></div>`;
 }
 function footerHTML(s) {
   const L = (action, text, attrs = '') => button(action, text, {kind: 'ghost', attrs});
@@ -764,7 +833,7 @@ function footerHTML(s) {
       if (a?.hit.overall === 'miss') return `<footer class="ag-footer">${L('agp-continue', 'Roll damage anyway')}<span class="ag-footer__status"></span>${P('agp-cancel', 'Close')}</footer>`;
       return `<footer class="ag-footer">${L('agp-cancel', 'Close')}<span class="ag-footer__status"></span>${P('agp-continue', 'Continue to damage')}</footer>`;
     }
-    case 'damage': return `<footer class="ag-footer">${s.attack ? L('agp-back', 'Back to result') : L('agp-cancel', 'Cancel')}<span class="ag-footer__status"></span><button type="submit" form="agp-form" class="ag-btn ag-btn--primary" data-agp-primary>Roll damage</button></footer>`;
+    case 'damage': return `<footer class="ag-footer">${s.attack ? L('agp-back', 'Back to result') : L('agp-cancel', 'Cancel')}<span class="ag-footer__status"></span><button type="submit" form="agp-form" class="ag-btn ag-btn--primary" data-agp-primary>${wordsFor(s.type).roll}</button></footer>`;
     default: return `<footer class="ag-footer"><span class="ag-footer__status"></span>${P('agp-cancel', 'Close')}</footer>`;
   }
 }
@@ -775,7 +844,8 @@ export function panelHTML(s) {
   return `<div class="agp" data-step="${E(s.step)}">${headHTML(s)}<div class="agp-scroll">${body}</div>${footerHTML(s)}</div>`;
 }
 export function panelHelpHtml() {
-  return `<p>The Attack and Damage panel replaces dnd5e's attack and damage roll windows when you use an item or activity. Roll the attack, see the result and the targets, then roll the damage in the same window.</p>`
+  return `<p>The Attack, Damage and Healing panel replaces dnd5e's attack, damage and healing roll windows when you use an item or activity. Roll the attack, see the result and the targets, then roll the damage in the same window. Healing (such as Cure Wounds) and the damage of save spells and damage-only activities (such as Fireball) open the same panel in two steps: configure, then the result with a big total, the breakdown and the targets. A save spell shows its save DC above; the targets roll their own saves from the chat card.</p>`
+    + `<ul><li>The <strong>History</strong> button (clock) in the header opens your last 25 actions, newest first, with the rolls, results, damage or healing and a time. Clear history is at the bottom of that window.</li></ul>`
     + `<ul><li>The Result step shows Hit or Miss only. A target's AC is shown after a hit, never after a miss (the GM can turn on AC on misses in Rolls).</li><li><strong>Auto-advance</strong> moves to damage by itself when the attack hits a target (kept for you on this browser). Off, the panel waits on the result with Continue to damage.</li>`
     + `<li><strong>Triple advantage</strong> rolls three d20 and keeps the highest, when you roll with Advantage.</li>`
     + `<li><strong>Critical hit</strong> is ticked for a critical attack roll. Other cases (a Paralyzed or Unconscious target within 5 feet) are suggested in a note, and you can always tick it yourself.</li>`
@@ -859,6 +929,7 @@ function bindPanel(content) {
     else if (a === 'agp-back') backToResult(s);
     else if (a === 'agp-continue') { s.error = ''; startDamage(s); }
     else if (a === 'agp-run') runAction(s, b.dataset.agpRun);
+    else if (a === 'agp-history') openHistory();
   });
 }
 
