@@ -12,6 +12,7 @@ import {MODULE_ID, MANAGED_TYPES, baselineFields} from './core.js';
 import {isArtPath, artDecision, liveArt} from './art-fields.js';
 import {withSourceLabel, withSourceLabelFields, customOf, isBlank, SOURCE_PATH, SOURCE_LABEL} from './source-label.js';
 import {ACTOR_ITEMS_FLAG, ITEM_FLAG, ITEM_PLAY_STATE, itemKeys, itemLeaves, keyOf} from './actor-update.js';
+import {applyEmbeddedEffects} from './actor-item-effects.js';
 import {contentHash} from './world-export.js';
 import {applyLocations, applyRoutes} from './location-handoff.js';
 import {applyShops} from './shop-handoff.js';
@@ -61,7 +62,9 @@ export async function writeOverwrite(doc, row, {user, flag, extra = {}, replaceA
   const ops = row.ops, kind = doc.documentName;
   const fields = withSourceLabelFields(doc, withoutGmArt(doc, ops.fields, {replaceArt})); // 0.91.0: fills an empty custom source label on an Item, never replaces one
   if (kind === 'Actor') {
-    const {adopt = [], update = [], create = [], delete: del = []} = ops.items ?? {};
+    const {adopt = [], update = [], create = [], delete: del = [], effects = []} = ops.items ?? {};
+    // 0.110.0: the package's effects on embedded Items, first, so an activity link written below points at an effect that exists.
+    if (effects.length) await applyEmbeddedEffects(doc, effects, bulk);
     const updates = [...adopt.map(a => ({_id: a._id, [`flags.${MODULE_ID}.${ITEM_FLAG}`]: a.key})), ...update];
     if (updates.length) await doc.updateEmbeddedDocuments('Item', updates, bulk());
     if (create.length) await doc.createEmbeddedDocuments('Item', structuredClone(create).map(withSourceLabel), bulk());

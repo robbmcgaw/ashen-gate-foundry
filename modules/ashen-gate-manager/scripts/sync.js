@@ -25,6 +25,7 @@ import {dependencyOrder} from './workflows.js';
 import {isArtPath, artDecision, liveArt, artLabel, artSentence} from './art-fields.js';
 import {activityLinksNeeded} from './activity-effects.js';
 import {planItemFlags, itemFlagPath, addedFlagsNote} from './item-flags.js';
+import {planEmbeddedEffects, effectKeptEdit, effectsWords, addedEffectsNote} from './actor-item-effects.js';
 import {keptEdit, keptSentence, canUsePackageValue, useMap, replacementSummary} from './kept-edits.js';
 import {isLocationRecord, planLocation, isRouteRecord, planRoute} from './location-handoff.js';
 import {isShopRecord, planShop} from './shop-handoff.js';
@@ -435,7 +436,8 @@ function planActor(record, snap) {
   const liveItems = objects(raw.items), marked = new Map(liveItems.filter(keyOf).map(i => [keyOf(i), i]));
   const unmarked = (type, name) => liveItems.filter(i => !keyOf(i) && i.type === type && i.name === name);
   const legacy = !raw.flags?.[MODULE_ID]?.[ACTOR_ITEMS_FLAG];
-  const items = {create: [], update: [], adopt: [], delete: []}, flagsAdded = [];
+  const items = {create: [], update: [], adopt: [], delete: [], effects: []}, flagsAdded = [];
+  let effectsAdded = 0;
   const flagged = def => {
     const copy = structuredClone(def);
     if (Array.isArray(copy.effects)) copy.effects = upgradeEffectChanges(copy.effects);
@@ -479,9 +481,22 @@ function planActor(record, snap) {
       for (const k of flagPlan.kept) keptEdits.push(keptEdit(itemFlagPath(key, k.path), k.live, k.incoming, show, false));
       for (const w of flagPlan.write) if (w.optedIn) keptEdits.push(keptEdit(itemFlagPath(key, w.path), getPath(liveItem, w.path), w.value, show, true));
     }
-    if (bits.length) { items.update.push({_id: liveItem._id, ...itemPatch}); changes.push({path: `items.${key}`, label: `item "${def.name}"`, from: 'edited or older', to: bits.join(', '), gmEdited: edited, ...(replacesEdit ? {replacesEdit: true} : {})}); }
+    // 0.110.0: package-owned ActiveEffects on the embedded Item, matched by the package's effect _id (added, updated by the three-way rule, never deleted).
+    if (upd) {
+      const fx = planEmbeddedEffects(def, liveItem, baseByKey.get(key), key, p => opted.has(p));
+      effectsAdded += fx.added;
+      for (const name of fx.skipped) notes.push(`item "${def.name}": effect "${name}" has no usable _id in the package; not carried`);
+      for (const k of fx.kept) keptEdits.push(effectKeptEdit(key, k, show, false));
+      for (const k of fx.opted) keptEdits.push(effectKeptEdit(key, k, show, true));
+      if (fx.create.length || fx.update.length) items.effects.push({_id: liveItem._id, key, create: fx.create, update: fx.update});
+      const words = effectsWords(fx.create.length, fx.update.length);
+      if (words) bits.push(words);
+      if (fx.opted.length) { replacesEdit = true; edited = true; }
+    }
+    if (bits.length) { if (Object.keys(itemPatch).length) items.update.push({_id: liveItem._id, ...itemPatch}); changes.push({path: `items.${key}`, label: `item "${def.name}"`, from: 'edited or older', to: bits.join(', '), gmEdited: edited, ...(replacesEdit ? {replacesEdit: true} : {})}); }
   });
   if (flagsAdded.length) notes.push(addedFlagsNote(flagsAdded));
+  if (effectsAdded) notes.push(addedEffectsNote(effectsAdded));
   for (const [key, item] of marked) if (!keys.includes(key)) { items.delete.push(item._id); changes.push({path: `items.${key}`, label: `item "${item.name}"`, from: 'in the old package', to: 'removed from the Actor', gmEdited: false}); }
   const stored = snap.flag?.definition, incomingDef = canonicalDefinition(record);
   if (isPlainObject(stored)) {
