@@ -341,7 +341,10 @@ test('switch on: the new stat block is written; art, token settings, ownership, 
   assert.equal(world.docs.length, 1);
   // Idempotent: the next preview has nothing to do and a re-run writes nothing.
   const again = world.plan(set);
-  assert.equal(again.rows[0].group, 'untouched', again.rows[0].reason); assert.equal(again.rows[0].unchanged, true);
+  // 0.108.1: the GM's dex, token sight and biography differ from the package, so the row says what is kept instead of "already matches".
+  assert.equal(again.rows[0].group, 'untouched', again.rows[0].reason); assert.equal(again.rows[0].unchanged, undefined); assert.equal(again.rows[0].keptActor, true);
+  assert.match(again.rows[0].reason, /^No package changes since your last import\. Kept your values: /);
+  assert.deepEqual(again.rows[0].keptEdits.map(e => e.path).sort(), ['prototypeToken.sight.enabled', 'system.abilities.dex.value', 'system.details.biography.value']);
   const writes = doc.writes.length;
   const rerun = await executeSync(again, world.adapter(set), {user: GM, confirmation: SYNC_PHRASE});
   assert.equal(rerun.counts.failed, 0); assert.equal(doc.writes.length, writes);
@@ -425,7 +428,7 @@ test('wiring: the switch is off by default, GM-gated where it is read, dropped o
   assert.match(main, /phraseRequired\(plan\)&&!phraseOk\(this\.sync\.phrase\)/);
   assert.match(view, /Also update Actors from the package/); assert.match(hbs, /phraseRequired\(plan\) && !phraseOk\(confirmation\)/);
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.108.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.108.0/ashen-gate-manager.zip'));
+  assert.equal(m.version, '0.108.1'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.108.1/ashen-gate-manager.zip'));
   assert.match(read('../CHANGELOG.md'), /^## 0\.74\.0 /m); assert.match(read('../README.md'), /Also update Actors from the package/);
   assert.match(main, /Also update Actors from the package/, 'Help mentions it');
 });
