@@ -236,10 +236,12 @@ export function applyGmDock({ game, doc, registry, tracker = null, appearance = 
     try { where = dock ? dock.agmPositioner?.apply?.() ?? cleanGmDockCorner(getSetting(GM_DOCK_CORNER_KEY)) : where; } catch { /* preset */ }
     try {
       const pullNav = state.pullSceneNavigationLeft === true;
-      if (dock) layout?.enable({ dock, corner: where, controls: state.dockSceneControls === true, pullNav });
-      else { layout?.disable(); if (pullNav) layout?.enableNavOnly?.(); }
+      if (dock) layout?.enable({ dock, corner: where, controls: state.dockSceneControls === true, pullNav, owner: 'gm' });
+      else { layout?.disable('gm'); if (pullNav) layout?.enableNavOnly?.('gm'); }
     } catch (error) { console.warn('[ashen-gate-dock] Scene controls not moved', error); }
   };
+  // A player never touches the shared body state (docked class, corner, variables): that belongs to the player dock.
+  if (!isGM) { try { existing?.agmPositioner?.destroy?.(); } catch { /* none */ } existing?.remove(); return null; }
   if (!shouldShowGmDock({ isGM, setting: getSetting(GM_DOCK_KEY) })) {
     try { existing?.agmPositioner?.destroy?.(); } catch { /* none */ }
     existing?.remove();

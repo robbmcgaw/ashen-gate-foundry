@@ -78,9 +78,9 @@ test('stylesheet: DOM order is the visual order (no order, no reverse), buttons 
 test('stylesheet: every corner anchors the block (bottom corners from the bottom, right corners right-aligned), and wide rows stay inside the screen', () => {
   const at = (corner, prop) => rules(new RegExp(`data-agm-dock-corner="${corner}"\\] #scene-controls$`)).some(b => new RegExp(`${prop}\\s*:`).test(b.body));
   assert.ok(at('top-left', 'top') && at('top-left', 'left'));
-  assert.ok(at('top-right', 'top') && at('top-right', 'right'));
+  assert.ok(at('top-right', 'top') && at('top-right', 'left'));
   assert.ok(at('bottom-left', 'bottom') && at('bottom-left', 'left'));
-  assert.ok(at('bottom-right', 'bottom') && at('bottom-right', 'right'));
+  assert.ok(at('bottom-right', 'bottom') && at('bottom-right', 'left'));
   assert.ok(at('custom', 'top') && at('custom', 'left'));
   const right = rules(/top-right"\] #scene-controls,/);
   assert.ok(right.some(b => /align-items:\s*flex-end/.test(b.body) && /max-width:\s*calc\(100vw/.test(b.body)));

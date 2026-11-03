@@ -1,3 +1,11 @@
+## 0.2.2
+
+**Fixes for the docked scene controls.**
+
+- **Players: the scene controls were not docked.** With the player dock and *Move players' scene controls under the player dock* on, a player's controls stayed in Foundry's own spot, because the GM-dock code, which also runs for players, switched the docked layout off right after the player dock switched it on. The docked layout now belongs to one profile at a time (player or GM), and the other profile no longer touches it.
+- **GM: the dock and controls swapped a few seconds after opening Battle Sim, Utilities, Quest Log or Renown.** Same cause, other direction: those windows make the Dock re-check its entries, and the player dock's re-check switched the GM's docked layout off. The player dock now leaves the layout alone for a GM.
+- **Right corners: the controls landed far from the right edge.** At the top-right and bottom-right corners (GM and player) the controls were measured from Foundry's left interface column, not the screen. They are now placed from the screen's width and their own measured width, so they line up under the dock, rows still wrap inside the screen, and the other corners and a dragged dock are unchanged.
+
 ## 0.2.1
 
 **Scene controls under the dock are two rows.** With *Move players' scene controls under the player dock* or *Move my scene controls under the GM dock* on, Foundry's scene controls were shown as two vertical columns. They are now two rows directly under the dock: the group buttons on the top row, the open group's tools on the bottom row, for both profiles.
