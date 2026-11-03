@@ -1,4 +1,4 @@
-/** The Codex window (Places, Things, Travel, GM Setup; internally still the Locations module): GM builder (list + editor + GM Setup) and the player viewer, one class. */
+/** The Codex window (Places, People, Things, Travel, GM Setup; internally still the Locations module): GM builder (list + editor + GM Setup) and the player viewer, one class. */
 import {MODULE_ID, THREATS, FIELDS, SECTIONS, BLOCKS, GM_ONLY_BLOCKS, DETAIL_PREFIX, LOOT_STATUSES, LOOT_STATUS_LABELS, NOTE_DOC_TYPES, FACTION_DOC_TYPES, NPC_DOC_TYPES, GATHERING, STATES, STATE_LABELS,
   DEFAULT_UNIDENTIFIED_LABEL, PIN_DEFAULTS, inheritedPin, esc, clone, threatLabel, normalizeLocation, normalizeLayout, reorder, effectiveConditions, mergeChildren, layoutWithChildren, newKey, newNode, nodeName, materialIdOf,
   hasUnpublishedChanges, parentMap, PARTY_NOTES, isPlaceable, passesConditions, EXOTIC_MODES, EXOTIC_CONDITIONS, normalizeExotics, isTierDefaultDc,
@@ -30,6 +30,7 @@ import {resetDayDialog} from './overland-reset.mjs';
 import {namesForUsers} from './who-names.mjs';
 import {OVERLAND_CONDITIONS, effectiveLocationConditions} from './overland-conditions.mjs';
 import {ThingsPane} from './things-ui.mjs';
+import {PeoplePane} from './people-ui.mjs';
 import {DEFAULT_UNIDENTIFIED_THING_LABEL} from './things.mjs';
 import {actorFacts, npcSuggestions, relinkPlan, applyRelink, shopsHere, shopsForPlayer, shopsApiState} from './people-shops.mjs';
 
@@ -126,6 +127,7 @@ const STATE_HINTS = {
 const hereNow = v => v?.active ? '<span class="ag-badge ag-badge--ok agl-active"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Here now</span>' : '';
 const travelAuto = () => { try { return game.settings.get(MODULE_ID, 'travelAutoConditions') === true; } catch { return false; } };
 const travelForPlayers = () => { try { return game.settings.get(MODULE_ID, 'travelForPlayers') === true; } catch { return false; } };
+const peopleForPlayers = () => { try { return game.settings.get(MODULE_ID, 'peopleForPlayers') !== false; } catch { return true; } };
 const thingsForPlayers = () => { try { return game.settings.get(MODULE_ID, 'thingsForPlayers') !== false; } catch { return true; } };
 const showOpens = () => { try { return game.settings.get(MODULE_ID, 'showOpensWindow') !== false; } catch { return true; } };
 const setting = (key, fallback) => { try { return game.settings.get(MODULE_ID, key) || fallback; } catch { return fallback; } };
@@ -300,11 +302,27 @@ export class LocationsApp extends Base {
   get things() {
     return this._things ??= new ThingsPane(this, {btn, tip, mark, notifyError, NOW});
   }
+  /** 0.54.0: the People tab's controller (own draft and unsaved-changes guard). */
+  get people() {
+    return this._people ??= new PeoplePane(this, {btn, tip, mark, notifyError, NOW});
+  }
+  /** 0.54.0 (GM): opens the window on the People tab with this person (an NPC id) selected; a player's window opens on the tab. Asks first when the open window holds unsaved edits. */
+  static async showPerson(id) {
+    const app = LocationsApp.instance?.rendered ? LocationsApp.instance : (LocationsApp.instance = new LocationsApp());
+    if (app.tab !== 'people' || (app.gm && id && id !== app.people.selectedId)) {
+      if (!(await app.confirmDiscard())) return app;
+      app.tab = 'people'; if (app.gm && id) app.people.select(id);
+    }
+    await app.render({force: true});
+    app.bringToFront?.();
+    if (app.gm) app.people.revealSelected(); else if (id) app.element?.querySelector?.(`[data-person="${CSS.escape(id)}"]`)?.scrollIntoView?.({block: 'nearest'});
+    return app;
+  }
   /** 0.19.0: unsaved location edits are tracked by the kit's guardDirty (it asks before they are discarded). */
   get locGuard() {
     return this._locGuard ??= guardDirty({status: () => this.element?.querySelector?.('[data-editor="location"] .ag-footer__status'), message: 'You have unsaved changes to this location.'});
   }
-  get dirty() { return this.locGuard.dirty || !!this._things?.dirty; }
+  get dirty() { return this.locGuard.dirty || !!this._things?.dirty || !!this._people?.dirty; }
   set dirty(v) { if (v) this.locGuard.markDirty(); else this.locGuard.markClean(); }
   /**
    * 0.19.0: an action that needs the saved record (Place on Scene, a state change) asks first
@@ -364,7 +382,7 @@ export class LocationsApp extends Base {
   clearFilters() { this.filters = emptyFilters(); this.query = ''; return this.render(); }
   /** Asks before unsaved location edits are thrown away (kit guardDirty: Keep editing is the default). */
   async confirmDiscard() {
-    return (await this.locGuard.confirm()) && (this._things ? await this._things.guard.confirm() : true);
+    return (await this.locGuard.confirm()) && (this._things ? await this._things.guard.confirm() : true) && (this._people ? await this._people.guard.confirm() : true);
   }
   async close(options = {}) {
     if (!(await this.confirmDiscard())) return this;
@@ -400,16 +418,17 @@ export class LocationsApp extends Base {
     const version = game.modules.get(MODULE_ID)?.version ?? '';
     // 0.20.0: Routes are retired (a route is a location of type Route): players get Locations only, the GM also GM Setup.
     // 0.39.0: Travel is the second tab for the GM, and for players while Travel for players is on; GM Setup stays last and GM-only.
-    const tabs = [['locations', 'Places', 'fa-map-location-dot'], ['things', 'Things', 'fa-gem'], ...(this.gm || travelForPlayers() ? [['travel', 'Travel', 'fa-person-hiking']] : []), ...(this.gm ? [['setup', 'GM Setup', 'fa-gears', true]] : [])];
+    const tabs = [['locations', 'Places', 'fa-map-location-dot'], ['people', 'People', 'fa-address-book'], ['things', 'Things', 'fa-gem'], ...(this.gm || travelForPlayers() ? [['travel', 'Travel', 'fa-person-hiking']] : []), ...(this.gm ? [['setup', 'GM Setup', 'fa-gears', true]] : [])];
     const tab = tabs.some(t => t[0] === this.tab) ? this.tab : 'locations';
     // Developer Tools offers "Convert routes to locations" only while the world still holds stored routes.
+    if (tab === 'setup') { try { this.peoplePending = this.gm && api().people ? await api().people.copyPending() : null; } catch { this.peoplePending = null; } }
     if (tab === 'setup') { try { this.convertPlan = await api().convertRoutes(); } catch (err) { console.warn(`${MODULE_ID} | route conversion preview`, err); this.convertPlan = null; } }
     return `<div class="agl-root ag-window">
       <header class="ag-header"><div class="ag-header__title"><h1><span class="ag-header__brand">Ashen Gate</span> | Codex</h1></div>
         <div class="ag-header__meta"><span class="ag-version">v${esc(version)}</span>${btn('help', 'Help', {kind: 'ghost sm', icon: 'fa-solid fa-circle-question'})}</div></header>
       ${tabs.length > 1 ? `<nav class="ag-tabs ag-tabs--scroll agl-maintabs" role="tablist" aria-label="Codex sections">${tabs.map(([k, l, icon, gmOnly]) =>
         `<button type="button" role="tab" data-tab="${k}" aria-selected="${tab === k}" class="${tab === k ? 'active' : ''}${gmOnly ? ' ag-tab--gm' : ''}" aria-controls="agl-pane"><i class="fa-solid ${icon}" aria-hidden="true"></i> ${l}</button>`).join('')}</nav>` : ''}
-      <div class="agl-pane" id="agl-pane">${tab === 'setup' ? this.setupHtml() : tab === 'travel' ? this.travelPane() : tab === 'things' ? this.things.html() : this.locationsHtml(list)}</div>
+      <div class="agl-pane" id="agl-pane">${tab === 'setup' ? this.setupHtml() : tab === 'travel' ? this.travelPane() : tab === 'people' ? await this.people.html() : tab === 'things' ? this.things.html() : this.locationsHtml(list)}</div>
     </div>`;
   }
   _replaceHTML(result, content) {
@@ -1577,6 +1596,9 @@ export class LocationsApp extends Base {
         <p class="agl-hint">On by default. Off: players still open the Codex, but the Things tab only explains that Things are turned off, and they receive none. It does not change Places or Travel, and Test players still see Things. Each Thing has its own Hidden, Unidentified or Revealed state and audience.</p>
         <div class="ag-field agl-field"><label for="agl-set-thing-label">Default unidentified Thing label</label><input id="agl-set-thing-label" type="text" maxlength="80" value="${esc(setting('unidentifiedThingLabel', DEFAULT_UNIDENTIFIED_THING_LABEL))}"></div>
         <p class="agl-hint">Players see this for an Unidentified Thing that has no label of its own. Saving re-labels existing ones.</p></section>
+      <section class="ag-card"><h3>People</h3>
+        <label class="ag-field ag-field--inline agl-switch"><input type="checkbox" id="agl-set-people" ${peopleForPlayers() ? 'checked' : ''}> Players can see People</label>
+        <p class="agl-hint">On by default. Off: players still open the Codex, but the People tab only explains that People are turned off, and they receive none. It does not change Places, Things or Travel, and Test players still see People. Each person has their own reveals on the People tab. A player's list is sent by the GM's client, so a GM must be connected for players to open it.</p></section>
       <section class="ag-card"><h3>Travel</h3>
         <label class="ag-field ag-field--inline agl-switch"><input type="checkbox" id="agl-set-travel" ${travelForPlayers() ? 'checked' : ''}> Travel for players</label>
         <p class="agl-hint">Shows players the Travel tab: the day, the destination, the party's modifiers, buttons to ask for an action and the journal. Off by default. Players never see your guidance, overrides or settings.</p>
@@ -1593,6 +1615,8 @@ export class LocationsApp extends Base {
       <details class="ag-devtools"><summary>Developer Tools</summary>
         <p class="agl-hint">Runs at once; not part of Save Changes. Adds four synthetic <code>[TEST]</code> locations. Existing locations are not changed.</p>
         ${btn('import-sample', 'Import [TEST] sample locations', {kind: 'sm', icon: 'fa-solid fa-flask'})}
+        <p class="agl-hint">People: copies the reveals, edits, notes and links you set in General Manager's NPC Codex to People for every NPC that has none here yet. It never changes or deletes anything in Manager, never replaces People you have already set, and is safe to run again.${this.peoplePending != null ? ` ${this.peoplePending} ${this.peoplePending === 1 ? 'person is' : 'people are'} waiting to be copied.` : ''}</p>
+        ${btn('copy-people', 'Copy people reveals from Manager…', {kind: 'sm', icon: 'fa-solid fa-clone'})}
         ${this.convertPlan?.total ? `<p class="agl-hint">Routes are retired. This world still holds ${this.convertPlan.total} stored route(s)${this.convertPlan.done.length ? `, ${this.convertPlan.done.length} already converted` : ''}. Convert makes a new location of type Route for each (you see a preview first); the stored routes stay as they are. Safe to run again.</p>
         ${btn('convert-routes', 'Convert routes to locations…', {kind: 'sm', icon: 'fa-solid fa-route'})}` : ''}</details>
       </div>
@@ -1706,6 +1730,8 @@ export class LocationsApp extends Base {
     if (root?.querySelector('#agl-set-things') && thingsOn !== thingsForPlayers()) await game.settings.set(MODULE_ID, 'thingsForPlayers', thingsOn);
     const thingLabel = root?.querySelector('#agl-set-thing-label')?.value.trim() || DEFAULT_UNIDENTIFIED_THING_LABEL;
     if (root?.querySelector('#agl-set-thing-label') && thingLabel !== setting('unidentifiedThingLabel', DEFAULT_UNIDENTIFIED_THING_LABEL)) await game.settings.set(MODULE_ID, 'unidentifiedThingLabel', thingLabel);
+    const peopleOn = root?.querySelector('#agl-set-people')?.checked === true;
+    if (root?.querySelector('#agl-set-people') && peopleOn !== peopleForPlayers()) await game.settings.set(MODULE_ID, 'peopleForPlayers', peopleOn);
     const travelOn = root?.querySelector('#agl-set-travel')?.checked === true;
     if (root?.querySelector('#agl-set-travel') && travelOn !== travelForPlayers()) await game.settings.set(MODULE_ID, 'travelForPlayers', travelOn);
     const autoOn = root?.querySelector('#agl-set-travel-auto')?.checked === true;
@@ -1723,6 +1749,7 @@ export class LocationsApp extends Base {
       if (!(await this.confirmDiscard())) return;
       this.tab = b.dataset.tab; if (this.draft) this.select(this.selectedId);
       if (this._things?.draft) this._things.select(this._things.selectedId);
+      if (this._people?.draft) this._people.select(this._people.selectedId);
       await this.render(); this.focusBack(`.agl-maintabs [data-tab="${b.dataset.tab}"]`);
     });
     // 0.48.0: GM Setup > Map Pins state tabs only show or hide panels (nothing re-renders), so the one draft survives a switch.
@@ -1824,6 +1851,7 @@ export class LocationsApp extends Base {
     });
     this.bindReorder(root);
     if (this.tab === 'things') this.things.bind(root);
+    if (this.tab === 'people') this.people.bind(root);
     for (const el of root.querySelectorAll('[data-action-change^="audience-"]')) el.addEventListener('change', () => this.onAudience(el).catch(notifyError));
     // AshenGateLocation places a pin when dropped on the canvas; AshenGateLocationMove (representative-only) only moves it into a folder.
     for (const row of root.querySelectorAll('.agl-row[draggable]')) row.addEventListener('dragstart', e => {
@@ -2029,6 +2057,7 @@ export class LocationsApp extends Base {
     const action = el.dataset.action;
     if (action === 'help') return this.help();
     if (action.startsWith('thing-')) return this.things.onAction(action, el);
+    if (action.startsWith('people-')) return this.people.onAction(action, el);
     if (action === 'ov-card') {
       const kind = el.dataset.kind;
       if (this.travelCard === kind) return this.travelCardClose();
@@ -2365,6 +2394,14 @@ export class LocationsApp extends Base {
         document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
         return;
       }
+      case 'copy-people': {
+        const plan = await api().people.copyFromManager({dryRun: true});
+        if (!plan.copied) { ui.notifications.info(`Nothing to copy: ${plan.skippedExisting} ${plan.skippedExisting === 1 ? 'person already has' : 'people already have'} People set up here, ${plan.noManagerState} had nothing saved in Manager.`); return this.render(); }
+        if (!(await confirmDialog(`Copy the NPC Codex state of ${plan.copied} ${plan.copied === 1 ? 'person' : 'people'} from General Manager to People? Manager keeps its own copy, and anyone who already has People set up here is skipped.`, {title: 'Copy people reveals?', yes: `Copy ${plan.copied}`}))) return;
+        const done = await api().people.copyFromManager();
+        ui.notifications[done.errors.length ? 'warn' : 'info'](`Copied ${done.copied} ${done.copied === 1 ? 'person' : 'people'} to People (${done.skippedExisting} already set up, ${done.noManagerState} with nothing saved in Manager).${done.errors.length ? ` Not copied: ${done.errors.join('; ')}` : ''}`);
+        await this.render(); return this.focusBack('[data-action="copy-people"]');
+      }
       case 'import-sample': {
         const res = await fetch(`modules/${MODULE_ID}/examples/test-locations.json`);
         return this.importJson(await res.json());
@@ -2607,7 +2644,9 @@ export class LocationsApp extends Base {
   help() {
     const topic = (title, items) => `<h3>${title}</h3><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
     const codexGM = topic('The Codex', [
-      'The Codex has <strong>Places</strong> (your locations, below), <strong>Things</strong> and <strong>Travel</strong>, plus <strong>GM Setup</strong> for you. People will join it later.',
+      'The Codex has <strong>Places</strong> (your locations, below), <strong>Things</strong> and <strong>Travel</strong>, plus <strong>GM Setup</strong> for you. <strong>People</strong> sits after Places.',
+      '<strong>People</strong> is the NPC Codex, now in the Codex: NPC records imported with General Manager, with who knows what. Pick a person, then <strong>Reveals</strong> (Hidden, Party or chosen characters per field, each saved at once; tick several fields and <strong>Apply</strong>, or use <strong>Reveal basics</strong>), <strong>Edit details</strong> (status, group, text edits that survive a re-import, what the party has learned, connections, your notes; <strong>Save Changes</strong>) and <strong>Player preview</strong>. <strong>Reveal to…</strong> on a row picks characters and fields in one window. Players see only the fields revealed to their characters, sent by your client, so a GM must be connected. <strong>Players can see People</strong> in GM Setup turns it on or off for players. <strong>Copy people reveals from Manager…</strong> (GM Setup, Developer Tools) copies what you already set in the NPC Codex; it changes nothing in Manager.',
+      '<strong>Who Can See It</strong> on a Thing can also be <em>Everyone else sees it as unidentified</em> (chosen players only): players you did not pick read only the unidentified label and teaser. The lore editor has no Secret button, because Things are player-facing.',
       '<strong>Things</strong> are lore cards for items and objects the whole party can look up, even when only one character holds the item. A Thing wraps any item (a world Item, an item on a character, or a compendium Item) or stands alone as a lore card with no item.',
       '<strong>Add Thing…</strong> (or drop an item on the Things tab, or use <em>Add to Codex</em> in an item sheet\'s header menu) makes a <em>Hidden</em> Thing: the name and image come from the item, the lore starts empty. An item can be in the Codex only once: if it already is, you are told which Thing it is and that Thing is selected. Write the lore in the editor, give it a group if you like, and <strong>Save Changes</strong>. <strong>Use item description</strong> copies the item\'s description into the lore (GM-only secret blocks are left out).',
       'It works like Places. <strong>Save Changes</strong> is private. <strong>Revealed</strong> publishes the saved content; <strong>Unidentified</strong> publishes only the label and teaser you wrote (never the name, image, lore or item); later edits reach players only after <strong>Publish</strong> (or <strong>Publish all changes…</strong>). <strong>Hidden</strong> withdraws it at once.',
@@ -2669,7 +2708,7 @@ export class LocationsApp extends Base {
         '<strong>Roll Tables</strong>: link world tables (or drop one, from a compendium too). Only you can <strong>Roll</strong>. A shown table lists its name for players, who can open it only if Foundry lets them.',
         'Old routes are kept in the world, unused. <strong>GM Setup → Developer Tools → Convert routes to locations…</strong> (only while the world has some) previews and then makes a Route location for each. Importing a Route record skips it: make a location with type Route instead.']),
       topic('Travel', [
-        '<strong>Travel</strong> (the third tab) keeps days on the road. It has three sub-tabs: <strong>Today</strong>, <strong>Journal</strong> and, for you only, <strong>Settings</strong>. The party shares <strong>3 actions a day</strong>: <strong>Travel</strong> (one neighbouring map tile, normally no check), <strong>Scout</strong> (roughly which way a known goal lies) and <strong>Explore</strong> (survey this tile and the ones next to it). Encounters, fights and talking cost none. It is a tally to help you adjudicate; it never rolls.',
+        '<strong>Travel</strong> (the fourth tab) keeps days on the road. It has three sub-tabs: <strong>Today</strong>, <strong>Journal</strong> and, for you only, <strong>Settings</strong>. The party shares <strong>3 actions a day</strong>: <strong>Travel</strong> (one neighbouring map tile, normally no check), <strong>Scout</strong> (roughly which way a known goal lies) and <strong>Explore</strong> (survey this tile and the ones next to it). Encounters, fights and talking cost none. It is a tally to help you adjudicate; it never rolls.',
         '<strong>Today</strong> shows the day, the actions left, the <strong>Destination today</strong> (you choose it once; Travel, Scout and Explore use it), the <strong>Pathfinder</strong>, <strong>Party is in</strong>, the three action buttons, waiting requests and the <strong>Modifiers</strong> card. Each action button, or <strong>Resolve…</strong> on a request, opens an <strong>Action preview</strong> with the cost, the survey range or Scout precision, the encounter pressure, the conditions that apply, a <em>Calculated</em> line and <em>GM guidance</em>. <strong>Resolve</strong> spends the cost, adds a card to the Journal and clears the request; <strong>Adjust cost</strong> and <strong>Override a condition</strong> change that one action only. <strong>Undo last</strong> gives back the cost and the previous area. <strong>New day…</strong> asks first, then gives the actions back, adds a day, sets the six conditions to 0 and clears the destination (the Pathfinder and the journal stay). <strong>Reset travel day…</strong> is for testing.',
         '<strong>Conditions</strong> are six levers you set yourself, 0 to 3, on the Modifiers card: Harsh Weather, Difficult Terrain, Poor Visibility, Warped Paths, Blight Taint, Ashen Menace. Choosing a destination never changes them. A place can save conditions (location editor, <strong>Travel conditions here</strong>); <strong>Apply conditions from &lt;place&gt;</strong> copies them onto the levers when you want, and a switch in GM Setup (off by default) does it for you when you set the destination or the party moves. The party\'s mitigation protects the party only.',
         '<strong>Players</strong> (when <strong>Travel for players</strong> is on in GM Setup) see the same Today and Journal. Their Modifiers card shows each condition in play with its level, what it means and how many steps are left after the party\'s gear, plus the party\'s bonuses. They never see your guidance, overrides, Mounted or Announce. <strong>Pathfinder:</strong> pick one player; their character\'s name shows to everyone. Only the Pathfinder can ask for Travel, Scout or Explore and propose the day\'s destination from places they can see (you confirm it); others see the buttons as read only. With no Pathfinder, any player can ask. It stays across days until you change it.',
@@ -2679,7 +2718,7 @@ export class LocationsApp extends Base {
       topic('Party Notes', [
         '<strong>Party Notes</strong> are written by the players, one at a time, on any location they can see. They are not your <em>Notes</em> section and are never published, exported or changed by an import. They have their own <strong>Save Party Notes</strong>; Save Changes never touches them. You can edit, take over or clear them. Hiding a location hides its Party Notes until it is visible again.'])
     ].join('')
-      : '<p>The Codex has <strong>Places</strong>, <strong>Things</strong> and, when your GM allows it, <strong>Travel</strong>. <strong>Things</strong> are lore cards for items and objects your GM has shared with you. Each group folds open or closed (Foundry remembers it for you). Some things show only a label and a hint until you learn more. <strong>Open Item…</strong> appears when you are allowed to view the item itself; otherwise the card is all there is to read.</p><p>These are the places your GM has revealed, under the Regions they are in (click a Region\'s name to open it, or its arrow button to fold or unfold it; folds are remembered for you). An unidentified pin on the map always shows its label. Places under <em>Unidentified</em>, or marked unidentified inside a folder, show only what you have heard so far. A <i class="fa-solid fa-location-dot"></i> pin after a folder\'s number means your party is somewhere inside it. Click a linked quest, faction, person, document or place to open it (a name with no link is one you may not open). Where your GM has allowed it, right-click a place\'s pin (or its row in the list) and choose <strong>Travel</strong>, or use the <strong>Travel</strong> button under the place\'s name, to view its scene; only you move. A <strong>Shops</strong> card appears when your GM has shown you a shop at that place; <strong>Open shop</strong> opens it.</p><p><strong>Party Notes</strong> are shared by the whole party. Click <em>Edit</em>, type, then <em>Save Party Notes</em>. One person edits at a time; everyone else sees who is editing. Saving works whether or not a GM is connected.</p><p>When your GM has turned on <strong>Travel for players</strong>, the <strong>Travel</strong> tab shows <em>Today</em> (the day, the actions left, the destination and the party\'s modifiers: the conditions in play and what your gear does about them) and the <em>Journal</em>. <strong>Travel</strong>, <strong>Scout</strong> and <strong>Explore</strong> open a card; <strong>Take Action</strong> asks the GM for that action; if your GM picked a <strong>Pathfinder</strong>, only that player can ask (and propose where to go). The GM decides and writes what the party learns on a journal card.</p><p>A place marked with <i class="fa-solid fa-user-lock"></i> is known only to some players. If the GM allows it, <em>Share with…</em> lets other players see it too (a GM must be connected).</p>';
+      : '<p>The Codex has <strong>Places</strong>, <strong>People</strong>, <strong>Things</strong> and, when your GM allows it, <strong>Travel</strong>. <strong>People</strong> are the characters your GM has told you about, with only what you have learned; some details show <em>Only you</em> because your character learned them alone. Press <strong>Refresh</strong> to ask the GM for the latest list.</p><p> <strong>Things</strong> are lore cards for items and objects your GM has shared with you. Each group folds open or closed (Foundry remembers it for you). Some things show only a label and a hint until you learn more. <strong>Open Item…</strong> appears when you are allowed to view the item itself; otherwise the card is all there is to read.</p><p>These are the places your GM has revealed, under the Regions they are in (click a Region\'s name to open it, or its arrow button to fold or unfold it; folds are remembered for you). An unidentified pin on the map always shows its label. Places under <em>Unidentified</em>, or marked unidentified inside a folder, show only what you have heard so far. A <i class="fa-solid fa-location-dot"></i> pin after a folder\'s number means your party is somewhere inside it. Click a linked quest, faction, person, document or place to open it (a name with no link is one you may not open). Where your GM has allowed it, right-click a place\'s pin (or its row in the list) and choose <strong>Travel</strong>, or use the <strong>Travel</strong> button under the place\'s name, to view its scene; only you move. A <strong>Shops</strong> card appears when your GM has shown you a shop at that place; <strong>Open shop</strong> opens it.</p><p><strong>Party Notes</strong> are shared by the whole party. Click <em>Edit</em>, type, then <em>Save Party Notes</em>. One person edits at a time; everyone else sees who is editing. Saving works whether or not a GM is connected.</p><p>When your GM has turned on <strong>Travel for players</strong>, the <strong>Travel</strong> tab shows <em>Today</em> (the day, the actions left, the destination and the party\'s modifiers: the conditions in play and what your gear does about them) and the <em>Journal</em>. <strong>Travel</strong>, <strong>Scout</strong> and <strong>Explore</strong> open a card; <strong>Take Action</strong> asks the GM for that action; if your GM picked a <strong>Pathfinder</strong>, only that player can ask (and propose where to go). The GM decides and writes what the party learns on a journal card.</p><p>A place marked with <i class="fa-solid fa-user-lock"></i> is known only to some players. If the GM allows it, <em>Share with…</em> lets other players see it too (a GM must be connected).</p>';
     return infoDialog('Codex Help', scrollHtml(gm));
   }
 }

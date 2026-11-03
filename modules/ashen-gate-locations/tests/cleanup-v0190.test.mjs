@@ -191,7 +191,7 @@ test('LOC-NAV-03: Party Notes buttons say what they save; 0.20.0: players get Lo
   const p = new LocationsApp(); p.render = async () => {};
   const html = await p._renderHTML();
   const tabs = [...html.matchAll(/role="tab" data-tab="(\w+)"/g)].map(m => m[1]);
-  assert.deepEqual(tabs, ['locations', 'things'], '0.52.0: Places and Things for a player, no Routes tab');
+  assert.deepEqual(tabs, ['locations', 'people', 'things'], '0.52.0: Places and Things for a player, no Routes tab');
   p.tab = 'routes';   // an old remembered tab falls back to Locations
   assert.doesNotMatch(await p._renderHTML(), /data-tab="routes"|agl-route/);
   p.tab = 'locations';

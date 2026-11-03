@@ -26,9 +26,9 @@ async function world() {
   game.user = gm;
   access = true; thingsOn = true; settings = {};
   const items = new Map([[SWORD.uuid, SWORD], [LAMP.uuid, LAMP]]);
-  const mod = {version: '0.53.0', active: true};
+  const mod = {version: '0.54.0', active: true};
   const playerIds = () => [player.id, p2.id, p3.id];
-  mod.api = createApi({version: '0.53.0', isGM: () => game.user.isGM, playerAccessEnabled: () => access, thingsForPlayers: () => thingsOn, setPlayerAccess: async v => { access = v; },
+  mod.api = createApi({version: '0.54.0', isGM: () => game.user.isGM, playerAccessEnabled: () => access, thingsForPlayers: () => thingsOn, setPlayerAccess: async v => { access = v; },
     readAll, writeAll, readViews, placeNote, open: () => {}, openLocation: () => {}, playerIds,
     things: {readAll: readThings, writeAll: writeThings, readViews: readThingViews, playerIds, resolveItem: async uuid => items.get(uuid) ?? null,
       canOpen: uuid => itemAccess(uuid, game.user, {fromUuidSync: u => items.get(u)}), open: async () => {}}});
@@ -221,7 +221,7 @@ test('Players can see Things off: the player tab keeps its place and shows an ex
   assert.match(await app._renderHTML(), /\[TEST\] Coin/);
   thingsOn = false;
   const html = await app._renderHTML();
-  assert.deepEqual([...html.matchAll(/role="tab" data-tab="(\w+)"/g)].map(m => m[1]), ['locations', 'things']);
+  assert.deepEqual([...html.matchAll(/role="tab" data-tab="(\w+)"/g)].map(m => m[1]), ['locations', 'people', 'things']);
   assert.match(html, /Things are turned off/); assert.match(html, /Players can see Things in GM Setup/);
   assert.doesNotMatch(html, /\[TEST\] Coin|agl-things-search|Shiny/);
   as(game, gm); thingsOn = true;
@@ -417,8 +417,8 @@ test('players are still refused every Things write in the API, new methods inclu
   assert.throws(() => api.openThing(t.id), /Only the GM/);
 });
 
-test('the window source: the module is 0.53.0 everywhere', () => {
+test('the window source: the module is 0.54.0 everywhere', () => {
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.53.0'); assert.match(m.download, /ashen-gate-locations-v0\.53\.0\/ashen-gate-locations\.zip$/);
-  assert.match(fs.readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8'), /const VERSION = '0\.53\.0'/);
+  assert.equal(m.version, '0.54.0'); assert.match(m.download, /ashen-gate-locations-v0\.54\.0\/ashen-gate-locations\.zip$/);
+  assert.match(fs.readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8'), /const VERSION = '0\.54\.0'/);
 });

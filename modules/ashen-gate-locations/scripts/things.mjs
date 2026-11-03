@@ -26,7 +26,11 @@ export function normalizeThingAudience(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
   const mode = r.mode === 'selected' ? 'selected' : 'everyone';
   const userIds = [...new Set((Array.isArray(r.userIds) ? r.userIds : []).filter(u => PLAYER_ID.test(u ?? '')))].slice(0, 100);
-  return {mode, userIds};
+  const out = {mode, userIds};
+  // 0.54.0, GM-only: with 'selected', everyone else sees an unidentified companion card instead of nothing (as Locations' `othersUnidentified`).
+  // Written only while on, so every Thing saved before 0.54.0 reads exactly as it did.
+  if (mode === 'selected' && r.othersUnidentified === true) out.othersUnidentified = true;
+  return out;
 }
 
 // ---------- lore text ----------
@@ -85,6 +89,11 @@ export function itemDescriptionLore(item) {
 
 // ---------- records ----------
 const PENDING = Symbol('item description resolved at publish');
+/** 0.54.0: the unidentified copy for the players outside a chosen audience: only the label and teaser, nothing of the real Thing. */
+function normalizeOthers(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  return {label: line(raw.label, 80), teaser: text(raw.teaser, 2000)};
+}
 /** Two snapshots show players the same thing. The item description text is not compared (it is read from the item when published). */
 function sameContent(a, b) {
   if (!a || !b) return false;
@@ -117,15 +126,20 @@ export function normalizeThingShow(raw) {
 /** One stored/imported record as a complete Thing. Unknown fields are dropped. */
 export function normalizeThing(raw = {}) {
   const r = raw && typeof raw === 'object' ? raw : {};
+  const key = PIN_KEY.test(r.key ?? '') ? r.key : '';
+  const audience = normalizeThingAudience(r.audience), others = audience.othersUnidentified === true;
   return {
     id: THING_ID.test(r.id ?? '') ? r.id : '',
-    key: PIN_KEY.test(r.key ?? '') ? r.key : '',
+    key,
     name: line(r.name, 120), img: safePath(r.img), group: line(r.group, 60), lore: text(r.lore, 20000),
     itemUuid: safeUuid(r.itemUuid), showLink: bool(r.showLink, true), show: normalizeThingShow(r.show),
     unidentifiedLabel: line(r.unidentifiedLabel, 80), teaser: text(r.teaser, 2000),
     state: THING_STATES.includes(r.state) ? r.state : 'hidden',
-    audience: normalizeThingAudience(r.audience),
-    published: normalizePublished(r.published)
+    audience,
+    published: normalizePublished(r.published),
+    // 0.54.0, GM-only play state of "Everyone else sees it as unidentified": the opaque key of the companion page (never the Thing's key) and the
+    // label and teaser published for it. Present only while the option is on; a Thing without it is byte-for-byte what 0.53.0 stored.
+    ...(others ? {companionKey: PIN_KEY.test(r.companionKey ?? '') && r.companionKey !== key ? r.companionKey : newPinKey(), othersPublished: normalizeOthers(r.othersPublished)} : {})
   };
 }
 export function newThingId(taken = []) {
@@ -155,11 +169,26 @@ export function publishable(raw, {itemDescription = PENDING} = {}) {
   if (t.showLink && t.itemUuid) out.itemUuid = t.itemUuid;
   return out;
 }
+/**
+ * 0.54.0: what the players OUTSIDE a chosen audience would see after Publish: {label, teaser} (the Thing's own unidentified label and teaser), or null when the
+ * option is off or the Thing is Hidden. Never the name, image, group, lore or item. `from` lets a caller use the already published label and teaser instead of the saved draft.
+ */
+export function publishableOthers(raw, {from = null} = {}) {
+  const t = normalizeThing(raw);
+  if (t.state === 'hidden' || t.audience.mode !== 'selected' || t.audience.othersUnidentified !== true) return null;
+  return {label: line(from?.label ?? t.unidentifiedLabel, 80), teaser: text(from?.teaser ?? t.teaser, 2000)};
+}
 /** Saved edits players do not see yet (only meaningful for a Thing that is not Hidden). */
 export function hasUnpublishedChanges(raw) {
   const t = normalizeThing(raw);
-  return t.state !== 'hidden' && !sameContent(publishable(t), t.published);
+  if (t.state === 'hidden') return false;
+  if (!sameContent(publishable(t), t.published)) return true;
+  const want = publishableOthers(t);
+  return !!want && JSON.stringify(want) !== JSON.stringify(t.othersPublished);
 }
+/** 0.54.0: does this Thing have a companion (an unidentified card for the players NOT in its chosen audience)? Chosen players, the option on, not Hidden, and published for them. */
+export const companionActive = t => !!t && t.audience?.mode === 'selected' && t.audience.othersUnidentified === true && t.state !== 'hidden'
+  && !!t.othersPublished && PIN_KEY.test(t.companionKey ?? '');
 export const inThingAudience = (t, userId) => t.audience?.mode !== 'selected' || (t.audience.userIds ?? []).includes(userId);
 
 /**
@@ -180,6 +209,17 @@ export function thingView(raw, {label = ''} = {}) {
   if (p.unidentified) return null;
   const view = {key: t.key, name: p.name};
   for (const k of ['img', 'group', 'lore', 'itemDescription', 'itemUuid']) if (k in p) view[k] = k === 'lore' || k === 'itemDescription' ? sanitizeLore(p[k]) : p[k];
+  return view;
+}
+/**
+ * 0.54.0: the player-safe view of a Thing's companion, the one card the players outside the audience read: {key: <companion key>, unidentified: true, name: label, teaser?}.
+ * Only the opaque companion key, the label (the Thing's own, else the world default) and the teaser: never the real name, key, id, image, group, lore, item or uuid.
+ */
+export function companionView(raw, {label = ''} = {}) {
+  const t = normalizeThing(raw);
+  if (!companionActive(t)) return null;
+  const view = {key: t.companionKey, unidentified: true, name: t.othersPublished.label || line(label, 80) || DEFAULT_UNIDENTIFIED_THING_LABEL};
+  if (t.othersPublished.teaser) view.teaser = t.othersPublished.teaser;
   return view;
 }
 /** Defence for a client: whatever a page flag says, a player holds only these fields (and only those present). */

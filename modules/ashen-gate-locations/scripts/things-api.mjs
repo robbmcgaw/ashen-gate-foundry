@@ -6,7 +6,7 @@
  * deps: {isGM(), playerAccessEnabled(), thingsForPlayers?(), things?: {readAll(), writeAll(list), readViews(), resolveItem(uuid) -> Item|null, playerIds?(), user?(), canOpen?(uuid), open?(uuid)}}
  */
 import {clone} from './model.mjs';
-import {THINGS_CONTRACT, THING_STATES, normalizeThing, normalizeThingAudience, newThing, publishable, hasUnpublishedChanges, itemDescriptionLore, exportThings, importThings,
+import {THINGS_CONTRACT, THING_STATES, normalizeThing, normalizeThingAudience, newThing, publishable, publishableOthers, hasUnpublishedChanges, itemDescriptionLore, exportThings, importThings,
   loreForSave, duplicateItemMessage, UNTITLED_THING} from './things.mjs';
 
 export function createThingsApi(deps) {
@@ -35,6 +35,8 @@ export function createThingsApi(deps) {
     if (t.state === 'revealed' && t.show.itemDescription && t.itemUuid) { try { const item = await svc().resolveItem(t.itemUuid); if (item) itemDescription = itemDescriptionLore(item); } catch { itemDescription = ''; } }
     return publishable(t, {itemDescription});
   };
+  /** 0.54.0: the label and teaser the players outside a chosen audience see, refreshed whenever the Thing is published (null when the option is off). */
+  const refreshOthers = (t, opts) => { const o = publishableOthers(t, opts); if (o) t.othersPublished = o; else delete t.othersPublished; };
   const gmOut = t => ({...clone(t), unpublished: hasUnpublishedChanges(t)});
   const views = () => (deps.things ? svc().readViews() : []);
 
@@ -69,7 +71,8 @@ export function createThingsApi(deps) {
       const twin = t.itemUuid && t.itemUuid !== old?.itemUuid ? thingForItem(list, t.itemUuid, old?.id ?? '') : null;
       if (twin) throw duplicateError(twin);
       t.lore = loreForSave(t.lore);
-      if (old) t = {...t, id: old.id, key: old.key, state: old.state, audience: old.audience, published: old.published};
+      if (old) t = {...t, id: old.id, key: old.key, state: old.state, audience: old.audience, published: old.published,
+        ...(old.companionKey ? {companionKey: old.companionKey, othersPublished: old.othersPublished} : {})};   // 0.54.0: play state, kept like the audience
       else t = newThing(t, list.map(x => x.id));
       await svc().writeAll([...list.filter(x => x.id !== t.id), t]);
       return gmOut(t);
@@ -97,12 +100,16 @@ export function createThingsApi(deps) {
       if (!THING_STATES.includes(state)) throw new Error(`Unknown state "${state}"; use ${THING_STATES.join(' or ')}.`);
       const {list, thing} = findGM(ref);
       thing.state = state;
-      thing.published = state === 'hidden' ? thing.published : await snapshot(thing);
+      if (state !== 'hidden') { thing.published = await snapshot(thing); refreshOthers(thing); }
       await svc().writeAll(list);
       return gmOut(thing);
     },
-    /** {mode: 'everyone' | 'selected', userIds?}: 'selected' with one id is a single player. Enforced by page ownership. Applies at once. */
-    async setAudience(ref, {mode, userIds} = {}) {
+    /**
+     * {mode: 'everyone' | 'selected', userIds?, othersUnidentified?}: 'selected' with one id is a single player. Enforced by page ownership. Applies at once.
+     * 0.54.0: `othersUnidentified` (boolean, only has an effect with 'selected', default off): the players who are not chosen read one unidentified card (the Thing's
+     * label and teaser) instead of nothing, on its own page with its own opaque key. Never the real name, image, group, lore or item.
+     */
+    async setAudience(ref, {mode, userIds, othersUnidentified} = {}) {
       requireGM();
       const {list, thing} = findGM(ref);
       if (mode !== undefined && mode !== 'everyone' && mode !== 'selected') throw new Error('Unknown audience; use everyone or selected.');
@@ -110,7 +117,13 @@ export function createThingsApi(deps) {
       const known = deps.things?.playerIds ? new Set(deps.things.playerIds()) : null;
       const unknown = known ? (userIds ?? []).filter(u => !known.has(u) && !thing.audience.userIds.includes(u)) : [];
       if (unknown.length) throw new Error(`Not a player in this world: ${unknown.join(', ')}.`);
-      thing.audience = normalizeThingAudience({mode: mode ?? thing.audience.mode, userIds: userIds ?? thing.audience.userIds});
+      if (othersUnidentified !== undefined && typeof othersUnidentified !== 'boolean') throw new TypeError('othersUnidentified must be true or false.');
+      thing.audience = normalizeThingAudience({mode: mode ?? thing.audience.mode, userIds: userIds ?? thing.audience.userIds, othersUnidentified: othersUnidentified ?? thing.audience.othersUnidentified});
+      // Turning it on publishes only the label and teaser that players already see (or, when the Thing is not yet Unidentified, the saved ones); off removes the companion.
+      if (thing.audience.othersUnidentified === true) {
+        thing.companionKey = normalizeThing(thing).companionKey;
+        refreshOthers(thing, {from: thing.state === 'unidentified' && thing.published?.unidentified ? thing.published : null});
+      } else { delete thing.companionKey; delete thing.othersPublished; }
       await svc().writeAll(list);
       return gmOut(thing);
     },
@@ -120,6 +133,7 @@ export function createThingsApi(deps) {
       const {list, thing} = findGM(ref);
       if (thing.state === 'hidden') throw new Error(`${thing.name} is hidden. Reveal it first.`);
       thing.published = await snapshot(thing);
+      refreshOthers(thing);
       await svc().writeAll(list);
       return gmOut(thing);
     },
@@ -128,7 +142,7 @@ export function createThingsApi(deps) {
     async publishAll() {
       requireGM();
       const list = all(), todo = list.filter(hasUnpublishedChanges);
-      for (const t of todo) t.published = await snapshot(t);
+      for (const t of todo) { t.published = await snapshot(t); refreshOthers(t); }
       if (todo.length) await svc().writeAll(list);
       return {published: todo.length, ids: todo.map(t => t.id)};
     },

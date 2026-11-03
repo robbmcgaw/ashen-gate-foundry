@@ -21,14 +21,23 @@ import {createEmbed, EMBED_MODES, EMBED_CONTRACT} from './embed.mjs';
 import {isTestPlayer} from './ag-test-players.mjs';
 import {readThings, writeThings, readThingViews} from './things-store.mjs';
 import {itemAccess, addItemWithNotice, DEFAULT_UNIDENTIFIED_THING_LABEL} from './things.mjs';
+import {createPeopleService, PEOPLE_QUERY, SOURCE_MODULE, rawFlag} from './people-service.mjs';
+import {isNpcDefinition} from './people.mjs';
+import {askRevealTo} from './people-reveal-dialog.mjs';
 
-const VERSION = '0.53.0';
+const VERSION = '0.54.0';
 const playerAccessEnabled = () => game.settings.get(MODULE_ID, 'playerAccessEnabled') === true;
 /** Player Access as `user` (default: this client) sees it: the world setting, or ON for a Test player (ag-test-players/1, set in General Manager). */
 const playerAccessFor = (user = game.user) => playerAccessEnabled() || isTestPlayer(user, game);
 /** 0.53.0: the separate "Players can see Things" switch (default on), as `user` sees it: a Test player always counts as on, like Player Access. */
 const thingsEnabled = () => game.settings.get(MODULE_ID, 'thingsForPlayers') !== false;
 const thingsFor = (user = game.user) => thingsEnabled() || isTestPlayer(user, game);
+/** 0.54.0: the separate "Players can see People" switch (default on), as `user` sees it: a Test player always counts as on. */
+const peopleEnabled = () => game.settings.get(MODULE_ID, 'peopleForPlayers') !== false;
+const peopleFor = (user = game.user) => peopleEnabled() || isTestPlayer(user, game);
+/** May `user` read People? Player Access and the People switch (each ON for a Test player). The GM service re-checks this for every player query. */
+const peopleAccess = user => playerAccessFor(user) && peopleFor(user);
+let peopleSvc = null;
 const mayOpen = () => isGM() || playerAccessFor();
 /** Text of a TableResult (V13+ name/description; older text), without markup. */
 const resultText = r => String(r?.name || r?.description || r?.text || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -94,6 +103,13 @@ Hooks.once('init', () => {
     name: 'Codex — Players can see Things', scope: 'world', config: false, type: Boolean, default: true, restricted: true,
     onChange: () => { listChanged(); const app = LocationsApp.instance; if (app?.rendered) app.render().catch(notifyError); }
   });
+  // 0.54.0: People for players (GM Setup), independent of Player Access, Things and Travel. Off: players see an explanation on the People tab and the api refuses their reads.
+  game.settings.register(MODULE_ID, 'peopleForPlayers', {
+    name: 'Codex — Players can see People', scope: 'world', config: false, type: Boolean, default: true, restricted: true,
+    onChange: () => { const app = LocationsApp.instance; if (app?.rendered) app.render().catch(notifyError); }
+  });
+  // Players ask the active GM's client for the people revealed to them (point to point, V13+); only a GM answers.
+  if (globalThis.CONFIG) { CONFIG.queries ??= {}; CONFIG.queries[PEOPLE_QUERY] = (data, options) => peopleSvc ? peopleSvc.handleQuery(data, options) : {ok: false, message: 'People are not ready yet.'}; }
   // 0.53.0: the label an Unidentified Thing shows when it has none of its own. Changing it re-labels the player pages.
   game.settings.register(MODULE_ID, 'unidentifiedThingLabel', {
     name: 'Codex — Unidentified Thing label', scope: 'world', config: false, type: String, default: DEFAULT_UNIDENTIFIED_THING_LABEL, restricted: true,
@@ -200,12 +216,15 @@ Hooks.once('ready', () => {
   const travel = createTravelChannel({users: game.users, currentUser: () => game.user, isPrimaryGM, service: overland, socket: game.socket});
   // Moves the old secret keys out of the public setting once, on the primary GM's client (safe to run again).
   if (isPrimaryGM()) overland.migrate().catch(notifyError);
+  peopleSvc = createPeopleService({game, moduleId: MODULE_ID, access: peopleAccess});
   mod.api = createApi({
     overland,
     embed: {contract: EMBED_CONTRACT, modes: [...EMBED_MODES], mount: embed.mount},
     listContext,
     // 0.42.0: which players count as "this character's player" for the Personal badge in a partner's list (GM: its owners; a player: themself if they own it).
     playersOfActor: actorId => playersOfActor(actorId, {users: game.users, actors: game.actors, viewer: game.user}),
+    // 0.54.0: Codex People (people-service.mjs, people-api.mjs). The GM's client answers the players' queries.
+    people: peopleSvc, openPlayerView: id => LocationsApp.showPerson(id), openRevealTo: id => openRevealDialog(id),
     version: VERSION, isGM, playerAccessEnabled: playerAccessFor, playerAccessSetting: playerAccessEnabled, thingsForPlayers: () => thingsFor(),
     // 0.33.0 Travel: the current user and a way to find a scene by uuid (null when this client does not hold it).
     currentUser: () => game.user,
@@ -233,6 +252,14 @@ Hooks.once('ready', () => {
     openThing: ref => LocationsApp.showThing(ref),
     notes: {readGM: readNotes, readPlayer: readPlayerNotes, request: notes.request, userId: () => game.user?.id, isActive: notes.isActive, nameOf: notes.nameOf}
   });
+  if (isGM() && isPrimaryGM()) {
+    // 0.54.0: copies Manager's NPC Codex state to People for every NPC that has none yet. Re-runnable, never changes Manager's flags, never replaces People state.
+    peopleSvc.copyFromManager().then(r => {
+      if (r.copied) { console.info(`${MODULE_ID} | People: copied ${r.copied} NPC Codex state(s) from General Manager (${r.skippedExisting} already set up, ${r.noManagerState} with nothing to copy)`);
+        ui.notifications?.info(`Codex: copied the NPC Codex reveals of ${r.copied} ${r.copied === 1 ? 'person' : 'people'} from General Manager to People. Manager's own copy is untouched.`); }
+      if (r.errors.length) console.warn(`${MODULE_ID} | People copy`, r.errors);
+    }).catch(notifyError);
+  }
   if (isGM()) {
     const legacy = legacyJournalCount();
     if (legacy) console.info(`${MODULE_ID} | ignoring ${legacy} Journal(s) from Locations 0.8.x (test data); delete them when you no longer need them.`);
@@ -339,5 +366,29 @@ Hooks.on('getHeaderControlsApplicationV2', (app, controls) => {
         if (!api?.things) return;
         addItemWithNotice(api.things, doc.uuid, {notify: ui.notifications, open: id => api.openThing(id)}).catch(notifyError);
       }});
+  } catch (err) { console.warn(`${MODULE_ID} |`, err); }
+});
+
+// 0.54.0: Reveal to… from outside the People tab (an NPC Actor sheet, a macro). GM only; the api re-checks.
+async function openRevealDialog(id) {
+  const people = game.modules.get(MODULE_ID)?.api?.people;
+  if (!people) return null;
+  const pick = await askRevealTo({entry: people.get(id), characters: people.characters()});
+  if (!pick) return null;
+  const result = await people.setRevealMany(id, {fields: pick.fields, mode: pick.mode, characters: pick.characters});
+  ui.notifications?.info(result.message);
+  const app = LocationsApp.instance;
+  if (app?.rendered && app.tab === 'people') app.render().catch(notifyError);
+  return result;
+}
+// GM-only "Reveal in People…" in the header menu of an NPC Actor sheet (feature-detected like Add to Codex; any problem leaves the sheet as it was).
+Hooks.on('getHeaderControlsApplicationV2', (app, controls) => {
+  try {
+    const doc = app?.document;
+    if (!isGM() || doc?.documentName !== 'Actor' || !Array.isArray(controls)) return;
+    const def = rawFlag(doc, SOURCE_MODULE, 'source')?.definition;
+    if (!isNpcDefinition(def) || controls.some(c => c?.action === 'agRevealInPeople')) return;
+    controls.push({icon: 'fa-solid fa-address-book', label: 'Reveal in People…', action: 'agRevealInPeople', visible: () => isGM(),
+      onClick: () => { openRevealDialog(def.id).catch(notifyError); }});
   } catch (err) { console.warn(`${MODULE_ID} |`, err); }
 });

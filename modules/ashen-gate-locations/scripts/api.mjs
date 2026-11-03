@@ -19,6 +19,7 @@ import {OVERLAND_CONTRACT} from './overland.mjs';
 import {playerPlaces} from './travel-places.mjs';
 import {MODIFIER_CONTRACT, MODIFIER_SCOPE, TARGET_IDS, validateModifiers} from './travel-modifiers.mjs';
 import {createThingsApi} from './things-api.mjs';
+import {createPeopleApi} from './people-api.mjs';
 import {planBulk, applyArchive, applyRestore, applyDelete, idsWithPrefix} from './bulk.mjs';
 
 export const PLAYER_ACCESS_CONTRACT = 'ag-player-access/1';
@@ -159,9 +160,12 @@ export function createApi(deps) {
   };
 
   const things_ = createThingsApi(deps);
+  const people_ = createPeopleApi(deps);
   const api = {
     /** 0.52.0 Codex > Things (contract ag-codex-things/1). Feature-detect: `typeof api.things === 'object'`. */
     things: things_,
+    /** 0.54.0 Codex > People (contract ag-codex-people/1), the NPC Codex moved here from General Manager. Feature-detect: `typeof api.people === 'object'`. */
+    people: people_,
     version: deps.version,
     GATHERING,
     STATES,
@@ -414,6 +418,8 @@ export function createApi(deps) {
       const out = {created: result.created.map(l => l.id), skipped: result.skipped, errors: result.errors, retired: result.retired};
       // 0.52.0: a `things` list in the same file is imported too (existing ids skipped; new ones arrive Hidden and unpublished).
       if (Array.isArray(pkg.things) && deps.things) out.things = await things_.importThings(pkg.things);
+      // 0.54.0: a `people` block fills in only NPCs that have no saved People state yet; anything the GM has set is never overwritten.
+      if (pkg.people && typeof pkg.people === 'object' && deps.people) out.people = await people_.importBlock(pkg.people);
       return out;
     },
     /**
@@ -439,6 +445,8 @@ export function createApi(deps) {
       const pkg = exportPackage(Array.isArray(ids) ? all.filter(l => ids.includes(l.id)) : all);
       // 0.52.0: Codex Things travel in a top-level `things` list (absent when there are none, so older readers see the same file as before).
       if (!Array.isArray(ids) && deps.things) { const things = things_.exportThings(); if (things.length) pkg.things = things; }
+      // 0.54.0: People reveal state per NPC id (no Actor data), left out when nothing is saved, so older readers see the same file as before.
+      if (!Array.isArray(ids) && deps.people) { const people = people_.exportBlock(); if (people) pkg.people = people; }
       return pkg;
     },
     /**
