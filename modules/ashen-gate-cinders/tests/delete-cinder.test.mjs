@@ -34,7 +34,7 @@ const items=[
 const tables=[bfJournal('J1','BF-TEST-BODY','[TEST] Body',[{id:'jolt',text:'[TEST] A jolt.',effect:{status:'poisoned',rounds:1}},{id:'ache',text:'[TEST] An ache.'},{id:'scar',text:'[TEST] A scar.'}]),
   bfJournal('J2','BF-TEST-MIND','[TEST] Mind',[{id:'whisper',text:'[TEST] A whisper.'},{id:'omen',text:'[TEST] An omen.'}])];
 const setPath=(obj,path,value)=>{const k=path.split('.');let o=obj;for(const p of k.slice(0,-1))o=o[p]??={};o[k.at(-1)]=structuredClone(value);};
-const gm={id:'gm',isGM:true,name:'GM'},alice={id:'u1',isGM:false,name:'Alice'},bob={id:'u2',isGM:false,name:'Bob'};
+const gm={id:'gm',isGM:true,active:true,name:'GM'},alice={id:'u1',isGM:false,active:true,name:'Alice'},bob={id:'u2',isGM:false,active:true,name:'Bob'};
 function makeActor(id,ownerId){
   const actor={id,name:`[TEST] ${id}`,type:'character',flags:{},items:[],effects:[],system:{attributes:{hp:{value:20}}},
     get isOwner(){return game.user.isGM||game.user.id===ownerId;},testUserPermission:(u)=>u.isGM||u.id===ownerId,

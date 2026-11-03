@@ -16,7 +16,7 @@ const MOD='ashen-gate-cinders',DEF='MUT-TEST-EMBER';
 const tree={id:'TEST-EMBER-TREE',name:'[TEST] Ember',sourceRef:DEF,provider:{kind:'cinder_milestone',maxPoints:16},nodes:[]};
 const items=[{id:'W0',uuid:'Item.W0',documentName:'Item',type:'feat',name:'[TEST] Ember Cinder',ownership:{default:2},system:{},testUserPermission:()=>true,
   flags:{'ashen-gate-manager':{source:{sourceId:DEF,entityType:'Mutation',status:'approved',visibility:'player',definition:{id:DEF,entity_type:'Mutation',cinder:{schema:'ag-cinder/0.1'}}}}}}];
-const gm={id:'gm',isGM:true,name:'GM'},alice={id:'u1',isGM:false,name:'Alice'};
+const gm={id:'gm',isGM:true,active:true,name:'GM'},alice={id:'u1',isGM:false,active:true,name:'Alice'};
 function makeActor(id,ownerId,flags={}){
   const actor={id,name:`[TEST] ${id}`,type:'character',flags:structuredClone(flags),items:[],effects:[],system:{},
     get isOwner(){return game.user.isGM||game.user.id===ownerId;},testUserPermission:u=>u.isGM||u.id===ownerId,

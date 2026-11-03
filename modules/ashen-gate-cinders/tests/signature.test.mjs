@@ -95,7 +95,7 @@ const items=[
   worldItem('W7','POWER-TEST-WARD','[TEST] Ward','Power',{power:{schema:'ag-power/0.1',kind:'signature_passive',standard:{summary:'[TEST] Always warded.'}}},WARD_EFFECT)];
 const tables=[bf('J1','BF-TEST-BODY','[TEST] Body',[{id:'jolt',text:'[TEST] A jolt.'},{id:'ache',text:'[TEST] An ache.'}])];
 const setPath=(obj,path,value)=>{const k=path.split('.');let o=obj;for(const p of k.slice(0,-1))o=o[p]??={};o[k.at(-1)]=structuredClone(value);};
-const gm={id:'gm',isGM:true,name:'GM'},alice={id:'u1',isGM:false,name:'Alice'},bob={id:'u2',isGM:false,name:'Bob'};
+const gm={id:'gm',isGM:true,active:true,name:'GM'},alice={id:'u1',isGM:false,active:true,name:'Alice'},bob={id:'u2',isGM:false,active:true,name:'Bob'};
 class Items extends Array {get(id){return this.find(i=>i.id===id);}}
 const ops={created:0,deleted:0};
 function makeActor(id,ownerId){

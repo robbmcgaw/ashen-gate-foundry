@@ -89,6 +89,10 @@ if (strain?.contract === 'ag-strain/1') {
 Content schema (Cinder, Power and Backfire-table blocks, Strain config): [`docs/cinder-strain-schema.md`](../../docs/cinder-strain-schema.md).
 Modifiers on perks and items: [`docs/modifiers-schema.md`](../../docs/modifiers-schema.md).
 
+## Socket messages (0.18.1)
+
+A player's Push, Use or socket-change request goes to the connected GMs only, and the answer to that player only; no other client receives either.
+
 ## Relation to other modules
 
 Independent module with its own id, settings and flags. It uses Skill Trees only through its public `api.accounts` (`ag-tree-accounts/1`: `treeBySource`, `account`, `setAccount`, `grants`, `legacyData`) and its hooks:
