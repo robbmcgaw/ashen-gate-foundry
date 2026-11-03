@@ -88,9 +88,9 @@ function fakePage(data,world,parent){
 function makeWorld({access=true,hubShown=true,startAt=1}={}){
  const gm={id:'gm',name:'GM',isGM:true,active:true},alice={id:'alice',name:'Alice',isGM:false,active:true},bob={id:'bob',name:'Bob',isGM:false,active:true};
  const users=[gm,alice,bob];users.get=id=>users.find(u=>u.id===id);
- const bus=[];// socket: every client hears every emit (Foundry does not echo to the sender; nor does this)
+ const bus=[];// socket: delivers to the listed recipients only (Foundry does not echo to the sender; nor does this)
  const world={nextSetting:startAt,users,entries:[],access,hubShown,current:gm,changes:0,me:()=>world.current,changed(){world.changes++;},bus,stores:new Map()};
- const socket=owner=>({emit:(ch,msg)=>{assert.equal(ch,`module.${MOD}`);bus.push(msg);for(const [u,store] of world.stores)if(u!==owner)world.as(u,()=>store.onSocket(msg,owner));},on:()=>{}});
+ const socket=owner=>({emit:(ch,msg,opts)=>{assert.equal(ch,`module.${MOD}`);assert.ok(Array.isArray(opts?.recipients)&&opts.recipients.length,'every emit is addressed');bus.push(msg);(world.rec??=[]).push([msg.type,[...opts.recipients]]);for(const [u,store] of world.stores)if(u!==owner&&opts.recipients.includes(u))world.as(u,()=>store.onSocket(msg,owner));},on:()=>{}});
  world.as=(user,fn)=>{const prev=world.current;world.current=users.get(user);try{return fn();}finally{world.current=prev;}};
  world.store=userId=>{if(!world.stores.has(userId))world.stores.set(userId,createJournalStore({moduleId:MOD,users:()=>users,me:()=>world.current,entries:()=>world.entries,
   createEntry:async data=>{world.entries.push(fakeEntry(data,world));world.changed();},folderId:async()=>'folder-gj',

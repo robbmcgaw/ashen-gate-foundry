@@ -29,7 +29,7 @@ import {postedCards} from './board-store.mjs';
 import {gmBoard,playerBoard,gmList as boardRows,cardGroups,filterPostings} from './board-ui.mjs';
 const cardsMatching=(cards,search)=>cards.filter(c=>matchesCard(c,search)).length;
 
-const VERSION='0.33.1';
+const VERSION='0.33.2';
 let instance=null;
 let objectiveConsumer=null;
 let questDefinitionReader=null;

@@ -1,3 +1,12 @@
+## 0.33.2 — 2026-11-03
+
+**Game Journal socket messages are addressed.** No data, settings, API or window changes.
+
+- **Requests go to the connected GM clients only, the receipt to the requester only.** A player's New session or Rename session request (`journal-request`) and the GM's answer (`journal-receipt`, which carries the new session id) used to reach every connected client. Both are now sent with Foundry's `recipients` option, and nothing is sent when there is nobody to send it to. With no GM connected the existing "A GM must be connected..." message stays.
+- **Receivers check the sender.** A receipt is accepted only when Foundry names a GM as its sender; a request is accepted only when its sender is the user it names (a missing sender is refused).
+- `show-quest` (Show to Players) was already addressed and is unchanged. No other message is sent.
+- Tests are mocked sockets and users; they prove the addressing and the sender checks in code, not what The Forge's socket delivers.
+
 ## 0.33.1 — 2026-11-03
 
 **NPC links follow the move to People.** The NPC Codex moved from General Manager to Codex's **People**, so the quest giver picker now lists people from People (in Codex).

@@ -16,6 +16,8 @@ Three objective types share one model: `QUEST-*`, `ORDER-*` (crafting, productio
 
 ## Game Journal (0.16.0, updated 0.21.0)
 
+Socket (0.33.2): the New session and Rename session requests go to the connected GM clients only, and the answer to the player who asked only.
+
 - **New session** (GM or a player; a player needs a GM connected) creates *Session N* (`SESSION-001`, `SESSION-002`, …) with a party journal and one journal per player user. Name and optional subtitle can be changed by the GM and by whoever started it.
 - Players switch between **My journal** and **Party journal**; the GM picks the party journal or any player's journal (read only) from **Journal**. Search covers session names and the pages the viewer may read.
 - Toolbar: bold, italic, underline, strikethrough, highlight, title heading, heading, subheading, normal text, bulleted and numbered lists, quote and divider. Stored as HTML with those tags only (no attributes, no links, images or scripts). **Auto format…** previews a conservative tidy-up (spacing, blank lines, bullet and numbered lines to lists, punctuation spacing, lone `Title:`/ALL CAPS lines to headings) and **Undo auto format** reverses it.
