@@ -1,0 +1,103 @@
+/**
+ * The window's data, built from the state for ONE viewer. This is where "players see only their own requests and results"
+ * is enforced for everything the window and the read API show: a player's model contains only characters they own,
+ * only the public fields of their requests, and a result only after the GM released it. Pure: no Foundry globals.
+ *
+ * deps: {state, cfg, library ({id: activity}), user: {id, isGM}, isOwner(userId, actorId), actorInfo(actorId) -> {name, img}|null}
+ */
+import {TYPE_LABELS, PAY_LABELS, KIND_LABELS, LIVE_STATUSES} from './constants.mjs';
+import {activePeriod} from './ops.mjs';
+import {budgetOf, slotMap, requestList, capacityOf, countLabel, approvalNeeded} from './rules.mjs';
+
+const GM_STATUS = {pending: 'Waiting for approval', approved: 'Approved', rejected: 'Declined', cancelled: 'Cancelled'};
+const PLAYER_STATUS = {pending: 'Waiting for GM', approved: 'Approved', rejected: 'Declined', cancelled: 'Cancelled'};
+
+export function statusLabel(r, gm) {
+  if (r.status === 'resolved') return gm ? (r.result.released ? 'Released' : 'Resolved, not released') : (r.result.released ? 'Done' : 'Approved');
+  return (gm ? GM_STATUS : PLAYER_STATUS)[r.status] ?? '';
+}
+export const rangeLabel = (r, unit) => (r.span === 1 ? `${unit} ${r.start}` : `${unit}s ${r.start} to ${r.start + r.span - 1}`);
+
+/** One request as the viewer may see it. A player never gets gm_note, an unreleased result or the real status behind "Approved". */
+export function requestView(r, deps, library = deps.library) {
+  const gm = deps.user.isGM === true, period = deps.state.periods[r.periodId];
+  const unit = period?.unit ?? deps.cfg.unit;
+  const activity = r.activityId ? library[r.activityId] : null;
+  const out = {
+    id: r.id, actorId: r.actorId, actorName: deps.actorInfo(r.actorId)?.name ?? 'Unknown character',
+    name: activity?.name ?? (r.external ? r.external.source : 'Activity'), kind: activity ? KIND_LABELS[activity.kind] ?? '' : '',
+    start: r.start, span: r.span, range: rangeLabel(r, unit), status: gm ? r.status : (r.status === 'resolved' && !r.result.released ? 'approved' : r.status),
+    statusLabel: statusLabel(r, gm), gold: r.gold, pay: r.pay_source, payLabel: PAY_LABELS[r.pay_source] ?? '', reply: r.reply,
+    details: r.inputs?.details ?? '', spell: r.inputs?.spell ?? '', level: r.inputs?.level ?? null, external: Boolean(r.external),
+    resultReady: r.status === 'resolved' && r.result.released, announced: r.result.announced === true,
+    result: r.status === 'resolved' && (gm || r.result.released) ? r.result.text : '',
+  };
+  if (gm) { out.gmNote = r.gm_note; out.released = r.result.released; out.periodId = r.periodId; }
+  return out;
+}
+
+function characterView(period, actorId, deps) {
+  const info = deps.actorInfo(actorId), b = budgetOf(period, actorId), map = slotMap(period, actorId);
+  const gm = deps.user.isGM === true;
+  const slots = Array.from({length: capacityOf(period, actorId)}, (_, i) => {
+    const r = map.get(i + 1);
+    return {n: i + 1, request: r ? requestView(r, deps) : null, first: r ? r.start === i + 1 : false};
+  });
+  const mine = requestList(period).filter(r => r.actorId === actorId).sort((a, b) => a.created - b.created || a.id.localeCompare(b.id)).map(r => requestView(r, deps));
+  const live = requestList(period).filter(r => r.actorId === actorId && LIVE_STATUSES.includes(r.status));
+  let status = 'Has not chosen';
+  if (live.some(r => r.status === 'pending')) status = 'Waiting for GM';
+  else if (live.length && live.every(r => r.status === 'resolved' && r.result.released)) status = 'Done';
+  else if (live.length) status = `Chose: ${live.map(r => deps.library[r.activityId]?.name ?? 'Activity').filter((n, i, a) => a.indexOf(n) === i).join(', ')}`;
+  return {
+    actorId, name: info?.name ?? 'Unknown character', img: info?.img ?? '', mine: deps.isOwner(deps.user.id, actorId), ...b, slots, requests: mine, status,
+    summary: `${countLabel(b.remaining, period.unit)} left · ${status}`, gmView: gm,
+  };
+}
+
+export function activityView(a, cfg) {
+  return {id: a.id, name: a.name, summary: a.summary, description: a.description, category: a.category, kind: a.kind, kindLabel: KIND_LABELS[a.kind] ?? '',
+    slots: a.slots, gold: a.gold, payLabel: PAY_LABELS[a.pay_source] ?? '', visibility: a.visibility, needsApproval: approvalNeeded(a, cfg), status: a.status, adapter: a.adapter, registered: a.registered === true};
+}
+
+/** The period as this viewer may see it: null while it is only being set up (players), or when there is none. */
+export function buildModel(deps) {
+  const {state, cfg, user} = deps, gm = user.isGM === true;
+  const p = activePeriod(state);
+  const visible = p && (gm || p.status === 'presented') ? p : null;
+  const own = visible ? visible.participants.filter(x => gm || deps.isOwner(user.id, x.actorId)) : [];
+  const period = visible && {
+    id: visible.id, label: visible.label, type: visible.type, typeLabel: TYPE_LABELS[visible.type], status: visible.status,
+    statusLabel: visible.status === 'setup' ? 'Not yet presented' : 'Presented', length: visible.length, unit: visible.unit,
+    lengthLabel: countLabel(visible.length, visible.unit), carryOver: visible.carryOver, maxActivities: visible.maxActivities,
+    activityIds: visible.activities,
+  };
+  const activities = Object.values(deps.library).filter(a => gm || a.visibility === 'players').map(a => activityView(a, cfg)).sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
+  const characters = visible ? own.map(x => characterView(visible, x.actorId, deps)) : [];
+  // The GM's queue: everything of the open period, plus work left over from an ended one (approved but not resolved, or resolved but not released).
+  const open = r => r.status === 'pending' || r.status === 'approved' || r.status === 'resolved';
+  const queue = gm ? Object.values(state.periods).flatMap(per => requestList(per).filter(r => open(r) && (per === p || r.status === 'approved' || (r.status === 'resolved' && !r.result.released))))
+    .sort((a, b) => a.created - b.created || a.id.localeCompare(b.id)).map(r => requestView(r, deps)) : [];
+  // A player's released results, from this downtime and from ended ones (their own characters only).
+  const results = !gm ? Object.values(state.periods).flatMap(per => requestList(per).filter(r => deps.isOwner(user.id, r.actorId) && r.status === 'resolved' && r.result.released))
+    .sort((a, b) => b.created - a.created || b.id.localeCompare(a.id)).map(r => requestView(r, deps)) : [];
+  return {
+    role: gm ? 'gm' : 'player', unit: cfg.unit, settings: {unit: cfg.unit, requireApproval: cfg.requireApproval, scribing: cfg.scribing}, period, characters, activities, queue, results,
+    offered: visible ? visible.activities.map(id => deps.library[id]).filter(a => a && (gm || a.visibility === 'players')).map(a => activityView(a, cfg)) : [],
+    log: logEntries(deps),
+  };
+}
+
+/** Activity log, newest first. A player sees only public lines about their own characters (and the period's public lines). */
+export function logEntries(deps) {
+  const gm = deps.user.isGM === true;
+  const rows = [];
+  for (const p of Object.values(deps.state.periods)) {
+    for (const e of p.events) {
+      if (!gm && (e.gm || (e.actorId && !deps.isOwner(deps.user.id, e.actorId)))) continue;
+      if (!gm && !e.actorId && p.status === 'setup') continue;
+      rows.push({id: e.id, at: e.at, text: e.text, period: p.label, actorId: e.actorId});
+    }
+  }
+  return rows.sort((a, b) => b.at - a.at || b.id.localeCompare(a.id));
+}

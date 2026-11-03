@@ -420,3 +420,13 @@ test('Location overlandConditions (Locations 0.40.0, GM only, optional) takes on
   assert.match((await checkContent(pack([withOc({'harsh-weather': 1.5})]))).errors.join('\n'), /whole number from 0 to 3/);
   assert.match((await checkContent(pack([withOc(['harsh-weather'])]))).errors.join('\n'), /must be an object/);
 });
+
+test('ag-downtime-source/0.1 files are checked with Downtime\'s own validator, and a bad record is refused with its reason', async () => {
+  const activity = (over = {}) => ({id: 'DT-ACT-TEST-ONE', status: 'draft', name: '[TEST] Tinkering', kind: 'custom', slots: 2, gold: null, pay_source: 'gm', requires_approval: null, visibility: 'players', ...over});
+  const file = activities => ({schema_version: 'ag-downtime-source/0.1', package: {id: 'DT-PKG-TEST', name: '[TEST] Package'}, activities});
+  const good = await checkContent(file([activity()]), 'x.json');
+  assert.equal(good.kind, 'downtime'); assert.deepEqual(good.errors, []);
+  assert.match((await checkContent(file([activity({slots: 0})]), 'x.json')).errors[0], /slots must be/);
+  assert.match((await checkContent(file([activity({color: 'red'})]), 'x.json')).errors[0], /unknown field "color"/);
+  assert.match((await checkContent({...file([activity()]), schema_version: 'ag-downtime-source/9'}, 'x.json')).errors[0], /schema_version/);
+});

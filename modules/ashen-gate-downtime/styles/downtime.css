@@ -1,0 +1,15 @@
+/* Ashen Gate | Downtime: layout only. Colours, sizes, spacing and radii come from the shared kit (ag-ui.css) tokens. */
+.agdt-app .window-content{padding:0;background:var(--ag-surface);color:var(--ag-text)}
+.agdt-root,.agdt-popup{display:flex;flex-direction:column;height:100%}
+.agdt-pane{flex:1 1 auto;padding:var(--ag-space-3) var(--ag-space-4);display:flex;flex-direction:column;gap:var(--ag-space-3);min-height:0;overflow:auto}
+.agdt-panel{display:flex;flex-direction:column;gap:var(--ag-space-3);padding-top:var(--ag-space-3)}
+.agdt-check{display:flex;align-items:center;gap:var(--ag-space-2)}
+.agdt-check input{margin-right:var(--ag-space-2)}
+.agdt-text{white-space:pre-line;overflow-wrap:anywhere}
+.agdt-result .agdt-text{display:block;margin-top:var(--ag-space-1)}
+.agdt-log .ag-row__title{font-weight:400}
+.agdt-help details{margin-bottom:var(--ag-space-2)}
+.agdt-help summary{cursor:pointer;font-weight:600}
+.agdt-announce h3{margin:0 0 var(--ag-space-1)}
+.agdt-popup .agdt-pane{gap:var(--ag-space-2)}
+@media (prefers-reduced-motion: reduce){.agdt-app *{transition:none !important;animation:none !important}}

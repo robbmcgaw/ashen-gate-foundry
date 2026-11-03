@@ -1,0 +1,18 @@
+# Changelog
+
+## 0.1.0
+
+First release of Ashen Gate | Downtime.
+
+- **Periods and slots.** The GM sets up a Short, Long or Extended period and presents it to the players. Each character gets one slot per interval (a day by default). Extended can be any whole number. The counts for Short and Long, and the name of one slot, are editable in GM Setup.
+- **Activities.** Four general activities come with the module: Crafting, Research, Scribing and Working. They carry no invented costs or times: where a rule or the GM has not given a value it is empty and the GM decides when approving. Scribing takes its time and gold from the spell level, using two GM Setup values.
+- **Plan and submit.** A player adds activities to free slots (an activity can fill several), then submits them to the GM. They see only their own characters, requests and results.
+- **Approval and results.** Every request waits for the GM by default (one setting, with a per-activity override). The GM approves, adjusts or declines, writes a result, then releases results: each affected player gets a small pop-up with their own result and an optional Announce to the table button. Nothing is announced automatically; unreleased results are visible only to the GM.
+- **Cost.** Each activity names who pays (the character, the party stash, or the GM decides). No amounts are set by default, and nothing is taken from anyone automatically.
+- **Time.** Unspent time is lost unless the downtime keeps it for next time. An optional limit on activities each is off by default.
+- **Log.** A log of requests, approvals and results; players see their own lines.
+- **Import.** Activity files in the module's own format (`ag-downtime-source/0.1`): Activities tab → Import file…. The checker refuses a bad record and says why; it never repairs. Importing never touches downtimes or requests.
+- **API (`ag-downtime/1`).** `getPeriod`, `getBudget`, `registerActivity`, `request`, `charge`, `onResolved` and a GM-only `resolve`, plus GM methods under `api.gm`. Every GM method refuses a non-GM.
+- **Access.** Player Access (`ag-player-access/1`) and Test players (`ag-test-players/1`) work as in the other modules. Launcher: Actors sidebar → Downtime.
+- GM Setup also stores the campsite picture, campfire position and panel look for the Camp view.
+- Not in this release: the Camp view, adapters for other modules, automatic gold payment.

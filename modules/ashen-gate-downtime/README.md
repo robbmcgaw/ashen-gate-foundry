@@ -1,0 +1,61 @@
+# Ashen Gate | Downtime
+
+Module ID `ashen-gate-downtime` · Foundry V14 · dnd5e 6 (2024 rules). Works on its own; no other Ashen Gate module is needed. Open it from **Actors sidebar → Downtime** (everyone allowed in; the GM always).
+
+The GM sets aside a stretch of time between adventures. Each character gets one **slot** per day (the unit name is a setting). Players fill their slots with activities, the GM approves and resolves them, and the GM releases results.
+
+## The flow
+
+1. **Period** (GM): choose Short, Long or Extended, the activities on offer and the characters, then **Set up downtime**. Players see nothing yet.
+2. **Present to players…** (GM). Each player now sees one slot per day.
+3. **Downtime** (player): pick an activity and its first slot, **Add to plan**; an activity can span several slots. **Submit to GM** sends the plan.
+4. **Requests** (GM): **Approve…**, **Adjust…** or **Decline…**; later **Write result…**.
+5. **Release results** (GM): each affected player gets a pop-up with their own result and an optional **Announce to the table** button. Nothing is announced automatically. Until released, only the GM can read a result.
+6. **End downtime…** (GM). Unspent time is lost unless the period keeps it for next time.
+
+Resting is separate: this module does not touch rests.
+
+## Tabs
+
+Downtime · Activities · Log (everyone) · Period · Requests · GM Setup (GM only, marked, last).
+
+## Activities
+
+Four generic activities are added the first time the GM opens the module: **Crafting**, **Research**, **Scribing**, **Working**. They are plain records with no invented mechanics. A time, cost or check that no rule or GM has given stays empty, and the GM decides when approving.
+
+- **Scribing** copies a spell into a spellbook. Its time is *slots per spell level* and its gold *gold per spell level*, both in GM Setup (the gold starts at 50, the 2024 rule's figure, which has not been checked against the book; the time is a starting value).
+- Each activity names who pays: the character, the party stash, or the GM decides. No amounts are set by default and no gold is moved automatically.
+- **Import file…** adds more from an `ag-downtime-source/0.1` file. This is the module's own import; General Manager does not import it. A bad record is refused with the reason and never repaired. Importing never touches downtimes or requests.
+
+## GM Setup
+
+- **Periods**: slots in a Short and a Long period (starting values 1 and 7, change them freely), a suggested Extended length (30; any whole number can be typed when setting up), the name of one slot (day), most activities each (off), keep unspent time by default (off), **Require GM approval** (on).
+- **Scribing**: slots per spell level (1) and gold per spell level (50).
+- **Camp**: campsite picture (16:9, about 1920x1080 WebP or JPG under 500 KB, calm edges and a calm strip along the top), campfire position, panel look. Saved for the Camp view.
+- **Access**: Player Access.
+
+## Public API (`ag-downtime/1`)
+
+`game.modules.get('ashen-gate-downtime').api`. Compare `api.contract === 'ag-downtime/1'`, not the module version.
+
+| Call | Who | Does |
+|---|---|---|
+| `getPeriod()` | viewer | The open period (players only once presented), or `null` |
+| `getBudget(actor)` | owner or GM | `{total, spent, remaining, unit}`, or `null` |
+| `registerActivity(def)` | any | Offer an activity for this session only (never saved); returns a function that withdraws it |
+| `request({actorId, activityId, start, span?, inputs?})` | owner or GM | Ask for an activity; resolves `{requestId, status}` |
+| `charge(actor, amount, {source, reason})` | owner or GM | Spend slots for another module's work (no approval) |
+| `onResolved(fn)` | any | Called on the GM's client when a request is resolved (public fields); returns a function that stops it |
+| `resolve(requestId, {text})` | GM only | Write a result (hidden until released) |
+| `gm.*` | GM only | `saveConfig`, `createPeriod`, `presentPeriod`, `closePeriod`, `approve`, `adjust`, `reject`, `release`, `importActivities`, … |
+| `playerAccess` | | `ag-player-access/1` |
+
+Every GM method refuses a non-GM in the data layer before reading or changing anything. A player's own actions (request, cancel, announce) go to the GM's client over the module socket, which re-checks the sender, Player Access, ownership and the rules. `api.extensions.extendedGathering` is a reserved name for a possible later feature (gathering during an Extended period); nothing registers there yet.
+
+## State
+
+World settings (GM write, readable by every client like other Ashen Gate state): `state` (periods, requests, log), `library` (activities), `config` (GM Setup). Nothing is stored on Actors. Nothing campaign-specific ships with the module.
+
+## Tests
+
+`node scripts/check.mjs ashen-gate-downtime` (Node 22, mocked Foundry). These prove logic, not the live Foundry UI.

@@ -82,6 +82,7 @@ export const DOCK_LAUNCHERS = Object.freeze([
   Object.freeze({ id: 'ashen-gate-locations', label: 'Codex', icon: 'fa-solid fa-map-location-dot', order: 50 }),
   Object.freeze({ id: 'ashen-gate-headquarters', label: 'Headquarters', icon: 'fa-solid fa-building', order: 60 }),
   Object.freeze({ id: 'ashen-gate-cinders', label: 'Cinders', icon: 'fa-solid fa-fire', order: 70 }),
+  Object.freeze({ id: 'ashen-gate-downtime', label: 'Downtime', icon: 'fa-solid fa-campground', order: 80 }),
   Object.freeze({ id: 'ashen-gate-utilities', label: 'Utilities', icon: 'fa-solid fa-dice-d20', order: 100 })
 ]);
 
