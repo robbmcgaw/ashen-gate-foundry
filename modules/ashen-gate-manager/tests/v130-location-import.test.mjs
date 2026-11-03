@@ -84,11 +84,11 @@ test('without Locations the rows are skipped and the note says how many', async 
   assert.equal(locationsApi(game), null);
   assert.equal(locationsApi({modules: new Map()}), null);
   assert.equal(locationsApi({modules: new Map([['ashen-gate-locations', {active: true, api: {}}]])}), null, 'an old Locations without importLocations is treated as unavailable');
-  assert.equal(locationsNote(pkg.records, null), '8 location records skipped: enable Locations');
+  assert.equal(locationsNote(pkg.records, null), '8 location records skipped: enable Codex');
   assert.equal(locationsNote(pkg.records, {}), null);
   const rows = previewRows(pkg, {api: null}).filter(r => r.kind === 'Location');
   assert.equal(rows.length, 8);
-  assert.ok(rows.every(r => r.action === 'skipped' && /enable Locations/.test(r.reason)));
+  assert.ok(rows.every(r => r.action === 'skipped' && /enable Codex/.test(r.reason)));
   assert.ok((await applyLocations(pkg.records.filter(isLocationRecord), null)).every(r => r.status === 'skipped'));
 });
 

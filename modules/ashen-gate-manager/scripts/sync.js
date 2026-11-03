@@ -897,8 +897,8 @@ function planModuleRows(set, ctx, rows, errors) {
   const endpoints = new Set(locationIds ?? []);
   for (const r of records) if (isLocationRecord(r) && ['create', 'update'].includes(planLocation(r, {existingIds: locationIds, includeDrafts: drafts, updateExisting: upd}).action)) endpoints.add(r.id);
   for (const r of records) {
-    if (isLocationRecord(r)) push(r, 'Locations', 'Location', planLocation(r, {existingIds: locationIds, includeDrafts: drafts, updateExisting: upd}), {line: set.records.get(r.id).manifest.package_id});
-    else if (isRouteRecord(r)) push(r, 'Locations', 'Route', planRoute(r, {existingIds: ctx.routeIds ?? null, locationIds: endpoints, includeDrafts: drafts, updateExisting: upd}), {line: set.records.get(r.id).manifest.package_id});
+    if (isLocationRecord(r)) push(r, 'Codex', 'Location', planLocation(r, {existingIds: locationIds, includeDrafts: drafts, updateExisting: upd}), {line: set.records.get(r.id).manifest.package_id});
+    else if (isRouteRecord(r)) push(r, 'Codex', 'Route', planRoute(r, {existingIds: ctx.routeIds ?? null, locationIds: endpoints, includeDrafts: drafts, updateExisting: upd}), {line: set.records.get(r.id).manifest.package_id});
     else if (isShopRecord(r)) push(r, 'Utilities', r.entity_type, planShop(r, {existingIds: ctx.shopIds ?? null, includeDrafts: drafts, updateExisting: upd}), {line: set.records.get(r.id).manifest.package_id});
   }
   for (const file of set.specialistFiles) {

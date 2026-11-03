@@ -11,8 +11,8 @@ const rec=(refs)=>({id:'MAT-TEST-LINKER',entity_type:'Material',scope:'generic_r
 const opt=target_id=>({relation:'related_to',target_id,mode:'optional'});
 
 test('0.44.2: id prefixes map to the owning module; Manager-imported ids map to none',()=>{
-  assert.equal(ownerModuleFor('LOC-TEST-PLACE').label,'Locations');
-  assert.equal(ownerModuleFor('RTE-TEST-ROAD').label,'Locations');
+  assert.equal(ownerModuleFor('LOC-TEST-PLACE').label,'Codex');
+  assert.equal(ownerModuleFor('RTE-TEST-ROAD').label,'Codex');
   assert.equal(ownerModuleFor('FACTION-TEST-GUILD').label,'Renown');
   assert.equal(ownerModuleFor('DEITY-TEST-SUN').label,'Renown');
   assert.equal(ownerModuleFor('QUEST-TEST-ONE').label,'Quest Log');
@@ -27,7 +27,7 @@ test('0.44.2: absent optional links to other modules are moduleLinks, not warnin
   assert.equal(g.warnings.length,1);
   assert.match(g.warnings[0],/ZZZ-TEST-NONE absent/);
   assert.deepEqual(g.moduleLinks,[
-    'MAT-TEST-LINKER: links to Locations record LOC-TEST-PLACE (imported separately).',
+    'MAT-TEST-LINKER: links to Codex record LOC-TEST-PLACE (imported separately).',
     'MAT-TEST-LINKER: links to Renown record FACTION-TEST-GUILD (imported separately).'
   ]);
   assert.doesNotMatch(g.moduleLinks.join(' '),/missing|absent/i);
@@ -66,5 +66,5 @@ test('0.44.2: preview keeps module links out of warnings and shows them in an in
 test('0.44.2: legacy validation names the owning module on a required link too',()=>{
   const pkg=structuredClone(JSON.parse(read('../samples/demo-package.json')));pkg.records[1].refs=['LOC-TEST-GONE'];
   const errors=validatePackage(pkg,new Map());
-  assert.ok(errors.some(e=>/unresolved required reference LOC-TEST-GONE\. It is a Locations record/.test(e)),errors.join('\n'));
+  assert.ok(errors.some(e=>/unresolved required reference LOC-TEST-GONE\. It is a Codex record/.test(e)),errors.join('\n'));
 });

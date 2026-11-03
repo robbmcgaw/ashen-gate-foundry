@@ -112,7 +112,7 @@ test('1 versions: inactive, too old and not installed modules', async () => {
   assert.ok(rows.some(r => r.status === 'WARN' && /Renown 0\.8\.3 is installed but not active/.test(r.text)));
   assert.ok(rows.some(r => r.status === 'WARN' && /Quest Log 0\.5\.2 is older than 0\.6\.0/.test(r.text)));
   assert.ok(rows.some(r => r.status === 'N-A' && r.text === 'Utilities is not installed.'));
-  assert.ok(rows.some(r => r.status === 'PASS' && r.text === 'Locations 1.8.1 is active.'));
+  assert.ok(rows.some(r => r.status === 'PASS' && r.text === 'Codex 1.8.1 is active.'));
   assert.equal(compareVersions('1.10.0', '1.9.9'), 1);
   assert.equal(compareVersions('0.6.0', '0.6'), 0);
 });
@@ -126,8 +126,8 @@ test('2 storage: missing API fails, throwing store fails, empty warns, not insta
   game.modules.get('ashen-gate-quest-manager').api.getGMSource = id => id === 'QUEST-TEST-SECRET' ? null : {id};
   const rows = by(await runPreSessionCheck(game, {now}), 'GM storage');
   const find = label => rows.find(r => r.text.startsWith(label));
-  assert.equal(find('Locations GM Data').status, 'N-A');
-  assert.match(find('Locations GM Data').text, /not installed/);
+  assert.equal(find('Codex GM Data').status, 'N-A');
+  assert.match(find('Codex GM Data').text, /not installed/);
   assert.equal(find('Quest GM sources').status, 'FAIL');
   assert.match(find('Quest GM sources').text, /QUEST-TEST-SECRET/);
   assert.equal(find('Skill Trees definitions').status, 'WARN');
@@ -148,7 +148,7 @@ test('3 Player Access: hidden launcher warns, unreadable warns, inactive and mis
   assert.ok(rows.some(r => r.status === 'WARN' && /^Profession Ledger: Player Access could not be read/.test(r.text)));
   assert.ok(rows.some(r => r.status === 'N-A' && r.text === 'Headquarters: not installed.'));
   assert.ok(rows.some(r => r.status === 'N-A' && /^Utilities: not active/.test(r.text)));
-  assert.ok(rows.some(r => r.status === 'PASS' && /^Locations: Player Access on/.test(r.text)));
+  assert.ok(rows.some(r => r.status === 'PASS' && /^Codex: Player Access on/.test(r.text)));
   assert.deepEqual(rec.writes, []);
 });
 
@@ -179,8 +179,8 @@ test('5 leak scan: hidden/unidentified location, unrevealed quest and gm Item na
   game.modules.get('ashen-gate-quest-manager').api.listVisible = () => [{id: 'QUEST-TEST-OPEN', summary: 'Find the silent pact and the Ember Crown.'}];
   const out = await runPreSessionCheck(game, {now});
   const fails = by(out, 'Leak scan').filter(r => r.status === 'FAIL').map(r => r.text);
-  assert.ok(fails.includes('The name of hidden location LOC-TEST-VAULT appears in Locations player card LOC-TEST-TOWN.'));
-  assert.ok(fails.includes('The name of unidentified location LOC-TEST-RUIN appears in Locations player card LOC-TEST-RUIN.'));
+  assert.ok(fails.includes('The name of hidden location LOC-TEST-VAULT appears in Codex player card LOC-TEST-TOWN.'));
+  assert.ok(fails.includes('The name of unidentified location LOC-TEST-RUIN appears in Codex player card LOC-TEST-RUIN.'));
   assert.ok(fails.includes('The name of unrevealed quest QUEST-TEST-SECRET appears in Quest Log player view QUEST-TEST-OPEN.'));
   assert.ok(fails.includes('The name of gm-visibility Item ITEM-TEST-CROWN appears in Quest Log player view QUEST-TEST-OPEN.'));
   assert.ok(fails.includes('gm-visibility Item ITEM-TEST-SHIELD is visible to players (Item ownership).'));
@@ -195,7 +195,7 @@ test('5 leak scan: clean views pass; modules without a player projection say cou
   assert.match(rows[0].text, /No hidden name in 3 player views \(checked against 3 hidden records\)/);
   for (const t of ['Renown', 'Skill Trees', 'Headquarters']) assert.ok(rows.some(r => r.status === 'N-A' && r.text.startsWith(`${t}: could not check`)), t);
   const old = healthy({overrides: {modules: {'ashen-gate-locations': {id: 'ashen-gate-locations', active: true, version: '1.2.0', api: {listLocations: () => []}}}}});
-  assert.ok(by(await runPreSessionCheck(old.game, {now}), 'Leak scan').some(r => r.status === 'N-A' && /^Locations: could not check/.test(r.text)));
+  assert.ok(by(await runPreSessionCheck(old.game, {now}), 'Leak scan').some(r => r.status === 'N-A' && /^Codex: could not check/.test(r.text)));
 });
 
 test('6 migration: unsettled inheritance switch warns with a pending Region notice; settled passes; old Locations is N-A', async () => {
@@ -258,10 +258,10 @@ test('0.45.1: Locations 0.18.0 (renumbered from 1.18.0) passes Module versions a
   const {game} = healthy();
   game.modules.get('ashen-gate-locations').version = '0.18.0';
   const out = await runPreSessionCheck(game, {now});
-  assert.ok(by(out, 'Module versions').some(r => r.status === 'PASS' && r.text === 'Locations 0.18.0 is active.'));
+  assert.ok(by(out, 'Module versions').some(r => r.status === 'PASS' && r.text === 'Codex 0.18.0 is active.'));
   assert.deepEqual(by(out, 'Migration').map(r => r.status), ['PASS', 'PASS', 'PASS']);
   // A Locations without the API Manager needs warns by what is missing, whatever its number says.
   const bare = healthy({overrides: {modules: {'ashen-gate-locations': {id: 'ashen-gate-locations', active: true, version: '9.0.0', api: {listLocations: () => []}}}}});
   const rows = by(await runPreSessionCheck(bare.game, {now}), 'Module versions');
-  assert.ok(rows.some(r => r.status === 'WARN' && /^Locations 9\.0\.0 does not offer importLocations, previewLocation/.test(r.text)));
+  assert.ok(rows.some(r => r.status === 'WARN' && /^Codex 9\.0\.0 does not offer importLocations, previewLocation/.test(r.text)));
 });

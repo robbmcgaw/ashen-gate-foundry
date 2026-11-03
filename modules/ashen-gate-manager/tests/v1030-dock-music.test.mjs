@@ -102,7 +102,7 @@ test('CSS: round, 44px, visible focus, pressed is not colour only, Ashen Gate ke
 test('popout position memory and the other toggles are untouched', async () => {
   const src = read('../scripts/player-dock.js');
   assert.match(src, /combat: \(\) => toggleTab\('combat', 'popout'/); assert.match(src, /music: \(\) => toggleTab\('playlists', 'tab'/);
-  const m = JSON.parse(read('../module.json')); assert.equal(m.version, '0.103.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.103.0/ashen-gate-manager.zip'));
+  const m = JSON.parse(read('../module.json')); assert.equal(m.version, '0.103.1'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.103.1/ashen-gate-manager.zip'));
 });
 
 // ---- Macros button (beside Combat)

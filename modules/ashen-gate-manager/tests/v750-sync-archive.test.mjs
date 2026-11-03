@@ -353,7 +353,7 @@ test('without the API: Locations and Quest records show as "Not archived: needs 
   const plan = world.plan(coreOnly(r));
   const info = plan.rows.filter(x => x.notArchived);
   assert.deepEqual(info.map(x => x.id).sort(), ['LOC-KEEP', 'LOC-OLD', 'QST-OLD']);
-  assert.match(info.find(x => x.id === 'LOC-OLD').reason, /Not archived: needs a Locations update/);
+  assert.match(info.find(x => x.id === 'LOC-OLD').reason, /Not archived: needs a Codex update/);
   assert.match(info.find(x => x.id === 'QST-OLD').reason, /Not archived: needs a Quest Log update/);
   assert.equal(plan.counts.notArchived, 3);
   assert.equal(plan.rows.filter(x => x.group === 'archive' && x.external).length, 0);

@@ -27,7 +27,7 @@ test('0.44.3: links to records that exist in the owning module resolve by id, no
   assert.deepEqual(r.issues,[]);
   assert.deepEqual(r.bindings,[],'no UUID binding is invented for another module\'s record');
   assert.deepEqual(r.moduleLinks.map(l=>l.target_id),ids);
-  assert.equal(r.moduleLinks[0].module,'Locations');
+  assert.equal(r.moduleLinks[0].module,'Codex');
   assert.equal(r.moduleLinks.at(-1).module,'Utilities');
   // Required links to existing records resolve too.
   assert.deepEqual(resolveTypedRefs([req('LOC-TEST-PLACE')],empty,[],moduleRecordLookup(fullWorld())).issues,[]);
@@ -36,7 +36,7 @@ test('0.44.3: links to records that exist in the owning module resolve by id, no
 test('0.44.3: a record the owning module has not imported yet is informational; truly unowned ids stay missing',()=>{
   const r=resolveTypedRefs([opt('LOC-TEST-LATER'),opt('SHOP-TEST-LATER'),opt('ZZZ-TEST-NONE')],empty,[],moduleRecordLookup(fullWorld()));
   assert.deepEqual(r.issues.map(i=>[i.level,i.message]),[
-    ['info','Optional link LOC-TEST-LATER: will link when Locations imports it.'],
+    ['info','Optional link LOC-TEST-LATER: will link when Codex imports it.'],
     ['info','Optional link SHOP-TEST-LATER: will link when Utilities imports it.'],
     ['warning','Optional link ZZZ-TEST-NONE: missing.']
   ]);
@@ -53,7 +53,7 @@ test('0.44.3: an inactive or absent owning module is never read and is named in 
   assert.equal(read,false);
   assert.deepEqual(r.issues.map(i=>i.message),[
     'Optional link FACTION-TEST-GUILD: will link when Renown imports it. Renown is not active in this world.',
-    'Optional link LOC-TEST-PLACE: will link when Locations imports it. Locations is not active in this world.'
+    'Optional link LOC-TEST-PLACE: will link when Codex imports it. Codex is not active in this world.'
   ]);
 });
 

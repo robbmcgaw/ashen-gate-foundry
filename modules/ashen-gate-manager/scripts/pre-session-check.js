@@ -13,13 +13,13 @@ const MODULE_ID = 'ashen-gate-manager';
 export const STATUS = Object.freeze({pass: 'PASS', warn: 'WARN', fail: 'FAIL', na: 'N-A'});
 export const EXPECTED_ENV = Object.freeze({generation: 14, build: 367, system: 'dnd5e', systemVersion: '6.0.6'});
 /**
- * Ashen Gate modules and the lowest version whose public API Manager relies on (null: Manager needs none). Locations is
+ * Ashen Gate modules and the lowest version whose public API Manager relies on (null: Manager needs none). Codex is
  * checked by its API (`needs`), never by number: it was renumbered from 1.18.0 to 0.18.0, so a version compare would
- * call a current Locations too old.
+ * call a current Codex too old.
  */
 export const AG_MODULES = Object.freeze([
   {id: 'ashen-gate-manager', title: 'General Manager', min: null},
-  {id: 'ashen-gate-locations', title: 'Locations', min: null, needs: ['importLocations', 'previewLocation', 'setLocationState', 'publishLocation'], why: 'Location import and player previews'},
+  {id: 'ashen-gate-locations', title: 'Codex', min: null, needs: ['importLocations', 'previewLocation', 'setLocationState', 'publishLocation'], why: 'Location import and player previews'},
   {id: 'ashen-gate-quest-manager', title: 'Quest Log', min: '0.6.0', why: 'quest import'},
   {id: 'ashen-gate-skill-trees', title: 'Skill Trees', min: '0.7.0', why: 'skill tree import'},
   {id: 'ashen-gate-factions', title: 'Renown', min: '0.7.0', why: 'faction import'},
@@ -30,7 +30,7 @@ export const AG_MODULES = Object.freeze([
   {id: 'ashen-gate-cinders', title: 'Cinders', min: null}
 ]);
 const TITLES = Object.fromEntries(AG_MODULES.map(m => [m.id, m.title]));
-/** API that Locations' inheritance/audience migration (old 1.8.0, so every 0.18.0+) came with: present means there is a migration to check. */
+/** API that the Codex inheritance/audience migration (old 1.8.0, so every 0.18.0+) came with: present means there is a migration to check. */
 const LOCATIONS_MIGRATION_API = ['moveLocation', 'setAudience'];
 const OBSERVER = 2;
 const TEST_TAG = '[TEST]';
@@ -108,7 +108,7 @@ function checkVersions(game) {
 
 // ---------- 2. GM storage ----------
 const STORES = [
-  {id: 'ashen-gate-locations', label: 'Locations GM Data', fns: ['listLocations'], read: api => {
+  {id: 'ashen-gate-locations', label: 'Codex GM Data', fns: ['listLocations'], read: api => {
     const list = api.listLocations();
     if (!Array.isArray(list)) throw new Error('listLocations did not return a list');
     return {count: list.length, noun: 'location'};
@@ -232,15 +232,15 @@ function checkLeaks(game, ctx) {
   const C = 'Leak scan';
   const out = [], outputs = [];
   const loc = partner(game, 'ashen-gate-locations');
-  if (!loc.mod || loc.state !== 'active') out.push(row(C, STATUS.na, `Locations is ${loc.state}.`));
-  else if (!has(loc.api, 'previewLocation') || !ctx.locations) out.push(row(C, STATUS.na, 'Locations: could not check (no player preview API).'));
+  if (!loc.mod || loc.state !== 'active') out.push(row(C, STATUS.na, `Codex is ${loc.state}.`));
+  else if (!has(loc.api, 'previewLocation') || !ctx.locations) out.push(row(C, STATUS.na, 'Codex: could not check (no player preview API).'));
   else {
     try {
       for (const l of ctx.locations) if (l.state && l.state !== 'hidden') {
         const view = loc.api.previewLocation(l, l.state);
-        if (view) outputs.push({where: `Locations player card ${l.id}`, text: JSON.stringify(view)});
+        if (view) outputs.push({where: `Codex player card ${l.id}`, text: JSON.stringify(view)});
       }
-    } catch (error) { out.push(row(C, STATUS.na, `Locations: could not check (${errText(error)}).`)); }
+    } catch (error) { out.push(row(C, STATUS.na, `Codex: could not check (${errText(error)}).`)); }
   }
   const quest = partner(game, 'ashen-gate-quest-manager');
   if (!quest.mod || quest.state !== 'active') out.push(row(C, STATUS.na, `Quest Log is ${quest.state}.`));
@@ -275,21 +275,21 @@ function checkLeaks(game, ctx) {
 function checkMigration(game, ctx) {
   const C = 'Migration';
   const {mod, api, state} = partner(game, 'ashen-gate-locations');
-  if (!mod || state !== 'active') return [row(C, STATUS.na, `Locations is ${state}.`)];
-  if (!has(api, ...LOCATIONS_MIGRATION_API)) return [row(C, STATUS.na, `Locations ${mod.version} predates the inheritance migration (no ${LOCATIONS_MIGRATION_API.join('/')} in its API); no migration to check.`)];
-  if (!ctx.locations) return [row(C, STATUS.na, 'Locations: could not read its GM data, so migration state is unknown.')];
+  if (!mod || state !== 'active') return [row(C, STATUS.na, `Codex is ${state}.`)];
+  if (!has(api, ...LOCATIONS_MIGRATION_API)) return [row(C, STATUS.na, `Codex ${mod.version} predates the inheritance migration (no ${LOCATIONS_MIGRATION_API.join('/')} in its API); no migration to check.`)];
+  if (!ctx.locations) return [row(C, STATUS.na, 'Codex: could not read its GM data, so migration state is unknown.')];
   const list = ctx.locations;
   const unsettled = list.filter(l => typeof l.passConditions !== 'boolean' || (l.published && typeof l.published.passConditions !== 'boolean'));
   const noAudience = list.filter(l => !l.audience?.mode);
   const parents = new Set(list.map(l => l.parentLocationId).filter(Boolean));
   const notice = unsettled.filter(l => l.isRegion && l.conditions?.length && parents.has(l.id) && typeof l.passConditions !== 'boolean');
   const out = [];
-  if (unsettled.length) out.push(row(C, STATUS.warn, `Locations inheritance switch not settled on ${plural(unsettled.length, 'location')} (${unsettled.map(l => l.id).join(', ')}). Reload Foundry as the GM so the migration runs.`));
-  else out.push(row(C, STATUS.pass, `Locations inheritance switch settled on all ${plural(list.length, 'location')}.`));
-  if (noAudience.length) out.push(row(C, STATUS.warn, `Locations audience missing on ${noAudience.map(l => l.id).join(', ')}.`));
-  else out.push(row(C, STATUS.pass, 'Locations audience set on every location.'));
-  out.push(notice.length ? row(C, STATUS.warn, `A GM notice is pending: on reload Locations will tell you ${plural(notice.length, 'Region')} keep passing conditions (${notice.map(l => l.id).join(', ')}).`)
-    : row(C, STATUS.pass, 'No Locations GM notice pending.'));
+  if (unsettled.length) out.push(row(C, STATUS.warn, `Codex inheritance switch not settled on ${plural(unsettled.length, 'location')} (${unsettled.map(l => l.id).join(', ')}). Reload Foundry as the GM so the migration runs.`));
+  else out.push(row(C, STATUS.pass, `Codex inheritance switch settled on all ${plural(list.length, 'location')}.`));
+  if (noAudience.length) out.push(row(C, STATUS.warn, `Codex audience missing on ${noAudience.map(l => l.id).join(', ')}.`));
+  else out.push(row(C, STATUS.pass, 'Codex audience set on every location.'));
+  out.push(notice.length ? row(C, STATUS.warn, `A GM notice is pending: on reload Codex will tell you ${plural(notice.length, 'Region')} keep passing conditions (${notice.map(l => l.id).join(', ')}).`)
+    : row(C, STATUS.pass, 'No Codex GM notice pending.'));
   return out;
 }
 
