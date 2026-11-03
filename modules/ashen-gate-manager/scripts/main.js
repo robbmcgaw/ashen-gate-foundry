@@ -23,7 +23,7 @@ import {CODEX_ACCESS_SETTING, isNpcDefinition} from "./legacy-codex-backup.js";
 import {createCodexForwarder, peopleApi} from "./codex-forwarder.js";
 import {systemOf, browseLibrary, inspectLibrary, describeLaunchers, orderLibraryRows, groupLibraryRows} from "./browser.js";
 import {openAshenLauncher} from "./launchers.js";
-import {dockOwnsChrome, openDockSettings} from "./dock-handoff.js";
+import {dockOwnsChrome, openDockSettings, dockSetup} from "./dock-handoff.js";
 import {mountManagerLauncher} from "./items-launcher.js";
 import {collectPlayerAccess, changePlayerAccess, hideAllPlayerInterfaces} from "./player-access.js";
 import {followHubVisibility} from "./hub-visibility.js";
@@ -91,6 +91,8 @@ import {createSceneLooks, LOOKS_SETTING, AUTO_LOOK_SETTING, blendSets, rollWeath
 const MOOD_VIEWS=[{id:'live',label:'Live',icon:'fa-solid fa-sun'},{id:'library',label:'Moods & layers',icon:'fa-solid fa-layer-group'},{id:'looks',label:'Looks',icon:'fa-solid fa-clone'},{id:'share',label:'Export & import',icon:'fa-solid fa-right-left'}];
 /** Sub-tab rows (kit 2.2, 0.46.0): one level under a top-level tab; remembered per user with uiState. */
 const IMPORT_TABS=[{id:'package',label:'Load and preview'},{id:'history',label:'Import history'}];
+/** 0.109.0: with the Dock's settings hosted here, the Modules area has sub-tabs; the first is today's pane. */
+const MODULES_TABS=[{id:'modules',label:'Modules'},{id:'player',label:'Player Dock'},{id:'gm',label:'GM Dock'}];
 const SETUP_TABS=[{id:'general',label:'General'},{id:'screen',label:'Player dock'},{id:'gmdock',label:'GM dock'},{id:'sources',label:'Core sources'},{id:'developer',label:'Developer Tools'}];
 /** Kit badge tones for History results, check and pre-session rows (0.46.0). */
 const RESULT_TONE=status=>/^(ok|created|updated|linked|pass|done)/i.test(String(status??''))?'ok':/(error|fail)/i.test(String(status??''))?'danger':/(warn|skip|partial)/i.test(String(status??''))?'warn':'';
@@ -334,7 +336,7 @@ const MANAGER_HELP=['<p><strong>Import</strong> (<em>Load and preview</em>): cho
   '<p><strong>Materials are visible to players (0.89.0):</strong> an approved Material marked <em>player</em> visibility is created readable by players (default ownership Observer) even while new Items are GM-only, so a player can open one a gather gives them or a recipe links to. A re-import or Sync only raises a plain None default to Observer for such a Material, never lowers anything, and never touches per-player ownership. GM-only and draft Materials and every other Item are untouched. For Materials already in your world use <strong>Items → Checks → Materials visible to players → Make materials visible to players…</strong>: the confirmation lists how many Items change, how many are already visible and how many are skipped, with the reason (draft, GM-only, archived, or hidden on purpose); press the button on the right to apply, Cancel on the left to leave everything as it is. Running it again changes nothing more.</p>',
  '<p><strong>Release items in use (0.95.0):</strong> Skill Trees shows a perk to a player, and the Profession Ledger opens an Item for a player, only when the Item is readable by players, and Manager imports Items GM-only. <strong>Items → Checks → Items your players use → Release items in use…</strong> releases just what the current party uses, one tier at a time: for each character a player owns, the perks and recipes of every profession they hold at their current tier and below (with the materials and output items those recipes need), and for each bound Cinder its signature ability and passive, the core powers whose tier requirement they have reached and the enhancements of powers they have unlocked. Professions and Cinders nobody uses stay GM-only, as do draft, GM-only and revealed-later records. The confirmation lists the Items that would change for each character and profession or Cinder, then <strong>Release N items</strong> on the right and Cancel on the left. Only a default of None is raised, to Observer; nothing is lowered and per-player ownership is untouched. Run it again after a tier-up to release the new tier. Players still see only the recipes they have learned in the Ledger.</p>',
   '<p><strong>Who can see imported records:</strong> since 0.55.0 an Item, Journal entry or Actor whose record is <em>approved</em> and has <em>player</em> visibility is created readable by players (default ownership Observer); GM-only, revealed-later and draft records stay hidden (None). A re-import raises a hidden default to Observer for such a record, never lowers one and never touches a level you set yourself or per-user entries. Worlds imported before 0.55.0 need a one-time fix: <strong>Items → Checks → Release player-visible records…</strong> finds the approved, player-visible records players still cannot read (without it Profession Ledger and other modules show them as <em>Unreleased</em>), lists the counts and a few examples, and releases them in chunks with Cancel. Running it again does nothing. The Pre-session check has a <em>Player visibility</em> line that points here.</p>',
-  '<p><strong>Dock module (0.108.0):</strong> when <em>Ashen Gate | Dock</em> is installed and on, it draws the player dock, the GM dock and everything players see on their own screen (sidebar tabs, players list, scene controls, collapsing, launchers), and this module stops drawing and hiding them. <em>GM Setup &rarr; Player dock</em> and <em>GM dock</em> then say <em>Managed by the Dock module</em> and have an <em>Open Dock settings&hellip;</em> button; the two directory filters stay here. Your saved choices are kept; turn the Dock module off and the old controls and docks return.</p>',
+  '<p><strong>Dock module (0.108.0, hosted here since 0.109.0):</strong> when <em>Ashen Gate | Dock</em> is installed and on, it draws the player dock, the GM dock and everything players see on their own screen (sidebar tabs, players list, scene controls, collapsing, launchers), and this module stops drawing and hiding them. With Dock 0.2.0 or later its settings are in <em>Modules &rarr; Player Dock</em> and <em>Modules &rarr; GM Dock</em> (the Dock draws the form, this window only holds it, and unsaved changes survive this window redrawing; leaving them asks first); <em>GM Setup &rarr; Player dock</em> and <em>GM dock</em> point there, and the two directory filters stay under <em>Player dock</em>. With an older Dock they say <em>Managed by the Dock module</em> and have an <em>Open Dock settings&hellip;</em> button. The Pre-session check has a <em>Dock module</em> line that fails when the Dock is on but not running. Your saved choices are kept; turn the Dock module off and the old controls and docks return.</p>',
   '<p><strong>GM dock (0.105.0):</strong> a small floating group of navigation buttons for you, like the player dock. <em>GM Setup &rarr; GM dock</em> has <em>Show the GM dock</em> (on by default, kept on this device, saved with Save Changes) and <em>Customize the GM dock&hellip;</em>. By default it lists, under three headings, <em>Run the table</em>: Combat, Conditions, Codex, Utilities, Quest Log, Renown, Battle Sim; <em>Prep and rules</em>: Professions, Skill Trees, Cinders, Headquarters; <em>Setup</em>: Manager, Foundry Settings, User Settings; then <em>Customize&hellip;</em>. Module entries appear only while that module is active, and open its own window. Combat, Conditions, Foundry Settings and User Settings are toggles (the second press closes). Your portrait (your character\'s image, else your user avatar) sits in the top row with the round Music and Macros buttons and the minimize handle; the minimized state is remembered on this device. <em>Customize</em> lets you tick entries on or off, reorder them (drag a row, or Move up and Move down), add or rename headings, pick the corner, and <em>Reset to defaults</em>; nothing is kept until Save Changes. Add your own entries by dragging a Journal, Scene, Actor, Roll Table, Playlist or Macro into the Add an entry box (or pasting its link or UUID): a document opens its sheet, a macro runs. An entry whose document was deleted shows as <em>(Missing)</em> and stays disabled until you remove it. Your entries and order are kept for your user on every device. The dock only adds buttons: nothing in Foundry\'s sidebar, hotbar, scene controls or players list is hidden or moved.</p>',
   '<p><strong>Ashen Gate source label (0.91.0):</strong> every Item made from an Ashen Gate record gets the Custom Label <em>Ashen Gate</em> (on the Item sheet, <em>Configure Source</em>), so the sheet header names its source. It is only filled in when the label is empty: a label you typed is never replaced or cleared, and a re-import or Sync fills an empty one but keeps one that is there (since 0.97.0 a Sync also fills an empty label on Items it found already up to date, in the same run and without an extra write for an Item that has one). Core links keeps the label when it adopts a core item (the core item\u2019s description and source book replace the Item\u2019s own for plain gear; an Ashen Gate crafted item is link only, see below). For Items already in your world use <strong>Items \u2192 Checks \u2192 Ashen Gate source label \u2192 Set Ashen Gate source label\u2026</strong>: the confirmation says how many Items change and how many already have a label; press the button on the right to apply, Cancel on the left to leave everything as it is. Items that did not come from an Ashen Gate record are never touched, and running it again changes nothing more.</p>',
   '<p><strong>Core links and crafted items (0.97.0):</strong> an Ashen Gate crafted item (its record names a recipe, profession or tier, or it has Ashen Gate activities or effects) is <em>link only</em>: Core links stores the link, keeps its own description, weight, price and activities, and takes the core item\u2019s image only when the item still has the default image. The scan says <em>Link only: this is an Ashen Gate crafted item</em> on those rows. If an earlier version already replaced a crafted item\u2019s text, use <strong>Items \u2192 Checks \u2192 Crafted items linked to core items \u2192 Restore Ashen Gate text on linked crafted items\u2026</strong>: the confirmation says how many Items change; <em>Restore N items</em> on the right applies, Cancel on the left leaves everything as it is. It puts back the description, weight, price and activities from the Ashen Gate record stored on each Item, keeps quantity, source label, name, folder and ownership, never touches plain gear, keeps what it replaced on the Item so it can be put back, and running it again changes nothing more. Links from activities to effects are made again by the next Sync or re-import.</p>',
@@ -394,6 +396,9 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     // Drafts that survive re-renders (GM Setup); the guard shows "Unsaved changes" and asks before discarding.
     this.setupDraft = null;
     this.setupGuard = guardDirty({status:()=>this.element?.querySelector('[data-ag-setup-status]')});
+    // 0.109.0: the Dock's settings form, hosted in the Modules area (ag-dock-setup/1). The Dock renders it and owns the draft; this window only supplies a container.
+    this.modulesView = this.ui.get('modulesView','modules',['modules','player','gm']);
+    this.dockHandle = null;
     this.focusAfterRender = null;
     this.busy = false;
     this.importReports = [];
@@ -947,6 +952,10 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       itemsAll: items&&view==='all',
       itemFilters: items ? this.#filterBarContext() : null,
       modulesActive: this.tab === "modules",
+      dockHosted: Boolean(dockSetup(game)),
+      modulesTabsHtml: this.tab === "modules" && dockSetup(game) ? tabRow('agm-modules','Modules sections',MODULES_TABS,this.modulesView) : '',
+      modulesPanels: Object.fromEntries(MODULES_TABS.map(t=>[t.id,tabPanelAttrs('agm-modules',t.id,{hidden:t.id!==this.modulesView})])),
+      modulesDockOnPlayer: this.modulesView==='player', modulesDockOnGm: this.modulesView==='gm',
       playerAccessRows, playerAccessMessage:this.playerAccessMessage, playerAccessReport:this.playerAccessReport,
       playerAccessVisibleCount:accessVisibleCount,
       playerAccessHasVisible:accessVisibleCount>0&&!this.busy,
@@ -1061,6 +1070,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     const root = this.element;
     this.#bindNavigation(root);
     this.#bindSetup(root);
+    this.#mountDockHost(root);
     bindFolds(root,this.ui);
     bindSplitNav(root); // stacked Items records: scroll to the details, Back to list
     bindFileButtons(root,(files,wrap)=>this.#pickFile(wrap.dataset.agFileKind,files[0],files));
@@ -1085,7 +1095,9 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
   #bindNavigation(root) {
     bindTablist(root.querySelector('.agmanager-nav'));
     const go=async(tab,sub)=>{
+      if(this.tab==='modules'&&tab!=='modules'&&!(await this.#leaveDockHost()))return;
       this.tab=tab;
+      if(sub&&tab==='modules'&&MODULES_TABS.some(t=>t.id===sub))this.modulesView=this.ui.set('modulesView',sub);
       if(sub&&tab==='setup')this.setupTab=this.ui.set('setupTab',sub);
       if(sub&&tab==='import')this.importView=this.ui.set('importView',sub);
       return this.render();
@@ -1102,6 +1114,25 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     for(const list of root.querySelectorAll('.ag-tabs--sub')){
       const group=list.querySelector('[role="tab"]')?.id?.replace(/-tab-.*$/,'');
       bindTablist(list);
+      if(group==='agm-modules'){
+        list.querySelectorAll('[data-tab]').forEach(el=>el.addEventListener('click',async event=>{
+          event.preventDefault();
+          const next=el.dataset.tab;
+          // Leaving the Dock's form for the Modules pane asks first when it has unsaved changes; Player Dock <-> GM Dock is one draft and asks nothing.
+          if(next==='modules'&&!(await this.#leaveDockHost()))return;
+          this.modulesView=this.ui.set('modulesView',next);
+          for(const t of list.querySelectorAll('[role="tab"]'))t.setAttribute('aria-selected',String(t===el));
+          for(const t of MODULES_TABS){const panel=root.querySelector(`#agm-modules-panel-${t.id}`);if(panel)panel.hidden=t.id!==next;}
+          if(next!=='modules'){
+            const panel=root.querySelector(`#agm-modules-panel-${next}`);
+            let host=root.querySelector('[data-agm-dock-host]');
+            if(!host){host=document.createElement('div');host.setAttribute('data-agm-dock-host','');}
+            if(panel&&host.parentElement!==panel)panel.append(host);
+            this.#mountDockHost(root);
+          }
+        }));
+        continue;
+      }
       if(group==='agm-setup'){
         list.querySelectorAll('[data-tab]').forEach(el=>el.addEventListener('click',event=>{
           event.preventDefault();this.setupTab=this.ui.set('setupTab',el.dataset.tab);
@@ -1119,6 +1150,39 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       }));
     }
   }
+  /**
+   * 0.109.0: shows the Dock's settings form in the container the template supplies (ag-dock-setup/1). The Dock renders it and keeps the draft in its handle:
+   * the form is detached before this window re-renders (_preRender) and attached to the new container after, so typed edits, scroll and focus survive every
+   * re-render. Nothing is imported from the Dock; if mounting fails the container says so and the Dock's own window still works.
+   */
+  #mountDockHost(root) {
+    const host=root.querySelector('[data-agm-dock-host]');
+    if(!host)return;
+    const setup=dockSetup(game);
+    if(!setup){host.textContent='The Dock settings are not available here. Open them from the Dock module.';return;}
+    const tab=this.modulesView==='gm'?'gm':'player';
+    try{
+      if(this.dockHandle)this.dockHandle.attach(host);
+      else this.dockHandle=setup.mount({container:host,tab,hideTabs:true});
+      this.dockHandle.show(tab);
+    }catch(error){
+      console.warn(`[${MODULE_ID}] Dock settings not shown`,error);
+      host.textContent='The Dock settings could not be shown here. Open them from the Dock module.';
+    }
+  }
+  /** Before leaving the Dock's form (another Modules sub-tab, another tab, closing): unsaved changes ask first. Resolves true to go on; the form is then dropped. */
+  async #leaveDockHost() {
+    const handle=this.dockHandle;
+    if(!handle)return true;
+    try{if(!(await handle.confirmLeave()))return false;}catch(error){console.warn(`[${MODULE_ID}] Dock settings leave check failed`,error);}
+    try{handle.destroy?.();}catch{/* already gone */}
+    this.dockHandle=null;
+    return true;
+  }
+  async _preRender(context, options) {
+    try{this.dockHandle?.detach?.();}catch{/* the Dock keeps the draft whatever happens here */}
+    return super._preRender(context, options);
+  }
   /** Focus survives a re-render (guidelines §9.6): the control that asked for it is matched again by selector. */
   #restoreFocus(root) {
     const selector=this.focusAfterRender;this.focusAfterRender=null;
@@ -1127,6 +1191,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Leaving with unsaved GM Setup changes asks first (kit guardDirty). Resolves true to go on. */
   async #confirmDiscard() {
     if(!(await this.setupGuard.confirm()))return false;
+    if(!(await this.#leaveDockHost()))return false;
     this.setupDraft=null;
     return true;
   }
@@ -4841,6 +4906,17 @@ Hooks.once("ready",()=>{
   // 0.108.0: when the Dock module is active it draws the docks and the player-screen chrome, so none of that is installed here (the directory
   // filters below stay). Decided once; disable the Dock and the next load runs this block as before. No setting is removed or changed.
   dockOwns=dockOwnsChrome(game);
+  // 0.109.0: tell the Dock where its settings live (this window's Modules area), so its own window, the Configure Settings button and the keybinding open them here.
+  if(dockOwns&&game.user?.isGM){
+    try{
+      dockSetup(game)?.registerHost({open:async({tab}={})=>{
+        activeApp??=new AshenGateManager();
+        activeApp.tab='modules';
+        activeApp.modulesView=activeApp.ui.set('modulesView',tab==='gm'?'gm':'player');
+        await activeApp.render({force:true});
+      }});
+    }catch(error){console.warn(`[${MODULE_ID}] Dock settings host not registered`,error);}
+  }
   if(!dockOwns){
     // 0.84.0: copy the old Journals / Compendiums / Chat-only settings into the tab checklist once (GM only; writes only the checklist).
     // Until then the old settings are read as a fallback, so players see no change either way. Safe to run on every load.

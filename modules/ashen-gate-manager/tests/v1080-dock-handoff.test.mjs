@@ -1,4 +1,4 @@
-// 0.108.0: General Manager hands the docks and the player-screen chrome to the Dock module when it is on, and works exactly as before when it is not.
+// 0.109.0: General Manager hands the docks and the player-screen chrome to the Dock module when it is on, and works exactly as before when it is not.
 // Mocked Foundry and DOM: proves the logic, the markup and the wiring, not the live V14 layout.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -38,7 +38,7 @@ test('the Dock\'s api is used only when it speaks ag-dock/1, and open() is just 
 
 test('the manifest declares the hand-off, nothing else changed, and the module imports nothing from the Dock', () => {
   const m = JSON.parse(read('../module.json'));
-  assert.deepEqual(m.flags, {'ashen-gate': {defersDockTo: 'ag-dock/1'}}); assert.equal(m.version, '0.108.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.108.0/ashen-gate-manager.zip'));
+  assert.deepEqual(m.flags, {'ashen-gate': {defersDockTo: 'ag-dock/1'}}); assert.equal(m.version, '0.109.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.109.0/ashen-gate-manager.zip'));
   assert.equal(m.relationships, undefined, 'no hard dependency either way');
   const scripts = fs.readdirSync(new URL('../scripts/', import.meta.url)).filter(f => /\.m?js$/.test(f));
   for (const f of scripts) assert.doesNotMatch(read(`../scripts/${f}`).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''), /from\s+['"][^'"]*ashen-gate-dock[^'"]*['"]/, `${f} imports nothing from the Dock`);

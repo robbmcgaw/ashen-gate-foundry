@@ -1,3 +1,13 @@
+## 0.109.0 — 2026-11-04
+
+**The Dock's settings live in the Modules area, and the Pre-session check watches the Dock.** With Ashen Gate | Dock 0.2.0 or later on, the Modules tab gets two more sub-tabs, **Player Dock** and **GM Dock**, next to **Modules**. The Dock draws its settings form there; this window only supplies the container (`ag-dock-setup/1`). Without the Dock, or with Dock 0.1.0, the Modules tab looks exactly as before.
+
+- **Hosted form.** Typed edits, scroll position and the focused control survive this window redrawing (the form is detached before a redraw and attached after). Switching between Player Dock and GM Dock keeps one draft; leaving for the Modules sub-tab, another tab or closing the window asks first when there are unsaved changes ("Keep editing" is the default).
+- **One place.** This module tells the Dock where its settings live, so the Dock's own window, its Configure Settings button, its keybinding and the GM dock's Customize… all open Modules > Player Dock or GM Dock while it is hosted here. Turn this module off and the Dock opens its own window again.
+- **GM Setup > Player dock and GM dock** now point to Modules > Player Dock and GM Dock (a button each) instead of "Managed by the Dock module". The directory filters (Player Handouts, Players folder) stay under Player dock. With Dock 0.1.0 the old pointer and its Open Dock settings… button stay.
+- **Pre-session check: Dock module.** When the Dock is on, one line reports it: PASS when it is running, FAIL when it is on but not running (the docks are not drawn), WARN when it stands by. Nothing is shown when the Dock is off.
+- No setting key removed or changed; no data change. Tests are mocked Foundry and DOM; they prove the logic, the markup and the wiring, not the live V14 layout.
+
 ## 0.108.0 — 2026-11-04
 
 **General Manager hands the docks to the Dock module when it is installed and on.** With Ashen Gate | Dock active, this module no longer draws the player dock or the GM dock and no longer hides or moves anything on the players' screen; the Dock does all of it, looking and behaving the same. With the Dock off or not installed, everything here works exactly as in 0.107.1.

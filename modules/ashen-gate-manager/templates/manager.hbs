@@ -977,6 +977,7 @@
   {{/if}}
 
   {{#if modulesActive}}
+  {{#if dockHosted}}{{{modulesTabsHtml}}}<div {{{modulesPanels.modules}}} class="agm-subpanel">{{/if}}
   <section class="ag-section agmanager-presession" aria-label="Pre-session check">
     <div class="ag-section__head"><h3 class="ag-section__title">Pre-session check</h3>
       <span class="ag-btn-group">
@@ -1029,6 +1030,9 @@
     </div>
     <p class="agmanager-tiny">Open is disabled for a module that is inactive or has no launcher; Reveal / Hide needs <code>ag-player-access/1</code>. This tab never installs or enables a module.</p>
   </section>
+  {{#if dockHosted}}</div>
+  <div {{{modulesPanels.player}}} class="agm-subpanel">{{#if modulesDockOnPlayer}}<div data-agm-dock-host></div>{{/if}}</div>
+  <div {{{modulesPanels.gm}}} class="agm-subpanel">{{#if modulesDockOnGm}}<div data-agm-dock-host></div>{{/if}}</div>{{/if}}
   {{/if}}
 
   {{#if scenesActive}}
@@ -1349,8 +1353,8 @@
       {{#if dockOwns}}
       <section class="ag-section agm-setup-group" aria-label="Managed by the Dock module" data-agm-dock-pointer="screen">
         <div class="ag-section__head"><h3 class="ag-section__title">Managed by the Dock module</h3></div>
-        <p class="agmanager-tiny">The player dock and everything players see on their own screen (the sidebar tabs they keep, the players list, scene controls, collapsing, launchers) are set in the Dock module now, and this General Manager no longer draws them. Nothing was removed: the settings kept here return if you turn the Dock module off. The directory filters below stay here.</p>
-        <p><button type="button" class="ag-btn" data-ag-action="dock-open-settings"><i class="fa-solid fa-grip" aria-hidden="true"></i> Open Dock settings…</button></p>
+        <p class="agmanager-tiny">The player dock and everything players see on their own screen (the sidebar tabs they keep, the players list, scene controls, collapsing, launchers) are set in the Dock module now{{#if dockHosted}}, in <strong>Modules &rarr; Player Dock</strong>{{/if}}, and this General Manager no longer draws them. Nothing was removed: the settings kept here return if you turn the Dock module off. The directory filters below stay here.</p>
+        {{#if dockHosted}}<p><button type="button" class="ag-btn" data-ag-goto-tab="modules:player"><i class="fa-solid fa-grip" aria-hidden="true"></i> Open Modules &rarr; Player Dock…</button></p>{{else}}<p><button type="button" class="ag-btn" data-ag-action="dock-open-settings"><i class="fa-solid fa-grip" aria-hidden="true"></i> Open Dock settings…</button></p>{{/if}}
       </section>
       {{/if}}
       {{#unless dockOwns}}
@@ -1414,8 +1418,8 @@
       {{#if dockOwns}}
       <section class="ag-section agm-setup-group" aria-label="Managed by the Dock module" data-agm-dock-pointer="gmdock">
         <div class="ag-section__head"><h3 class="ag-section__title">Managed by the Dock module</h3></div>
-        <p class="agmanager-tiny">The GM dock, its corner and Customize are set in the Dock module now (the GM Dock tab), and this General Manager no longer draws it. Your saved choices are kept and return if you turn the Dock module off.</p>
-        <p><button type="button" class="ag-btn" data-ag-action="dock-open-settings"><i class="fa-solid fa-grip" aria-hidden="true"></i> Open Dock settings…</button></p>
+        <p class="agmanager-tiny">The GM dock, its corner and Customize are set in the Dock module now{{#if dockHosted}}, in <strong>Modules &rarr; GM Dock</strong>{{else}} (the GM Dock tab){{/if}}, and this General Manager no longer draws it. Your saved choices are kept and return if you turn the Dock module off.</p>
+        {{#if dockHosted}}<p><button type="button" class="ag-btn" data-ag-goto-tab="modules:gm"><i class="fa-solid fa-grip" aria-hidden="true"></i> Open Modules &rarr; GM Dock…</button></p>{{else}}<p><button type="button" class="ag-btn" data-ag-action="dock-open-settings"><i class="fa-solid fa-grip" aria-hidden="true"></i> Open Dock settings…</button></p>{{/if}}
       </section>
       {{/if}}
       {{#unless dockOwns}}
