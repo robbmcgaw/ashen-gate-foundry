@@ -22,8 +22,13 @@ export function normalizeParams(raw = {}, base = DEFAULT_PARAMS) {
 /** Side defaults overlaid with the token's own overrides (only keys it sets). */
 export const effectiveParams = (sideParams, override) => normalizeParams(override ?? {}, normalizeParams(sideParams ?? {}));
 
-export const DEFAULT_RULES = Object.freeze({fullStart: true, ambush: false, fledDefeated: true, roundCap: DEFAULT_ROUND_CAP, chatCards: false, pan: true, allowFlagWrites: false, avoidFriendlyFire: true, allyWeight: 1, allyMargin: 20, legendaryResistance: true});
+export const DEFAULT_RULES = Object.freeze({fullStart: true, ambush: false, fledDefeated: true, roundCap: DEFAULT_ROUND_CAP, chatCards: false, pan: true, allowFlagWrites: false, avoidFriendlyFire: true, allyWeight: 1, allyMargin: 20, legendaryResistance: true, showBars: true});
 
+export const OUT = 'out';
+/** Death saves at 0 HP per side: automatic (characters and important NPCs do), always, or never. */
+export const DEATH_MODES = Object.freeze(['auto', 'always', 'never']);
+export const DEATH_LABELS = Object.freeze({auto: 'Automatic: player characters make death saves, other NPCs die at 0 HP', always: 'Always: everyone on this side makes death saves', never: 'Never: everyone on this side dies at 0 HP'});
+export const DEFAULT_DISPOSITIONS = Object.freeze({friendly: 'a', hostile: 'b', neutral: '', secret: ''});
 const clampNum = (v, lo, hi, fb) => { const n = Number(v); return Number.isFinite(n) && v !== '' && v !== null ? Math.min(hi, Math.max(lo, n)) : fb; };
 const sideName = i => `Side ${SIDE_KEYS[i].toUpperCase()}`;
 
@@ -32,43 +37,62 @@ export function normalizeSetup(raw = {}, tokenIds = []) {
   const n = Math.min(MAX_SIDES, Math.max(2, Array.isArray(raw.sides) ? raw.sides.length : 2));
   const sides = Array.from({length: n}, (_, i) => {
     const s = raw.sides?.[i] ?? {};
-    return {key: SIDE_KEYS[i], name: String(s.name || sideName(i)).slice(0, 40), params: normalizeParams(s.params ?? {})};
+    return {key: SIDE_KEYS[i], name: String(s.name || sideName(i)).slice(0, 40), params: normalizeParams(s.params ?? {}), deathSaves: DEATH_MODES.includes(s.deathSaves) ? s.deathSaves : 'auto'};
   });
   const ids = new Set(tokenIds);
   const assignments = {};
   for (const [id, a] of Object.entries(raw.assignments ?? {})) {
-    if (!ids.has(id) || !sides.some(s => s.key === a?.side)) continue;
-    assignments[id] = {side: a.side, override: a.override && typeof a.override === 'object' ? Object.fromEntries(Object.entries(normalizeParams(a.override, {})).filter(([k]) => k in a.override)) : null};
+    const override = a?.override && typeof a.override === 'object' ? Object.fromEntries(Object.entries(normalizeParams(a.override, {})).filter(([k]) => k in a.override)) : null;
+    const valid = sides.some(s => s.key === a?.side) || a?.side === OUT;
+    // A per-creature entry is its side choice ('out' = sits out) and/or parameter overrides; '' follows the disposition.
+    if (!ids.has(id) || !(valid || (a?.side === '' && override && Object.keys(override).length))) continue;
+    assignments[id] = {side: valid ? a.side : '', override: override && Object.keys(override).length ? override : null};
   }
+  // Setups saved before dispositions existed only ever put explicitly chosen tokens in the sim, so they keep doing that.
+  const legacy = raw.dispositions === undefined && (raw.sides !== undefined || Object.keys(raw.assignments ?? {}).length > 0);
+  const base = legacy ? {hostile: '', neutral: '', friendly: '', secret: ''} : DEFAULT_DISPOSITIONS;
+  const dispositions = Object.fromEntries(Object.keys(DEFAULT_DISPOSITIONS).map(k => {
+    const v = raw.dispositions?.[k] ?? base[k];
+    return [k, sides.some(sd => sd.key === v) ? v : ''];
+  }));
   const r = raw.rules ?? {};
   const cap = Math.round(Number(r.roundCap));
   const rules = {
     fullStart: r.fullStart !== false, ambush: r.ambush === true, fledDefeated: r.fledDefeated !== false,
     roundCap: Number.isFinite(cap) && cap >= 1 ? Math.min(200, cap) : DEFAULT_ROUND_CAP, chatCards: r.chatCards === true, pan: r.pan !== false, allowFlagWrites: r.allowFlagWrites === true, avoidFriendlyFire: r.avoidFriendlyFire !== false,
-    allyWeight: clampNum(r.allyWeight, 0, 5, 1), allyMargin: clampNum(r.allyMargin, 0, 500, 20), legendaryResistance: r.legendaryResistance !== false
+    allyWeight: clampNum(r.allyWeight, 0, 5, 1), allyMargin: clampNum(r.allyMargin, 0, 500, 20), legendaryResistance: r.legendaryResistance !== false, showBars: r.showBars !== false
   };
-  return {sides, assignments, rules};
+  return {sides, dispositions, assignments, rules};
 }
 
-/** [{tokenId, side, params}] for assigned tokens, in side order. */
-export function participants(setup) {
+/** Token disposition numbers (Foundry's CONST.TOKEN_DISPOSITIONS) and the keys the setup stores them under. */
+export const DISPOSITION_KEYS = Object.freeze({'-1': 'hostile', 0: 'neutral', 1: 'friendly', '-2': 'secret'});
+export const DISPOSITION_LABELS = Object.freeze({hostile: 'Hostile', neutral: 'Neutral', friendly: 'Friendly', secret: 'Secret'});
+
+/** Which side a token fights for: its own choice, else its disposition's side. '' means it sits out. */
+export function sideOf(setup, token) {
+  const a = setup.assignments[token.id];
+  if (a?.side === OUT) return '';
+  if (a?.side) return a.side;
+  return setup.dispositions[DISPOSITION_KEYS[token.disposition]] ?? '';
+}
+
+/** [{tokenId, side, params}] for tokens that fight, in side order. tokens: [{id, disposition}]. */
+export function participants(setup, tokens = []) {
   const out = [];
   for (const side of setup.sides) {
-    for (const [id, a] of Object.entries(setup.assignments)) if (a.side === side.key) out.push({tokenId: id, side: side.key, params: effectiveParams(side.params, a.override)});
+    for (const t of tokens) if (sideOf(setup, t) === side.key) out.push({tokenId: t.id, side: side.key, deathSaves: side.deathSaves ?? 'auto', params: effectiveParams(side.params, setup.assignments[t.id]?.override)});
   }
   return out;
 }
 
-/** Problems with a setup before a run: needs two sides with at least one creature each. */
-export function setupProblems(setup) {
-  const used = setup.sides.filter(s => Object.values(setup.assignments).some(a => a.side === s.key));
-  return used.length < 2 ? ['Put at least one creature on each of two sides in Setup.'] : [];
+/** Problems with a setup before a run: needs at least two sides with a creature each. */
+export function setupProblems(setup, tokens = []) {
+  const used = new Set(tokens.map(t => sideOf(setup, t)).filter(Boolean));
+  return used.size < 2 ? ['Put at least one creature on each of two sides in Setup. Check the disposition table in Setup → Sides and the Side choice on the Creatures tab.'] : [];
 }
 
 /** Which tokens to delete and recreate to bring a sim scene back to its baseline. */
 export function resetPlan({currentTokenIds = [], baseline = [], combatIds = [], messageIds = []}) {
   return {deleteTokenIds: [...currentTokenIds], createTokens: baseline.map(t => structuredClone(t)), deleteCombatIds: [...combatIds], deleteMessageIds: [...messageIds]};
 }
-
-/** Default side for a token disposition: friendly -> first side, hostile -> second. */
-export const sideForDisposition = (d, sides) => (d === 1 ? sides[0]?.key : d === -1 ? sides[1]?.key : null) ?? null;

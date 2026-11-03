@@ -66,10 +66,10 @@ test('readActions builds a Multiattack from structured data and skips it with a 
   const ok = mk({options: [[{attack: 'Bite', count: 1}, {attack: 'claw', count: 2}], [{attack: 'Claw', count: 3}]]});
   assert.equal(ok.options.filter(o => o.kind === 'multi').length, 1);
   assert.equal(ok.options.find(o => o.kind === 'multi').variants.length, 2);
-  assert.match(mk(null).skipped[0].reason, /no structured Multiattack data/);
-  assert.match(mk({options: [[{attack: 'Bite', count: 0}]]}).skipped[0].reason, /not valid/);
+  assert.match(mk(null).skipped[0].reason, /Needs Multiattack data: it has no flags\.ashen-gate-battle-sim\.multiattack data\. Add the flag to the creature's Multiattack item; the format is in Help\./);
+  assert.match(mk({options: [[{attack: 'Bite', count: 0}]]}).skipped[0].reason, /Needs Multiattack data: the Multiattack data is not valid/);
   const partial = mk({options: [[{attack: 'Bite', count: 1}], [{attack: 'Tail', count: 1}]]});
-  assert.match(partial.skipped[0].reason, /Part of the Multiattack data was dropped: Tail/);
+  assert.match(partial.skipped[0].reason, /Needs Multiattack data: part of it was dropped, Tail is not a usable attack/);
   assert.equal(mk({options: [[{attack: 'Tail', count: 1}]]}).options.some(o => o.kind === 'multi'), false);
   assert.equal(validMultiattack({options: [[{attack: 'x', count: 2}]]}), true);
 });

@@ -14,9 +14,13 @@ Battle Sim plays a fight out on a **sim scene** with real dnd5e rolls. Tokens mo
 
 ## Tabs
 
-- **Setup**: Scene (copy, mark, baseline, reset), Sides (names, defaults), Creatures (side per token, per-creature overrides, Add creature…), Rules.
+- **Setup**: Scene (copy, mark, baseline, reset), Sides (the disposition-to-side table, side names, death saves, defaults), Creatures (follow the disposition, pick a side or sit out, per-creature overrides, Add creature…), Rules.
 - **Run**: speed (Watch, Fast, Instant), Pause, Step, Stop, and the running report. Open "Why" on a line to see the choice.
-- **Results**: the report, **Copy summary**, **Post summary to chat (GM only)…**.
+- **Results**: a banner per side (winner first), the per-creature tables, Skipped actions, Writes to real actors, **Copy summary**, **Copy full report**, **Download report**, **Post summary to chat (GM only)…**. The Run tab has a live **Combatants** panel.
+
+## Sides, dispositions and death saves
+
+Setup → Sides maps each token disposition to a side (up to four, named by you) or to Sits out; the default is Friendly = Side A, Hostile = Side B, Neutral and Secret sit out. A creature can override that on the Creatures tab. Every other side is an enemy. Each side has **This side makes death saves**: Automatic (characters and NPCs with `system.traits.important` do, other NPCs die at 0 HP), Always, or Never. Dnd5e rolls the saves; Battle Sim applies the 2024 damage rules that dnd5e does not automate (a failure for damage at 0 HP, two for a critical hit, and death from damage of at least the maximum HP).
 
 ## Data formats Battle Sim reads (public contract)
 
@@ -37,6 +41,10 @@ What dnd5e 6.0.6 has, checked in its source: **Multiattack and Extra Attack are 
 Each inner list is one way to spend the action, in order. `{"attack": "Bite", "count": 2}` is two attacks with the feature named Bite on the same creature. `{"any": [names], "count": 2}` is two attacks, each with either weapon, in any combination; `"*"` means any of the creature's own attacks (up to the six strongest). `count` is 1 to 6; names ignore case. Battle Sim tries every combination (capped at 32 per entry and 64 per Multiattack, pure choices first) and picks the one with the most expected damage. Without the flag the feature is listed under Skipped actions ("no structured Multiattack data") and the creature makes one attack per action. Fix it in the record, not in the module.
 
 `node scripts/battle-sim-multiattack-flags.mjs <pack.json> [--write out.json]` writes the flag for sentences like "makes two Bite attacks", "makes two Greatsword or Heavy Crossbow attacks" and "makes two attacks, using X or Y in any combination", and lists the ones it cannot read.
+
+### Checking the data: `api.checkRoster(sceneOrActors)`
+
+Read-only and GM only. Pass a Scene (its tokens' actors), an Actor, or a list or collection of actors or tokens. It returns rows `{creature, feature, problem, hint}` for every feature named Multiattack, Multi-attack or Extra Attack (or with `system.identifier` `multiattack` or `extra-attack`) that lacks valid `multiattack` data or names an attack the creature does not have. Other modules can feature-detect it, for example a pre-session check that lists actors missing the data. It never writes and never guesses attacks from descriptions.
 
 ### Healing features: use a Heal activity
 

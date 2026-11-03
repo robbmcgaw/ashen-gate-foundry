@@ -28,7 +28,7 @@ export function outcome(creatures, {fledDefeated = true} = {}) {
   return {winner: up[0], reason: 'Every creature on the other sides has fallen or fled.'};
 }
 
-export function createEngine({world, setup, speed = () => 'watch', onEvent = () => {}, onState = () => {}, beforeCleanup = null}) {
+export function createEngine({world, setup, speed = () => 'watch', onEvent = () => {}, onState = () => {}, onSnapshot = () => {}, beforeCleanup = null, meta = null}) {
   const events = [];
   const state = {status: 'idle', round: 0, activeId: null, result: null};
   const ctl = {paused: false, stopped: false, waiters: []};
@@ -86,6 +86,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     }
     const entries = res.entries ?? [{targetId: choice.targetId, details: res.details, targetHp: res.targetHp}];
     const fresh = await view();
+    onSnapshot({creatures: fresh.creatures, activeId: me.id, round});
     entries.forEach((en, i) => {
       const target = find(view0, en.targetId), after = find(fresh, en.targetId);
       emit({kind: res.type, actor: who(me), target: target ? who(target) : null, option: choice.option.name, opportunity, why: i === 0 ? choice.why : '', ...en.details, targetHp: en.targetHp, area: entries.length > 1});
@@ -146,9 +147,17 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     let me = find(v, id);
     if (!me || me.state === 'dead' || me.state === 'fled') return false;
     setState({activeId: id});
+    onSnapshot({creatures: v.creatures, activeId: id, round});
     emit({kind: 'turn', actor: who(me)});
-    if (me.state === 'down') {
-      if (me.deathSaves) { await gate(); const r = await world.deathSave(id); emit({kind: 'deathSave', actor: who(me), ...r}); await pace(); }
+    if (me.state === 'down' || me.state === 'stable') {
+      // Stable creatures stay at 0 HP without rolling; dying ones roll a death save.
+      if (me.state === 'down' && me.deathSaves) {
+        await gate();
+        const r = await world.deathSave(id);
+        emit({kind: 'deathSave', actor: who(me), ...r});
+        if (r.outcome === 'dead') emit({kind: 'downed', actor: who(me), by: null, state: 'dead'});
+        await pace();
+      }
       return true;
     }
     if (me.statuses?.some(s => LOSE_TURN.includes(s))) { emit({kind: 'note', actor: who(me), text: `${me.name} is ${me.statuses.find(s => LOSE_TURN.includes(s))} and loses the turn.`}); return true; }
@@ -185,7 +194,13 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     try {
       const v0 = await view();
       const sides = setup.sides.map(s => ({key: s.key, name: s.name}));
-      emit({kind: 'start', sides, creatures: v0.creatures.map(c => ({...who(c), hp: c.hp, maxHp: c.maxHp, ac: c.ac})), rules});
+      onSnapshot({creatures: v0.creatures, activeId: null, round: 0});
+      emit({kind: 'start', sides, rules, speed: speed(), meta,
+        setup: {sides: setup.sides, dispositions: setup.dispositions, assignments: setup.assignments, rules: setup.rules},
+        creatures: v0.creatures.map(c => ({...who(c), hp: c.hp, maxHp: c.maxHp, ac: c.ac, speedFt: c.speedFt, deathSaves: c.deathSaves,
+          options: c.options.map(o => ({key: o.key, name: o.name, kind: o.kind, slot: o.slot, melee: o.melee, reach: o.reach, range: o.range, avg: o.avg, toHit: o.toHit, estimated: o.estimated, saveAbility: o.saveAbility, saveDc: o.saveDc, onSave: o.onSave, area: o.area, leveled: o.leveled, affordable: o.affordable,
+            variants: o.variants?.map(v => v.map(x => ({count: x.count, option: {name: x.option.name}})))})),
+          skipped: c.skipped ?? [], multi: c.multi ?? []}))});
       for (const c of v0.creatures) for (const s of c.skipped ?? []) emit({kind: 'skipped', actor: who(c), what: s.name, reason: s.reason});
       await gate();
       const surprised = rules.ambush ? v0.creatures.filter(c => c.side === setup.sides[1]?.key).map(c => c.id) : [];
@@ -201,6 +216,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
         const next = await world.nextTurn();
         if (next.round !== round) {
           const snap = await snapshot();
+          onSnapshot({creatures: snap, activeId: null, round});
           emit({kind: 'roundEnd', round, hp: snap.map(c => ({id: c.id, hp: c.hp, state: c.state}))});
           reactions.clear();
           if (next.round > rules.roundCap) { ended = {winner: null, reason: `The ${rules.roundCap}-round limit was reached.`, capped: true}; break; }
@@ -215,6 +231,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     }
     try {
       const final = await snapshot();
+      onSnapshot({creatures: final, activeId: null, round});
       const roundEnd = {kind: 'roundEnd', round, hp: final.map(c => ({id: c.id, hp: c.hp, state: c.state}))};
       if (!events.some(e => e.kind === 'roundEnd' && e.round === round)) emit(roundEnd);
       emit({kind: 'end', winner: ended.winner, winnerName: ended.winner ? sideNames.get(ended.winner) : null, reason: ended.reason, stopped: Boolean(ended.stopped), error: Boolean(ended.error), capped: Boolean(ended.capped)});

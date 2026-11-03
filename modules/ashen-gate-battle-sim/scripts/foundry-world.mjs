@@ -103,8 +103,34 @@ export function affordable(actor, item, activity) {
 
 const flagOf = item => item.getFlag?.(MODULE_ID, 'multiattack') ?? item.flags?.[MODULE_ID]?.multiattack ?? null;
 export {validMultiattack};
-const NEEDS_MULTI = /^(multiattack|extra attack)/i;
-const isMultiItem = item => flagOf(item) || NEEDS_MULTI.test(item.name) || ['multiattack', 'extra-attack'].includes(item.system?.identifier);
+const NEEDS_MULTI = /^(multi-?attack|extra attack)/i;
+const isMultiItem = item => flagOf(item) || NEEDS_MULTI.test(item.name ?? '') || ['multiattack', 'extra-attack'].includes(item.system?.identifier);
+
+const HINT = "Add the flag to the creature's Multiattack item; the format is in Help.";
+const names = o => (o.options ?? []).flat().flatMap(e => ('attack' in e ? [e.attack] : e.any === '*' ? [] : e.any ?? [])).filter(n => typeof n === 'string');
+
+/**
+ * The Multiattack data check for one actor: [{feature, problem}] for every Multiattack or Extra Attack feature that does not
+ * carry valid `flags.ashen-gate-battle-sim.multiattack` naming only features the actor has. Read-only; it never guesses
+ * attacks from descriptions.
+ */
+export function multiattackProblems(actor) {
+  const items = asArray(actor?.items);
+  const have = new Set(items.map(i => String(i.name ?? '').trim().toLowerCase()));
+  const out = [];
+  for (const item of items) {
+    if (!isMultiItem(item)) continue;
+    const flag = flagOf(item);
+    if (!flag) out.push({feature: item.name, problem: 'it has no flags.ashen-gate-battle-sim.multiattack data'});
+    else if (!validMultiattack(flag)) out.push({feature: item.name, problem: 'the Multiattack data is not valid (options must be non-empty lists of attacks with a count from 1 to 6)'});
+    else {
+      const gone = [...new Set(names(flag).filter(n => !have.has(n.trim().toLowerCase()) || n.trim().toLowerCase() === String(item.name ?? '').trim().toLowerCase()))];
+      if (gone.length) out.push({feature: item.name, problem: `the data names attacks this creature does not have: ${gone.join(', ')}`});
+    }
+  }
+  return out;
+}
+export const multiattackHint = HINT;
 
 /** Options and skipped notes for an actor's items. */
 export function readActions(actor) {
@@ -125,11 +151,11 @@ export function readActions(actor) {
   const singles = options.filter(o => (o.kind === 'attack' || o.kind === 'save' || o.kind === 'damage') && o.slot === 'action' && !o.area);
   for (const item of multi) {
     const flag = flagOf(item);
-    if (!flag) { skipped.push({name: item.name, reason: 'It has no structured Multiattack data, so it makes one attack per action. Add flags.ashen-gate-battle-sim.multiattack to the feature (see the module README).'}); continue; }
-    if (!validMultiattack(flag)) { skipped.push({name: item.name, reason: 'Its Multiattack data is not valid (see the module README for the format).'}); continue; }
+    const problem = multiattackProblems(actor).find(p => p.feature === item.name);
+    if (problem && !(flag && validMultiattack(flag) && /does not have/.test(problem.problem))) { skipped.push({name: item.name, reason: `Needs Multiattack data: ${problem.problem}. ${HINT}`}); continue; }
     const {variants, missing} = expandMultiattack(flag, singles);
-    if (!variants.length) { skipped.push({name: item.name, reason: `Multiattack lists ${missing.join(', ') || 'no attack'}, which this creature does not have as a usable attack.`}); continue; }
-    if (missing.length) skipped.push({name: item.name, reason: `Part of the Multiattack data was dropped: ${missing.join(', ')} not found as a usable attack.`});
+    if (!variants.length) { skipped.push({name: item.name, reason: `Needs Multiattack data: the data names attacks this creature cannot use: ${missing.join(', ') || 'none'}. ${HINT}`}); continue; }
+    if (missing.length) skipped.push({name: item.name, reason: `Needs Multiattack data: part of it was dropped, ${missing.join(', ')} is not a usable attack on this creature. ${HINT}`});
     const usable = variants.filter(v => v.every(c => c.option.affordable !== false));
     options.push({key: `multi.${item.id}`, itemId: item.id, name: 'Multiattack', kind: 'multi', slot: 'action', variants: usable.length ? usable : variants, melee: variants.flat().every(c => c.option.melee), leveled: false, affordable: usable.length > 0});
   }
@@ -174,22 +200,34 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
   const backend = name => env.CONFIG?.Canvas?.polygonBackends?.[name];
   const collides = (kind, a, b) => { try { return Boolean(backend(kind)?.testCollision(center(a), center(b), {type: kind, mode: 'any'})); } catch { return false; } };
 
+  /**
+   * Does this creature make death saving throws at 0 HP? Per side: Always, Never, or Automatic, which follows dnd5e: player
+   * characters and NPCs marked important (system.traits.important) do, other NPCs die at 0 HP.
+   */
+  function makesDeathSaves(td) {
+    const mode = meta.get(td.id)?.deathSaves ?? 'auto';
+    if (mode === 'always') return true;
+    if (mode === 'never') return false;
+    return td.actor.type === 'character' || Boolean(td.actor.system?.traits?.important);
+  }
+  /** up, down (dying), stable (0 HP, three successes), dead, or fled. */
   function stateOf(td) {
     if (out.has(td.id)) return out.get(td.id);
-    const a = td.actor, hp = a.system.attributes.hp.value, death = a.system.attributes.death;
+    const a = td.actor, hp = a.system.attributes.hp.value, death = a.system.attributes.death ?? {};
     if (hp > 0) return 'up';
-    if (!death) return 'dead';
-    return (death.failure ?? 0) >= 3 ? 'dead' : 'down';
+    if (!makesDeathSaves(td)) return 'dead';
+    if ((death.failure ?? 0) >= 3) return 'dead';
+    return (death.success ?? 0) >= 3 ? 'stable' : 'down';
   }
   function snapshot(td) {
     const a = td.actor, sys = a.system, m = meta.get(td.id);
     const acts = readActions(a);
     const saves = Object.fromEntries(Object.entries(sys.abilities ?? {}).map(([k, v]) => [k, Number(v?.save?.value ?? v?.mod ?? 0)]));
     return {
-      id: td.id, name: td.name, side: m.side, params: m.params, cell: cellOf(td), w: unitW(td), h: unitH(td),
+      id: td.id, name: td.name, img: td.texture?.src ?? '', initiative: combat?.combatants?.find?.(c => c.tokenId === td.id)?.initiative ?? null, side: m.side, params: m.params, cell: cellOf(td), w: unitW(td), h: unitH(td),
       hp: sys.attributes.hp.value, maxHp: sys.attributes.hp.max, tempHp: sys.attributes.hp.temp ?? 0, ac: sys.attributes.ac?.value ?? 10,
       speedFt: Number(sys.attributes.movement?.walk) || Number(sys.attributes.movement?.fly) || 30, state: stateOf(td), statuses: [...(a.statuses ?? [])], saves,
-      options: acts.options, skipped: acts.skipped, deathSaves: Boolean(sys.attributes.death)
+      options: acts.options, skipped: acts.skipped, multi: multiattackProblems(a), deathSaves: makesDeathSaves(td), death: {success: sys.attributes.death?.success ?? 0, failure: sys.attributes.death?.failure ?? 0}
     };
   }
 
@@ -260,13 +298,18 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
       } catch (err) { console.warn(`${MODULE_ID} | move failed`, err); return {completed: false}; }
     },
     async deathSave(id) {
-      const a = tokens.get(id).actor;
+      const td = tokens.get(id), a = td.actor;
       mark('a death save');
       const rolls = await chatGuard(() => a.rollDeathSave({agPanel: AG_PANEL}, {configure: false}, {create: false}));
-      const death = a.system.attributes.death;
+      const death = a.system.attributes.death ?? {};
       const r = rolls?.[0];
-      const out_ = death.failure >= 3 ? 'dead' : death.success >= 3 ? 'stable' : r?.total >= 10 ? 'success' : 'failure';
-      return {total: r?.total ?? 0, outcome: out_, successes: death.success ?? 0, failures: death.failure ?? 0};
+      const revived = a.system.attributes.hp.value > 0;
+      const outcome = revived ? 'revived' : death.failure >= 3 ? 'dead' : death.success >= 3 ? 'stable' : r?.total >= 10 ? 'success' : 'failure';
+      await chatGuard(async () => {
+        if (revived) await a.toggleStatusEffect('unconscious', {active: false});
+        if (outcome === 'dead') await markDead(td);
+      });
+      return {total: r?.total ?? 0, outcome, successes: death.success ?? 0, failures: death.failure ?? 0};
     },
     async perform(id, option, targetId, extra = {}) {
       const td = tokens.get(id), tt = tokens.get(targetId);
@@ -285,7 +328,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
         if (!used) return {ok: false, reason: 'It could not be used (out of uses, slots or ammunition?).'};
         const before = hpOf(tt.actor), hpBefore = tt.actor.system.attributes.hp.value;
         const types = rolls => [...new Set(rolls.map(r => r.options?.type).filter(Boolean))];
-        const apply = async (rolls, multiplier) => { if (multiplier > 0) await tt.actor.applyDamage(damageList(rolls, env), {multiplier, isDelta: true}); };
+        const apply = (rolls, multiplier, crit = false) => deal(tt, rolls, multiplier, crit);
         const finish = async (type, details) => {
           await afterDamage(tt);
           const after = tt.actor.system.attributes.hp.value;
@@ -308,7 +351,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
           let dmg = 0, dt = [];
           if (hit) {
             const rolls = await activity.rollDamage({isCritical: crit, ...roll}, noDialog, msg);
-            if (rolls?.length) { await apply(rolls, 1); dt = types(rolls); }
+            if (rolls?.length) { await apply(rolls, 1, crit); dt = types(rolls); }
           }
           const r = await finish('attack', {total: a.total, ac, hit, crit, fumble, damage: 0, damageTypes: dt});
           dmg = Math.max(0, r.hpTotalBefore - hpOf(tt.actor));
@@ -336,7 +379,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
               mult = success ? (option.onSave === 'half' ? 0.5 : 0) : 1;
               details = {ability: option.saveAbility, dc: option.saveDc, total: sv.total, success, damage: 0, damageTypes: dt, ...(legendary ? {legendary} : {})};
             }
-            if (rolls?.length && mult > 0) await t.actor.applyDamage(damageList(rolls, env), {multiplier: mult, isDelta: true});
+            if (rolls?.length && mult > 0) await deal(t, rolls, mult);
             await afterDamage(t);
             details.damage = Math.max(0, b4 - hpOf(t.actor));
             entries.push({targetId: id, details, targetHp: {before: hp0, after: t.actor.system.attributes.hp.value}});
@@ -349,13 +392,48 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
     }
   };
 
-  /** A creature that drops to 0 HP and has no death saves is dead: mark it so the tracker and the token show it. */
-  async function afterDamage(td) {
-    const a = td.actor;
-    if (a.system.attributes.hp.value > 0 || a.system.attributes.death) return;
-    if (!a.statuses?.has?.('dead')) await a.toggleStatusEffect('dead', {active: true, overlay: true});
+  async function markDead(td) {
+    if (!td.actor.statuses?.has?.('dead')) await td.actor.toggleStatusEffect('dead', {active: true, overlay: true});
     const c = combat?.combatants.find(x => x.tokenId === td.id);
     if (c && !c.defeated) await c.update({defeated: true});
+  }
+
+  /** Applies damage, then the 2024 rules for a creature at 0 HP (see deathRules). */
+  async function deal(t, rolls, multiplier, crit = false) {
+    if (!(multiplier > 0)) return;
+    const list = damageList(rolls, env);
+    const hp0 = t.actor.system.attributes.hp.value, temp0 = t.actor.system.attributes.hp.temp ?? 0;
+    let amount = null;
+    try { amount = t.actor.calculateDamage?.(list, {multiplier})?.amount ?? null; } catch { amount = null; }
+    if (amount === null) amount = list.reduce((n, d) => n + Math.max(0, d.value), 0) * multiplier;
+    await t.actor.applyDamage(list, {multiplier, isDelta: true});
+    await deathRules(t, {amount, hp0, temp0, crit});
+  }
+
+  /**
+   * Damage and death saves. dnd5e rolls the saves and counts them, but does not add failures for damage taken at 0 HP or
+   * kill outright from massive damage, so the 2024 rules are applied here to the creature's own copy:
+   * damage that drops a creature to 0 HP and leaves at least its maximum HP over kills it; damage at 0 HP is one failed death
+   * save (two for a critical hit), and damage of at least the maximum HP kills.
+   */
+  async function deathRules(t, {amount, hp0, temp0, crit}) {
+    const a = t.actor;
+    if (!(amount > 0) || !makesDeathSaves(t)) return;
+    const max = a.system.attributes.hp.max, now = a.system.attributes.hp.value;
+    const had = a.system.attributes.death?.failure ?? 0;
+    let failure = had;
+    if (hp0 > 0 && now === 0) { if (amount - temp0 - hp0 >= max) failure = 3; }
+    else if (hp0 === 0 && now === 0) failure = amount >= max ? 3 : Math.min(3, had + (crit ? 2 : 1));
+    if (failure !== had) await a.update({'system.attributes.death.failure': failure});
+  }
+
+  /** At 0 HP a creature that makes death saves is unconscious (or dead after three failures); any other is dead. */
+  async function afterDamage(td) {
+    const a = td.actor;
+    if (a.system.attributes.hp.value > 0) return;
+    if (!makesDeathSaves(td)) { await markDead(td); return; }
+    if ((a.system.attributes.death?.failure ?? 0) >= 3) await markDead(td);
+    else if (!a.statuses?.has?.('unconscious')) await a.toggleStatusEffect('unconscious', {active: true});
   }
   api.combat = () => combat;
   return api;

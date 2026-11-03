@@ -56,7 +56,7 @@ test('readActions finds Multiattack by its identifier too, and Extra Attack with
   const m = r.options.find(o => o.kind === 'multi');
   assert.equal(m.variants.length, 3);
   const noFlag = {...extra, flags: {}, name: 'Whatever', system: {identifier: 'multiattack', activities: new Map()}};
-  assert.match(readActions({items: [atk('1', 'Longsword'), noFlag], system: {spells: {}}, getRollData: () => ({})}).skipped[0].reason, /no structured Multiattack data/);
+  assert.match(readActions({items: [atk('1', 'Longsword'), noFlag], system: {spells: {}}, getRollData: () => ({})}).skipped[0].reason, /Needs Multiattack data: it has no flags\.ashen-gate-battle-sim\.multiattack/);
 });
 
 const view = (list, ff) => ({cellFt: 5, creatures: list, grid: openGrid(), lastTargets: new Map(), reachFor: () => new Map(), friendlyFire: ff});

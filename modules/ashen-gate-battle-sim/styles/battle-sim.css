@@ -19,4 +19,42 @@
 .bsim-why p{margin:var(--ag-space-1) 0}
 .bsim-round h4{margin:var(--ag-space-2) 0 var(--ag-space-1)}
 .bsim-round ul{margin:0;padding-left:var(--ag-space-4)}
+/* Selectable copy of a long text when the browser refuses the clipboard. */
+.bsim-copybox{width:100%;box-sizing:border-box;font-family:var(--ag-font-mono);font-size:var(--ag-text-sm);resize:vertical}
+/* Side colours: fixed palette from kit tokens. The side name and a text status always appear beside the colour. */
+.bsim-side--a{--bsim-side:var(--ag-accent)}
+.bsim-side--b{--bsim-side:var(--ag-danger)}
+.bsim-side--c{--bsim-side:var(--ag-ok)}
+.bsim-side--d{--bsim-side:var(--ag-warn)}
+.bsim-chip{border-left:var(--ag-space-2) solid var(--bsim-side)}
+.bsim-pane{container-type:inline-size}
+/* Results banners */
+.bsim-banners{display:grid;gap:var(--ag-space-3);grid-template-columns:minmax(0,1fr)}
+@container (min-width: 50rem){.bsim-banners{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.bsim-banner{border:1px solid var(--ag-border);border-left:var(--ag-space-3) solid var(--bsim-side);border-radius:var(--ag-radius);background:var(--ag-surface-raised);padding:var(--ag-space-3) var(--ag-space-4);display:flex;flex-direction:column;gap:var(--ag-space-2)}
+.bsim-banner__head{display:flex;align-items:center;justify-content:space-between;gap:var(--ag-space-2)}
+.bsim-banner__name{margin:0;font-size:var(--ag-text-xl)}
+.bsim-minibars{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--ag-space-2)}
+.bsim-minibar{display:grid;gap:var(--ag-space-1)}
+.bsim-minibar__name{font-weight:600}
+/* Health bars and the Combatants panel */
+.bsim-hpbar{min-width:6rem}
+.bsim-hptext{font-size:var(--ag-text-sm);font-variant-numeric:tabular-nums}
+.bsim-death{font-size:var(--ag-text-sm)}
+.bsim-run{display:grid;gap:var(--ag-space-3);grid-template-columns:minmax(0,1fr);min-height:0}
+@container (min-width: 60rem){.bsim-run{grid-template-columns:minmax(18rem,26rem) minmax(0,1fr)}}
+.bsim-panel-combatants{display:flex;flex-direction:column;gap:var(--ag-space-2);min-height:0}
+.bsim-combatants-list{overflow:auto;max-height:28rem;display:flex;flex-direction:column;gap:var(--ag-space-3);padding-right:var(--ag-space-2)}
+.bsim-group{border-left:var(--ag-space-2) solid var(--bsim-side);padding-left:var(--ag-space-3)}
+.bsim-group__head{margin:0 0 var(--ag-space-2)}
+.bsim-combatants{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--ag-space-2)}
+.bsim-combatant{display:grid;grid-template-columns:var(--ag-slot) minmax(0,1fr);gap:var(--ag-space-2);align-items:start;padding:var(--ag-space-2);border:1px solid var(--ag-border);border-radius:var(--ag-radius);background:var(--ag-surface)}
+.bsim-combatant.is-active{border-color:var(--ag-accent);background:var(--ag-surface-raised)}
+.bsim-combatant.is-out{opacity:1;color:var(--ag-muted-strong)}
+.bsim-thumb{width:var(--ag-slot);height:var(--ag-slot);object-fit:cover;border-radius:var(--ag-radius-control);background:var(--ag-surface-sunken)}
+.bsim-combatant__main{display:flex;flex-direction:column;gap:var(--ag-space-1);min-width:0}
+.bsim-combatant__name{font-weight:650}
+.bsim-combatant__meta{font-size:var(--ag-text-sm)}
+.bsim-conds{display:flex;flex-wrap:wrap;gap:var(--ag-space-1);font-size:var(--ag-text-sm)}
+.bsim-cond{display:inline-flex;align-items:center;gap:var(--ag-space-1)}
 @media (prefers-reduced-motion: reduce){.bsim-app *{transition:none !important;animation:none !important}}

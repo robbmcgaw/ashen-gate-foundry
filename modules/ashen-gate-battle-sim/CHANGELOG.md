@@ -1,3 +1,15 @@
+## 0.3.0 — 2026-11-03
+
+**Sides by disposition, side banners in Results, a live Combatants panel, death saves per side, and a full report to copy.**
+
+- **Sides setup.** A table in Setup → Sides maps each token disposition (Hostile, Neutral, Friendly, Secret) to a side or to Sits out. New setups default to Friendly = A and Hostile = B; setups saved earlier keep their explicit choices only, so existing runs behave the same. Each creature can follow its disposition (the default), sit out, or have its own side. Up to four sides with editable names; every other side is an enemy (three-way fights work), friendly-fire and area rules use sides, and the last side standing wins (several standing at the round limit is a draw).
+- **Results banners.** One banner per side in a fixed colour from the kit's tokens, with the name and a text status (Winner, Defeated, Fled, Draw, Stopped), standing, damage dealt and taken, kills, rounds survived, first to fall, most damage, and a health bar per creature. The winner comes first. Copy summary matches.
+- **Combatants panel** on the Run tab: portrait, side, state, health bar with numbers and a word, AC, initiative, conditions, concentration, and death saves while dying; grouped by side, ordered by roster or initiative; updated per action, or once per round on Instant. New Setup rule (on): health bars on the tokens of the test copy only.
+- **Death saves per side** (Setup → Sides): Automatic (player characters and NPCs marked important make death saves; other NPCs die at 0 HP), Always, or Never. 2024 rules: unconscious at 0 HP, one roll per turn, three successes Stable, three failures Dead, natural 20 back at 1 HP, natural 1 two failures; damage at 0 HP is a failure (two for a critical hit); damage of at least the maximum HP at 0, or left over when dropping to 0, kills. Dnd5e rolls and counts the saves; Battle Sim adds the damage rules, which dnd5e does not automate. Stable and dying creatures show in the panel and banners.
+- **Multiattack data check.** Any creature with a Multiattack or Extra Attack feature that has no valid `multiattack` flag, or names attacks it does not have, is reported as "Needs Multiattack data": a warning in Setup → Creatures, a line at the top of Results, in Copy summary and in the full report, and in the Skipped actions reasons. The new read-only `api.checkRoster(sceneOrActors)` returns the same rows for other modules. Nothing is written and no attacks are guessed from text.
+- **Full report.** Results has Copy full report and Download report: versions, Setup snapshot, roster (actions read, with expected values, and skipped features with reasons), results, and the whole running log with every Why. If the clipboard refuses, the text appears in a box to select.
+- Check in Forge: set Friendly and Hostile to different sides in Setup → Sides, run a fight with the Run tab open, watch the Combatants panel; open Results for the banners; try Copy full report.
+
 ## 0.2.1 — 2026-11-03
 
 **Multiattack in any combination, a friendlier friendly-fire rule, Legendary Resistance, and healing features.**
