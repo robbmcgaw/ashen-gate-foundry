@@ -45,7 +45,7 @@ test('Professions under Proficiencies: name and level from the Ledger; jumps to 
   setup({user: users.owner, modules: {'ashen-gate-profession-ledger': LEDGER([{professionId: 'PROF-TEST-A', name: '[TEST] Herbalism', level: 2}, {professionId: 'PROF-TEST-B', name: '[TEST] Smithing', level: 1}])}});
   const box = professionsBox(makeActor());
   assert.match(box, /data-action="ag-jump" data-partner="ashen-gate-profession-ledger"/);
-  assert.match(box, /<i class="fa-solid fa-leaf agch-profbox__icon" aria-hidden="true"><\/i><span class="agch-profbox__name">\[TEST\] Herbalism - Level 2<\/span>/, '0.34.0: icon; no tier from this Ledger, so none shown');
+  assert.match(box, /<i class="fa-solid fa-leaf agch-profbox__icon" aria-hidden="true"><\/i><span class="agch-profbox__text"><span class="agch-profbox__name">\[TEST\] Herbalism<\/span><span class="agch-profbox__tags"><span class="ag-badge agch-profbox__level">Level 2<\/span><\/span><\/span>/, '0.34.0: icon; no tier from this Ledger, so only the level chip (0.74.3)');
   const overview = await render('overview');
   assert.ok(overview.indexOf('Proficiencies') < overview.indexOf('agch-profbox'), 'under Proficiencies');
   const sheet = new Hub({document: makeActor()}); await sheet.dispatch('ag-jump', {dataset: {partner: 'ashen-gate-profession-ledger'}});

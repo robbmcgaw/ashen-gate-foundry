@@ -1,3 +1,10 @@
+## 0.74.3 — 2026-11-03
+
+**Changed: the Professions box on the Overview is cleaner.**
+
+- Each profession is now the icon, the **name on its own line**, and the **tier** and **level** as small label chips under it (for example **Apprentice** and **Level 1**), in the same chip style used elsewhere in Ashen Gate. Names wrap at spaces and are never cut off; the chips wrap together under the name; cells in a row are the same height. Still two columns, one when the column is narrow, and still one button that opens Ashen Gate → Professions.
+- When the Profession Ledger gives no tier, only the Level chip shows. Screen readers still hear "Archaeology, Apprentice, Level 1". No setting, no saved data, no migration. Tests are mocked Foundry. Check in Forge: open a character with several professions, **Overview**: see **Professions** under Proficiencies; narrow the window and watch it fall to one column.
+
 ## 0.74.2 — 2026-11-03
 
 **New: a Defenses block on the Overview tab, and a smaller Professions box.**
