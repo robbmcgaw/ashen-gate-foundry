@@ -1,3 +1,11 @@
+## 0.73.1 — 2026-11-03
+
+The current-location card shows the place's conditions to the GM too.
+
+- **Conditions for the GM.** When Locations offers `resolvedConditions(ref)` (Locations 0.51.0), the card lists the place's resolved conditions for the GM and for players alike. With an older Locations the GM sees no conditions, as before, and players keep the conditions from their own view.
+- **Layout.** Each condition's name is on its own line with its description below, the same for every row.
+- Check in Forge (needs Locations 0.51.0): mark a place Active that has conditions, open the Hub > Ashen Gate > Locations as the GM and as a player, and confirm the same conditions list shows.
+
 ## 0.73.0 — 2026-11-02
 
 Ashen Gate → Locations is now the current-location card and a button.
