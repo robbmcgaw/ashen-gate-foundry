@@ -1,9 +1,9 @@
 /**
  * 0.62.1: a profession's name as the Hub shows it. A profession Item or Skill Trees tree is often named "Archaeology — Profession";
- * the Features heading already says "Professions:", so the Hub drops the trailing " — Profession" (also " - " and " – ", any case).
+ * the Features heading already says "Professions:", so the Hub drops the trailing " — Profession" (also " - ", " – " and ": ", any case).
  * Display only: the Item, the tree and the Ledger keep their names, and group keys / sort ids never use this text.
  */
-const SUFFIX = /\s+[—–-]\s*profession\s*$/i;
+const SUFFIX = /\s*[—–:-]\s*profession\s*$/i;
 export function displayProfessionName(name) {
   const s = String(name ?? '');
   const short = s.replace(SUFFIX, '').trim();

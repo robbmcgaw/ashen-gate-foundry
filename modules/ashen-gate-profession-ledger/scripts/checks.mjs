@@ -25,6 +25,8 @@ const SKILL_ABILITY={acr:'dex',ani:'wis',arc:'int',ath:'str',dec:'cha',his:'int'
 /** Profession names are matched without "[TEST]"-style tags or punctuation. The profession is Enchanting; "Arcana" is
  * its old name in existing data (the Arcana SKILL is Enchanting's default check). Locations calls Hunting/Skinning "Skinning & Harvesting". */
 const PROFESSION_ALIASES={arcana:'enchanting',skinningharvesting:'huntingskinning',skinning:'huntingskinning',hunting:'huntingskinning'};
+/** A profession Item named "Alchemy — Profession" (also en dash, hyphen or colon, any case) reads "Alchemy". Never reduced to nothing. */
+export const stripProfessionSuffix=name=>{const s=String(name??'');return s.replace(/\s*[—–:-]\s*profession\s*$/i,'').trim()||s.trim();};
 export const professionKey=name=>{const key=norm(String(name??'').replace(/\[[^\]]*\]/g,''));return PROFESSION_ALIASES[key]??key;};
 /** GM Setup defaults: the tool each profession crafts or gathers with. Blank means no default; the GM can set one. */
 export const DEFAULT_PROFESSION_TOOLS=Object.freeze({alchemy:'alchemist',blacksmithing:'smith',cooking:'cook',engineering:'tinker',
