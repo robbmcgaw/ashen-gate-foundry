@@ -1,3 +1,12 @@
+## 0.39.0 — 2026-11-03
+
+**Added: the condition picker list can be resized, and it remembers the size.**
+
+- A size bar under the open list: a **corner handle** (drag; double-click resets), **Smaller**, **Larger** and **Reset size** buttons. With the list open, **Shift + arrow keys** on the picker button resize it and **Shift + Backspace** resets.
+- The size stays between a usable minimum (160 x 120 px) and the screen (never larger than the viewport); a saved size that no longer fits a smaller window is shrunk to fit when the list opens. The list scrolls inside when it is smaller than its contents; opening, closing and resizing never move the page or window scroll.
+- Saved per user on this browser in a new client setting (`conditionPickerSize`, `{w, h}`). Nothing saved means the previous automatic size. Applies everywhere Utilities shows the picker (Conditions tab, overlay).
+- **Unchanged:** which conditions are listed and how they are grouped. Saved data: none to migrate (the setting is new and empty). Tests are mocked Foundry, not a live browser. Check in Forge: Conditions tab, open the Native condition list, drag the bottom-right handle, close and reopen.
+
 ## 0.38.1 — 2026-11-03
 
 **The Locations module is now called Codex.** Wording only; no behaviour change.
