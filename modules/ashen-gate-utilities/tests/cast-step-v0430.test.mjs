@@ -11,7 +11,7 @@ const deep = (a, b) => { for (const [k, v] of Object.entries(b ?? {})) a[k] = (v
 const clone = v => Array.isArray(v) ? v.map(clone) : (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clone(x)])) : v;
 const hooks = new Map();
 globalThis.Hooks = {on: (n, f) => { hooks.set(n, [...(hooks.get(n) ?? []), f]); }, call: (n, ...a) => { for (const f of hooks.get(n) ?? []) if (f(...a) === false) return false; return true; }, callAll: (n, ...a) => { for (const f of hooks.get(n) ?? []) f(...a); }};
-class FakeApp { constructor(o = {}) { this.options = o; this.rendered = false; } async render() { this.rendered = true; return this; } async close() { this.rendered = false; this._onClose({}); } _onClose() {} }
+class FakeApp { constructor(o = {}) { this.options = o; this.rendered = false; this.minimized = false; this.calls = []; } async minimize() { this.minimized = true; this.calls.push('min'); } async maximize() { this.minimized = false; this.calls.push('max'); } async render() { this.rendered = true; return this; } async close() { this.rendered = false; this._onClose({}); } _onClose() {} }
 globalThis.foundry = {applications: {api: {ApplicationV2: FakeApp}}, utils: {deepClone: clone, mergeObject: (a, b) => deep(clone(a), b)}};
 const store = new Map();
 globalThis.game = {system: {id: 'dnd5e'}, user: {targets: new Set(), id: 'p1', name: 'Pat', isGM: false}, users: [], i18n: {localize: k => k},
@@ -76,6 +76,7 @@ async function use(activity, usage = {}, dialog = {}, message = {}) {
   if (Hooks.call('dnd5e.preUseActivity', activity, usageConfig, dialogConfig, messageConfig) === false) return;
   if (dialogConfig.configure && activity._requiresConfigurationDialog(usageConfig)) { try { await dialogConfig.applicationClass.create(activity, usageConfig, dialogConfig.options); } catch { return 'cancelled'; } }
   spy.consumed++; spy.usage = usageConfig;
+  if (usageConfig.create?.measuredTemplate && activity.target?.template?.type) { Hooks.call('dnd5e.preCreateMeasuredTemplate', activity, {}); if (spy.gate) await spy.gate; }
   Hooks.callAll('dnd5e.postActivityConsumption', activity, usageConfig, messageConfig, {});
   Hooks.callAll('dnd5e.postUseActivity', activity, usageConfig, {message: {id: `card${++spy.cards}`}});
   if (usageConfig.subsequentActions !== false) activity._triggerSubsequentActions(usageConfig);
@@ -259,8 +260,8 @@ test('re-render in the cast step keeps the scroll position and the focused contr
 test('structure: version, docs, setting, no status words, css tokens only, the step never calls Activity#use', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.equal(JSON.parse(read('../module.json')).version, '0.44.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.44\.0\/ashen-gate-utilities\.zip$/);
-  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.44\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.44\.0/);
+  assert.equal(JSON.parse(read('../module.json')).version, '0.44.1'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.44\.1\/ashen-gate-utilities\.zip$/);
+  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.44\.1'/); assert.match(read('../CHANGELOG.md'), /^## 0\.44\.1/);
   const readme = read('../README.md'); for (const w of ['dnd5e.preUseActivity', 'attackPanelCastStep', 'scaledClone', 'CastUnsupported', 'postUseActivity']) assert.ok(readme.includes(w), w);
   const main = read('../scripts/main.mjs'); assert.match(main, /Start with the Cast step/); assert.match(main, /<em>Cast<\/em> \(or <em>Use<\/em>\)/);
   assert.match(read('../scripts/attack-panel.mjs'), /Cast, the first step|first step, <strong>Cast<\/strong>/);
@@ -329,7 +330,7 @@ test('the name is Combat Rolls everywhere the UI says it', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   for (const f of ['../scripts/attack-panel.mjs', '../scripts/main.mjs', '../scripts/action-history.mjs', '../scripts/action-history-core.mjs', '../README.md']) assert.doesNotMatch(read(f), /Attack, Damage and Healing|Attack and Damage panel/, f);
   assert.match(read('../scripts/attack-panel.mjs'), /title: 'Combat Rolls'/); assert.match(read('../scripts/action-history.mjs'), /title: 'Combat Rolls History'/);
-  assert.match(read('../scripts/main.mjs'), /Use the Combat Rolls panel/); assert.match(read('../CHANGELOG.md'), /^## 0\.44\.0/);
+  assert.match(read('../scripts/main.mjs'), /Use the Combat Rolls panel/); assert.match(read('../CHANGELOG.md'), /^## 0\.44\.1/);
 });
 
 test('a cast older than 15 minutes is not linked by a card Damage button: the roll gets its own entry', async () => {
@@ -337,4 +338,48 @@ test('a cast older than 15 minutes is not linked by a card Damage button: the ro
   const realNow = Date.now; Date.now = () => realNow() + 16 * 60 * 1000;
   try { const p = a.rollDamage({}, {}, {}); await settle(); P.__panel.submitDamage(); await p; await settle(); } finally { Date.now = realNow; }
   assert.equal(hist().length, 2); assert.equal(hist().filter(e => e.cast && e.effect).length, 0, 'the old cast stays without damage'); assert.equal(hist().filter(e => !e.cast && e.effect).length, 1);
+});
+
+
+/* ================= 0.44.1: the window steps aside while a template is aimed ================= */
+const gate = () => { let open; spy.gate = new Promise(r => { open = r; }); return () => { spy.gate = null; open(); }; };
+async function castWithTemplate() { const a = mkSpell(); const run = use(a); await settle(); return {a, run}; }
+test('template: the window minimizes while the template is aimed and comes back when dnd5e is done (placed, cancelled or failed all end the same way)', async () => {
+  reset(); const release = gate(); const {run} = await castWithTemplate(); const w = P.__panel.window();
+  P.__panel.cast(); await settle();
+  assert.equal(w.minimized, true); assert.deepEqual(w.calls, ['min']);
+  release(); await run; await settle();
+  assert.equal(w.minimized, false); assert.deepEqual(w.calls, ['min', 'max']); assert.equal(spy.consumed, 1, 'placement is dnd5e\'s; nothing else is called');
+});
+test('template: a window the player minimized stays as they left it; one they restored themselves is not touched again', async () => {
+  reset(); let release = gate(); let {run} = await castWithTemplate(); let w = P.__panel.window(); w.minimized = true;
+  P.__panel.cast(); await settle(); release(); await run; await settle();
+  assert.deepEqual(w.calls, []); assert.equal(w.minimized, true);
+  reset(); release = gate(); ({run} = await castWithTemplate()); w = P.__panel.window(); P.__panel.cast(); await settle();
+  w.minimized = false; release(); await run; await settle(); assert.deepEqual(w.calls, ['min'], 'no second restore');
+});
+test('template: closed during placement, a second cast, no template, and the chat card button are all safe', async () => {
+  reset(); let release = gate(); let {run} = await castWithTemplate(); let w = P.__panel.window(); P.__panel.cast(); await settle();
+  await w.close(); release(); await assert.doesNotReject(run); assert.deepEqual(w.calls, ['min'], 'nothing to restore');
+  // a second cast while the first is still placing brings the window back first
+  reset(); release = gate(); ({run} = await castWithTemplate()); w = P.__panel.window(); P.__panel.cast(); await settle(); assert.equal(w.minimized, true);
+  const second = use(mkSpell()); await settle(); assert.equal(w.minimized, false, 'restored for the new cast'); assert.equal(P.currentSession().step, 'cast');
+  P.__panel.cancel(); await second; release(); await run;
+  // no template, no change
+  reset(); const b = mkSpell({template: false}); const r2 = use(b); await settle(); const w2 = P.__panel.window(); P.__panel.cast(); await r2; assert.deepEqual(w2.calls, []);
+  // the chat card's Place Measured Template button: no cast waiting, nothing happens (no window at all)
+  reset(); assert.doesNotThrow(() => Hooks.callAll('dnd5e.preCreateMeasuredTemplate', mkSpell(), {})); assert.equal(P.window?.(), undefined);
+});
+test('template: Battle Sim and other panel-free uses never touch a window; the setting off or dnd5e missing minimize does nothing', async () => {
+  reset(); const a = mkSpell(); await use(a, {agPanel: 'battle-sim', create: {measuredTemplate: true}}, {configure: false});
+  assert.equal(P.__panel.window(), null); assert.equal(P.currentSession(), null);
+  reset(); store.set('attackPanelEnabled', false); const run = use(mkSpell()); await settle(); await run; assert.equal(P.__panel.window(), null);
+  reset(); const rel = gate(); const r3 = use(mkSpell()); await settle(); const w = P.__panel.window(); w.minimize = undefined; P.__panel.cast(); await settle(); rel(); await r3; assert.deepEqual(w.calls, []);
+});
+test('template: structure, 0.44.1 version, docs', () => {
+  const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
+  assert.equal(JSON.parse(read('../module.json')).version, '0.44.1'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.44\.1\/ashen-gate-utilities\.zip$/);
+  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.44\.1'/); assert.match(read('../CHANGELOG.md'), /^## 0\.44\.1/);
+  assert.ok(read('../README.md').includes('dnd5e.preCreateMeasuredTemplate')); assert.match(read('../scripts/attack-panel.mjs'), /steps aside while a template is aimed|steps aside/);
+  assert.match(read('../scripts/attack-panel.mjs'), /template[^<]*steps aside|steps aside for the template|Combat Rolls steps aside/);
 });
