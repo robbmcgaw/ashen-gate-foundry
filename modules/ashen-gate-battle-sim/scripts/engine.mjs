@@ -85,7 +85,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       emit({kind: 'skipped', actor: who(me), what: choice.option.name, reason: res?.reason ?? 'It could not be used.'});
       return;
     }
-    const entries = res.entries ?? [{targetId: choice.targetId, details: res.details, targetHp: res.targetHp}];
+    const entries = res.entries ?? [{targetId: choice.targetId, details: res.details, targetHp: res.targetHp, effects: res.effects}];
     const fresh = await view();
     onSnapshot({creatures: fresh.creatures, activeId: me.id, round});
     entries.forEach((en, i) => {
@@ -93,6 +93,8 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       emit({kind: res.type, actor: who(me), target: target ? who(target) : null, option: choice.option.name, opportunity, legendary: choice.legendary ?? null, why: i === 0 ? choice.why : '', ...en.details, targetHp: en.targetHp, area: entries.length > 1});
       lastTargets.set(me.id, choice.targetId);
       if (target && target.state === 'up' && after && after.state !== 'up') emit({kind: 'downed', actor: who(after), by: who(me), state: after.state});
+      if (i === 0) for (const r of res.riders ?? []) emit({kind: 'rider', actor: who(me), target: target ? who(target) : null, ...r});
+      for (const fx of en.effects ?? []) emit({kind: 'effect', actor: who(me), target: target ? who(target) : null, option: choice.option.name, ...fx});
     });
     await pace();
   }
@@ -170,7 +172,23 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     }
   }
 
+  /** Ends effects whose time has come and reports each. */
+  async function expireFx(event, id) {
+    if (!world.expire) return;
+    const ended = await world.expire(event, id, round);
+    if (!ended.length) return;
+    const snap = await snapshot();
+    for (const e of ended) emit({kind: 'effectEnd', actor: {id: e.targetId, name: e.targetName, side: snap.find(c => c.id === e.targetId)?.side}, name: e.name, statuses: e.statuses, why: e.why});
+  }
+
   async function takeTurn(id) {
+    await expireFx('turnStart', id);
+    const r = await takeTurnInner(id);
+    await expireFx('turnEnd', id);
+    return r;
+  }
+
+  async function takeTurnInner(id) {
     let v = await view();
     let me = find(v, id);
     if (!me || me.state === 'dead' || me.state === 'fled') return false;
@@ -277,6 +295,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
           if (next.round > rules.roundCap) { ended = {winner: null, reason: `The ${rules.roundCap}-round limit was reached.`, capped: true}; break; }
           round = next.round; setState({round});
           emit({kind: 'round', round});
+          await expireFx('roundStart', null);
         }
         cur = next;
       }

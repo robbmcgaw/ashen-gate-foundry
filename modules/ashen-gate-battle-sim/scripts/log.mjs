@@ -1,6 +1,8 @@
 /** Turns events into the readable lines of the running report. Pure. */
 const types = t => (t?.length ? ` ${t.join(' and ')}` : '');
 
+const edgeText = e => ({targetEnd: 'the end of its next turn', targetStart: 'the start of its next turn', sourceEnd: "the end of the attacker's next turn", sourceStart: "the start of the attacker's next turn"}[e] ?? e);
+
 /** {text, why, kind, tone}: `why` is the collapsed "why the AI chose it" detail (may be ''). */
 export function describe(ev) {
   const d = describeBase(ev);
@@ -21,6 +23,11 @@ function describeBase(ev) {
     case 'save': return {text: `${a} uses ${ev.option} on ${t}: ${ev.ability.toUpperCase()} save ${ev.total} vs DC ${ev.dc}, ${ev.success ? 'success' : 'failure'}, ${ev.damage}${types(ev.damageTypes)} damage.${ev.legendary ? ` Legendary Resistance spent (${ev.legendary.left} left).` : ''}${hp}`, why: ev.why, tone: ev.success ? 'miss' : 'hit'};
     case 'damage': return {text: `${a} uses ${ev.option} on ${t}: ${ev.damage}${types(ev.damageTypes)} damage.${hp}`, why: ev.why, tone: 'hit'};
     case 'stabilize': return {text: `${a} tries to stabilize ${t}: Wisdom (Medicine) ${ev.total} vs DC ${ev.dc}, ${ev.success ? 'success, now stable' : 'failure'}.`, why: ev.why, tone: ev.success ? 'heal' : 'miss'};
+    case 'rider': return {text: `${t} must also save against ${ev.name}: ${ev.ability.toUpperCase()} save ${ev.total} vs DC ${ev.dc}, ${ev.success ? 'success' : 'failure'}.${ev.legendary ? ` Legendary Resistance spent (${ev.legendary.left} left).` : ''}`, why: '', tone: ev.success ? 'miss' : 'hit'};
+    case 'effect': return ev.applied
+      ? {text: `${t} is now ${ev.name}${ev.statuses?.length ? ` (${ev.statuses.join(', ')})` : ''}${ev.refreshed ? ', renewed' : ''}${ev.edge ? `, until ${edgeText(ev.edge)}` : ev.rounds ? `, for ${ev.rounds} round${ev.rounds === 1 ? '' : 's'}` : ''}.${ev.blocked?.length ? ` Immune to ${ev.blocked.join(' and ')}.` : ''}${ev.escapeMissing ? ' It has no structured escape DC, so it cannot try to escape.' : ''}`, why: '', tone: 'info'}
+      : {text: `${ev.name} did not apply to ${t}: ${ev.reason}.`, why: '', tone: 'warn'};
+    case 'effectEnd': return {text: `${a} is no longer ${ev.name}${ev.statuses?.length ? ` (${ev.statuses.join(', ')})` : ''}: ${ev.why}.`, why: '', tone: 'info'};
     case 'heal': return {text: `${a} uses ${ev.option} on ${t}: heals ${ev.amount} HP.${hp}`, why: ev.why, tone: 'heal'};
     case 'downed': return {text: `${a} ${ev.state === 'dead' ? (ev.by ? 'is killed' : 'dies') : 'falls'}${ev.by ? ` by ${ev.by.name}` : ''}.`, why: '', tone: 'down'};
     case 'deathSave': return {text: `${a} makes a death saving throw: ${ev.total} (${{revived: 'natural 20, regains 1 HP', stable: 'stable', dead: 'dies'}[ev.outcome] ?? ev.outcome}). ${ev.successes} successes, ${ev.failures} failures.`, why: '', tone: 'info'};

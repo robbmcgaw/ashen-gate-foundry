@@ -9,6 +9,7 @@ import {key as cellKey, footprint} from './grid.mjs';
 import {isolateActor} from './isolate.mjs';
 import {AREA_SHAPES} from './area.mjs';
 import {validMultiattack, expandMultiattack} from './multiattack.mjs';
+import {effectLinks, escapeInfo, expiryOf, applicableStatuses, conditionImmunities, ESCAPABLE, INCAPACITATING} from './effects.mjs';
 
 const SUPPORTED = new Set(['attack', 'save', 'damage', 'heal']);
 const SKIP_REASONS = {
@@ -219,6 +220,50 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
     if ((death.failure ?? 0) >= 3) return 'dead';
     return (death.success ?? 0) >= 3 ? 'stable' : 'down';
   }
+  /** The sim's own effects on an actor: [{status, sourceId}] per status, with the token that applied it. */
+  const fxOf = e => e?.flags?.[MODULE_ID]?.fx ?? e?.getFlag?.(MODULE_ID, 'fx') ?? null;
+  const condsOf = actor => asArray(actor.effects).flatMap(e => { const fx = fxOf(e); return fx && !e.disabled ? (fx.statuses ?? []).map(status => ({status, sourceId: fx.sourceId})) : []; });
+  const actingId = () => combat?.combatant?.tokenId ?? null;
+
+  /**
+   * Creates the activity's linked effects on the target's sim copy. dnd5e does not apply effects when an activity is used (the
+   * chat card's Apply button does), so the sim does it: the Item's effect is copied, the target's condition immunities are
+   * honoured (dnd5e does not check them for activity effects), there is one stack per source and status set, and the end of
+   * the effect is kept in a flag the sim itself ends on the right turn edge (see expire). `failed` is true or false for a
+   * saving throw, null for an attack: a link with onSave false applies only when failed is not false.
+   */
+  async function applyEffects(td, tt, item, activity, failed) {
+    const results = [];
+    for (const l of effectLinks(activity)) {
+      if (l.onSave === false && failed === false) continue;
+      let base = null;
+      try { base = (await l.link?.getEffect?.()) ?? item.effects?.get?.(l.id) ?? null; } catch { base = null; }
+      if (!base) { results.push({targetId: tt.id, name: 'Linked effect', applied: false, reason: `${item.name} links an effect it does not have, so nothing was applied.`}); continue; }
+      const data = base.toObject();
+      const name = data.name ?? base.name ?? 'Effect';
+      const statuses = [...(data.statuses ?? [])];
+      const {applies, blocked} = applicableStatuses(statuses, conditionImmunities(tt.actor));
+      if (statuses.length && !applies.length) { results.push({targetId: tt.id, name, statuses, applied: false, reason: `${tt.name} is immune to ${blocked.join(' and ')}`}); continue; }
+      delete data._id;
+      data.statuses = applies; data.transfer = false; data.disabled = false; data.origin = activity.uuid ?? item.uuid ?? data.origin;
+      let extra = {};
+      try { extra = activity.getAppliedEffectChanges?.(base, {target: tt.actor}) ?? {}; } catch { extra = {}; }
+      data.duration = {...(data.duration ?? {}), ...(extra.duration ?? {})};
+      try { if (data.system?.changes?.length) data.system.changes = await env.CONFIG?.ActiveEffect?.documentClass?.forApplication?.(data.system.changes, activity, tt.actor) ?? data.system.changes; } catch { /* the changes stay as written */ }
+      const end = expiryOf(data.duration);
+      data.duration = {value: null, units: 'seconds', expiry: null};
+      const key = `${td.id}|${(applies.length ? applies : [name]).join(',')}`;
+      const old = asArray(tt.actor.effects).find(e => fxOf(e)?.key === key);
+      const escape = applies.some(s => ESCAPABLE.includes(s)) ? escapeInfo(item) : null;
+      data.flags = {...(data.flags ?? {}), [MODULE_ID]: {...(data.flags?.[MODULE_ID] ?? {}), fx: {key, sourceId: td.id, sourceName: td.name, statuses: applies, edge: end?.edge ?? null, rounds: end?.rounds ?? null, round: combat?.round ?? 0, actingId: actingId(), escape}}};
+      if (old) await old.delete();
+      await tt.actor.createEmbeddedDocuments('ActiveEffect', [data]);
+      results.push({targetId: tt.id, name, statuses: applies, applied: true, refreshed: Boolean(old), blocked, edge: end?.edge ?? null, rounds: end?.rounds ?? null,
+        escapeMissing: applies.some(s => ESCAPABLE.includes(s)) && !escape});
+    }
+    return results;
+  }
+
   function snapshot(td) {
     const a = td.actor, sys = a.system, m = meta.get(td.id);
     const acts = readActions(a);
@@ -226,7 +271,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
     return {
       id: td.id, name: td.name, img: td.texture?.src ?? '', initiative: combat?.combatants?.find?.(c => c.tokenId === td.id)?.initiative ?? null, side: m.side, params: m.params, cell: cellOf(td), w: unitW(td), h: unitH(td),
       hp: sys.attributes.hp.value, maxHp: sys.attributes.hp.max, tempHp: sys.attributes.hp.temp ?? 0, ac: sys.attributes.ac?.value ?? 10,
-      speedFt: Number(sys.attributes.movement?.walk) || Number(sys.attributes.movement?.fly) || 30, state: stateOf(td), statuses: [...(a.statuses ?? [])], saves,
+      speedFt: Number(sys.attributes.movement?.walk) || Number(sys.attributes.movement?.fly) || 30, state: stateOf(td), statuses: [...(a.statuses ?? [])], conds: condsOf(a), saves,
       options: acts.options, skipped: acts.skipped, multi: multiattackProblems(a), legendary: sys.resources?.legact?.max > 0 ? {max: sys.resources.legact.max, value: sys.resources.legact.value ?? Math.max(0, sys.resources.legact.max - (sys.resources.legact.spent ?? 0))} : null, deathSaves: makesDeathSaves(td), death: {success: sys.attributes.death?.success ?? 0, failure: sys.attributes.death?.failure ?? 0}
     };
   }
@@ -318,6 +363,36 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
       });
       return {total: r?.total ?? 0, outcome, successes: death.success ?? 0, failures: death.failure ?? 0};
     },
+    /**
+     * Ends the sim's effects whose time has come. dnd5e's own expiry depends on the combat an effect was created in and on
+     * game.combat, so the sim keeps each effect's end in a flag and ends it here: event 'turnStart' or 'turnEnd' for the
+     * creature `id` (rounds is the current round), or 'roundStart' for effects counted in rounds. An effect never ends on
+     * the turn edge it was applied on. A grapple also ends when its grappler is down, dead or incapacitated. Returns what ended.
+     */
+    async expire(event, id, round) {
+      const ended = [];
+      for (const td of tokens.values()) {
+        for (const e of asArray(td.actor.effects)) {
+          const fx = fxOf(e);
+          if (!fx) continue;
+          let why = null;
+          if (event === 'turnStart' || event === 'turnEnd') {
+            const start = event === 'turnStart';
+            if (fx.edge === (start ? 'targetStart' : 'targetEnd') && td.id === id) why = start ? 'the start of its turn' : 'the end of its turn';
+            else if (fx.edge === (start ? 'sourceStart' : 'sourceEnd') && fx.sourceId === id) why = `${start ? 'the start' : 'the end'} of ${fx.sourceName}'s turn`;
+            if (why && !start && fx.actingId === id && fx.round === round) why = null;
+            if (!why && start && (fx.statuses ?? []).includes('grappled')) {
+              const src = tokens.get(fx.sourceId);
+              if (src && (stateOf(src) !== 'up' || INCAPACITATING.some(s => src.actor.statuses?.has?.(s)))) why = `${fx.sourceName} can no longer hold it`;
+            }
+          } else if (event === 'roundStart' && fx.rounds && round - fx.round >= fx.rounds) why = 'its duration ran out';
+          if (!why) continue;
+          await chatGuard(() => e.delete(), 'ending an effect');
+          ended.push({targetId: td.id, targetName: td.name, name: e.name, statuses: fx.statuses ?? [], why});
+        }
+      }
+      return ended;
+    },
     async perform(id, option, targetId, extra = {}) {
       const td = tokens.get(id), tt = tokens.get(targetId);
       if (option.kind === 'stabilize') {
@@ -333,7 +408,8 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
           return {ok: true, type: 'stabilize', details: {total, dc: 10, success}, targetHp: {before: hp, after: hp}};
         }, 'stabilizing');
       }
-      const activity = td.actor.items.get(option.itemId)?.system?.activities?.get(option.activityId);
+      const item = td.actor.items.get(option.itemId);
+      const activity = item?.system?.activities?.get(option.activityId);
       if (!activity || !tt) return {ok: false, reason: 'The feature or its target is no longer there.'};
       const create = rules.chatCards === true;
       const msg = {create};
@@ -376,6 +452,20 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
           const r = await finish('attack', {total: a.total, ac, hit, crit, fumble, damage: 0, damageTypes: dt});
           dmg = Math.max(0, r.hpTotalBefore - hpOf(tt.actor));
           r.details.damage = dmg;
+          r.effects = [];
+          if (hit && (tt.actor.system.attributes.hp.value > 0 || makesDeathSaves(tt))) {
+            r.effects.push(...await applyEffects(td, tt, item, activity, null));
+            r.riders = [];
+            // A rider is a save activity on the same item with no activation of its own: "or have the Prone condition".
+            for (const rider of asArray(item.system?.activities)) {
+              if (rider.id === activity.id || rider.type !== 'save' || rider.activation?.type || !effectLinks(rider).length) continue;
+              const ability = [...(rider.save?.ability ?? [])][0] ?? 'dex', dc = num(rider.save?.dc?.value) ?? 10;
+              const sv = await saveRoll(td, tt, ability, dc, roll);
+              if (!sv) continue;
+              r.riders.push({name: rider.name || item.name, ability, dc, total: sv.total, success: sv.success, legendary: sv.legendary ?? null});
+              r.effects.push(...await applyEffects(td, tt, item, rider, !sv.success));
+            }
+          }
           return r;
         }
         if (option.kind === 'save' || option.kind === 'damage') {
@@ -388,21 +478,16 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
             const t = tokens.get(id), b4 = hpOf(t.actor), hp0 = t.actor.system.attributes.hp.value;
             let details = {damage: 0, damageTypes: dt}, mult = 1;
             if (option.kind === 'save') {
-              const saves = await t.actor.rollSavingThrow({ability: option.saveAbility, target: option.saveDc, ...roll}, noDialog, {create: false});
-              const sv = saves?.[0];
+              const sv = await saveRoll(td, t, option.saveAbility, option.saveDc, roll);
               if (!sv) { entries.push({targetId: id, details: {ability: option.saveAbility, dc: option.saveDc, total: 0, success: false, damage: 0, damageTypes: [], skipped: true}, targetHp: {before: hp0, after: hp0}}); continue; }
-              let success = sv.total >= option.saveDc, legendary = null;
-              if (!success && rules.legendaryResistance !== false) {
-                const lr = legendaryResistance(t.actor);
-                if (lr && lr.left > 0) { await lr.spend(); success = true; legendary = {left: lr.left - 1}; }
-              }
-              mult = success ? (option.onSave === 'half' ? 0.5 : 0) : 1;
-              details = {ability: option.saveAbility, dc: option.saveDc, total: sv.total, success, damage: 0, damageTypes: dt, ...(legendary ? {legendary} : {})};
+              mult = sv.success ? (option.onSave === 'half' ? 0.5 : 0) : 1;
+              details = {ability: option.saveAbility, dc: option.saveDc, total: sv.total, success: sv.success, damage: 0, damageTypes: dt, ...(sv.legendary ? {legendary: sv.legendary} : {})};
             }
             if (rolls?.length && mult > 0) await deal(t, rolls, mult);
             await afterDamage(t);
             details.damage = Math.max(0, b4 - hpOf(t.actor));
-            entries.push({targetId: id, details, targetHp: {before: hp0, after: t.actor.system.attributes.hp.value}});
+            const effects = t.actor.system.attributes.hp.value > 0 || makesDeathSaves(t) ? await applyEffects(td, t, item, activity, option.kind === 'save' ? !details.success : null) : [];
+            entries.push({targetId: id, details, targetHp: {before: hp0, after: t.actor.system.attributes.hp.value}, effects});
           }
           if (!entries.length) return {ok: false, reason: 'The saving throw returned nothing.'};
           return {ok: true, type: option.kind, entries, details: entries[0].details, targetHp: entries[0].targetHp};
@@ -411,6 +496,19 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
       });
     }
   };
+
+  /** One saving throw through dnd5e (dialogs off), with Legendary Resistance. Returns {total, success, legendary} or null. */
+  async function saveRoll(td, t, ability, dc, roll) {
+    const saves = await t.actor.rollSavingThrow({ability, target: dc, ...roll}, {configure: false}, {create: false});
+    const sv = saves?.[0];
+    if (!sv) return null;
+    let success = sv.total >= dc, legendary = null;
+    if (!success && rules.legendaryResistance !== false) {
+      const lr = legendaryResistance(t.actor);
+      if (lr && lr.left > 0) { await lr.spend(); success = true; legendary = {left: lr.left - 1}; }
+    }
+    return {total: sv.total, success, legendary};
+  }
 
   async function markDead(td) {
     if (!td.actor.statuses?.has?.('dead')) await td.actor.toggleStatusEffect('dead', {active: true, overlay: true});
