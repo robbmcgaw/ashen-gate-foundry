@@ -1,3 +1,11 @@
+## 0.106.0 — 2026-11-03
+
+**Battle Sim is now on the GM dock.**
+
+- New default GM dock entry **Battle Sim** under *Run the table*, after Renown. It opens Battle Sim through its public `api.open()` and is left out while that module is inactive or has no `open()`, like the other module entries. It can be hidden and reordered in **Customize…**. A layout saved by 0.105.0 gets it added at the end (visible) without being rewritten; use Customize to move it. The player dock is unchanged.
+- Saved data: none. Tests are mocked Foundry and DOM; they prove the model and wiring, not the live V14 layout.
+- Check in Forge: (1) with Battle Sim enabled, reload as GM: the dock shows Battle Sim after Renown (or, if you customized the dock before, at the end of the list); click it and Battle Sim opens. (2) Customize…: Battle Sim is listed; untick it, Save Changes: it disappears; tick it again to bring it back. (3) Disable the Battle Sim module and reload: the entry is gone. (4) As a player: no GM dock, player dock unchanged.
+
 ## 0.105.0 — 2026-11-03
 
 **New GM dock: your own navigation, floating like the player dock. It only adds; nothing else in Foundry is hidden or moved.**

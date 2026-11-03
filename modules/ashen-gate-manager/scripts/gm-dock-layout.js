@@ -32,6 +32,7 @@ export const GM_DOCK_ENTRIES = Object.freeze([
   Object.freeze({ id: 'utilities', section: 'h-run', label: 'Utilities', icon: 'fa-solid fa-dice-d20', kind: 'launcher', launcher: 'ashen-gate-utilities', tooltip: 'Open Utilities: party stash, shops and rolls' }),
   Object.freeze({ id: 'quest-log', section: 'h-run', label: 'Quest Log', icon: 'fa-solid fa-scroll', kind: 'launcher', launcher: 'ashen-gate-quest-manager', tooltip: 'Open the Quest Log' }),
   Object.freeze({ id: 'renown', section: 'h-run', label: 'Renown', icon: 'fa-solid fa-shield-halved', kind: 'launcher', launcher: 'ashen-gate-factions', tooltip: 'Open Renown' }),
+  Object.freeze({ id: 'battle-sim', section: 'h-run', label: 'Battle Sim', icon: 'fa-solid fa-chess-knight', kind: 'launcher', launcher: 'ashen-gate-battle-sim', tooltip: 'Open Battle Sim' }),
   Object.freeze({ id: 'professions', section: 'h-prep', label: 'Professions', icon: 'fa-solid fa-book-open', kind: 'launcher', launcher: 'ashen-gate-profession-ledger', tooltip: 'Open the Profession Ledger' }),
   Object.freeze({ id: 'skill-trees', section: 'h-prep', label: 'Skill Trees', icon: 'fa-solid fa-diagram-project', kind: 'launcher', launcher: 'ashen-gate-skill-trees', tooltip: 'Open Skill Trees' }),
   Object.freeze({ id: 'cinders', section: 'h-prep', label: 'Cinders', icon: 'fa-solid fa-fire', kind: 'launcher', launcher: 'ashen-gate-cinders', tooltip: 'Open Cinders' }),

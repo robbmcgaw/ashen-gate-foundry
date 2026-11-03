@@ -23,7 +23,7 @@ function mockUi({active = 'chat', expanded = true} = {}) {
 }
 const mod = (active, api) => ({active, api});
 const openers = ids => { const calls = []; const map = new Map(); for (const id of ids) map.set(id, mod(true, {open: () => { calls.push(id); return true; }})); return {map, calls}; };
-const ALL_LAUNCHERS = ['ashen-gate-locations', 'ashen-gate-utilities', 'ashen-gate-quest-manager', 'ashen-gate-factions', 'ashen-gate-profession-ledger', 'ashen-gate-skill-trees', 'ashen-gate-cinders', 'ashen-gate-headquarters'];
+const ALL_LAUNCHERS = ['ashen-gate-locations', 'ashen-gate-utilities', 'ashen-gate-quest-manager', 'ashen-gate-factions', 'ashen-gate-battle-sim', 'ashen-gate-profession-ledger', 'ashen-gate-skill-trees', 'ashen-gate-cinders', 'ashen-gate-headquarters'];
 
 function env({isGM = true, settings = {}, modules = new Map(), ui, fromUuid, storage = fakeStorage(), user = {}} = {}) {
   const doc = new FakeDocument();
@@ -82,7 +82,7 @@ test('turning the setting off removes the dock; turning it on again redraws it',
 test('default entries: three headings, the mandatory buttons in order, Customize last; Music and Macros beside the portrait', async () => {
   const {ui} = mockUi(); const all = new Map([...openers(ALL_LAUNCHERS).map, ['ashen-gate-utilities', mod(true, {open() {}, conditions: {toggleOverlay() {}}})]]);
   const e = env({ui, modules: all}); const dock = e.apply(); await settle();
-  assert.deepEqual(labels(dock), ['Music', 'Macros', 'Combat', 'Conditions', 'Codex', 'Utilities', 'Quest Log', 'Renown', 'Professions', 'Skill Trees', 'Cinders', 'Headquarters', 'Manager', 'Foundry Settings', 'User Settings', 'Customize…']);
+  assert.deepEqual(labels(dock), ['Music', 'Macros', 'Combat', 'Conditions', 'Codex', 'Utilities', 'Quest Log', 'Renown', 'Battle Sim', 'Professions', 'Skill Trees', 'Cinders', 'Headquarters', 'Manager', 'Foundry Settings', 'User Settings', 'Customize…']);
   const headings = dock.querySelectorAll('[data-agm-dock-heading]').map(h => h.textContent);
   assert.deepEqual(headings, ['Run the table', 'Prep and rules', 'Setup']);
   for (const group of dock.querySelectorAll('[data-agm-dock-section]')) assert.equal(group.getAttribute('role'), 'group');
@@ -121,7 +121,7 @@ test('each entry calls its public API: launchers api.open(), Conditions toggleOv
   let overlay = false;
   map.set('ashen-gate-utilities', mod(true, {open() { calls.push('ashen-gate-utilities'); }, conditions: {toggleOverlay() { overlay = !overlay; }, isOverlayOpen: () => overlay}}));
   const e = env({ui, modules: map}); const dock = e.apply(); await settle();
-  const ids = {codex: 'ashen-gate-locations', utilities: 'ashen-gate-utilities', 'quest-log': 'ashen-gate-quest-manager', renown: 'ashen-gate-factions', professions: 'ashen-gate-profession-ledger', 'skill-trees': 'ashen-gate-skill-trees', cinders: 'ashen-gate-cinders', headquarters: 'ashen-gate-headquarters'};
+  const ids = {codex: 'ashen-gate-locations', utilities: 'ashen-gate-utilities', 'quest-log': 'ashen-gate-quest-manager', renown: 'ashen-gate-factions', 'battle-sim': 'ashen-gate-battle-sim', professions: 'ashen-gate-profession-ledger', 'skill-trees': 'ashen-gate-skill-trees', cinders: 'ashen-gate-cinders', headquarters: 'ashen-gate-headquarters'};
   for (const [entry, moduleId] of Object.entries(ids)) { btn(dock, entry).click(); await settle(); assert.equal(calls.at(-1), moduleId, entry); assert.equal(btn(dock, entry).getAttribute('aria-pressed'), null, 'plain openers are not toggles'); }
   btn(dock, 'conditions').click(); await settle(); assert.equal(overlay, true); assert.equal(btn(dock, 'conditions').getAttribute('aria-pressed'), 'true');
   btn(dock, 'conditions').click(); await settle(); assert.equal(btn(dock, 'conditions').getAttribute('aria-pressed'), 'false');
@@ -417,11 +417,38 @@ test('player dock behaviour is unchanged: same exports and constants', async () 
   assert.equal(pd.LIVE_HOOKS.length, 10);
 });
 
-test('README, Help and CHANGELOG describe the GM dock; version 0.105.0, 0.x only', () => {
+test('README, Help and CHANGELOG describe the GM dock; version 0.106.0, 0.x only', () => {
   const readme = read('../README.md'), main = read('../scripts/main.js'), log = read('../CHANGELOG.md');
   assert.match(readme, /\*\*GM dock\*\* \(0\.105\.0\)/); assert.match(readme, /gmDockLayout/); assert.match(readme, /dock-core\.js/);
   assert.match(main, /GM dock \(0\.105\.0\)/); assert.match(main, /Reset to defaults/);
-  assert.match(log, /^## 0\.105\.0/); assert.match(log, /Check in Forge/); assert.match(log, /Customize…/);
+  assert.match(log, /^## 0\.105\.0/m); assert.match(log, /Check in Forge/); assert.match(log, /Customize…/);
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.105.0'); assert.match(m.version, /^0\./); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.105.0/ashen-gate-manager.zip'));
+  assert.equal(m.version, '0.106.0'); assert.match(m.version, /^0\./); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.106.0/ashen-gate-manager.zip'));
+  assert.match(readme, /Quest Log, Renown, Battle Sim/); assert.match(main, /Renown, Battle Sim/); assert.match(log, /^## 0\.106\.0/); assert.match(log, /Battle Sim/);
+});
+
+// ---------- 0.106.0: Battle Sim
+test('Battle Sim: default entry after Renown in Run the table; icon is a real class; shown only for an active module with api.open (gating)', async () => {
+  const ids = L.defaultLayout().filter(i => i.t === 'b').map(i => i.id);
+  assert.equal(ids[ids.indexOf('renown') + 1], 'battle-sim');
+  const entry = L.builtinEntry('battle-sim'); assert.deepEqual([entry.section, entry.label, entry.kind, entry.launcher], ['h-run', 'Battle Sim', 'launcher', 'ashen-gate-battle-sim']); assert.match(entry.icon, /^fa-solid fa-[a-z-]+$/);
+  const {ui} = mockUi();
+  for (const bad of [new Map(), new Map([['ashen-gate-battle-sim', mod(false, {open() {}})]]), new Map([['ashen-gate-battle-sim', mod(true, {})]])]) {
+    assert.equal(evaluateGmEntries({modules: bad}).ids.has('battle-sim'), false);
+    const dock = env({ui, modules: bad}).apply(); await settle(); assert.equal(btn(dock, 'battle-sim'), null);
+  }
+  const {map, calls} = openers(['ashen-gate-battle-sim']); const dock = env({ui, modules: map}).apply(); await settle();
+  assert.ok(labels(dock).includes('Battle Sim')); btn(dock, 'battle-sim').click(); await settle(); assert.deepEqual(calls, ['ashen-gate-battle-sim']);
+  const late = new Map([['ashen-gate-battle-sim', mod(true, undefined)]]); assert.equal(evaluateGmEntries({modules: late}).waiting, true, 'retries while the API is not there yet');
+  const player = env({isGM: false, modules: map, settings: {gmDock: true}}); assert.equal(player.apply(), null, 'GM only');
+});
+
+test('Battle Sim: a layout stored by 0.105.0 (no battle-sim) still shows it, appended and visible; it is hideable and listed in Customize', async () => {
+  const old = JSON.stringify({v: 1, items: L.defaultLayout().filter(i => i.id !== 'battle-sim')});
+  const out = L.resolveLayout(old); assert.equal(out.source, 'stored'); assert.deepEqual(out.items.at(-1), {t: 'b', id: 'battle-sim', hidden: false});
+  assert.equal(old.includes('battle-sim'), false, 'the stored text is never repaired');
+  const {ui} = mockUi(); const {map} = openers(['ashen-gate-battle-sim']);
+  const dock = env({ui, modules: map, settings: {gmDockLayout: old}}).apply(); await settle(); assert.ok(btn(dock, 'battle-sim'));
+  const hidden = env({ui, modules: map, settings: {gmDockLayout: L.serializeLayout(L.setItemHidden(L.defaultLayout(), 'battle-sim', true))}}).apply(); await settle(); assert.equal(btn(hidden, 'battle-sim'), null);
+  const {form} = cform({items: L.defaultLayout(), corner: 'top-left'}); assert.ok(form.root.querySelector('[data-id="battle-sim"]'));
 });
