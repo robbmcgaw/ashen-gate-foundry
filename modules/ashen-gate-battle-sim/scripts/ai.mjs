@@ -192,33 +192,77 @@ export function planMovement(me, view) {
  * Healing first when an ally (or itself) is at or below the heal threshold and the heal is worth at least the best attack.
  * Returns {option, targetId, ev, why} or null.
  */
-export function chooseAction(me, view, slot, plannedTargetId = null) {
-  const foes = enemiesOf(me, view);
+export const PRIORITIES = Object.freeze(['Rescue a downed ally', 'Heal an ally below the threshold', 'Attack or use the best offence']);
+const isDowned = c => c.state === 'down' || c.state === 'stable';
+
+/** What a creature would do to the enemies in a round if it were back on its feet: its best option's expected damage. */
+export function damagePerRound(c, view) {
+  const foes = view.creatures.filter(f => f.side !== c.side && isUp(f));
+  let best = 0;
+  for (const o of c.options ?? []) {
+    if (o.kind === 'heal' || o.affordable === false) continue;
+    for (const f of foes) best = Math.max(best, expectedDamage(o, f).ev);
+  }
+  return best;
+}
+
+/**
+ * The action to take for a slot ('action' or 'bonus') from where the creature stands now, in this order of priority:
+ *   1. Rescue a downed ally (0 HP, not dead) with a heal that reaches them. A heal is worth what it restores plus the ally's
+ *      own damage per round times the Setup look-ahead (default 2 rounds). A bonus-action heal is always taken: it costs no
+ *      action. An action heal is taken when that value is at least the best attack.
+ *   2. Heal an ally or itself below the heal threshold, when the heal is worth at least the best attack.
+ *   3. Attack or use the best offence. Downed enemies are attacked per the 'attackDowned' parameter.
+ * `restrict.noLeveled` removes leveled spells (a spell of level 1+ cast with one of action or bonus action leaves only
+ * cantrips and non-spell options for the other). Returns {option, targetId, ev, priority, why} or null.
+ */
+export function chooseAction(me, view, slot, plannedTargetId = null, {noLeveled = false} = {}) {
+  const ok = o => !noLeveled || !o.leveled;
+  const opts = offensive(me, slot).filter(ok);
+  const upFoes = enemiesOf(me, view);
+  const downedFoes = view.creatures.filter(c => c.side !== me.side && isDowned(c));
+  const inReach = list => list.filter(f => opts.some(o => evaluate(me, o, f, view)));
   let attack = null;
-  const opts = offensive(me, slot);
-  if (opts.length && foes.length) {
-    const reachable = foes.filter(f => opts.some(o => evaluate(me, o, f, view)));
-    const planned = reachable.find(f => f.id === plannedTargetId);
-    const pick = planned ? {target: planned, why: `${me.name} attacks ${planned.name}`} : pickTarget(me, reachable, view);
+  if (opts.length && (upFoes.length || downedFoes.length)) {
+    let pool = inReach(upFoes);
+    const mode = me.params.attackDowned ?? 'nothing-else';
+    if (mode === 'always') pool = [...pool, ...inReach(downedFoes)];
+    else if (mode !== 'never' && !pool.length) pool = inReach(downedFoes);
+    const planned = pool.find(f => f.id === plannedTargetId);
+    const pick = planned ? {target: planned, why: `${me.name} attacks ${planned.name}`} : pickTarget(me, pool, view);
     if (pick) {
       const best = bestOption(me, opts, pick.target, view);
       if (best) {
-        attack = {option: best.option, targetId: pick.target.id, ev: best.ev, why: `${pick.why}. ${best.option.name}: ${best.why} = ${best.ev.toFixed(1)} expected`};
+        attack = {option: best.option, targetId: pick.target.id, ev: best.ev, priority: 3, why: `Priority 3 (${PRIORITIES[2].toLowerCase()}): ${pick.why}${isDowned(pick.target) ? ` (${pick.target.state === 'stable' ? 'stable' : 'dying'} at 0 HP)` : ''}. ${best.option.name}: ${best.why} = ${best.ev.toFixed(1)} expected`};
         if (best.option.kind === 'multi') attack.variant = bestVariant(best.option, pick.target);
         if (best.placement) attack.targetIds = best.placement.targets.map(t => t.id);
       }
     }
   }
-  let heal = null;
+  let rescue = null, heal = null;
   if (me.params.healBelow > 0) {
-    const hurt = [me, ...alliesOf(me, view)].filter(c => c.state !== 'dead' && pctHp(c) <= me.params.healBelow)
+    const heals = healing(me, slot).filter(ok);
+    const horizon = Number(view.rescueHorizon ?? 2);
+    const downed = alliesOf(me, view).filter(isDowned)
+      .sort((a, b) => (a.state === 'down' ? 0 : 1) - (b.state === 'down' ? 0 : 1) || damagePerRound(b, view) - damagePerRound(a, view) || String(a.id).localeCompare(String(b.id)));
+    for (const t of downed) {
+      const dpr = damagePerRound(t, view);
+      const best = heals.filter(o => inRange(me, o, t, view)).map(o => ({o, heal: expectedHeal(o, t)})).filter(x => x.heal > 0)
+        .map(x => ({...x, value: x.heal + dpr * horizon})).sort((a, b) => b.value - a.value)[0];
+      if (best) {
+        rescue = {option: best.o, targetId: t.id, ev: best.value, priority: 1, why: `Priority 1 (${PRIORITIES[0].toLowerCase()}): ${me.name} rescues ${t.name} (0 HP, ${t.state === 'stable' ? 'stable' : 'dying'}) with ${best.o.name} as ${slot === 'bonus' ? 'a bonus action, keeping the action free' : 'its action'}. Worth ${best.value.toFixed(1)}: restores ${best.heal.toFixed(1)} plus ${dpr.toFixed(1)} damage per round x ${horizon} rounds back in the fight`};
+        break;
+      }
+    }
+    const hurt = [me, ...alliesOf(me, view)].filter(c => c.state === 'up' && pctHp(c) <= me.params.healBelow)
       .sort((a, b) => pctHp(a) - pctHp(b) || String(a.id).localeCompare(String(b.id)));
     for (const t of hurt) {
-      const cands = healing(me, slot).filter(o => inRange(me, o, t, view) || (t.id === me.id));
+      const cands = heals.filter(o => inRange(me, o, t, view) || (t.id === me.id));
       const best = cands.map(o => ({o, ev: expectedHeal(o, t)})).sort((a, b) => b.ev - a.ev)[0];
-      if (best && best.ev > 0) { heal = {option: best.o, targetId: t.id, ev: best.ev, why: `${me.name} heals ${t.name}, who is at ${Math.round(pctHp(t))}% (threshold ${me.params.healBelow}%): ${best.o.name} restores up to ${best.ev.toFixed(1)}`}; break; }
+      if (best && best.ev > 0) { heal = {option: best.o, targetId: t.id, ev: best.ev, priority: 2, why: `Priority 2 (${PRIORITIES[1].toLowerCase()}): ${me.name} heals ${t.name}, who is at ${Math.round(pctHp(t))}% (threshold ${me.params.healBelow}%): ${best.o.name} restores up to ${best.ev.toFixed(1)}`}; break; }
     }
   }
+  if (rescue && (slot === 'bonus' || !attack || rescue.ev >= attack.ev)) return rescue;
   if (heal && (!attack || heal.ev >= attack.ev)) return heal;
   return attack;
 }

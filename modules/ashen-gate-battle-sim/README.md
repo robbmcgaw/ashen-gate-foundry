@@ -18,6 +18,10 @@ Battle Sim plays a fight out on a **sim scene** with real dnd5e rolls. Tokens mo
 - **Run**: speed (Watch, Fast, Instant), Pause, Step, Stop, and the running report. Open "Why" on a line to see the choice.
 - **Results**: a banner per side (winner first), the per-creature tables, Skipped actions, Writes to real actors, **Copy summary**, **Copy full report**, **Download report**, **Post summary to chat (GM only)…**. The Run tab has a live **Combatants** panel.
 
+## Priorities, rescues and downed creatures
+
+Each turn a creature works down: 1. rescue a downed ally with a heal in reach (worth the heal plus the ally's damage per round times the **Rescue look-ahead**, default 2 rounds; a bonus-action heal is always used and goes first), 2. heal an ally below the heal threshold, 3. attack or use the best offence. The Why of every action says which priority it used. A spell of level 1 or higher cast as the action or the bonus action leaves only cantrips and non-spell options for the other (2024 rule). **Downed enemies at 0 HP** (per side or creature): Never, Only when nothing else is in reach (default), Always.
+
 ## Sides, dispositions and death saves
 
 Setup → Sides maps each token disposition to a side (up to four, named by you) or to Sits out; the default is Friendly = Side A, Hostile = Side B, Neutral and Secret sit out. A creature can override that on the Creatures tab. Every other side is an enemy. Each side has **This side makes death saves**: Automatic (characters and NPCs with `system.traits.important` do, other NPCs die at 0 HP), Always, or Never. Dnd5e rolls the saves; Battle Sim applies the 2024 damage rules that dnd5e does not automate (a failure for damage at 0 HP, two for a critical hit, and death from damage of at least the maximum HP).

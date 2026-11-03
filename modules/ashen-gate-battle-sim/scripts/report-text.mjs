@@ -4,7 +4,7 @@
  */
 import {describe} from './log.mjs';
 import {summaryText} from './report.mjs';
-import {DISPOSITION_LABELS, DEATH_LABELS, TARGETS, STANCES, SPELLS, PREFER} from './plan.mjs';
+import {DISPOSITION_LABELS, DEATH_LABELS, TARGETS, STANCES, SPELLS, PREFER, DOWNED} from './plan.mjs';
 
 const yn = v => (v ? 'on' : 'off');
 const num = n => (Number.isFinite(Number(n)) ? Math.round(Number(n) * 100) / 100 : n);
@@ -45,7 +45,7 @@ function setupSnapshot(start) {
   for (const side of s.sides ?? []) {
     const p = side.params ?? {};
     out.push(`  ${side.name}: death saves - ${DEATH_LABELS[side.deathSaves ?? 'auto']}`);
-    out.push(`    targets: ${TARGETS[p.target] ?? p.target}; stance: ${STANCES[p.stance] ?? p.stance}; ${PREFER[p.prefer] ?? p.prefer}; spells: ${SPELLS[p.spells] ?? p.spells}; heal below ${p.healBelow}%; flee at ${p.fleeAt}%`);
+    out.push(`    targets: ${TARGETS[p.target] ?? p.target}; stance: ${STANCES[p.stance] ?? p.stance}; ${PREFER[p.prefer] ?? p.prefer}; spells: ${SPELLS[p.spells] ?? p.spells}; heal below ${p.healBelow}%; flee at ${p.fleeAt}%; downed enemies: ${DOWNED[p.attackDowned] ?? p.attackDowned}`);
   }
   const overrides = Object.entries(s.assignments ?? {});
   out.push('Per-creature choices:');

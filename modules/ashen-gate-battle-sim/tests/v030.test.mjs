@@ -117,7 +117,7 @@ test('Results opens with one banner per side, winner first, with text statuses',
   const rep = {winner: 'b', winnerName: 'Ashen', rounds: 3, reason: 'x', stopped: false, skipped: 0, skippedTable: [], writes: [], timeline: [],
     sides: [{key: 'b', name: 'Ashen', status: 'Winner', standing: 1, dealt: 9, taken: 2, kills: 1, survived: 3, firstFall: null, mvp: {name: 'Brood', dealt: 9}, creatures: [{name: 'Brood', hp: 5, maxHp: 10, state: 'up', dealt: 9, taken: 2, hits: 1, misses: 0, crits: 0, healGiven: 0, kills: 1}]},
       {key: 'a', name: 'Party', status: 'Defeated', standing: 0, dealt: 2, taken: 9, kills: 0, survived: 2, firstFall: {name: 'Bran', round: 2}, mvp: null, creatures: [{name: 'Bran', hp: 0, maxHp: 20, state: 'stable', dealt: 2, taken: 9, hits: 1, misses: 1, crits: 0, healGiven: 0, kills: 0}]}]};
-  const html = windowHtml({version: '0.3.0', tab: 'results', subtab: 'scene', speed: 'watch', draft: normalizeSetup({}, []), tokens: [], counts: {}, dirty: false, running: false, run: {status: 'finished', round: 3, events: []}, report: rep, scene: null, simScenes: [], blocked: '', runBlocked: ''});
+  const html = windowHtml({version: '0.3.1', tab: 'results', subtab: 'scene', speed: 'watch', draft: normalizeSetup({}, []), tokens: [], counts: {}, dirty: false, running: false, run: {status: 'finished', round: 3, events: []}, report: rep, scene: null, simScenes: [], blocked: '', runBlocked: ''});
   assert.ok(html.indexOf('aria-label="Ashen, Winner"') < html.indexOf('aria-label="Party, Defeated"'));
   assert.match(html, />Winner<\/span>/); assert.match(html, />Defeated<\/span>/);
   assert.match(html, /Stable/);
@@ -147,7 +147,7 @@ test('Combatants panel: grouped by side, initiative order, state words, conditio
 });
 test('the Sides tab has the disposition table and the death save choice; the Creatures tab can follow a disposition or sit out', () => {
   const draft = normalizeSetup({}, ['t1']);
-  const ctx = {version: '0.3.0', tab: 'setup', subtab: 'sides', speed: 'watch', draft, tokens: [], counts: {}, dispCounts: {'-1': 2, 1: 3}, dirty: false, running: false, run: {status: 'idle', round: 0, events: []}, report: null, scene: {id: 'S', name: 'x', sim: {kind: 'copy'}}, simScenes: [], blocked: '', runBlocked: ''};
+  const ctx = {version: '0.3.1', tab: 'setup', subtab: 'sides', speed: 'watch', draft, tokens: [], counts: {}, dispCounts: {'-1': 2, 1: 3}, dirty: false, running: false, run: {status: 'idle', round: 0, events: []}, report: null, scene: {id: 'S', name: 'x', sim: {kind: 'copy'}}, simScenes: [], blocked: '', runBlocked: ''};
   const sides = windowHtml(ctx);
   for (const w of ['Token dispositions', 'Hostile', 'Neutral', 'Friendly', 'Secret', 'data-bind="disp:hostile"', 'data-bind="sideDeath:a"', 'Sits out', 'Never: everyone on this side dies at 0 HP']) assert.ok(sides.includes(w), w);
   const creatures = windowHtml({...ctx, subtab: 'creatures', tokens: [{id: 't1', name: '[TEST] Goblin', actorName: 'Goblin', hp: '7/7', ac: 13, speed: 30, disposition: -1, usable: [], skipped: [], problem: '', side: 'b'}]});
@@ -161,7 +161,7 @@ test('the full report has every section in order, with Why inline, and nothing c
   const b = creature('b1', '[TEST] Foe', 'b', {i: 0, j: 0}, {hp: 400, maxHp: 400, ac: 12, skipped: [{name: 'Parry', reason: 'Reactions other than opportunity attacks are not used in this version.'}]});
   const setup = {...setupFor(), dispositions: {friendly: 'a', hostile: 'b', neutral: '', secret: ''}, assignments: {}};
   setup.sides[0].deathSaves = 'never'; setup.sides[0].params = {target: 'nearest', stance: 'aggressive', spells: 'conserve', prefer: 'any', healBelow: 35, fleeAt: 0};
-  const meta = {date: '2026-11-03', sceneName: '[Sim] [TEST] Arena', foundry: '14.367', dnd5e: '6.0.6', modules: {'ashen-gate-battle-sim': '0.3.0', 'ashen-gate-manager': '0.109.0'}};
+  const meta = {date: '2026-11-03', sceneName: '[Sim] [TEST] Arena', foundry: '14.367', dnd5e: '6.0.6', modules: {'ashen-gate-battle-sim': '0.3.1', 'ashen-gate-manager': '0.109.0'}};
   const { events } = await createEngine({world: fakeWorld([a, b], {rolls: Array(400).fill(15)}), setup, speed: () => 'instant', meta}).run();
   const report = buildReport(events);
   const text = fullReportText({events, report});
@@ -236,7 +236,7 @@ test('checkRoster is read-only and accepts a scene, an actor or a list; rows car
 });
 
 test('the check shows in Setup, at the top of Results, in both summaries, and the API refuses non-GMs', async () => {
-  const ctx = {version: '0.3.0', tab: 'setup', subtab: 'creatures', speed: 'watch', draft: normalizeSetup({}, []), tokens: [], counts: {}, dirty: false, running: false, run: {status: 'idle', round: 0, events: []}, report: null, scene: {id: 'S', name: 'x', sim: {kind: 'copy'}}, simScenes: [], blocked: '', runBlocked: '',
+  const ctx = {version: '0.3.1', tab: 'setup', subtab: 'creatures', speed: 'watch', draft: normalizeSetup({}, []), tokens: [], counts: {}, dirty: false, running: false, run: {status: 'idle', round: 0, events: []}, report: null, scene: {id: 'S', name: 'x', sim: {kind: 'copy'}}, simScenes: [], blocked: '', runBlocked: '',
     multiRows: [{creature: '[TEST] Brood', feature: 'Multiattack', problem: 'it has no flags.ashen-gate-battle-sim.multiattack data'}]};
   const html = windowHtml(ctx);
   assert.match(html, /Needs Multiattack data/); assert.match(html, /\[TEST\] Brood: Multiattack, it has no flags/);

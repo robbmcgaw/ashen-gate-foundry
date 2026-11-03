@@ -6,7 +6,8 @@ export const STANCES = Object.freeze({aggressive: 'Aggressive: move to attack', 
 export const SPELLS = Object.freeze({conserve: 'Conserve: leveled spells only when much better', nova: 'Nova: best option every turn', never: 'Never use leveled spells'});
 export const PREFER = Object.freeze({any: 'Whatever does the most damage', melee: 'Melee when possible', ranged: 'Ranged when possible'});
 
-export const DEFAULT_PARAMS = Object.freeze({target: 'nearest', stance: 'aggressive', spells: 'conserve', healBelow: 35, fleeAt: 0, prefer: 'any'});
+export const DOWNED = Object.freeze({never: 'Never attack downed creatures', 'nothing-else': 'Only when nothing else is in reach', always: 'Always, like any other target'});
+export const DEFAULT_PARAMS = Object.freeze({target: 'nearest', stance: 'aggressive', spells: 'conserve', healBelow: 35, fleeAt: 0, prefer: 'any', attackDowned: 'nothing-else'});
 const ONE_OF = (v, map, fb) => (v in map ? v : fb);
 const pct = (v, fb) => { const n = Number(v); return Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : fb; };
 
@@ -14,7 +15,7 @@ const pct = (v, fb) => { const n = Number(v); return Number.isFinite(n) ? Math.m
 export function normalizeParams(raw = {}, base = DEFAULT_PARAMS) {
   return {
     target: ONE_OF(raw.target, TARGETS, base.target), stance: ONE_OF(raw.stance, STANCES, base.stance),
-    spells: ONE_OF(raw.spells, SPELLS, base.spells), prefer: ONE_OF(raw.prefer, PREFER, base.prefer),
+    spells: ONE_OF(raw.spells, SPELLS, base.spells), prefer: ONE_OF(raw.prefer, PREFER, base.prefer), attackDowned: ONE_OF(raw.attackDowned, DOWNED, base.attackDowned),
     healBelow: pct(raw.healBelow, base.healBelow), fleeAt: pct(raw.fleeAt, base.fleeAt)
   };
 }
@@ -22,7 +23,7 @@ export function normalizeParams(raw = {}, base = DEFAULT_PARAMS) {
 /** Side defaults overlaid with the token's own overrides (only keys it sets). */
 export const effectiveParams = (sideParams, override) => normalizeParams(override ?? {}, normalizeParams(sideParams ?? {}));
 
-export const DEFAULT_RULES = Object.freeze({fullStart: true, ambush: false, fledDefeated: true, roundCap: DEFAULT_ROUND_CAP, chatCards: false, pan: true, allowFlagWrites: false, avoidFriendlyFire: true, allyWeight: 1, allyMargin: 20, legendaryResistance: true, showBars: true});
+export const DEFAULT_RULES = Object.freeze({fullStart: true, ambush: false, fledDefeated: true, roundCap: DEFAULT_ROUND_CAP, chatCards: false, pan: true, allowFlagWrites: false, avoidFriendlyFire: true, allyWeight: 1, allyMargin: 20, legendaryResistance: true, showBars: true, rescueHorizon: 2});
 
 export const OUT = 'out';
 /** Death saves at 0 HP per side: automatic (characters and important NPCs do), always, or never. */
@@ -60,7 +61,7 @@ export function normalizeSetup(raw = {}, tokenIds = []) {
   const rules = {
     fullStart: r.fullStart !== false, ambush: r.ambush === true, fledDefeated: r.fledDefeated !== false,
     roundCap: Number.isFinite(cap) && cap >= 1 ? Math.min(200, cap) : DEFAULT_ROUND_CAP, chatCards: r.chatCards === true, pan: r.pan !== false, allowFlagWrites: r.allowFlagWrites === true, avoidFriendlyFire: r.avoidFriendlyFire !== false,
-    allyWeight: clampNum(r.allyWeight, 0, 5, 1), allyMargin: clampNum(r.allyMargin, 0, 500, 20), legendaryResistance: r.legendaryResistance !== false, showBars: r.showBars !== false
+    allyWeight: clampNum(r.allyWeight, 0, 5, 1), allyMargin: clampNum(r.allyMargin, 0, 500, 20), legendaryResistance: r.legendaryResistance !== false, showBars: r.showBars !== false, rescueHorizon: clampNum(r.rescueHorizon, 0, 6, 2)
   };
   return {sides, dispositions, assignments, rules};
 }

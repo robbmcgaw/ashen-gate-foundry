@@ -1,7 +1,7 @@
 /** HTML for the Battle Sim window. Pure: context in, string out. Uses the shared kit's classes. */
 import {esc} from './ag-dialogs.mjs';
 import {subTabs, tabPanelAttrs} from './ag-html.mjs';
-import {TARGETS, STANCES, SPELLS, PREFER, DEFAULT_PARAMS, effectiveParams, DISPOSITION_LABELS, DEATH_LABELS, OUT} from './plan.mjs';
+import {TARGETS, STANCES, SPELLS, PREFER, DOWNED, DEFAULT_PARAMS, effectiveParams, DISPOSITION_LABELS, DEATH_LABELS, OUT} from './plan.mjs';
 import {describe} from './log.mjs';
 import {MAX_SIDES, SIDE_KEYS} from './constants.mjs';
 
@@ -20,7 +20,7 @@ function paramFields(prefix, values, {inherit = null} = {}) {
     return field(label, `<select data-bind="${esc(prefix)}:${name}">${opts}</select>`);
   };
   const num = (name, label, hint) => field(label, `<input type="number" min="0" max="100" step="5" data-bind="${esc(prefix)}:${name}" value="${esc(values?.[name] ?? '')}" ${inherit ? `placeholder="${esc(inherit[name])}"` : ''}>`, hint);
-  return `<div class="ag-form-grid">${sel('target', 'Who it attacks', TARGETS)}${sel('stance', 'Stance', STANCES)}${sel('prefer', 'Melee or ranged', PREFER)}${sel('spells', 'Leveled spells', SPELLS)}
+  return `<div class="ag-form-grid">${sel('target', 'Who it attacks', TARGETS)}${sel('stance', 'Stance', STANCES)}${sel('prefer', 'Melee or ranged', PREFER)}${sel('spells', 'Leveled spells', SPELLS)}${sel('attackDowned', 'Downed enemies at 0 HP', DOWNED)}
     ${num('healBelow', 'Heal allies below (% HP)', 'Healers only. 0 turns healing off.')}${num('fleeAt', 'Flee at or below (% HP)', '0 means it never flees.')}</div>`;
 }
 
@@ -96,6 +96,7 @@ function rulesTab(c) {
     ${checkbox('rule:avoidFriendlyFire', 'Avoid hitting allies with area effects', r.avoidFriendlyFire, 'On: an area that also catches allies is chosen only when its score, enemy damage minus ally damage times the weight below, beats the best area that catches none by the margin below. Off: allies are ignored when choosing, but still affected.')}
     ${field('Ally damage weight', `<input type="number" min="0" max="5" step="0.25" data-bind="rule:allyWeight" value="${esc(r.allyWeight)}">`, '1 counts a point of damage to an ally the same as a point to an enemy.')}
     ${field('Margin over the best area with no allies (%)', `<input type="number" min="0" max="500" step="5" data-bind="rule:allyMargin" value="${esc(r.allyMargin)}">`, 'How much better an area that catches allies must be.')}
+    ${field('Rescue look-ahead (rounds)', `<input type="number" min="0" max="6" step="1" data-bind="rule:rescueHorizon" value="${esc(r.rescueHorizon)}">`, "Reviving a downed ally is worth what the heal restores plus the ally's own damage per round times this.")}
     ${checkbox('rule:legendaryResistance', 'Spend Legendary Resistance on failed saves', r.legendaryResistance, "A creature with Legendary Resistance left turns a failed saving throw into a success, as dnd5e's rule does.")}
     ${checkbox('rule:allowFlagWrites', "Allow other modules' flag writes on real actors during a run", r.allowFlagWrites, 'Off: a flag write by another installed module on a real actor is cancelled and listed in Results. On: only flag writes from modules other than Ashen Gate, dnd5e and core are let through and listed. System data, items and effects on real actors are always blocked.')}
     ${checkbox('rule:showBars', "Show health bars on the test copy's tokens", r.showBars, 'Only on a test copy, which is thrown away later. Real scenes and actors are never changed.')}

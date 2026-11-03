@@ -1,3 +1,13 @@
+## 0.3.1 — 2026-11-03
+
+**Rescues come first, and a downed creature is not attacked by accident.**
+
+- **Priorities, in order, shown in every Why:** 1. rescue a downed ally (0 HP, dying or stable) with a heal that reaches them; 2. heal an ally below the threshold; 3. attack or use the best offence.
+- **Rescue.** A heal is worth what it restores plus the ally's own damage per round times the new Setup rule **Rescue look-ahead** (default 2 rounds), so a cheap heal beats an attack. A bonus-action heal (Healing Word style) is always taken for a downed ally in range and goes before the action, which stays free. An action heal is taken when it is worth at least the best attack. Heals off (threshold 0) turns rescues off too.
+- **2024 spell restriction.** A spell of level 1 or higher cast with the action or the bonus action leaves only cantrips and non-spell options for the other.
+- **Downed enemies at 0 HP** (per side or creature): Never, Only when nothing else is in reach (default), Always. Before this, enemies never attacked downed creatures.
+- Check in Forge: drop a PC to 0 HP in a fight with a cleric that has Healing Word; the log shows "Priority 1 (rescue a downed ally) … as a bonus action, keeping the action free".
+
 ## 0.3.0 — 2026-11-03
 
 **Sides by disposition, side banners in Results, a live Combatants panel, death saves per side, and a full report to copy.**

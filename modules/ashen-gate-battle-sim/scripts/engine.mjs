@@ -69,7 +69,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       for (const o of obstacles) taken.set(cellKey(o), 'enemy');
       return reachable(me.cell, {w: me.w, h: me.h, maxFt, cellFt: grid.cellFt}, {inBounds: grid.inBounds, blocked: grid.blocked, blockedBy: c => taken.get(cellKey(c)) ?? null});
     };
-    return {cellFt: grid.cellFt, creatures, grid, reachFor, lastTargets, friendlyFire: {avoid: rules.avoidFriendlyFire !== false, weight: Number(rules.allyWeight ?? 1), margin: Number(rules.allyMargin ?? 20)}};
+    return {cellFt: grid.cellFt, creatures, grid, reachFor, lastTargets, rescueHorizon: Number(rules.rescueHorizon ?? 2), friendlyFire: {avoid: rules.avoidFriendlyFire !== false, weight: Number(rules.allyWeight ?? 1), margin: Number(rules.allyMargin ?? 20)}};
   }
   const find = (v, id) => v.creatures.find(c => c.id === id);
   const pace = async () => { const ms = DELAYS[speed()] ?? 0; if (ms) await world.sleep(ms); };
@@ -177,12 +177,22 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       if (r.fell) return true;
       dashed = Boolean(plan.dash);
     }
-    for (const slot of ['action', 'bonus']) {
+    // A rescue with a bonus action (a Healing Word style heal on a downed ally) goes first, keeping the action free.
+    let order = ['action', 'bonus'];
+    {
+      v = await view(); me = find(v, id);
+      if (!me || me.state !== 'up') return true;
+      if (chooseAction(me, v, 'bonus', plan.target?.id)?.priority === 1) order = ['bonus', 'action'];
+    }
+    // 2024 rule: a spell of level 1 or higher cast with one of the action or the bonus action leaves only cantrips (and
+    // non-spell options) for the other.
+    let leveledCast = false;
+    for (const slot of order) {
       if (slot === 'action' && dashed) continue;
       v = await view(); me = find(v, id);
       if (!me || me.state !== 'up') return true;
-      const choice = chooseAction(me, v, slot, plan.target?.id);
-      if (choice) await act(me, choice, v);
+      const choice = chooseAction(me, v, slot, plan.target?.id, {noLeveled: leveledCast});
+      if (choice) { await act(me, choice, v); if (choice.option.leveled) leveledCast = true; }
       if (outcome((await snapshot()).filter(c => c.side), rules)) return true;
     }
     return true;
