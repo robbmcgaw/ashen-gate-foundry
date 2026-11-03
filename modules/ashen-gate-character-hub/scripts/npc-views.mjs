@@ -17,6 +17,7 @@ import {appearanceHtml, popOutBtn, panelId} from './views.mjs';
 import {toggleButton, bodyAttrs} from './collapse.mjs';
 import {codexLinksHtml} from './npc-codex.mjs';
 import {readNotes} from './npc-actions.mjs';
+import {gmSectionsOf} from './npc-gm-sections.mjs';
 import {npcHeader, actionGroups, traitRows, multiattackHint, bossData, hasSpells, sensesAndLanguages, tokenInfo, identityOf, crText, HP_HINT} from './npc-data.mjs';
 import {NOTES_MAX} from './npc-data.mjs';
 import {configureBtn} from './character.mjs';
@@ -171,11 +172,22 @@ export function defenseStripHtml(ctx) {
   return `<section class="agnpc-defs" data-sec="${esc(key)}" aria-label="Defenses"><h3 class="agnpc-defs__head">${toggleButton(key, 'Defenses')}</h3><div class="agnpc-defs__body"${bodyAttrs(key)}>${rows}</div></section>`;
 }
 
-/** GM notes: a draft kept on the sheet, saved with Save Changes. Plain text. */
+const paras = list => list.map(t => `<p class="agnpc-gmtext">${esc(t)}</p>`).join('');
+/** The GM sections (read aloud, tactics and notes, loot) from npc-gm-sections.mjs, each left out when empty, and the move / restore buttons. GM only (the tab is). */
+export function gmSectionsHtml(ctx) {
+  const g = gmSectionsOf(ctx.actor), {readAloud, notes, loot} = g.sections;
+  const aloud = readAloud ? `<section class="agnpc-readaloud" aria-label="Read aloud"><h3 class="agch-heading">Read aloud ${btn('npc-readaloud', 'Post to chat', {kind: 'ghost', extra: 'ag-btn--sm', icon: 'fa-solid fa-message', title: 'Post this text to chat for everyone'})}</h3><blockquote class="agnpc-readaloud__text">${readAloud.split(/\n{2,}/).map(t => `<p>${esc(t)}</p>`).join('')}</blockquote></section>` : '';
+  const sec = (title, list) => list.length ? `<section class="agnpc-gmsec"><h3 class="agch-heading">${title}</h3>${paras(list)}</section>` : '';
+  const tools = g.canMove ? btn('npc-gm-move', 'Move GM sections out of Details…', {kind: 'ghost', extra: 'ag-btn--sm', icon: 'fa-solid fa-arrow-right-from-bracket', title: 'These sections are still in the Details everyone can read'})
+    : g.moved ? '<span class="ag-badge">Already moved</span>' : '';
+  const restore = g.canRestore ? btn('npc-gm-restore', 'Restore to Details…', {kind: 'ghost', extra: 'ag-btn--sm', icon: 'fa-solid fa-rotate-left', title: 'Put the moved sections back at the end of Details'}) : '';
+  return `${aloud}${sec('GM tactics and notes', notes)}${sec('GM loot', loot)}${tools || restore ? `<div class="agnpc-gmtools">${g.canMove ? '<span class="agch-muted agnpc-hint">Some of these are still in Details, which players can read.</span>' : ''}${tools}${restore}</div>` : ''}`;
+}
+/** GM notes: the GM sections above, then My notes: a draft kept on the sheet, saved with Save Changes. Plain text. */
 export function notesTab(ctx) {
   const saved = readNotes(ctx.actor), draft = ctx.sheet?.notesDraft, text = draft ?? saved, dirty = draft !== null && draft !== undefined && draft !== saved;
-  return `<form class="agnpc-notes" data-npc-notes-form onsubmit="return false"><label class="ag-field agnpc-notes__field"><span>GM notes</span>
-    <textarea class="agnpc-notes__text" data-npc-notes maxlength="${NOTES_MAX}" rows="14" placeholder="Tactics, secrets, what it wants.">${esc(text)}</textarea></label>
+  return `${gmSectionsHtml(ctx)}<form class="agnpc-notes" data-npc-notes-form onsubmit="return false"><label class="ag-field agnpc-notes__field"><span>My notes</span>
+    <textarea class="agnpc-notes__text" data-npc-notes maxlength="${NOTES_MAX}" rows="10" placeholder="Tactics, secrets, what it wants.">${esc(text)}</textarea></label>
     <p class="agch-muted agnpc-hint">Only you see these notes in the Hub, but Foundry cannot hide actor data from its owners. Put real secrets in the Codex or a GM-only Journal.</p>
     <footer class="ag-footer">${btn('npc-notes-cancel', 'Cancel', {kind: 'ghost', always: true})}<span class="ag-footer__status" role="status"${dirty ? ' data-ag-dirty="true"' : ''}>${dirty ? 'Unsaved changes' : ''}</span>${btn('npc-notes-save', 'Save Changes', {kind: 'primary', always: true})}</footer></form>`;
 }

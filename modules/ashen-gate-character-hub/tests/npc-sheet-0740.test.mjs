@@ -384,3 +384,82 @@ test('Info and rows cleanup (0.74.4): one key/value grid, no Skills section when
   s.tab = 'actions';
   assert.match(await s._renderHTML(), /agch-card__headrow/); 
 });
+
+import {parseGmSections, splitBlocks, gmSectionsOf, moveGmSections, restoreGmSections, postReadAloud, movePreview} from '../scripts/npc-gm-sections.mjs';
+const BIO = '<h2>[TEST] Ash Mite</h2><p><em>A test role.</em></p><p>Description.</p><table><tr><td>Size</td><td>Tiny</td></tr></table><h3>Traits</h3><p>Swarm.</p>'
+  + '<h3>Read Aloud — GM</h3><p>The air <b>hums</b> &amp; stings.</p><h3>GM Tactics and Notes</h3><p>Tactics: swarm the weakest.</p><p>Synergy: with the [TEST] Queen.</p><ul><li>Flees at 5 HP</li></ul>'
+  + '<h3>GM Loot - Rare Salvage</h3><p>[TEST] Chitin <script>alert(1)</script>plates.</p>';
+const bioActor = (html, flags = {}) => { const a = boss({flags}); a.system.details = {...a.system.details, biography: {value: html}}; a._source = {system: {details: {biography: {value: html}}}}; a.update = async function (diff) { this.calls.push(['update', diff]); for (const [k, v] of Object.entries(diff)) { const keys = k.split('.'); let o = this; for (const x of keys.slice(0, -1)) o = (o[x] ??= {}); const last = keys.at(-1); if (last.startsWith('-=')) delete o[last.slice(2)]; else o[last] = v; if (k === 'system.details.biography.value') this._source.system.details.biography.value = v; } return this; }; return a; };
+
+test('GM sections parser: real-shaped HTML, odd headings, missing sections, nesting, plain text only', () => {
+  const p = parseGmSections(BIO);
+  assert.deepEqual(p.found, ['readAloud', 'notes', 'loot']);
+  assert.equal(p.sections.readAloud, 'The air hums & stings.');
+  assert.equal(p.sections.notes.length, 3); assert.match(p.sections.notes[0], /^Tactics: swarm/); assert.match(p.sections.notes[2], /Flees at 5 HP/);
+  assert.equal(p.sections.loot.length, 1); assert.doesNotMatch(p.sections.loot[0], /<script/);
+  assert.equal(p.rest, '<h2>[TEST] Ash Mite</h2><p><em>A test role.</em></p><p>Description.</p><table><tr><td>Size</td><td>Tiny</td></tr></table><h3>Traits</h3><p>Swarm.</p>', 'everything else stays byte for byte');
+  for (const h of ['Read Aloud - GM', 'READ-ALOUD', 'read aloud']) assert.deepEqual(parseGmSections(`<h2>${h}</h2><p>x</p>`).found, ['readAloud'], h);
+  assert.deepEqual(parseGmSections('<h2>GM Loot: Whatever</h2><p>a</p><p>b</p>').sections.loot, ['a', 'b']);
+  assert.deepEqual(parseGmSections('<p>Plain only.</p>').found, []);
+  assert.deepEqual(parseGmSections('').found, []);
+  const only = parseGmSections('<h3>Traits</h3><p>t</p><h3>GM Tactics and Notes</h3><div><div><p>nested</p></div></div>');
+  assert.deepEqual(only.sections.notes, ['nested']); assert.equal(only.sections.readAloud, ''); assert.equal(only.rest, '<h3>Traits</h3><p>t</p>');
+  assert.equal(parseGmSections('<p><strong>Read Aloud</strong></p><p>boxed</p>').sections.readAloud, 'boxed', 'a short bold paragraph heading works');
+  assert.equal(splitBlocks('<div><div>a</div></div><p>b</p>').length, 2);
+  assert.equal(parseGmSections('<h3>GM Tactics and Notes</h3><p>unclosed').sections.notes.length, 1);
+});
+
+test('Notes tab shows the sections in order, hides empty ones; the flag wins; non-GMs get nothing', async () => {
+  installGlobals({user: users.gm});
+  const actor = bioActor(BIO);
+  const s = new Sheet({document: actor}); s.tab = 'notes';
+  const html = await s._renderHTML();
+  const at = k => html.indexOf(k);
+  assert.ok(at('Read aloud') > 0 && at('Read aloud') < at('GM tactics and notes') && at('GM tactics and notes') < at('GM loot') && at('GM loot') < at('My notes'));
+  assert.match(html, /agnpc-readaloud__text[\s\S]*The air hums &amp; stings/); assert.match(html, /npc-readaloud/); assert.match(html, /Move GM sections out of Details…/);
+  assert.doesNotMatch(html, /<script/);
+  const none = bioActor('<p>Nothing.</p>'); const s2 = new Sheet({document: none}); s2.tab = 'notes';
+  const h2 = await s2._renderHTML(); assert.doesNotMatch(h2, /Read aloud|GM tactics|GM loot|Move GM/); assert.match(h2, /My notes/);
+  const flagged = bioActor(BIO, {'ashen-gate-character-hub': {gmSections: {readAloud: 'From the flag.', notes: ['n1'], loot: []}}});
+  const g = gmSectionsOf(flagged); assert.equal(g.source, 'flag'); assert.equal(g.sections.readAloud, 'From the flag.'); assert.deepEqual(g.sections.loot, []);
+  installGlobals({user: users.owner});
+  assert.equal(gmSectionsOf(actor).source, 'none', 'non-GM reads nothing');
+  assert.doesNotMatch(await new Sheet({document: actor})._renderHTML(), /Read aloud|GM tactics|data-tab="notes"/);
+});
+
+test('move and restore: one update, backup kept, idempotent, GM only, Cancel changes nothing', async () => {
+  installGlobals({user: users.gm});
+  const actor = bioActor(BIO);
+  assert.equal(movePreview(actor).length, 3);
+  assert.equal((await moveGmSections(actor, async () => false)).result, null); assert.equal(actor.calls.length, 0);
+  let asked = ''; const r = await moveGmSections(actor, async m => { asked = m; return true; });
+  assert.equal(r.ok, true); assert.match(asked, /Restore to Details/); assert.equal(actor.calls.length, 1, 'a single update');
+  assert.doesNotMatch(actor._source.system.details.biography.value, /Read Aloud|GM Tactics|GM Loot/);
+  assert.match(actor._source.system.details.biography.value, /^<h2>\[TEST\] Ash Mite<\/h2>/);
+  assert.equal(actor.flags['ashen-gate-character-hub'].gmSections.readAloud, 'The air hums & stings.');
+  assert.match(actor.flags['ashen-gate-character-hub'].gmSectionsBackup.html, /GM Loot - Rare Salvage/);
+  const g = gmSectionsOf(actor); assert.deepEqual([g.source, g.moved, g.canMove, g.canRestore], ['flag', true, false, true]);
+  const again = await moveGmSections(actor, async () => { throw new Error('no dialog'); });
+  assert.match(again.notice, /Already moved/); assert.equal(actor.calls.length, 1, 'idempotent');
+  assert.equal((await restoreGmSections(actor, async () => true)).ok, true);
+  assert.match(actor._source.system.details.biography.value, /Read Aloud — GM[\s\S]*GM Loot - Rare Salvage/);
+  assert.equal(actor.flags['ashen-gate-character-hub'].gmSections, undefined);
+  assert.equal(gmSectionsOf(actor).source, 'details', 'round trip: parsed from Details again');
+  assert.equal((await restoreGmSections(actor, async () => true)).ok, false, 'nothing left to restore');
+  assert.equal((await moveGmSections(bioActor('<p>x</p>'), async () => true)).result, null, 'nothing found: no change');
+  for (const user of [users.owner, users.observer]) {
+    installGlobals({user});
+    for (const call of [() => moveGmSections(actor, async () => true), () => restoreGmSections(actor, async () => true), () => postReadAloud(actor)]) assert.match((await call()).error, /Only a GM/);
+  }
+});
+
+test('post to chat: a public read-aloud card from the GM only', async () => {
+  installGlobals({user: users.gm});
+  const sent = []; globalThis.ChatMessage = {create: async d => { sent.push(d); return {id: 'm'}; }};
+  try {
+    const actor = bioActor(BIO);
+    assert.equal((await postReadAloud(actor)).ok, true);
+    assert.match(sent[0].content, /agnpc-readaloud-card[\s\S]*The air hums &amp; stings/); assert.equal(sent[0].whisper, undefined);
+    assert.equal((await postReadAloud(bioActor('<p>x</p>'))).ok, false);
+  } finally { delete globalThis.ChatMessage; }
+});

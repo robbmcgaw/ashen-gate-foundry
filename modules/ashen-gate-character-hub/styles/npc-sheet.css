@@ -53,3 +53,9 @@
 .agnpc-app .agnpc-defs__body[hidden] { display: none; }
 .agnpc-app .agnpc-defs__group { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--ag-space-1) var(--ag-space-2); min-width: 0; }
 .agnpc-app .agnpc-defs__label { color: var(--ag-muted); font-weight: 600; }
+.agnpc-app .agnpc-readaloud { margin-bottom: var(--ag-space-3); }
+.agnpc-app .agnpc-readaloud .agch-heading { display: flex; align-items: center; gap: var(--ag-space-3); margin-top: 0; }
+.agnpc-app .agnpc-readaloud__text { margin: 0; padding: var(--ag-space-3) var(--ag-space-4); border-left: 3px solid var(--ag-accent); border-radius: var(--ag-radius-sm); background: var(--agch-bg-sunken); font-style: italic; }
+.agnpc-app .agnpc-readaloud__text p, .agnpc-app .agnpc-gmtext { margin: 0 0 var(--ag-space-2); white-space: pre-line; overflow-wrap: anywhere; }
+.agnpc-app .agnpc-gmsec { margin-bottom: var(--ag-space-3); }
+.agnpc-app .agnpc-gmtools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-2); margin-bottom: var(--ag-space-3); }
