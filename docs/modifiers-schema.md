@@ -43,7 +43,7 @@ Any other field is refused. A scope may allow a few aliases (Cinders: `powers`, 
 | Scope | Owner | Targets | `applies` / aliases | `requires` | Stacking |
 |---|---|---|---|---|---|
 | `cinder` | Ashen Gate \| Cinders | `push.cost`, `backfire.chance`, `backfire.severity`, `strain.recovery`, `sockets.count` (0.3.0+) (see [cinder-strain-schema.md](cinder-strain-schema.md) → Modifiers); value −100 to 100 | `applies.powers` (`POWER-*` ids), `applies.modes` (Push mode ids); `powers` / `modes` at the top level mean the same | `powers` | Same `stack` name: only the largest size counts. No `stack`: always adds. |
-| `travel` | Ashen Gate \| Locations (0.37.0+) | `travel.actions`, `travel.efficiency`, `scout.precision`, `explore.range`, `condition.mitigation` ([below](#the-travel-scope)); whole numbers, all positive | `applies.terrain`, `applies.condition`, `applies.when` | none (`requires` is refused) | Same `stack` name: only the highest value counts. No `stack`: the same target and `applies` form one group. Different groups add, up to a per-target cap |
+| `travel` | Ashen Gate \| Codex (0.37.0+) | `travel.actions`, `travel.efficiency`, `scout.precision`, `explore.range`, `condition.mitigation` ([below](#the-travel-scope)); whole numbers, all positive | `applies.terrain`, `applies.condition`, `applies.when` | none (`requires` is refused) | Same `stack` name: only the highest value counts. No `stack`: the same target and `applies` form one group. Different groups add, up to a per-target cap |
 
 A new scope, or a new target in a scope, is added by the owning module's own release and then listed here. Don't write one before it is listed.
 
@@ -53,7 +53,7 @@ For reference, the other rules already in the suite (these are not `modifiers` s
 
 ## The `travel` scope
 
-Light travel, owned by Ashen Gate | Locations (0.37.0+). The GM adjudicates at the table; Locations only adds up what the party carries and shows it in the **Travel** tab, in a GM-only section (players never see the totals, conditions or sources). The party shares 3 actions a day (Travel, Scout, Explore).
+Light travel, owned by Ashen Gate | Codex (0.37.0+). The GM adjudicates at the table; Codex only adds up what the party carries and shows it in the **Travel** tab, in a GM-only section (players never see the totals, conditions or sources). The party shares 3 actions a day (Travel, Scout, Explore).
 
 | Target | Value (one entry) | Total cap | Meaning | `applies` |
 |---|---|---|---|---|
@@ -90,7 +90,7 @@ Content authors never author conditions: only these six exist, and no record def
 
 **The action calculator (GM only; plain words).** Every action costs 1 to start. Conditions add at most **+1 in total** to Travel's cost: Harsh Weather 2+ (exposed travel) or Difficult Terrain 2+ (into the destination), both together still +1. Then the party's mitigation against the condition that caused it and its `travel.efficiency` for the destination terrain take it back down; the cost is never below 1 or above 2. Explore's survey range is 1 ring plus the party's `explore.range` (cap +2), minus 1 for Poor Visibility 2+ (minus 2 at 3) and minus 1 for Harsh Weather 3, never below 0 (0 is the current tile, which still reveals useful local information). Scout's precision is 0 plus `scout.precision` (cap +2), minus 1 for Poor Visibility 2+, held to 0 to 2; Warped Paths 2+ makes navigation uncertain and holds precision to at most 1, and 3 makes it anomalous. Travel with Warped Paths 1+ flags possible displacement for the GM to resolve. Range, precision and navigation read the severity **after** the party's mitigation (severity minus mitigation, at least 0). **Encounter pressure** reads the effective severities only: *elevated* with Ashen Menace 1 or Blight Taint 2+, *high* with Ashen Menace 2 or (Ashen Menace 1 and Blight Taint 2+), *dominant* with Ashen Menace 3; mitigation never changes it.
 
-**Mitigation protects the party only.** It is applied after the condition is determined and never lowers a condition on a Location or Region. Blight Taint and Ashen Menace have no default action penalty; mitigating them only changes the GM's guidance line to say the party is protected from them. The calculator returns GM-only guidance (effect types per condition, shown only when relevant to the action) and never rolls, spawns an encounter or touches a character. `api.overland.previewAction()` and `resolveAction()` (GM only) expose it; the Locations README has the result shapes. Players never see severities, mitigation, guidance, pressure or modifiers; the Journal card for a resolved action carries only the action, the area name and the cost.
+**Mitigation protects the party only.** It is applied after the condition is determined and never lowers a condition on a Location or Region. Blight Taint and Ashen Menace have no default action penalty; mitigating them only changes the GM's guidance line to say the party is protected from them. The calculator returns GM-only guidance (effect types per condition, shown only when relevant to the action) and never rolls, spawns an encounter or touches a character. `api.overland.previewAction()` and `resolveAction()` (GM only) expose it; the Codex README has the result shapes. Players never see severities, mitigation, guidance, pressure or modifiers; the Journal card for a resolved action carries only the action, the area name and the cost.
 
 ```json
 "modifiers": {"schema": "ag-modifiers/0.1", "scope": "travel", "list": [
@@ -99,7 +99,7 @@ Content authors never author conditions: only these six exist, and no record def
   {"target": "travel.actions", "value": 1, "label": "[TEST] Saddle Flask", "applies": {"when": ["mounted"]}}]}
 ```
 
-A complete package: [`test-fixtures/modifiers/AG_Test_Travel_Items.json`](../test-fixtures/modifiers/AG_Test_Travel_Items.json); mistakes in `invalid/travel-*.json`. Locations' owner check is `api.modifiers` (same contract as below) and is exported as `validateModifiers` from `modules/ashen-gate-locations/scripts/travel-modifiers.mjs`.
+A complete package: [`test-fixtures/modifiers/AG_Test_Travel_Items.json`](../test-fixtures/modifiers/AG_Test_Travel_Items.json); mistakes in `invalid/travel-*.json`. Codex's owner check is `api.modifiers` (same contract as below) and is exported as `validateModifiers` from `modules/ashen-gate-locations/scripts/travel-modifiers.mjs`.
 
 ## The `implementation` field
 
@@ -120,7 +120,7 @@ An optional, **display-only** field on any perk-like record (`PERK-*`, `POWER-*`
 - **Asks the scope owner** to check each entry's target, range, `applies` and `requires`, through the owner's public API, in the Import preview and again just before Apply. If the owner is not active, or is a version that does not check modifiers yet, the records **still import** with one warning ("not checked").
 - **Never touches live play state**: no Cinder, socket, bearer or Strain changes. A re-import updates the definition only.
 
-Ashen Gate | Cinders 0.2.0+ checks `cinder` modifiers (with 0.1.0 they import with the "not checked" warning). Ashen Gate | Locations 0.37.0+ checks `travel` modifiers (General Manager 0.88.0+ asks it; without Locations, or with an older one, they import with the same warning). An `ITEM-*` with cinder modifiers gets a preview note that it counts only while attached to a Cinder socket.
+Ashen Gate | Cinders 0.2.0+ checks `cinder` modifiers (with 0.1.0 they import with the "not checked" warning). Ashen Gate | Codex 0.37.0+ checks `travel` modifiers (General Manager 0.88.0+ asks it; without Codex, or with an older one, they import with the same warning). An `ITEM-*` with cinder modifiers gets a preview note that it counts only while attached to a Cinder socket.
 
 ### For module builders: the owner check
 
