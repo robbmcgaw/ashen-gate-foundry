@@ -312,7 +312,7 @@ export const PANELS = [
   {id: 'ashen-gate-factions', embedMode: 'character', tab: 'Renown', label: 'Renown', icon: 'fa-solid fa-flag', summary: factions, open: api => api.open()},
   {id: 'ashen-gate-quest-manager', embedMode: 'character', tab: 'Quest Log', label: 'Quest Log', icon: 'fa-solid fa-scroll', summary: quests,
     open: (api, actor, ref) => ref ? api.openObjective(ref) : api.open()},
-  {id: 'ashen-gate-locations', noEmbed: true, tab: 'Locations', label: 'Locations', icon: 'fa-solid fa-map-location-dot', summary: locationsSummary, bodyOpen: true,
+  {id: 'ashen-gate-locations', noEmbed: true, tab: 'Codex', label: 'Codex', icon: 'fa-solid fa-map-location-dot', summary: locationsSummary, bodyOpen: true,
     open: (api, actor, ref) => ref ? api.openLocation(ref) : api.open()},
   {id: 'ashen-gate-headquarters', embedMode: 'character', tab: 'Headquarters', label: 'Headquarters', icon: 'fa-solid fa-chess-rook', summary: headquarters,
     open: api => api.open()},
@@ -375,7 +375,7 @@ export function ashenGateTab({actor, sheet}) {
     .replace('class="ag-tabs ag-tabs--sub"', 'class="ag-tabs ag-tabs--sub agch-agtabs"').replaceAll('role="tab" ', 'role="tab" data-action="ag-subtab" data-ag-always ');
   return `${tabs}<div ${tabPanelAttrs(group, current.id)} class="agch-agpanel">
     ${panelHtml({...current, badge: hiddenBadge(partForPartner(current.id))}, actor, state)}</div>
-    <p class="agch-muted agch-hint">${current.id === LOCATIONS_ID ? 'Locations keeps its own records and permissions: this shows only what it lets you see, and a place opens in Locations.' : embedded ? `This is ${esc(current.label)}'s own view: it keeps its own records and permissions.` : current.id === 'ashen-gate-cinders' ? 'Cinders keeps its own records: Push and socket changes go through it and it checks them again.' : 'Each module keeps its own records; this is a read-only summary. Open the module to make changes there.'}</p>`;
+    <p class="agch-muted agch-hint">${current.id === LOCATIONS_ID ? 'Codex keeps its own records and permissions: this shows only what it lets you see, and a place opens in Codex.' : embedded ? `This is ${esc(current.label)}'s own view: it keeps its own records and permissions.` : current.id === 'ashen-gate-cinders' ? 'Cinders keeps its own records: Push and socket changes go through it and it checks them again.' : 'Each module keeps its own records; this is a read-only summary. Open the module to make changes there.'}</p>`;
 }
 
 // ---------- Embedded partner views (api.embed.mount) ----------

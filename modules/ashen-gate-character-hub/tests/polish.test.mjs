@@ -262,7 +262,7 @@ test('Ashen Gate quick bar: every button shows its module\'s sub-tab (0.33.0); m
   const bar = agBarHtml();
   assert.match(bar, /data-action="ag-jump" data-partner="ashen-gate-profession-ledger" data-ag-always aria-label="Show Professions" data-tooltip="Show Professions"/);
   assert.match(bar, /data-action="ag-jump" data-partner="ashen-gate-headquarters" data-ag-always aria-label="Show Headquarters" data-tooltip="Show Headquarters"/, 'CH-10: Headquarters jumps to its sub-tab too');
-  assert.match(bar, /is-missing" data-action="ag-jump" data-partner="ashen-gate-locations" disabled aria-label="Locations \(module not active\)" data-tooltip="Locations \(module not active\)"/);
+  assert.match(bar, /is-missing" data-action="ag-jump" data-partner="ashen-gate-locations" disabled aria-label="Codex \(module not active\)" data-tooltip="Codex \(module not active\)"/);
   for (const label of ['Skill Trees', 'Cinders', 'Renown', 'Quest Log']) assert.match(bar, new RegExp(`${label} \\(module not active\\)`));
   assert.deepEqual(AG_BAR.map(b => b.label), AG_PANELS.map(p => p.tab), 'the same names as the sub-tabs');
   const {sheet, html} = await render();

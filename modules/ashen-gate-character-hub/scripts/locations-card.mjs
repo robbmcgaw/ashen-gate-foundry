@@ -1,6 +1,6 @@
 /**
- * Ashen Gate → Locations (0.73.1): the party's current location as one card, plus a button that opens Locations' own window.
- * The Hub no longer draws Locations' list (0.63.0 to 0.73.0). Everything shown is read through Locations' public API, which already
+ * Ashen Gate → Codex (0.73.1): the party's current location as one card, plus a button that opens Codex's own window.
+ * The Hub no longer draws Codex's list (0.63.0 to 0.73.0). Everything shown is read through Codex's public API, which already
  * gives this user only what they may see: `activeLocations()` (the places marked Active), `getLocation(key)` (the player view: an
  * unidentified place has only its label and teaser, a hidden one is never returned) `childrenOf(key)` (Places Here) and, when present, `resolvedConditions(ref)` (Conditions, for the GM too). Nothing is stored.
  */
@@ -12,11 +12,11 @@ export const LOCATIONS_ID = 'ashen-gate-locations';
 const para = s => esc(s).replace(/\r?\n/g, '<br>');
 const open = (name, ref) => linkButton(name, {data: {action: 'partner-open', partner: LOCATIONS_ID, ref, agAlways: true}});
 
-/** The one button: opens Locations' own window (api.open, which checks Player Access again). Disabled with a short reason when it cannot. */
-export const openLocationsButton = (reason = '') => `<div class="agch-loc-open">${btn('partner-open', 'Open Locations…', {kind: 'primary', icon: 'fa-solid fa-map-location-dot', data: {partner: LOCATIONS_ID}, always: true, disabled: !!reason})}${reason ? `<p class="agch-muted agch-hint">${esc(reason)}</p>` : ''}</div>`;
+/** The one button: opens Codex's own window (api.open, which checks Player Access again). Disabled with a short reason when it cannot. */
+export const openLocationsButton = (reason = '') => `<div class="agch-loc-open">${btn('partner-open', 'Open Codex…', {kind: 'primary', icon: 'fa-solid fa-map-location-dot', data: {partner: LOCATIONS_ID}, always: true, disabled: !!reason})}${reason ? `<p class="agch-muted agch-hint">${esc(reason)}</p>` : ''}</div>`;
 
 /**
- * The place's resolved conditions as [{label, text}]. Preferred for the GM and players: Locations' `api.resolvedConditions(ref)` (the same
+ * The place's resolved conditions as [{label, text}]. Preferred for the GM and players: Codex's `api.resolvedConditions(ref)` (the same
  * player-safe list for both). Without it a player falls back to the conditions on the player view; the GM (whose record only has raw
  * overrides) shows none, as before. A call that throws counts as absent.
  */
@@ -52,16 +52,16 @@ function cardHtml(row, api, gm) {
 }
 
 /**
- * The panel body: a card for each place the party is in (usually one), or a short empty state, then the Open Locations… button.
- * Throws when Locations refuses (Player Access off), so the Hub words it like its other panels and drops the tab for a player.
+ * The panel body: a card for each place the party is in (usually one), or a short empty state, then the Open Codex… button.
+ * Throws when Codex refuses (Player Access off), so the Hub words it like its other panels and drops the tab for a player.
  */
 export function locationsSummary(actor, api) {
   const gm = globalThis.game?.user?.isGM === true;
-  if (typeof api.activeLocations !== 'function') return `<p class="agch-muted">Open Locations to see where the party is.</p>${openLocationsButton()}`;
+  if (typeof api.activeLocations !== 'function') return `<p class="agch-muted">Open Codex to see where the party is.</p>${openLocationsButton()}`;
   const cards = (api.activeLocations() ?? []).map(r => cardHtml(r, api, gm)).filter(Boolean);
   const body = cards.length ? cards.join('') : '<div class="ag-empty"><p class="ag-empty__title">No current location</p><p class="ag-empty__text">Your GM has not marked where the party is yet.</p></div>';
   return body + openLocationsButton();
 }
 
-/** What the panel shows when Locations is not active: the same button, disabled, with the reason. */
-export const missingHtml = () => `<p class="agch-muted">Not installed or not active.</p>${openLocationsButton('Locations is not active in this world.')}`;
+/** What the panel shows when Codex is not active: the same button, disabled, with the reason. */
+export const missingHtml = () => `<p class="agch-muted">Not installed or not active.</p>${openLocationsButton('Codex is not active in this world.')}`;

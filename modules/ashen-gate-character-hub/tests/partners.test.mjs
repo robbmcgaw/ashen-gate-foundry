@@ -79,7 +79,7 @@ test('present partners: summaries come only from their public APIs', () => {
   assert.doesNotMatch(quests, /Done bit/, 'completed objectives hidden');
   assert.doesNotMatch(quests, /Someone Else/, 'another character\'s personal quest is left out');
   assert.doesNotMatch(quests, /Finished/, 'completed quests left out');
-  assert.match(state('ashen-gate-locations').html, /Open Locations/);
+  assert.match(state('ashen-gate-locations').html, /Open Codex/);
   assert.match(state('ashen-gate-headquarters').html, /Open Headquarters to see details/);
   assert.match(state('ashen-gate-utilities').html, /42 gp<\/span>[\s\S]*5 sp<\/span>/);
 });
@@ -200,7 +200,7 @@ test('newer APIs: empty, unavailable and refused cases', () => {
 test('Ashen Gate tab: one sub-tab per module, only the chosen one is read; Utilities moved to Inventory', () => {
   installGlobals({user: users.owner, modules: partners()});
   // 0.33.0 (CH-10): one name per module, the same in the sub-tabs and the bottom quick bar.
-  assert.deepEqual(AG_PANELS.map(p => p.tab), ['Professions', 'Skill Trees', 'Cinders', 'Renown', 'Quest Log', 'Locations', 'Headquarters']);
+  assert.deepEqual(AG_PANELS.map(p => p.tab), ['Professions', 'Skill Trees', 'Cinders', 'Renown', 'Quest Log', 'Codex', 'Headquarters']);
   const first = ashenGateTab({actor: makeActor(), sheet: {}});
   assert.match(first, /<div class="ag-tabs ag-tabs--sub agch-agtabs" role="tablist" aria-label="Ashen Gate sections">/, 'kit sub-tabs, not a segmented control');
   assert.match(first, /<button type="button" role="tab" data-action="ag-subtab" data-ag-always id="agch-ag-tab-ashen-gate-profession-ledger" data-tab="ashen-gate-profession-ledger" aria-controls="agch-ag-panel-ashen-gate-profession-ledger" aria-selected="true" tabindex="0">/);
@@ -209,7 +209,7 @@ test('Ashen Gate tab: one sub-tab per module, only the chosen one is read; Utili
   assert.doesNotMatch(first, /Party purse/);
   calls.length = 0;
   const loc = ashenGateTab({actor: makeActor(), sheet: {agTab: 'ashen-gate-locations'}});
-  assert.match(loc, /Open Locations…/);
+  assert.match(loc, /Open Codex…/);
   assert.deepEqual(calls.map(c => c[0]), [], 'the Locations card reads only through activeLocations (absent in this mock)');
 });
 
@@ -334,7 +334,7 @@ test('0.31.1: Locations renumbered to 0.18.0 still gets its panel, Open and embe
   mods['ashen-gate-locations'].api.embed = {modes: ['character'], mount: () => ({unmount() {}, refresh() {}})};
   installGlobals({user: users.gm, modules: mods});
   assert.equal(state('ashen-gate-locations').state, 'ok');
-  assert.match(state('ashen-gate-locations').html, /Open Locations/);
+  assert.match(state('ashen-gate-locations').html, /Open Codex/);
   assert.ok(embedApi('ashen-gate-locations', 'character'), 'embed offered by a 0.18.0 Locations is used');
   await openPartner(makeActor(), 'ashen-gate-locations', 'LOC-TEST-MILL');
   assert.deepEqual(calls.at(-1), ['loc.openLocation', 'LOC-TEST-MILL']);

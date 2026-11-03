@@ -1,4 +1,4 @@
-/** 0.73.0: Ashen Gate → Locations is the current-location card plus Open Locations…. Mocked Foundry: proves the markup, the API calls, the permission
+/** 0.73.0: Ashen Gate → Locations is the current-location card plus Open Codex…. Mocked Foundry: proves the markup, the API calls, the permission
  *  fallbacks and the saved-state fallback; it does not prove how the live Hub looks or that Locations' real API answers this way. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,7 +24,7 @@ function mods({views = [view()], extra = {}, gm = false} = {}) {
 const tab = (sheet = {agTab: ID}) => ashenGateTab({actor: makeActor(), sheet});
 const reset = () => { calls.length = 0; };
 
-test('shows the current location card (escaped, description, conditions, Places Here) and one primary Open Locations… button', () => {
+test('shows the current location card (escaped, description, conditions, Places Here) and one primary Open Codex… button', () => {
   reset(); installGlobals({user: users.owner, modules: mods()});
   const html = tab();
   assert.match(html, /\[TEST\] Millbrook &lt;b&gt;/);
@@ -32,7 +32,7 @@ test('shows the current location card (escaped, description, conditions, Places 
   assert.match(html, /<strong>Harsh Weather<\/strong><br>Rain all day/);
   assert.match(html, /Places Here[\s\S]*\[TEST\] Loft[\s\S]*Someone&#39;s Place|Places Here[\s\S]*\[TEST\] Loft[\s\S]*Someone's Place/);
   assert.match(html, /Here now/);
-  assert.equal((html.match(/Open Locations…/g) ?? []).length, 1, 'exactly one Open button');
+  assert.equal((html.match(/Open Codex…/g) ?? []).length, 1, 'exactly one Open button');
   assert.match(html, /class="ag-btn ag-btn--primary" data-action="partner-open" data-partner="ashen-gate-locations"[^>]*data-ag-always/);
   assert.doesNotMatch(html, /data-agch-embed|agch-loc__|data-agch-loc|Filters|Sort by/, 'no embedded list, filters or sorting');
   assert.deepEqual(calls.filter(c => c[0] === 'get'), [['get', 'pin-mill']], 'a player is asked by the pin key');
@@ -62,12 +62,12 @@ test('an unidentified place shows only its label and teaser; a hidden one (null 
 
 test('no current location: a short empty state and the button; no Locations: disabled button with a reason; older Locations without activeLocations', () => {
   installGlobals({user: users.owner, modules: mods({views: []})});
-  let html = tab(); assert.match(html, /No current location/); assert.match(html, /Open Locations…/);
+  let html = tab(); assert.match(html, /No current location/); assert.match(html, /Open Codex…/);
   installGlobals({user: users.gm, modules: {}});
   html = ashenGateTab({actor: makeActor(), sheet: {agTab: ID}});   // GM keeps the tab (module off)
-  assert.match(html, /Locations is not active in this world\./); assert.match(html, /data-partner="ashen-gate-locations"[^>]*disabled/);
+  assert.match(html, /Codex is not active in this world\./); assert.match(html, /data-partner="ashen-gate-locations"[^>]*disabled/);
   installGlobals({user: users.owner, modules: mods({extra: {activeLocations: undefined}})});
-  html = tab(); assert.match(html, /Open Locations to see where the party is\./); assert.match(html, /Open Locations…/);
+  html = tab(); assert.match(html, /Open Codex to see where the party is\./); assert.match(html, /Open Codex…/);
 });
 
 test('Player Access off: Locations refuses, the tab drops out for a player (no error), the GM still sees a message', () => {
@@ -76,7 +76,7 @@ test('Player Access off: Locations refuses, the tab drops out for a player (no e
   try {
     installGlobals({user: users.owner, modules: mods({extra: refuse})});
     const html = ashenGateTab({actor: makeActor(), sheet: {agTab: ID}});
-    assert.doesNotMatch(html, /Locations<\/span>|Open Locations/, 'dropped like a hidden tab');
+    assert.doesNotMatch(html, /Codex<\/span>|Open Codex/, 'dropped like a hidden tab');
     assert.match(html, /Nothing here yet/, 'only Locations is installed in this mock, so the tab area shows its empty state, not an error');
     installGlobals({user: users.gm, modules: mods({extra: refuse})});
     assert.match(ashenGateTab({actor: makeActor(), sheet: {agTab: ID}}), /Not available to you right now/);
@@ -96,7 +96,7 @@ test('saved state: a last-open sub-tab that no longer exists falls back to the f
     assert.doesNotThrow(() => tab({agTab: stale}));
     assert.match(tab({agTab: stale}), /role="tabpanel" aria-labelledby="agch-ag-tab-ashen-gate-[a-z-]+"/);
   }
-  assert.deepEqual(AG_PANELS.map(p => p.tab), ['Professions', 'Skill Trees', 'Cinders', 'Renown', 'Quest Log', 'Locations', 'Headquarters'], 'same seven tabs in the same order');
+  assert.deepEqual(AG_PANELS.map(p => p.tab), ['Professions', 'Skill Trees', 'Cinders', 'Renown', 'Quest Log', 'Codex', 'Headquarters'], 'same seven tabs in the same order');
   assert.ok(AG_PANELS.length <= 7);
   // Only Locations is active in this mock, so it is the first available tab; the stale id does not select anything else.
   assert.match(tab({agTab: 'nope'}), /data-tab="ashen-gate-locations"[^>]*aria-selected="true"|aria-selected="true"[^>]*data-tab="ashen-gate-locations"/);

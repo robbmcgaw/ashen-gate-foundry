@@ -79,7 +79,7 @@ test('Help names match the tabs and Ashen Gate sub-tabs', async () => {
   const tabNames = TABS.map(t => t.label);
   for (const n of ['Overview', 'Combat', 'Inventory', 'Magic', 'Features', 'Effects', 'Ashen Gate', 'Companions', 'Journey']) assert.ok(tabNames.includes(n), n);
   const subs = PANELS.map(p => p.tab).filter(Boolean);
-  for (const n of ['Professions', 'Skill Trees', 'Cinders', 'Renown', 'Quest Log', 'Locations', 'Headquarters']) { assert.ok(subs.includes(n), n); assert.ok(strongs(HELP_HTML).includes(n), `Help names ${n}`); }
+  for (const n of ['Professions', 'Skill Trees', 'Cinders', 'Renown', 'Quest Log', 'Codex', 'Headquarters']) { assert.ok(subs.includes(n), n); assert.ok(strongs(HELP_HTML).includes(n), `Help names ${n}`); }
 });
 
 test('no group is empty and every bullet is short', () => {
