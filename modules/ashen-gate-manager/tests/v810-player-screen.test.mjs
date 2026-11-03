@@ -1,6 +1,7 @@
 // 0.82.0 clean player screen: scene control groups, collapsed start, player dock. Mocked Foundry: proves
 // logic and wiring, not the live V14 sidebar, scene controls or dock placement.
 import test from 'node:test';
+import {withoutDock} from './helpers-dock.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {FakeDocument} from '../../../scripts/kit-tests/fake-dom.mjs';
@@ -239,14 +240,14 @@ test('dock menu: empty state, failing open notifies, outside click closes (insta
 
 // ---------- wiring
 test('wiring: settings in GM Setup > Player screen, Help, stylesheet, no core overrides, no unguarded core calls',()=>{
-  const tpl=read('../templates/manager.hbs'),main=read('../scripts/main.js'),man=JSON.parse(read('../module.json'));
+  const tpl=withoutDock(read('../templates/manager.hbs')),main=read('../scripts/main.js'),man=JSON.parse(read('../module.json'));
   assert.match(tpl,/aria-label="Dock"[\s\S]*data-ag-setup-screen="playerDock"[\s\S]*data-ag-setup-dock-corner[\s\S]*aria-label="Hide Foundry's own interface"[\s\S]*data-ag-setup-screen="hideSceneTools"[\s\S]*<h4>Collapse<\/h4>[\s\S]*data-ag-setup-screen="collapsePlayerSidebar"[\s\S]*aria-label="Launchers"[\s\S]*data-ag-setup-screen="hideLaunchersWithDock"/);
   for(const f of PLAYER_SCREEN_FLAGS)assert.ok(tpl.includes(f.name.replace("'","'")),f.name);
   assert.match(main,/installSceneControlHider\(\{game:\{get user\(\)/);assert.match(main,/sceneControlHider\?\.attach\(appearanceController\)/);
   assert.match(main,/startSidebarCollapsed\(/);assert.match(main,/installPlayerDock\(\{game,hooks:Hooks/);
   assert.match(main,/<em>Show the player dock<\/em>/);
   assert.ok(man.styles.includes('styles/player-dock.css'));
-  assert.ok(man.version==='0.107.1'&&man.download.endsWith('/ashen-gate-manager-v0.107.1/ashen-gate-manager.zip'));
+  assert.ok(man.version==='0.108.0'&&man.download.endsWith('/ashen-gate-manager-v0.108.0/ashen-gate-manager.zip'));
   for(const f of ['scene-controls','sidebar-collapse','player-dock','sidebar-tabs']){
     const src=read(`../scripts/${f}.js`).replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/.*$/gm,'');
     assert.doesNotMatch(src,/\.prototype|libWrapper|Object\.defineProperty|ownership|setFlag|updateDocuments|settings\.set/,f);

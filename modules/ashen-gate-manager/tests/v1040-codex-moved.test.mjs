@@ -184,9 +184,9 @@ test('README, Help and CHANGELOG say where the NPC Codex went; api.codex is mark
   assert.doesNotMatch(log, /\b(Alpha|Beta|Preview)\b/);
 });
 
-test('version 0.107.1, 0.x only, download URL', () => {
+test('version 0.108.0, 0.x only, download URL', () => {
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.107.1'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.107.1/ashen-gate-manager.zip'));
+  assert.equal(m.version, '0.108.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.108.0/ashen-gate-manager.zip'));
 });
 
 test('codex-record.js keeps what the content validator imports, unchanged', async () => {
