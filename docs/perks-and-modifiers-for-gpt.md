@@ -149,6 +149,7 @@ Write it as a normal `ProfessionPerk` record plus these fields:
 | Routes, NPC Codex, scene moods, organize rules | `docs/routes-schema.md`, `docs/npc-codex-schema.md`, `docs/scene-moods-schema.md`, `docs/organize-rules.md`: **built** |
 | World backup files, incl. Renown standings (`ag-factions-state-export/0.1`) and party sheets (`ag-party-sheets-export/0.1`), both play state | `docs/world-backup.md`: **built** (Manager 0.93.0; Renown 0.27.0 for standings) |
 | Recipe gold flavour (`additional_gp_flavor`) | `docs/recipe-gold-flavor-schema.md`: **built** (Manager 0.89.0); examples in `test-fixtures/recipe-gold-flavor/` |
+| Activity recipe effect (`effect` on `kind: "activity"` recipes) | `docs/activity-effect-schema.md`: **built** (Profession Ledger 0.47.0) |
 | Signature perks (this brief, §3b) | `docs/perks-and-modifiers-for-gpt.md`: **built** (Profession Ledger 0.31.0) |
 | Perks/modifiers/sockets architecture | `docs/perks-and-modifiers-architecture.md`: **approved** (decisions in §8); Cinder sockets built in Cinders 0.3.0 without a `socketable` block |
 | Check a file before handing it over | `node scripts/validate-content.mjs <file>` in the public repo |

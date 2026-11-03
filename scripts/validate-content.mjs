@@ -110,6 +110,28 @@ const ownerEngines = {[MODIFIER_SCOPES.cinder.moduleId]: cinderEngine, [MODIFIER
 const ownerGame = {modules: new Map(Object.entries(ownerEngines).map(([id, engine]) => [id,
   {active: true, api: typeof engine.validateModifiers === 'function' ? {modifiers: {validate: engine.validateModifiers}} : {}}]))};
 
+const EFFECT_FAMILIES = ['inspire', 'win_over', 'deceive', 'soothe', 'unsettle'];
+const EFFECT_KEYS = ['family', 'check', 'success', 'lasts', 'limit', 'earn'];
+const EFFECT_MAX = {check: 200, success: 240, lasts: 80, limit: 80, earn: 200};
+const EFFECT_SUCCESS_MAX = 4;
+/** Errors for a Recipe's `effect` (Ledger 0.47.0). Plain text only; limits match the Ledger's. Exported for tests. */
+export function effectErrors(rec, isActivity) {
+  const errors = [], fx = rec.effect, at = `${rec.id}: effect`;
+  if (!isActivity) errors.push(`${at} is only allowed on activity recipes (kind "activity").`);
+  if (!fx || typeof fx !== 'object' || Array.isArray(fx)) return [...errors, `${at} must be an object {family?, check, success, lasts?, limit?, earn?}.`];
+  for (const k of Object.keys(fx)) if (!EFFECT_KEYS.includes(k)) errors.push(`${at}.${k} is not read (use ${EFFECT_KEYS.join(', ')}).`);
+  if (fx.family !== undefined && !EFFECT_FAMILIES.includes(fx.family)) errors.push(`${at}.family ${JSON.stringify(fx.family)} must be one of ${EFFECT_FAMILIES.join(', ')} (or left out).`);
+  const text = (path, v, max) => {
+    if (typeof v !== 'string' || !v.trim()) errors.push(`${at}.${path} must be non-empty text.`);
+    else if (v.trim().length > max) errors.push(`${at}.${path} is ${v.trim().length} characters; the limit is ${max}.`);
+    else if (/<[^>]*>/.test(v)) errors.push(`${at}.${path} must be plain text (no HTML tags).`);
+  };
+  for (const k of ['check', 'lasts', 'limit', 'earn']) if (k === 'check' || fx[k] !== undefined) text(k, fx[k], EFFECT_MAX[k]);
+  if (!Array.isArray(fx.success) || fx.success.length < 1 || fx.success.length > EFFECT_SUCCESS_MAX) errors.push(`${at}.success must be a list of 1 to ${EFFECT_SUCCESS_MAX} short bullets.`);
+  else fx.success.forEach((b, i) => text(`success[${i}]`, b, EFFECT_MAX.success));
+  return errors;
+}
+
 function domainChecks(pkg, knownIds = new Set()) {
   const errors = [], notes = [];
   const ids = new Set(pkg.records.map(r => r.id));
@@ -134,6 +156,8 @@ function domainChecks(pkg, knownIds = new Set()) {
         else if (value.replace(/\s+/g, ' ').trim().length > EFFECT_NOTE_MAX) notes.push(`${rec.id}: ${key} is over ${EFFECT_NOTE_MAX} characters; the Ledger cuts it short.`);
         if (recipe.kind !== 'activity') notes.push(`${rec.id}: ${key} is only shown on activity recipes (kind "activity"); the Ledger ignores it on a craft recipe.`);
       }
+      // Ledger 0.47.0: the optional structured effect of an activity (the card is drawn from it). Strict: anything the Ledger would cut or ignore is an error.
+      if (rec.effect !== undefined) errors.push(...effectErrors(rec, recipe.kind === 'activity'));
     }
     if (rec.entity_type === 'Profession') {
       // The Ledger matches a profession by name (tags like [TEST] ignored) and its access lists by dnd5e skill/tool name.

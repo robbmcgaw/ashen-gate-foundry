@@ -81,6 +81,41 @@ test('effect notes (Ledger 0.29.0) on activities are accepted; malformed ones ar
   assert.deepEqual([plainCraft.errors, noteOf(plainCraft), plainActivity.errors, noteOf(plainActivity)], [[], '', [], '']);
 });
 
+test('structured effect (Ledger 0.47.0): the documented shape passes; every other shape is an error', async () => {
+  const fx = over => ({family: 'inspire', check: "Charisma (Performance) against the GM's DC", success: ['Allies gain a small boon'], lasts: '1 hour', limit: 'Once per Long Rest', earn: 'The tips cover a Poor lifestyle for the day.', ...over});
+  const recipe = (effect, over = {}) => item({id: 'REC-TEST-BALLAD', entity_type: 'Recipe', kind: 'activity', effect_note: '[TEST] note', ...over, effect});
+  const errs = async (effect, over) => (await checkContent(pack([recipe(effect, over)]))).errors.filter(e => e.includes('effect'));
+  for (const ok of [fx(), {check: 'c', success: ['a']}, fx({family: 'win_over'}), fx({success: ['a', 'b', 'c', 'd']}), fx({check: 'x'.repeat(200), lasts: 'x'.repeat(80), limit: 'x'.repeat(80), earn: 'x'.repeat(200), success: ['x'.repeat(240)]})])
+    assert.deepEqual(await errs(ok), [], JSON.stringify(ok));
+  for (const fam of ['inspire', 'win_over', 'deceive', 'soothe', 'unsettle']) assert.deepEqual(await errs(fx({family: fam})), [], fam);
+  const bad = [
+    [fx({family: 'charm'}), 'effect.family "charm" must be one of'],
+    [fx({extra: 'x'}), 'effect.extra is not read'],
+    [fx({check: ''}), 'effect.check must be non-empty text'],
+    [{success: ['a']}, 'effect.check must be non-empty text'],
+    [fx({check: 'x'.repeat(201)}), 'effect.check is 201 characters; the limit is 200'],
+    [fx({success: []}), 'effect.success must be a list of 1 to 4'],
+    [fx({success: ['a', 'b', 'c', 'd', 'e']}), 'effect.success must be a list of 1 to 4'],
+    [fx({success: 'one string'}), 'effect.success must be a list of 1 to 4'],
+    [fx({success: ['ok', '  ']}), 'effect.success[1] must be non-empty text'],
+    [fx({success: ['x'.repeat(241)]}), 'effect.success[0] is 241 characters; the limit is 240'],
+    [fx({lasts: 'x'.repeat(81)}), 'effect.lasts is 81 characters; the limit is 80'],
+    [fx({limit: 7}), 'effect.limit must be non-empty text'],
+    [fx({earn: 'x'.repeat(201)}), 'effect.earn is 201 characters; the limit is 200'],
+    [fx({check: 'Roll <b>hard</b>'}), 'effect.check must be plain text'],
+    ['text', 'effect must be an object'],
+    [[], 'effect must be an object']
+  ];
+  for (const [effect, message] of bad) {
+    const e = await errs(effect);
+    assert.ok(e.some(x => x.includes(`REC-TEST-BALLAD: ${message}`)), `expected "${message}", got ${JSON.stringify(e)}`);
+  }
+  // Activity only: a craft recipe (even with ingredients) may not carry one; effect_note alone is unchanged.
+  const craft = await errs(fx(), {kind: undefined, ingredients: [{material_id: 'MAT-TEST-HERB', quantity: 2}]});
+  assert.ok(craft.some(e => e.includes('effect is only allowed on activity recipes')), JSON.stringify(craft));
+  assert.deepEqual((await checkContent(pack([recipe(undefined)]))).errors.filter(e => e.includes('effect')), [], 'no effect key: nothing to say');
+});
+
 test('recipe labels (Ledger 0.29.0) on professions are accepted; malformed ones are notes, not errors', async () => {
   const prof = over => item({id: 'PROF-TEST-ALCHEMY', entity_type: 'Profession', name: '[TEST] Alchemy', ...over});
   const check = async over => checkContent(pack([prof(over)]));

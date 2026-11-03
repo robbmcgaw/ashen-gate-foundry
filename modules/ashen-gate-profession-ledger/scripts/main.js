@@ -1,4 +1,4 @@
-import {SCHEMA,norm,professionFromTreeName,classify,normalizeRecipe,normalizeLibrary,isActivity,effectNoteOf,displayProfession,
+import {SCHEMA,norm,professionFromTreeName,classify,normalizeRecipe,normalizeLibrary,isActivity,effectNoteOf,effectOf,effectPlainText,EFFECT_FAMILIES,displayProfession,
   sourceVisibility,sourceAvailableToPlayer,agSourceId,quantity,isLevelBackup,LEVEL_BACKUP_REFUSAL} from './core.mjs';
 import {GATHERING_PROFESSIONS,TIERS,ACCESS_LEVELS,gatherXP,knownRecipesOf,canLearnRecipe,progressOf,emptyProgress,
   nextProgress,adjustProgress,validateProgressState,xpHistoryOf,XP_CAP,professionLevelOf,isMaterialAwardCandidate,xpForLevel,suggestActivityXP} from './progression.mjs';
@@ -10,7 +10,7 @@ import {planCraft,craftBlockers,executeCraft,executeConsume,craftResultData,mate
 import {ENCHANT_FLAG,TABLE_RULE,isGmApplied,hasBringFilter,bringCandidates,bringBlocker,requestRecord,enchantOf} from './enchanting.mjs';
 import {tierBadge} from './tier-style.mjs';
 import {FAVORITES_FLAG,favoritesOf,planFavorite,favoritesFirst,filterFavorites} from './favorites.mjs';
-import {recipeTexts,cleanGpFlavor,gpText} from './recipe-text.mjs';
+import {recipeTexts,cleanGpFlavor,gpText,normalizeText} from './recipe-text.mjs';
 import {launcherRoot,mountLauncher} from './ag-launchers.mjs';
 import {journalFolderId,backupsFolderId,migrateFolders,SETTING as FOLDER_SETTING} from './folder-nesting.mjs';
 import {confirmDialog,confirmDanger,formDialog,guardDirty,infoDialog} from './ag-dialogs.mjs';
@@ -39,7 +39,7 @@ import {NODE_SCHEMA,NODE_ID,ACTIVITIES,ACTIVITY_KEYS,NODE_PROFESSIONS,TABLES,TAB
 import {EXOTIC_SETTING,DEFAULT_EXOTIC_PERCENT,EXOTIC_MODES,DESIGNATED_CONDITIONS,GATHERING_KEYS,clampPercent,normalizeExotics,materialMeta,filterMaterials,
   exoticEligibility,resolveGatherRewards,defaultRoll,nodeProfessionKey,materialMetaOfSource,professionKeyFromId,materialProfessionKeys} from './exotic.mjs';
 const ID='ashen-gate-profession-ledger';
-const VERSION='0.46.1';
+const VERSION='0.47.0';
 const MAX_PROFESSION_LEVEL=16;
 /** Called on the GM client whenever a gather or craft chat card offers an XP award. Nothing listens yet:
  * this is the seam for later automation. Payload: {kind, actorId, professionId, professionName, suggested, messageId, ...};
@@ -456,7 +456,17 @@ const recipeLabelFor=(ref,opts={})=>pickRecipeLabel(recipeLabelsFor(labelKeyOf(r
 /** The label of one recipe's profession ("Formula" for an Alchemy recipe). */
 const recipeWord=(recipe,opts={})=>pickRecipeLabel(recipeLabelsFor(labelKeyOf(recipe?.professionId)??labelKeyOf(professionLabel(recipe))),opts);
 /** 0.29.0: a recipe's effect note (activities); older stored catalog rows read it from their source definition. */
-const effectNote=recipe=>recipe?.effectNote??effectNoteOf(recipe?.sourceDefinition);
+const recipeEffect=recipe=>isActivity(recipe)&&!isGmApplied(recipe)?(recipe?.effect??effectOf(recipe?.sourceDefinition)):null;
+/** 0.47.0: with a structured `effect` and no `effect_note`, the dialog and chat card get the effect as one plain sentence run. */
+const effectNote=recipe=>recipe?.effectNote??effectNoteOf(recipe?.sourceDefinition)??effectPlainText(recipeEffect(recipe));
+/** 0.47.0: the organized activity block (activities with a structured `effect`): Needs, Check, On success, Lasts and Limit, Earn.
+ * Labels are text, rows are paragraphs and a list; every value is escaped plain text. `needs` is trusted markup built here. */
+function effectBlockHtml(fx,{needs='',cost=''}={}){
+  const row=(label,html,cls='')=>`<p class="agl-fx-row${cls}"><span class="agl-label">${label}</span> ${html}</p>`;
+  const needsHtml=needs||cost?`<div class="agl-fx-row agl-fx-needs"><span class="agl-label">Needs</span> ${needs}${cost}</div>`:'';
+  const meta=[fx.lasts&&`<span><span class="agl-label">Lasts</span> ${esc(fx.lasts)}</span>`,fx.limit&&`<span><span class="agl-label">Limit</span> ${esc(fx.limit)}</span>`].filter(Boolean);
+  return `<div class="agl-fx" role="group" aria-label="Effect">${needsHtml}${fx.check?row('Check',esc(fx.check)):''}${fx.success.length?`<div class="agl-fx-row"><span class="agl-label">On success</span><ul class="agl-fx-list">${fx.success.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}${meta.length?`<p class="agl-fx-row agl-fx-meta">${meta.join('')}</p>`:''}${fx.earn?row('Earn',esc(fx.earn)):''}</div>`;
+}
 /** 0.33.4: each fact once. The summary is the description minus the badge-restating first sentence and minus the effect text; the effect shows once.
  * "(the GM decides at the table)" only where a character is about to complete the activity (craft context). */
 const recipeTextHtml=(recipe,{gmNote=false}={})=>{
@@ -1510,18 +1520,31 @@ function recipeRow(recipe,lib,{actor=null,craft=null,knownBy=[],foundBy=[],showS
   }
   if(learnItem&&actor)actions=learnControl(actor,learnItem,{available});
   const gp=extraCostText(recipe);
+  const fx=recipeEffect(recipe);
   const effort=recipe.effort?`${String(recipe.effort)[0].toUpperCase()}${String(recipe.effort).slice(1)} effort`:'';
   const meta=[gmApplied?'Enchantment':activity?'Activity':'',tierLabel(recipe.tier),effort].filter(Boolean);
   // The words inside the (possibly collapsed) details are searchable too: ingredients, tool or station, and the recipe text.
   const inside=[...(recipe.hasStructuredIngredients?recipe.ingredients.map(ing=>ingredientName(ing,lib)):[]),recipe.workstation??'',recipe.description??'',recipe.effectNote??''].join(' ');
-  const search=`${recipe.name} ${professionLabel(recipe)} ${recipeWord(recipe)} ${meta.join(' ')} ${result?.name??''} ${activity?effectNote(recipe)??'':''} ${inside}`.toLowerCase();
+  const search=`${recipe.name} ${professionLabel(recipe)} ${recipeWord(recipe)} ${meta.join(' ')} ${result?.name??''} ${activity?effectNote(recipe)??'':''} ${fx?[fx.family?EFFECT_FAMILIES[fx.family]:'',fx.check,...fx.success,fx.lasts,fx.limit,fx.earn].filter(Boolean).join(' '):''} ${inside}`.toLowerCase();
   // 0.32.0: header (name, tier, effort), then Needs → Makes, then the tool or station, then the quieter text, then who knows it.
   const makes=result?`<span class="agl-qty">1 ×</span> ${itemRef(result.name,recipe.resultItemId,'Item',ctx,pv?.result?previewButton(actor,recipe.id,'result',pv.result,ctx):null)}`
     :pv?.result?`<span class="agl-qty">1 ×</span> ${previewButton(actor,recipe.id,'result',pv.result,ctx)}`
     :`<span class="agl-reason">${gm&&recipe.resultItemId?'The result item is not imported yet':'Not available yet'}</span>`;
   // 0.33.4: lists with no craft context (Party, Catalog) fold the body under the title; Known by stays visible.
   const compact=!craft&&!learnItem;
-  const bodyHtml=`
+  // 0.47.0: an activity with a structured `effect` is laid out as Needs / Check / On success / Lasts and Limit / Earn, then the flavour line.
+  // The rules summary (when it says something the description does not) is all that is left for the Details fold; effect_note is not shown.
+  let fxHtml='',fxExtra='';
+  if(fx){
+    const cost=gp?`<small class="agl-sub agl-fx-cost">${esc(`Also costs ${gp} (not deducted automatically)`)}</small>`:'';
+    const needs=requirementHTML(craftRequirement(recipe,craft?actor:null),craft?actor:null);
+    const flavour=recipeTexts({name:recipe.name,tier:tierLabel(recipe.tier),effort:recipe.effort,description:recipe.description,effect:effectNote(recipe)}).summary;
+    const rules=String(recipe.sourceDefinition?.rules_summary??'').replace(/\s+/g,' ').trim();
+    const seen=normalizeText([recipe.description,flavour].join(' '));
+    fxExtra=rules&&normalizeText(rules)&&!seen.includes(normalizeText(rules))?`<p class="agl-sub agl-fx-rules">${esc(rules)}</p>`:'';
+    fxHtml=`${effectBlockHtml(fx,{needs,cost})}${flavour?`<p class="agl-recipe-summary agl-fx-flavour">${esc(flavour)}</p>`:''}`;
+  }
+  const bodyHtml=fx?`${fxHtml}${fxExtra}`:`
     ${gmApplied?`<div class="agl-recipe-flow">
       <div class="agl-recipe-needs"><span class="agl-label">Needs</span><ul class="agl-ings">${ingredients}</ul></div>
       <i class="fa-solid fa-arrow-right agl-recipe-arrow" aria-hidden="true"></i>
@@ -1535,10 +1558,11 @@ function recipeRow(recipe,lib,{actor=null,craft=null,knownBy=[],foundBy=[],showS
     ${craft||learnItem?'':requirementHTML(craftRequirement(recipe,null),null)}
     ${recipeTextHtml(recipe,{gmNote:Boolean(craft)&&!gmApplied})}`;
   // 0.37.2: on the Individual tab the details fold like the Party's, but the tool or station line (with any "missing" warning) stays visible beside the head.
-  const requirementLine=craft||learnItem?requirementHTML(craftRequirement(recipe,craft?actor:null),craft?actor:null):'';
-  const tags=`<span class="agl-recipe-badges">${gmApplied?badge('Enchantment'):activity?badge('Activity'):''}${tierBadge(tierLabel(recipe.tier),esc)}${effort?`<span class="ag-badge agl-effort"><i class="fa-regular fa-clock" aria-hidden="true"></i> ${esc(effort)}</span>`:''}</span>`;
+  const requirementLine=fx?'':craft||learnItem?requirementHTML(craftRequirement(recipe,craft?actor:null),craft?actor:null):'';
+  const tags=`<span class="agl-recipe-badges">${gmApplied?badge('Enchantment'):activity?badge('Activity'):''}${tierBadge(tierLabel(recipe.tier),esc)}${fx?.family?badge(EFFECT_FAMILIES[fx.family]).replace('class="ag-badge','class="ag-badge agl-family'):''}${effort?`<span class="ag-badge agl-effort"><i class="fa-regular fa-clock" aria-hidden="true"></i> ${esc(effort)}</span>`:''}</span>`;
   const star=favorite&&actor?favButton({kind:'recipe',id:recipe.id,actor,name:recipe.name,on:favorite.on}):'';
-  const detailsHtml=compact?`<details class="agl-recipe-more"><summary>Details</summary><div class="agl-recipe-body">${bodyHtml}</div></details>`
+  const detailsHtml=fx&&!compact?`${fxHtml}${fxExtra?`<details class="agl-recipe-more"><summary>Details</summary><div class="agl-recipe-body">${fxExtra}</div></details>`:''}`
+    :compact?`<details class="agl-recipe-more"><summary>Details</summary><div class="agl-recipe-body">${bodyHtml}</div></details>`
     :`${requirementLine}<details class="agl-recipe-more" data-recipe-details="${recipeDetailsKey(recipe.id)}" data-stored-open="${recipeDetailsOpen(recipe.id)?1:0}" ${recipeDetailsOpen(recipe.id)?'open':''}><summary>Details</summary><div class="agl-recipe-body">${bodyHtml}</div></details>`;
   const statusHtml=status.filter(Boolean).length?`<div class="agl-recipe-status">${status.join(' ')}</div>`:'';
   if(collapsible&&actor){
@@ -3989,7 +4013,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
     <p><strong>Gathering:</strong> when the GM opens a gather, every character who holds one of the chosen gathering professions can roll one check (your own skill or tool bonus, advantage preset from the sheet). Roll from the popup or from Gathering. When the GM reveals the results, a slot-machine reel lands on what each successful character found. <em>Skip animation</em> jumps to the result, and with reduced motion on you get a plain list. Nothing is given until the GM presses Give loot; the result is posted in chat. You can also pick a gathering spot at a location your party knows and press <b>Request gather</b>: it waits in the GM’s Requests list until they approve or decline (with a reason).</p>
     <p><strong>Tools:</strong> a recipe shows the tool or workstation it needs and warns if your character doesn’t carry the tool. Crafting rolls a tool check; the result is on the craft card. Gold costs are shown, not deducted.</p>
     <p><strong>Skill trees:</strong> a profession card has an <em>Open skill tree…</em> button when Skill Trees is enabled; it opens that profession’s tree for the character (owner or GM).</p>
-    <p><strong>Activities:</strong> some known recipes are creative activities (Artistry: a performance, a composition, a commission…). They need no ingredients and make no item: An activity that needs a tool is disabled (with the reason shown) until the character carries one; compositions at a station are not blocked. <em>Complete activity</em> rolls the check like Craft and posts a chat card, where the GM can award profession XP. The award starts at a suggested amount from the activity’s tier and effort (Apprentice and Short effort: 1 XP, up to 8 XP for Master and Extended effort), which the GM can change. An activity may have an <em>Effect</em>: what it can give, decided by the GM at the table.</p>
+    <p><strong>Activities:</strong> some known recipes are creative activities (Artistry: a performance, a composition, a commission…). They need no ingredients and make no item: An activity that needs a tool is disabled (with the reason shown) until the character carries one; compositions at a station are not blocked. An activity card lists what it needs, the check, what a success gives (as bullets), how long it lasts, any limit and what it earns; the GM still decides the outcome. <em>Complete activity</em> rolls the check like Craft and posts a chat card, where the GM can award profession XP. The award starts at a suggested amount from the activity’s tier and effort (Apprentice and Short effort: 1 XP, up to 8 XP for Master and Extended effort), which the GM can change. An activity may have an <em>Effect</em>: what it can give, decided by the GM at the table.</p>
     <p><strong>Enchantments:</strong> some Enchanting recipes add an effect to an item you already own instead of making a new one. They show <em>Request enchanting…</em>: pick the item to bring, roll the check and the GM gets a card. The materials are used up only when the GM presses <em>Done</em>; <em>Decline…</em> uses nothing. The GM adds the effect to your item by hand and collects any gp fee; your item keeps its name.</p>
     <p><strong>Names:</strong> a profession may call its recipes something else (for example formulas). Its folders and messages use that word; lists that mix professions say recipes.</p>
     <p><strong>XP:</strong> the GM awards profession XP from the gather, craft and activity chat cards${game.user.isGM?', or under <b>GM: XP</b> on a profession card (Award or Adjust, with the history)':''}.</p>

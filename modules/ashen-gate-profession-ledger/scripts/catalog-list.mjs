@@ -61,7 +61,7 @@ export function describeRecipe(recipe,ctx={}){
     starting:recipe?.starting===true,requirement,kind,makes,released:ctx.released!==false,known,found,knownCount:known.length,
     foundOnly:found.filter(f=>!known.some(k=>k.id===f.id)),partySize:Number(ctx.partySize)||0,ref:recipe};
   out.search=[out.name,profession,label(DISCIPLINES,discipline),tier,makes,label(KINDS,kind),ctx.resultName,...(ctx.ingredientNames??[]),...tools,workstation,
-    recipe?.description,recipe?.effectNote,...known.map(k=>k.name)].filter(Boolean).join('\n').toLowerCase();
+    recipe?.description,recipe?.effectNote,recipe?.effect?.check,...(recipe?.effect?.success??[]),recipe?.effect?.lasts,recipe?.effect?.limit,recipe?.effect?.earn,...known.map(k=>k.name)].filter(Boolean).join('\n').toLowerCase();
   return out;
 }
 function uniqueBy(list){const seen=new Set();return list.filter(x=>x&&!seen.has(x.id)&&seen.add(x.id));}

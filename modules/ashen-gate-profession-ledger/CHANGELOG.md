@@ -1,3 +1,12 @@
+## 0.47.0 — 2026-11-03
+
+**Activity cards are organized.** A Recipe with `kind: "activity"` can now carry a structured `effect` (docs/activity-effect-schema.md), and its card shows it as labelled rows instead of one long Effect paragraph.
+
+- **Card layout** (activities with `effect`): header with name and chips (Activity, tier, effort, and the family: Inspire, Win over, Deceive, Soothe, Unsettle); **Needs** (the tool with the usual "doesn't have this" warning, and the gp cost with its note); **Check**; **On success** as a short list (up to four); **Lasts** and **Limit** on one line; **Earn**; the flavour description as one italic line at the bottom. **Complete activity** stays where it was. The **Details** fold is now only for the rules summary and is collapsed (it is left out when there is none). On Party and Catalog the whole block sits under Details as before.
+- **`effect_note` is ignored by the card** when `effect` exists. The Complete activity dialog and chat card still show `effect_note`, or a one-line version of `effect` when there is no note. Records without `effect` render exactly as before.
+- `effect` is read on activities only, cleaned (whitespace, length limits, at most four bullets, unknown family dropped) and searchable. `scripts/validate-content.mjs` checks it strictly (shape, keys, family, limits, plain text, activity only).
+- Saved data: none; no migration. Tests are mocked Foundry. Check in Forge: Known recipes > expand an activity whose record has `effect` (import a test recipe with it): rows appear in the order above, the family chip shows beside the effort chip, a character without the tool sees the warning on the Needs line and a disabled Complete activity; an older activity without `effect` looks as before.
+
 ## 0.46.1 — 2026-11-03
 
 **The Locations module is now called Codex.** Wording only; no behaviour change.
