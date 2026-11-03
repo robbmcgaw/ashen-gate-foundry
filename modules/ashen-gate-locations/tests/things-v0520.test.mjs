@@ -25,9 +25,9 @@ async function world() {
   game.users = [gm, player, p2, p3];
   game.user = gm;
   const items = new Map([[SWORD.uuid, SWORD]]);
-  const mod = {version: '0.52.0', active: true};
+  const mod = {version: '0.53.0', active: true};
   const playerIds = () => [player.id, p2.id, p3.id];
-  mod.api = createApi({version: '0.52.0', isGM: () => game.user.isGM, playerAccessEnabled: () => access, setPlayerAccess: async v => { access = v; },
+  mod.api = createApi({version: '0.53.0', isGM: () => game.user.isGM, playerAccessEnabled: () => access, setPlayerAccess: async v => { access = v; },
     readAll, writeAll, readViews, placeNote, open: () => {}, openLocation: () => {}, playerIds,
     things: {readAll: readThings, writeAll: writeThings, readViews: readThingViews, playerIds, resolveItem: async uuid => items.get(uuid) ?? null,
       canOpen: uuid => itemAccess(uuid, game.user, {fromUuidSync: u => items.get(u)}), open: async () => {}}});
@@ -134,7 +134,7 @@ test('unpublished GM edits never reach a player until Publish; the item link is 
   as(game, gm);
   await api.things.save({id: t.id, name: 'x', lore: 'y', itemUuid: SWORD.uuid, showLink: false}); await api.things.publish(t.id);
   as(game, player);
-  assert.equal(api.things.mine()[0].itemUuid, '', 'no link is sent when Let players open the item is off');
+  assert.equal('itemUuid' in api.things.mine()[0], false, 'no link is sent when Let players open the item is off');
 });
 
 test('Open Item gate: the GM always; a player only with LIMITED permission on the live item; missing or forbidden items show no button', () => {
@@ -253,6 +253,7 @@ test('dropping an item on the Things tab adds a Hidden Thing; a second drop sele
   await app.things.onDrop('add', {type: 'AshenGateLocation', uuid: 'x'});
   assert.equal(api.things.list().length, 1);
   // a drop on the Item card of a lore-only draft links it and fills the blanks from the item
+  await api.things.remove(api.things.list()[0].id); // an item can be in the Codex only once (0.53.0)
   app.things.startNew();
   globalThis.fromUuid = async () => SWORD;
   await app.things.onDrop('link', {type: 'Item', uuid: SWORD.uuid});
@@ -325,7 +326,7 @@ test('export carries a top-level things list only when there are Things; older f
   await api.things.setState(t.id, 'revealed'); await api.things.setAudience(t.id, {mode: 'selected', userIds: ['p1']});
   const pkg = api.exportPackage();
   assert.equal(pkg.things.length, 1);
-  assert.deepEqual(Object.keys(pkg.things[0]).sort(), ['group', 'id', 'img', 'itemUuid', 'lore', 'name', 'schema', 'showLink', 'state']);
+  assert.deepEqual(Object.keys(pkg.things[0]).sort(), ['group', 'id', 'img', 'itemUuid', 'lore', 'name', 'schema', 'show', 'showLink', 'state', 'teaser', 'unidentifiedLabel']);
   assert.equal(api.exportPackage({ids: []}).things, undefined, 'a partial export (bulk delete backup) is locations only');
   // import into a fresh world
   const w2 = await world();

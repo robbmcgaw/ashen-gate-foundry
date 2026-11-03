@@ -1,6 +1,6 @@
 # Ashen Gate | Codex
 
-The party Codex. **Places** (this module's original locations experience, below) are places in your campaign, each with a threat level, gathering resources, factions, quests, related locations and notes. You decide which parts players can see. **Things** (0.52.0) are lore cards for items the party can look up. People will join the Codex in a later release.
+The party Codex. **Places** (this module's original locations experience, below) are places in your campaign, each with a threat level, gathering resources, factions, quests, related locations and notes. You decide which parts players can see. **Things** (0.52.0; rich editor, Unidentified state and Player Access in 0.53.0) are lore cards for items the party can look up. People will join the Codex in a later release.
 
 Since 0.52.0 the window, launchers and Help say **Codex**. The module id stays `ashen-gate-locations`; settings, flags, the API (`game.modules.get('ashen-gate-locations').api`), contract ids and every saved record are unchanged. Wherever this page says *Locations*, a player or GM sees the Codex window's **Places** tab; *location* stays the API and data word.
 
@@ -76,15 +76,19 @@ A light way to keep days on the road. **Travel** is the third tab of the window 
 - **Updating from 0.38.0 or earlier.** On the first GM load after the update the primary GM's client moves the severities, Mounted and Announce out of the public setting into the GM-only store and clears them there, and turns the old short log into Journal cards (a card without text). Safe to run again; nothing else changes. Until a GM client has loaded once, the old values are still in the public setting.
 - **Authoring.** The `travel` modifier scope (targets, ranges, `applies`, stacking, counting) is in `docs/modifiers-schema.md`.
 
-## Things (0.52.0)
+## Things (0.52.0, updated 0.53.0)
 
 A **Thing** is a Codex entry that wraps any item: a world Item, an item held by a character (the fighter's sword), or a compendium Item. It can also stand alone as a lore card. The party can look the card up even when only one character holds the item. It is not a party inventory and nothing is copied to any character.
 
-- **GM:** Codex → **Things**. **Add Thing…** (pick a world Item, paste an item link, or choose no item) or drop an item on the tab. Name and image default from the item; the lore starts empty (**Use item description** copies it in, GM-only secret blocks removed). Fields: name, group, image, lore, item link, *Let players open the item*, **Who Can See It** (Everyone, or chosen players, one is fine; applies at once) and state **Hidden** / **Revealed**. **Save Changes** is private; **Revealed** and **Publish** show the saved content to players; **Publish all changes…** does it for every revealed Thing with saved edits. A GM can also use **Add to Codex** in an item sheet's header menu.
+- **GM:** Codex → **Things**. **Add Thing…** (pick a world Item, paste an item link, or choose no item), drop an item on the tab, or use **Add to Codex** in an item sheet's header menu. Name and image default from the item; the lore starts empty (**Use item description** copies it in, GM-only secret blocks removed). An item can be in the Codex **once**: adding one that is already a Thing shows `That item is already in the Codex as "<name>". Open that Thing to edit it.` and selects that Thing. **Duplicate thing…** makes a Hidden copy of the name, image, group, lore and choices *without* the item link (a lore card). **Save Changes** is private; **Revealed** and **Publish** show the saved content; **Publish all changes…** does it for every Thing with saved edits.
+- **Who Can See It** (applies at once): Everyone, or chosen players (one is fine). State is **Hidden** (nothing), **Unidentified** (players see only the Thing's *Unidentified label* and optional *Teaser*, never the name, image, group, lore or item; the label falls back to the world default in GM Setup, "Unknown thing") or **Revealed**.
+- **What They See** (Revealed): switches for **Image**, **Group**, **Lore**, **Item description** (the linked item's description as it is when you publish, secret blocks left out) and **Open Item**. The name is always shown. A part that is off is **absent** from the published copy, not blanked. Defaults keep 0.52.0 behaviour: image, group and lore on, Open Item on, item description off.
+- **GM Setup → Things:** *Players can see Things* (on by default), separate from Player Access and Travel. Off: the players' Things tab explains it is turned off, and `api.things.mine()` rejects for players. The GM and Test players (`ag-test-players/1`) are unaffected.
 - **Players:** Codex → **Things**: lore cards in collapsible groups (open/closed remembered per user). **Open Item…** appears only when the card has an item link *and* Foundry lets that player view the item; otherwise the card is fully readable without it.
-- **Lore text** is plain text (blank lines make paragraphs) or HTML limited to `p br strong b em i u s ul ol li h2 h3 h4 blockquote hr`; attributes, links, images and scripts are removed when it is published and again when it is drawn.
-- **Stored in** the GM Data Journal's `things` flag (GM only) and a Journal **Codex Things (Player View)** with one page per Thing, bound by an opaque `thingKey`. Each page's `view` flag is the published snapshot only; page ownership is explicit per player (a Hidden Thing's page is blank and NONE for everyone), so Foundry decides who can read it. A missing `things` flag means no Things; no migration.
-- **Record:** `{id: "THING-XXXXXXXX", key, name, img, group, lore, itemUuid, showLink, state: "hidden"|"revealed", audience: {mode: "everyone"|"selected", userIds}, published: {name, img, group, lore, itemUuid} | null}`. `itemUuid` is world-local. Players never receive `id`, `state`, `audience`, draft `lore` or an `itemUuid` that has not been published (and none when *Let players open the item* is off).
+- **Lore editor.** The lore is edited in Foundry's own rich text editor (`<prose-mirror>`); if that element is not available the field is a plain textarea. Plain-text lore from 0.52.0 shows as paragraphs and is not rewritten until you click Save Changes (and a save keeps plain text as typed). HTML is limited to `p br strong b em i u s ul ol li h2 h3 h4 blockquote hr`; attributes, links, images, scripts and **secret blocks** (content included) are removed when you save, when it is published and again when it is drawn.
+- **Stored in** the GM Data Journal's `things` flag (GM only) and a Journal **Codex Things (Player View)** with one page per Thing, bound by an opaque `thingKey`. Each page's `view` flag is the published snapshot only; page ownership is explicit per player (a Hidden Thing's page is blank and NONE for everyone), so Foundry decides who can read it. A missing `things` flag means no Things; no migration, and records without the 0.53.0 fields behave as before.
+- **Record:** `{id: "THING-XXXXXXXX", key, name, img, group, lore, itemUuid, showLink, show: {img, group, lore, itemDescription}, unidentifiedLabel, teaser, state: "hidden"|"unidentified"|"revealed", audience: {mode: "everyone"|"selected", userIds}, published: {name, img?, group?, lore?, itemDescription?, itemUuid?} | {unidentified: true, label, teaser} | null}`. `itemUuid` is world-local. Players never receive `id`, `state`, `audience`, draft `lore` or an `itemUuid` that has not been published.
+- **Player view** (`mine()`): `{key, name, img?, group?, lore?, itemDescription?, itemUuid?}`, only the keys the GM showed; an Unidentified Thing is `{key, unidentified: true, name: <label>, teaser?}`.
 
 **API** `api.things` (contract `ag-codex-things/1`; feature-detect `typeof api.things === 'object'`). Writes are GM-only and rejected in the API; a player reads only their own views.
 
@@ -92,18 +96,20 @@ A **Thing** is a Codex entry that wraps any item: a world Item, an item held by 
 | --- | --- |
 | `list()` | GM: full records plus `unpublished`. Player: same as `mine()` |
 | `get(idOrKey)` | GM: one record or `null`. Player: one of their views by `key` |
-| `mine()` | the revealed Things this user may read: `[{key, name, img, group, lore, itemUuid}]` (needs Player Access) |
+| `mine()` | the Things this user may read (see Player view above). Needs Player Access and *Players can see Things*; rejects otherwise |
+| `playersCanSee()` | can this user read Things now (GM always)? never throws |
 | GM: `save(record)` | private; keeps state, audience, key and published copy of an existing Thing; a new one starts Hidden for everyone |
-| GM: `remove(id)`, `duplicate(id)` | remove never touches the item; duplicate makes a Hidden copy |
-| GM: `setState(id, 'hidden'\|'revealed')` | Revealed publishes the saved content |
+| GM: `remove(id)`, `duplicate(id)` | remove never touches the item; duplicate makes a Hidden copy without the item link |
+| GM: `setState(id, 'hidden'\|'unidentified'\|'revealed')` | Revealed publishes the saved content; Unidentified publishes the label and teaser only |
 | GM: `setAudience(id, {mode, userIds})` | `selected` with one id is a single player |
 | GM: `publish(id)`, `publishAll()`, `hasUnpublishedChanges(id)` | like Places |
-| GM: `addFromItem(uuid, {name, img, group, lore, useDescription})` | wraps an Item; name and image default from it; refuses an item that is already a Thing |
+| GM: `addFromItem(uuid, {name, img, group, lore, useDescription})` | wraps an Item; name and image default from it; an item that is already a Thing is refused: the error has the message, `existingId`, `existing` `{id, name}` and `code: 'duplicate-item'` |
+| GM: `existingForItem(uuid)` | `{id, name}` of the Thing that wraps this item, or `null`. `api.openThing(idOrKey)` opens the Codex on it (GM) |
 | GM: `itemDescription(uuid)` | the item's description as safe lore text |
 | `canOpenItem(key)`, `openItem(key)` | the Open Item… gate: GM always; a player only when `testUserPermission(user, 'LIMITED')` is true on the live item |
 | GM: `exportThings()`, `importThings(records)` | see below |
 
-**Export / import.** The Places **Export** (and `api.exportPackage()`) adds a top-level `things` list beside `records` when there are Things: `[{schema: "ag-codex-thing/1", id, name, img, group, lore, itemUuid, showLink, state}]`. Play state (audience, published copy, key) is not exported. `Import…` / `importPackage()` read it too: ids already in the world are skipped, new ones arrive Hidden, for everyone and unpublished. Files without `things` import exactly as before (Manager ignores the extra key).
+**Export / import.** The Places **Export** (and `api.exportPackage()`) adds a top-level `things` list beside `records` when there are Things: `[{schema: "ag-codex-thing/1", id, name, img, group, lore, itemUuid, showLink, state, show?, unidentifiedLabel?, teaser?}]`. The schema stays `ag-codex-thing/1`: 0.53.0 only adds the optional keys `show`, `unidentifiedLabel` and `teaser`; readers accept records with or without them, and 0.52.0 files import as before. An item already in the Codex is skipped on import with the duplicate message. Play state (audience, published copy, key) is not exported. `Import…` / `importPackage()` read it too: ids already in the world are skipped, new ones arrive Hidden, for everyone and unpublished. Files without `things` import exactly as before (Manager ignores the extra key).
 
 ## Storage
 

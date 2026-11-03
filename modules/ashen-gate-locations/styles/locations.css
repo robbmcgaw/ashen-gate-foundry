@@ -357,3 +357,10 @@
 .agl-thing__lore > :first-child { margin-top: 0; }
 .agl-thing__lore > :last-child { margin-bottom: 0; }
 .agl-thing__foot { display: flex; justify-content: flex-end; margin-top: var(--ag-space-2); }
+/* 0.53.0: the rich lore editor, the "What They See" switches, and cards with no image */
+.agl-thing__editor { display: block; min-height: 12rem; max-height: 24rem; overflow: auto; border: 1px solid var(--ag-border); border-radius: var(--ag-radius); background: var(--ag-surface); }
+.agl-thing__editor:focus-within { border-color: var(--ag-accent); outline: 2px solid var(--ag-focus); outline-offset: 1px; }
+.agl-lore__label { font-weight: 600; }
+.agl-shows { display: flex; flex-wrap: wrap; gap: var(--ag-space-2) var(--ag-space-4); }
+.agl-thing__body--noimg .agl-thing__lore { flex: 1; }
+.agl-thing--unidentified .agl-thing__img { opacity: .8; }

@@ -9,7 +9,7 @@
 import {MODULE_ID} from './model.mjs';
 import {isGM, assertGM, ownershipFor} from './store.mjs';
 import {folderIdOrNull} from './ag-folders.mjs';
-import {normalizeThing, thingView, cleanView, viewHtml} from './things.mjs';
+import {normalizeThing, thingView, cleanView, viewHtml, DEFAULT_UNIDENTIFIED_THING_LABEL} from './things.mjs';
 
 const ROLE_GM = 'gm-data';
 const ROLE_THINGS = 'things-view';
@@ -17,6 +17,8 @@ const FOLDER_PATH = ['Ashen Gate', 'Locations'];
 const levels = () => globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS ?? {INHERIT: -1, NONE: 0, OBSERVER: 2, OWNER: 3};
 const htmlFormat = () => globalThis.CONST?.JOURNAL_ENTRY_PAGE_FORMATS?.HTML ?? 1;
 const byRole = role => [...game.journal].find(j => j.getFlag(MODULE_ID, 'role') === role) ?? null;
+/** The world default label for an Unidentified Thing (GM Setup). Never throws. */
+export const unidentifiedThingLabel = () => { try { return String(globalThis.game?.settings?.get(MODULE_ID, 'unidentifiedThingLabel') || '').trim() || DEFAULT_UNIDENTIFIED_THING_LABEL; } catch { return DEFAULT_UNIDENTIFIED_THING_LABEL; } };
 const sameOwnership = (current, want) => Object.entries(want).every(([k, v]) => current?.[k] === v);
 
 /** GM: every Thing, full records, sorted by name. */
@@ -46,8 +48,8 @@ async function viewJournal() {
 }
 
 /** The page data for one Thing. Exported for tests. */
-export function thingPageData(thing) {
-  const view = thingView(thing);
+export function thingPageData(thing, label = unidentifiedThingLabel()) {
+  const view = thingView(thing, {label});
   return {
     name: view?.name ?? 'Unrevealed thing', type: 'text', text: {content: view ? viewHtml(view) : '', format: htmlFormat()},
     ownership: ownershipFor(thing, !!view, levels().INHERIT),
@@ -62,11 +64,12 @@ export async function syncThingViews(things) {
   // Nothing to build and nothing built before: do not create an empty Journal.
   if (!list.length && !byRole(ROLE_THINGS)) return;
   const journal = await viewJournal();
+  const label = unidentifiedThingLabel();
   const pages = new Map();
   for (const p of journal.pages) { const key = p.getFlag(MODULE_ID, 'thingKey'); if (key && !pages.has(key)) pages.set(key, p); }
   const create = [], update = [], used = new Set();
   for (const t of list) {
-    const data = thingPageData(t), page = pages.get(t.key);
+    const data = thingPageData(t, label), page = pages.get(t.key);
     if (!page) { create.push(data); continue; }
     used.add(page.id);
     const same = page.name === data.name && page.getFlag(MODULE_ID, 'view') === data.flags[MODULE_ID].view && sameOwnership(page.ownership, data.ownership);

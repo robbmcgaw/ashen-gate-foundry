@@ -10,6 +10,9 @@ const LIST = '.agl-list', DETAIL = '.agl-detail', PANE = '.agl-pane';
 /** A selector that finds the same control again after a redraw, or null if nothing identifies it. */
 export function focusSelector(el) {
   if (!el?.getAttribute) return null;
+  // 0.53.0: focus inside a rich text editor (<prose-mirror>, whose editable child has no id) is restored on the editor element itself.
+  const host = el.closest?.('prose-mirror');
+  if (host && host !== el) return focusSelector(host);
   const esc = s => globalThis.CSS?.escape ? globalThis.CSS.escape(s) : String(s).replace(/["\\]/g, '\\$&');
   const id = el.getAttribute('id');
   if (id) return `#${esc(id)}`;
@@ -66,8 +69,15 @@ export function restoreView(content, view, snap) {
   if (snap.changed) revealSelected(list, pane);
   if (snap.focus) {
     const next = content.querySelector(snap.focus);
-    if (next) { try { next.focus({preventScroll: true}); if (snap.caret) next.setSelectionRange?.(...snap.caret); } catch { /* focus stays where it lands */ } }
+    if (next) focusAgain(next, snap.caret);
   }
+}
+/** Puts focus back on a control; a rich text editor hands it to its editable area. */
+function focusAgain(next, caret) {
+  try {
+    const target = String(next.tagName ?? '').toLowerCase() === 'prose-mirror' ? next.querySelector?.('[contenteditable="true"]') ?? next : next;
+    target.focus({preventScroll: true}); if (caret) target.setSelectionRange?.(...caret);
+  } catch { /* focus stays where it lands */ }
 }
 
 /** Scrolls the selected row into view, the minimum distance, in the list (or in the pane when the window is stacked). */
@@ -95,7 +105,7 @@ export function keepScroll(part, draw, {active = globalThis.document?.activeElem
   for (const o of snap.others) put(findScroller(part, o), o);
   if (focus) {
     const next = part.querySelector(focus);
-    if (next) { try { next.focus({preventScroll: true}); if (caret) next.setSelectionRange?.(...caret); } catch { /* focus stays where it lands */ } }
+    if (next) focusAgain(next, caret);
   }
   return result;
 }

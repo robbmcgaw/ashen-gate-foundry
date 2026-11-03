@@ -8,8 +8,14 @@ import {PIN_KEY, text, line, bool, safePath, safeUuid, esc, newPinKey, clone} fr
 
 export const THINGS_CONTRACT = 'ag-codex-things/1';
 export const THING_ID = /^THING-[A-Z0-9]{4,24}$/;
-export const THING_STATES = Object.freeze(['hidden', 'revealed']);
-export const THING_STATE_LABELS = Object.freeze({hidden: 'Hidden', revealed: 'Revealed'});
+export const THING_STATES = Object.freeze(['hidden', 'unidentified', 'revealed']);
+export const THING_STATE_LABELS = Object.freeze({hidden: 'Hidden', unidentified: 'Unidentified', revealed: 'Revealed'});
+/** World default for an Unidentified Thing's label (GM Setup), used when the Thing has no label of its own. */
+export const DEFAULT_UNIDENTIFIED_THING_LABEL = 'Unknown thing';
+/** What players see of a Revealed Thing, field by field. `link` is the Open Item button and is stored as `showLink` (0.52.0 data). The name is always shown. */
+export const THING_SHOW_FIELDS = Object.freeze(['img', 'group', 'lore', 'itemDescription']);
+export const THING_SHOW_DEFAULTS = Object.freeze({img: true, group: true, lore: true, itemDescription: false});
+export const UNIDENTIFIED_THING_IMG = 'icons/svg/mystery-man.svg';
 export const THING_SCHEMA = 'ag-codex-thing/1';
 export const DEFAULT_THING_IMG = 'icons/svg/item-bag.svg';
 export const UNTITLED_THING = 'Untitled thing';
@@ -27,11 +33,35 @@ export function normalizeThingAudience(raw) {
 const ALLOWED = new Set(['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'ul', 'ol', 'li', 'h2', 'h3', 'h4', 'blockquote', 'hr']);
 const VOID = new Set(['br', 'hr']);
 /**
+ * Removes every GM-only secret block (`<section class="secret">`, which Foundry's rich text editor writes), content included, nesting-safe.
+ * An unclosed block loses everything after it.
+ */
+export function stripSecretBlocks(html) {
+  const src = String(html ?? '');
+  if (!/<section\b/i.test(src)) return src;
+  const tag = /<(\/?)section\b[^>]*>/gi, secret = /\bclass\s*=\s*("[^"]*\bsecret\b[^"]*"|'[^']*\bsecret\b[^']*'|[^\s>]*\bsecret\b[^\s>]*)/i;
+  let out = '', last = 0, depth = 0, m;
+  while ((m = tag.exec(src))) {
+    const closing = !!m[1];
+    if (!depth) {
+      if (!closing && secret.test(m[0])) { out += src.slice(last, m.index); depth = 1; }
+    } else {
+      depth += closing ? -1 : 1;
+      if (!depth) last = tag.lastIndex;
+    }
+  }
+  return depth ? out : out + src.slice(last);
+}
+/** Lore as the editor should show it: plain text (no tags) becomes paragraphs, HTML is sanitized. Display only: nothing is saved until the GM saves. */
+export const loreForEditor = lore => sanitizeLore(lore);
+/** Lore as stored by Save Changes: HTML is sanitized (secret blocks, links, scripts removed); plain text without tags is kept as typed. */
+export const loreForSave = lore => { const src = text(lore, 20000); return src.includes('<') ? sanitizeLore(src) : src; };
+/**
  * Lore the player's client may draw. Plain text becomes paragraphs; HTML keeps only a few formatting tags with every attribute removed
  * (no links, images, scripts, styles or event handlers). Applied when the GM publishes and again when a card is drawn.
  */
 export function sanitizeLore(input) {
-  const src = text(input, 20000);
+  const src = stripSecretBlocks(text(input, 20000));
   if (!src.trim()) return '';
   if (!src.includes('<')) {
     return src.trim().split(/\n{2,}/).map(p => `<p>${esc(p.trim()).replace(/\n/g, '<br>')}</p>`).join('');
@@ -50,15 +80,39 @@ export function sanitizeLore(input) {
 /** An item's description as a starting point for lore: GM-only secret blocks removed, then sanitized. */
 export function itemDescriptionLore(item) {
   const html = item?.system?.description?.value ?? item?.system?.description ?? '';
-  const noSecrets = String(typeof html === 'string' ? html : '').replace(/<section\b[^>]*\bclass="[^"]*\bsecret\b[^"]*"[^>]*>[\s\S]*?<\/section\s*>/gi, '');
-  return sanitizeLore(noSecrets);
+  return sanitizeLore(typeof html === 'string' ? html : '');
 }
 
 // ---------- records ----------
-const sameContent = (a, b) => !!a && !!b && ['name', 'img', 'group', 'lore', 'itemUuid'].every(k => (a[k] ?? '') === (b[k] ?? ''));
+const PENDING = Symbol('item description resolved at publish');
+/** Two snapshots show players the same thing. The item description text is not compared (it is read from the item when published). */
+function sameContent(a, b) {
+  if (!a || !b) return false;
+  const flat = p => JSON.stringify(Object.keys(p).sort().map(k => [k, k === 'itemDescription' ? 1 : p[k]]));
+  return flat(a) === flat(b);
+}
+/**
+ * A stored snapshot. Keys are kept exactly as published: a field the GM did not show is absent (never blanked). 0.52.0 snapshots (name, img,
+ * group, lore and maybe itemUuid) read unchanged. An unidentified snapshot holds only the label and teaser.
+ */
 function normalizePublished(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  return {name: line(raw.name, 120) || UNTITLED_THING, img: safePath(raw.img), group: line(raw.group, 60), lore: sanitizeLore(raw.lore), itemUuid: safeUuid(raw.itemUuid)};
+  if (raw.unidentified === true) return {unidentified: true, label: line(raw.label, 80), teaser: text(raw.teaser, 2000)};
+  const out = {name: line(raw.name, 120) || UNTITLED_THING};
+  if ('img' in raw) out.img = safePath(raw.img);
+  if ('group' in raw) out.group = line(raw.group, 60);
+  if ('lore' in raw) out.lore = sanitizeLore(raw.lore);
+  if ('itemDescription' in raw) out.itemDescription = sanitizeLore(raw.itemDescription);
+  const uuid = safeUuid(raw.itemUuid);
+  if (uuid) out.itemUuid = uuid;
+  return out;
+}
+/** What players see of a Revealed Thing: one switch per field. Missing means the 0.52.0 behaviour (image, group and lore shown, item description not). */
+export function normalizeThingShow(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const out = {};
+  for (const f of THING_SHOW_FIELDS) out[f] = bool(r[f], THING_SHOW_DEFAULTS[f]);
+  return out;
 }
 /** One stored/imported record as a complete Thing. Unknown fields are dropped. */
 export function normalizeThing(raw = {}) {
@@ -67,7 +121,8 @@ export function normalizeThing(raw = {}) {
     id: THING_ID.test(r.id ?? '') ? r.id : '',
     key: PIN_KEY.test(r.key ?? '') ? r.key : '',
     name: line(r.name, 120), img: safePath(r.img), group: line(r.group, 60), lore: text(r.lore, 20000),
-    itemUuid: safeUuid(r.itemUuid), showLink: bool(r.showLink, true),
+    itemUuid: safeUuid(r.itemUuid), showLink: bool(r.showLink, true), show: normalizeThingShow(r.show),
+    unidentifiedLabel: line(r.unidentifiedLabel, 80), teaser: text(r.teaser, 2000),
     state: THING_STATES.includes(r.state) ? r.state : 'hidden',
     audience: normalizeThingAudience(r.audience),
     published: normalizePublished(r.published)
@@ -83,12 +138,24 @@ export function newThingId(taken = []) {
 }
 export const newThing = (data = {}, taken = []) => normalizeThing({...data, id: newThingId(taken), key: newPinKey(), state: 'hidden', audience: undefined, published: null});
 
-/** What players would see after Publish: the draft content (sanitized). The link is left out when the GM turned "Let players open the item" off. */
-export function publishable(raw) {
+/**
+ * What players would see after Publish for the Thing's current state. Revealed: the name, plus only the fields the GM chose to show (a field not shown is
+ * absent). The item description is read from the item at publish time: pass it as `itemDescription` (a string; '' when the item cannot be read); without it a
+ * placeholder stands in, which is enough to compare. Unidentified: the label and teaser only. Hidden: null.
+ */
+export function publishable(raw, {itemDescription = PENDING} = {}) {
   const t = normalizeThing(raw);
-  return {name: t.name || UNTITLED_THING, img: t.img, group: t.group, lore: sanitizeLore(t.lore), itemUuid: t.showLink ? t.itemUuid : ''};
+  if (t.state === 'hidden') return null;
+  if (t.state === 'unidentified') return {unidentified: true, label: t.unidentifiedLabel, teaser: t.teaser};
+  const out = {name: t.name || UNTITLED_THING};
+  if (t.show.img) out.img = t.img;
+  if (t.show.group) out.group = t.group;
+  if (t.show.lore) out.lore = sanitizeLore(t.lore);
+  if (t.show.itemDescription && t.itemUuid) out.itemDescription = itemDescription === PENDING ? '' : sanitizeLore(itemDescription);
+  if (t.showLink && t.itemUuid) out.itemUuid = t.itemUuid;
+  return out;
 }
-/** Saved edits players do not see yet (only meaningful for a Revealed Thing). */
+/** Saved edits players do not see yet (only meaningful for a Thing that is not Hidden). */
 export function hasUnpublishedChanges(raw) {
   const t = normalizeThing(raw);
   return t.state !== 'hidden' && !sameContent(publishable(t), t.published);
@@ -96,24 +163,67 @@ export function hasUnpublishedChanges(raw) {
 export const inThingAudience = (t, userId) => t.audience?.mode !== 'selected' || (t.audience.userIds ?? []).includes(userId);
 
 /**
- * The player-safe view: the published snapshot and the opaque key, nothing else. No LOC/THING id, no draft lore, no state, no audience.
- * null while the Thing is Hidden or has never been published.
+ * The player-safe view: the published snapshot and the opaque key, nothing else. No LOC/THING id, no draft lore, no state, no audience. Only the fields
+ * the GM showed are present. An Unidentified Thing gives {key, unidentified: true, name: label, teaser?}: no real name, image, group, lore or item link.
+ * null while the Thing is Hidden or has never been published. `label` is the world default for an Unidentified Thing without its own label.
  */
-export function thingView(raw) {
+export function thingView(raw, {label = ''} = {}) {
   const t = normalizeThing(raw);
-  if (t.state !== 'revealed' || !t.published || !t.key) return null;
+  if (t.state === 'hidden' || !t.published || !t.key) return null;
   const p = t.published;
-  return {key: t.key, name: p.name, img: p.img, group: p.group, lore: sanitizeLore(p.lore), itemUuid: p.itemUuid};
+  if (t.state === 'unidentified') {
+    if (!p.unidentified) return null;
+    const view = {key: t.key, unidentified: true, name: p.label || line(label, 80) || DEFAULT_UNIDENTIFIED_THING_LABEL};
+    if (p.teaser) view.teaser = p.teaser;
+    return view;
+  }
+  if (p.unidentified) return null;
+  const view = {key: t.key, name: p.name};
+  for (const k of ['img', 'group', 'lore', 'itemDescription', 'itemUuid']) if (k in p) view[k] = k === 'lore' || k === 'itemDescription' ? sanitizeLore(p[k]) : p[k];
+  return view;
 }
-/** Defence for a client: whatever a page flag says, a player holds only these fields. */
+/** Defence for a client: whatever a page flag says, a player holds only these fields (and only those present). */
 export function cleanView(v) {
   if (!v || typeof v !== 'object' || !PIN_KEY.test(v.key ?? '')) return null;
-  return {key: v.key, name: line(v.name, 120) || UNTITLED_THING, img: safePath(v.img), group: line(v.group, 60), lore: sanitizeLore(v.lore), itemUuid: safeUuid(v.itemUuid)};
+  if (v.unidentified === true) {
+    const out = {key: v.key, unidentified: true, name: line(v.name, 80) || DEFAULT_UNIDENTIFIED_THING_LABEL};
+    if (text(v.teaser, 2000)) out.teaser = text(v.teaser, 2000);
+    return out;
+  }
+  const out = {key: v.key, name: line(v.name, 120) || UNTITLED_THING};
+  if ('img' in v) out.img = safePath(v.img);
+  if ('group' in v) out.group = line(v.group, 60);
+  if ('lore' in v) out.lore = sanitizeLore(v.lore);
+  if ('itemDescription' in v) out.itemDescription = sanitizeLore(v.itemDescription);
+  if ('itemUuid' in v) { const u = safeUuid(v.itemUuid); if (u) out.itemUuid = u; }
+  return out;
 }
 /** The Journal page body for a view (readable in Foundry's own journal too). */
 export function viewHtml(view) {
   if (!view) return '';
-  return `<h2>${esc(view.name)}</h2>${view.lore || ''}`;
+  if (view.unidentified) return `<h2>${esc(view.name)}</h2>${view.teaser ? sanitizeLore(view.teaser) : ''}`;
+  return `<h2>${esc(view.name)}</h2>${view.lore || ''}${view.itemDescription ? `<h3>Item</h3>${view.itemDescription}` : ''}`;
+}
+
+/** Why an item cannot become a second Thing. */
+export const duplicateItemMessage = name => `That item is already in the Codex as "${name}". Open that Thing to edit it.`;
+
+/**
+ * Adds an item to the Codex through `things` (api.things) and tells the GM what happened. An item that is already a Thing is refused with the reason, and
+ * `open(existingId)` shows that Thing. Used by the item sheet's "Add to Codex" menu. Resolves {added: record} | {existing: {id, name}}; other errors are thrown.
+ * io: {notify: {info(text), warn(text)}, open(id)}
+ */
+export async function addItemWithNotice(things, uuid, {notify, open} = {}) {
+  try {
+    const added = await things.addFromItem(uuid);
+    notify?.info?.(`Added ${added.name} to the Codex. It is hidden until you reveal it on the Things tab.`);
+    return {added};
+  } catch (err) {
+    if (!err?.existingId) throw err;
+    notify?.warn?.(err.message);
+    try { await open?.(err.existingId); } catch { /* the message already says which Thing */ }
+    return {existing: err.existing ?? {id: err.existingId, name: ''}};
+  }
 }
 
 // ---------- the Open Item gate ----------
@@ -157,10 +267,15 @@ export function groupThings(list, {allLabel = 'Things'} = {}) {
 export const foldKey = group => { const slug = String(group || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); return group && slug ? `things:g-${slug}` : 'things:other'; };
 
 // ---------- export / import ----------
-/** The GM content of each Thing for a backup. Play state (audience, published copy, key) is not exported; `state` is informational. */
+/**
+ * The GM content of each Thing for a backup. Play state (audience, published copy, key) is not exported; `state` is informational.
+ * 0.53.0 adds the optional keys `show`, `unidentifiedLabel` and `teaser` to the same `ag-codex-thing/1` records: older readers ignore them, and files
+ * from 0.52.0 (without them) import with the 0.52.0 behaviour.
+ */
 export const exportThings = list => list.map(raw => {
   const t = normalizeThing(raw);
-  return {schema: THING_SCHEMA, id: t.id, name: t.name, img: t.img, group: t.group, lore: t.lore, itemUuid: t.itemUuid, showLink: t.showLink, state: t.state};
+  return {schema: THING_SCHEMA, id: t.id, name: t.name, img: t.img, group: t.group, lore: t.lore, itemUuid: t.itemUuid, showLink: t.showLink, show: {...t.show},
+    unidentifiedLabel: t.unidentifiedLabel, teaser: t.teaser, state: t.state};
 });
 /**
  * Things from an export. Ids already in the world are skipped (user edits win). New ones arrive Hidden, for everyone, with nothing
@@ -168,12 +283,15 @@ export const exportThings = list => list.map(raw => {
  */
 export function importThings(records, existing = []) {
   const taken = new Set(existing.map(t => t.id));
+  const items = new Map(existing.filter(t => t.itemUuid).map(t => [t.itemUuid, t.name]));
   const created = [], skipped = [];
   for (const [i, rec] of (Array.isArray(records) ? records : []).entries()) {
     if (!rec || typeof rec !== 'object') { skipped.push({id: `things[${i}]`, reason: 'Not a Thing record.'}); continue; }
     if (!THING_ID.test(rec.id ?? '')) { skipped.push({id: String(rec.id ?? `things[${i}]`), reason: 'The id must look like THING-NAME.'}); continue; }
     if (taken.has(rec.id)) { skipped.push({id: rec.id, reason: 'Already in the Codex.'}); continue; }
-    taken.add(rec.id);
+    const uuid = safeUuid(rec.itemUuid);
+    if (uuid && items.has(uuid)) { skipped.push({id: rec.id, reason: duplicateItemMessage(items.get(uuid))}); continue; }
+    taken.add(rec.id); if (uuid) items.set(uuid, line(rec.name, 120));
     created.push(normalizeThing({...clone(rec), key: newPinKey(), state: 'hidden', audience: undefined, published: null}));
   }
   return {created, skipped};

@@ -30,6 +30,7 @@ import {resetDayDialog} from './overland-reset.mjs';
 import {namesForUsers} from './who-names.mjs';
 import {OVERLAND_CONDITIONS, effectiveLocationConditions} from './overland-conditions.mjs';
 import {ThingsPane} from './things-ui.mjs';
+import {DEFAULT_UNIDENTIFIED_THING_LABEL} from './things.mjs';
 import {actorFacts, npcSuggestions, relinkPlan, applyRelink, shopsHere, shopsForPlayer, shopsApiState} from './people-shops.mjs';
 
 const QUEST_MODULE = 'ashen-gate-quest-manager';
@@ -125,6 +126,7 @@ const STATE_HINTS = {
 const hereNow = v => v?.active ? '<span class="ag-badge ag-badge--ok agl-active"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Here now</span>' : '';
 const travelAuto = () => { try { return game.settings.get(MODULE_ID, 'travelAutoConditions') === true; } catch { return false; } };
 const travelForPlayers = () => { try { return game.settings.get(MODULE_ID, 'travelForPlayers') === true; } catch { return false; } };
+const thingsForPlayers = () => { try { return game.settings.get(MODULE_ID, 'thingsForPlayers') !== false; } catch { return true; } };
 const showOpens = () => { try { return game.settings.get(MODULE_ID, 'showOpensWindow') !== false; } catch { return true; } };
 const setting = (key, fallback) => { try { return game.settings.get(MODULE_ID, key) || fallback; } catch { return fallback; } };
 const sceneName = uuid => { try { return globalThis.fromUuidSync?.(uuid)?.name ?? null; } catch { return null; } };
@@ -240,6 +242,19 @@ export class LocationsApp extends Base {
     if (id) app.tab = 'locations';
     await app.render({force: true});
     app.bringToFront?.();
+    return app;
+  }
+  /** 0.53.0 (GM): opens the window on the Things tab with this Thing (id or key) selected. Asks first when the open window holds unsaved edits. */
+  static async showThing(ref) {
+    const app = LocationsApp.instance?.rendered ? LocationsApp.instance : (LocationsApp.instance = new LocationsApp());
+    const found = ref ? api().things.get(ref) : null;
+    if (found && (app.tab !== 'things' || found.id !== app.things.selectedId)) {
+      if (!(await app.confirmDiscard())) return app;
+      app.tab = 'things'; app.things.select(found.id);
+    }
+    await app.render({force: true});
+    app.bringToFront?.();
+    app.things.revealSelected();
     return app;
   }
   /**
@@ -1557,6 +1572,11 @@ export class LocationsApp extends Base {
       <section class="ag-card"><h3>Player Access</h3>
         <label class="ag-field ag-field--inline agl-switch"><input type="checkbox" id="agl-set-access" ${access ? 'checked' : ''}> Players can open Locations</label>
         <p class="agl-hint">Shows the Locations button in the players' Actors sidebar. Players only ever see revealed locations and the parts you mark visible.</p></section>
+      <section class="ag-card"><h3>Things</h3>
+        <label class="ag-field ag-field--inline agl-switch"><input type="checkbox" id="agl-set-things" ${thingsForPlayers() ? 'checked' : ''}> Players can see Things</label>
+        <p class="agl-hint">On by default. Off: players still open the Codex, but the Things tab only explains that Things are turned off, and they receive none. It does not change Places or Travel, and Test players still see Things. Each Thing has its own Hidden, Unidentified or Revealed state and audience.</p>
+        <div class="ag-field agl-field"><label for="agl-set-thing-label">Default unidentified Thing label</label><input id="agl-set-thing-label" type="text" maxlength="80" value="${esc(setting('unidentifiedThingLabel', DEFAULT_UNIDENTIFIED_THING_LABEL))}"></div>
+        <p class="agl-hint">Players see this for an Unidentified Thing that has no label of its own. Saving re-labels existing ones.</p></section>
       <section class="ag-card"><h3>Travel</h3>
         <label class="ag-field ag-field--inline agl-switch"><input type="checkbox" id="agl-set-travel" ${travelForPlayers() ? 'checked' : ''}> Travel for players</label>
         <p class="agl-hint">Shows players the Travel tab: the day, the destination, the party's modifiers, buttons to ask for an action and the journal. Off by default. Players never see your guidance, overrides or settings.</p>
@@ -1682,6 +1702,10 @@ export class LocationsApp extends Base {
     }
     const showOpen = root?.querySelector('#agl-set-showopen')?.checked === true;
     if (root?.querySelector('#agl-set-showopen') && showOpen !== showOpens()) await game.settings.set(MODULE_ID, 'showOpensWindow', showOpen);
+    const thingsOn = root?.querySelector('#agl-set-things')?.checked === true;
+    if (root?.querySelector('#agl-set-things') && thingsOn !== thingsForPlayers()) await game.settings.set(MODULE_ID, 'thingsForPlayers', thingsOn);
+    const thingLabel = root?.querySelector('#agl-set-thing-label')?.value.trim() || DEFAULT_UNIDENTIFIED_THING_LABEL;
+    if (root?.querySelector('#agl-set-thing-label') && thingLabel !== setting('unidentifiedThingLabel', DEFAULT_UNIDENTIFIED_THING_LABEL)) await game.settings.set(MODULE_ID, 'unidentifiedThingLabel', thingLabel);
     const travelOn = root?.querySelector('#agl-set-travel')?.checked === true;
     if (root?.querySelector('#agl-set-travel') && travelOn !== travelForPlayers()) await game.settings.set(MODULE_ID, 'travelForPlayers', travelOn);
     const autoOn = root?.querySelector('#agl-set-travel-auto')?.checked === true;
@@ -2585,10 +2609,11 @@ export class LocationsApp extends Base {
     const codexGM = topic('The Codex', [
       'The Codex has <strong>Places</strong> (your locations, below), <strong>Things</strong> and <strong>Travel</strong>, plus <strong>GM Setup</strong> for you. People will join it later.',
       '<strong>Things</strong> are lore cards for items and objects the whole party can look up, even when only one character holds the item. A Thing wraps any item (a world Item, an item on a character, or a compendium Item) or stands alone as a lore card with no item.',
-      '<strong>Add Thing…</strong> (or drop an item on the Things tab) makes a <em>Hidden</em> Thing: the name and image come from the item, the lore starts empty. Write the lore, give it a group if you like, and <strong>Save Changes</strong>. <strong>Use item description</strong> copies the item\'s description into the lore (GM-only secret blocks are left out).',
-      'It works like Places. <strong>Save Changes</strong> is private. <strong>Revealed</strong> publishes the saved content; later edits reach players only after <strong>Publish</strong> (or <strong>Publish all changes…</strong>). <strong>Hidden</strong> withdraws it at once. <strong>Who Can See It</strong> (<em>Applies now</em>) is <em>Everyone</em> or <em>Chosen players</em>, which can be a single player.',
-      'Players receive only a published copy: name, image, group and the lore you published. Never your draft, other players\' private Things, or a Thing that is hidden or not meant for them. The item link is sent only if <em>Let players open the item</em> is ticked, and a player gets <strong>Open Item…</strong> only when Foundry lets them view that item; otherwise the card is still fully readable.',
-      '<strong>Delete thing…</strong> asks first and never touches the item. <strong>Export</strong> on the Places tab includes your Things and <strong>Import…</strong> brings them back, Hidden and unpublished.']);
+      '<strong>Add Thing…</strong> (or drop an item on the Things tab, or use <em>Add to Codex</em> in an item sheet\'s header menu) makes a <em>Hidden</em> Thing: the name and image come from the item, the lore starts empty. An item can be in the Codex only once: if it already is, you are told which Thing it is and that Thing is selected. Write the lore in the editor, give it a group if you like, and <strong>Save Changes</strong>. <strong>Use item description</strong> copies the item\'s description into the lore (GM-only secret blocks are left out).',
+      'It works like Places. <strong>Save Changes</strong> is private. <strong>Revealed</strong> publishes the saved content; <strong>Unidentified</strong> publishes only the label and teaser you wrote (never the name, image, lore or item); later edits reach players only after <strong>Publish</strong> (or <strong>Publish all changes…</strong>). <strong>Hidden</strong> withdraws it at once.',
+      '<strong>Who Can See It</strong> (<em>Applies now</em>) is <em>Everyone</em> or <em>Chosen players</em>, which can be a single player. <strong>What They See</strong> picks the parts a Revealed Thing shows: image, group, lore, the item\'s description and the <strong>Open Item…</strong> button. A part you leave out is not sent to players at all. The name is always shown.',
+      '<strong>Players can see Things</strong> (GM Setup) turns the whole Things tab on or off for players, separately from Player Access and Travel. A player gets <strong>Open Item…</strong> only when Foundry lets them view that item; otherwise the card is still fully readable.',
+      '<strong>Duplicate thing…</strong> makes a Hidden copy of the name, image, group, lore and choices <em>without</em> the item link, as a lore card. <strong>Delete thing…</strong> asks first and never touches the item. <strong>Export</strong> on the Places tab includes your Things and <strong>Import…</strong> brings them back, Hidden and unpublished.']);
     const gm = this.gm ? [
       codexGM,
       topic('Editing', [
@@ -2654,7 +2679,7 @@ export class LocationsApp extends Base {
       topic('Party Notes', [
         '<strong>Party Notes</strong> are written by the players, one at a time, on any location they can see. They are not your <em>Notes</em> section and are never published, exported or changed by an import. They have their own <strong>Save Party Notes</strong>; Save Changes never touches them. You can edit, take over or clear them. Hiding a location hides its Party Notes until it is visible again.'])
     ].join('')
-      : '<p>The Codex has <strong>Places</strong>, <strong>Things</strong> and, when your GM allows it, <strong>Travel</strong>. <strong>Things</strong> are lore cards for items and objects your GM has shared with you. Each group folds open or closed (Foundry remembers it for you). <strong>Open Item…</strong> appears when you are allowed to view the item itself; otherwise the card is all there is to read.</p><p>These are the places your GM has revealed, under the Regions they are in (click a Region\'s name to open it, or its arrow button to fold or unfold it; folds are remembered for you). An unidentified pin on the map always shows its label. Places under <em>Unidentified</em>, or marked unidentified inside a folder, show only what you have heard so far. A <i class="fa-solid fa-location-dot"></i> pin after a folder\'s number means your party is somewhere inside it. Click a linked quest, faction, person, document or place to open it (a name with no link is one you may not open). Where your GM has allowed it, right-click a place\'s pin (or its row in the list) and choose <strong>Travel</strong>, or use the <strong>Travel</strong> button under the place\'s name, to view its scene; only you move. A <strong>Shops</strong> card appears when your GM has shown you a shop at that place; <strong>Open shop</strong> opens it.</p><p><strong>Party Notes</strong> are shared by the whole party. Click <em>Edit</em>, type, then <em>Save Party Notes</em>. One person edits at a time; everyone else sees who is editing. Saving works whether or not a GM is connected.</p><p>When your GM has turned on <strong>Travel for players</strong>, the <strong>Travel</strong> tab shows <em>Today</em> (the day, the actions left, the destination and the party\'s modifiers: the conditions in play and what your gear does about them) and the <em>Journal</em>. <strong>Travel</strong>, <strong>Scout</strong> and <strong>Explore</strong> open a card; <strong>Take Action</strong> asks the GM for that action; if your GM picked a <strong>Pathfinder</strong>, only that player can ask (and propose where to go). The GM decides and writes what the party learns on a journal card.</p><p>A place marked with <i class="fa-solid fa-user-lock"></i> is known only to some players. If the GM allows it, <em>Share with…</em> lets other players see it too (a GM must be connected).</p>';
+      : '<p>The Codex has <strong>Places</strong>, <strong>Things</strong> and, when your GM allows it, <strong>Travel</strong>. <strong>Things</strong> are lore cards for items and objects your GM has shared with you. Each group folds open or closed (Foundry remembers it for you). Some things show only a label and a hint until you learn more. <strong>Open Item…</strong> appears when you are allowed to view the item itself; otherwise the card is all there is to read.</p><p>These are the places your GM has revealed, under the Regions they are in (click a Region\'s name to open it, or its arrow button to fold or unfold it; folds are remembered for you). An unidentified pin on the map always shows its label. Places under <em>Unidentified</em>, or marked unidentified inside a folder, show only what you have heard so far. A <i class="fa-solid fa-location-dot"></i> pin after a folder\'s number means your party is somewhere inside it. Click a linked quest, faction, person, document or place to open it (a name with no link is one you may not open). Where your GM has allowed it, right-click a place\'s pin (or its row in the list) and choose <strong>Travel</strong>, or use the <strong>Travel</strong> button under the place\'s name, to view its scene; only you move. A <strong>Shops</strong> card appears when your GM has shown you a shop at that place; <strong>Open shop</strong> opens it.</p><p><strong>Party Notes</strong> are shared by the whole party. Click <em>Edit</em>, type, then <em>Save Party Notes</em>. One person edits at a time; everyone else sees who is editing. Saving works whether or not a GM is connected.</p><p>When your GM has turned on <strong>Travel for players</strong>, the <strong>Travel</strong> tab shows <em>Today</em> (the day, the actions left, the destination and the party\'s modifiers: the conditions in play and what your gear does about them) and the <em>Journal</em>. <strong>Travel</strong>, <strong>Scout</strong> and <strong>Explore</strong> open a card; <strong>Take Action</strong> asks the GM for that action; if your GM picked a <strong>Pathfinder</strong>, only that player can ask (and propose where to go). The GM decides and writes what the party learns on a journal card.</p><p>A place marked with <i class="fa-solid fa-user-lock"></i> is known only to some players. If the GM allows it, <em>Share with…</em> lets other players see it too (a GM must be connected).</p>';
     return infoDialog('Codex Help', scrollHtml(gm));
   }
 }
