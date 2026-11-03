@@ -5,6 +5,7 @@
 import {SYNC_NAME, SYNC_PHRASE, phraseOk, phraseRequired, UPDATE_EXTERNAL_LABEL, UPDATE_EXTERNAL_EXPLAIN} from './sync.js';
 import {ARCHIVE_LABEL, ARCHIVE_EXPLAIN} from './sync-archive.js';
 import {REFUSAL} from './sync-retired.js';
+import {replacementText} from './kept-edits.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -20,10 +21,35 @@ const group = (title, count, body, {open = false, key = ''} = {}) => `<details c
 const more = (shown, total) => total > shown ? `<p class="agmanager-tiny">and ${total - shown} more (Download preview lists every row).</p>` : '';
 const line = r => `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(r.name)}</span><span class="ag-row__meta">${esc(r.kind)} — ${esc(r.reason)}</span>${r.id ? `<details class="agm-tech" data-ag-technical><summary>Details</summary><code class="agm-id">${esc(r.id)}</code></details>` : ''}</span></li>`;
 
+/**
+ * Kept edits (0.108.1): fields you changed that the package did not change since the last import. Each one can opt in to the package value
+ * (GM only; the preview is rebuilt on change). Art and the biography are never offered.
+ */
+const keptTable = (r, isGM, busy) => {
+  const rows = r.keptEdits.map(e => `<tr><th scope="row">${esc(e.label)}</th><td>${esc(e.live)}</td><td>${esc(e.package)}</td><td>${e.canUse
+    ? `<label class="ag-field--inline"><input type="checkbox" data-ag-sync-use-kept="${esc(r.id)}" data-path="${esc(e.path)}" ${e.use ? 'checked' : ''} ${busy || !isGM ? 'disabled' : ''}> Use the package value${e.use ? ' (replaces your edit)' : ''}</label>`
+    : '<span class="agmanager-tiny">Kept (your notes)</span>'}</td></tr>`).join('');
+  return `<div class="ag-table-wrap"><table class="ag-table"><thead><tr><th scope="col">Field</th><th scope="col">Yours</th><th scope="col">Package</th><th scope="col">Choice</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+};
+const keptRow = (isGM, busy) => r => {
+  const used = r.keptEdits.filter(e => e.use).length;
+  return `<li class="ag-row"><details class="ag-row__main" open><summary><strong>${esc(r.name)}</strong> ${esc(r.kind)} · ${plural(r.keptEdits.length, 'kept edit')}${used ? ` <span class="ag-badge ag-badge--warn">${used} will use the package value</span>` : ''}</summary>
+    <p class="agmanager-tiny">${esc(r.reason)}</p>${keptTable(r, isGM, busy)}</details></li>`;
+};
+const keptBulk = (rows, isGM, busy) => {
+  const byPath = new Map();
+  for (const r of rows) for (const e of r.keptEdits) if (e.canUse) { const x = byPath.get(e.path) ?? {label: e.label, n: 0}; x.n++; byPath.set(e.path, x); }
+  if (!byPath.size) return '';
+  const dis = busy || !isGM ? 'disabled' : '';
+  return `<ul class="ag-rows">${[...byPath].map(([path, x]) => `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(x.label)} · ${plural(x.n, 'Actor')}</span>
+    <span class="ag-cluster"><button type="button" class="ag-btn ag-btn--ghost" data-ag-sync-use-kept-all="${esc(path)}" data-on="1" ${dis}>Use the package value for all kept edits of this kind</button>
+    <button type="button" class="ag-btn ag-btn--ghost" data-ag-sync-use-kept-all="${esc(path)}" data-on="0" ${dis}>Keep all of this kind</button></span></span></li>`).join('')}</ul>`;
+};
+
 function overwriteRow(r) {
   const edits = r.lost ? ` <span class="ag-badge ag-badge--warn">${plural(r.lost, 'GM edit')} replaced</span>` : '';
   if (!r.changes.length) return line(r);
-  const rows = r.changes.map(c => `<tr><th scope="row">${esc(c.label)}</th><td>${esc(c.from)}</td><td>${esc(c.to)}</td><td>${c.gmEdited ? 'GM edit replaced' : ''}</td></tr>`).join('');
+  const rows = r.changes.map(c => `<tr><th scope="row">${esc(c.label)}</th><td>${esc(c.from)}</td><td>${esc(c.to)}</td><td>${c.replacesEdit ? 'Replaces your edit (package value chosen)' : c.gmEdited ? 'GM edit replaced' : ''}</td></tr>`).join('');
   return `<li class="ag-row"><details class="ag-row__main"><summary><strong>${esc(r.name)}</strong> ${esc(r.kind)} · ${plural(r.changes.length, 'difference')}${edits}</summary>
     <div class="ag-table-wrap"><table class="ag-table"><thead><tr><th scope="col">Field</th><th scope="col">Now</th><th scope="col">Package</th><th scope="col">Note</th></tr></thead><tbody>${rows}</tbody></table></div></details></li>`;
 }
@@ -110,7 +136,7 @@ export function syncView(state) {
   parts.push(`<label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-sync-art ${state.replaceArt ? 'checked' : ''} ${busy || !state.isGM ? 'disabled' : ''}> <strong>Also replace art I set</strong></label>
     <p class="ag-field__hint">Off by default, and separate from the option above. Art you set yourself (a portrait, a token image or a token ring, for example from Link files to records) is always kept, even when you overwrite edited records. On: art you changed is replaced by the package's art. The backup keeps what you had.</p>`);
   parts.push(`<label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-sync-actors ${state.updateActors ? 'checked' : ''} ${busy || !state.isGM ? 'disabled' : ''}> <strong>Also update Actors from the package</strong></label>
-    <p class="ag-field__hint">Off by default: Actors are handled as before. On: each NPC Actor the files carry takes the package's new stat block, comparing the last import, your world and the package. Abilities, skills, traits, AC, max HP, name, and the items, features and spells that came from the package follow the package where it changed. Your art, token settings, ownership, folder, notes in the biography, items you added, current HP (until the NPC is back at its imported HP), item uses and quantities are kept. Player characters are never touched. The preview lists these Actors under Actor updates; the backup keeps what you had.</p>`);
+    <p class="ag-field__hint">Off by default: Actors are handled as before. On: each NPC Actor the files carry takes the package's new stat block, comparing the last import, your world and the package. Abilities, skills, traits, AC, max HP, name, and the items, features and spells that came from the package follow the package where it changed. Your art, token settings, ownership, folder, notes in the biography, items you added, current HP (until the NPC is back at its imported HP), item uses and quantities are kept. A field you changed that the package did not (for example a token disposition) is kept and listed with its package value; you can choose the package value per field, and tokens already placed on scenes are not changed. Player characters are never touched. The preview lists these Actors under Actor updates; the backup keeps what you had.</p>`);
   parts.push(`<label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-sync-archive ${state.archiveMissing ? 'checked' : ''} ${busy || !state.isGM ? 'disabled' : ''}> <strong>${esc(ARCHIVE_LABEL)}</strong></label>
     <p class="ag-field__hint">Off by default. The safe alternative to Also delete: a record Manager imported that none of the ticked packs carries (for example one that moved to the reserve pack) is archived instead of deleted. ${esc(ARCHIVE_EXPLAIN)} Never touched: documents Manager did not import, player characters, Actors a player owns, anything marked Keep, and anything a record in the ticked packs still needs (listed as Kept: still referenced). Codex and Quest Log records are archived by those modules when they support it. With this on, nothing is deleted by this sync.</p>`);
   parts.push(`<label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-sync-update-external ${state.updateExternal ? 'checked' : ''} ${busy || !state.isGM ? 'disabled' : ''}> <strong>${esc(UPDATE_EXTERNAL_LABEL)}</strong></label>
@@ -140,6 +166,7 @@ export function syncView(state) {
         ${plan.overwriteEdited ? `<span class="ag-badge ag-badge--warn"><strong>${plan.lost}</strong> GM-edited field${plan.lost === 1 ? '' : 's'} will be lost</span>` : ''}
         ${c.metadataRefreshes ? `<span class="ag-badge"><strong>${c.metadataRefreshes}</strong> metadata refresh${c.metadataRefreshes === 1 ? '' : 'es'} (no content change)</span>` : ''}
         ${c.artKept ? `<span class="ag-badge ag-badge--ok"><strong>${c.artKept}</strong> keeping your art</span>` : ''}
+        ${c.keptActors ? `<span class="ag-badge ag-badge--warn"><strong>${c.keptActors}</strong> Actor${c.keptActors === 1 ? '' : 's'} with kept edits</span>` : ''}
         ${c.rename ? `<span class="ag-badge ag-badge--ok"><strong>${c.rename}</strong> rename${c.rename === 1 ? '' : 's'}</span>` : ''}
         ${c.actorUpdates ? `<span class="ag-badge ag-badge--ok"><strong>${c.actorUpdates}</strong> Actor update${c.actorUpdates === 1 ? '' : 's'}</span>` : ''}
         ${c.recreate ? `<span class="ag-badge ag-badge--warn"><strong>${c.recreate}</strong> recreate</span>` : ''}
@@ -149,7 +176,7 @@ export function syncView(state) {
       if (plan.rows.some(r => r.external && !r.specialist && ['Location', 'Route', 'Shop', 'Service', 'MerchantList'].includes(r.kind))) parts.push(`<p class="agmanager-tiny" data-ag-sync-external-mode><strong>Codex and Utilities:</strong> ${plan.updateExternal ? `${esc(UPDATE_EXTERNAL_LABEL)} is on, so existing ones are replaced from the package unless nothing changed or you edited them in that module.` : `${esc(UPDATE_EXTERNAL_LABEL)} is off, so existing ones are kept and only new ones are created.`}</p>`);
       parts.push(`<p class="agmanager-tiny">Character sheets and everything on them are untouched (${plural(plan.characterCount, 'player character')} in this world). Item copies on character sheets stay exactly as they are even where the world Item is updated or deleted.</p>`);
       const rows = g => plan.rows.filter(r => r.group === g);
-      const creates = rows('create'), actorUpd = rows('overwrite').filter(r => !r.metadataOnly && r.actorUpdate), over = rows('overwrite').filter(r => !r.metadataOnly && !r.actorUpdate), renames = rows('rename'), meta = rows('overwrite').filter(r => r.metadataOnly), del = rows('delete'), keep = rows('untouched'), kept = keep.filter(r => r.keptEdited && !r.keptRemoved), keptGone = keep.filter(r => r.keptRemoved);
+      const creates = rows('create'), actorUpd = rows('overwrite').filter(r => !r.metadataOnly && r.actorUpdate), over = rows('overwrite').filter(r => !r.metadataOnly && !r.actorUpdate), renames = rows('rename'), meta = rows('overwrite').filter(r => r.metadataOnly), del = rows('delete'), keep = rows('untouched'), kept = keep.filter(r => r.keptEdited && !r.keptRemoved && !r.keptActor), keptGone = keep.filter(r => r.keptRemoved);
       const keptSw = keep.filter(r => r.keptSwitchOff);
       const arch = rows('archive'), rest = rows('restore'), keptRef = keep.filter(r => r.keptReferenced), notArch = keep.filter(r => r.notArchived);
       const list = (items, fn, cap = SHOWN_ROWS) => `<ul class="ag-rows">${items.slice(0, cap).map(fn).join('')}</ul>${more(Math.min(cap, items.length), items.length)}`;
@@ -160,7 +187,9 @@ export function syncView(state) {
       if (reb.length) parts.push(group('Replaced in place', reb.length, list(reb, overwriteRow), {open: reb.length <= 12}));
       parts.push(group('Create', creates.length, creates.length ? list(creates, line) : '<p class="agmanager-tiny">Nothing new.</p>'));
       if (renames.length) parts.push(group('Renames', renames.length, `<p class="agmanager-tiny">The package gives these records a new name. Applying renames the same document (its permanent id, links, folder, ownership and sheets stay; no duplicate is made). A name you changed by hand is never renamed unless you tick Also overwrite records I edited.</p><ul class="ag-rows">${renames.slice(0, SHOWN_ROWS).map(renameLine).join('')}</ul>${more(Math.min(SHOWN_ROWS, renames.length), renames.length)}`, {open: renames.length <= 40}));
-      if (state.updateActors || actorUpd.length) parts.push(group('Actor updates', actorUpd.length, `<p class="agmanager-tiny">${actorUpd.length ? 'Each Actor takes what the package changed since the last import. Open one to see the fields. Kept: your art, token settings, ownership, folder, biography notes, items you added, current HP, item uses and quantities. A field of yours that the package also changed is replaced and counted as a GM edit.' : 'No Actor differs from the package.'}</p>${actorUpd.length ? list(actorUpd, overwriteRow) : ''}`, {open: actorUpd.length > 0 && actorUpd.length <= 12}));
+      if (state.updateActors || actorUpd.length) parts.push(group('Actor updates', actorUpd.length, `<p class="agmanager-tiny">${actorUpd.length ? 'Each Actor takes what the package changed since the last import. Open one to see the fields. Kept: your art, token settings, ownership, folder, biography notes, items you added, current HP, item uses and quantities. A field of yours that the package also changed is replaced and counted as a GM edit. A field you changed that the package did not is kept and listed under Kept: your Actor edits, where you can choose the package value.' : 'No Actor differs from the package.'}</p>${actorUpd.length ? list(actorUpd, overwriteRow) : ''}`, {open: actorUpd.length > 0 && actorUpd.length <= 12}));
+      const keptAct = plan.rows.filter((r, i, all) => r.keptEdits?.length && !r.external && all.findIndex(o => o.id === r.id && o.keptEdits?.length) === i);
+      if (keptAct.length) parts.push(group('Kept: your Actor edits', keptAct.length, `<p class="agmanager-tiny">You changed these fields since the last import, and the package has not changed them, so Sync keeps your values (before this list they were kept silently). Tick <strong>Use the package value</strong> to replace one with the package's; nothing is replaced unless you do. This writes the field on the Actor's prototype token or data like any other package field. Tokens already placed on scenes are not changed. HP, XP, level, conditions, items you added, ownership, folder and your art are never touched.</p>${plan.keptReplace ? `<p class="ag-notice ag-notice--warn" role="status"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> <span>${esc(replacementText(plan.keptReplace))} Running asks you to confirm.</span></p>` : ''}${keptBulk(keptAct, state.isGM, busy)}<ul class="ag-rows">${keptAct.slice(0, SHOWN_ROWS).map(keptRow(state.isGM, busy)).join('')}</ul>${more(Math.min(SHOWN_ROWS, keptAct.length), keptAct.length)}`, {open: keptAct.length <= 12}));
       parts.push(group('Overwrite', over.length, `${over.length ? list(over, overwriteRow) : '<p class="agmanager-tiny">No content differs.</p>'}`, {open: over.length > 0 && over.length <= 12}));
       const recs = rows('recreate');
       if (recs.length) parts.push(group('Recreate', recs.length, `<p class="agmanager-tiny">dnd5e cannot change an Item's type in place, so each of these world Items is deleted and created again from the package, keeping its folder, flags from other modules and art you set. Copies on character sheets are untouched.</p><ul class="ag-rows">${recs.slice(0, SHOWN_ROWS).map(r => `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(r.name)}</span><span class="ag-row__meta">${esc(r.recreate.from)} → ${esc(r.recreate.to)}</span></span></li>`).join('')}</ul>${more(Math.min(SHOWN_ROWS, recs.length), recs.length)}`, {open: recs.length <= 12}));
@@ -186,7 +215,7 @@ export function syncView(state) {
           <ul class="ag-rows">${list.slice(0, SHOWN_ROWS).map(r => `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(r.name)}</span><span class="ag-row__meta">${esc(r.kind)}${allowRow(r)}</span>${r.id ? `<details class="agm-tech" data-ag-technical><summary>Details</summary><code class="agm-id">${esc(r.id)}</code></details>` : ''}</span></li>`).join('')}</ul>${more(Math.min(SHOWN_ROWS, list.length), list.length)}</details></li>`; }).join('');
         parts.push(group('Refused', refusedAll.length, `<p class="agmanager-tiny">Sync did not touch these records, for the reason shown. Fix the cause in your world (for example delete or rename the document that is in the way) and preview again.</p><ul class="ag-rows">${blocks}</ul>`, {open: true, key: 'sync-refused'}));
       }
-      const refused = keep.filter(r => !r.keptEdited && !r.refused && !r.keptReferenced && !r.notArchived && (r.kept || r.notRemoved)), quiet = keep.length - refusedAll.length - refused.length - kept.length - keptGone.length - keptRef.length - notArch.length - keptSw.length;
+      const refused = keep.filter(r => !r.keptEdited && !r.refused && !r.keptReferenced && !r.notArchived && (r.kept || r.notRemoved)), quiet = keep.length - refusedAll.length - refused.length - kept.length - keep.filter(r => r.keptActor).length - keptGone.length - keptRef.length - notArch.length - keptSw.length;
       parts.push(group('Untouched', c.untouched, `${refused.length ? list(refused, line) : ''}<p class="agmanager-tiny">${quiet} record(s) already match the package${plan.outOfScope?.records ? `; ${plan.outOfScope.records} Manager-imported record(s) belong to other package lines or have no line; documents without Manager's flag are never listed or changed` : ''}.</p>`, {open: refused.length > 0 && refused.length <= 12}));
     }
     const ready = !plan.errors.length && (plan.records > 0 || plan.counts.delete > 0 || plan.counts.archive > 0 || plan.counts.restore > 0 || plan.counts.metadataRefreshes > 0 || plan.counts.supersedeFiles > 0);

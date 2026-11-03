@@ -24,6 +24,7 @@ import {contentHash} from './world-export.js';
 import {dependencyOrder} from './workflows.js';
 import {isArtPath, artDecision, liveArt, artLabel, artSentence} from './art-fields.js';
 import {activityLinksNeeded} from './activity-effects.js';
+import {keptEdit, keptSentence, canUsePackageValue, useMap, replacementSummary} from './kept-edits.js';
 import {isLocationRecord, planLocation, isRouteRecord, planRoute} from './location-handoff.js';
 import {isShopRecord, planShop} from './shop-handoff.js';
 import {SPECIALISTS, planSpecialist, updatesExisting, filterSpecialist} from './specialist-handoff.js';
@@ -158,6 +159,8 @@ export function nameIndex(docs) {
 }
 /** Set by planSync (the planners are called without a context): ctx.recreateTypeChange = "Also recreate Items whose type changed". */
 const recreateMode = {on: false};
+/** Set by planSync: ctx.useKeptEdits = {recordId: [paths]} the GM chose to replace with the package value (0.108.1); only with updateActors. */
+const keptUseMode = {use: {}};
 /** Set by planSync: ctx.updateActors = "Also update Actors from the package" (0.74.0). Off: Actors are planned exactly as before. */
 const actorMode = {update: false};
 const memoOf = snap => { try { return JSON.parse(snap.flag?.[MEMO_KEY] ?? 'null') ?? {}; } catch { return {}; } };
@@ -376,8 +379,9 @@ const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
  * GM's own things win even when the package changed them: token settings and the biography are written only while they are still
  * as the last import left them.
  */
+const packageUnchanged = baseline => (path, incoming) => own(baseline, path) && (same(baseline[path], incoming) || equivalentValue(path, baseline[path], incoming));
 function actorKeep(baseline) {
-  const unchangedByPackage = (path, incoming) => own(baseline, path) && (same(baseline[path], incoming) || equivalentValue(path, baseline[path], incoming));
+  const unchangedByPackage = packageUnchanged(baseline);
   return (path, live, incoming) => {
     if (unchangedByPackage(path, incoming)) return true;
     if ((path === BIO_PATH || path.startsWith('prototypeToken.')) && own(baseline, path)) return !(same(live, baseline[path]) || equivalentValue(path, live, baseline[path]));
@@ -404,7 +408,22 @@ function planActor(record, snap) {
   const fields = incomingFields(record);
   // The biography is where the GM writes notes: Sync has always kept it. With the switch it follows the package only while it is untouched.
   if (upd && typeof getPath(data, BIO_PATH) === 'string') fields[BIO_PATH] = getPath(data, BIO_PATH);
-  const {changes, patch, artKept} = diffFields(raw, fields, {baseline, memo, kind: 'Actor', ...(upd ? {keep: actorKeep(baseline)} : {})});
+  // 0.108.1: a field the GM changed that the package did not change since the last import is kept, but now reported ("kept edits"),
+  // and the GM can opt in to the package value per field. Art is decided before this rule and is never offered; the biography is listed only.
+  const keptEdits = [], opted = new Set(keptUseMode.use[record.id] ?? []);
+  let keep;
+  if (upd) {
+    const base = actorKeep(baseline), unchanged = packageUnchanged(baseline);
+    keep = (path, live, incoming) => {
+      if (!base(path, live, incoming)) return false;
+      if (!unchanged(path, incoming)) return true; // the package did change it; the GM's token/biography still wins (as before)
+      const use = opted.has(path) && canUsePackageValue(path);
+      keptEdits.push(keptEdit(path, live, incoming, show, use));
+      return !use;
+    };
+  }
+  const {changes, patch, artKept} = diffFields(raw, fields, {baseline, memo, kind: 'Actor', ...(upd ? {keep} : {})});
+  for (const c of changes) if (keptEdits.some(e => e.use && e.path === c.path)) c.replacesEdit = true;
   if (upd) hpPatch(raw, data, baseline, patch, changes);
   const notes = [];
   if (objects(data.effects).length) notes.push('Actor-level effects are not synced (conditions are play state)');
@@ -454,7 +473,7 @@ function planActor(record, snap) {
     const textKeys = [...new Set([...Object.keys(stored), ...Object.keys(incomingDef)])].filter(k => !same(stored[k], incomingDef[k])).sort();
     if (textKeys.length) changes.push({path: 'definition', label: 'record text', from: 'older', to: textKeys.join(', '), gmEdited: false});
   }
-  return {fields: patch, items, changes, notes, artKept, contentChange: changes.length > 0, ...(upd ? {actorUpdate: true} : {})};
+  return {fields: patch, items, changes, notes, artKept, keptEdits, contentChange: changes.length > 0, ...(upd ? {actorUpdate: true} : {})};
 }
 
 /**
@@ -564,6 +583,7 @@ export function planSync(set, world, ctx = {}) {
   artMode.replace = Boolean(ctx.replaceArt);
   recreateMode.on = Boolean(ctx.recreateTypeChange);
   actorMode.update = Boolean(ctx.updateActors);
+  keptUseMode.use = actorMode.update ? useMap(ctx.useKeptEdits) : {};
   const plan = {ok: !errors.length, errors, rows, notes, set, counts: {}, lost: 0, metadataRefreshes: 0, scope: {}, characterCount: world.characterCount ?? 0, deleteUnscoped: Boolean(ctx.deleteUnscoped), overwriteEdited: Boolean(ctx.overwriteEdited), replaceArt: Boolean(ctx.replaceArt), updateActors: Boolean(ctx.updateActors), archiveMissing: false, archive: {on: false}, updateExternal: ctx.updateExternal === true};
   const lines = [...set.lines.values()];
   plan.scope = {
@@ -643,7 +663,7 @@ export function planSync(set, world, ctx = {}) {
         reason: 'Archived by an earlier Sync and now in the chosen packs again: restored to its folder and readable as before. Its content is then compared as usual.'});
     }
     const rowsBefore = rows.length;
-    let artKept = null;
+    let artKept = null, keptEdits = null;
     try {
       const p = PLANNERS[record.foundry.document_type](record, snap);
       if (p.refuse) { rows.push(untouched(id, name, kind, p.refuse, {...base, refused: true})); continue; }
@@ -654,9 +674,17 @@ export function planSync(set, world, ctx = {}) {
         planned.add(id); continue;
       }
       if (p.artKept?.length) artKept = p.artKept;
+      if (p.keptEdits?.length) keptEdits = p.keptEdits;
       const meta = metaDiff(snap.flag, ctx.buildFlag?.(record, manifest, available) ?? snap.flag);
       // 0.71.0: an activity whose effect link is missing or points at an old id is a quiet refresh, not a content difference.
       if (record.foundry.document_type === 'Item' && activityLinksNeeded(record, snap.raw)) meta.push('activity effect links');
+      const stillKept = (p.keptEdits ?? []).filter(e => !e.use);
+      if (!p.contentChange && !meta.length && stillKept.length) {
+        // 0.108.1: not "already matches": the Actor differs from the package in fields you changed, and Sync is keeping them.
+        const artWords = p.artKept?.length ? ` ${artSentence(p.artKept.map(a => a.path), kind)}.` : '';
+        rows.push(untouched(id, name, kind, `No package changes since your last import. Kept your values: ${keptSentence(stillKept)}.${artWords}`, {...base, keptEdited: true, keptActor: true, editedFields: stillKept.map(e => e.label), snap}));
+        have.add(id); continue;
+      }
       if (!p.contentChange && !meta.length) { rows.push(untouched(id, name, kind, `Already matches the package.${p.notes.length ? ` ${p.notes.join('; ')}.` : ''}`, {...base, unchanged: true})); have.add(id); continue; }
       const lost = lostOf(p.changes);
       // 0.74.0: with "Also update Actors from the package" the three-way rule (planActor) already protects what is the GM's, so an Actor is not kept for an edit.
@@ -687,7 +715,7 @@ export function planSync(set, world, ctx = {}) {
         rows.push({group: 'overwrite', metadataOnly: true, key: rowKey('overwrite', kind, id), id, name, kind, reason: `Content already matches; refreshes ${meta.join(', ')}.`, changes: [], lost: 0, snap, ops: p, ...base});
         plan.metadataRefreshes++; continue;
       }
-      rows.push({group: 'overwrite', key: rowKey('overwrite', kind, id), id, name, kind, ...(p.actorUpdate ? {actorUpdate: true} : {}), reason: `${rn?.safe ? `Also renamed: ${rn.from} → ${rn.to}. ` : ''}${p.changes.length} difference(s) from the package${lost ? `, ${lost} of them replace a GM edit` : ''}.${p.notes.length ? ` ${p.notes.join('; ')}.` : ''}`,
+      rows.push({group: 'overwrite', key: rowKey('overwrite', kind, id), id, name, kind, ...(p.actorUpdate ? {actorUpdate: true} : {}), reason: `${rn?.safe ? `Also renamed: ${rn.from} → ${rn.to}. ` : ''}${p.changes.length} difference(s) from the package${lost ? `, ${lost} of them replace a GM edit` : ''}.${stillKept.length ? ` Kept your values: ${keptSentence(stillKept)}.` : ''}${p.notes.length ? ` ${p.notes.join('; ')}.` : ''}`,
         changes: p.changes, lost: Math.max(lost, edited.length), snap, ops: p, ...base});
       kinds.overwrite++; plan.lost += Math.max(lost, edited.length);
     } catch (error) {
@@ -697,6 +725,7 @@ export function planSync(set, world, ctx = {}) {
     } finally {
       // 0.70.0: whatever happened to the record, the row says whose art it is keeping.
       if (artKept) for (const row of rows.slice(rowsBefore)) row.artKept = artKept;
+      if (keptEdits) for (const row of rows.slice(rowsBefore)) row.keptEdits = keptEdits;
     }
   }
 
@@ -939,6 +968,8 @@ function finish(plan) {
   c.artKept = withArt.length;
   plan.artKept = withArt.map(r => ({key: r.key, id: r.id, name: r.name, kind: r.kind, group: r.group, summary: artSentence(r.artKept.map(a => a.path), r.kind), fields: r.artKept}));
   plan.counts = c;
+  plan.keptReplace = replacementSummary(plan.rows.filter(r => r.group === 'overwrite' && !r.external));
+  c.keptActors = new Set(plan.rows.filter(r => r.keptEdits?.length && !r.external).map(r => r.id)).size;
   plan.fingerprint = contentHash(plan.rows.map(r => [r.group, r.key, contentHash(r.ops ? {f: r.ops.fields, i: r.ops.items, p: r.ops.pages, r: r.ops.results, e: r.ops.effects, n: r.rename} : r.reason)]));
   c.supersedeFiles = (plan.specialistSupersedes ?? []).filter(x => x.pending !== 0).length;
   plan.records = c.create + c.overwrite + c.rebind + c.rename + (c.recreate ?? 0);
