@@ -1,3 +1,12 @@
+## 0.55.1 — 2026-11-03
+
+Fixed: a false "Save changes first?" on **Show to Players**, and two Foundry 14 deprecation warnings. No data, settings or API changes.
+
+- **Fixed: "This thing has unsaved changes" after typing nothing.** Open a Thing whose lore has a table, a span or a link, click **Show to Players** (or Duplicate, make Revealed, Publish all) and the dialog asked to save first although *Unsaved changes* was not showing. Cause: Foundry's rich text editor tidies the HTML it is given a moment after the window draws, and Codex took the tidied HTML as an edit when the button was clicked (the baseline was read before the tidy). Now, until you type, paste, drop or press a toolbar button in the editor, a changed value is taken as the editor's own tidying and becomes the new baseline; a real edit is still caught, and leaving the editor does not count as one. Plain-text lore (no rich editor) and People were not affected.
+- **Fixed: `Scene#background is deprecated` in the console.** The scene picker now reads the first level's art (`levels`) and touches the old scene field only when a scene has no levels.
+- **Fixed: `You are accessing the global "TextEditor"` in the console.** The enricher lookup now reads the old global only when Foundry's namespaced `TextEditor` is missing.
+- Tests are mocked Foundry; they prove the dirty check and the lookups, not the live editor, which tidies HTML differently from the test double.
+
 ## 0.55.0 — 2026-11-03
 
 Added: Things keep their formatting, Things and People get **Show to Players**, and the GM can organize Things into **tabs and folders** that players browse and search. The module id, settings and flag namespaces, `ag-codex-things/1`, `ag-codex-thing/1` and every saved Thing are unchanged; a Thing without the new fields behaves as before.

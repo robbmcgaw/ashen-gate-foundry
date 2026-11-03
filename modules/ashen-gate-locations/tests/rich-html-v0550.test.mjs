@@ -28,9 +28,9 @@ async function world() {
   const game = installFoundry();
   game.users = [gm, player];
   game.user = gm;
-  const mod = {version: '0.55.0', active: true};
+  const mod = {version: '0.55.1', active: true};
   const playerIds = () => [player.id];
-  mod.api = createApi({version: '0.55.0', isGM: () => game.user.isGM, playerAccessEnabled: () => true, thingsForPlayers: () => true, setPlayerAccess: async () => {}, readAll, writeAll, readViews, placeNote,
+  mod.api = createApi({version: '0.55.1', isGM: () => game.user.isGM, playerAccessEnabled: () => true, thingsForPlayers: () => true, setPlayerAccess: async () => {}, readAll, writeAll, readViews, placeNote,
     open: () => {}, openLocation: () => {}, playerIds,
     things: {readAll: readThings, writeAll: writeThings, readViews: readThingViews, playerIds, resolveItem: async uuid => (uuid === NOTICE_ITEM.uuid ? NOTICE_ITEM : null),
       canOpen: uuid => itemAccess(uuid, game.user, {fromUuidSync: () => NOTICE_ITEM}), open: async () => {}}});
@@ -148,4 +148,18 @@ test('itemDescriptionLore and viewHtml use the same pipeline; the teaser of an u
   assert.ok(un.includes('<em>oilcloth</em>')); assert.doesNotMatch(un, /<script/);
   assert.equal(thingView({id: 'THING-ABCD1234', key: 'abcdef123456abcd', name: 'N', state: 'revealed', published: {name: 'N', lore: '<p onclick="x()">hi</p>'}}).lore, '<p>hi</p>');
   assert.equal(hasUnpublishedChanges({id: 'THING-ABCD1234', key: 'abcdef123456abcd', name: 'N', lore: '<p>hi</p>', state: 'revealed', published: {name: 'N', img: '', group: '', lore: '<p>hi</p>'}}), false);
+});
+
+test('0.55.1: the enricher lookup touches the deprecated global TextEditor only when the namespaced class is missing', () => {
+  const trap = () => { throw new Error('the global TextEditor was read'); };
+  const ns = {enrichHTML: async () => ''};
+  const g = {foundry: {applications: {ux: {TextEditor: {implementation: ns}}}}};
+  Object.defineProperty(g, 'TextEditor', {get: trap});
+  assert.equal(textEditorOf(g), ns);
+  const g2 = {foundry: {applications: {ux: {TextEditor: ns}}}}; Object.defineProperty(g2, 'TextEditor', {get: trap});
+  assert.equal(textEditorOf(g2), ns);
+  const old = {enrichHTML: async () => ''};
+  assert.equal(textEditorOf({TextEditor: old}), old, 'older cores still work');
+  assert.equal(textEditorOf({}), null);
+  const g3 = {}; Object.defineProperty(g3, 'TextEditor', {get: trap}); assert.equal(textEditorOf(g3), null, 'a throwing global never crashes');
 });

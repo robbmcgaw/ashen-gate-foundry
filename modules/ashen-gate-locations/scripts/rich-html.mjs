@@ -153,8 +153,12 @@ export function sanitizeRich(input, {max = 60000} = {}) {
 // ---------- enrichment (the viewer's own client) ----------
 /** Foundry's text enricher, or null. V14 keeps it at foundry.applications.ux.TextEditor.implementation; older cores had a global TextEditor. */
 export function textEditorOf(g = globalThis) {
-  const cands = [g.foundry?.applications?.ux?.TextEditor?.implementation, g.foundry?.applications?.ux?.TextEditor, g.TextEditor];
-  return cands.find(c => typeof c?.enrichHTML === 'function') ?? null;
+  // 0.55.1: lazy, so the deprecated global is only touched when the namespaced class is missing (reading it logs a V14 deprecation warning).
+  const ok = c => typeof c?.enrichHTML === 'function';
+  const ns = g.foundry?.applications?.ux?.TextEditor;
+  if (ok(ns?.implementation)) return ns.implementation;
+  if (ok(ns)) return ns;
+  try { const old = g.TextEditor; return ok(old) ? old : null; } catch { return null; }
 }
 /**
  * The sanitized HTML run through Foundry's enrichHTML with secrets off, so `@UUID[...]{label}` content links, `[[/roll]]` rolls and styled blocks render.

@@ -26,9 +26,9 @@ async function world() {
   game.user = gm;
   access = true; thingsOn = true; settings = {};
   const items = new Map([[SWORD.uuid, SWORD], [LAMP.uuid, LAMP]]);
-  const mod = {version: '0.55.0', active: true};
+  const mod = {version: '0.55.1', active: true};
   const playerIds = () => [player.id, p2.id, p3.id];
-  mod.api = createApi({version: '0.55.0', isGM: () => game.user.isGM, playerAccessEnabled: () => access, thingsForPlayers: () => thingsOn, setPlayerAccess: async v => { access = v; },
+  mod.api = createApi({version: '0.55.1', isGM: () => game.user.isGM, playerAccessEnabled: () => access, thingsForPlayers: () => thingsOn, setPlayerAccess: async v => { access = v; },
     readAll, writeAll, readViews, placeNote, open: () => {}, openLocation: () => {}, playerIds,
     things: {readAll: readThings, writeAll: writeThings, readViews: readThingViews, playerIds, resolveItem: async uuid => items.get(uuid) ?? null,
       canOpen: uuid => itemAccess(uuid, game.user, {fromUuidSync: u => items.get(u)}), open: async () => {}}});
@@ -98,6 +98,7 @@ test('the unsaved-changes guard sees editor edits: a changed value is dirty, the
   el.value = '<p>Original</p>\n';                       // tidied, not typed: still compared with what it started as
   el.value = '<p>Original</p>';
   assert.equal(pane.dirty, false);
+  pane.editorTouched = true;                            // the toolbar click event marks the editor as used
   el.value = '<p>Original <strong>edited</strong></p>'; // a toolbar click fires no input event; reading `dirty` finds it
   assert.equal(pane.dirty, true);
   assert.equal(pane.draft.lore, '<p>Original <strong>edited</strong></p>');
@@ -419,8 +420,66 @@ test('players are still refused every Things write in the API, new methods inclu
   assert.throws(() => api.openThing(t.id), /Only the GM/);
 });
 
-test('the window source: the module is 0.55.0 everywhere', () => {
+test('the window source: the module is 0.55.1 everywhere', () => {
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.55.0'); assert.match(m.download, /ashen-gate-locations-v0\.55\.0\/ashen-gate-locations\.zip$/);
-  assert.match(fs.readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8'), /const VERSION = '0\.55\.0'/);
+  assert.equal(m.version, '0.55.1'); assert.match(m.download, /ashen-gate-locations-v0\.55\.1\/ashen-gate-locations\.zip$/);
+  assert.match(fs.readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8'), /const VERSION = '0\.55\.1'/);
 });
+
+// ---------- 0.55.1: the editor tidying its HTML is not an edit ----------
+const RICH = '<table><tbody><tr><td colspan="2">Cell</td></tr></tbody></table><p><span class="note">Span</span> and <a href="https://example.test/x">a link</a></p>';
+const TIDIED = '<table><tbody><tr><td colspan="2"><p>Cell</p></td></tr></tbody></table><p><span class="note">Span</span> and <a href="https://example.test/x" target="_blank">a link</a></p>';
+async function richPane(lore) {
+  const {api} = await world();
+  const t = await api.things.save({name: '[TEST] Rich', lore});
+  await api.things.setState(t.id, 'revealed');
+  const prompts = [];
+  const app = fakeApp({saveFirst: async (...a) => { prompts.push(a); return true; }});
+  const pane = new ThingsPane(app, h);
+  pane.select(t.id);
+  const el = {value: lore};
+  app.element = {querySelector: sel => sel === 'prose-mirror[data-thing-lore]' ? el : null};
+  pane.editorBase = el.value;            // what onRender reads before the editor has tidied anything
+  return {pane, el, prompts, t};
+}
+test('0.55.1: an untouched record with rich HTML is not dirty, even after the editor tidies the HTML it was given', withEditor(async () => {
+  const {pane, el} = await richPane(RICH);
+  const before = pane.draft.lore;
+  el.value = TIDIED;                      // <prose-mirror> normalises a moment after the render
+  assert.equal(pane.dirty, false); assert.equal(pane.syncEditor(el), false);
+  assert.equal(pane.draft.lore, before, 'the draft is not rewritten by the tidying');
+  assert.doesNotMatch(pane.editorHtml(), /Unsaved changes/);
+  el.value = TIDIED + '\n'; assert.equal(pane.dirty, false, 'a second tidy is still not an edit');
+  const plain = await richPane('Plain text.\n\nSecond.');
+  plain.el.value = '<p>Plain text.</p><p>Second.</p>';
+  assert.equal(plain.pane.dirty, false, 'plain-text lore turned into paragraphs by the editor is not an edit either');
+}));
+test('0.55.1: a real edit after the editor settled is dirty, and nothing typed is lost', withEditor(async () => {
+  const {pane, el} = await richPane(RICH);
+  el.value = TIDIED; assert.equal(pane.dirty, false);
+  pane.editorTouched = true;              // the editor listeners set this on typing, paste, drop or a toolbar button
+  el.value = TIDIED + '<p>Typed</p>';
+  assert.equal(pane.dirty, true); assert.equal(pane.draft.lore, TIDIED + '<p>Typed</p>');
+  assert.match(pane.editorHtml(), /Unsaved changes/);
+  el.value = TIDIED; assert.equal(pane.dirty, true, 'undoing to the settled HTML after an edit still counts: the draft already changed and only Save or Cancel clears it');
+  pane.select(pane.selectedId);           // selecting again starts clean and untouched
+  assert.equal(pane.editorTouched, false); assert.equal(pane.dirty, false);
+}));
+test('0.55.1: the editor listeners count typing, paste, drop and toolbar buttons, not leaving the editor', () => {
+  const src = fs.readFileSync(new URL('../scripts/things-ui.mjs', import.meta.url), 'utf8');
+  assert.match(src, /if \(type !== 'focusout'\) this\.editorTouched = true/);
+  assert.match(src, /this\.editorTouched = false;\s*\n\s*try \{ this\.editorBase/, 'every render re-reads the baseline and starts untouched');
+});
+test('0.55.1: Show to Players on an untouched record with rich lore does not ask to save first', withEditor(async () => {
+  noticeLog();
+  const {pane, el, prompts} = await richPane(RICH);
+  const shown = []; pane.showThings = async ids => { shown.push(ids); };
+  el.value = TIDIED;                      // tidied before the click
+  await pane.showToPlayers();
+  assert.deepEqual(prompts, [['show it', false, 'thing']], 'saveFirst is called with dirty = false, so it does not prompt');
+  assert.equal(shown.length, 1);
+  // a real edit still asks
+  prompts.length = 0; pane.editorTouched = true; el.value = TIDIED + '<p>Typed</p>';
+  await pane.showToPlayers();
+  assert.deepEqual(prompts, [['show it', true, 'thing']]);
+}));
