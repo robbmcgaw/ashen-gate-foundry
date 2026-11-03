@@ -50,7 +50,7 @@ export const HELP_SECTIONS = [
     'A note in the title bar tells you whether your character carries a resurrection diamond. In a narrow window or Compact view, it becomes a gem button. Hover or click it to read it.'
   ]],
   ['Lists and tabs', [
-    '<strong>Overview:</strong> skills, passives, senses and proficiencies. With the Profession Ledger, your professions show with their tier and level. Click them to open Ashen Gate → Professions.',
+    '<strong>Overview:</strong> skills, passives, senses, proficiencies and defenses (resistances, immunities, vulnerabilities; right-click one to change it). With the Profession Ledger, your professions show with their tier and level. Click them to open Ashen Gate → Professions.',
     '<strong>Combat, Inventory, Magic and Features</strong> show one line per item. Click a name or its chevron to open the description and an <strong>Open</strong> button for the item\'s sheet. Click again to close.',
     'In a narrow window, columns drop off the line. They stay in the open row.',
     'Each tab has a search box. <strong>Filters</strong> holds <strong>Group</strong>, <strong>Sort</strong> and filter buttons. The number shows how many are on. <strong>Clear filters</strong> turns them off.',

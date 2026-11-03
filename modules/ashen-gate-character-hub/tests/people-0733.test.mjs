@@ -1,4 +1,4 @@
-/** 0.74.1: the header menu's People item prefers Codex's api.people and falls back to Manager's api.codex. Mocked Foundry: proves the
+/** 0.74.2: the header menu's People item prefers Codex's api.people and falls back to Manager's api.codex. Mocked Foundry: proves the
  *  availability rules, the call order, the labels and the version strings; it does not prove the live Codex or Manager windows. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -87,9 +87,9 @@ test('labels: the menu entry reads Open People… with a People tooltip; no NPC 
   assert.match(readme, /Open People…/);
 });
 
-test('version strings are 0.74.1 everywhere', () => {
+test('version strings are 0.74.2 everywhere', () => {
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(VERSION, '0.74.1'); assert.equal(m.version, '0.74.1');
-  assert.match(m.download, /ashen-gate-character-hub-v0\.74\.1\/ashen-gate-character-hub\.zip$/);
-  assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /^## 0\.74\.1 /);
+  assert.equal(VERSION, '0.74.2'); assert.equal(m.version, '0.74.2');
+  assert.match(m.download, /ashen-gate-character-hub-v0\.74\.2\/ashen-gate-character-hub\.zip$/);
+  assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /^## 0\.74\.2 /);
 });

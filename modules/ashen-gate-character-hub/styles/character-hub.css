@@ -405,14 +405,27 @@
 .agch-app .agch-kv__row > dt, .agch-app .agch-kv__row > dd { padding: var(--ag-space-1) var(--ag-space-3); }
 .agch-app .agch-kv__row > dt { padding-right: var(--ag-space-4); }
 .agch-app .agch-kv__row:nth-child(even) > dt, .agch-app .agch-kv__row:nth-child(even) > dd { background: var(--ag-row-alt); }
-/* 0.30.0: Professions under Proficiencies; the whole box jumps to Ashen Gate → Professions. */
-.agch-app .agch-profbox { display: grid; width: 100%; min-height: 0; padding: 0; border: 1px solid var(--ag-border); border-radius: var(--ag-radius); overflow: hidden; background: transparent; color: var(--ag-text); text-align: left; font: inherit; cursor: pointer; }
+/* 0.30.0: Professions under Proficiencies; the whole box jumps to Ashen Gate → Professions.
+   0.74.2: a compact grid, two professions per row, one column when the column is narrow (container query on the wrapper);
+   names wrap, never cut off. */
+.agch-app .agch-profwrap { container-type: inline-size; container-name: agch-prof; }
+.agch-app .agch-profbox { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; width: 100%; min-height: 0; padding: 0; border: 1px solid var(--ag-border); border-radius: var(--ag-radius); overflow: hidden; background: transparent; color: var(--ag-text); text-align: left; font: inherit; cursor: pointer; }
 .agch-app .agch-profbox:hover, .agch-app .agch-profbox:focus-visible { border-color: var(--ag-accent); }
-.agch-app .agch-profbox__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-1) var(--ag-space-2); padding: var(--ag-space-1) var(--ag-space-3); }
+.agch-app .agch-profbox__row { display: flex; align-items: flex-start; gap: var(--ag-space-1); min-width: 0; padding: 0 var(--ag-space-2); line-height: 1.3; }
+.agch-app .agch-profbox__row:nth-child(4n+1), .agch-app .agch-profbox__row:nth-child(4n+2) { background: var(--ag-row-alt); }
+@container agch-prof (max-width: 16rem) { .agch-app .agch-profbox { grid-template-columns: minmax(0, 1fr); } }
 /* 0.34.0: an icon per profession (PROFESSION_ICONS in views.mjs) and "Name - Tier - Level n" */
 .agch-app .agch-profbox__icon { flex: none; width: var(--ag-icon-chip); text-align: center; color: var(--ag-accent); }
-.agch-app .agch-profbox__row:nth-child(even) { background: var(--ag-row-alt); }
-.agch-app .agch-profbox__name { overflow-wrap: anywhere; }
+.agch-app .agch-profbox__name { min-width: 0; overflow-wrap: anywhere; }
+/* 0.74.2: Defenses under Proficiencies: a label, the entries (damage-type icon, name, bypass note) and a Configure button. */
+.agch-app .agch-def { display: grid; border: 1px solid var(--ag-border); border-radius: var(--ag-radius); overflow: hidden; }
+.agch-app .agch-def__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--ag-space-2); align-items: start; padding: var(--ag-space-1) var(--ag-space-3); }
+.agch-app .agch-def__row:nth-child(even) { background: var(--ag-row-alt); }
+.agch-app .agch-def__label { grid-column: 1 / -1; margin: 0; font-size: inherit; font-weight: 600; color: var(--ag-muted); }
+.agch-app .agch-def__list { display: flex; flex-wrap: wrap; gap: 0 var(--ag-space-3); margin: 0; padding: 0; list-style: none; min-width: 0; }
+.agch-app .agch-def__item { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-1); overflow-wrap: anywhere; }
+.agch-app .agch-def__icon { flex: none; width: 1.1em; height: 1.1em; }
+.agch-app .agch-def__cfg { align-self: start; }
 .agch-app .agch-profbox__level { color: var(--ag-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* Item cards (0.11.0): Combat, Inventory, Magic and Features. One grid per list, each row a subgrid, so the column

@@ -109,6 +109,55 @@ function traitLabels(trait, map) {
   return out;
 }
 
+/**
+ * Defenses (0.74.2): damage resistances, immunities, vulnerabilities, damage modifications and condition immunities, read
+ * from dnd5e's PREPARED traits (system.traits.dr / di / dv / dm / ci), so anything that grants one (an effect, an item,
+ * a Cinder) shows up. Labels come from dnd5e's own Trait.keyLabel (the same call the standard sheet uses) with the
+ * CONFIG.DND5E map as the fallback; the damage-type icon is CONFIG.DND5E.damageTypes[k].icon; the physical-bypass wording is
+ * dnd5e's own DND5E.DAMAGE.PhysicalBypass.DescriptionShort ("Bypassed by Magical Sources"). Empty groups are left out.
+ */
+export const DEFENSE_GROUPS = [['dr', 'Damage Resistances', 'damageTypes'], ['di', 'Damage Immunities', 'damageTypes'], ['dv', 'Damage Vulnerabilities', 'damageTypes'],
+  ['dm', 'Damage Modifiers', 'damageTypes'], ['ci', 'Condition Immunities', 'conditionTypes']];
+const i18n = (key, data, fallback) => { try { const i = globalThis.game?.i18n, v = data ? i?.format?.(key, data) : i?.localize?.(key); return v && v !== key ? v : fallback; } catch { return fallback; } };
+function keyLabel(trait, key, map) {
+  let label = '';
+  try { label = globalThis.dnd5e?.documents?.Trait?.keyLabel?.(key, {trait}) ?? ''; } catch { label = ''; }
+  return label || labelIn(map, key) || titleCase(key);
+}
+export function defensesData(actor) {
+  const sys = actor?.system ?? {}, t = sys.traits ?? {}, cfg = dnd5eConfig(), out = [];
+  let petrified = false;
+  try { petrified = actor?.hasConditionEffect?.('petrification') === true; } catch { petrified = false; }
+  for (const [key, label, mapKey] of DEFENSE_GROUPS) {
+    const data = t[key];
+    if (!data) continue;
+    const map = cfg[mapKey], items = [];
+    const bypassList = keysOf(data.bypasses).map(p => {
+      const raw = labelOf(cfg.itemProperties?.[p]), type = raw ? i18n(raw, null, raw) : titleCase(p);
+      return i18n('DND5E.DAMAGE.PhysicalBypass.DescriptionShort', {type}, `Bypassed by ${type} Sources`);
+    });
+    if (key === 'dm') {
+      const rollData = (() => { try { return actor.getRollData?.({deterministic: true}) ?? {}; } catch { return {}; } })();
+      for (const [k, v] of Object.entries(data.amount ?? {})) {
+        const n = Number(v) || (typeof v === 'string' && globalThis.dnd5e?.utils?.simplifyBonus ? globalThis.dnd5e.utils.simplifyBonus(v, rollData) : 0);
+        if (!n) continue;
+        const physical = cfg.damageTypes?.[k]?.isPhysical === true;
+        items.push({key: k, label: `${keyLabel('dr', k, map)} ${n > 0 ? '+' : '−'}${Math.abs(n)}`, icon: cfg.damageTypes?.[k]?.icon ?? '', bypass: physical ? bypassList : []});
+      }
+    } else {
+      const physicalBypass = key !== 'ci' ? bypassList : [];
+      for (const k of keysOf(data.value)) {
+        const physical = cfg.damageTypes?.[k]?.isPhysical === true;
+        items.push({key: k, label: keyLabel(key, k, map), icon: key === 'ci' ? '' : cfg.damageTypes?.[k]?.icon ?? '', bypass: physical ? physicalBypass : []});
+      }
+      for (const c of String(data.custom ?? '').split(';').map(x => x.trim()).filter(Boolean)) items.push({key: '', label: c, icon: '', bypass: []});
+    }
+    if (key === 'dr' && petrified) { items.length = 0; items.push({key: '', label: i18n('DND5E.DAMAGE.All', null, 'All Damage'), icon: '', bypass: []}); }
+    if (items.length) out.push({key, label, items});
+  }
+  return out;
+}
+
 /** Overview tab: passives, senses and proficiencies, read from dnd5e's prepared data. */
 export function overviewData(actor) {
   const sys = actor.system ?? {}, cfg = dnd5eConfig(), skills = sys.skills ?? {};
