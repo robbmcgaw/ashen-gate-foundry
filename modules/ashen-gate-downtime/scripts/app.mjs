@@ -43,7 +43,7 @@ export class DowntimeApp extends Base {
     this.tab = 'downtime';
     this.subtab = this.ui.get('setup-tab', 'periods', ['periods', 'scribing', 'camp', 'access']);
     this.actorId = null;
-    this.form = blankForm();
+    this.planForm = blankForm();
     this.drafts = [];
     this.planError = '';
     this.periodDraft = null;
@@ -74,13 +74,13 @@ export class DowntimeApp extends Base {
     this.ensureDrafts(model);
     const ch = model.characters.find(x => x.actorId === this.actorId) ?? model.characters[0] ?? null;
     if (ch) this.actorId = ch.actorId;
-    const act = model.offered.find(a => a.id === this.form.activityId);
+    const act = model.offered.find(a => a.id === this.planForm.activityId);
     let planCost = null;
-    if (act?.kind === 'scribing' && this.form.level !== '') { const s = scribingCost(Number(this.form.level), this.cfg); if (!s.error) planCost = s; }
+    if (act?.kind === 'scribing' && this.planForm.level !== '') { const s = scribingCost(Number(this.planForm.level), this.cfg); if (!s.error) planCost = s; }
     const dirty = this.isDirty();
     dirty ? this.guard.markDirty() : this.guard.markClean();
     return {
-      version: VERSION, model, tab: this.tab, subtab: this.subtab, actorId: this.actorId, form: this.form, drafts: this.drafts, planError: this.planError, planCost,
+      version: VERSION, model, tab: this.tab, subtab: this.subtab, actorId: this.actorId, form: this.planForm, drafts: this.drafts, planError: this.planError, planCost,
       periodDraft: this.periodDraft, periodError: this.periodError, setupDraft: this.setupDraft, setupErrors: this.setupErrors, settings: this.cfg, dirty,
       library: model.activities, candidates: this.isGM ? this.service.candidates() : [], libraryProblems: this.isGM ? this.service.libraryProblems() : [],
       unreleased: model.unreleased,
@@ -147,7 +147,7 @@ export class DowntimeApp extends Base {
     this.redraw();
   }
   discardDrafts() {
-    this.drafts = []; this.planError = ''; this.form = blankForm();
+    this.drafts = []; this.planError = ''; this.planForm = blankForm();
     this.setupDraft = null; this.setupErrors = []; this.periodDraft = null; this.periodBaseline = undefined; this.periodError = '';
   }
 
@@ -174,8 +174,8 @@ export class DowntimeApp extends Base {
       if (key === 'extendedDays') this.redraw();
       return;
     }
-    if (bind === 'actorId') { this.actorId = value; this.form = blankForm(); this.planError = ''; return this.redraw(); }
-    this.form[bind] = value;
+    if (bind === 'actorId') { this.actorId = value; this.planForm = blankForm(); this.planError = ''; return this.redraw(); }
+    this.planForm[bind] = value;
     this.planError = '';
     if (!typing && ['activityId', 'level', 'spell', 'effort'].includes(bind)) this.redraw();
   }
@@ -229,11 +229,11 @@ export class DowntimeApp extends Base {
   planAdd() {
     const m = this.service.model(), ch = m.characters.find(x => x.actorId === this.actorId);
     if (!ch) return;
-    const form = {...this.form, start: this.form.start || String(ch.slots.find(s => !s.request && !this.drafts.some(d => s.n >= d.start && s.n < d.start + d.span))?.n ?? '')};
+    const form = {...this.planForm, start: this.planForm.start || String(ch.slots.find(s => !s.request && !this.drafts.some(d => s.n >= d.start && s.n < d.start + d.span))?.n ?? '')};
     const r = checkPlanEntry({character: ch, offered: m.offered, drafts: this.drafts, form, settings: m.settings, max: m.period.maxActivities});
     if (!r.ok) { this.planError = r.error; return this.redraw(); }
     this.drafts.push(r.entry);
-    this.form = {...blankForm(), activityId: this.form.activityId};
+    this.planForm = {...blankForm(), activityId: this.planForm.activityId};
     this.planError = '';
     return this.redraw();
   }

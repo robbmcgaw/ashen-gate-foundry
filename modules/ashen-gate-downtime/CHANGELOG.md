@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2
+
+- **Fix: Downtime could not open.** Opening it (Actors-sidebar button, `api.open()`, dock entry) failed with "Cannot set property form of #<ApplicationV2> which has only a getter". The window now keeps its plan form under a private name. Nothing is saved differently; no migration.
+- **GM dock.** Downtime now registers its dock entry for the GM as well as players (Prep and rules), so the GM can open it from the dock. It registers only if the Dock is installed and running `ag-dock/1`; the Actors-sidebar button works without it.
+- Tests: the mock ApplicationV2 now rejects assignment to the read-only members (`form`, `element`, `window`, `options`, `id`, `position`, `state`, `title`, `rendered`, `minimized`), like Foundry V14 does.
+- Check in Forge: as a player and as the GM, click the Downtime button in the Actors sidebar and the dock entry; the window opens. In the GM dock, Downtime is under Prep and rules.
+
 ## 0.1.1
 
 - **Period lengths.** Short is 1 slot and Long is 2 slots on a fresh install (GM Setup > Periods, still editable). An Extended downtime has no setting: in Period, choosing Extended asks for a whole number of days (1 or more), shows a message until it is valid, and keeps Set up downtime disabled until then. The old "suggested Extended length" field is gone.

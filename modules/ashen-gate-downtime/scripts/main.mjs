@@ -6,6 +6,7 @@ import {createService} from './service.mjs';
 import {createChannel} from './channel.mjs';
 import {createApi} from './api.mjs';
 import {mountDowntimeLauncher} from './launcher.mjs';
+import {registerWithDock, DOCK_MODULE_ID} from './dock-entry.mjs';
 
 let service = null, app = null;
 const popups = new Map();
@@ -54,6 +55,7 @@ Hooks.once('init', () => {
     game.settings.register(MODULE_ID, key, {name: `Downtime | ${key}`, scope: 'world', config: false, type: Object, default: {}, restricted: true, onChange: redraw});
   }
   Hooks.on('renderActorDirectory', (directory, html) => mountDowntimeLauncher(directory, html, {visible: playerAccessAllowed(game, MODULE_ID), onOpen: () => open().catch(err => notify(err.message, 'warn'))}));
+  Hooks.on('ag-dock.ready', dockApi => registerWithDock({dockApi, open, onError: err => notify(err?.message ?? String(err), 'warn')}));
   Hooks.on('closeApplicationV2', closed => { if (closed === app) app = null; });
 });
 
@@ -84,5 +86,8 @@ Hooks.once('ready', () => {
   if (game.user.isGM) service.seedLibrary().catch(err => console.warn(`${MODULE_ID} | could not add the starter activities`, err));
   const d = globalThis.ui?.actors;
   if (d?.element) mountDowntimeLauncher(d, d.element, {visible: playerAccessAllowed(game, MODULE_ID), onOpen: () => open().catch(err => notify(err.message, 'warn'))});
+  // The Dock may have announced itself before this hook ran; registering twice just replaces the entry.
+  const dock = game.modules.get(DOCK_MODULE_ID);
+  if (dock?.active) registerWithDock({dockApi: dock.api, open, onError: err => notify(err?.message ?? String(err), 'warn')});
   console.info(`${MODULE_ID} | ${VERSION} ready`);
 });
