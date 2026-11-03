@@ -1,3 +1,7 @@
+## 0.44.3 — 2026-11-03
+
+**Fixed: a cast that begins concentration now says so in the History.** Casting Bless with nothing else concentrated on left the concentration line out; it now reads "Began concentration on Bless" (and still "Ended concentration on X" when casting ends another). It follows dnd5e's own usage settings for the cast. No saved data to migrate; entries made before this keep what they had. Tests are mocked Foundry.
+
 ## 0.44.2 — 2026-11-03
 
 **Fixed: Utilities socket messages are now addressed, so other players no longer receive requests, receipts or votes that are not theirs.** A live check found that a Guiding Bolt request (the message and the target's effect) and its receipt reached every connected client, and that a forged history message reached everyone.

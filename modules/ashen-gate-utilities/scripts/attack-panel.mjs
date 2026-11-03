@@ -318,7 +318,7 @@ function castNow(s) {
   const ended = c?.begin && c.end ? c.existing.find(e => e.value === c.end) : null;
   s.cast = {lines: castSummaryLines({slotLabel: picked?.levelLabel ?? '', scalingValue: m?.scaling?.value ?? null,
     concentration: c?.begin ? (ended ? `Ended concentration on ${ended.label}` : `Concentrating on ${s.item?.name ?? 'this'}`) : '', template: Boolean(m?.creation?.value)})};
-  s.cast.entry = {spell: Boolean(s.activity?.isSpell), slot: picked?.levelLabel ?? '', concentration: s.cast.lines.find(l => /concentration/.test(l)) ?? '',
+  s.cast.entry = {spell: Boolean(s.activity?.isSpell), slot: picked?.levelLabel ?? '', began: c?.begin === true, endedLabel: ended?.label ?? '',
     template: Boolean(m?.creation?.value), costs: (m?.consumption?.rows ?? []).filter(r => r.kind === 'resource' && r.value).map(r => r.label)};
   lastCast = {activity: s.activity, cast: s.cast};
   s.error = ''; s.step = 'using';
@@ -362,7 +362,7 @@ function restoreFromTemplate() {
 }
 export function onPostUse(activity, usageConfig, results) {
   restoreFromTemplate();
-  try { recordCast(activity, results); } catch (e) { logHistoryOnce(e); }
+  try { recordCast(activity, results, usageConfig); } catch (e) { logHistoryOnce(e); }
   try {
     const s = session;
     if (!s || s.kind !== 'cast' || s.step !== 'using' || !sameActivity(s.activity, activity)) return;
@@ -372,14 +372,20 @@ export function onPostUse(activity, usageConfig, results) {
   } catch (e) { warnOnce('The Cast step could not follow the use.', e); }
 }
 /** The finished use makes the ONE history entry of this use; the roll that follows fills it in. Never throws. */
-function recordCast(activity, results) {
+/** The concentration line of the History entry, from what dnd5e did: `usageConfig.concentration.begin` after the use (dnd5e begins it and ends `.end`). */
+export function concentrationText(entry, usageConfig, itemName) {
+  const began = usageConfig?.concentration ? usageConfig.concentration.begin === true : entry?.began === true;
+  if (!began) return '';
+  return usageConfig?.concentration?.end && entry?.endedLabel ? `Ended concentration on ${entry.endedLabel}` : `Began concentration on ${itemName || 'this'}`;
+}
+function recordCast(activity, results, usageConfig) {
   const lc = lastCast;
   if (!lc || !lc.cast?.entry || lc.cast.hist || !sameActivity(lc.activity, activity)) return;
   const e = lc.cast.entry, kind = ['attack', 'heal', 'save', 'damage'].includes(activity.type) ? activity.type : 'cast';
   const fake = {id: 'x', activity, item: activity.item, actor: actorOf(activity)};
   lc.cast.hist = {id: `${safe(() => game.user.id, 'u')}-${Date.now().toString(36)}-c${++sessionSeq}`, ts: Date.now(), kind, item: {name: activity.item?.name ?? '', img: activity.item?.img || activity.img || ''},
     actor: fake.actor?.name ?? '', targets: [], attack: null, effect: null, save: saveInfo(activity, a => safe(() => CONFIG.DND5E.abilities[a]?.label, '') || a),
-    cast: {slot: e.slot, concentration: e.concentration, template: e.template, spell: e.spell, costs: e.costs}, link: {origin: results?.message?.id ?? '', activity: activityKey(activity)}};
+    cast: {slot: e.slot, concentration: concentrationText(e, usageConfig, activity.item?.name), template: e.template, spell: e.spell, costs: e.costs}, link: {origin: results?.message?.id ?? '', activity: activityKey(activity)}};
   recordAction(lc.cast.hist);
   lastCast = null;
 }
@@ -1166,6 +1172,7 @@ export async function runAction(s, token) {
 }
 
 /** Entry points for tests that drive the panel without a DOM. */
+export { concentrationText as concentrationTextForTests };
 export const __panel = {
   submitAttack: () => submitAttack(session), submitDamage: () => submitDamage(session), startDamage: () => startDamage(session),
   cast: () => castNow(session), rollDamage: () => rollDamageFromCast(session), castChange: ev => castChanged(session, ev), window: () => panel,
