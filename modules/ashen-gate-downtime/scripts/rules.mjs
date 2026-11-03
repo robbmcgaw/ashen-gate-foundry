@@ -3,15 +3,16 @@
  * the only numbers here are technical bounds, the editable starting values in DEFAULT_CONFIG (plain seeds the GM changes
  * in GM Setup, not rules), and the one cited rule value, the Scribing gold per spell level (see DEFAULT_CONFIG).
  */
-import {LIMITS, PERIOD_TYPES, SURFACES, LIVE_STATUSES} from './constants.mjs';
+import {LIMITS, PERIOD_TYPES, INTERVAL_TYPES, SURFACES, LIVE_STATUSES} from './constants.mjs';
 
 /**
- * Editable starting values. `intervals` (Short 1, Long 7, Extended 30) are SEEDS Robb has not confirmed; they are not rules.
+ * Editable starting values for a fresh install. Short 1 and Long 2 intervals are Robb's answer (2026-11-03); a stored value, such as an older 7, is the GM's own and wins.
+ * Extended has no setting: the GM types a whole number when setting up a period.
  * `scribing.goldPerLevel` 50 is the 2024 spell-scribing rule (50 gp per spell level) quoted from memory: UNVERIFIED against the book.
  * `scribing.slotsPerLevel` 1 is a seed for "adjustable days per spell level"; the rule itself is 2 hours per level.
  */
 export const DEFAULT_CONFIG = Object.freeze({
-  intervals: Object.freeze({short: 1, long: 7, extended: 30}),
+  intervals: Object.freeze({short: 1, long: 2}),
   unit: 'day',
   requireApproval: true,
   carryOver: false,
@@ -28,7 +29,7 @@ const cleanText = (v, max) => typeof v === 'string' && v.length >= 1 && v.length
 export function configProblems(c) {
   const e = [];
   if (!plain(c)) return ['Settings must be an object.'];
-  for (const type of PERIOD_TYPES) if (!wholeIn(c.intervals?.[type], 1, LIMITS.maxSlots)) e.push(`${type[0].toUpperCase()}${type.slice(1)} period: enter a whole number from 1 to ${LIMITS.maxSlots}.`);
+  for (const type of INTERVAL_TYPES) if (!wholeIn(c.intervals?.[type], 1, LIMITS.maxSlots)) e.push(`${type[0].toUpperCase()}${type.slice(1)} period: enter a whole number from 1 to ${LIMITS.maxSlots}.`);
   if (!cleanText(c.unit, 20)) e.push('Unit name: enter a short word such as day (plain text, up to 20 characters).');
   if (typeof c.requireApproval !== 'boolean') e.push('Require GM approval must be on or off.');
   if (typeof c.carryOver !== 'boolean') e.push('Carry over must be on or off.');
@@ -47,7 +48,7 @@ export function normalizeConfig(raw) {
   const d = DEFAULT_CONFIG, r = plain(raw) ? raw : {};
   const num = (v, fallback, lo, hi) => (wholeIn(v, lo, hi) ? v : fallback);
   return {
-    intervals: Object.fromEntries(PERIOD_TYPES.map(t => [t, num(r.intervals?.[t], d.intervals[t], 1, LIMITS.maxSlots)])),
+    intervals: Object.fromEntries(INTERVAL_TYPES.map(t => [t, num(r.intervals?.[t], d.intervals[t], 1, LIMITS.maxSlots)])),
     unit: cleanText(r.unit, 20) ? r.unit : d.unit,
     requireApproval: typeof r.requireApproval === 'boolean' ? r.requireApproval : d.requireApproval,
     carryOver: typeof r.carryOver === 'boolean' ? r.carryOver : d.carryOver,
@@ -68,13 +69,19 @@ export function normalizeConfig(raw) {
 /** "1 day", "7 days". Plural by adding s: the GM's unit word is used as typed. */
 export const countLabel = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
-/** Slots in a new period: the configured count for Short and Long, the GM's whole number of days for Extended. */
+/** The typed Extended length as a number, or null while it is empty or not a whole number from 1 to the limit. */
+export function extendedValue(text) {
+  const t = String(text ?? '').trim();
+  const n = /^\d+$/.test(t) ? Number(t) : null;
+  return n !== null && wholeIn(n, 1, LIMITS.maxSlots) ? n : null;
+}
+
+/** Slots in a new period: the configured count for Short and Long; for Extended the GM's own whole number, which must be given (no default). */
 export function periodLength(type, cfg, extended) {
   if (!PERIOD_TYPES.includes(type)) return {error: 'Choose Short, Long or Extended.'};
   if (type !== 'extended') return {length: cfg.intervals[type]};
-  const n = extended ?? cfg.intervals.extended;
-  if (!wholeIn(n, 1, LIMITS.maxSlots)) return {error: `An Extended period needs a whole number of ${cfg.unit}s from 1 to ${LIMITS.maxSlots}.`};
-  return {length: n};
+  if (!wholeIn(extended, 1, LIMITS.maxSlots)) return {error: `Enter the length of the Extended downtime as a whole number of ${cfg.unit}s, from 1 to ${LIMITS.maxSlots}.`};
+  return {length: extended};
 }
 
 // ---------- slots ----------
@@ -99,28 +106,50 @@ export function budgetOf(period, actorId) {
   return {total, spent, remaining: Math.max(0, total - spent)};
 }
 
-/** Does this activity need the GM's approval? The module setting applies unless the record says true; false only counts when the setting is off too. */
-export const approvalNeeded = (activity, cfg) => cfg.requireApproval !== false || activity?.requires_approval === true;
+/** Does this activity need the GM's approval? The activity's own true/false wins (false skips approval even while the module setting is on); null follows the module setting "Require GM approval". */
+export const approvalNeeded = (activity, cfg) => (typeof activity?.requires_approval === 'boolean' ? activity.requires_approval : cfg.requireApproval !== false);
 
-/** Scribing time (slots) and gold for a spell level, from GM Setup. */
+/**
+ * Scribing time (slots) and gold for a spell level, from GM Setup. A cantrip (level 0) has no time or gold in the rule, so it
+ * returns {span: null, gold: null, ask: true}: the player proposes the time and the GM sets time and gold at approval.
+ */
 export function scribingCost(level, cfg) {
-  if (!wholeIn(level, 1, LIMITS.maxSpellLevel)) return {error: `Spell level must be a whole number from 1 to ${LIMITS.maxSpellLevel}.`};
+  if (!wholeIn(level, 0, LIMITS.maxSpellLevel)) return {error: `Spell level must be a whole number from 0 (a cantrip) to ${LIMITS.maxSpellLevel}.`};
+  if (level === 0) return {span: null, gold: null, ask: true};
   return {span: level * cfg.scribing.slotsPerLevel, gold: level * cfg.scribing.goldPerLevel};
 }
 
+/** Slots for a Crafting effort: the same counts as the period types. Extended has none here: the player proposes it and the GM sets it at approval. */
+export const EFFORTS = Object.freeze(['short', 'long', 'extended']);
+export const effortSpan = (effort, cfg) => (effort === 'extended' ? null : cfg.intervals[effort] ?? null);
+
 /**
- * What a request would take: {span, gold, inputs} or {error}. input: {activityId, start, span?, details?, spell?, level?}.
- * Only the fields that matter are kept, so a request never stores stray data.
+ * What a request would take: {span, gold, inputs, effort} or {error}. input: {activityId, start, span?, details?, spell?, level?, what?, effort?}.
+ * Only the fields that matter are kept, so a request never stores stray data. `effort` is stored on the request as short|long|extended.
  */
 export function costOf(activity, input, cfg) {
   const details = typeof input.details === 'string' ? input.details : '';
   if (details.length > LIMITS.maxDetails) return {error: `Details are longer than ${LIMITS.maxDetails} characters.`};
+  const proposed = () => (wholeIn(input.span, 1, LIMITS.maxSlots) ? input.span : null);
   if (activity.kind === 'scribing') {
     const spell = typeof input.spell === 'string' ? input.spell.trim() : '';
     if (!spell || spell.length > LIMITS.maxName) return {error: 'Name the spell to scribe (up to 80 characters).'};
     const c = scribingCost(input.level, cfg);
     if (c.error) return c;
+    if (c.ask) {
+      const span = proposed();
+      if (span === null) return {error: `A cantrip has no set time. Choose how many ${cfg.unit}s you propose; the GM sets the time and gold.`};
+      return {span, gold: null, inputs: {details, spell, level: 0}};
+    }
     return {span: c.span, gold: c.gold, inputs: {details, spell, level: input.level}};
+  }
+  if (activity.kind === 'crafting') {
+    const what = typeof input.what === 'string' ? input.what.trim() : '';
+    if (!what || what.length > LIMITS.maxName) return {error: 'Say what you are making (up to 80 characters).'};
+    if (!EFFORTS.includes(input.effort)) return {error: 'Choose the effort: Short, Long or Extended.'};
+    const span = effortSpan(input.effort, cfg) ?? proposed();
+    if (span === null) return {error: `An Extended effort needs the number of ${cfg.unit}s you propose; the GM sets it when approving.`};
+    return {span, gold: activity.gold, inputs: {details, what}, effort: input.effort};
   }
   const span = activity.slots ?? input.span;
   if (!wholeIn(span, 1, LIMITS.maxSlots)) return {error: `Choose how many ${cfg.unit}s this takes (a whole number of 1 or more).`};

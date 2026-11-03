@@ -5,8 +5,8 @@
 import {esc} from './ag-dialogs.mjs';
 import {subTabs, tabPanelAttrs} from './ag-html.mjs';
 import {freeSlots} from './plan.mjs';
-import {countLabel} from './rules.mjs';
-import {TYPE_LABELS, PERIOD_TYPES, PAY_SOURCES, PAY_LABELS} from './constants.mjs';
+import {countLabel, extendedValue} from './rules.mjs';
+import {TYPE_LABELS, PERIOD_TYPES, INTERVAL_TYPES, PAY_SOURCES, PAY_LABELS} from './constants.mjs';
 
 const icon = c => (c ? `<i class="${esc(c)}" aria-hidden="true"></i> ` : '');
 export const btn = (action, label, {kind = '', ic = '', data = {}, disabled = false, tip = '', aria = ''} = {}) =>
@@ -45,23 +45,30 @@ function segments(character, drafts) {
   return out;
 }
 
+const EFFORT_LABELS = {short: 'Short', long: 'Long', extended: 'Extended'};
 function planForm(c, character) {
-  const f = c.form, unit = c.model.unit, offered = c.model.offered;
+  const f = c.form, unit = c.model.unit, offered = c.model.offered, iv = c.model.settings.intervals;
   const act = offered.find(a => a.id === f.activityId);
   const free = freeSlots(character, c.drafts);
-  const scribing = act?.kind === 'scribing';
-  const fixed = act && act.slots !== null && !scribing;
+  const scribing = act?.kind === 'scribing', crafting = act?.kind === 'crafting';
+  const cantrip = scribing && String(f.level).trim() === '0';
+  const fixed = act && act.slots !== null && !scribing && !crafting;
+  const needsSpan = !scribing && !crafting ? true : crafting ? f.effort === 'extended' : cantrip;
   const cost = c.planCost;
-  const hint = scribing ? (cost?.span ? `Takes ${countLabel(cost.span, unit)} and ${cost.gold} gp.` : 'Enter the spell and its level to see the time and gold.')
-    : act ? `${act.slots === null ? `You choose how many ${unit}s it takes; the GM can change it.` : `Takes ${countLabel(act.slots, unit)}.`} ${goldText(act.gold, act.payLabel)}.` : '';
+  let hint = '';
+  if (scribing) hint = cantrip ? `A cantrip has no set time or gold. Propose the ${unit}s; the GM sets the time and gold when approving.` : cost?.span ? `Takes ${countLabel(cost.span, unit)} and ${cost.gold} gp.` : 'Enter the spell and its level to see the time and gold.';
+  else if (crafting) hint = `Short takes ${countLabel(iv.short, unit)}, Long ${countLabel(iv.long, unit)}. For Extended, propose the ${unit}s and the GM sets them when approving. ${goldText(act.gold, act.payLabel)}.`;
+  else if (act) hint = `${act.slots === null ? `You choose how many ${unit}s it takes; the GM can change it.` : `Takes ${countLabel(act.slots, unit)}.`} ${goldText(act.gold, act.payLabel)}.`;
+  const spanLabel = crafting || cantrip ? `${cap(unit)}s you propose` : `${cap(unit)}s it takes`;
   return `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Add an activity</h3></div>
     ${free.length ? `<div class="ag-form-grid">
       ${field('Activity', `<select data-bind="activityId"><option value="">Choose an activity</option>${options(offered.map(a => [a.id, a.name]), f.activityId)}</select>`)}
       ${field(`First ${unit}`, `<select data-bind="start">${options(free.map(n => [n, `${cap(unit)} ${n}`]), f.start || free[0])}</select>`)}
-      ${scribing ? '' : field(`${cap(unit)}s it takes`, `<input type="number" min="1" step="1" data-bind="span" value="${esc(fixed ? act.slots : f.span)}"${fixed ? ' readonly' : ''}>`)}
-      ${scribing ? field('Spell', `<input type="text" maxlength="80" data-bind="spell" value="${esc(f.spell)}">`) + field('Spell level', `<input type="number" min="1" max="9" step="1" data-bind="level" value="${esc(f.level)}">`) : ''}
+      ${crafting ? field('What are you making?', `<input type="text" maxlength="80" data-bind="what" value="${esc(f.what)}">`) + field('Effort', `<select data-bind="effort"><option value="">Choose the effort</option>${options(Object.entries(EFFORT_LABELS), f.effort)}</select>`) : ''}
+      ${scribing ? field('Spell', `<input type="text" maxlength="80" data-bind="spell" value="${esc(f.spell)}">`) + field('Spell level (0 for a cantrip)', `<input type="number" min="0" max="9" step="1" data-bind="level" value="${esc(f.level)}">`) : ''}
+      ${needsSpan ? field(spanLabel, `<input type="number" min="1" step="1" data-bind="span" value="${esc(fixed ? act.slots : f.span)}"${fixed ? ' readonly' : ''}>`) : ''}
     </div>
-    ${field('Details for the GM', `<textarea rows="2" maxlength="500" data-bind="details">${esc(f.details)}</textarea>`, hint)}
+    ${field(crafting ? 'Notes for the GM (optional)' : 'Details for the GM', `<textarea rows="2" maxlength="500" data-bind="details">${esc(f.details)}</textarea>`, hint)}
     ${c.planError ? notice('danger', c.planError, 'fa-triangle-exclamation') : ''}
     <div class="ag-card__actions">${btn('plan-add', 'Add to plan', {ic: 'fa-solid fa-plus'})}</div>`
     : notice('info', `Every ${unit} already has an activity.`)}</div>`;
@@ -72,11 +79,11 @@ function slotRows(c, character) {
   return `<ul class="ag-rows">${segments(character, c.drafts).map(seg => {
     const label = rangeOf(seg.from, seg.to, unit);
     if (seg.key === 'free') return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(label)}</span><span class="ag-row__meta">Free</span></span></li>`;
-    if (seg.draft) return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(label)}: ${esc(seg.draft.name)}</span><span class="ag-row__meta"><span class="ag-badge">Not submitted</span></span></span>
+    if (seg.draft) return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(label)}: ${esc(seg.draft.name)}${seg.draft.what ? ` (${esc(seg.draft.what)})` : ''}</span><span class="ag-row__meta"><span class="ag-badge">Not submitted</span></span></span>
       <span class="ag-row__end">${btn('plan-remove', 'Remove', {kind: 'sm', data: {index: seg.index}, aria: `Remove ${seg.draft.name} from the plan`})}</span></li>`;
     const r = seg.request;
     const detail = [r.spell ? `${r.spell}, level ${r.level}` : '', r.details].filter(Boolean).join(' · ');
-    return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(label)}: ${esc(r.name)}</span><span class="ag-row__meta">${statusBadge(r)}${detail ? ` ${esc(detail)}` : ''}${r.reply ? ` · GM: ${esc(r.reply)}` : ''}</span></span>
+    return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(label)}: ${esc(r.name)}${r.what ? ` (${esc(r.what)})` : ''}</span><span class="ag-row__meta">${statusBadge(r)}${r.effort ? ` ${esc(EFFORT_LABELS[r.effort])} effort` : ''}${detail ? ` ${esc(detail)}` : ''}${r.reply ? ` · GM: ${esc(r.reply)}` : ''}</span></span>
       <span class="ag-row__end">${r.status === 'pending' ? btn('request-cancel', 'Cancel request…', {kind: 'sm', data: {id: r.id}, aria: `Cancel ${r.name}`}) : ''}</span></li>`;
   }).join('')}</ul>`;
 }
@@ -116,7 +123,7 @@ export const VIEWS = {downtime: c => (c.model.role === 'gm' ? gmDowntime(c) : pl
 
 // ---------- Activities ----------
 function activityRow(a, c) {
-  const time = a.kind === 'scribing' ? 'Time and gold per spell level (see GM Setup)' : a.slots === null ? 'Time set when you choose' : countLabel(a.slots, c.model.unit);
+  const time = a.kind === 'scribing' ? 'Time and gold per spell level (see GM Setup)' : a.kind === 'crafting' ? 'Short, Long or Extended effort' : a.slots === null ? 'Time set when you choose' : countLabel(a.slots, c.model.unit);
   const cost = a.kind === 'scribing' ? '' : ` · ${goldText(a.gold, a.payLabel)}`;
   const gmEnd = c.model.role === 'gm' && !a.registered ? `<span class="ag-row__end">${btn('activity-edit', 'Edit…', {kind: 'sm', data: {id: a.id}, aria: `Edit ${a.name}`})}${btn('activity-delete', 'Delete…', {kind: 'sm danger', data: {id: a.id}, aria: `Delete ${a.name}`})}</span>` : '';
   return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(a.name)}${a.visibility === 'gm' ? ' <span class="ag-badge">GM only</span>' : ''}${a.registered ? ' <span class="ag-badge">From another module</span>' : ''}</span>
@@ -141,13 +148,19 @@ export function logHtml(c) {
 }
 
 // ---------- Period (GM) ----------
+const extendedBad = d => d.type === 'extended' && extendedValue(d.extendedDays) === null;
+function extendedField(d, unit) {
+  const bad = extendedBad(d), msg = String(d.extendedDays ?? '').trim() === '' ? `Enter how many ${unit}s this downtime lasts.` : `Enter a whole number of ${unit}s, 1 or more.`;
+  return `<label class="ag-field"><span>Length (${esc(unit)}s)</span><input type="number" min="1" step="1" data-bind="p:extendedDays" value="${esc(d.extendedDays)}"${bad ? ' aria-invalid="true" aria-describedby="agdt-ext-msg"' : ''} required>
+    <span class="ag-field__hint" id="agdt-ext-msg"${bad ? ' role="status"' : ''}>${bad ? esc(msg) : 'Any whole number.'}</span></label>`;
+}
 function periodSetup(c) {
   const d = c.periodDraft, m = c.model, cfg = c.settings;
   return `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Set up a downtime</h3></div>
     <p class="ag-field__hint">Players see nothing until you present it.</p>
-    <div class="ag-field"><span id="agdt-type-label">Kind of downtime</span><div class="ag-segmented" role="radiogroup" aria-labelledby="agdt-type-label">${PERIOD_TYPES.map(t => `<button type="button" role="radio" aria-checked="${d.type === t}" tabindex="${d.type === t ? 0 : -1}" data-action="period-type" data-type="${t}">${esc(TYPE_LABELS[t])} (${esc(cfg.intervals[t])})</button>`).join('')}</div></div>
+    <div class="ag-field"><span id="agdt-type-label">Kind of downtime</span><div class="ag-segmented" role="radiogroup" aria-labelledby="agdt-type-label">${PERIOD_TYPES.map(t => `<button type="button" role="radio" aria-checked="${d.type === t}" tabindex="${d.type === t ? 0 : -1}" data-action="period-type" data-type="${t}">${esc(TYPE_LABELS[t])}${t === 'extended' ? '' : ` (${esc(cfg.intervals[t])})`}</button>`).join('')}</div></div>
     <div class="ag-form-grid">
-      ${d.type === 'extended' ? field(`Length (${m.unit}s)`, `<input type="number" min="1" step="1" data-bind="p:extendedDays" value="${esc(d.extendedDays)}">`, 'Any whole number.') : ''}
+      ${d.type === 'extended' ? extendedField(d, m.unit) : ''}
       ${field('Name', `<input type="text" maxlength="80" data-bind="p:label" value="${esc(d.label)}" placeholder="${esc(`${TYPE_LABELS[d.type]} downtime`)}">`)}
       ${field('Most activities each', `<input type="number" min="1" step="1" data-bind="p:maxActivities" value="${esc(d.maxActivities)}">`, 'Leave empty for no limit.')}
     </div>
@@ -168,19 +181,20 @@ export const periodHtml = c => (c.model.period ? periodActive(c) : periodSetup(c
 
 // ---------- Requests (GM) ----------
 function requestRow(r) {
-  const detail = [r.spell ? `${r.spell}, level ${r.level}` : '', r.details].filter(Boolean).join(' · ');
-  let actions = '';
-  if (r.status === 'pending') actions = btn('req-approve', 'Approve…', {kind: 'sm', data: {id: r.id}, aria: `Approve ${r.name} for ${r.actorName}`}) + btn('req-reject', 'Decline…', {kind: 'sm', data: {id: r.id}, aria: `Decline ${r.name} for ${r.actorName}`});
-  else if (r.status === 'approved') actions = btn('req-resolve', 'Write result…', {kind: 'sm', data: {id: r.id}, aria: `Write the result of ${r.name} for ${r.actorName}`}) + btn('req-adjust', 'Adjust…', {kind: 'sm', data: {id: r.id}, aria: `Adjust ${r.name} for ${r.actorName}`});
-  else if (!r.released) actions = btn('req-resolve', 'Edit result…', {kind: 'sm', data: {id: r.id}, aria: `Edit the result of ${r.name} for ${r.actorName}`});
+  const detail = [r.spell ? `${r.spell}, level ${r.level}` : '', r.what, r.effort ? `${EFFORT_LABELS[r.effort]} effort` : '', r.details].filter(Boolean).join(' · ');
+  const actions = r.status === 'pending'
+    ? btn('req-approve', 'Approve…', {kind: 'sm', data: {id: r.id}, aria: `Approve ${r.name} for ${r.actorName}`}) + btn('req-reject', 'Decline…', {kind: 'sm', data: {id: r.id}, aria: `Decline ${r.name} for ${r.actorName}`})
+    : btn('req-resolve', 'Write result…', {kind: 'sm', data: {id: r.id}, aria: `Write the result of ${r.name} for ${r.actorName}`}) + btn('req-adjust', 'Adjust…', {kind: 'sm', data: {id: r.id}, aria: `Adjust ${r.name} for ${r.actorName}`});
   return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(r.actorName)}: ${esc(r.name)} (${esc(r.range)})</span>
-    <span class="ag-row__meta">${statusBadge(r)} ${esc(goldText(r.gold, r.payLabel))}${detail ? ` · ${esc(detail)}` : ''}</span>${r.result ? `<span class="agdt-text">${esc(r.result)}</span>` : ''}</span><span class="ag-row__end">${actions}</span></li>`;
+    <span class="ag-row__meta">${statusBadge(r)} ${esc(goldText(r.gold, r.payLabel))}${detail ? ` · ${esc(detail)}` : ''}</span></span><span class="ag-row__end">${actions}</span></li>`;
 }
+/** Only what needs the GM: waiting for approval, and approved but still waiting for a result. Finished requests are in the Log. */
 export function requestsHtml(c) {
   const q = c.model.queue;
-  if (!q.length) return empty('No requests yet', c.model.period?.status === 'presented' ? 'Requests from your players appear here.' : 'Present a downtime on the Period tab to receive requests.');
-  const groups = [['Waiting for approval', q.filter(r => r.status === 'pending')], ['Approved, no result yet', q.filter(r => r.status === 'approved')], ['Resolved, not released', q.filter(r => r.status === 'resolved' && !r.released)], ['Released', q.filter(r => r.status === 'resolved' && r.released)]];
-  return groups.filter(([, l]) => l.length).map(([t, l]) => `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">${esc(t)}</h3><span class="ag-badge">${l.length}</span></div><ul class="ag-rows">${l.map(requestRow).join('')}</ul></div>`).join('');
+  const note = c.unreleased ? notice('info', `${c.unreleased} ${c.unreleased === 1 ? 'result is' : 'results are'} written but not released. Finished requests are in the Log.`) : '';
+  if (!q.length) return note + empty('Nothing needs you', c.model.period?.status === 'presented' ? 'Requests from your players appear here. Finished ones are in the Log.' : 'Present a downtime on the Period tab to receive requests.');
+  const groups = [['Waiting for approval', q.filter(r => r.status === 'pending')], ['Approved, waiting for a result', q.filter(r => r.status === 'approved')]];
+  return note + groups.filter(([, l]) => l.length).map(([t, l]) => `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">${esc(t)}</h3><span class="ag-badge">${l.length}</span></div><ul class="ag-rows">${l.map(requestRow).join('')}</ul></div>`).join('');
 }
 
 // ---------- GM Setup ----------
@@ -189,9 +203,8 @@ export function setupHtml(c) {
   const d = c.setupDraft, u = d.unit || 'day';
   const panes = {
     periods: `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Periods</h3></div>
-      <p class="ag-field__hint">Each ${esc(u)} is one slot a player fills with an activity. These counts are starting values you can change.</p>
-      <div class="ag-form-grid">${PERIOD_TYPES.filter(t => t !== 'extended').map(t => field(`${TYPE_LABELS[t]} period (${u}s)`, `<input type="number" min="1" step="1" data-bind="intervals:${t}" value="${esc(d.intervals[t])}">`)).join('')}
-      ${field('Extended period, suggested length', `<input type="number" min="1" step="1" data-bind="intervals:extended" value="${esc(d.intervals.extended)}">`, 'You can type any whole number when you set up an Extended period.')}
+      <p class="ag-field__hint">Each ${esc(u)} is one slot a player fills with an activity. An Extended downtime has no fixed length: you enter it when you set one up.</p>
+      <div class="ag-form-grid">${INTERVAL_TYPES.map(t => field(`${TYPE_LABELS[t]} period (${u}s)`, `<input type="number" min="1" step="1" data-bind="intervals:${t}" value="${esc(d.intervals[t])}">`)).join('')}
       ${field('Name of one slot', `<input type="text" maxlength="20" data-bind="unit" value="${esc(d.unit)}">`, 'For example day or week.')}
       ${field('Most activities each', `<input type="number" min="1" step="1" data-bind="maxActivities" value="${esc(d.maxActivities)}">`, 'Leave empty for no limit.')}</div>
       ${checkbox('carryOver', 'Keep unspent time for the next downtime', d.carryOver, 'The default for a new downtime. You can change it per downtime.')}
@@ -220,7 +233,7 @@ export function footerHtml(c) {
   const status = `<span class="ag-footer__status" role="status">${c.dirty ? 'Unsaved changes' : ''}</span>`;
   if (c.tab === 'setup') return `<footer class="ag-footer">${btn('setup-cancel', 'Cancel')}${status}${btn('setup-save', 'Save Changes', {kind: 'primary'})}</footer>`;
   if (c.tab === 'downtime' && c.model.role === 'player' && c.model.period) return `<footer class="ag-footer">${btn('plan-cancel', 'Cancel', {disabled: !c.drafts.length})}${status}${btn('plan-submit', c.drafts.length ? `Submit to GM (${c.drafts.length})` : 'Submit to GM', {kind: 'primary', disabled: !c.drafts.length})}</footer>`;
-  if (c.tab === 'period' && !c.model.period) return `<footer class="ag-footer">${btn('period-reset', 'Cancel')}${status}${btn('period-create', 'Set up downtime', {kind: 'primary'})}</footer>`;
+  if (c.tab === 'period' && !c.model.period) return `<footer class="ag-footer">${btn('period-reset', 'Cancel')}${status}${btn('period-create', 'Set up downtime', {kind: 'primary', disabled: extendedBad(c.periodDraft)})}</footer>`;
   if (c.tab === 'requests') return `<footer class="ag-footer"><span></span>${status}${btn('release', c.unreleased ? `Release results (${c.unreleased})` : 'Release results', {kind: 'primary', disabled: !c.unreleased, ic: 'fa-solid fa-paper-plane'})}</footer>`;
   return '';
 }

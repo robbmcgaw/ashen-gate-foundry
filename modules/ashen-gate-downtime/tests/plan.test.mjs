@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {freeSlots, runs, checkPlanEntry, toRequest} from '../scripts/plan.mjs';
 
-const settings = {unit: 'day', scribing: {slotsPerLevel: 1, goldPerLevel: 50}};
+const settings = {unit: 'day', scribing: {slotsPerLevel: 1, goldPerLevel: 50}, intervals: {short: 1, long: 2}};
 const character = {total: 5, requests: [{status: 'pending'}], slots: [1, 2, 3, 4, 5].map(n => ({n, request: n === 2 ? {id: 'R'} : null}))};
-const offered = [{id: 'DT-ACT-WORKING', name: 'Working', kind: 'working', slots: null, gold: null}, {id: 'DT-ACT-SCRIBING', name: 'Scribing', kind: 'scribing', slots: null, gold: null}, {id: 'DT-ACT-FIXED', name: 'Fixed', kind: 'custom', slots: 2, gold: 5}];
+const offered = [{id: 'DT-ACT-CRAFTING', name: 'Crafting', kind: 'crafting', slots: null, gold: null}, {id: 'DT-ACT-WORKING', name: 'Working', kind: 'working', slots: null, gold: null}, {id: 'DT-ACT-SCRIBING', name: 'Scribing', kind: 'scribing', slots: null, gold: null}, {id: 'DT-ACT-FIXED', name: 'Fixed', kind: 'custom', slots: 2, gold: 5}];
 
 test('free slots skip held and planned ones; runs group neighbours', () => {
   assert.deepEqual(freeSlots(character), [1, 3, 4, 5]);
@@ -27,5 +27,16 @@ test('scribing time and gold follow the spell level; a fixed activity ignores th
   const s = checkPlanEntry({character, offered, drafts: [], form: {activityId: 'DT-ACT-SCRIBING', start: '3', spell: ' [TEST] Spark ', level: '2'}, settings, max: null});
   assert.equal(s.ok, true); assert.deepEqual([s.entry.span, s.entry.gold, s.entry.spell, s.entry.level], [2, 100, '[TEST] Spark', 2]);
   assert.equal(checkPlanEntry({character, offered, drafts: [], form: {activityId: 'DT-ACT-FIXED', start: '3', span: '9'}, settings, max: null}).entry.span, 2);
-  assert.deepEqual(toRequest('A1', s.entry), {actorId: 'A1', activityId: 'DT-ACT-SCRIBING', start: 3, span: 2, details: '', spell: '[TEST] Spark', level: 2});
+  assert.deepEqual(toRequest('A1', s.entry), {actorId: 'A1', activityId: 'DT-ACT-SCRIBING', start: 3, span: 2, details: '', spell: '[TEST] Spark', level: 2, what: undefined, effort: undefined});
+});
+
+test('crafting and cantrip entries carry their effort, text and proposed time', () => {
+  const c = checkPlanEntry({character, offered, drafts: [], form: {activityId: 'DT-ACT-CRAFTING', start: '3', what: ' [TEST] Rope ', effort: 'long'}, settings, max: null});
+  assert.equal(c.ok, true); assert.deepEqual([c.entry.span, c.entry.what, c.entry.effort], [2, '[TEST] Rope', 'long']);
+  assert.deepEqual(toRequest('A1', c.entry).effort, 'long');
+  assert.match(checkPlanEntry({character, offered, drafts: [], form: {activityId: 'DT-ACT-CRAFTING', start: '3', what: 'x', effort: 'extended'}, settings, max: null}).error, /Extended effort needs/);
+  assert.equal(checkPlanEntry({character, offered, drafts: [], form: {activityId: 'DT-ACT-CRAFTING', start: '3', what: 'x', effort: 'extended', span: '3'}, settings, max: null}).entry.span, 3);
+  const cantrip = checkPlanEntry({character, offered, drafts: [], form: {activityId: 'DT-ACT-SCRIBING', start: '3', spell: '[TEST] Spark', level: '0', span: '1'}, settings, max: null});
+  assert.equal(cantrip.ok, true); assert.deepEqual([cantrip.entry.span, cantrip.entry.gold, cantrip.entry.level], [1, null, 0]);
+  assert.match(checkPlanEntry({character, offered, drafts: [], form: {activityId: 'DT-ACT-SCRIBING', start: '3', spell: 'x', level: '0'}, settings, max: null}).error, /cantrip has no set time/);
 });

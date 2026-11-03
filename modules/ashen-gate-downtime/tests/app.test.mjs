@@ -70,7 +70,7 @@ test('roles: a player gets three tabs, the GM six with the GM ones last and mark
   assert.equal((g.match(/ag-tab--gm/g) ?? []).length, 3);
   assert.doesNotMatch(p, /GM Setup|data-tab="(period|requests|setup)"/);
   assert.match(g, /<h1><span class="ag-header__brand">Ashen Gate<\/span> \| Downtime<\/h1>/);
-  assert.match(p, /class="ag-version">v0\.1\.0/);
+  assert.match(p, /class="ag-version">v0\.1\.1/);
 });
 
 test('a player never gets a GM control, another player\'s name, or a result before release', async () => {
@@ -121,10 +121,23 @@ test('the Period tab sets up with the seeded numbers shown as labelled editable 
   const t = makeTable(); await t.gm.service.seedLibrary();
   const g = appFor(t.gm); g.tab = 'period';
   const html = await g._renderHTML();
-  for (const label of ['Short (1)', 'Long (7)', 'Extended (30)']) assert.ok(html.includes(label), label);
+  for (const label of ['Short (1)', 'Long (2)']) assert.ok(html.includes(label), label);
+  assert.match(html, />Extended</, 'Extended shows no count');
   assert.match(html, /Set up downtime/);
+  assert.doesNotMatch(html, /data-action="period-create"[^>]*disabled/);
   g.periodDraft.type = 'extended';
-  assert.match(await g._renderHTML(), /Length \(days\)/);
+  let ext = await g._renderHTML();
+  assert.match(ext, /Length \(days\)/); assert.match(ext, /Enter how many days this downtime lasts/);
+  assert.match(ext, /data-action="period-create"[^>]*disabled/, 'Set up is disabled while the length is empty');
+  g.periodDraft.extendedDays = '2.5';
+  ext = await g._renderHTML();
+  assert.match(ext, /Enter a whole number of days, 1 or more/); assert.match(ext, /data-action="period-create"[^>]*disabled/);
+  g.periodDraft.extendedDays = '14';
+  ext = await g._renderHTML();
+  assert.doesNotMatch(ext, /data-action="period-create"[^>]*disabled/); assert.doesNotMatch(ext, /aria-invalid/);
+  g.tab = 'setup'; g.subtab = 'periods';
+  const setup = await g._renderHTML();
+  assert.match(setup, /data-bind="intervals:short"/); assert.match(setup, /data-bind="intervals:long"/); assert.doesNotMatch(setup, /intervals:extended|suggested length/i);
 });
 
 test('closing the window asks first when there is a plan or unsaved setup; a clean window closes', async () => {
@@ -160,4 +173,23 @@ test('a new activity gets a permanent id that passes the validator, unique among
   assert.equal(newActivityId('[TEST] Tinkering & Fun!', [id]), `${id}-2`);
   assert.match(newActivityId('', []), ACTIVITY_ID);
   assert.match(newActivityId('!!!', []), ACTIVITY_ID);
+});
+
+test('crafting form asks for text and an effort; a cantrip asks for a time; the queue shows only what needs the GM', async () => {
+  const t = await presented(makeTable());
+  const app = appFor(t.p1);
+  await app._renderHTML();
+  app.form = {...app.form, activityId: 'DT-ACT-CRAFTING'};
+  let html = await app._renderHTML();
+  assert.match(html, /What are you making\?/); assert.match(html, /<option value="extended">Extended/); assert.doesNotMatch(html, /data-bind="span"/);
+  app.form.effort = 'extended';
+  assert.match(await app._renderHTML(), /Days you propose/);
+  app.form = {...app.form, activityId: 'DT-ACT-SCRIBING', level: '0'};
+  html = await app._renderHTML();
+  assert.match(html, /A cantrip has no set time or gold/); assert.match(html, /data-bind="span"/);
+  const r = await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-WORKING', start: 1, span: 1});
+  await t.gm.service.approve(r.id, {}); await t.gm.service.resolve(r.id, {text: 'x'});
+  const g = appFor(t.gm); g.tab = 'requests';
+  html = await g._renderHTML();
+  assert.match(html, /Nothing needs you/); assert.match(html, /1 result is written but not released/);
 });

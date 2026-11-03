@@ -1,6 +1,6 @@
 /** Shared names for Ashen Gate | Downtime. Settings and flags live under the module id only. */
 export const MODULE_ID = 'ashen-gate-downtime';
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
 /** Public API contract other modules compare (never the module version). */
 export const CONTRACT = 'ag-downtime/1';
 /** The module's own import format (activity records); Manager does not import it. */
@@ -12,6 +12,8 @@ export const SETTING_LIBRARY = 'library';
 export const SETTING_CONFIG = 'config';
 
 export const PERIOD_TYPES = Object.freeze(['short', 'long', 'extended']);
+/** Types whose length is a GM Setup count. Extended has none: the GM types a whole number each time a period is set up. */
+export const INTERVAL_TYPES = Object.freeze(['short', 'long']);
 export const TYPE_LABELS = Object.freeze({short: 'Short', long: 'Long', extended: 'Extended'});
 export const PAY_SOURCES = Object.freeze(['character', 'party_stash', 'gm']);
 export const PAY_LABELS = Object.freeze({character: 'The character pays', party_stash: 'The party stash pays', gm: 'The GM decides who pays'});

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.1
+
+- **Period lengths.** Short is 1 slot and Long is 2 slots on a fresh install (GM Setup > Periods, still editable). An Extended downtime has no setting: in Period, choosing Extended asks for a whole number of days (1 or more), shows a message until it is valid, and keeps Set up downtime disabled until then. The old "suggested Extended length" field is gone.
+- Saved data: nothing is migrated. A GM Setup value you already saved (for example Long 7) stays as it is, and downtimes already set up keep their length.
+- **Cantrips.** Scribing no longer refuses a cantrip. The rule gives it no time or gold, so none is invented: the player proposes the time and the GM sets time and gold when approving.
+- **Approval flag.** An activity's own *not needed* now skips approval even while Require GM approval is on; the setting is the default for activities that do not say.
+- **Queue and Log.** Requests shows only what needs the GM (waiting for approval, and approved but waiting for a result). A written result leaves the queue and lives in the Log. When a downtime ends, waiting requests are cancelled and logged as cancelled; approved ones stay in the queue until resolved.
+- **Crafting.** Free text plus an effort (Short, Long or Extended), stored on the request as `effort`. Short and Long use the period counts; Extended is proposed by the player and set by the GM at approval. A crafting record must have `slots: null`.
+- Check in Forge: Period tab, pick Short (1 day), Long (2 days), Extended (asks for a number). Add a Crafting activity: type what and pick an effort. Add a level 0 Scribing: propose a time.
+
 ## 0.1.0
 
 First release of Ashen Gate | Downtime.

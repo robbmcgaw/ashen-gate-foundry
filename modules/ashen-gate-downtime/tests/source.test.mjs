@@ -39,6 +39,7 @@ const BAD = [
   ['visibility', rec({visibility: 'secret'}), /visibility must be/],
   ['adapter', rec({adapter: 'Craft'}), /adapter must be/],
   ['scribing with slots', rec({kind: 'scribing', slots: 1, gold: null}), /scribing activity takes its time/],
+  ['crafting with slots', rec({kind: 'crafting', slots: 2}), /crafting activity takes its time from the effort/],
   ['scribing with gold', rec({kind: 'scribing', slots: null, gold: 50}), /scribing activity takes its time/],
 ];
 for (const [name, r, re] of BAD) test(`refused: ${name}`, () => {

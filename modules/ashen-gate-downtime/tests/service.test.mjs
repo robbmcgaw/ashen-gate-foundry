@@ -137,12 +137,17 @@ test('requests: overlap, bounds and the activity limit are refused and nothing i
   await assert.rejects(asks(t.p1, {start: 1, span: 1}), /allows 2 activities each/);
 });
 
-test('scribing takes its time and gold from GM Setup; a cantrip is refused', async () => {
+test('scribing takes its time and gold from GM Setup; a cantrip keeps time and gold for the GM', async () => {
   const t = await presented(makeTable());
   await t.gm.service.saveConfig({scribing: {slotsPerLevel: 2, goldPerLevel: 50}});
   const r = await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-SCRIBING', start: 1, spell: '[TEST] Spark', level: 2});
   assert.deepEqual([r.span, r.gold], [4, 100]);
-  await assert.rejects(t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-SCRIBING', start: 5, spell: 'x', level: 0}), /Spell level/);
+  await assert.rejects(t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-SCRIBING', start: 5, spell: 'x', level: 10}), /Spell level/);
+  await assert.rejects(t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-SCRIBING', start: 5, spell: 'x', level: 0}), /cantrip has no set time/);
+  const c = await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-SCRIBING', start: 5, spell: '[TEST] Spark', level: 0, span: 1});
+  assert.deepEqual([c.span, c.gold, c.status], [1, null, 'pending'], 'no number invented; the GM is asked');
+  const ok = await t.gm.service.approve(c.id, {span: 2, gold: 0});
+  assert.deepEqual([ok.span, ok.gold], [2, 0]);
 });
 
 test('adjusting and approving: slots are checked, gold and pay source are set by the GM', async () => {
@@ -315,4 +320,75 @@ test('work left over from an ended downtime stays in the GM queue; a carried per
   await t.gm.service.presentPeriod();
   assert.equal(t.gm.service.getBudget('A1').total, 1 + 4, 'seven slots, three held by the approved request');
   assert.ok(waiting.id);
+});
+
+test('fresh install: Short is 1 slot, Long is 2, Extended needs an explicit whole number; saved values and existing periods are not rewritten', async () => {
+  const t = makeTable(); await t.gm.service.seedLibrary();
+  const mk = input => t.gm.service.createPeriod({activities: ['DT-ACT-WORKING'], participants: ['A1'], ...input});
+  for (const bad of [{}, {extendedDays: 0}, {extendedDays: 2.5}, {extendedDays: '7'}, {extendedDays: null}, {extendedDays: 9999}]) await assert.rejects(mk({type: 'extended', ...bad}), /whole number of days/);
+  assert.deepEqual(t.settings.state, {}, 'nothing saved by a refused period');
+  assert.equal((await mk({type: 'short'})).length, 1);
+  await t.gm.service.closePeriod();
+  assert.equal((await mk({type: 'long'})).length, 2);
+  await t.gm.service.closePeriod();
+  assert.equal((await mk({type: 'extended', extendedDays: 21})).length, 21);
+  await t.gm.service.closePeriod();
+  // An older world that saved Long 7 and Extended 30 keeps 7; the old Extended value is not used.
+  t.settings.config = {intervals: {short: 1, long: 7, extended: 30}};
+  assert.equal((await mk({type: 'long'})).length, 7);
+  await t.gm.service.closePeriod();
+  await t.gm.service.saveConfig({intervals: {long: 3}});
+  assert.deepEqual(Object.values(t.settings.state.periods).map(p => p.length), [1, 2, 21, 7], 'earlier periods keep their length when GM Setup changes');
+  await assert.rejects(t.gm.service.createPeriod({type: 'extended', activities: ['DT-ACT-WORKING'], participants: ['A1']}), /whole number of days/);
+});
+
+test('crafting is free text plus an effort stored on the request; Extended time is set by the GM', async () => {
+  const t = await presented(makeTable());
+  await t.gm.service.saveConfig({intervals: {long: 2}});
+  const ask = over => t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-CRAFTING', start: 1, what: '[TEST] Rope', details: 'thick', ...over});
+  await assert.rejects(ask({effort: undefined}), /Choose the effort/);
+  await assert.rejects(ask({what: '', effort: 'short'}), /what you are making/);
+  await assert.rejects(ask({effort: 'extended'}), /Extended effort needs/);
+  const s = await ask({effort: 'short'});
+  assert.deepEqual([s.effort, s.span, s.what], ['short', 1, '[TEST] Rope']);
+  const l = await ask({start: 2, effort: 'long'});
+  assert.deepEqual([l.effort, l.span], ['long', 2]);
+  const e = await ask({start: 4, effort: 'extended', span: 2});
+  assert.deepEqual([e.effort, e.span], ['extended', 2]);
+  assert.equal(t.settings.state.periods[Object.keys(t.settings.state.periods)[0]].requests[e.id].effort, 'extended');
+  const adj = await t.gm.service.approve(e.id, {span: 3});
+  assert.equal(adj.span, 3);
+  assert.equal(adj.effort, 'extended');
+});
+
+test('an activity\'s own approval flag wins: false skips approval even while the module setting is on', async () => {
+  const t = await presented(makeTable());
+  await t.gm.service.saveActivity({id: 'DT-ACT-TEST-QUICK', status: 'draft', name: '[TEST] Quick', kind: 'custom', slots: 1, gold: null, pay_source: 'gm', requires_approval: false, visibility: 'players'});
+  await t.gm.service.updatePeriod({activities: ['DT-ACT-WORKING', 'DT-ACT-TEST-QUICK']});
+  assert.equal((await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-TEST-QUICK', start: 1})).status, 'approved');
+  assert.equal((await asks(t.p1, {start: 2, span: 1})).status, 'pending', 'activities that do not say follow the setting');
+});
+
+test('the GM queue holds only what needs the GM; finished requests live in the Log', async () => {
+  const t = await presented(makeTable());
+  const a = await asks(t.p1, {start: 1, span: 1}), b = await asks(t.p1, {start: 2, span: 1}), c = await asks(t.p1, {start: 3, span: 1});
+  const queue = async () => (await t.gm.service.listRequests()).map(r => r.status);
+  assert.deepEqual(await queue(), ['pending', 'pending', 'pending']);
+  await t.gm.service.approve(a.id, {}); await t.gm.service.approve(b.id, {}); await t.gm.service.reject(c.id, {});
+  assert.deepEqual(await queue(), ['approved', 'approved'], 'declined leaves the queue');
+  await t.gm.service.resolve(a.id, {text: 'x'});
+  assert.deepEqual(await queue(), ['approved'], 'resolved leaves the queue before release');
+  assert.equal(t.gm.service.model().unreleased, 1);
+  await t.gm.service.release();
+  assert.equal(t.gm.service.model().unreleased, 0);
+  assert.match(t.gm.service.model().log.map(e => e.text).join('|'), /Working resolved/, 'it is in the Log');
+});
+
+test('ending a downtime logs each cancelled waiting request and keeps approved ones in the queue', async () => {
+  const t = await presented(makeTable());
+  const a = await asks(t.p1, {start: 1, span: 1}); await asks(t.p1, {start: 2, span: 1});
+  await t.gm.service.approve(a.id, {});
+  await t.gm.service.closePeriod();
+  assert.deepEqual((await t.gm.service.listRequests()).map(r => r.status), ['approved']);
+  assert.equal(t.gm.service.model().log.filter(e => /cancelled because the downtime ended/.test(e.text)).length, 1);
 });
