@@ -20,6 +20,7 @@ import { startSidebarCollapsed } from './sidebar-collapse.js';
 import { installSidebarIdleCollapse } from './sidebar-idle.js';
 import { installPlayerDock } from './player-dock.js';
 import { installGmDock } from './gm-dock.js';
+import { setEntrySource, CORE_GM_ENTRIES } from './gm-dock-layout.js';
 import { getSetupWindowClass } from './setup-window.js';
 import { createWindowTracker } from './window-tracker.js';
 import { createSetupForm } from './setup-form.js';
@@ -73,6 +74,7 @@ Hooks.once('init', () => {
   state = createDockState({ game, source: ashenSource });
   registry = createRegistry({ game, fallback: ashenFallbackEntries(() => game.modules) });
   registerDockSettings({ game, onChange: (key, value, userId) => state.noteChange(key, value, userId) });
+  setEntrySource(() => [...CORE_GM_ENTRIES, ...registry.entries('gm')]);
   api = createApi({ game, registry, status, openSetup, mountSetup, notify: m => toast(m) });
   const self = game.modules.get(MODULE_ID);
   if (self) self.api = api;
