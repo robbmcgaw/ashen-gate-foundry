@@ -182,7 +182,7 @@ async function present(id,{mode='all',userIds=[]}={}){
   return writeRecord(old,{presented:{mode,userIds:ids,since:Date.now(),by:game.user?.id??null}});});
  await syncPlayerView();
  // No shop id or name in the broadcast: a player it isn't shown to learns nothing.
- game.socket?.emit?.(SOCKET,{type:'shop-presented',to:mode==='all'?'all':ids});
+ emitPresented(mode==='all'?'all':ids);
  return clone(shop);
 }
 async function stopShowing(id){
@@ -213,7 +213,7 @@ export async function setPresentations(changes=[]){
   }
  });
  if(changed.length)await syncPlayerView();
- if(all||pinged.size)game.socket?.emit?.(SOCKET,{type:'shop-presented',to:all?'all':[...pinged]});
+ if(all||pinged.size)emitPresented(all?'all':[...pinged]);
  return {changed,skipped};
 }
 function presented(){gmOnly();return [...readAll(),...servicesAll()].filter(s=>s.presented).map(s=>({id:s.id,name:s.name,presented:clone(s.presented)}));}
@@ -536,8 +536,13 @@ function openNewShops(){
  for(const id of [...announced])if(!views.some(v=>v.id===id))announced.delete(id);
 }
 /** Broadcasts every client handles (merged into main.mjs's socket handlers). */
+/** 0.44.2: the ping goes to the players it is for (every non-GM user for 'all'), never to everyone. It carries no shop id or name. */
+function emitPresented(to){
+ const ids=to==='all'?[...game.users].filter(u=>!u.isGM).map(u=>u.id):to;
+ if(ids.length&&game.socket?.emit)game.socket.emit(SOCKET,{type:'shop-presented',to},{recipients:ids});
+}
 export const tradeSocketHandlers={
- 'shop-presented':msg=>{if(isGM())return;if(msg?.to!=='all'&&!(Array.isArray(msg?.to)&&msg.to.includes(game.user?.id)))return;
+ 'shop-presented':(msg,senderId)=>{if(isGM())return;if(typeof senderId==='string'&&game.users.get(senderId)?.isGM!==true)return;if(msg?.to!=='all'&&!(Array.isArray(msg?.to)&&msg.to.includes(game.user?.id)))return;
   // The page may arrive a moment after the ping; look twice.
   setTimeout(openNewShops,300);setTimeout(openNewShops,1500);}
 };

@@ -603,6 +603,13 @@ async function removeFromUI(actor,statusId){
  if(isGM()&&!statusConfig(statusId)&&!await confirmDanger(`Remove "${statusName(statusId)}" from ${actor.name}? It is not a native status, so its source effect will be removed.`,{title:'Remove this condition?',yes:'Remove condition'}))return;
  ui.notifications?.info(await removeCondition(actor.id,statusId));
 }
+/* ---- 0.44.2: every socket message is addressed. Foundry's `recipients` option limits who receives it (confirmed live for history-entry). Requests go to the
+   active GM clients only, a receipt to the requester only, a vote request to the voters, a vote to the GM clients. Receivers also check who sent it. ---- */
+const activeGmIds=()=>[...game.users].filter(u=>u.isGM&&u.active).map(u=>u.id);
+/** Sends `msg` to `recipients` only; nothing is sent (and false returned) when there is nobody to send it to. */
+function emitTo(msg,recipients){const to=[...new Set([].concat(recipients??[]))].filter(x=>typeof x==='string'&&x);if(!to.length||!game.socket?.emit)return false;game.socket.emit(SOCKET,msg,{recipients:to});return true;}
+/** A message that only a GM may originate (receipts, vote requests, shop pings): when Foundry names the sender, it must be a GM. */
+const fromGM=senderId=>typeof senderId!=='string'||game.users.get(senderId)?.isGM===true;
 const pendingRequests=new Map();
 function requestGM(type,data,timeout=15000,{timeoutMessage='The GM client did not answer. Nothing was changed.'}={}){
  if(!game.socket?.emit)return Promise.reject(Error('The Utilities socket is unavailable.'));
@@ -611,7 +618,7 @@ function requestGM(type,data,timeout=15000,{timeoutMessage='The GM client did no
  return new Promise((resolve,reject)=>{
   const timer=setTimeout(()=>{pendingRequests.delete(requestId);reject(Error(timeoutMessage));},timeout);
   pendingRequests.set(requestId,{resolve,reject,timer});
-  game.socket.emit(SOCKET,{...data,type,requestId,userId:game.user.id});
+  emitTo({...data,type,requestId,userId:game.user.id},activeGmIds());
  });
 }
 const gmHandlers={
@@ -631,19 +638,19 @@ const gmHandlers={
 };
 /** Broadcasts every client handles: the consent poll itself. */
 const pollHandlers={
- 'stash-vote-request':msg=>{if(Array.isArray(msg.voters)&&msg.voters.includes(game.user?.id))showVotePrompt(msg);},
- 'stash-poll-closed':msg=>{closeVotePrompt(msg.pollId);},
+ 'stash-vote-request':(msg,senderId)=>{if(fromGM(senderId)&&Array.isArray(msg.voters)&&msg.voters.includes(game.user?.id))showVotePrompt(msg);},
+ 'stash-poll-closed':(msg,senderId)=>{if(fromGM(senderId))closeVotePrompt(msg.pollId);},
  'stash-vote':(msg,senderId)=>{if(isGM()&&coordinatorIsMe())receiveVote(msg,senderId);},
  ...tradeSocketHandlers
 };
 async function onSocket(msg,senderId){
  if(!msg||typeof msg!=='object')return;
  if(msg.type==='receipt'){
-  const p=msg.userId===game.user?.id&&pendingRequests.get(msg.requestId);if(!p)return;
+  const p=fromGM(senderId)&&msg.userId===game.user?.id&&pendingRequests.get(msg.requestId);if(!p)return;
   pendingRequests.delete(msg.requestId);clearTimeout(p.timer);msg.ok?p.resolve(msg.message):p.reject(Error(msg.message||'The GM client rejected the request.'));return;
  }
  /** 0.42.0: a player's finished action summary for a GM's history; kept only by a GM client with the switch on. No receipt: nothing is changed in the world. */
- if(msg.type==='history-entry'){if(isGM())receiveRemote(msg,senderId);return;}
+ if(msg.type==='history-entry'){if(isGM()&&typeof senderId==='string')receiveRemote(msg,senderId);return;}
  if(pollHandlers[msg.type]){pollHandlers[msg.type](msg,senderId);return;}
  const handler=gmHandlers[msg.type];if(!handler||!isGM()||!coordinatorIsMe())return;
  let ok=false,message='';
@@ -653,7 +660,7 @@ async function onSocket(msg,senderId){
   const user=game.users.get(msg.userId);if(!user?.active)throw Error('Unknown requester.');
   message=await handler(msg,user);ok=true;
  }catch(e){message=e?.message||String(e);console.warn(`[${ID}] Rejected ${msg.type} from ${msg.userId}: ${message}`);}
- game.socket.emit(SOCKET,{type:'receipt',requestId:msg.requestId,userId:msg.userId,ok,message});
+ emitTo({type:'receipt',requestId:msg.requestId,userId:msg.userId,ok,message},[msg.userId]);
 }
 
 /* ---- Conditions overlay: a per-user pop-out. 0.23.0: a slider fades only its background (0-100 %, saved per user);
@@ -1171,10 +1178,10 @@ function runConsent(poll,info){
  const now=pollOutcome(poll);if(now!=='pending')return Promise.resolve(now);
  return new Promise(resolve=>{
   let timer=null;
-  const settle=outcome=>{if(!polls.has(poll.id))return;polls.delete(poll.id);clearTimeout(timer);game.socket.emit(SOCKET,{type:'stash-poll-closed',pollId:poll.id,outcome});resolve(outcome);};
+  const settle=outcome=>{if(!polls.has(poll.id))return;polls.delete(poll.id);clearTimeout(timer);emitTo({type:'stash-poll-closed',pollId:poll.id,outcome},poll.voters);resolve(outcome);};
   timer=setTimeout(()=>settle('expired'),Math.max(0,poll.expiresAt-Date.now()));
   polls.set(poll.id,{poll,settle});
-  game.socket.emit(SOCKET,{type:'stash-vote-request',pollId:poll.id,voters:poll.voters,expiresAt:poll.expiresAt,...info});
+  emitTo({type:'stash-vote-request',pollId:poll.id,voters:poll.voters,expiresAt:poll.expiresAt,...info},poll.voters);
  });
 }
 function receiveVote(msg,senderId){
@@ -1187,6 +1194,7 @@ function receiveVote(msg,senderId){
 }
 const votePrompts=new Map();
 /** 0.26.0: the prompt's title and buttons name what is being approved (a purchase or a take-out, stash or purse). */
+export const __socket={emitTo,activeGmIds,fromGM,requestGM,pollHandlers,onSocket:(m,s)=>onSocket(m,s)};
 export const votePromptText=r=>r?.purpose==='shop'?{title:'Party purse: approve purchase?',deny:'Deny purchase',allow:'Allow purchase'}
  :r?.purpose==='coins'?{title:'Party purse: approve take-out?',deny:'Deny take-out',allow:'Allow take-out'}
  :{title:'Party stash: approve take-out?',deny:'Deny take-out',allow:'Allow take-out'};
@@ -1206,7 +1214,7 @@ class StashVotePrompt extends ApplicationV2 {
   if(left&&typeof setInterval==='function'){this.ticker=setInterval(()=>{left.textContent=String(secondsLeft(this.request));if(secondsLeft(this.request)<=0)clearInterval(this.ticker);},1000);this.ticker?.unref?.();}
  }
  _onClose(options){clearInterval(this.ticker);super._onClose?.(options);}
- answer(vote){game.socket.emit(SOCKET,{type:'stash-vote',pollId:this.request.pollId,userId:game.user.id,vote});votePrompts.delete(this.request.pollId);this.close().catch(error);}
+ answer(vote){emitTo({type:'stash-vote',pollId:this.request.pollId,userId:game.user.id,vote},activeGmIds());votePrompts.delete(this.request.pollId);this.close().catch(error);}
 }
 function showVotePrompt(request){if(votePrompts.has(request.pollId))return;const app=new StashVotePrompt(request);votePrompts.set(request.pollId,app);app.render({force:true}).catch(error);}
 function closeVotePrompt(pollId){const app=votePrompts.get(pollId);votePrompts.delete(pollId);if(app?.rendered)app.close().catch(error);}
@@ -1590,7 +1598,7 @@ Hooks.once('ready',()=>{
  // 0.24.0: item tooltips and click-to-open for shop, sale and stash items in every window and dialog.
  installItemTips();
  // 0.40.0: the Combat Rolls panel; fail-soft, logs one warning and leaves dnd5e's dialogs alone if dnd5e lacks what it needs.
- try{setGrantBridge(data=>requestGM('consume-grant',data));setHistoryPublisher((entry,gmIds)=>game.socket?.emit?.(SOCKET,{type:'history-entry',entry},{recipients:gmIds}));installAttackPanel();}catch(e){console.warn(`[${ID}] Could not set up the Combat Rolls panel; dnd5e's own roll dialogs are used.`,e);}
+ try{setGrantBridge(data=>requestGM('consume-grant',data));setHistoryPublisher((entry,gmIds)=>emitTo({type:'history-entry',entry},gmIds));installAttackPanel();}catch(e){console.warn(`[${ID}] Could not set up the Combat Rolls panel; dnd5e's own roll dialogs are used.`,e);}
  const m=game.modules.get(ID);
  m.api={version:VERSION,contract:'ag-utilities/0.2-alpha',open,playerAccess:{contract:'ag-player-access/1',getState:()=>({contract:'ag-player-access/1',moduleId:ID,audience:'player',playerAccessEnabled:game.settings.get(ID,'playerAccessEnabled'),configurable:true}),setEnabled:async enabled=>{if(!isGM())throw Error('GM only.');if(typeof enabled!=='boolean')throw TypeError('Boolean required.');await game.settings.set(ID,'playerAccessEnabled',enabled);return m.api.playerAccess.getState();}},
   conditions:{contract:'ag-utilities-conditions/1',canChangeActor,icons:{get:()=>({...conditionIcons()}),set:setConditionIcon,reset:id=>setConditionIcon(id,'')},isPlayerCharacter:a=>isPlayerCharacter(a,[...game.users]),choices:()=>conditionChoices().map(c=>({...c})),choiceReport:()=>{if(!isGM())throw Error('GM only.');const r=analyzeConditionChoices(statusList(),conditionOpts());return {listed:r.rows,removed:r.removed,similar:r.near};},isUnlocked:actorId=>isUnlocked(getUnlocks(),actorId),setUnlocked,canRemove:(actorId,statusId)=>permitted()&&canRemove(game.actors.get(actorId),statusId),remove:removeCondition,canApply:(actorId,statusId)=>permitted()&&applyDecision({user:game.user,actor:game.actors.get(actorId),statusId:resolveStatusId(statusId,nativeIds()),...conditionRules()}).ok,apply:applyCondition,ownersManage,setOwnersManage,isController:(userId=game.user?.id)=>controlsConditions(game.users.get(userId)),controllers:()=>{if(!isGM())throw Error('GM only.');return controllerList();},setController,openOverlay:openOverlayAndRemember,closeOverlay:()=>game.settings.set(ID,'overlayOpen',false),isOverlayOpen,toggleOverlay},
