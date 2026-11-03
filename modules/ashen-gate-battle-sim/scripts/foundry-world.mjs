@@ -120,7 +120,7 @@ const hpOf = actor => { const hp = actor.system.attributes.hp; return (hp.value 
 /**
  * Builds the world the engine drives. `tokens` are TokenDocuments of the participants (id -> {side, params}).
  */
-export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', chatGuard = fn => fn(), env = globalThis}) {
+export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', chatGuard = fn => fn(), mark = () => {}, env = globalThis}) {
   const tokens = new Map(parts.map(p => [p.tokenId, scene.tokens.get(p.tokenId)]));
   const meta = new Map(parts.map(p => [p.tokenId, p]));
   const grid = scene.grid;
@@ -170,6 +170,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
     async start({surprisedIds = [], fullStart = true}) {
       const notes = [];
       await chatGuard(async () => {
+        mark('preparing the copies');
         for (const td of tokens.values()) notes.push(...await isolateActor(td.actor, td.name));
         if (fullStart) {
           for (const td of tokens.values()) {
@@ -177,18 +178,21 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
             catch (err) { const hp = td.actor.system.attributes.hp; await td.actor.update({'system.attributes.hp.value': hp.max, 'system.attributes.hp.temp': 0}); console.warn(`${MODULE_ID} | long rest failed for ${td.name}; restored HP only`, err); }
           }
         }
+        mark('creating the combat');
         combat = await env.Combat.create({scene: scene.id, active: true, flags: {[MODULE_ID]: {[FLAG_RUN]: scene.id}}});
         await combat.createEmbeddedDocuments('Combatant', [...tokens.values()].map(td => ({tokenId: td.id, sceneId: scene.id, actorId: td.actorId})));
         for (const id of surprisedIds) await tokens.get(id)?.actor?.toggleStatusEffect('surprised', {active: true});
+        mark('rolling initiative');
         await combat.rollInitiative(combat.combatants.map(c => c.id));
         for (const id of surprisedIds) await tokens.get(id)?.actor?.toggleStatusEffect('surprised', {active: false});
+        mark('starting the combat');
         await combat.startCombat();
       });
       return {round: combat.round, id: combat.combatant?.tokenId, notes};
     },
-    async nextTurn() { await chatGuard(() => combat.nextTurn()); return {round: combat.round, id: combat.combatant?.tokenId}; },
+    async nextTurn() { mark('the next turn'); await chatGuard(() => combat.nextTurn()); return {round: combat.round, id: combat.combatant?.tokenId}; },
     /** Deletes the sim's combat. Never Combat#endCombat: in V14 that opens an "End Combat?" dialog and waits for an answer. */
-    async end() { if (combat) { const c = combat; combat = null; try { await chatGuard(() => c.delete()); } catch (err) { console.warn(`${MODULE_ID} | could not delete the sim combat (Reset scene… removes it)`, err); } } },
+    async end() { mark('ending the combat'); if (combat) { const c = combat; combat = null; try { await chatGuard(() => c.delete()); } catch (err) { console.warn(`${MODULE_ID} | could not delete the sim combat (Reset scene… removes it)`, err); } } },
     sleep: ms => new Promise(r => setTimeout(r, ms)),
     async focus(id) {
       const td = tokens.get(id);
@@ -207,12 +211,14 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
       const waypoints = cells.map(c => { const p = topLeft(c); return {x: p.x, y: p.y}; });
       const animate = speed() === 'watch';
       try {
+        mark('moving');
         const done = await chatGuard(() => td.move(waypoints, {method: 'api', animate, showRuler: false, pan: false}));
         return {completed: done !== false};
       } catch (err) { console.warn(`${MODULE_ID} | move failed`, err); return {completed: false}; }
     },
     async deathSave(id) {
       const a = tokens.get(id).actor;
+      mark('a death save');
       const rolls = await chatGuard(() => a.rollDeathSave({agPanel: AG_PANEL}, {configure: false}, {create: false}));
       const death = a.system.attributes.death;
       const r = rolls?.[0];
@@ -228,7 +234,10 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
       const roll = {agPanel: AG_PANEL};
       const noDialog = {configure: false};
       return chatGuard(async () => {
-        tt.object?.setTarget?.(true, {releaseOthers: true});
+        // dnd5e takes the target AC from the roll config below, so targeting is only needed for the chat card. Skipping it
+        // leaves the GM's own targets alone and keeps targeting helpers from other modules out of the run.
+        if (rules.chatCards === true) { mark('targeting'); tt.object?.setTarget?.(true, {releaseOthers: true}); }
+        mark(`using ${option.name}`);
         const used = await activity.use({subsequentActions: false, create: {measuredTemplate: false}, ...roll}, noDialog, msg);
         if (!used) return {ok: false, reason: 'It could not be used (out of uses, slots or ammunition?).'};
         const before = hpOf(tt.actor), hpBefore = tt.actor.system.attributes.hp.value;

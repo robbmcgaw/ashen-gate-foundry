@@ -110,3 +110,50 @@ export function guardDecision(doc, simSceneId) {
   }
   return {allow: true, reason: ''};
 }
+
+/** Namespaces the sim never lets another module write on a real actor, even with the flag toggle on. */
+export const isOwnNamespace = ns => /^ashen-gate-/.test(ns) || ns === 'dnd5e' || ns === 'core';
+
+/** Dotted paths of a (possibly nested) update object. Foundry may already hand over flat or nested keys. */
+export function flattenPaths(obj, prefix = '', out = []) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) { if (prefix) out.push(prefix); return out; }
+  const keys = Object.keys(obj);
+  if (!keys.length && prefix) { out.push(prefix); return out; }
+  for (const k of keys) flattenPaths(obj[k], prefix ? `${prefix}.${k}` : k, out);
+  return out;
+}
+
+const IGNORED = /^(_id|_stats(\.|$))/;
+
+/**
+ * Classifies a write that guardDecision refused.
+ *   kind 'blocked'  system data, items, effects or anything else on a real document: always cancelled, stops the run.
+ *   kind 'flags'    an update that touches only flags of namespaces that are not ashen-gate-*, dnd5e or core, on a real actor:
+ *                   cancelled and listed, the run goes on.
+ *   kind 'allowed'  the same, when "Allow other modules' flag writes" is on: let through and listed.
+ * Returns {kind, allow, actor, doc, paths, namespaces}.
+ */
+export function classifyWrite(doc, {op = 'update', changes = null} = {}, {allowFlags = false} = {}) {
+  const name = doc?.documentName ?? doc?.constructor?.documentName ?? 'document';
+  const actor = owningActor(doc);
+  const base = {actor: actor?.name ?? doc?.name ?? 'an unnamed document', doc: name, paths: [], namespaces: []};
+  if (name === 'Actor' && op === 'update') {
+    const paths = flattenPaths(changes).filter(p => !IGNORED.test(p));
+    const flagsOnly = paths.length > 0 && paths.every(p => p.startsWith('flags.'));
+    const namespaces = [...new Set(paths.filter(p => p.startsWith('flags.')).map(p => p.split('.')[1]))];
+    if (flagsOnly && namespaces.length && namespaces.every(ns => !isOwnNamespace(ns))) {
+      return {...base, paths, namespaces, kind: allowFlags ? 'allowed' : 'flags', allow: allowFlags};
+    }
+    return {...base, paths, namespaces, kind: 'blocked', allow: false};
+  }
+  const paths = op === 'update' ? flattenPaths(changes).filter(p => !IGNORED.test(p)) : [`(${op} ${name}${doc?.name ? ` "${doc.name}"` : ''})`];
+  return {...base, paths, kind: 'blocked', allow: false};
+}
+
+/** Module ids named in a stack trace (/modules/<id>/) or used as keys in write options, minus this module. */
+export function originModules(stack = '', options = {}, selfId = MODULE_ID, game = globalThis.game) {
+  const found = new Set([...String(stack).matchAll(/\/modules\/([a-z0-9_-]+)\//gi)].map(m => m[1]));
+  for (const k of Object.keys(options ?? {})) if (game?.modules?.has?.(k)) found.add(k);
+  found.delete(selfId);
+  return [...found];
+}

@@ -204,5 +204,5 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
   }
 
   const note = text => emit({kind: 'note', text});
-  return {run, pause, resume, step, stop, note, state, events};
+  return {run, pause, resume, step, stop, note, record: ev => emit(ev), state, events};
 }

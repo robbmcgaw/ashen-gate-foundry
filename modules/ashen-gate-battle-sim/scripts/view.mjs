@@ -83,6 +83,7 @@ function rulesTab(c) {
     ${checkbox('rule:fledDefeated', 'Fled creatures count as defeated', r.fledDefeated, 'When off, a fight where the other side only has fled creatures left is called a draw.')}
     ${field('Round limit', `<input type="number" min="1" max="200" step="1" data-bind="rule:roundCap" value="${esc(r.roundCap)}">`, 'The fight ends in a draw after this many rounds.')}
     ${checkbox('rule:chatCards', 'Post sim chat cards (GM only)', r.chatCards, 'Off by default: the running report in this window shows every action instead.')}
+    ${checkbox('rule:allowFlagWrites', "Allow other modules' flag writes on real actors during a run", r.allowFlagWrites, 'Off: a flag write by another installed module on a real actor is cancelled and listed in Results. On: only flag writes from modules other than Ashen Gate, dnd5e and core are let through and listed. System data, items and effects on real actors are always blocked.')}
     ${checkbox('rule:pan', 'Pan to the active creature while watching', r.pan)}</div>`;
 }
 
@@ -123,7 +124,8 @@ export function runHtml(c) {
   const status = `<p class="bsim-status" role="status" aria-live="polite"><span class="ag-badge" data-status>${esc(statusLabel(r.status))}</span> <span data-round>${r.round ? `Round ${r.round}` : ''}</span></p>`;
   const log = r.events.length ? `<ol class="bsim-log" role="log" aria-label="Running report" tabindex="0" data-keep="log">${logHtml(r.events)}</ol>`
     : `<div class="ag-empty"><p class="ag-empty__title">Nothing has run yet</p><p class="ag-empty__text">Choose Run simulation. Each move, attack and spell appears here as it happens, and the tokens act on the scene.</p></div>`;
-  return `${toolbar}${status}${log}`;
+  const note = !running ? `<p class="ag-field__hint">Other installed modules may react to the sim's combat, for example movement restrictions or targeting helpers. Results lists any writes to real actors that Battle Sim blocked or allowed.</p>` : '';
+  return `${toolbar}${status}${log}${note}`;
 }
 export const statusLabel = s => ({idle: 'Ready', running: 'Running', paused: 'Paused', finished: 'Finished'}[s] ?? 'Ready');
 
@@ -135,8 +137,9 @@ export function resultsHtml(c) {
   const tables = rep.sides.map(s => `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">${esc(s.name)}</h3><span class="ag-badge">${s.standing} of ${s.creatures.length} standing</span></div>
     <div class="ag-table-wrap"><table class="ag-table"><thead><tr><th scope="col">Creature</th><th scope="col">Dealt</th><th scope="col">Taken</th><th scope="col">Hits</th><th scope="col">Misses</th><th scope="col">Crits</th><th scope="col">Healed</th><th scope="col">Kills</th><th scope="col">End state</th></tr></thead><tbody>
     ${s.creatures.map(x => `<tr><th scope="row">${esc(x.name)}</th><td>${x.dealt}</td><td>${x.taken}</td><td>${x.hits}</td><td>${x.misses}</td><td>${x.crits}</td><td>${x.healGiven}</td><td>${x.kills}</td><td>${esc({up: 'Standing', down: 'Down', dead: 'Dead', fled: 'Fled'}[x.state] ?? x.state)}${x.hp !== null && x.state === 'up' ? ` (${x.hp} HP)` : ''}</td></tr>`).join('')}</tbody></table></div></div>`).join('');
+  const writes = rep.writes?.length ? `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">Writes to real actors</h3><span class="ag-badge ag-badge--warn">${rep.writes.length}</span></div><ul class="bsim-writes">${rep.writes.map(w => `<li><span class="ag-badge ${w.verdict === 'allowed' ? 'ag-badge--accent' : 'ag-badge--warn'}">${w.verdict === 'allowed' ? 'Allowed' : 'Blocked'}</span> ${esc(w.text)}</li>`).join('')}</ul></div>` : '';
   const timeline = `<details class="ag-fold"><summary class="ag-fold__summary"><span class="ag-fold__title">Round timeline</span><span class="ag-fold__count">${rep.timeline.length}</span></summary><div class="ag-fold__body">${rep.timeline.map(t => `<div class="bsim-round"><h4>Round ${t.round}</h4>${t.notes.length ? `<ul>${t.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '<p class="ag-field__hint">Nobody fell or fled.</p>'}${t.hp ? `<p class="ag-field__hint">HP at the end: ${t.hp.map(h => `${esc(h.name)} ${h.hp}`).join(', ')}.</p>` : ''}</div>`).join('')}</div></details>`;
-  return `${head}${tables}${timeline}`;
+  return `${head}${writes}${tables}${timeline}`;
 }
 
 export function footerHtml(c) {

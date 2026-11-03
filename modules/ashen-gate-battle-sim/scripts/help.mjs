@@ -14,6 +14,9 @@ export const helpHtml = () => `<div class="bsim-help">
 <details><summary>Run</summary>
 <p>Speed: <strong>Watch</strong> animates movement with short pauses, <strong>Fast</strong> skips the animation and pauses, <strong>Instant</strong> is as fast as the world allows. Pause stops before the next action, Step runs one action, Stop ends the run and keeps the report. Open "Why" on a line to see how the creature chose.</p></details>
 <details><summary>Results</summary><p>Damage dealt and taken, hits, misses, critical hits, healing, kills, rounds, who fell first and a round timeline. <strong>Post summary to chat (GM only)…</strong> whispers a short summary to the GMs.</p></details>
+<details><summary>Other modules and the sim's combat</summary>
+<p>The sim creates a real Foundry combat on the sim scene, so other installed modules may react to it. Examples: a module that restricts token movement during combat, or one that saves your targets. Battle Sim does not change other modules.</p>
+<p>It never lets anything write to a real actor. If another module tries, the write is cancelled and listed under <strong>Writes to real actors</strong> in Results, with the actor, the changed paths, the module namespace and the step the sim was in. A change to system data, items or effects also stops the run. A flag-only write by another module is listed and the run goes on. <strong>Allow other modules' flag writes on real actors during a run</strong> in Setup &rarr; Rules lets only those flag writes through (never Ashen Gate, dnd5e or core flags) and lists each one as Allowed.</p></details>
 <details><summary>What it does not do yet</summary>
 <p>Legendary and lair actions, summons, Multiattack, area effects beyond the chosen creature, conditions that spells apply, concentration checks, reactions other than opportunity attacks, difficult terrain, cover and flying. Anything it skips is listed in the running report. Square grids only.</p></details>
 </div>`;

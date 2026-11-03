@@ -1,3 +1,16 @@
+## 0.1.4 — 2026-11-03
+
+**Guard diagnostics, and other modules' flag writes no longer end a run.** In a world with other combat and targeting modules, those modules reacted to the sim's combat and tried to write to real actors; the guard stopped the run five times and blamed concentration.
+
+- Every blocked write now says what was about to change: the real actor, the changed paths, the module namespaces in flag keys, the step the sim was in (preparing the copies, rolling initiative, starting the combat, the next turn, using a feature, moving, ...), the creature acting, and any originating module ids found in the call stack or write options. The notification is short; the running report and the console have the full text. One entry per actor and set of paths, with a count.
+- **Writes to real actors** appears in Results with everything blocked or allowed during the run, even when the run was stopped.
+- Writes are classified: system data, items and effects on a real actor are always blocked and stop the run. A write that touches only flags of namespaces other than Ashen Gate, dnd5e and core is cancelled and listed, and the run goes on.
+- New Setup rule **Allow other modules' flag writes on real actors during a run** (off by default). On: only those third-party flag writes are let through, each listed as Allowed. Nothing else is ever allowed. No module names are built into the logic.
+- The sim no longer targets tokens unless sim chat cards are on: dnd5e takes the target's AC from the roll config, so targeting only mattered for the chat card. This leaves your own targets alone and keeps targeting helpers out of the run.
+- Run tab and Help now say other installed modules may react to the sim's combat (movement restrictions, targeting helpers) and where to see what they did.
+- Check in Forge: run the same sim again. Results lists "Writes to real actors" with the exact module namespace and paths.
+- Follow-up, not built: running without a Foundry Combat document (see the pull request for what that would gain and lose).
+
 ## 0.1.3 — 2026-11-03
 
 **Fix: a creature that was concentrating in your live game no longer stops a run.** An unlinked token inherits its real actor's effects, including a running concentration whose links point at effects on real actors (for example Bless on another character). When the sim creature lost concentration, dnd5e tried to delete those real effects; the write guard rightly cancelled it, but that ended the run.

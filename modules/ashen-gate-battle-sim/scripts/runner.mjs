@@ -3,7 +3,7 @@
  * engine, and cleans up when the run ends. One run at a time.
  */
 import {MODULE_ID, FLAG_RUN} from './constants.mjs';
-import {assertGM, assertSimScene, guardDecision, SimRefusal} from './guards.mjs';
+import {assertGM, assertSimScene, guardDecision, classifyWrite, originModules, SimRefusal} from './guards.mjs';
 import {participants, setupProblems} from './plan.mjs';
 import {createEngine} from './engine.mjs';
 import {createFoundryWorld} from './foundry-world.mjs';
@@ -11,22 +11,51 @@ import {buildReport} from './report.mjs';
 import {snapshotActors, changedActors} from './isolate.mjs';
 
 /** Shared state read by the Foundry hooks that main.mjs registers. */
-export const runtime = {active: null, busy: 0, onViolation: null};
+export const runtime = {active: null, busy: 0, onViolation: null, onWrite: null};
 
 /** Runs fn as the sim's own work: the write guard watches it, and chat made meanwhile is silenced or whispered. */
-export async function working(fn) {
+export async function working(fn, step = '') {
+  if (step && runtime.active) runtime.active.step = step;
   runtime.busy++;
   try { return await fn(); } finally { runtime.busy--; }
 }
 
-/** Hook body for pre-write documents. Returns false to cancel a write the sim must not make. */
-export function checkWrite(doc) {
+/** Plain-words description of one blocked or allowed write (full text for the report and the console). */
+export function describeWrite(e) {
+  const verb = e.kind === 'allowed' ? 'Allowed' : 'Blocked';
+  const what = e.kind === 'blocked' ? `a change to the real ${e.doc === 'Actor' ? 'actor' : e.doc.toLowerCase()} on ${e.actor}` : `a flag write on the real actor ${e.actor}`;
+  const ns = e.namespaces.length ? ` Module namespace${e.namespaces.length === 1 ? '' : 's'}: ${e.namespaces.join(', ')}.` : '';
+  const mods = e.modules?.length ? ` Possible originating module${e.modules.length === 1 ? '' : 's'}: ${e.modules.join(', ')}.` : '';
+  const paths = e.paths.slice(0, 8).join(', ') + (e.paths.length > 8 ? `, and ${e.paths.length - 8} more` : '');
+  return `${verb} ${what}: ${paths}.${ns} It happened${e.step ? ` during ${e.step}` : ''}${e.who ? ` while ${e.who} was acting` : ''}${e.count > 1 ? ` (${e.count} times)` : ''}.${mods}`;
+}
+
+/**
+ * Hook body for pre-write documents (hook = the Foundry hook name, so we know create, update or delete).
+ * Returns false to cancel a write the sim must not make. Every attempt on a real document is recorded once per
+ * actor and set of paths. Only a change to system data, items or effects stops the run; a flag-only write by another
+ * module is cancelled and listed (or allowed and listed when the Setup rule is on).
+ */
+export function checkWrite(doc, hook = 'preUpdate', changes = null, options = {}, env = globalThis) {
   const run = runtime.active;
   if (!run || runtime.busy <= 0) return true;
   const verdict = guardDecision(doc, run.sceneId);
   if (verdict.allow) return true;
-  runtime.onViolation?.(`Guard: ${verdict.reason}${run.who ? ` while ${run.who} was acting` : ''}. A copied creature still pointed at a real document (for example a running concentration). The run was stopped and nothing was written.`);
-  return false;
+  const op = /^preCreate/.test(hook) ? 'create' : /^preDelete/.test(hook) ? 'delete' : 'update';
+  const c = classifyWrite(doc, {op, changes}, {allowFlags: run.allowFlags === true});
+  const key = `${c.kind}|${c.actor}|${[...c.paths].sort().join(',')}`;
+  run.blocked ??= new Map();
+  let entry = run.blocked.get(key);
+  const first = !entry;
+  if (first) {
+    const stack = (() => { try { return new Error().stack; } catch { return ''; } })();
+    entry = {...c, count: 0, step: run.step ?? '', who: run.who ?? '', modules: originModules(stack, options, MODULE_ID, env.game)};
+    run.blocked.set(key, entry);
+  }
+  entry.count++;
+  runtime.onWrite?.(entry, first);
+  if (c.kind === 'blocked') runtime.onViolation?.(`Guard: stopped. ${describeWrite(entry)} The run was stopped and nothing was written.`);
+  return c.allow;
 }
 
 /** Hook body for new chat messages: while the sim is working they are dropped, or kept as GM whispers when cards are on. */
@@ -67,22 +96,32 @@ export async function startRun({scene, setup, speed, onEvent, onState, env = glo
     if (td.actorLink === true) throw new SimRefusal(`${td.name} is linked to its actor.`, 'linked');
   }
   if (env.canvas?.scene?.id !== scene.id) await scene.view();
-  runtime.active = {sceneId: scene.id, chatCards: setup.rules.chatCards === true, who: ''};
+  runtime.active = {sceneId: scene.id, chatCards: setup.rules.chatCards === true, allowFlags: setup.rules.allowFlagWrites === true, who: '', step: '', blocked: new Map()};
   let before = null;
   try { before = snapshotActors(env.game.actors); } catch (err) { console.warn(`${MODULE_ID} | could not snapshot real actors`, err); }
-  const world = createFoundryWorld({scene, parts, rules: setup.rules, speed, chatGuard: working, env});
+  const world = createFoundryWorld({scene, parts, rules: setup.rules, speed, chatGuard: working, mark: step => { if (runtime.active) runtime.active.step = step; }, env});
   const engine = createEngine({world, setup, speed, onEvent: ev => { if (ev.actor?.name && runtime.active) runtime.active.who = ev.actor.name; onEvent?.(ev); }, onState,
     beforeCleanup: async events => {
       try {
-        const changed = before ? changedActors(before, snapshotActors(env.game.actors)) : [];
+        const writes = [...(runtime.active?.blocked?.values() ?? [])];
+        for (const w of writes) engine.record({...w, kind: 'write', verdict: w.kind, text: describeWrite(w)});
+        const allowedNs = new Set(writes.filter(w => w.kind === 'allowed').flatMap(w => w.namespaces));
+        const changed = (before ? changedActors(before, snapshotActors(env.game.actors)) : []).filter(line => ![...allowedNs].some(ns => line.includes(`: flags.${ns}.`)));
         if (changed.length) { const text = `A real actor changed during the run: ${changed.join('; ')}`; console.warn(`${MODULE_ID} | ${text}`); engine.note(text); }
       } catch (err) { console.warn(`${MODULE_ID} | real actor comparison failed`, err); }
       await storeReport(scene, buildReport(events), events);
     }});
-  runtime.onViolation = msg => { env.ui?.notifications?.error(msg); engine.note(msg); engine.stop(); };
+  runtime.onViolation = msg => { env.ui?.notifications?.error(msg.length > 220 ? `${msg.slice(0, 217)}...` : msg); engine.stop(); };
+  runtime.onWrite = (e, first) => {
+    if (!first) return;
+    const full = describeWrite(e);
+    console.warn(`${MODULE_ID} | ${full}`, {actor: e.actor, paths: e.paths, namespaces: e.namespaces, modules: e.modules, step: e.step, who: e.who});
+    engine.note(full);
+    if (e.kind !== 'blocked') env.ui?.notifications?.warn(`Battle Sim ${e.kind === 'allowed' ? 'allowed' : 'blocked'} a flag write on ${e.actor} (${e.namespaces.join(', ')}). Results lists it.`);
+  };
   const done = engine.run().then(res => {
     const report = buildReport(res.events);
     return {...res, report};
-  }).finally(() => { runtime.active = null; runtime.onViolation = null; });
+  }).finally(() => { runtime.active = null; runtime.onViolation = null; runtime.onWrite = null; });
   return {engine, done};
 }

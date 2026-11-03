@@ -21,6 +21,7 @@ export function describe(ev) {
     case 'fled': return {text: `${a} flees the fight.`, why: ev.why, tone: 'down'};
     case 'skipped': return {text: `[skipped] ${a}: ${ev.what}. ${ev.reason}`, why: '', tone: 'warn'};
     case 'note': return {text: ev.text, why: '', tone: 'info'};
+    case 'write': return {text: '', why: '', tone: 'hidden'};
     case 'roundEnd': return {text: '', why: '', tone: 'hidden'};
     case 'end': return {text: `${ev.winnerName ? `${ev.winnerName} wins` : ev.stopped ? 'Stopped' : ev.error ? 'Run problem' : 'Draw'}. ${ev.reason}`, why: '', tone: 'end'};
     default: return {text: '', why: '', tone: 'hidden'};
