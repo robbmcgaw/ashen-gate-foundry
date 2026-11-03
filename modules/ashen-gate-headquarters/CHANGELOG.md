@@ -1,3 +1,10 @@
+## 0.17.1 — 2026-11-03
+
+**The Locations module is now called Codex.** Wording only; no behaviour change.
+
+- The Guildhall activation form's empty-list message now reads "Ashen Gate | Codex is not active, so locations cannot be listed." The record picker keeps the word "locations" for the records.
+- Saved data: none; no migration. Tests are mocked Foundry. Check in Forge: with Codex disabled, open Headquarters before the Guildhall is activated: the Location picker says Ashen Gate | Codex is not active.
+
 ## 0.17.0 — 2026-11-01
 
 **New: Test players.** The Headquarters launcher, player view and the player requests the GM client processes treat a Test player as if Player Access were on. Guildhall membership and Actor ownership still apply. Which users count is set in General Manager > GM Setup > General > Test players; real players still follow this module's Player Access setting, GM-only actions stay GM-only, and document permissions are unchanged.
