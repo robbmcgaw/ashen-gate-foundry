@@ -276,7 +276,7 @@ export function resolveEntry(entry,templateOf){
   if(!id)return entry;
   const t=templateOf(id);
   if(!t)return {...entry,templateId:id,missingTemplate:id,materialId:'',rareMaterialId:'',exotics:[],
-    note:'The gathering node this place uses no longer exists: pick another node for it in Locations.'};
+    note:'The gathering node this place uses no longer exists: pick another node for it in Codex.'};
   const base=templateNode(t,{tier:entry.tier,id:entry.id??entry.key});
   const own=k=>entry[k]!==undefined&&entry[k]!==null&&entry[k]!=='';
   return {...base,...(own('label')?{label:entry.label}:{}),...(own('dc')?{dc:entry.dc}:{}),...(own('dcVisible')?{dcVisible:entry.dcVisible}:{}),
@@ -349,7 +349,7 @@ function templateFromEntry(e,{id,name}){
   const rare=common.length&&MAT.test(e.rareMaterialId??'')?[{materialId:e.rareMaterialId,quantity:int(e.rareQuantity,1,MAX_QTY)??1,chance:null}]:[];
   const exotic=(Array.isArray(e.exotics)?e.exotics:[]).map(x=>exoticEntry(x,'',[])).filter(Boolean);
   // A skill Locations stored that is neither a gathering profession nor a dnd5e skill is kept in the note, never lost.
-  const unknownSkill=String(e.skill??'').trim()&&!activity&&!sk?`Skill in Locations: ${String(e.skill).trim()}.`:'';
+  const unknownSkill=String(e.skill??'').trim()&&!activity&&!sk?`Skill in Codex: ${String(e.skill).trim()}.`:'';
   return {id,name,activity,professions:activity?[ACTIVITIES[activity].profession]:[],tier:{min:tier,max:tier},check:{skill:sk,tool:''},dc,
     dcVisible:e.dcVisible===true,finite:e.finite!==false,materials:{common,rare,exotic},note:text([e.note,unknownSkill].filter(Boolean).join(' '),500)};
 }

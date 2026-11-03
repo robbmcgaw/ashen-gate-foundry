@@ -114,7 +114,7 @@ test('migration: Location nodes become templates without losing data; re-runnabl
   assert.equal(out.store.nodes.find(n=>n.id==='NODE-TEST-CARCASS').activity,'hunting','Skinning & Harvesting becomes Hunting');
   assert.equal(out.store.nodes.find(n=>n.id==='NODE-TEST-KEEP').finite,false,'an existing NODE id is kept');
   const odd=out.store.nodes.find(n=>n.id==='NODE-TEST-ODD-SPOT');
-  assert.equal(odd.activity,'');assert.match(odd.note,/Skill in Locations: \[TEST\] Whistling/,'an unknown skill is kept in the note');assert.match(odd.problems[0],/no activity/);
+  assert.equal(odd.activity,'');assert.match(odd.note,/Skill in Codex: \[TEST\] Whistling/,'an unknown skill is kept in the note');assert.match(odd.problems[0],/no activity/);
   assert.equal(out.backup.length,5);assert.deepEqual(out.backup[0].entry,before[0].resources[0],'the backup is the original entry, play state included');
   assert.equal(out.store.migrations.length,1);assert.equal(out.store.migrationVersion,1);
   // Re-run: nothing new. After deleting a template, a re-run does not bring it back.
@@ -137,7 +137,7 @@ test('a Location entry that refers to a template: template check and materials, 
   assert.deepEqual([n.label,n.tier,n.dc,n.materialId,n.rareMaterialId,n.quantity,n.finite,n.exhausted,n.templateId],['[TEST] River Reeds',2,14,'MAT-TG-HERB','MAT-TG-RARE',2,true,true,'NODE-TEST-REEDS']);
   const missing=normalizeNode(resolveEntry({id:'k7',nodeId:'NODE-TEST-GONE',label:'[TEST] Place',tier:1},()=>null),{locationId:'LOC-TG-HILL'});
   assert.equal(missing.gatherable,false);assert.equal(missing.label,'[TEST] Place');
-  assert.match(nodeBlocker(missing),/The gathering node this place uses no longer exists: pick another node for it in Locations/);
+  assert.match(nodeBlocker(missing),/The gathering node this place uses no longer exists: pick another node for it in Codex/);
   assert.doesNotMatch(nodeBlocker(missing,{forPlayer:true}),/NODE-/,'players never see ids');
   const pv=templatePlayerView(checkTemplate(tpl({dc:14,materials:{common:[{materialId:'MAT-TG-HERB'}],exotic:[{materialId:'MAT-TG-X'}]}})).node);
   assert.equal(pv.dc,undefined,'no DC unless shown');assert.equal(JSON.stringify(pv).includes('MAT-TG-X'),false,'no Exotic candidates');
@@ -182,7 +182,7 @@ const journals=[];
 const setPath=(o,k,v)=>{const parts=k.split('.');while(parts.length>1){const p=parts.shift();o[p]??={};o=o[p];}o[parts[0]]=v;};
 const makeJournal=data=>{const j={...structuredClone(data),getFlag:(scope,key)=>j.flags?.[scope]?.[key],update:async u=>{for(const [k,v] of Object.entries(u))setPath(j,k,structuredClone(v));}};return j;};
 globalThis.JournalEntry={create:async data=>{if(!game.user.isGM)throw Error('players cannot create');const j=makeJournal(data);journals.push(j);return j;}};
-const ledgerModule={active:true,version:'0.46.0',set api(v){api=v},get api(){return api}};
+const ledgerModule={active:true,version:'0.46.1',set api(v){api=v},get api(){return api}};
 const modules={'ashen-gate-profession-ledger':ledgerModule,'ashen-gate-locations':{active:true,version:'1.17.4',api:locApi}};
 globalThis.game={user:gm,users:{contents:users,get:id=>users.find(u=>u.id===id),get activeGM(){return gm;}},items:{contents:world,get:id=>world.find(x=>x.id===id)},
   actors:{contents:[belwar],get:id=>id==='belwar'?belwar:null},journal:journals,socket:{emit:(n,m)=>sent.push(m),on:()=>{}},

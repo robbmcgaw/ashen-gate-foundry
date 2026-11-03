@@ -484,15 +484,15 @@ test('gathering blockers: pure reasons, each with its fix',()=>{
  assert.equal(nodeBlocker(ok,{materialState:'missing',forPlayer:true}),'The GM has not imported this material yet.');
  assert.equal(startBlocker({rosterCount:1,partyCount:1,node:ok,materialFound:true}),'');
  assert.match(startBlocker({rosterCount:1,partyCount:1,node:ok,materialFound:true,busy:true}),/gather is already open/);
- assert.match(nodeBlocker(normalizeNode({id:'x',tier:1})),/^No material set: award by hand.*Locations/);
- assert.match(nodeBlocker(normalizeNode({id:'x',tier:1,materialId:'MAT-A-B',exhausted:true})),/exhausted.*untick Exhausted in Locations/);
+ assert.match(nodeBlocker(normalizeNode({id:'x',tier:1})),/^No material set: award by hand.*Codex/);
+ assert.match(nodeBlocker(normalizeNode({id:'x',tier:1,materialId:'MAT-A-B',exhausted:true})),/exhausted.*untick Exhausted in Codex/);
  assert.match(nodeBlocker(normalizeNode({id:'x',tier:1,materialId:'MAT-A-B',available:false})),/tick Available/);
- assert.match(nodeBlocker(normalizeNode({id:'x',materialId:'MAT-A-B'})),/No DC or tier.*Locations/);
+ assert.match(nodeBlocker(normalizeNode({id:'x',materialId:'MAT-A-B'})),/No DC or tier.*Codex/);
  assert.doesNotMatch(nodeBlocker(ok,{materialFound:false,forPlayer:true}),/MAT-/,'players never see ids');
  assert.match(playerBlocker({rosterCount:0}),/GM has not set the party.*GM Setup/);
  assert.match(playerBlocker({rosterCount:2,mine:0}),/Owner permission/);
- assert.match(playerBlocker({rosterCount:2,mine:1,where:{ok:false,reason:GATHER_FIX.noLocations,locations:[]}}),/Locations module is not active/);
- assert.match(playerBlocker({rosterCount:2,mine:1,where:{ok:false,reason:'Locations is hidden from players. Ask your GM to enable Player Access.',locations:[]}}),/Player Access/);
+ assert.match(playerBlocker({rosterCount:2,mine:1,where:{ok:false,reason:GATHER_FIX.noLocations,locations:[]}}),/Codex module is not active/);
+ assert.match(playerBlocker({rosterCount:2,mine:1,where:{ok:false,reason:'Codex is hidden from players. Ask your GM to enable Player Access.',locations:[]}}),/Player Access/);
  assert.match(playerBlocker({rosterCount:2,mine:1,where:{ok:true,locations:[]}}),/reveal a location/);
  assert.equal(playerBlocker({rosterCount:2,mine:1,where:{ok:true,locations:[{}]}}),'');
 });
@@ -528,8 +528,8 @@ test('gathering blockers in Forge: GM tab, GM start and player tab each name the
  }finally{world.push(missing);}
  // Locations inactive.
  const loc=modules['ashen-gate-locations'];loc.active=false;
- h=await html('gathering');assert.match(h,/Locations module is not active: enable Ashen Gate \| Locations in Manage Modules/);
- game.user=alice;h=await html('gathering');assert.match(h,/Locations module is not active: ask the GM to enable/);
+ h=await html('gathering');assert.match(h,/Codex module is not active: enable Ashen Gate \| Codex in Manage Modules/);
+ game.user=alice;h=await html('gathering');assert.match(h,/Codex module is not active: ask the GM to enable/);
  loc.active=true;game.user=gm;
  assert.match(checkGatherRequest({ownsActor:false}).reason,/Owner permission/);
  assert.match(checkGatherRequest({ownsActor:true,inParty:false}).reason,/GM Setup/);
@@ -587,7 +587,7 @@ test('0.14.1: a Locations node with no material reads "award by hand" for the GM
   game.user=alice;h=await html('gathering');
   assert.match(h,/The GM handles this spot at the table: ask them\./);
   assert.match(h,/\[TEST\] Hunter remains/,'free-text skill does not break the list');
-  assert.doesNotMatch(h,/DC 12/);assert.doesNotMatch(h,/Locations > Gathering/);
+  assert.doesNotMatch(h,/DC 12/);assert.doesNotMatch(h,/Codex > Gathering/);
   game.user=gm;sent.length=0;const before=dialogs.length;
   const out=await _test.handleGatherRequest({type:'gather-request',requestId:'rh',requesterId:'u1',actorId:'belwar',locationId:'LOC-TG-WOODS',nodeId:raw.id},'u1');
   assert.equal(out.ok,false);assert.equal(dialogs.length,before);
