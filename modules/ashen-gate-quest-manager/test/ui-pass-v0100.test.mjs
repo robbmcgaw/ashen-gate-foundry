@@ -34,14 +34,14 @@ test('header: brand, then version, then Help only (0.17.0, QL-03); tabs are type
  // On Party the character select sits in the Character notes heading; on Individual it is in the toolbar.
  assert.doesNotMatch(html.slice(0,html.indexOf('agq-split')),/id="ag-actor"/);
  assert.match(head,/data-action="help" class="ag-btn ag-btn--ghost ag-btn--sm"/);
- assert.match(head,/<span class="ag-version">v0\.32\.1<\/span>/);
+ assert.match(head,/<span class="ag-version">v0\.33\.0<\/span>/);
  assert.match(html,/<nav class="ag-tabs ag-tabs--scroll" role="tablist"/);
  const tabs=[...html.matchAll(/<button type="button" role="tab" id="agq-tab-(\w+)" data-tab="\1" aria-selected="(true|false)" aria-controls="agq-panel" tabindex="(0|-1)" class="([^"]*)">/g)].map(m=>[m[1],m[2],m[4],m[3]]);
- assert.deepEqual(tabs.map(t=>t[0]),['party','individual','journal','quests','setup']);
- assert.deepEqual(tabs.map(t=>t[1]),['true','false','false','false','false']);
- assert.ok(tabs.slice(3).every(t=>t[2].includes('ag-tab--gm')));
- assert.ok(!tabs[2][2].includes('ag-tab--gm'),'the Journal tab is for players too');
- assert.deepEqual(tabs.map(t=>t[3]),['0','-1','-1','-1','-1'],'one Tab stop on the tab row');
+ assert.deepEqual(tabs.map(t=>t[0]),['party','individual','journal','board','quests','setup']);
+ assert.deepEqual(tabs.map(t=>t[1]),['true','false','false','false','false','false']);
+ assert.ok(tabs.slice(4).every(t=>t[2].includes('ag-tab--gm')));
+ assert.ok(!tabs[2][2].includes('ag-tab--gm')&&!tabs[3][2].includes('ag-tab--gm'),'the Journal and Bounty Board tabs are for players too');
+ assert.deepEqual(tabs.map(t=>t[3]),['0','-1','-1','-1','-1','-1'],'one Tab stop on the tab row');
  assert.match(html,/<div class="agq-panel" id="agq-panel" role="tabpanel" aria-labelledby="agq-tab-party">/);
  assert.doesNotMatch(html,/<button\b[^>]*\stitle=/,'no native title tooltips');
  assert.doesNotMatch(html,/<footer class="ag-footer[^"]*"><span>/,'the permission strip is a notice now, not a footer');

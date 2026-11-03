@@ -1,5 +1,5 @@
 /**
- * People from the Hub (0.73.3; was "NPC Codex" since 0.31.0): a menu item in the header's "⋯" menu that opens the Codex on its
+ * People from the Hub (0.74.1; was "NPC Codex" since 0.31.0): a menu item in the header's "⋯" menu that opens the Codex on its
  * People tab. Codex (ashen-gate-locations) owns People, so `api.people` is detected FIRST (availability `playersCanSee()`,
  * open `openPlayerView()`). Only when Codex has no People does the Hub fall back to General Manager's older `api.codex`
  * (`playerAccessEnabled()`, `openPlayerView()`), which Manager keeps as a forwarder. The GM always gets the entry; players
