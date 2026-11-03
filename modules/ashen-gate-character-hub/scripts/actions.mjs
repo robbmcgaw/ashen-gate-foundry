@@ -70,14 +70,12 @@ export const setHpValues = (actor, values = {}) => {
   return guarded(actor, 'change hit points', () => actor.update(diff));
 };
 
-// ---------- Inspiration, exhaustion, conditions (the same calls the dnd5e sheet and token HUD use) ----------
+// ---------- Inspiration and exhaustion (the same calls the dnd5e sheet and token HUD use) ----------
 
 export const toggleInspiration = actor => guarded(actor, 'change inspiration',
   () => actor.update({'system.attributes.inspiration': !actor.system.attributes.inspiration}));
 export const changeExhaustion = (actor, step) => guarded(actor, 'change exhaustion',
   () => call(actor, 'toggleStatusEffect', 'exhaustion', 'exhaustion', {levels: step < 0 ? -1 : 1}));
-export const toggleCondition = (actor, id) => guarded(actor, 'change conditions',
-  () => call(actor, 'toggleStatusEffect', 'conditions', id));
 
 // ---------- Rolls (dnd5e's own roll methods and dialogs; the click event carries its fast-forward keys) ----------
 

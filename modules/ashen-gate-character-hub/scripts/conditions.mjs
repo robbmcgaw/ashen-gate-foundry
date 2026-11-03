@@ -226,7 +226,7 @@ export async function conditionToggleOnGM(msg, user) {
   return active ? 'applied' : 'removed';
 }
 
-/** Chips: this character's conditions, then each target's (named), each with ✕ when this user may take it off. */
+/** Chips: this creature's conditions, then each target's (named), each with ✕ when this user may take it off. {html, count} */
 function chipsHtml(self, choices, off) {
   const valid = new Set(choices.map(c => c.id)), byId = new Map(choices.map(c => [c.id, c]));
   const seen = new Set(), rows = [];
@@ -241,12 +241,13 @@ function chipsHtml(self, choices, off) {
         ? `<button type="button" class="agch-placed__off" data-action="cond-remove" data-uuid="${esc(t.uuid)}" data-status="${esc(c.id)}" data-tooltip="${esc(take)}" aria-label="${esc(take)}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>` : ''}</li>`);
     }
   }
-  return rows.length ? `<ul class="agch-placed" aria-label="Conditions on this character and your targets">${rows.join('')}</ul>` : '';
+  return {count: rows.length, html: rows.length ? `<ul class="agch-placed agnpc-conds__list" aria-label="Active conditions">${rows.join('')}</ul>` : ''};
 }
 
 /**
- * The strip (Full and Compact): chips growing to the left, and in the right corner Self / Target, the condition list,
- * Apply and the title. `mode` and `pick` are the open Hub's choices (sheet.condMode, sheet.condPick).
+ * 0.75.0: the Conditions section of the NPC sheet (the character sheet no longer has one; Utilities manages conditions there).
+ * A heading with the number of active conditions, the Self / Target switch, the condition list and Apply on one wrapping row,
+ * then the chips in a roomy area ("No conditions" when empty). `mode` and `pick` are the open sheet's choices (sheet.condMode, sheet.condPick).
  */
 export function conditionsStripHtml(ctx) {
   const {actor, editable, sheet} = ctx, off = !editable;
@@ -260,13 +261,15 @@ export function conditionsStripHtml(ctx) {
     return `<button type="button" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}" data-action="cond-mode" data-mode="${m}" data-tooltip="${esc(tip)}"${off ? ' disabled' : ''}>${label}${m === 'target' && n ? ` <span class="ag-badge">${n}</span>` : ''}</button>`;
   };
   const recent = recentConditions().map(id => choices.find(c => c.id === id)).filter(Boolean);
-  const quick = recent.length ? `<span class="agch-conds__recent" role="group" aria-label="Recent conditions">${recent.map(c => `<button type="button" class="ag-btn ag-btn--ghost ag-btn--sm agch-conds__quick" data-action="cond-quick" data-status="${esc(c.id)}" data-tooltip="${esc(`${c.label}: put it on ${mode === 'self' ? actor.name : 'your targeted tokens'} now`)}"${off ? ' disabled' : ''}>${c.img ? `<img src="${esc(c.img)}" alt="">` : ''}<span>${esc(c.label)}</span></button>`).join('')}</span>` : '';
-  const select = `<select class="agch-conds__pick" data-edit="cond-pick" aria-label="Condition"${off ? ' disabled' : ''}><option value="">Condition…</option>${choices.map(c => `<option value="${esc(c.id)}"${c.id === pick ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}</select>`;
-  const apply = `<button type="button" class="ag-btn ag-btn--sm agch-conds__apply" data-action="cond-apply" data-tooltip="${esc(mode === 'self' ? `Put the condition on ${actor.name}` : 'Put the condition on your targeted tokens')}"${off ? ' disabled' : ''}><i class="fa-solid fa-check" aria-hidden="true"></i><span>Apply</span></button>`;
-  const help = 'Conditions: pick Self (this character) or Target (your targeted tokens, the same as marks), a condition, then Apply (or click a recent condition for one click). ✕ on a chip takes it off. They are real Foundry conditions, so the token and the Condition Manager show them. Players follow the GM\'s condition rules in Ashen Gate | Utilities.';
-  const chips = chipsHtml(actor, choices, off);
-  return `<section class="agch-hotbar agch-hotbar--conds" aria-label="Conditions"><div class="agch-marks agch-conds">
-    <div class="agch-marks__list">${chips || '<span class="agch-muted agch-marks__empty">No conditions</span>'}</div>
-    <div class="agch-marks__end agch-conds__end"><span class="ag-segmented agch-conds__mode" role="radiogroup" aria-label="Put the condition on">${MODES.map(seg).join('')}</span>${quick}${select}${apply}
-      <span class="agch-marks__title">Conditions</span><button type="button" class="agch-marks__help" data-tooltip="${esc(help)}" aria-label="${esc(help)}"><i class="fa-solid fa-circle-question" aria-hidden="true"></i></button></div></div></section>`;
+  const quick = recent.length ? `<span class="agch-conds__recent agnpc-conds__recent" role="group" aria-label="Recent conditions">${recent.map(c => `<button type="button" class="ag-btn ag-btn--ghost ag-btn--sm agch-conds__quick" data-action="cond-quick" data-status="${esc(c.id)}" data-tooltip="${esc(`${c.label}: put it on ${mode === 'self' ? actor.name : 'your targeted tokens'} now`)}"${off ? ' disabled' : ''}>${c.img ? `<img src="${esc(c.img)}" alt="">` : ''}<span>${esc(c.label)}</span></button>`).join('')}</span>` : '';
+  const select = `<select class="agch-conds__pick agnpc-conds__pick" data-edit="cond-pick" aria-label="Condition"${off ? ' disabled' : ''}><option value="">Condition…</option>${choices.map(c => `<option value="${esc(c.id)}"${c.id === pick ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}</select>`;
+  const apply = `<button type="button" class="ag-btn agch-conds__apply" data-action="cond-apply" data-tooltip="${esc(mode === 'self' ? `Put the condition on ${actor.name}` : 'Put the condition on your targeted tokens')}"${off ? ' disabled' : ''}><i class="fa-solid fa-check" aria-hidden="true"></i><span>Apply</span></button>`;
+  const help = 'Conditions: pick Self (this creature) or Target (your targeted tokens), a condition, then Apply (or click a recent condition for one click). ✕ on a chip takes it off. They are real Foundry conditions, so the token and the Condition Manager show them. Players follow the GM\'s condition rules in Ashen Gate | Utilities.';
+  const {html: chips, count} = chipsHtml(actor, choices, off);
+  return `<section class="agch-hotbar agch-hotbar--conds agnpc-conds" aria-label="Conditions"><div class="agch-conds">
+    <div class="agnpc-conds__head"><h3 class="agnpc-conds__title">Conditions <span class="ag-badge" data-tooltip="Active conditions" aria-label="${count} active">${count}</span></h3>
+      <div class="agnpc-conds__controls"><span class="ag-segmented agch-conds__mode agnpc-conds__mode" role="radiogroup" aria-label="Put the condition on">${MODES.map(seg).join('')}</span>${select}${apply}
+      <button type="button" class="agch-marks__help" data-tooltip="${esc(help)}" aria-label="${esc(help)}"><i class="fa-solid fa-circle-question" aria-hidden="true"></i></button></div></div>
+    ${quick}
+    <div class="agnpc-conds__chips">${chips || '<span class="agch-muted agnpc-conds__empty">No conditions</span>'}</div></div></section>`;
 }

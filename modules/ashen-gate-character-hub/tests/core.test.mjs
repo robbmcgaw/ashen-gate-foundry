@@ -7,6 +7,7 @@ import {registerHubSheet, createApi, actorOf} from '../scripts/main.mjs';
 import * as act from '../scripts/actions.mjs';
 import {headerData, conditionsData, skillsData, abilitiesData, overviewData} from '../scripts/data.mjs';
 import {shellHtml} from '../scripts/views.mjs';
+import {ACTIONS, EDITS} from '../scripts/sheet.mjs';
 import {openNativeSheet} from '../scripts/native.mjs';
 import {VERSION, MODULE_ID} from '../scripts/constants.mjs';
 
@@ -76,7 +77,7 @@ test('HP damage uses temp first; heal caps at effective max; writes through acto
 test('observers are refused in the action layer, not just by hidden buttons', async () => {
   installGlobals({user: users.observer});
   const actor = makeActor();
-  for (const r of [await act.adjustHp(actor, -1), await act.setHp(actor, 'temp', 3), await act.toggleCondition(actor, 'prone'),
+  for (const r of [await act.adjustHp(actor, -1), await act.setHp(actor, 'temp', 3),
     await act.toggleInspiration(actor), await act.changeExhaustion(actor, 1), await act.rollSkill(actor, 'ath'), await act.rollSavingThrow(actor, 'str')]) {
     assert.equal(r.ok, false); assert.match(r.error, /don't own/);
   }
@@ -90,18 +91,17 @@ test('GM may act on any character', async () => {
   assert.deepEqual(actor.calls[0], ['update', {'system.attributes.inspiration': true}]);
 });
 
-test('rolls, conditions and exhaustion delegate to the dnd5e methods with the click event', async () => {
+test('rolls and exhaustion delegate to the dnd5e methods with the click event', async () => {
   installGlobals();
   const actor = makeActor(), event = {shiftKey: true};
   await act.rollSkill(actor, 'ste', event);
   await act.rollAbilityCheck(actor, 'dex', event);
   await act.rollSavingThrow(actor, 'str', event);
   await act.rollInitiative(actor, event);
-  await act.toggleCondition(actor, 'blinded');
   await act.changeExhaustion(actor, -1);
   assert.deepEqual(actor.calls, [
     ['rollSkill', {skill: 'ste', event}], ['rollAbilityCheck', {ability: 'dex', event}], ['rollSavingThrow', {ability: 'str', event}],
-    ['rollInitiativeDialog', {event}], ['toggleStatusEffect', 'blinded', undefined], ['toggleStatusEffect', 'exhaustion', {levels: -1}]
+    ['rollInitiativeDialog', {event}], ['toggleStatusEffect', 'exhaustion', {levels: -1}]
   ]);
 });
 
@@ -247,19 +247,17 @@ test('conditions carry their status icon when dnd5e provides one', () => {
   assert.equal(c.find(x => x.id === 'blinded').img, 'icons/svg/aura.svg', 'no icon of its own: the generic one');
 });
 
-test('conditions strip (0.34.0): active ones as chips with ✕, every condition in the list; observers see it disabled', async () => {
+test('character sheet (0.75.0): no Conditions band, no condition controls, no condition handlers', async () => {
   installGlobals();
   const {Cls} = hubClass();
   const sheet = new Cls({document: makeActor({statuses: ['prone']})});
   const html = await sheet._renderHTML();
-  assert.doesNotMatch(html, /data-action="condition"|data-action="cond-add"|agch-conds__list/, 'the old Conditions box is gone');
-  assert.match(html, /agch-hotbar--conds[\s\S]*Prone<button type="button" class="agch-placed__off" data-action="cond-remove" data-uuid="Actor\.actor1" data-status="prone"/);
-  assert.match(html, /<option value="blinded">Blinded<\/option><option value="exhaustion">[^<]*<\/option><option value="poisoned">Poisoned<\/option><option value="prone">Prone<\/option>/);
-  installGlobals({user: users.observer});
-  const view = await new Cls({document: makeActor({statuses: ['prone']})})._renderHTML();
-  assert.doesNotMatch(view, /data-action="cond-remove"/, 'observers cannot take one off');
-  assert.match(view, /data-action="cond-apply"[^>]*disabled/);
-  assert.match(view, /data-edit="cond-pick" aria-label="Condition" disabled/);
+  assert.doesNotMatch(html, /agch-conds|agch-hotbar--conds|data-action="cond-|data-edit="cond-pick"|aria-label="Conditions"|No conditions/);
+  for (const k of ['cond-mode', 'cond-apply', 'cond-quick', 'cond-remove']) assert.equal(k in ACTIONS, false, `${k} action is gone from the Hub sheet`);
+  assert.equal('cond-pick' in EDITS, false);
+  assert.equal('toggleCondition' in act, false);
+  assert.equal('condMode' in sheet, false); assert.equal('condPick' in sheet, false);
+  assert.match(html, /data-sec="hotbar:marks"/, 'Mastery & marks stays');
 });
 
 test('window opacity removed (0.29.0): an old saved value is ignored, never read, never an error', async () => {

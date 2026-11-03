@@ -156,8 +156,8 @@ test('the Hub shows both hotbars at the bottom, folding; mark buttons from equip
   const sheet = new (createHubSheetClass(FakeActorSheetV2))({document: actor}); sheet.tab = 'combat';
   const html = await sheet._renderHTML();
   assert.match(html, /<\/div><div class="agch-hotbars">/, 'below the main split');
-  assert.match(html, /data-sec="hotbar:marks"[\s\S]*agch-hotbar--conds[\s\S]*<div class="agch-bottombar">[\s\S]*data-action="quick-toggle"[\s\S]*<div class="agch-drawer"[^>]* hidden>/,
-    '0.34.0: marks, then conditions; the quick bar is a closed drawer under the bottom bar');
+  assert.match(html, /data-sec="hotbar:marks"[\s\S]*<div class="agch-bottombar">[\s\S]*data-action="quick-toggle"[\s\S]*<div class="agch-drawer"[^>]* hidden>/,
+    'marks, then the bottom bar; the quick bar is a closed drawer under it');
   assert.match(html, /data-action="mark-apply" data-mark="vex"[\s\S]*data-action="mark-apply" data-mark="slow"[\s\S]*data-mark="hunters-mark"/);
   assert.doesNotMatch(html, /data-mark="sap"/);
   assert.match(html, /1 target</);
@@ -171,5 +171,5 @@ test('the Hub shows both hotbars at the bottom, folding; mark buttons from equip
   installGlobals({user: users.owner, settings: {playerVisibility: {hotbars: false}}}); game.user.targets = new Set();
   const hidden = await sheet._renderHTML();
   for (const gone of [/agch-hotbar--marks/, /data-action="quick-toggle"/, /agch-drawer/, /data-hotbar-slot/]) assert.doesNotMatch(hidden, gone, 'gone for players when the GM hides them');
-  assert.match(hidden, /agch-hotbar--conds/, 'conditions follow the character, not the Hotbars switch (as the old Conditions box)');
+  assert.doesNotMatch(hidden, /agch-hotbar--conds|agch-conds/, '0.75.0: no Conditions band on the character sheet at all');
 });

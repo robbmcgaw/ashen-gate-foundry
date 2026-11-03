@@ -39,7 +39,6 @@ import {placePopovers} from './popover.mjs';
 import {toggleSpell, setShowDescriptions, syncBandHeight} from './spell-rows.mjs';
 import {toggleItem, setShowItemDescriptions} from './item-rows.mjs';
 import {setEnforcement} from './spell-prep.mjs';
-import * as conds from './conditions.mjs';
 import {applyCompactOpacity, saveCompactOpacity} from './compact-opacity.mjs';
 import {syncHeaderNotice} from './header-notice.mjs';
 import {captureScroll, restoreScroll, captureFocus, restoreFocus, focusFirstIn, fieldKey} from './redraw.mjs';
@@ -70,8 +69,6 @@ const socketUi = {pick: socketPick, confirm: askFor};
 /** Shows a refusal or failure from an action; a success is silent (the sheet re-renders itself). */
 export const report = result => { if (result && result.ok === false && result.error) warn(result.error); return result; };
 
-/** A conditions action finished: say what happened (a refusal is shown by report), redraw. */
-const condDone = (s, r) => { if (r?.ok) { if (r.notice) globalThis.ui?.notifications?.info?.(r.notice); s.render(); } return r; };
 
 /** 0.62.0: Hide / Show on a Features group. The data layer (hidden-groups.mjs) checks who may; the groups come from the character as it is now. */
 async function featureGroupVisibility(s, key, hide) {
@@ -155,12 +152,6 @@ export const ACTIONS = {
   // Compact (0.32.0) has no tabs: Full opens at Cinders for this window only (0.33.0, CH-14: the saved Compact choice stays).
   'cinder-open': async s => { if (!vis.canSee('cinders')) return refuse('Cinders is hidden from players right now.'); if (!(await leaveBiography(s))) return null; s.tab = 'ashen-gate'; s.agTab = 'ashen-gate-cinders'; s.menu = null; return s.compact ? s.setCompact(false, {save: false}) : s.render(); },
   'cinder-tree': (s, t) => vis.requirePart('perks') ?? openSkillTree(s.document, t.dataset.tree || null, {tab: 'cinders'}),
-  // 0.34.0: the Conditions strip (conditions.mjs checks who may change what, again, at the click).
-  'cond-mode': (s, t) => { s.condMode = conds.cleanMode(t.dataset.mode); return s.render(); },
-  'cond-apply': async (s, t) => { const pick = t.closest?.('.agch-conds')?.querySelector?.('[data-edit="cond-pick"]')?.value ?? s.condPick; s.condPick = pick || ''; return condDone(s, await conds.applyCondition(s.document, s.condMode, s.condPick)); },
-  // 0.45.2: a recent condition, one click (the Self / Target switch decides who gets it).
-  'cond-quick': async (s, t) => condDone(s, await conds.applyCondition(s.document, s.condMode, t.dataset.status)),
-  'cond-remove': async (s, t) => condDone(s, await conds.removeCondition(s.document, t.dataset.uuid, t.dataset.status)),
   // 0.34.0: the quick bar drawer under the bottom bar; the window grows by its height while it is open (fitDrawer).
   'quick-toggle': async s => { s.quickOpen = !s.quickOpen; await s.render(); return s.fitDrawer(); },
   'roll-initiative': (s, t, e) => act.rollInitiative(s.document, e),
@@ -557,8 +548,6 @@ export const EDITS = {
   'prep-enforce': async (s, i) => { const r = await setEnforcement(i.checked === true); if (!r?.ok) s.render(); return r; },
   'list-sort': async (s, i) => { const r = await setListChoice(i.dataset.tab, i.dataset.field, i.value, i.dataset.tab === 'features' ? {group: originDefault(s.document)} : {}); if (r.ok) s.render(); return r; },
   'look-default': async (s, i) => { const r = await look.setWorldLook(i.dataset.field, i.value); if (!r?.ok) s.render(); return r; },
-  // The Conditions strip's list: remembered while the Hub is open, no redraw (Apply reads it).
-  'cond-pick': (s, i) => { s.condPick = i.value || ''; return null; }
 };
 
 /** Reads the Item (or, where `types` allows, the Actor or Macro) from a drop the way dnd5e does; parsing is the shared readDrop. */
@@ -671,9 +660,6 @@ export function createHubSheetClass(Base) {
     tab = 'overview';
     /** Open slot menu: 'slot:<id>' or null. */
     menu = null;
-    /** Conditions strip (0.34.0): who Apply puts the condition on ('self' or 'target') and the condition picked. */
-    condMode = 'self';
-    condPick = '';
     /** Quick bar drawer (0.34.0): open while the Hub is open; _drawerGrow is how many px the window grew for it. */
     quickOpen = false;
     _drawerGrow = 0;
@@ -997,7 +983,7 @@ export function createHubSheetClass(Base) {
       this._agchScroll = {}; this._agchHtml = null; this._agchShown = null; this._dropRow = null; this._agchPop = null; this._agchOpener = null;
       this.listFilters = {combat: {}, magic: {}, features: {}}; this.filters = {}; this.expanded = new Set();
       this.bioDraft = null; this._bioShown = null; this._bioGuard?.markClean();
-      this.menu = null; this.journeyEdit = null; this.condMode = 'self'; this.condPick = ''; this.quickOpen = false; this._drawerGrow = 0;
+      this.menu = null; this.journeyEdit = null; this.quickOpen = false; this._drawerGrow = 0;
     }
 
     /**

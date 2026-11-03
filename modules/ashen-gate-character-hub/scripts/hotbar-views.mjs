@@ -7,7 +7,6 @@
  *      together in the right corner, and the marks wrap onto more lines growing to the left of them.
  *      0.32.0: shown in Compact as well. 0.33.0: its help is a focusable "?" button (CH-25). 0.34.0: Compact leaves the
  *      Strain chip out (the Strain pill sits beside HP).
- *   2. Conditions (0.34.0, conditions.mjs), right under Mastery & marks.
  *   3. Quick bar: HOTBAR_SLOTS free slots the player fills by dragging the character's items or a macro. 0.34.0: a
  *      drawer under the whole Hub, below the bottom bar; its toggle sits at the end of that bar. Closed, it takes no
  *      room (the slots stay in the page, hidden, so the quick keys 1-9 and 0 keep working).
@@ -18,7 +17,6 @@ import {hotbarData} from './hotbar.mjs';
 import {tooltipAttrs, itemUuid} from './tooltips.mjs';
 import {canSee, hiddenBadge} from './visibility.mjs';
 import {strainModel} from './cinders.mjs';
-import {conditionsStripHtml} from './conditions.mjs';
 
 /**
  * Strain readout (0.28.0): read only, the character's own Strain from Cinders' api.strain (value, band, Push Backfire
@@ -54,14 +52,13 @@ export function quickBar(actor, off) {
 
 /**
  * The strips under the character (Full and Compact): Mastery & marks (hidden with the GM's Hotbars switch, as before),
- * then Conditions (0.34.0; it follows the character, like the Conditions box did). Observers see them disabled.
+ * (0.75.0: the Conditions strip is gone from the character sheet; Utilities manages conditions). Observers see them disabled.
  */
 export function hotbarsHtml(ctx, compact = false) {
   const {actor, editable} = ctx, off = !editable, marks = canSee('hotbars');
-  const conds = conditionsStripHtml(ctx);
-  if (!marks && !conds) return '';
+  if (!marks) return '';
   return `<div class="agch-hotbars">${marks && hiddenBadge('hotbars') ? `<p class="agch-hidden-note">${hiddenBadge('hotbars')}</p>` : ''}
-    ${marks ? `<section class="agch-hotbar agch-hotbar--marks" data-sec="hotbar:marks" aria-label="Mastery and marks">${marksBar(actor, off, compact)}</section>` : ''}${conds}</div>`;
+    ${marks ? `<section class="agch-hotbar agch-hotbar--marks" data-sec="hotbar:marks" aria-label="Mastery and marks">${marksBar(actor, off, compact)}</section>` : ''}</div>`;
 }
 
 /** The drawer's id (one per open Hub), for the toggle's aria-controls. */

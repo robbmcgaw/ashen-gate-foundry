@@ -15,7 +15,7 @@ export const NPC_HELP_SECTIONS = [
     '<strong>Actions</strong> lists what the creature can do, grouped as in a stat block. <strong>Use</strong> runs dnd5e\'s own item use, with its dialogs and rolls. <strong>More</strong> shows the description.',
     'A feature that recharges shows <strong>Charged</strong> or <strong>Spent</strong>. <strong>Roll</strong> rolls dnd5e\'s recharge test. The battery button marks it charged or spent without rolling.',
     '<strong>Multiattack</strong> is shown as a reminder line above the list. Use each attack with its own <strong>Use</strong> button.',
-    '<strong>Conditions</strong> at the bottom put real Foundry conditions on the creature or on your targeted tokens.'
+    '<strong>Conditions</strong> at the bottom (with the number active) put real Foundry conditions on the creature or on your targeted tokens: pick <strong>Self</strong> or <strong>Target</strong>, a condition, then <strong>Apply</strong>. ✕ on a chip removes one.'
   ]],
   ['Bosses (GM)', [
     'The <strong>Boss tracker</strong> shows only for a creature with Legendary Resistance, legendary actions or a lair. Only the GM sees it.',

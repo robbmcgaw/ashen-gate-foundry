@@ -1,3 +1,11 @@
+## 0.75.0 — 2026-11-03
+
+Conditions leave the character sheet; the NPC sheet's Conditions get more room.
+
+- **Removed (character sheet):** the bottom Conditions band (Self / Target, the condition list, Apply, the chips with ✕, its help icon and the "No conditions" text) and its handlers (`cond-mode`, `cond-apply`, `cond-quick`, `cond-remove`, `cond-pick`) on the Hub sheet. Conditions on a character are managed in Ashen Gate | Utilities. Mastery & marks, the quick bar, the HP pill and the Effects tab are unchanged.
+- **NPC sheet:** Conditions is now a proper section at the bottom: a **Conditions** heading with the number of active conditions, larger Self / Target, list and Apply controls that wrap on narrow windows, and a chip area (at least about 6 rem tall) where chips wrap onto several lines and scroll rather than clip. Same rules as before: the GM and owners apply and remove through Utilities' `api.conditions` rules, observers read only.
+- **Data:** nothing saved is deleted or rewritten. The `playerVisibility` setting never had a conditions part, so an older saved value loads unchanged (an unknown key such as `conditions` is ignored). The per-user `recentConditions` setting is kept for the NPC sheet. Mastery & marks (Topple) still uses the shared condition code.
+
 ## 0.74.4 — 2026-11-03
 
 NPC sheet: narrow-window fix, cleaner rows and Info tab, and an always-visible Defenses strip.
