@@ -269,3 +269,13 @@ test('hosted use: hideTabs leaves out the tab row, the host drives show(), and t
   assert.equal(panels.scrollTop, 90); assert.equal(doc.activeElement, box); assert.equal(box.checked, true); assert.equal(form.isDirty(), true);
   let asked = 0; assert.equal(await form.confirmLeave().then(v => { asked++; return v; }), false, 'dirty: leaving asks first (no dialog available here, so it stays)'); assert.equal(asked, 1);
 });
+
+test('confirmLeave: keeping the edits leaves them; discarding drops the draft (controls back to what is saved) and a clean form leaves without asking', async () => {
+  let asked = 0, answer = false;
+  const e = env({askDiscard: async () => { asked++; return answer; }});
+  assert.equal(await e.form.confirmLeave(), true); assert.equal(asked, 0, 'clean: no question');
+  await tick(key(e, 'hidePlayersList'), {checked: true});
+  assert.equal(await e.form.confirmLeave(), false); assert.equal(asked, 1); assert.equal(key(e, 'hidePlayersList').checked, true); assert.equal(e.form.isDirty(), true);
+  answer = true; assert.equal(await e.form.confirmLeave(), true);
+  assert.equal(key(e, 'hidePlayersList').checked, false); assert.equal(e.form.isDirty(), false); assert.deepEqual(e.game.calls, [], 'nothing was written');
+});

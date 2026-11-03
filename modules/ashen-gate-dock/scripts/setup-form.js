@@ -320,7 +320,8 @@ export function createSetupForm(doc, { game, state, fromUuid = globalThis.fromUu
   let detachedFocus = null;
   const handle = {
     root, show, tab: () => current, isDirty: () => guard.dirty, save, reset,
-    confirmLeave: () => guard.confirm(),
+    /** The host asks before it switches away or closes: resolves false when the GM keeps editing; a discarded draft is dropped (every control back to what is saved). */
+    confirmLeave: async () => { const was = guard.dirty; const ok = await guard.confirm(); if (ok && was) reset(); return ok; },
     detach() {
       scrolls[current] = panels.scrollTop ?? 0;
       detachedFocus = doc.activeElement && root.contains(doc.activeElement) ? doc.activeElement : null;
