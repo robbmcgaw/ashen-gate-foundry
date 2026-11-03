@@ -14,6 +14,8 @@
 //   - gathering node files (*.gathering-nodes.json, or any file with "schema": "ag-gathering-nodes/1"; Profession Ledger 0.25.0+,
 //     imported in Ledger > Gathering Nodes > Import nodes) are checked with the Ledger's own parser; a MAT-* id not defined
 //     in the same folder gets a note. Also left out of the ZIP bundle.
+//   - ag-downtime-source/0.1 files (activity records for Ashen Gate | Downtime; imported in Downtime > Activities > Import file…) are checked
+//     with Downtime's own validator and left out of the ZIP bundle.
 //   - ag-strain-config/0.1 files (Strain bands and Backfire schedule) are checked with Ashen Gate | Cinders' own validator;
 //     Cinder / Power / BackfireTable records in a Manager package get Cinders' definition check (including a Cinder's
 //     optional default art, cinder.art, from Cinders 0.9.0; a Cinder's bearer_items and the signature power kinds from Cinders 0.10.0).
@@ -56,6 +58,7 @@ import { catalogCrosswalk, PROFESSION_KEYS } from '../modules/ashen-gate-profess
 import { professionKey } from '../modules/ashen-gate-profession-ledger/scripts/checks.mjs';
 import { parseBaselineFile } from '../modules/ashen-gate-profession-ledger/scripts/assign.mjs';
 import { parseNodeFile, NODE_SCHEMA } from '../modules/ashen-gate-profession-ledger/scripts/nodes.mjs';
+import { validateSource as validateDowntimeSource } from '../modules/ashen-gate-downtime/scripts/source.mjs';
 import { planRevealsImport, isLinkId, REVEAL_FIELDS, LINK_PREFIXES } from '../modules/ashen-gate-manager/scripts/codex-record.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -322,6 +325,11 @@ export async function checkContent(data, filename = '', {knownIds = new Set()} =
     for (const id of r.missing) if (!/^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$/.test(id)) errors.push(`reveals: ${JSON.stringify(id)} is not a permanent NPC id.`);
     return {kind: 'npc-codex', errors, notes: ['GM file: restored in Manager > Library > NPC Codex > Restore reveals (only NPCs already in the world). Not an Import-tab file.']};
   }
+  // ag-downtime-source/0.1: activity records for Ashen Gate | Downtime (its own import; not a Manager file).
+  if (data && typeof data === 'object' && !Array.isArray(data) && typeof data.schema_version === 'string' && data.schema_version.startsWith('ag-downtime-source/')) {
+    const r = validateDowntimeSource(data);
+    return {kind: 'downtime', errors: r.errors, notes: ['Imported in Downtime > Activities > Import file… (not through Manager Import).']};
+  }
   const specialist = detectSpecialistFile(data);
   if (specialist === 'quests') {
     // Item reward notes are dropped when the item is defined in this file or in the same folder bundle.
@@ -381,7 +389,7 @@ export async function validateTargets(targets) {
     }
     if (errors.length) { ok = false; lines.push(`FAIL ${rel} (${kind ?? 'unrecognised'}):\n  - ${errors.join('\n  - ')}`); continue; }
     lines.push(`ok   ${rel} (${kind})${notes.length ? `\n  note: ${notes.join('\n  note: ')}` : ''}`);
-    if (!['scene-moods', 'organize-rules', 'crosswalk', 'npc-codex', 'gathering-nodes'].includes(kind)) {
+    if (!['scene-moods', 'organize-rules', 'crosswalk', 'npc-codex', 'gathering-nodes', 'downtime'].includes(kind)) {
       const dir = path.dirname(file);
       if (!byFolder.has(dir)) byFolder.set(dir, []);
       byFolder.get(dir).push(file);
