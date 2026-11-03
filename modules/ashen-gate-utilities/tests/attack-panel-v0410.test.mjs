@@ -1,4 +1,4 @@
-// 0.41.0 Attack and Damage panel extras. Mocked Foundry and a mocked dnd5e rolling pipeline: proves our logic and wiring, NOT dnd5e's real behaviour,
+// 0.41.0 Combat Rolls panel extras. Mocked Foundry and a mocked dnd5e rolling pipeline: proves our logic and wiring, NOT dnd5e's real behaviour,
 // token/canvas reads, chat messages or the live window. Pure rules are tested with plain objects.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -532,16 +532,16 @@ test('settings: two new client settings with object defaults; panel options swit
 test('structure: version strings, changelog, README contract, accessibility, no status words', () => {
   const read = f => readFileSync(new URL(f, import.meta.url), 'utf8');
   const mod = JSON.parse(read('../module.json'));
-  assert.equal(mod.version, '0.43.0'); assert.match(mod.download, /ashen-gate-utilities-v0\.43\.0\/ashen-gate-utilities\.zip$/);
-  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.43\.0'/);
-  assert.match(read('../CHANGELOG.md'), /^## 0\.43\.0/);
+  assert.equal(mod.version, '0.44.0'); assert.match(mod.download, /ashen-gate-utilities-v0\.44\.0\/ashen-gate-utilities\.zip$/);
+  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.44\.0'/);
+  assert.match(read('../CHANGELOG.md'), /^## 0\.44\.0/);
   const readme = read('../README.md');
   for (const w of ['`kind`', '`group`', '`order`', '`always`', 'variants', 'oncePerTurn', 'Spend Heroic Inspiration and reroll?', 'Used this turn', 'panel-extras-core.mjs']) assert.ok(readme.includes(w), w);
   const panel = read('../scripts/attack-panel.mjs') + read('../scripts/panel-extras-core.mjs') + read('../scripts/panel-extras.mjs');
   assert.doesNotMatch(panel.replace(/\/\*[\s\S]*?\*\//g, ''), /\b(Alpha|Beta|Preview)\b/);
   assert.match(panel, /aria-live="polite"/); assert.match(panel, /type="checkbox"/); assert.match(panel, /<button|button\('agp-run'/);
   assert.doesNotMatch(panel.replace(/\/\*[\s\S]*?\*\//g, ''), /\.use\(|(?<![A-Za-z])rollAttack\(/, 'a reroll never calls Activity#use or rollAttack, so ammunition is used once');
-  const css = read('../styles/utilities.css').split('0.41.0 Attack and Damage panel extras')[1];
+  const css = read('../styles/utilities.css').split('0.41.0 Combat Rolls panel extras')[1];
   assert.doesNotMatch(css, /#[0-9a-f]{3,6}\b|\d+px/i);
 });
 

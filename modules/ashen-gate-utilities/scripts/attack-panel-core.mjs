@@ -1,4 +1,4 @@
-/* ---- 0.40.0 Attack and Damage panel (0.41.0: option registry kinds, cover in the hit test): the pure rules. No Foundry globals are read at import time; everything that
+/* ---- 0.40.0 Combat Rolls panel (0.41.0: option registry kinds, cover in the hit test): the pure rules. No Foundry globals are read at import time; everything that
    touches dnd5e or Foundry is passed in or read lazily, so the logic is testable with plain objects. ----
    The panel replaces dnd5e's two roll dialogs (attack, then damage) by taking the place of the dialog class that dnd5e's
    own rolling pipeline asks to configure the rolls (BasicRoll.buildConfigure -> `dialog.applicationClass.configure`).

@@ -1,4 +1,4 @@
-/* ---- 0.41.1 Attack and Damage panel: every source of advantage or disadvantage the panel adds, in ONE data file. ----
+/* ---- 0.41.1 Combat Rolls panel: every source of advantage or disadvantage the panel adds, in ONE data file. ----
    Nothing here runs; roll-grants-core.mjs reads these tables. To add a source, add a row (ids are permanent, never reused).
    Matching is by lower-cased, punctuation-free effect name (exact, or the name followed by more words, so "Guiding Bolt (marked)" matches
    "guiding bolt"), by `identifier`, and by status id. A content-pack effect can also declare itself with the generic flag

@@ -1,4 +1,4 @@
-/* ---- 0.41.0 Attack and Damage panel extras: the Foundry side. ----
+/* ---- 0.41.0 Combat Rolls panel extras: the Foundry side. ----
    Reads tokens and the once-per-turn markers, writes the markers, spends effects, and listens to combat. Everything is fail-soft: a missing API gives
    null/false and the matching reminder or option is simply absent. The rules live in panel-extras-core.mjs. */
 import {ID} from './core.mjs';

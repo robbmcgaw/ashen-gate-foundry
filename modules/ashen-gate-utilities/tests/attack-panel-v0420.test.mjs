@@ -1,4 +1,4 @@
-// 0.42.0 Attack, Damage and Healing panel: heal, save-based and damage-only activities in the panel, the action history (ring buffer, storage, GM opt-in
+// 0.42.0 Combat Rolls panel: heal, save-based and damage-only activities in the panel, the action history (ring buffer, storage, GM opt-in
 // publication, card rendering) and the Petrified row. Mocked Foundry and a mocked dnd5e rolling pipeline (the call order of dnd5e 6.0.6 Activity#rollDamage ->
 // BasicRoll.buildConfigure): these prove our logic and wiring, NOT dnd5e's real behaviour, the live window or the socket between two real clients.
 import test from 'node:test';
@@ -299,7 +299,7 @@ test('main wires the socket: GM-only handler, recipients are the GM ids, no rece
   assert.match(main, /type==='history-entry'\)\{if\(isGM\(\)\)receiveRemote\(msg,senderId\);return;\}/);
   assert.match(main, /emit\?\.\(SOCKET,\{type:'history-entry',entry\},\{recipients:gmIds\}\)/);
   assert.match(main, /registerHistorySettings\(\)/); assert.match(main, /Show everyone\\'s rolls to me/);
-  assert.match(main, /'Use the Attack, Damage and Healing panel'/); assert.doesNotMatch(main, /'Use the Attack and Damage panel'/);
+  assert.match(main, /'Use the Combat Rolls panel'/); assert.doesNotMatch(main, /Use the Attack and Damage panel/);
   assert.match(main, /AP_SETTING\.ENABLED/);
 });
 
@@ -403,8 +403,8 @@ test('malformed stored history in the setting renders as an empty list', () => {
 test('structure: version strings, docs, kit classes, no status words, tokens-only css, no AC in the history', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.equal(JSON.parse(read('../module.json')).version, '0.43.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.43\.0\/ashen-gate-utilities\.zip$/);
-  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.43\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.43\.0/);
+  assert.equal(JSON.parse(read('../module.json')).version, '0.44.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.44\.0\/ashen-gate-utilities\.zip$/);
+  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.44\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.44\.0/);
   const readme = read('../README.md');
   for (const w of ['Healing, save spells and damage-only activities', 'dnd5e.preRollDamageV2', 'HealActivity#rollDamage', 'actionHistory', 'actionHistoryShowAll', 'recipients', 'Petrified', '`activities`']) assert.ok(readme.includes(w), w);
   const main = read('../scripts/main.mjs'); assert.match(main, /Healing<\/em> \(a Heal activity/); assert.match(main, /History<\/em> button in the panel header/);

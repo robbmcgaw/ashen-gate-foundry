@@ -1,4 +1,4 @@
-/* ---- 0.41.0 Attack and Damage panel extras: the pure rules. ----
+/* ---- 0.41.0 Combat Rolls panel extras: the pure rules. ----
    Every entry below is one `registerOptionToggle` registration (see attack-panel-core.mjs for the contract). Nothing here touches Foundry:
    what an entry needs from the world (tokens, the rider markers, spending a resource, rolling again) arrives in `ctx` (plain data and
    `ctx.env` functions the panel supplies), so each rule is tested with plain objects. Every entry reads the actor and never writes;

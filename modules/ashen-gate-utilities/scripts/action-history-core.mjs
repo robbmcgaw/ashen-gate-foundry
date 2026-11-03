@@ -1,4 +1,4 @@
-/* ---- 0.42.0 History of the last 25 actions that went through the Attack, Damage and Healing panel (pure rules: no Foundry globals). ----
+/* ---- 0.42.0 History of the last 25 actions that went through the Combat Rolls panel (pure rules: no Foundry globals). ----
    An entry is a small, player-safe summary of one action: the attack (d20 faces, total, outcome per target), the damage or healing that followed, and the save
    line of a save spell. It never carries a target's AC (a miss never shows it, and a hit shows only "Hit"), nor any GM data. `normalizeEntry` is the one gate:
    everything read from storage and everything received from another client goes through it, so unknown fields are dropped, strings are capped and numbers
@@ -8,7 +8,7 @@ import {escapeHTML as E} from './core.mjs';
 export const HISTORY_SETTING = 'actionHistory';
 export const HISTORY_SHOW_ALL = 'actionHistoryShowAll';
 export const HISTORY_MAX = 25;
-export const KINDS = Object.freeze(['attack', 'heal', 'save', 'damage']);
+export const KINDS = Object.freeze(['attack', 'heal', 'save', 'damage', 'cast']);
 export const OUTCOMES = Object.freeze(['crit', 'fumble', 'hit', 'miss', 'mixed', 'unknown']);
 
 const str = (v, max = 80) => (typeof v === 'string' || typeof v === 'number' ? String(v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max) : '');
@@ -35,7 +35,7 @@ export function normalizeEntry(raw) {
     item: {name: str(raw.item?.name, 80) || 'Unnamed', img: safeImg(raw.item?.img)},
     actor: str(raw.actor, 80),
     targets: (Array.isArray(raw.targets) ? raw.targets : []).slice(0, 12).map(t => ({name: str(t?.name, 80) || 'Target', hit: t?.hit === true ? true : t?.hit === false ? false : null})),
-    attack: null, save: null, effect: null
+    attack: null, save: null, effect: null, cast: null, link: null
   };
   if (isObj(raw.attack)) {
     const rolls = cleanRolls(raw.attack.rolls);
@@ -53,6 +53,13 @@ export function normalizeEntry(raw) {
       parts: (Array.isArray(raw.effect.parts) ? raw.effect.parts : []).slice(0, 8).map(p => ({formula: str(p?.formula, 90), total: fin(p?.total) ?? 0, type: str(p?.type, 40)}))
     };
   }
+  if (isObj(raw.cast)) {
+    const c = {slot: str(raw.cast.slot, 60), concentration: str(raw.cast.concentration, 100), template: raw.cast.template === true, spell: raw.cast.spell === true,
+      costs: (Array.isArray(raw.cast.costs) ? raw.cast.costs : []).slice(0, 6).map(x => str(x, 100)).filter(Boolean)};
+    if (c.slot || c.concentration || c.template || c.spell || c.costs.length) out.cast = c;
+  }
+  // The link to the use this entry belongs to (the usage chat message and the activity); local only, never sent to a GM client.
+  if (isObj(raw.link)) { const origin = str(raw.link.origin, 40), activity = str(raw.link.activity, 220); if (origin || activity) out.link = {origin, activity}; }
   return out;
 }
 /** Stored data -> a clean list, newest first, capped. Anything that is not an array of entries gives an empty list; bad items are skipped. */
@@ -78,7 +85,7 @@ export function pushEntry(list, entry, max = HISTORY_MAX) {
 export function toPublic(entry) {
   const e = normalizeEntry(entry);
   if (!e) return null;
-  const {by, byName, ...rest} = e;
+  const {by, byName, link, ...rest} = e;
   return rest;
 }
 /**
@@ -89,6 +96,19 @@ export function acceptRemote({payload, sender, self, isGM, enabled}) {
   if (!isGM || enabled !== true || !sender?.id || sender.id === self?.id) return null;
   const e = normalizeEntry({...(isObj(payload) ? payload : {}), by: sender.id, byName: sender.name});
   return e;
+}
+/**
+ * The cast entry (only an entry that a cast made) a later damage or healing roll belongs to: same activity, nothing rolled into it yet, made by this user; the usage chat message id links exactly with no time limit, and
+ * the fallback (no message id) only reaches casts from the last 15 minutes (a different message is a different use). Newest first in `list`. Null when no link can be made.
+ */
+export const LINK_WINDOW_MS = 15 * 60 * 1000;
+export function findCastEntry(list, {activity, origin = '', userId = '', now = Date.now(), maxAgeMs = LINK_WINDOW_MS} = {}) {
+  if (!activity) return null;
+  const mine = list.filter(e => e.cast && e.link?.activity === activity && !e.effect && (!e.by || !userId || e.by === userId));
+  if (origin) { const exact = mine.find(e => e.link.origin === origin); if (exact) return exact; } // the exact message link has no time limit
+  const recent = mine.filter(e => now - e.ts <= maxAgeMs);
+  if (origin) return recent.find(e => !e.link.origin) ?? null;
+  return recent[0] ?? null;
 }
 /** The entries a user sees: the GM with the switch on sees everyone's; otherwise only their own. */
 export function visibleEntries(list, {userId, showAll = false} = {}) {
@@ -115,6 +135,7 @@ const OUTCOME = {
   miss: {cls: 'miss', icon: 'fa-xmark', text: 'MISS'}, mixed: {cls: 'mixed', icon: 'fa-circle-half-stroke', text: 'HITS SOME TARGETS'}, unknown: {cls: 'unknown', icon: 'fa-circle-question', text: 'NO TARGET TO COMPARE'}
 };
 const ON_SAVE = {half: 'Half damage on a save', none: 'No damage on a save', full: 'Full damage on a save'};
+export const castText = c => (c ? [c.slot ? `Cast at ${c.slot}` : c.spell ? 'Cast' : 'Used', c.concentration, ...c.costs, c.template ? 'Template placed' : ''].filter(Boolean).join(' · ') : '');
 export const saveText = save => (save ? `Save DC ${save.dc ?? '?'}${save.abilities.length ? ` ${save.abilities.join(' or ')}` : ''}${save.onSave ? ` · ${ON_SAVE[save.onSave]}` : ''}` : '');
 
 function diceHTML(dice) {
@@ -137,14 +158,16 @@ export function entryHTML(e, {now = Date.now(), showWho = false} = {}) {
   const img = e.item.img ? `<img class="agh-icon" src="${E(e.item.img)}" alt="" width="32" height="32" loading="lazy">` : '<span class="agh-icon agh-icon--fallback" aria-hidden="true"><i class="fa-solid fa-wand-sparkles"></i></span>';
   const who = [e.actor, showWho && e.byName ? `(${e.byName})` : ''].filter(Boolean).join(' ');
   const save = saveText(e.save);
+  const cast = castText(e.cast);
   return `<li class="agh-card ag-card agh-card--${E(e.kind)}" data-agh-id="${E(e.id)}"><div class="agh-head">${img}<div class="agh-main"><h3 class="agh-name">${E(e.item.name)}</h3>${who ? `<span class="agh-who">${E(who)}</span>` : ''}</div>`
     + `<time class="agh-time" datetime="${E(isoTime(e.ts))}" title="${E(clockTime(e.ts))}">${E(timeAgo(e.ts, now))}</time></div>`
+    + (cast ? `<p class="agh-cast"><i class="fa-solid fa-wand-sparkles" aria-hidden="true"></i> ${E(cast)}</p>` : '')
     + (save ? `<p class="agh-save">${E(save)}</p>` : '')
     + (e.attack ? attackHTML(e.attack, e.targets) : '')
     + (e.effect ? effectHTML(e.effect, Boolean(e.attack), e.targets) : (!e.attack && e.targets.length ? `<p class="agh-for">Targets: ${e.targets.map(t => E(t.name)).join(', ')}</p>` : ''))
     + `</li>`;
 }
 export function listHTML(entries, opts = {}) {
-  if (!entries.length) return `<div class="ag-empty"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><p class="ag-empty__title">No actions yet</p><p class="ag-empty__text">Attacks, heals and damage spells rolled in the panel appear here.</p></div>`;
+  if (!entries.length) return `<div class="ag-empty"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><p class="ag-empty__title">No actions yet</p><p class="ag-empty__text">Casts, attacks, heals and damage spells made in Combat Rolls appear here.</p></div>`;
   return `<ul class="agh-list" aria-label="Recent actions">${entries.map(e => entryHTML(e, opts)).join('')}</ul>`;
 }

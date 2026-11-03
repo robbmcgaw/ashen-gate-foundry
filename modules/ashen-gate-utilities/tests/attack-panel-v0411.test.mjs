@@ -1,4 +1,4 @@
-// 0.41.1 Attack and Damage panel: the roll mode computed from the target, the attacker's conditions and the situation, ending Guiding Bolt, the
+// 0.41.1 Combat Rolls panel: the roll mode computed from the target, the attacker's conditions and the situation, ending Guiding Bolt, the
 // attack recap on the damage step. Mocked Foundry and a mocked dnd5e pipeline: proves our logic and wiring, NOT dnd5e's real behaviour, the canvas,
 // token reads, the real socket between two clients, or the live window. Pure rules are tested with plain objects.
 import test from 'node:test';
@@ -409,7 +409,7 @@ test('the Situational Bonus field is the same markup on the attack and the damag
 });
 test('structure: version strings, README documents the flag and the tables, CHANGELOG, no status words', () => {
   const read = f => readFileSync(new URL(f, import.meta.url), 'utf8');
-  assert.match(read('../CHANGELOG.md'), /^## 0\.43\.0/); assert.equal(JSON.parse(read('../module.json')).version, '0.43.0');
+  assert.match(read('../CHANGELOG.md'), /^## 0\.44\.0/); assert.equal(JSON.parse(read('../module.json')).version, '0.44.0');
   const readme = read('../README.md');
   for (const w of ['grantsAttack', 'roll-grants-table.mjs', 'attackPanelAutoMode', 'consume-grant', 'TARGET_EFFECT_GRANTS']) assert.ok(readme.includes(w), w);
   const src = ['roll-grants-core.mjs', 'roll-grants-table.mjs', 'attack-panel.mjs'].map(f => read(`../scripts/${f}`).replace(/\/\*[\s\S]*?\*\//g, '')).join('');

@@ -1,4 +1,4 @@
-/* ---- 0.40.0 Attack and Damage panel (0.41.0: extras wiring; 0.41.1: modes computed from the target and conditions; 0.42.0: healing, save and damage-only activities, history): the window and the dnd5e wiring. ----
+/* ---- 0.40.0 Combat Rolls panel (0.41.0: extras wiring; 0.41.1: modes computed from the target and conditions; 0.42.0: healing, save and damage-only activities, history): the window and the dnd5e wiring. ----
    One small ApplicationV2 that takes the place of dnd5e's two roll dialogs for item/activity attacks. It is never opened by us: dnd5e's own
    rolling pipeline (BasicRoll.buildConfigure) asks `dialog.applicationClass.configure(config, dialog, message)` for the rolls, and in the pre-roll hooks
    (`dnd5e.preRollAttackV2`, `dnd5e.preRollDamageV2`) we hand it a class whose `configure` shows the panel instead. dnd5e then evaluates, posts the chat
@@ -22,8 +22,8 @@ import {
 } from './panel-extras.mjs';
 import {computeAttackMode, dndFlags, whyLines, grantRows, consumeRequests, MODE_TEXT} from './roll-grants-core.mjs';
 import {APPLIED_STATUSES} from './roll-grants-table.mjs';
-import {saveText} from './action-history-core.mjs';
-import {recordAction, openHistory} from './action-history.mjs';
+import {saveText, findCastEntry} from './action-history-core.mjs';
+import {recordAction, openHistory, allEntries} from './action-history.mjs';
 import {CAST_WAIT, mayTakeCast, rollFollows, sameActivity, controlPatch, assignInto, copyPlain, castVerb, castSummaryLines, bypassReason} from './cast-core.mjs';
 import {buildCastModel, patchFacts, CastUnsupported} from './cast-dnd5e.mjs';
 import {castBodyHTML} from './cast-view.mjs';
@@ -59,15 +59,15 @@ export const setGrantBridge = fn => { grantBridge = typeof fn === 'function' ? f
 const diceMemory = () => safe(() => game.settings.get(ID, SETTING.DICE) ?? {}, {});
 const rememberedMode = () => safe(() => game.settings.get(ID, SETTING.MODE), '');
 export function registerAttackPanelSettings() {
-  game.settings.register(ID, SETTING.ENABLED, {name: 'Utilities: Use the Attack, Damage and Healing panel', scope: 'client', config: false, type: Boolean, default: true});
-  game.settings.register(ID, SETTING.AUTO, {name: 'Utilities: Attack and Damage panel auto-advance', scope: 'client', config: false, type: Boolean, default: true, onChange: () => panel?.rendered && panel.render().catch(() => {})});
-  game.settings.register(ID, SETTING.MODE, {name: 'Utilities: Attack and Damage panel roll mode', scope: 'client', config: false, type: String, default: ''});
-  game.settings.register(ID, SETTING.POSITION, {name: 'Utilities: Attack and Damage panel position', scope: 'client', config: false, type: Object, default: {}});
-  game.settings.register(ID, SETTING.HIDDEN, {name: 'Utilities: Attack and Damage panel options you hide', scope: 'client', config: false, type: Object, default: {}});
-  game.settings.register(ID, SETTING.SHOW_AC_MISS, {name: 'Utilities: Attack and Damage panel shows AC on misses (GM)', scope: 'client', config: false, type: Boolean, default: false});
-  game.settings.register(ID, SETTING.AUTO_MODE, {name: 'Utilities: Auto-detect advantage and disadvantage in the Attack and Damage panel', scope: 'client', config: false, type: Boolean, default: true});
-  game.settings.register(ID, SETTING.CAST, {name: 'Utilities: Attack and Damage panel starts with the Cast step', scope: 'client', config: false, type: Boolean, default: true});
-  game.settings.register(ID, SETTING.DICE, {name: 'Utilities: Attack and Damage panel remembered bonus dice', scope: 'client', config: false, type: Object, default: {}});
+  game.settings.register(ID, SETTING.ENABLED, {name: 'Utilities: Use the Combat Rolls panel', scope: 'client', config: false, type: Boolean, default: true});
+  game.settings.register(ID, SETTING.AUTO, {name: 'Utilities: Combat Rolls panel auto-advance', scope: 'client', config: false, type: Boolean, default: true, onChange: () => panel?.rendered && panel.render().catch(() => {})});
+  game.settings.register(ID, SETTING.MODE, {name: 'Utilities: Combat Rolls panel roll mode', scope: 'client', config: false, type: String, default: ''});
+  game.settings.register(ID, SETTING.POSITION, {name: 'Utilities: Combat Rolls panel position', scope: 'client', config: false, type: Object, default: {}});
+  game.settings.register(ID, SETTING.HIDDEN, {name: 'Utilities: Combat Rolls panel options you hide', scope: 'client', config: false, type: Object, default: {}});
+  game.settings.register(ID, SETTING.SHOW_AC_MISS, {name: 'Utilities: Combat Rolls panel shows AC on misses (GM)', scope: 'client', config: false, type: Boolean, default: false});
+  game.settings.register(ID, SETTING.AUTO_MODE, {name: 'Utilities: Auto-detect advantage and disadvantage in the Combat Rolls panel', scope: 'client', config: false, type: Boolean, default: true});
+  game.settings.register(ID, SETTING.CAST, {name: 'Utilities: Combat Rolls panel starts with the Cast step', scope: 'client', config: false, type: Boolean, default: true});
+  game.settings.register(ID, SETTING.DICE, {name: 'Utilities: Combat Rolls panel remembered bonus dice', scope: 'client', config: false, type: Object, default: {}});
 }
 
 /* ---------- install ---------- */
@@ -85,7 +85,7 @@ export function missingApis() {
 export function installAttackPanel() {
   if (installed) return true;
   const missing = missingApis();
-  if (missing.length) { warnOnce(`The Attack and Damage panel needs ${missing.join(', ')}, which this world does not have.`); return false; }
+  if (missing.length) { warnOnce(`The Combat Rolls panel needs ${missing.join(', ')}, which this world does not have.`); return false; }
   Hooks.on('dnd5e.preUseActivity', onPreUse);
   Hooks.on('dnd5e.postActivityConsumption', onPostConsume);
   Hooks.on('dnd5e.postUseActivity', onPostUse);
@@ -120,7 +120,7 @@ export function onPreAttack(config, dialog, message) {
     const base = diceApps().AttackRollConfigurationDialog;
     if (!mayReplace(dialog, base)) return;
     dialog.applicationClass = adapter('attack', base);
-  } catch (e) { warnOnce('The Attack and Damage panel could not take over this attack roll.', e); }
+  } catch (e) { warnOnce('The Combat Rolls panel could not take over this attack roll.', e); }
 }
 export function onPreDamage(config, dialog, message) {
   try {
@@ -132,14 +132,14 @@ export function onPreDamage(config, dialog, message) {
     // Our own request for the damage step, or a damage roll from the chat card button or a macro.
     if (config.agPanel && !(session && session.id === config.agPanel)) return;
     dialog.applicationClass = adapter('damage', base);
-  } catch (e) { warnOnce('The Attack and Damage panel could not take over this damage roll.', e); }
+  } catch (e) { warnOnce('The Combat Rolls panel could not take over this damage roll.', e); }
 }
 export function onPostAttack(rolls, data) {
   try {
     const s = session;
     if (!s || s.kind !== 'attack' || s.step !== 'rolling' || s.activity !== data?.subject) return;
     attackRolled(s, rolls);
-  } catch (e) { warnOnce('The Attack and Damage panel could not show the attack result.', e); }
+  } catch (e) { warnOnce('The Combat Rolls panel could not show the attack result.', e); }
 }
 
 /**
@@ -152,7 +152,7 @@ export function onPostDamage(rolls, data) {
     const s = session;
     if (!s || s.kind !== 'damage' || s.step !== 'rolling' || s.posting !== 'damage' || s.damageCall || s.activity !== data?.subject) return;
     finishDamage(s, rolls);
-  } catch (e) { warnOnce('The Attack and Damage panel could not show the result.', e); }
+  } catch (e) { warnOnce('The Combat Rolls panel could not show the result.', e); }
 }
 
 /** The player picked other targets while the attack step is open: the computed mode follows (unless they chose a mode themselves). */
@@ -236,13 +236,14 @@ async function configureWith(kind, original, config, dialog, message) {
     cancelPending();
     const s = newSession(kind, config.subject, original, config, dialog, message);
     s.cast = cast;
+    if (cast?.hist) { s.hist = cast.hist; s.origin = cast.hist.link?.origin ?? ''; }
     session = s;
     if (kind === 'attack') { setupAttack(s); } else { setupDamage(s, config, dialog, message); }
     const promise = holdConfigure(s);
     await showPanel();
     return await promise;
   } catch (e) {
-    warnOnce('The Attack and Damage panel hit an error.', e);
+    warnOnce('The Combat Rolls panel hit an error.', e);
     const stale = session; session = null;
     stale?.resolveConfigure?.([]);
     closePanelQuietly();
@@ -265,6 +266,7 @@ function cancelPending() {
    never calls Activity#use. When the use is an attack, heal or damage activity, dnd5e then starts the roll and the same window carries on. */
 const castBase = () => globalThis.dnd5e?.applications?.activity?.ActivityUsageDialog ?? null;
 export function onPreUse(activity, usageConfig, dialogConfig, messageConfig) {
+  lastCast = null;
   try {
     if (!panelEnabled() || !castStepEnabled()) return;
     const base = castBase();
@@ -275,6 +277,7 @@ export function onPreUse(activity, usageConfig, dialogConfig, messageConfig) {
 function castAdapter(base) {
   return class AttackPanelCastAdapter { static create(activity, config, options) { return castWith(base, activity, config, options ?? {}); } };
 }
+let lastCast = null;
 function clearCastTimers(s) { if (!s?.timers) return; clearTimeout(s.timers.stall); clearTimeout(s.timers.roll); s.timers = {}; }
 function refreshCast(s) {
   try { s.model = buildCastModel(s.activity, s.draft, s.options); }
@@ -314,6 +317,9 @@ function castNow(s) {
   const ended = c?.begin && c.end ? c.existing.find(e => e.value === c.end) : null;
   s.cast = {lines: castSummaryLines({slotLabel: picked?.levelLabel ?? '', scalingValue: m?.scaling?.value ?? null,
     concentration: c?.begin ? (ended ? `Ended concentration on ${ended.label}` : `Concentrating on ${s.item?.name ?? 'this'}`) : '', template: Boolean(m?.creation?.value)})};
+  s.cast.entry = {spell: Boolean(s.activity?.isSpell), slot: picked?.levelLabel ?? '', concentration: s.cast.lines.find(l => /concentration/.test(l)) ?? '',
+    template: Boolean(m?.creation?.value), costs: (m?.consumption?.rows ?? []).filter(r => r.kind === 'resource' && r.value).map(r => r.label)};
+  lastCast = {activity: s.activity, cast: s.cast};
   s.error = ''; s.step = 'using';
   const resolve = s.castResolve; s.castResolve = s.castReject = null;
   s.timers.stall = setTimeout(() => castStalled(s), CAST_WAIT.stall);
@@ -333,20 +339,47 @@ export function onPostConsume(activity) {
   try { const s = session; if (s?.kind === 'cast' && s.step === 'using' && sameActivity(s.activity, activity)) clearTimeout(s.timers.stall); } catch (e) { warnOnce('The Cast step could not follow the use.', e); }
 }
 /** dnd5e finished the use. A roll that follows (attack, heal, damage) adopts this window; otherwise the window shows the finished cast. */
-export function onPostUse(activity, usageConfig) {
+export function onPostUse(activity, usageConfig, results) {
+  try { recordCast(activity, results); } catch (e) { logHistoryOnce(e); }
   try {
     const s = session;
     if (!s || s.kind !== 'cast' || s.step !== 'using' || !sameActivity(s.activity, activity)) return;
     clearCastTimers(s);
+    s.usedActivity = activity; s.originId = results?.message?.id ?? '';
     if (rollFollows(activity, usageConfig)) s.timers.roll = setTimeout(() => finishCast(s), CAST_WAIT.roll); else finishCast(s);
   } catch (e) { warnOnce('The Cast step could not follow the use.', e); }
+}
+/** The finished use makes the ONE history entry of this use; the roll that follows fills it in. Never throws. */
+function recordCast(activity, results) {
+  const lc = lastCast;
+  if (!lc || !lc.cast?.entry || lc.cast.hist || !sameActivity(lc.activity, activity)) return;
+  const e = lc.cast.entry, kind = ['attack', 'heal', 'save', 'damage'].includes(activity.type) ? activity.type : 'cast';
+  const fake = {id: 'x', activity, item: activity.item, actor: actorOf(activity)};
+  lc.cast.hist = {id: `${safe(() => game.user.id, 'u')}-${Date.now().toString(36)}-c${++sessionSeq}`, ts: Date.now(), kind, item: {name: activity.item?.name ?? '', img: activity.item?.img || activity.img || ''},
+    actor: fake.actor?.name ?? '', targets: [], attack: null, effect: null, save: saveInfo(activity, a => safe(() => CONFIG.DND5E.abilities[a]?.label, '') || a),
+    cast: {slot: e.slot, concentration: e.concentration, template: e.template, spell: e.spell, costs: e.costs}, link: {origin: results?.message?.id ?? '', activity: activityKey(activity)}};
+  recordAction(lc.cast.hist);
+  lastCast = null;
+}
+/** A save spell has no roll of its own after the cast: its damage is rolled from this button (the same as the chat card's Damage button, through this panel). */
+const canRollDamage = s => s.kind === 'cast' && s.type === 'save' && Boolean(s.activity?.damage?.parts?.length) && typeof (s.usedActivity ?? s.activity)?.rollDamage === 'function';
+/** Rolls the damage of the cast that just finished on the activity as dnd5e left it (scaled); never calls Activity#use. The damage session adopts this window. */
+async function rollDamageFromCast(s) {
+  if (session !== s || s.step !== 'done' || !canRollDamage(s) || s.rollRequested) return;
+  s.rollRequested = true; s.error = '';
+  const a = s.usedActivity ?? s.activity;
+  try {
+    const message = s.originId ? {data: {system: {origin: s.originId}}} : {};
+    await a.rollDamage({}, {}, message);
+  } catch (e) { warnOnce('The damage roll could not start.', e); if (session === s) { s.rollRequested = false; s.error = 'The damage roll could not start. Use the Damage button on the chat card.'; panel?.render(); } return; }
+  if (session === s && s.step === 'done') { s.rollRequested = false; panel?.render(); }
 }
 function finishCast(s) { if (session !== s || s.step !== 'using') return; clearCastTimers(s); s.step = 'done'; panel?.render(); }
 function castStalled(s) { if (session !== s || s.step !== 'using') return; s.step = 'stalled'; panel?.render(); }
 /** The roll that follows a cast takes this window over; returns the cast summary it carries, or null when no cast of this activity is waiting. */
 function adoptCast(activity) {
   const s = session;
-  if (!s || s.kind !== 'cast' || s.step !== 'using' || !sameActivity(s.activity, activity)) return null;
+  if (!s || s.kind !== 'cast' || !(s.step === 'using' || (s.step === 'done' && s.rollRequested)) || !sameActivity(s.activity, activity)) return null;
   clearCastTimers(s); session = null;
   return s.cast ?? {lines: []};
 }
@@ -549,7 +582,7 @@ async function rerollAttack(s, sourceId) {
     s.reroll = {done: true, source: sourceId, sentence: rerollSentence(sourceId, keep, after.total)};
     s.error = spendError;
   } catch (e) {
-    warnOnce('The Attack and Damage panel could not reroll the attack.', e);
+    warnOnce('The Combat Rolls panel could not reroll the attack.', e);
     s.reroll = null; s.error = 'The reroll could not be made, and nothing was spent.';
   }
   panel?.render();
@@ -571,7 +604,7 @@ function startDamage(s) {
     {}, origin ? {data: {system: {origin}}} : {}
   );
   s.damageCall = Promise.resolve(call).then(rolls => finishDamage(s, rolls)).catch(e => {
-    warnOnce('The Attack and Damage panel could not roll the damage.', e);
+    warnOnce('The Combat Rolls panel could not roll the damage.', e);
     s.error = 'The damage roll could not start. Use dnd5e\'s damage button on the chat card.'; s.step = 'result'; s.damageCall = null; panel?.render();
   });
   panel?.render();
@@ -645,8 +678,21 @@ function markUsedRiders(s) {
 let historyWarned = false;
 function logHistoryOnce(err) { if (historyWarned) return; historyWarned = true; try { console.warn(`[${ID}] The history could not record an action; the roll was not affected.`, err ?? ''); } catch { /* no console */ } }
 /** The one history entry of this session: created with the first thing that finishes, then updated in place (the damage after the attack, a reroll). */
+/** Which activity a use or a roll belongs to, as text (ids only, never shown): actor, item, activity. */
+const activityKey = a => [a?.actor?.uuid ?? a?.actor?.id ?? a?.item?.actor?.id ?? '', a?.item?.id ?? '', a?.id ?? ''].join('|');
+/** The usage chat message a roll came from (dnd5e passes `data.system.origin` as the message id, or an object with an id). */
+const originOf = message => { const o = message?.data?.system?.origin ?? message?.system?.origin; return typeof o === 'string' ? o : o?.id ?? ''; };
+/** A cast entry this roll belongs to (same use), copied so the entry keeps its id and is updated in place; null when none can be linked. */
+function linkedCast(s) {
+  if (s.kind === 'attack') return null; // a new attack is a new action; it only continues a cast it was handed (adoptCast)
+  try {
+    const found = findCastEntry(allEntries(), {activity: activityKey(s.activity), origin: s.origin || originOf(s.damage?.message ?? s.message), userId: safe(() => game.user.id, '')});
+    return found ? {...found, targets: [...found.targets]} : null;
+  } catch (e) { logHistoryOnce(e); return null; }
+}
 function histEntry(s) {
-  return (s.hist ??= {id: `${safe(() => game.user.id, 'u')}-${Date.now().toString(36)}-${s.id}`, ts: Date.now(), kind: s.type ?? 'damage', item: {name: s.item?.name ?? '', img: s.item?.img || s.activity?.img || ''},
+  if (!s.hist) s.hist = linkedCast(s);
+  return (s.hist ??= {link: {origin: s.origin || originOf(s.damage?.message ?? s.message), activity: activityKey(s.activity)}, cast: null, id: `${safe(() => game.user.id, 'u')}-${Date.now().toString(36)}-${s.id}`, ts: Date.now(), kind: s.type ?? 'damage', item: {name: s.item?.name ?? '', img: s.item?.img || s.activity?.img || ''},
     actor: s.actor?.name ?? '', targets: [], attack: null, save: saveInfo(s.activity, a => safe(() => CONFIG.DND5E.abilities[a]?.label, '') || a), effect: null});
 }
 function pushHistory(s) { const h = s.hist; h.kind = h.kind === 'attack' && !h.attack ? 'damage' : h.kind; recordAction(h); }
@@ -690,12 +736,12 @@ function panelClass() {
   PanelClass = class AttackDamagePanel extends ApplicationV2 {
     static DEFAULT_OPTIONS = {
       id: PANEL_ID, classes: ['ag-app', 'agp-app'], tag: 'div',
-      window: {title: 'Attack, Damage and Healing', resizable: false, minimizable: true, controls: [
+      window: {title: 'Combat Rolls', resizable: false, minimizable: true, controls: [
         {action: 'agpFallback', icon: 'fa-solid fa-rotate-left', label: 'Use dnd5e\'s dialogs'},
         {action: 'agpHelp', icon: 'fa-solid fa-circle-question', label: 'Help'}
       ]},
       position: {width: PANEL_DEFAULT_WIDTH},
-      actions: {agpFallback: () => fallbackNow(), agpHelp: () => infoDialog('Attack, Damage and Healing Help', panelHelpHtml())}
+      actions: {agpFallback: () => fallbackNow(), agpHelp: () => infoDialog('Combat Rolls Help', panelHelpHtml())}
     };
     async _renderHTML() { return panelHTML(session); }
     _replaceHTML(html, content) {
@@ -952,9 +998,9 @@ function rolledBodyHTML(s) {
 /** The finished cast of an activity with no roll of its own (a save spell, a utility, a check). */
 function castDoneHTML(s) {
   const verb = castVerb(s.activity).step, lines = s.cast?.lines ?? [];
-  const more = s.type === 'save' ? '<p class="ag-field__hint">The targets roll their saves from the chat card. Roll the damage with its Damage button.</p>' : '';
+  const more = s.type === 'save' ? `<p class="ag-field__hint">The targets roll their saves from the chat card.${canRollDamage(s) ? ' Roll the damage here, or with the card\'s Damage button.' : ''}</p>` : '';
   return `<div class="agp-result"><p class="agp-banner agp-banner--hit" role="status" aria-live="polite"><i class="fa-solid fa-wand-sparkles" aria-hidden="true"></i> ${verb === 'Cast' ? 'CAST' : 'USED'}</p>`
-    + (lines.length ? `<ul class="agp-lines">${lines.map(l => `<li>${E(l)}</li>`).join('')}</ul>` : '') + `<p class="ag-field__hint">Posted to chat.</p>${more}</div>`;
+    + (lines.length ? `<ul class="agp-lines">${lines.map(l => `<li>${E(l)}</li>`).join('')}</ul>` : '') + `<p class="ag-field__hint">Posted to chat.</p>${more}${s.error ? `<p class="ag-field__hint is-error" role="alert">${E(s.error)}</p>` : ''}</div>`;
 }
 function castStalledHTML(s) {
   return `<div class="agp-result"><p class="agp-banner agp-banner--unknown" role="alert"><i class="fa-solid fa-circle-question" aria-hidden="true"></i> NOT FINISHED</p><p class="ag-field__hint">dnd5e did not finish this use. If a notice appeared, it says why (for example, no slot or charge left). Nothing was changed by the panel.</p></div>`;
@@ -972,6 +1018,7 @@ function footerHTML(s) {
       return `<footer class="ag-footer">${L('agp-cancel', 'Close')}<span class="ag-footer__status"></span>${P('agp-continue', 'Continue to damage')}</footer>`;
     }
     case 'damage': return `<footer class="ag-footer">${s.attack ? L('agp-back', 'Back to result') : L('agp-cancel', 'Cancel')}<span class="ag-footer__status"></span><button type="submit" form="agp-form" class="ag-btn ag-btn--primary" data-agp-primary>${wordsFor(s.type).roll}</button></footer>`;
+    case 'done': if (canRollDamage(s)) return `<footer class="ag-footer">${L('agp-cancel', 'Close')}<span class="ag-footer__status"></span>${P('agp-roll-damage', 'Roll damage')}</footer>`; return `<footer class="ag-footer"><span class="ag-footer__status"></span>${P('agp-cancel', 'Close')}</footer>`;
     case 'cast': return `<footer class="ag-footer">${L('agp-cancel', 'Cancel')}<span class="ag-footer__status"></span><button type="submit" form="agp-form" class="ag-btn ag-btn--primary" data-agp-primary>${E(castVerb(s.activity).button)}</button></footer>`;
     case 'using': return `<footer class="ag-footer">${L('agp-cancel', 'Close')}<span class="ag-footer__status" role="status">${E(castVerb(s.activity).step === 'Cast' ? 'Casting…' : 'Using…')}</span></footer>`;
     default: return `<footer class="ag-footer"><span class="ag-footer__status"></span>${P('agp-cancel', 'Close')}</footer>`;
@@ -986,19 +1033,19 @@ export function panelHTML(s) {
   return `<div class="agp" data-step="${E(s.step)}">${headHTML(s)}${castLineHTML(s)}<div class="agp-scroll">${body}</div>${footerHTML(s)}</div>`;
 }
 export function panelHelpHtml() {
-  return `<p>The panel's first step, <strong>Cast</strong> (or <strong>Use</strong> for an item or feature), replaces dnd5e's usage window when there is something to choose: the spell slot level with the slots you have left, what changes at that level, whether you will start or end concentration, the costs (slots, charges, uses, ammunition, item quantity) and whether a template is placed. Press <em>Cast spell</em> and dnd5e takes the costs once and posts the card; the same window then carries on to the attack, the damage or the healing. A cantrip or an item with nothing to choose skips this step. Everything shown is what dnd5e works out; <em>Use dnd5e's dialogs</em> in the window menu opens dnd5e's own usage window instead, and <em>Start with the Cast step</em> in Rolls turns the step off.</p><p>The Attack, Damage and Healing panel replaces dnd5e's attack, damage and healing roll windows when you use an item or activity. Roll the attack, see the result and the targets, then roll the damage in the same window. Healing (such as Cure Wounds) and the damage of save spells and damage-only activities (such as Fireball) open the same panel in two steps: configure, then the result with a big total, the breakdown and the targets. A save spell shows its save DC above; the targets roll their own saves from the chat card.</p>`
+  return `<p>The panel's first step, <strong>Cast</strong> (or <strong>Use</strong> for an item or feature), replaces dnd5e's usage window when there is something to choose: the spell slot level with the slots you have left, what changes at that level, whether you will start or end concentration, the costs (slots, charges, uses, ammunition, item quantity) and whether a template is placed. Press <em>Cast spell</em> and dnd5e takes the costs once and posts the card; a save spell then offers <em>Roll damage</em> on the finished card; the cast is recorded in the History and the damage or healing you roll next fills in the same entry; the same window then carries on to the attack, the damage or the healing. A cantrip or an item with nothing to choose skips this step. Everything shown is what dnd5e works out; <em>Use dnd5e's dialogs</em> in the window menu opens dnd5e's own usage window instead, and <em>Start with the Cast step</em> in Rolls turns the step off.</p><p>The Combat Rolls panel replaces dnd5e's attack, damage and healing roll windows when you use an item or activity. Roll the attack, see the result and the targets, then roll the damage in the same window. Healing (such as Cure Wounds) and the damage of save spells and damage-only activities (such as Fireball) open the same panel in two steps: configure, then the result with a big total, the breakdown and the targets. A save spell shows its save DC above; the targets roll their own saves from the chat card.</p>`
     + `<ul><li>The <strong>History</strong> button (clock) in the header opens your last 25 actions, newest first, with the rolls, results, damage or healing and a time. Clear history is at the bottom of that window.</li></ul>`
     + `<ul><li>The Result step shows Hit or Miss only. A target's AC is shown after a hit, never after a miss (the GM can turn on AC on misses in Rolls).</li><li><strong>Auto-advance</strong> moves to damage by itself when the attack hits a target (kept for you on this browser). Off, the panel waits on the result with Continue to damage.</li>`
     + `<li><strong>Triple advantage</strong> rolls three d20 and keeps the highest, when you roll with Advantage.</li>`
     + `<li><strong>Critical hit</strong> is ticked for a critical attack roll. Other cases (a Paralyzed or Unconscious target within 5 feet) are suggested in a note, and you can always tick it yourself.</li>`
-    + `<li><strong>Use dnd5e's dialogs</strong> in the window menu opens dnd5e's own window for this roll. Turn the panel off for good in Utilities, Rolls, Attack and Damage panel.</li>`
+    + `<li><strong>Use dnd5e's dialogs</strong> in the window menu opens dnd5e's own window for this roll. Turn the panel off for good in Utilities, Rolls, Combat Rolls panel.</li>`
     + `<li><strong>Bonus dice</strong> (Bless, Bane, Bardic Inspiration, Hex and similar) appear only when your character has the effect and dnd5e is not already counting it. Tick one to add its die to the roll. Bardic Inspiration is switched off after you roll with it. If its die size cannot be told, pick it once; it is remembered for the character.</li>`
     + `<li><strong>Cover</strong> on the target (half +2, three-quarters +5) is already in its AC; the result shows it. Pick a different cover per target on the Attack step if the token is wrong. Total cover cannot be targeted. The roll itself does not change.</li>`
     + `<li><strong>Once-per-turn damage</strong> such as Sneak Attack is a tick on the Damage step. After you roll damage with it ticked it shows Used this turn until your next turn in combat, the end of combat, or Reset. Outside combat it stays until Reset or the next combat round.</li>`
     + `<li><strong>Two-handed grip</strong> switches a versatile weapon between its normal and versatile damage.</li>`
     + `<li><strong>Reroll</strong> on the Result step spends Heroic Inspiration (you keep the replacement roll) or a Luck Point (you keep the higher roll) after you confirm. It posts a second attack roll marked as a reroll and uses no ammunition. Halfling Lucky is already built into the roll.</li>`
     + `<li><strong>Reminders</strong> are short notes about long range, a hostile creature next to you, Prone and unseen creatures, and weapon mastery. They never change a roll.</li>`
-    + `<li>Hide any of these for yourself in Rolls, Attack and Damage panel, Panel options.</li>`
+    + `<li>Hide any of these for yourself in Rolls, Combat Rolls panel, Panel options.</li>`
     + `<li>Esc closes the panel without rolling.</li></ul>`;
 }
 
@@ -1071,6 +1118,7 @@ function bindPanel(content) {
     if (a === 'agp-cancel') cancel();
     else if (a === 'agp-back') backToResult(s);
     else if (a === 'agp-continue') { s.error = ''; startDamage(s); }
+    else if (a === 'agp-roll-damage') rollDamageFromCast(s);
     else if (a === 'agp-run') runAction(s, b.dataset.agpRun);
     else if (a === 'agp-history') openHistory();
   });
@@ -1097,7 +1145,7 @@ export async function runAction(s, token) {
 /** Entry points for tests that drive the panel without a DOM. */
 export const __panel = {
   submitAttack: () => submitAttack(session), submitDamage: () => submitDamage(session), startDamage: () => startDamage(session),
-  cast: () => castNow(session), castChange: ev => castChanged(session, ev), window: () => panel,
+  cast: () => castNow(session), rollDamage: () => rollDamageFromCast(session), castChange: ev => castChanged(session, ev), window: () => panel,
   fallbackNow, cancel, backToResult: () => backToResult(session), html: () => panelHTML(session),
   endGrants: () => endGrants(session), refresh: () => refreshAttackEffects(session), critFor: () => critFor(session), run: token => runAction(session, token), updatePreview: () => updatePreview({querySelector: () => null, querySelectorAll: () => []})
 };
