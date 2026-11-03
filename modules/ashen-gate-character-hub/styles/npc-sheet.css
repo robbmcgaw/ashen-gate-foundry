@@ -1,0 +1,28 @@
+/* Ashen Gate NPC Sheet (0.74.0). Builds on the Hub's shell classes (agch-*), which apply because the window also carries .agch-app. */
+.agnpc-app .agnpc-vitals { display: grid; grid-template-columns: auto minmax(12rem, 1fr) minmax(14rem, 1.2fr); align-items: center; gap: var(--ag-space-3); }
+.agnpc-app .agnpc-portrait { display: block; width: calc(var(--ag-row-h) * 2.5); height: calc(var(--ag-row-h) * 2.5); object-fit: cover; border-radius: var(--ag-radius); border: 1px solid var(--ag-border); }
+.agnpc-app .agnpc-portrait__btn { padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--ag-radius); }
+.agnpc-app .agnpc-portrait__btn:focus-visible { outline: 2px solid var(--ag-accent); outline-offset: 2px; }
+.agnpc-app .agnpc-hp__adjust { align-items: flex-end; }
+.agnpc-app .agnpc-field { display: grid; gap: 0; font-size: var(--ag-text-xs); color: var(--ag-muted); }
+.agnpc-app .agnpc-hp__amount { width: 7rem; text-align: center; }
+.agnpc-app .agnpc-hint { font-size: var(--ag-text-xs); }
+.agnpc-app .agnpc-split { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "pane rail"; }
+.agnpc-app .agnpc-multi { margin: 0 0 var(--ag-space-2); padding: var(--ag-space-2) var(--ag-space-3); border-left: 3px solid var(--ag-accent); background: var(--agch-bg-sunken); border-radius: var(--ag-radius-sm); font-size: var(--ag-text-sm); }
+.agnpc-app .agnpc-boss { display: grid; gap: var(--ag-space-2); margin-bottom: var(--ag-space-3); }
+.agnpc-app .agnpc-boss .agch-heading { margin: 0; }
+.agnpc-app .agnpc-boss__group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-2); }
+.agnpc-app .agnpc-boss__label { min-width: 9rem; font-weight: 600; }
+.agnpc-app .agnpc-boss__quick { display: inline-flex; align-items: center; gap: var(--ag-space-2); margin-left: auto; }
+.agnpc-app .agnpc-switch { display: inline-flex; align-items: center; gap: var(--ag-space-1); cursor: pointer; }
+.agnpc-app .agnpc-recharge { display: inline-flex; align-items: center; gap: var(--ag-space-1); }
+.agnpc-app .agnpc-codex { display: inline-flex; gap: var(--ag-space-1); }
+.agnpc-app .agch-use[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+.agnpc-app .agnpc-defenses { margin: 0; }
+.agnpc-app .agnpc-skills { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--ag-space-1); }
+.agnpc-app .agnpc-abilities { width: 100%; }
+.agnpc-app .agnpc-notes { display: flex; flex-direction: column; gap: var(--ag-space-2); min-height: 0; }
+.agnpc-app .agnpc-notes__field { display: grid; gap: var(--ag-space-1); }
+.agnpc-app .agnpc-notes__text { width: 100%; min-height: 14rem; resize: vertical; }
+@container (max-width: 900px) { .agnpc-app .agnpc-vitals { grid-template-columns: auto minmax(0, 1fr); } .agnpc-app .agnpc-tiles { grid-column: 1 / -1; } }
+@media (prefers-reduced-motion: reduce) { .agnpc-app * { transition: none; animation: none; } }
