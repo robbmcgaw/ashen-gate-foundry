@@ -497,6 +497,7 @@ test('wiring: versatile toggle changes the damage formula and the damage extras 
 test('wiring: reminders show as short lines on the attack step; the hidden switch removes them', async () => {
   reset(); P.installAttackPanel();
   const actor = mkActor({statuses: new Set(['invisible'])});
+  store.set('attackPanelAutoMode', false); // with automatic detection on (0.41.1) an Invisible attacker is applied, not reminded
   const ctl = await rollAttack(mkActivity(actor));
   assert.match(P.__panel.html(), /Reminder: you are Invisible/);
   P.__panel.cancel(); await ctl.promise;
@@ -531,9 +532,9 @@ test('settings: two new client settings with object defaults; panel options swit
 test('structure: version strings, changelog, README contract, accessibility, no status words', () => {
   const read = f => readFileSync(new URL(f, import.meta.url), 'utf8');
   const mod = JSON.parse(read('../module.json'));
-  assert.equal(mod.version, '0.41.0'); assert.match(mod.download, /ashen-gate-utilities-v0\.41\.0\/ashen-gate-utilities\.zip$/);
-  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.41\.0'/);
-  assert.match(read('../CHANGELOG.md'), /^## 0\.41\.0/);
+  assert.equal(mod.version, '0.41.1'); assert.match(mod.download, /ashen-gate-utilities-v0\.41\.1\/ashen-gate-utilities\.zip$/);
+  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.41\.1'/);
+  assert.match(read('../CHANGELOG.md'), /^## 0\.41\.1/);
   const readme = read('../README.md');
   for (const w of ['`kind`', '`group`', '`order`', '`always`', 'variants', 'oncePerTurn', 'Spend Heroic Inspiration and reroll?', 'Used this turn', 'panel-extras-core.mjs']) assert.ok(readme.includes(w), w);
   const panel = read('../scripts/attack-panel.mjs') + read('../scripts/panel-extras-core.mjs') + read('../scripts/panel-extras.mjs');

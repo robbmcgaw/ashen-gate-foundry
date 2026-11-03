@@ -8,7 +8,7 @@
 import {ID, escapeHTML as E} from './core.mjs';
 
 export const SETTING = Object.freeze({ENABLED: 'attackPanelEnabled', AUTO: 'attackPanelAutoAdvance', MODE: 'attackPanelRollMode', POSITION: 'attackPanelPosition',
-  HIDDEN: 'attackPanelHiddenOptions', DICE: 'attackPanelBonusDice', SHOW_AC_MISS: 'attackPanelShowAcOnMiss'});
+  HIDDEN: 'attackPanelHiddenOptions', DICE: 'attackPanelBonusDice', SHOW_AC_MISS: 'attackPanelShowAcOnMiss', AUTO_MODE: 'attackPanelAutoMode'});
 export const PANEL_ID = 'ashen-gate-utilities-attack-panel';
 export const STEPS = Object.freeze(['attack', 'rolling', 'result', 'damage', 'rolled']);
 /** Fallback for CONFIG.Dice.D20Roll.ADV_MODE (dnd5e 6.0.6 d20-roll.mjs). */
@@ -338,10 +338,10 @@ export function buildEffects({kind = 'attack', actor, item, activity, actionType
   }
   return out;
 }
-export const EFFECT_SOURCE_LABEL = Object.freeze({effect: 'Effect', item: 'Item', condition: 'Condition', feature: 'Character', reminder: 'Rule reminder'});
+export const EFFECT_SOURCE_LABEL = Object.freeze({effect: 'Effect', item: 'Item', condition: 'Condition', feature: 'Character', reminder: 'Rule reminder', target: 'Target', situation: 'Situation'});
 /** Rows for display, applied rows first and reminders last. */
 export function sortEffects(rows) {
-  const order = {effect: 0, item: 1, feature: 2, condition: 3, reminder: 4};
+  const order = {effect: 0, item: 1, target: 2, feature: 3, condition: 4, situation: 5, reminder: 6};
   return [...rows].sort((a, b) => (order[a.source] ?? 9) - (order[b.source] ?? 9));
 }
 

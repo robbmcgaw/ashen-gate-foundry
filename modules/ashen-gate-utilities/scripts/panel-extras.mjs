@@ -2,6 +2,7 @@
    Reads tokens and the once-per-turn markers, writes the markers, spends effects, and listens to combat. Everything is fail-soft: a missing API gives
    null/false and the matching reminder or option is simply absent. The rules live in panel-extras-core.mjs. */
 import {ID} from './core.mjs';
+import {verifyConsume} from './roll-grants-core.mjs';
 import {riderMarkers, combatEvent, tokenDistanceFeet, hostileAdjacent, COVER_BONUS} from './panel-extras-core.mjs';
 
 const safe = (fn, fallback) => { try { return fn(); } catch { return fallback; } };
@@ -71,7 +72,7 @@ export function worldFacts({actor, speaker, targets = []}) {
     const doc = safe(() => fromUuidSync(t.token, {strict: false}), null);
     if (!doc || doc.parent !== att.parent) continue;
     const d = tokenDistanceFeet(a, rectOf(doc, grid.size), grid);
-    if (d !== null) facts.distances.push({name: t.name, feet: d});
+    if (d !== null) facts.distances.push({name: t.name, key: t.token, feet: d});
   }
   facts.hostileAdjacent = safe(() => hostileAdjacent(a, [...att.parent.tokens].filter(x => x.id !== att.id).map(x => rectOf(x, grid.size)), grid), null);
   return facts;
@@ -101,4 +102,17 @@ export async function spendLuckPoint(item) {
   if (!(max > spent)) return false;
   await item.update({'system.uses.spent': spent + 1});
   return true;
+}
+
+/** 0.41.1: ends a one-time grant (Guiding Bolt) on the target. Deleting an effect is what dnd5e does when one expires. */
+export async function endGrantEffect(effect) {
+  if (!effect || typeof effect.delete !== 'function') return false;
+  await effect.delete();
+  return true;
+}
+/** The GM client's side of a player's request (the socket handler in main.mjs calls this after the sender is known). */
+export async function executeConsumeGrant(msg, user) {
+  const effect = await verifyConsume(msg, user, {getMessage: async id => { for (let i = 0; i < 4; i++) { const m = game.messages.get(id); if (m) return m; await new Promise(r => setTimeout(r, 400)); } return null; }, resolveEffect: uuid => fromUuid(uuid)});
+  await endGrantEffect(effect);
+  return `Ended ${effect.name} on ${effect.parent?.name ?? 'the target'}.`;
 }
