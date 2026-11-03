@@ -1,3 +1,11 @@
+## 0.54.1 — 2026-11-03
+
+Fixed: the People list layout. In the GM People tab each person's name and role wrapped one letter per line and the row grew very tall, because the row's chips and the Reveal to… button left the name no width in the narrow list column.
+
+- A row is now avatar, name, role, and the state chips on their own wrapping line; the Reveal to… button stays beside it and does not wrap. The name cell can shrink but keeps a minimum width and wraps at spaces.
+- The People split has a 17 to 22rem list column and a detail pane that takes the rest (stacked on a narrow window).
+- The Reveal to… dialog now has its own spacing (groups, scrolling character list, wrapping tick rows).
+- Tests are mocked Foundry and CSS text checks; they do not draw the window.
 ## 0.54.0 — 2026-11-03
 
 Added: **People**, the NPC Codex moved into the Codex from General Manager, plus two Things changes. The module id, settings and flag namespaces, `ag-codex-things/1` and every saved location and Thing are unchanged. Nothing in General Manager or Character Hub was touched: their NPC Codex keeps working until it is removed there.

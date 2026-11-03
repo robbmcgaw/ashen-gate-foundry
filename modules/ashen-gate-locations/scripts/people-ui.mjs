@@ -100,15 +100,16 @@ export class PeoplePane {
         body: `<div class="ag-rows">${g.items.map(e => this.rowHtml(e)).join('')}</div>`})}</li>`).join('')}</ul>`
       : all.length ? this.empty('fa-filter', 'Nothing matches', 'No people match this search and filter.', btn('people-clear', 'Clear filters', {kind: 'sm', icon: 'fa-solid fa-filter-circle-xmark'}))
         : this.empty('fa-address-book', 'No people yet', 'NPC records (entity type NPC) appear here once you import them with General Manager. Players see a person only after you reveal them.');
-    return `${toolbar}<div class="agl-people ag-split agl-body" data-people="gm">
+    return `${toolbar}<div class="agl-people agl-people--split ag-split agl-body" data-people="gm">
       <aside class="agl-list ag-split__list">${list}<p class="agl-hint">${people().playersCanSee() ? 'Shared with players.' : 'Not shared with players: turn it on in GM Setup.'}</p></aside>
       <section class="agl-detail ag-split__detail" aria-label="Person details">${this.detailHtml(all)}</section></div>`;
   }
   rowHtml(e) {
     const {mark, tip} = this.h, selected = e.id === this.selectedId, role = e.fields.find(f => f.key === 'role')?.value;
-    return `<div class="agl-prow"><button type="button" class="ag-row agl-row${selected ? ' is-selected' : ''}"${selected ? ' aria-current="true"' : ''} data-action="people-select" data-id="${esc(e.id)}">
-      ${portraitHtml(e.img, e.name)}<span class="ag-row__main"><span class="ag-row__title agl-row__name">${esc(e.name)}</span>${role ? `<span class="ag-row__meta">${esc(role)}</span>` : ''}</span>
-      <span class="ag-row__end"><span class="ag-badge${e.discovery.party ? ' ag-badge--ok' : ''}">${esc(e.discoveryLabel)}</span>${e.revealedCount ? `<span class="ag-badge">${e.revealedCount} ${e.revealedCount === 1 ? 'field' : 'fields'}</span>` : ''}${e.onlyYou ? mark('fa-solid fa-lock', 'Only you can see this person') : ''}</span></button>
+    // 0.54.1: name and role on top, the state chips on their own wrapping line under them, so a narrow list column never squeezes the name.
+    return `<div class="agl-prow"><button type="button" class="ag-row agl-row agl-prow__row${selected ? ' is-selected' : ''}"${selected ? ' aria-current="true"' : ''} data-action="people-select" data-id="${esc(e.id)}">
+      ${portraitHtml(e.img, e.name)}<span class="ag-row__main agl-prow__main"><span class="ag-row__title agl-row__name">${esc(e.name)}</span>${role ? `<span class="ag-row__meta">${esc(role)}</span>` : ''}
+        <span class="agl-prow__chips"><span class="ag-badge${e.discovery.party ? ' ag-badge--ok' : ''}">${esc(e.discoveryLabel)}</span>${e.revealedCount ? `<span class="ag-badge">${e.revealedCount} ${e.revealedCount === 1 ? 'field' : 'fields'}</span>` : ''}${e.onlyYou ? mark('fa-solid fa-lock', 'Only you can see this person') : ''}</span></span></button>
       <button type="button" class="ag-btn ag-btn--sm agl-prow__reveal" data-action="people-reveal-to" data-id="${esc(e.id)}" aria-label="Reveal ${esc(e.name)} to players…"${tip(`Reveal ${e.name} to players…`)}><i class="fa-solid fa-eye" aria-hidden="true"></i> Reveal to…</button></div>`;
   }
 
