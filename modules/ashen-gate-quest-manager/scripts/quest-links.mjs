@@ -83,8 +83,27 @@ export function rememberLinkNames(old = {}, ids = [], nameOf = () => null) {
 /* ---- Picker records, one function per kind. Inputs are plain lists from each module's own GM API. ---- */
 export const locationRecords = list => (list ?? []).filter(l => l && typeof l.id === 'string' && l.name)
   .map(l => ({value: l.id, label: l.name, kind: 'location', group: l.region || (l.isRegion ? 'Regions' : 'Other places'), hint: l.type || (l.isRegion ? 'Region' : '')}));
-export const npcRecords = list => (list ?? []).filter(n => n && typeof n.id === 'string' && n.name)
-  .map(n => ({value: n.id, label: n.name, kind: 'npc', hint: n.role || ''}));
+// 0.33.1 People (Codex, api.people, ag-codex-people/1) lists each person with the role inside `fields` ({key:'role', value}); Manager's old
+// api.codex.list had a plain `role`. Either shape gives the same picker record.
+const roleOf = n => {
+  if (typeof n.role === 'string') return n.role;
+  const f = Array.isArray(n.fields) ? n.fields.find(x => x && x.key === 'role') : null;
+  return typeof f?.value === 'string' ? f.value : '';
+};
+export const npcRecords = list => (Array.isArray(list) ? list : []).filter(n => n && typeof n.id === 'string' && n.name)
+  .map(n => ({value: n.id, label: n.name, kind: 'npc', hint: roleOf(n)}));
+/**
+ * The NPC list for the link pickers: Codex's People first, then Manager's deprecated api.codex (a thin forwarder that answers an object
+ * {ok:false, message} when Codex is missing, so only an array counts). Returns an array, or null when neither offers one (links stay read-only).
+ * Never throws.
+ */
+export function npcSourceList({people, codex} = {}) {
+  for (const api of [people, codex]) {
+    if (typeof api?.list !== 'function') continue;
+    try { const out = api.list(); if (Array.isArray(out)) return out; } catch { /* try the next source */ }
+  }
+  return null;
+}
 export const factionRecords = list => (list ?? []).filter(f => f && typeof f.id === 'string' && f.name)
   .map(f => ({value: f.id, label: f.name, kind: 'faction', hint: f.public_role || ''}));
 const KIND_WORD = {quest: 'Quest', work_order: 'Work order', contract: 'Contract'};
