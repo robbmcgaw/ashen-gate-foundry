@@ -202,6 +202,17 @@ export function createPeopleService({game, moduleId, access = () => true, source
       if (!fields && !preset) throw new Error('Choose fields or a preset.');
       return service.setRevealMany(id, {fields, preset, mode: party ? 'party' : 'actors', characters: who});
     },
+    /**
+     * 0.55.0, GM only: the player accounts a "Show to players" reaches. party: every player account; characters (Actor ids or exact names): the accounts that
+     * own those characters. The characters are checked here, so a bad name stops the show before anything is revealed.
+     */
+    showAudience({party = false, characters: who} = {}) {
+      requireGM();
+      const users = [...(game.users?.values?.() ?? game.users?.contents ?? [])].filter(u => u && !u.isGM);
+      if (party) return {userIds: users.map(u => u.id), characterIds: []};
+      const chosen = resolveCharacters(who).map(c => c.id);
+      return {characterIds: chosen, userIds: users.filter(u => actorIdsFor(u).some(id => chosen.includes(id))).map(u => u.id)};
+    },
     /** True while the last bulk reveal on this NPC can still be undone. */
     canUndoReveal: id => { requireGM(); return undoStack.has(id); },
     async undoReveal(id) {

@@ -38,6 +38,23 @@ export function createPeopleApi(deps) {
     /** GM: copies Manager's NPC Codex state to People for every NPC that has none yet. Never changes Manager's flags; safe to run again. See README. */
     copyFromManager: gm((s, opts) => s.copyFromManager(opts)),
     copyPending: gm(s => s.copyPending()),
+    /**
+     * GM (0.55.0): Show to players for a person. Reveals the basics (the `basics` preset: never a GM-only field) to the whole party (`party: true`) or to the
+     * chosen characters (`characters`: Actor ids or exact names), then opens the person in the Codex window of each connected player who owns one of those
+     * characters (or of every connected player for the party) and has People turned on. Offline players see it next time they open the Codex.
+     * Resolves {id, name, revealed: [keys changed], sent, recipients, offline, outside, blocked, skipped}.
+     */
+    async show(id, {party = false, characters: who} = {}) {
+      requireGM();
+      const picked = Array.isArray(who) && who.length > 0;
+      if (party && picked) throw new Error('Show to the party or to characters, not both.');
+      if (!party && !picked) throw new Error('Choose the party or at least one character.');
+      if (!deps.showTargets) throw new Error('Show to Players is unavailable.');
+      const aud = svc().showAudience({party, characters: who});
+      const entry = svc().get(id);
+      const reveal = await svc().revealTo(id, {party, characters: who, preset: 'basics'});
+      return {id, name: entry.name, revealed: [...reveal.changed], ...deps.showTargets.sendPerson(id, aud.userIds)};
+    },
     openRevealTo(id) { requireGM(); return deps.openRevealTo ? deps.openRevealTo(id) : null; },
     // ---- any client ----
     /** Can this user read People now? The GM always; a player needs Player Access, Players can see People (or to be a Test player). Never throws. */

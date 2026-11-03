@@ -19,13 +19,14 @@ import {createOverland, useOverland, overland as travelService} from './overland
 import {createTravelChannel} from './overland-socket.mjs';
 import {createEmbed, EMBED_MODES, EMBED_CONTRACT} from './embed.mjs';
 import {isTestPlayer} from './ag-test-players.mjs';
-import {readThings, writeThings, readThingViews} from './things-store.mjs';
+import {readThings, writeThings, readThingViews, readThingsLayout, writeThingsLayout} from './things-store.mjs';
+import {createTargetShow, SHOW_TYPES} from './show-targets.mjs';
 import {itemAccess, addItemWithNotice, DEFAULT_UNIDENTIFIED_THING_LABEL} from './things.mjs';
 import {createPeopleService, PEOPLE_QUERY, SOURCE_MODULE, rawFlag} from './people-service.mjs';
 import {isNpcDefinition} from './people.mjs';
 import {askRevealTo} from './people-reveal-dialog.mjs';
 
-const VERSION = '0.54.1';
+const VERSION = '0.55.0';
 const playerAccessEnabled = () => game.settings.get(MODULE_ID, 'playerAccessEnabled') === true;
 /** Player Access as `user` (default: this client) sees it: the world setting, or ON for a Test player (ag-test-players/1, set in General Manager). */
 const playerAccessFor = (user = game.user) => playerAccessEnabled() || isTestPlayer(user, game);
@@ -188,7 +189,14 @@ Hooks.once('ready', () => {
   const show = createShowService({users: game.users, currentUser: () => game.user, socket: game.socket, readAll,
     getLocation: ref => game.modules.get(MODULE_ID).api.getLocation(ref), mayOpen, autoOpen: () => game.settings.get(MODULE_ID, 'showOpensWindow') !== false,
     open: ref => LocationsApp.showFromGM(ref), notify: text => ui.notifications?.info(text)});
+  // 0.55.0 "Show to Players" for Things and People (show-targets.mjs): the receiver opens the card only if its own player view (the one the tab draws) returns it.
+  const targetShow = createTargetShow({users: game.users, currentUser: () => game.user, socket: game.socket,
+    mayOpen: (user, kind) => (kind === 'thing' ? playerAccessFor(user) && thingsFor(user) : peopleAccess(user)),
+    getView: async (kind, ref) => { const a = game.modules.get(MODULE_ID).api;
+      return kind === 'thing' ? a.things.mine().find(v => v.key === ref) ?? null : ((await a.people.forPlayer()) ?? []).find(e => e.id === ref) ?? null; },
+    autoOpen: () => game.settings.get(MODULE_ID, 'showOpensWindow') !== false, open: (kind, ref) => LocationsApp.showCardFromGM(kind, ref), notify: text => ui.notifications?.info(text)});
   game.socket?.on?.(SOCKET, (msg, senderId) => {
+    if (SHOW_TYPES.includes(msg?.type)) { targetShow.onSocket(msg, senderId).catch(err => console.warn(`${MODULE_ID} |`, err)); return; }
     if (msg?.type === 'show-location') { show.onSocket(msg, senderId).catch(err => console.warn(`${MODULE_ID} |`, err)); return; }
     if (typeof msg?.type === 'string' && msg.type.startsWith('travel-')) { travel.onSocket(msg, senderId).catch(err => console.warn(`${MODULE_ID} |`, err)); return; }
     if (typeof msg?.type === 'string' && msg.type.startsWith('share-')) sharing.onSocket(msg, senderId).catch(notifyError);
@@ -224,6 +232,7 @@ Hooks.once('ready', () => {
     // 0.42.0: which players count as "this character's player" for the Personal badge in a partner's list (GM: its owners; a player: themself if they own it).
     playersOfActor: actorId => playersOfActor(actorId, {users: game.users, actors: game.actors, viewer: game.user}),
     // 0.54.0: Codex People (people-service.mjs, people-api.mjs). The GM's client answers the players' queries.
+    showTargets: targetShow,
     people: peopleSvc, openPlayerView: id => LocationsApp.showPerson(id), openRevealTo: id => openRevealDialog(id),
     version: VERSION, isGM, playerAccessEnabled: playerAccessFor, playerAccessSetting: playerAccessEnabled, thingsForPlayers: () => thingsFor(),
     // 0.33.0 Travel: the current user and a way to find a scene by uuid (null when this client does not hold it).
@@ -238,7 +247,7 @@ Hooks.once('ready', () => {
     sceneState: () => ({viewingId: globalThis.canvas?.scene?.id ?? null, loading: !!globalThis.canvas?.loading, ready: !!globalThis.canvas?.initialized}),
     setPlayerAccess: value => game.settings.set(MODULE_ID, 'playerAccessEnabled', value),
     // 0.52.0: Codex Things (things-api.mjs). The item is resolved on this client; Open Item checks Foundry's own permission on the live document.
-    things: {readAll: readThings, writeAll: writeThings, readViews: readThingViews, playerIds: () => players().map(u => u.id),
+    things: {readAll: readThings, writeAll: writeThings, readLayout: readThingsLayout, writeLayout: writeThingsLayout, readViews: readThingViews, playerIds: () => players().map(u => u.id),
       resolveItem: async uuid => { try { return (await fromUuid(uuid)) ?? null; } catch { return null; } },
       canOpen: uuid => itemAccess(uuid, game.user),
       open: async uuid => { const doc = await fromUuid(uuid); if (!doc) return ui.notifications.warn('That item is no longer available.'); return doc.sheet.render(true); }},
