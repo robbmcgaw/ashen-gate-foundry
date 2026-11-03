@@ -94,3 +94,13 @@ test('a missed attack changes nothing', async () => {
   assert.ok(!calls.some(c => c[0] === 'applyDamage'));
   assert.equal(victim.system.attributes.hp.value, 5);
 });
+
+test('targets are not touched unless chat cards are on (dnd5e takes the AC from the roll config)', async () => {
+  const off = setupWorld();
+  await off.world.perform('att', opt, 'vic');
+  assert.ok(!off.calls.some(c => c[0] === 'target'), 'no setTarget with cards off');
+  assert.equal(off.calls.find(c => c[0] === 'rollAttack')[1].target, 12, 'the AC is passed explicitly');
+  const on = setupWorld({chatCards: true});
+  await on.world.perform('att', opt, 'vic');
+  assert.ok(on.calls.some(c => c[0] === 'target'));
+});

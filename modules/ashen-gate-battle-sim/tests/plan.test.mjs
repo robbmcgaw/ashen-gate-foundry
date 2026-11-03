@@ -5,7 +5,7 @@ import {normalizeSetup, normalizeParams, effectiveParams, participants, setupPro
 test('defaults: two sides, rules on their defaults', () => {
   const s = normalizeSetup({}, []);
   assert.deepEqual(s.sides.map(x => x.name), ['Side A', 'Side B']);
-  assert.deepEqual(s.rules, {fullStart: true, ambush: false, fledDefeated: true, roundCap: 30, chatCards: false, pan: true});
+  assert.deepEqual(s.rules, {fullStart: true, ambush: false, fledDefeated: true, roundCap: 30, chatCards: false, pan: true, allowFlagWrites: false});
 });
 test('bad values fall back; unknown tokens and sides are dropped', () => {
   const p = normalizeParams({target: 'nonsense', healBelow: 'x', fleeAt: 150});

@@ -12,6 +12,7 @@ export function buildReport(events) {
   const timeline = new Map();
   const note = (round, text) => { if (!timeline.has(round)) timeline.set(round, {round, notes: [], hp: null}); timeline.get(round).notes.push(text); };
   let firstFall = null, skipped = 0;
+  const writes = [];
   const hpDelta = ev => (ev.targetHp ? Math.max(0, ev.targetHp.before - ev.targetHp.after) : 0);
   for (const ev of events) {
     const a = row(ev.actor), t = row(ev.target);
@@ -32,7 +33,8 @@ export function buildReport(events) {
     } else if (ev.kind === 'fled') {
       const v = row(ev.actor); if (v) { v.state = 'fled'; v.fellRound = ev.round; }
       note(ev.round, describe(ev).text);
-    } else if (ev.kind === 'skipped') skipped++;
+    } else if (ev.kind === 'write') writes.push(ev);
+    else if (ev.kind === 'skipped') skipped++;
     else if (ev.kind === 'roundEnd') {
       if (!timeline.has(ev.round)) timeline.set(ev.round, {round: ev.round, notes: [], hp: null});
       timeline.get(ev.round).hp = ev.hp.map(h => ({name: by.get(h.id)?.name ?? '', hp: h.hp, state: h.state}));
@@ -42,7 +44,7 @@ export function buildReport(events) {
   const rounds = Math.max(0, ...events.map(e => e.round ?? 0));
   const sides = start.sides.map(s => ({...s, creatures: [...by.values()].filter(c => c.side === s.key)}));
   for (const s of sides) { s.dealt = s.creatures.reduce((n, c) => n + c.dealt, 0); s.taken = s.creatures.reduce((n, c) => n + c.taken, 0); s.standing = s.creatures.filter(c => c.state === 'up').length; }
-  return {winner: end?.winner ?? null, winnerName: end?.winnerName ?? null, reason: end?.reason ?? 'The run did not finish.', stopped: Boolean(end?.stopped), rounds, firstFall, skipped, sides, timeline: [...timeline.values()].sort((x, y) => x.round - y.round)};
+  return {winner: end?.winner ?? null, winnerName: end?.winnerName ?? null, reason: end?.reason ?? 'The run did not finish.', stopped: Boolean(end?.stopped), rounds, firstFall, skipped, writes: writes.map(w => ({verdict: w.verdict, text: w.text, actor: w.actor, count: w.count})), sides, timeline: [...timeline.values()].sort((x, y) => x.round - y.round)};
 }
 
 /** Short plain text for the GM-only chat summary and for copying. */
@@ -54,6 +56,7 @@ export function summaryText(report) {
     lines.push(`${s.name}: ${s.standing} of ${s.creatures.length} standing, ${s.dealt} damage dealt, ${s.taken} taken.`);
     for (const c of s.creatures) lines.push(`  ${c.name}: ${c.dealt} dealt, ${c.taken} taken, ${c.hits} hits, ${c.misses} misses, ${c.crits} crits, ${c.healGiven} healed, ${c.kills} kills, ${c.state === 'up' ? 'standing' : c.state}.`);
   }
+  if (report.writes?.length) lines.push(`${report.writes.length} write${report.writes.length === 1 ? '' : 's'} to real actors ${report.writes.length === 1 ? 'was' : 'were'} blocked or allowed (see Results).`);
   if (report.skipped) lines.push(`${report.skipped} action${report.skipped === 1 ? ' was' : 's were'} skipped (see the running report).`);
   return lines.join('\n');
 }

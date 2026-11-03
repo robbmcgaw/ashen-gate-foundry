@@ -18,6 +18,10 @@ Battle Sim plays a fight out on a **sim scene** with real dnd5e rolls. Tokens mo
 - **Run**: speed (Watch, Fast, Instant), Pause, Step, Stop, and the running report. Open "Why" on a line to see the choice.
 - **Results**: the report, **Copy summary**, **Post summary to chat (GM only)…**.
 
+## Other modules
+
+The sim creates a real Foundry combat on the sim scene, so other installed modules may react (for example movement restrictions or targeting helpers). A write to a real actor is never let through: it is cancelled and listed under **Writes to real actors** in Results. System data, items and effects stop the run; flag-only writes by another module are listed and the run goes on. Setup → Rules has **Allow other modules' flag writes on real actors during a run** (off by default), which lets only third-party flag writes through and lists each as Allowed.
+
 ## API
 
 `api.makeTestCopy(scene)` resolves `{scene, skippedTokens}` (the new test copy, how many actorless tokens were not copied, and `notes` about effects ended on the copies), not a scene. `markScene` resolves `{scene, notes}`, `resetScene` `{…plan, notes}` and `addCreature` `{tokens, notes}`. Every call is GM only.

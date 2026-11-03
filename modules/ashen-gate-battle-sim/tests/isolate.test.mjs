@@ -51,9 +51,9 @@ test('a simulated concentration drop afterwards never touches a real effect; the
   let said = '';
   runtime.onViolation = m => { said = m; };
   const realEffect = {documentName: 'ActiveEffect', name: 'Bless', parent: {documentName: 'Actor', name: 'Fighter', isToken: false}};
-  await working(async () => assert.equal(checkWrite(realEffect), false));
+  await working(async () => assert.equal(checkWrite(realEffect, 'preDeleteActiveEffect'), false));
   assert.match(said, /while \[TEST\] Cleric was acting/);
-  assert.match(said, /still pointed at a real document/);
+  assert.match(said, /Bless/);
   runtime.active = null; runtime.onViolation = null;
   assert.equal(guardDecision({documentName: 'ActiveEffect', name: 'x', parent: cleric}, 'S').allow, true, 'sim token actors stay writable');
 });

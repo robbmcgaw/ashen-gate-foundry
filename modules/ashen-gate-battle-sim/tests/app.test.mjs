@@ -26,7 +26,7 @@ function fakeContent() {
   return c;
 }
 
-const baseCtx = (over = {}) => ({version: '0.1.3', tab: 'setup', subtab: 'scene', speed: 'watch', draft: normalizeSetup({}, []), tokens: [], counts: {}, dirty: false, running: false, selectedToken: null,
+const baseCtx = (over = {}) => ({version: '0.1.4', tab: 'setup', subtab: 'scene', speed: 'watch', draft: normalizeSetup({}, []), tokens: [], counts: {}, dirty: false, running: false, selectedToken: null,
   run: {status: 'idle', round: 0, events: []}, report: null, scene: {id: 'S', name: '[TEST] Arena', sim: null}, simScenes: [], blocked: '', runBlocked: 'View a sim scene to run.', ...over});
 
 test('scroll positions and focus survive a re-render', () => {
@@ -64,7 +64,7 @@ test('a non-GM cannot construct the window', () => {
 test('window: header, three tabs, GM wording, empty states, footer primary on the right', () => {
   const html = windowHtml(baseCtx());
   assert.match(html, /<h1><span class="ag-header__brand">Ashen Gate<\/span> \| Battle Sim<\/h1>/);
-  assert.match(html, /class="ag-version">v0\.1\.3/);
+  assert.match(html, /class="ag-version">v0\.1\.4/);
   for (const t of ['Setup', 'Run', 'Results']) assert.ok(html.includes(`</i>${t}</button>`) || html.includes(`${t}</button>`));
   assert.match(html, /Make a test copy of this scene…/);
   assert.match(html, /Mark this scene as a sim scene…/);
@@ -98,4 +98,15 @@ test('creatures tab: a blocked token shows its reason in words, with no raw ids'
   assert.match(html, /This token is linked to its actor\./);
   assert.match(html, /Multiattack \(Not modelled\.\)/);
   assert.doesNotMatch(html.replace(/data-[a-z-]+="[^"]*"|value="[^"]*"/g, ''), /TKN123/);
+});
+
+test('rules tab has the flag-write toggle (off by default); run tab discloses other modules; help explains', async () => {
+  const rules = windowHtml(baseCtx({subtab: 'rules', scene: {id: 'S', name: 'x', sim: {kind: 'copy'}}}));
+  assert.match(rules, /Allow other modules&#39; flag writes on real actors during a run/);
+  assert.doesNotMatch(rules, /data-bind="rule:allowFlagWrites" checked/);
+  assert.match(windowHtml(baseCtx({tab: 'run'})), /Other installed modules may react to the sim's combat/);
+  const { helpHtml } = await import('../scripts/help.mjs');
+  assert.match(helpHtml(), /Writes to real actors/);
+  const res = windowHtml(baseCtx({tab: 'results', report: {winner: null, rounds: 1, reason: 'x', sides: [], timeline: [], writes: [{verdict: 'flags', text: 'Blocked a flag write on the real actor Quest.'}]}}));
+  assert.match(res, /Writes to real actors/); assert.match(res, /Blocked a flag write on the real actor Quest/);
 });

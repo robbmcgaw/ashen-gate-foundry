@@ -10,8 +10,8 @@ test('the write guard only watches while the sim is working, and cancels foreign
   runtime.active = {sceneId: 'S1', chatCards: false};
   let said = null; runtime.onViolation = m => { said = m; };
   assert.equal(checkWrite(realActor), true, 'idle: not watching');
-  await working(async () => { assert.equal(checkWrite(realActor), false); });
-  assert.match(said, /^Guard: a real actor/);
+  await working(async () => { assert.equal(checkWrite(realActor, 'preUpdateActor', {'system.attributes.hp.value': 3}), false); });
+  assert.match(said, /^Guard: stopped\. Blocked a change to the real actor on \[TEST\] Real: system\.attributes\.hp\.value\./);
   assert.equal(runtime.busy, 0);
   runtime.active = null; runtime.onViolation = null;
 });

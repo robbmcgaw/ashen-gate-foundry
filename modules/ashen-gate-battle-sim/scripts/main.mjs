@@ -19,7 +19,7 @@ Hooks.once('ready', () => {
   if (mod) mod.api = createApi({open});
   // Write guard: while the sim is working, a change to a real actor or another scene is cancelled and the run stops.
   for (const hook of ['preUpdateActor', 'preUpdateItem', 'preCreateItem', 'preDeleteItem', 'preCreateActiveEffect', 'preUpdateActiveEffect', 'preDeleteActiveEffect', 'preUpdateActorDelta', 'preUpdateToken', 'preUpdateCombat', 'preUpdateCombatant']) {
-    Hooks.on(hook, doc => checkWrite(doc));
+    Hooks.on(hook, (doc, changes, options) => checkWrite(doc, hook, changes, options));
   }
   Hooks.on('preCreateChatMessage', message => checkChat(message));
   console.info(`${MODULE_ID} | ${VERSION} ready`);
