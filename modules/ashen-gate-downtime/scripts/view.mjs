@@ -210,7 +210,7 @@ export function setupHtml(c) {
       ${checkbox('carryOver', 'Keep unspent time for the next downtime', d.carryOver, 'The default for a new downtime. You can change it per downtime.')}
       ${checkbox('requireApproval', 'Require GM approval', d.requireApproval, 'On: every request waits for you. An activity can also ask for approval itself.')}</div>`,
     scribing: `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Scribing</h3></div>
-      <p class="ag-field__hint">Copying a spell into a spellbook. The time and gold come from the spell's level.</p>
+      <p class="ag-field__hint">Copying a spell into a spellbook. The time and gold come from the spell's level. Default 50 gp and 1 day per spell level, editable.</p>
       <div class="ag-form-grid">${field(`${cap(u)}s per spell level`, `<input type="number" min="1" max="50" step="1" data-bind="scribing:slotsPerLevel" value="${esc(d.scribing.slotsPerLevel)}">`)}
       ${field('Gold per spell level', `<input type="number" min="0" step="1" data-bind="scribing:goldPerLevel" value="${esc(d.scribing.goldPerLevel)}">`)}</div></div>`,
     camp: `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Campsite</h3></div>

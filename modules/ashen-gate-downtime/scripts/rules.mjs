@@ -1,15 +1,15 @@
 /**
  * Pure rules for Downtime: settings, slot arithmetic and request checks. No Foundry globals, no invented mechanics:
  * the only numbers here are technical bounds, the editable starting values in DEFAULT_CONFIG (plain seeds the GM changes
- * in GM Setup, not rules), and the one cited rule value, the Scribing gold per spell level (see DEFAULT_CONFIG).
+ * in GM Setup, not rules), and Robb's Scribing decision (see DEFAULT_CONFIG).
  */
 import {LIMITS, PERIOD_TYPES, INTERVAL_TYPES, SURFACES, LIVE_STATUSES} from './constants.mjs';
 
 /**
  * Editable starting values for a fresh install. Short 1 and Long 2 intervals are Robb's answer (2026-11-03); a stored value, such as an older 7, is the GM's own and wins.
  * Extended has no setting: the GM types a whole number when setting up a period.
- * `scribing.goldPerLevel` 50 is the 2024 spell-scribing rule (50 gp per spell level) quoted from memory: UNVERIFIED against the book.
- * `scribing.slotsPerLevel` 1 is a seed for "adjustable days per spell level"; the rule itself is 2 hours per level.
+ * Scribing defaults are Robb's decision (2026-11-03): 50 gp and 1 downtime day (one slot) per spell level. The GM can change both
+ * per level in GM Setup; a saved value is never replaced, the defaults only fill values that were never set.
  */
 export const DEFAULT_CONFIG = Object.freeze({
   intervals: Object.freeze({short: 1, long: 2}),

@@ -108,3 +108,15 @@ test('crafting: free text and an effort; Short and Long use the period counts, E
   assert.match(costOf(craft, {what: 'x', effort: 'huge'}, cfg).error, /Choose the effort/);
   assert.deepEqual(costOf(act('DT-ACT-RESEARCH'), {span: 2, details: 'free text'}, cfg).inputs, {details: 'free text'});
 });
+
+test('Scribing defaults are 50 gp and 1 day per spell level; saved values are kept', () => {
+  const fresh = normalizeConfig(undefined);
+  assert.deepEqual(fresh.scribing, {slotsPerLevel: 1, goldPerLevel: 50});
+  assert.equal(fresh.unit, 'day');
+  assert.deepEqual(costOf(act('DT-ACT-SCRIBING'), {spell: '[TEST] Fireball', level: 3}, fresh), {span: 3, gold: 150, inputs: {details: '', spell: '[TEST] Fireball', level: 3}}, 'level 3 charges 3 days and 150 gp');
+  const saved = normalizeConfig({scribing: {slotsPerLevel: 4, goldPerLevel: 25}});
+  assert.deepEqual(saved.scribing, {slotsPerLevel: 4, goldPerLevel: 25}, 'values a world already saved are not replaced');
+  assert.deepEqual(scribingCost(2, saved), {span: 8, gold: 50});
+  assert.deepEqual(normalizeConfig({scribing: {goldPerLevel: 0}}).scribing, {slotsPerLevel: 1, goldPerLevel: 0}, 'a saved 0 gp stays; only the unset time takes its default');
+  assert.deepEqual(scribingCost(0, fresh), {span: null, gold: null, ask: true}, 'a cantrip stays null');
+});
