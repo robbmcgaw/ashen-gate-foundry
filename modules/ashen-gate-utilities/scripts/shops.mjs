@@ -389,14 +389,14 @@ export function settlementSelect(d,{attr='data-shop-field',hint}={}){
  if(!locationsApi())return null;
  const towns=settlements(),all=locationMap(),cur=d.locationId&&!towns.some(l=>l.id===d.locationId)?opt(d.locationId,settlementOptionLabel(all.get(d.locationId)),d.locationId):'';
  const words=SETTLEMENT_WORDS.map(w=>w[0].toUpperCase()+w.slice(1)).join(', ');
- return `<label class="ag-field">Settlement<select ${attr}="locationId"><option value="">None</option>${towns.map(l=>opt(l.id,l.name,d.locationId)).join('')}${cur}</select><span class="ag-field__hint">${towns.length?E(hint??'Settlements from Locations. Players see the name only once it is revealed in Locations.'):`No settlements in Locations yet. A location counts when its Type names one (${E(words)}).`}</span></label>`;
+ return `<label class="ag-field">Settlement<select ${attr}="locationId"><option value="">None</option>${towns.map(l=>opt(l.id,l.name,d.locationId)).join('')}${cur}</select><span class="ag-field__hint">${towns.length?E(hint??'Settlements from Codex. Players see the name only once it is revealed in Codex.'):`No settlements in Codex yet. A location counts when its Type names one (${E(words)}).`}</span></label>`;
 }
 /** 0.24.0: Settlement: a select of Locations' settlements, or a typed name when Locations is not active. */
 function settlementField(d){
  const typed=hint=>`<label class="ag-field">Settlement${loc?' (typed)':''}<input type="text" maxlength="${MERCHANT_NAME_MAX}" data-shop-field="settlement" value="${E(d.settlement??'')}" placeholder="Town or city name"><span class="ag-field__hint">${hint}</span></label>`;
  const loc=locationsApi();
- if(!loc)return typed('Ashen Gate | Locations is not active, so type the settlement. Players see this name.');
- return settlementSelect(d)+(d.settlement?typed('Typed while Locations was off. Used only when no settlement is picked above.'):'');
+ if(!loc)return typed('Ashen Gate | Codex is not active, so type the settlement. Players see this name.');
+ return settlementSelect(d)+(d.settlement?typed('Typed while Codex was off. Used only when no settlement is picked above.'):'');
 }
 /** 0.26.0: actions in an editor that change the saved record at once (not the draft) carry this badge. */
 const appliesNow=`<span class="ag-badge ag-badge--warn agu-now" ${tip('These buttons change the saved shop now; they do not wait for Save Changes')}>${icon('fa-bolt')} Applies now</span>`;

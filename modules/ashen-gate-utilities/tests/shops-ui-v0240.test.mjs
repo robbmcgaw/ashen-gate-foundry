@@ -146,7 +146,7 @@ test('GM editor without Locations: Settlement is a text field; saved, shown to p
  locationsActive=false;
  try{
   const {app,html}=await render(gm,app=>{app.shopDraft=shopsMod.draftFrom(api.get(SHOP));app.shopDraft.locationId=null;app.shopSub='editor';});
-  assert.match(html,/<label class="ag-field">Settlement<input type="text" maxlength="120" data-shop-field="settlement" value="" placeholder="Town or city name"><span class="ag-field__hint">Ashen Gate \| Locations is not active, so type the settlement\. Players see this name\.<\/span><\/label>/);
+  assert.match(html,/<label class="ag-field">Settlement<input type="text" maxlength="120" data-shop-field="settlement" value="" placeholder="Town or city name"><span class="ag-field__hint">Ashen Gate \| Codex is not active, so type the settlement\. Players see this name\.<\/span><\/label>/);
   assert.doesNotMatch(html,/data-shop-field="locationId"/);
   app.shopDraft.settlement='[TEST] Hamlet';
   await as(gm,()=>shopsMod.handleShops(app,'shop-save',{dataset:{}},{render:async()=>{},root:{}}));
@@ -155,7 +155,7 @@ test('GM editor without Locations: Settlement is a text field; saved, shown to p
   assert.match((await render(gm,app=>{app.shopSub='list';app.shopDraft=null;})).html,/<h3 class="ag-eyebrow">\[TEST\] Hamlet · 1<\/h3>/);
  }finally{locationsActive=true;}
  const back=(await render(gm,app=>{app.shopDraft=shopsMod.draftFrom(api.get(SHOP));app.shopSub='editor';})).html;
- assert.match(back,/Settlement \(typed\)<input[^>]*data-shop-field="settlement" value="\[TEST\] Hamlet"[\s\S]*Typed while Locations was off/,'kept and still editable once Locations is back');
+ assert.match(back,/Settlement \(typed\)<input[^>]*data-shop-field="settlement" value="\[TEST\] Hamlet"[\s\S]*Typed while Codex was off/,'kept and still editable once Locations is back');
 });
 test('GM editor: lines grouped by category; each item\'s picture and name show its tooltip and open it',async()=>{
  const {html}=await render(gm,app=>{app.shopDraft=shopsMod.draftFrom(api.get(SHOP));app.shopSub='editor';app.shopEdTab='items';});
