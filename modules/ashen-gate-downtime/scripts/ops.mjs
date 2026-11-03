@@ -95,7 +95,10 @@ export function presentPeriod(state, env) {
 /** Closes the period. Requests still waiting are cancelled; unspent slots are kept for next time only when the period's carry over is on. */
 export function closePeriod(state, env) {
   const p = open(state);
-  for (const r of requestList(p)) if (r.status === 'pending') { r.status = 'cancelled'; r.reply = r.reply || 'The downtime ended before the GM answered.'; }
+  for (const r of requestList(p)) if (r.status === 'pending') {
+    r.status = 'cancelled'; r.reply = r.reply || 'The downtime ended before the GM answered.';
+    event(state, p, env, {type: 'cancelled', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)}: ${env.library[r.activityId]?.name ?? 'Activity'} cancelled because the downtime ended.`});
+  }
   for (const part of p.participants) {
     const unspent = Math.max(0, capacityOf(p, part.actorId) - slotMap(p, part.actorId).size);
     if (p.carryOver && unspent > 0) state.carry[part.actorId] = unspent; else delete state.carry[part.actorId];
@@ -129,7 +132,7 @@ export function submitRequest(state, input, who, env) {
   const status = who.isGM || !approvalNeeded(activity, env.cfg) ? 'approved' : 'pending';
   const r = {
     id: nextId(state, 'DT-REQ'), periodId: p.id, actorId: input.actorId, userId: who.userId, activityId: activity.id, external: null,
-    start: input.start, span: c.span, inputs: c.inputs, status, gold: c.gold, pay_source: activity.pay_source, reply: '', gm_note: '',
+    start: input.start, span: c.span, inputs: c.inputs, effort: c.effort ?? null, status, gold: c.gold, pay_source: activity.pay_source, reply: '', gm_note: '',
     result: {text: '', released: false, announced: false}, created: env.now(),
   };
   p.requests[r.id] = r;
@@ -250,7 +253,7 @@ export function chargeSlots(state, input, who, env) {
   if (p.maxActivities !== null && p.maxActivities !== undefined && liveRequests(p, input.actorId).length >= p.maxActivities) refuse(`This downtime allows ${p.maxActivities} ${p.maxActivities === 1 ? 'activity' : 'activities'} each.`);
   const r = {
     id: nextId(state, 'DT-REQ'), periodId: p.id, actorId: input.actorId, userId: who.userId, activityId: null, external: {source: input.source, reason: input.reason ?? ''},
-    start, span: amount, inputs: {details: input.reason ?? ''}, status: 'approved', gold: null, pay_source: 'gm', reply: '', gm_note: '',
+    start, span: amount, inputs: {details: input.reason ?? ''}, effort: null, status: 'approved', gold: null, pay_source: 'gm', reply: '', gm_note: '',
     result: {text: '', released: false, announced: false}, created: env.now(),
   };
   p.requests[r.id] = r;

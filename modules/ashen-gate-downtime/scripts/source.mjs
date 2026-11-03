@@ -49,6 +49,7 @@ export function validateActivity(rec, {where = ''} = {}) {
   if ('requires_approval' in rec && rec.requires_approval !== null && typeof rec.requires_approval !== 'boolean') bad('requires_approval must be true, false or null (follow the module setting).');
   if ('visibility' in rec && !VISIBILITIES.includes(rec.visibility)) bad(`visibility must be one of ${VISIBILITIES.join(', ')}.`);
   if ('adapter' in rec && rec.adapter !== null && !(typeof rec.adapter === 'string' && ADAPTER.test(rec.adapter))) bad('adapter must be null or look like module.action.');
+  if (rec.kind === 'crafting' && rec.slots !== null) bad('a crafting activity takes its time from the effort the player picks (Short, Long or Extended), so slots must be null.');
   if (rec.kind === 'scribing' && (rec.slots !== null || rec.gold !== null)) bad('a scribing activity takes its time and gold from GM Setup, so slots and gold must be null.');
   return errors;
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {extendedValue, DEFAULT_CONFIG, normalizeConfig, configProblems, periodLength, scribingCost, costOf, requestProblems, approvalNeeded, budgetOf, slotMap, countLabel, capacityOf} from '../scripts/rules.mjs';
+import {effortSpan, extendedValue, DEFAULT_CONFIG, normalizeConfig, configProblems, periodLength, scribingCost, costOf, requestProblems, approvalNeeded, budgetOf, slotMap, countLabel, capacityOf} from '../scripts/rules.mjs';
 import {STARTER_ACTIVITIES} from '../scripts/starter.mjs';
 
 const cfg = normalizeConfig({});
@@ -45,7 +45,8 @@ test('period length: Short and Long use the configured counts, Extended any whol
 test('scribing cost comes from GM Setup per spell level', () => {
   assert.deepEqual(scribingCost(3, cfg), {span: 3, gold: 150});
   assert.deepEqual(scribingCost(2, {...cfg, scribing: {slotsPerLevel: 2, goldPerLevel: 25}}), {span: 4, gold: 50});
-  assert.ok(scribingCost(0, cfg).error);
+  assert.deepEqual(scribingCost(0, cfg), {span: null, gold: null, ask: true}, 'a cantrip has no rule value: nothing is invented');
+  assert.ok(scribingCost(-1, cfg).error);
   assert.ok(scribingCost(10, cfg).error);
   assert.ok(scribingCost(1.5, cfg).error);
 });
@@ -56,7 +57,9 @@ test('costOf: fixed time, player-chosen time, scribing needs a spell and level; 
   assert.deepEqual(costOf({...act('DT-ACT-WORKING'), slots: 2, gold: 10}, {span: 9}, cfg), {span: 2, gold: 10, inputs: {details: ''}});
   assert.deepEqual(costOf(act('DT-ACT-SCRIBING'), {spell: '[TEST] Spark', level: 2}, cfg), {span: 2, gold: 100, inputs: {details: '', spell: '[TEST] Spark', level: 2}});
   assert.match(costOf(act('DT-ACT-SCRIBING'), {level: 2}, cfg).error, /Name the spell/);
-  assert.match(costOf(act('DT-ACT-SCRIBING'), {spell: 'x', level: 0}, cfg).error, /Spell level/);
+  assert.match(costOf(act('DT-ACT-SCRIBING'), {spell: 'x', level: 10}, cfg).error, /Spell level/);
+  assert.match(costOf(act('DT-ACT-SCRIBING'), {spell: 'x', level: 0}, cfg).error, /cantrip has no set time/);
+  assert.deepEqual(costOf(act('DT-ACT-SCRIBING'), {spell: 'x', level: 0, span: 3}, cfg), {span: 3, gold: null, inputs: {details: '', spell: 'x', level: 0}});
   assert.match(costOf(act('DT-ACT-WORKING'), {span: 1, details: 'x'.repeat(501)}, cfg).error, /Details/);
 });
 
@@ -85,11 +88,23 @@ test('a rejected or cancelled request frees its slots; budget is computed from t
   assert.equal(capacityOf(period({participants: [{actorId: 'A1', extra: 2}]}), 'A1'), 9);
 });
 
-test('approval: the module setting applies; an activity can also insist; nothing is skipped while the setting is on', () => {
+test('approval: the module setting is the default; an activity\'s own true or false wins, even false while the setting is on', () => {
   assert.equal(approvalNeeded({requires_approval: null}, cfg), true);
-  assert.equal(approvalNeeded({requires_approval: false}, cfg), true);
+  assert.equal(approvalNeeded({requires_approval: false}, cfg), false);
   assert.equal(approvalNeeded({requires_approval: null}, {...cfg, requireApproval: false}), false);
   assert.equal(approvalNeeded({requires_approval: true}, {...cfg, requireApproval: false}), true);
 });
 
 test('plural labels', () => { assert.equal(countLabel(1, 'day'), '1 day'); assert.equal(countLabel(0, 'week'), '0 weeks'); });
+
+test('crafting: free text and an effort; Short and Long use the period counts, Extended is proposed and set by the GM', () => {
+  const craft = act('DT-ACT-CRAFTING');
+  assert.deepEqual([effortSpan('short', cfg), effortSpan('long', cfg), effortSpan('extended', cfg)], [1, 2, null]);
+  assert.deepEqual(costOf(craft, {what: ' [TEST] Rope ', effort: 'short', details: 'n', span: 9}, cfg), {span: 1, gold: null, inputs: {details: 'n', what: '[TEST] Rope'}, effort: 'short'});
+  assert.equal(costOf(craft, {what: 'x', effort: 'long'}, cfg).span, 2);
+  assert.equal(costOf(craft, {what: 'x', effort: 'extended', span: 5}, cfg).span, 5);
+  assert.match(costOf(craft, {what: 'x', effort: 'extended'}, cfg).error, /Extended effort needs/);
+  assert.match(costOf(craft, {what: '', effort: 'short'}, cfg).error, /what you are making/);
+  assert.match(costOf(craft, {what: 'x', effort: 'huge'}, cfg).error, /Choose the effort/);
+  assert.deepEqual(costOf(act('DT-ACT-RESEARCH'), {span: 2, details: 'free text'}, cfg).inputs, {details: 'free text'});
+});

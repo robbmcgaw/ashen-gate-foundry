@@ -16,7 +16,7 @@ const num = v => (v === '' || v === null || v === undefined ? null : Number(v));
 
 /** A new permanent activity id, DT-ACT-<NAME>, unique among the ids in use. */
 export const newActivityId = (name, taken) => generateId('DT', `ACT ${idSlug(name) || 'ACTIVITY'}`, taken);
-const blankForm = () => ({activityId: '', start: '', span: '', details: '', spell: '', level: ''});
+const blankForm = () => ({activityId: '', start: '', span: '', details: '', spell: '', level: '', what: '', effort: ''});
 const blankPeriod = cfg => ({type: 'short', extendedDays: '', label: '', maxActivities: str(cfg.maxActivities), carryOver: cfg.carryOver, activities: null, participants: null});
 const setupFrom = (cfg, access) => ({
   intervals: Object.fromEntries(INTERVAL_TYPES.map(t => [t, str(cfg.intervals[t])])), unit: cfg.unit, requireApproval: cfg.requireApproval, carryOver: cfg.carryOver, maxActivities: str(cfg.maxActivities),
@@ -83,7 +83,7 @@ export class DowntimeApp extends Base {
       version: VERSION, model, tab: this.tab, subtab: this.subtab, actorId: this.actorId, form: this.form, drafts: this.drafts, planError: this.planError, planCost,
       periodDraft: this.periodDraft, periodError: this.periodError, setupDraft: this.setupDraft, setupErrors: this.setupErrors, settings: this.cfg, dirty,
       library: model.activities, candidates: this.isGM ? this.service.candidates() : [], libraryProblems: this.isGM ? this.service.libraryProblems() : [],
-      unreleased: model.queue.filter(r => r.status === 'resolved' && !r.released).length,
+      unreleased: model.unreleased,
       fileButton: this.isGM ? fileButton({label: 'Import file…', accept: '.json,application/json', icon: 'fa-solid fa-file-import'}) : '',
     };
   }
@@ -177,7 +177,7 @@ export class DowntimeApp extends Base {
     if (bind === 'actorId') { this.actorId = value; this.form = blankForm(); this.planError = ''; return this.redraw(); }
     this.form[bind] = value;
     this.planError = '';
-    if (!typing && ['activityId', 'level', 'spell'].includes(bind)) this.redraw();
+    if (!typing && ['activityId', 'level', 'spell', 'effort'].includes(bind)) this.redraw();
   }
 
   async dispatch(action, data) {
@@ -291,7 +291,7 @@ export class DowntimeApp extends Base {
     for (;;) {
       const v = await formDialog(`${adjusting ? 'Adjust' : 'Approve'} ${r.name} for ${r.actorName}?`, [
         {name: 'start', label: `First ${this.service.model().unit}`, type: 'number', value: r.start},
-        {name: 'span', label: `${this.service.model().unit}s it takes`, type: 'number', value: r.span, hint: error},
+        {name: 'span', label: `${this.service.model().unit}s it takes`, type: 'number', value: r.span, hint: error || (r.effort === 'extended' || r.level === 0 ? 'The player proposed this. Set the time you allow.' : '')},
         {name: 'gold', label: 'Gold cost', type: 'number', value: r.gold ?? '', hint: r.gold === null ? 'No cost is set. Leave empty for none.' : ''},
         {name: 'pay_source', label: 'Who pays', type: 'select', value: r.pay, options: PAY_SOURCES.map(k => ({value: k, label: PAY_LABELS[k]}))},
         {name: 'reply', label: 'Note to the player', type: 'textarea', value: r.reply},
@@ -318,7 +318,7 @@ export class DowntimeApp extends Base {
   async reqResolve(id) {
     const r = this.find(id);
     if (!r) return;
-    let text = r.result, error = '';
+    let text = '', error = '';
     for (;;) {
       const v = await formDialog(`Result: ${r.name} for ${r.actorName}`, [{name: 'text', label: 'What happens', type: 'textarea', value: text, hint: error || 'Only you see this until you release results.'}], {ok: 'Save result'});
       if (!v) return;
@@ -328,7 +328,7 @@ export class DowntimeApp extends Base {
     return this.redraw();
   }
   async release() {
-    const n = this.service.model().queue.filter(r => r.status === 'resolved' && !r.released).length;
+    const n = this.service.model().unreleased;
     if (!n) return;
     if (!(await confirmDialog('Each player sees their own result in a pop-up. Nothing is announced to the table.', {title: `Release ${n} ${n === 1 ? 'result' : 'results'}?`, yes: 'Release results'}))) return;
     await this.service.release();

@@ -174,3 +174,22 @@ test('a new activity gets a permanent id that passes the validator, unique among
   assert.match(newActivityId('', []), ACTIVITY_ID);
   assert.match(newActivityId('!!!', []), ACTIVITY_ID);
 });
+
+test('crafting form asks for text and an effort; a cantrip asks for a time; the queue shows only what needs the GM', async () => {
+  const t = await presented(makeTable());
+  const app = appFor(t.p1);
+  await app._renderHTML();
+  app.form = {...app.form, activityId: 'DT-ACT-CRAFTING'};
+  let html = await app._renderHTML();
+  assert.match(html, /What are you making\?/); assert.match(html, /<option value="extended">Extended/); assert.doesNotMatch(html, /data-bind="span"/);
+  app.form.effort = 'extended';
+  assert.match(await app._renderHTML(), /Days you propose/);
+  app.form = {...app.form, activityId: 'DT-ACT-SCRIBING', level: '0'};
+  html = await app._renderHTML();
+  assert.match(html, /A cantrip has no set time or gold/); assert.match(html, /data-bind="span"/);
+  const r = await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-WORKING', start: 1, span: 1});
+  await t.gm.service.approve(r.id, {}); await t.gm.service.resolve(r.id, {text: 'x'});
+  const g = appFor(t.gm); g.tab = 'requests';
+  html = await g._renderHTML();
+  assert.match(html, /Nothing needs you/); assert.match(html, /1 result is written but not released/);
+});

@@ -28,7 +28,7 @@ export function requestView(r, deps, library = deps.library) {
     name: activity?.name ?? (r.external ? r.external.source : 'Activity'), kind: activity ? KIND_LABELS[activity.kind] ?? '' : '',
     start: r.start, span: r.span, range: rangeLabel(r, unit), status: gm ? r.status : (r.status === 'resolved' && !r.result.released ? 'approved' : r.status),
     statusLabel: statusLabel(r, gm), gold: r.gold, pay: r.pay_source, payLabel: PAY_LABELS[r.pay_source] ?? '', reply: r.reply,
-    details: r.inputs?.details ?? '', spell: r.inputs?.spell ?? '', level: r.inputs?.level ?? null, external: Boolean(r.external),
+    details: r.inputs?.details ?? '', what: r.inputs?.what ?? '', effort: r.effort ?? null, spell: r.inputs?.spell ?? '', level: r.inputs?.level ?? null, external: Boolean(r.external),
     resultReady: r.status === 'resolved' && r.result.released, announced: r.result.announced === true,
     result: r.status === 'resolved' && (gm || r.result.released) ? r.result.text : '',
   };
@@ -74,15 +74,16 @@ export function buildModel(deps) {
   };
   const activities = Object.values(deps.library).filter(a => gm || a.visibility === 'players').map(a => activityView(a, cfg)).sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
   const characters = visible ? own.map(x => characterView(visible, x.actorId, deps)) : [];
-  // The GM's queue: everything of the open period, plus work left over from an ended one (approved but not resolved, or resolved but not released).
-  const open = r => r.status === 'pending' || r.status === 'approved' || r.status === 'resolved';
-  const queue = gm ? Object.values(state.periods).flatMap(per => requestList(per).filter(r => open(r) && (per === p || r.status === 'approved' || (r.status === 'resolved' && !r.result.released))))
+  // The GM's queue is only what needs the GM: requests waiting for approval, and approved ones still waiting for a result (also from an ended
+  // downtime). Once a request is resolved it leaves the queue and lives in the Log.
+  const queue = gm ? Object.values(state.periods).flatMap(per => requestList(per).filter(r => r.status === 'pending' || r.status === 'approved'))
     .sort((a, b) => a.created - b.created || a.id.localeCompare(b.id)).map(r => requestView(r, deps)) : [];
+  const unreleased = gm ? Object.values(state.periods).reduce((n, per) => n + requestList(per).filter(r => r.status === 'resolved' && !r.result.released).length, 0) : 0;
   // A player's released results, from this downtime and from ended ones (their own characters only).
   const results = !gm ? Object.values(state.periods).flatMap(per => requestList(per).filter(r => deps.isOwner(user.id, r.actorId) && r.status === 'resolved' && r.result.released))
     .sort((a, b) => b.created - a.created || b.id.localeCompare(a.id)).map(r => requestView(r, deps)) : [];
   return {
-    role: gm ? 'gm' : 'player', unit: cfg.unit, settings: {unit: cfg.unit, requireApproval: cfg.requireApproval, scribing: cfg.scribing}, period, characters, activities, queue, results,
+    role: gm ? 'gm' : 'player', unit: cfg.unit, settings: {unit: cfg.unit, requireApproval: cfg.requireApproval, scribing: cfg.scribing, intervals: cfg.intervals}, period, characters, activities, queue, unreleased, results,
     offered: visible ? visible.activities.map(id => deps.library[id]).filter(a => a && (gm || a.visibility === 'players')).map(a => activityView(a, cfg)) : [],
     log: logEntries(deps),
   };

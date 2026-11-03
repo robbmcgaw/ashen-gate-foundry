@@ -9,7 +9,7 @@ The GM sets aside a stretch of time between adventures. Each character gets one 
 1. **Period** (GM): choose Short, Long or Extended, the activities on offer and the characters, then **Set up downtime**. Players see nothing yet.
 2. **Present to players…** (GM). Each player now sees one slot per day.
 3. **Downtime** (player): pick an activity and its first slot, **Add to plan**; an activity can span several slots. **Submit to GM** sends the plan.
-4. **Requests** (GM): **Approve…**, **Adjust…** or **Decline…**; later **Write result…**.
+4. **Requests** (GM): only what needs you. **Approve…** or **Decline…** a waiting request; **Adjust…** or **Write result…** on an approved one. Once a result is written the request leaves the queue and lives in the **Log**.
 5. **Release results** (GM): each affected player gets a pop-up with their own result and an optional **Announce to the table** button. Nothing is announced automatically. Until released, only the GM can read a result.
 6. **End downtime…** (GM). Unspent time is lost unless the period keeps it for next time.
 
@@ -23,13 +23,14 @@ Downtime · Activities · Log (everyone) · Period · Requests · GM Setup (GM o
 
 Four generic activities are added the first time the GM opens the module: **Crafting**, **Research**, **Scribing**, **Working**. They are plain records with no invented mechanics. A time, cost or check that no rule or GM has given stays empty, and the GM decides when approving.
 
-- **Scribing** copies a spell into a spellbook. Its time is *slots per spell level* and its gold *gold per spell level*, both in GM Setup (the gold starts at 50, the 2024 rule's figure, which has not been checked against the book; the time is a starting value).
+- **Scribing** copies a spell into a spellbook. Its time is *slots per spell level* and its gold *gold per spell level*, both in GM Setup (the gold starts at 50, the 2024 rule's figure, which has not been checked against the book; the time is a starting value). A **cantrip** (level 0) has no time or gold in the rule, so none is invented: the player proposes the time and the GM sets time and gold when approving.
+- **Crafting** is free text: the player types what they are making (plus optional notes) and picks an **effort**, Short, Long or Extended. Short and Long take the same number of slots as a Short and a Long downtime (GM Setup > Periods); for Extended the player proposes a number and the GM sets it when approving. The effort is stored on the request as `effort: "short" | "long" | "extended"`, the same names and values the Profession Ledger recipes use, so a later Ledger adapter is a plain lookup: its recipe picker will replace the free text and read the recipe's own `effort`. **Research** and **Working** take free-text details.
 - Each activity names who pays: the character, the party stash, or the GM decides. No amounts are set by default and no gold is moved automatically.
 - **Import file…** adds more from an `ag-downtime-source/0.1` file. This is the module's own import; General Manager does not import it. A bad record is refused with the reason and never repaired. Importing never touches downtimes or requests.
 
 ## GM Setup
 
-- **Periods**: slots in a Short and a Long period (starting values 1 and 2, change them freely; an Extended downtime has no setting, you type its length when you set it up), the name of one slot (day), most activities each (off), keep unspent time by default (off), **Require GM approval** (on).
+- **Periods**: slots in a Short and a Long period (starting values 1 and 2, change them freely; an Extended downtime has no setting, you type its length when you set it up), the name of one slot (day), most activities each (off), keep unspent time by default (off), **Require GM approval** (on). That setting is the default for activities that do not say; an activity can set its own flag: *always ask* or *not needed*, and the activity's own flag wins in both directions.
 - **Scribing**: slots per spell level (1) and gold per spell level (50).
 - **Camp**: campsite picture (16:9, about 1920x1080 WebP or JPG under 500 KB, calm edges and a calm strip along the top), campfire position, panel look. Saved for the Camp view.
 - **Access**: Player Access.

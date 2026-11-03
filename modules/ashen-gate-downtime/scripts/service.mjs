@@ -151,8 +151,8 @@ export function createService(deps) {
   }
   const requestInput = raw => {
     if (!plain(raw)) refuse('Choose an activity first.');
-    const {actorId, activityId, start, span, details, spell, level} = raw;
-    return {actorId, activityId, start, span, details, spell, level};
+    const {actorId, activityId, start, span, details, spell, level, what, effort} = raw;
+    return {actorId, activityId, start, span, details, spell, level, what, effort};
   };
   /** The action as the GM's client runs it, for a user already identified by Foundry (the socket sender, or the local GM). */
   async function perform(action, user, payload) {
