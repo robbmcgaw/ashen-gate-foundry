@@ -1,13 +1,13 @@
 # Ashen Gate — Foundry VTT modules
 
-Ten Foundry VTT (V14, dnd5e) modules for the Ashen Gate D&D 2024 supplement. Each module installs on its own and keeps its own id, settings and public API (`game.modules.get(id)?.api`). **General Manager** is the optional GM hub: it owns source-definition import and shared appearance. Every other module opens and works without it and feature-detects its partners. Each module's own state (Actor progression, Renown, Headquarters, Locations, Quests, Cinders) belongs to that module.
+Ten Foundry VTT (V14, dnd5e) modules for the Ashen Gate D&D 2024 supplement. Each module installs on its own and keeps its own id, settings and public API (`game.modules.get(id)?.api`). **General Manager** is the optional GM hub: it owns source-definition import and shared appearance. Every other module opens and works without it and feature-detects its partners. Each module's own state (Actor progression, Renown, Headquarters, Codex, Quests, Cinders) belongs to that module.
 
 | Module | What it does | Where it opens |
 |---|---|---|
 | Character Hub (alpha) | Alternative dnd5e character sheet on the real Actor, with the native sheet one click away | Character sheet menu → Ashen Gate Character Hub |
 | Renown (formerly Factions & Renown) | Factions, group and personal Renown, discovery, rewards, service requests | Actors sidebar → Renown |
 | Headquarters | Shared Guildhall layout, facilities, hirelings, personal quarters | Actors sidebar → Headquarters |
-| Locations | Campaign places with threat, gathering nodes, party notes, map pins, per-player visibility | Actors sidebar → Locations; GM: Scenes sidebar → Locations |
+| Codex (id `ashen-gate-locations`) | The party Codex: Places (campaign places with threat, gathering nodes, party notes, map pins, per-player visibility) and Things | Actors sidebar → Codex; GM: Scenes sidebar → Codex |
 | General Manager | GM-only importer, library, appearance and Player Access overview | GM: Items sidebar → General Manager |
 | Profession Ledger | Crafting, recipes, gathering, Actor-owned profession XP | Actors sidebar → Professions |
 | Quest Manager | Quests, orders and contracts with Party and Individual logs | Actors sidebar → Quests |
@@ -27,7 +27,7 @@ After that, updates show up through Foundry's normal **Check for Updates** / For
 | Character Hub | `ashen-gate-character-hub` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-character-hub/module.json` |
 | Renown | `ashen-gate-factions` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-factions/module.json` |
 | Headquarters | `ashen-gate-headquarters` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-headquarters/module.json` |
-| Locations | `ashen-gate-locations` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-locations/module.json` |
+| Codex (Locations) | `ashen-gate-locations` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-locations/module.json` |
 | General Manager | `ashen-gate-manager` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-manager/module.json` |
 | Profession Ledger | `ashen-gate-profession-ledger` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-profession-ledger/module.json` |
 | Quest Manager | `ashen-gate-quest-manager` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-quest-manager/module.json` |

@@ -20,7 +20,7 @@ Ashen Gate is a set of Foundry VTT modules for Robb's D&D campaign: Foundry V14 
 | Renown (`ashen-gate-factions`) | Factions, deities, standing, reward claims |
 | Headquarters (`ashen-gate-headquarters`) | HQ, facilities, hirelings and hireling perks |
 | Quest Log (`ashen-gate-quest-manager`) | Quests and objectives |
-| Locations (`ashen-gate-locations`) | Locations and routes |
+| Codex (`ashen-gate-locations`) | Locations and routes |
 
 ## 2. Rules that always apply
 
@@ -164,7 +164,7 @@ Ask Robb, don't guess. Specifically:
 
 - **Never author conditions.** Only the six exist (`harsh-weather`, `hard-ground`, `poor-visibility`, `warped-paths`, `blight-taint`, `ashen-menace`); a record cannot define, rename or add one. The only place a record names a condition is `applies.condition` on a `condition.mitigation` entry.
 - **Mitigation protects the party only.** It never lowers a condition on a place and never changes encounter pressure; for Blight Taint and Ashen Menace it only changes the GM's guidance line. Do not write copy that says an item "reduces the weather" or "removes the Blight"; say it protects the wearer or the party.
-- Severities on places are the GM's, set in the Locations editor (GM only, `overlandConditions` on a Location record, optional, ids limited to the six, values 0 to 3). Do not put them in player-facing text.
+- Severities on places are the GM's, set in the Codex editor (GM only, `overlandConditions` on a Location record, optional, ids limited to the six, values 0 to 3). Do not put them in player-facing text.
 
 ## World backup and Renown standings (Manager 0.90.0, Renown 0.27.0)
 
