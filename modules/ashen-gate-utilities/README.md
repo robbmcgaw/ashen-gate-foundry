@@ -32,6 +32,26 @@ Open it from **Actors sidebar → Utilities**. The GM always sees it; players se
 
 Player actions that change shared state (stash moves, applying or removing conditions) are carried out by the active GM client, which re-checks ownership and the lock, so a GM must be logged in for those.
 
+## Attack and Damage panel (0.40.0)
+
+One small window replaces dnd5e's attack roll window and the separate damage window for item and activity attacks (`Activity#rollAttack`, then `Activity#rollDamage`). It opens by itself when you use a weapon or attack spell; it is not a launcher. Steps: **Attack** (formula, Situational bonus, Roll Mode, Advantage / Normal / Disadvantage, Triple advantage, ability / attack mode / ammunition / mastery where the item offers them, Effects contributing), **Result** (d20s, total, targets hit or miss, natural 20 / 1, critical), **Damage** (formulas, Situational bonus, damage type choice, Critical hit, Effects contributing, Roll damage). Settings, per user on this browser: **Use the Attack and Damage panel** (default on), **Auto-advance** (default on; the panel also has the toggle), Roll Mode, and the panel position (client settings `attackPanelEnabled`, `attackPanelAutoAdvance`, `attackPanelRollMode`, `attackPanelPosition`; the first two are in Rolls, Attack and Damage panel). **Use dnd5e's dialogs** (window menu) hands one roll back to dnd5e. Esc closes without rolling.
+
+How it hooks dnd5e 6.0.6: `dnd5e.preRollAttackV2` and `dnd5e.preRollDamageV2` set `dialog.applicationClass` to a stand-in whose static `configure(config, dialog, message)` shows the panel and resolves with the rolls, exactly the contract of `RollConfigurationDialog.configure`. dnd5e then evaluates and posts the chat message itself; `dnd5e.postRollAttack` advances the panel to the result. The panel never calls `Activity#use`, so uses and resources are consumed once. It leaves alone a roll whose dialog class is not dnd5e's own, whose `dialog.configure` is `false`, or whose activity is not an attack activity. Any missing API or error falls back to dnd5e's dialog and logs one console warning.
+
+**Option registry** (`scripts/attack-panel-core.mjs`, `registerOptionToggle`). Each option is a pure object, so a new one is one registration:
+
+| Field | Meaning |
+|---|---|
+| `id`, `label` | unique id and the checkbox text |
+| `step` | `'attack'`, `'damage'` or `'both'` |
+| `detect(ctx)` | `false` hides it; `true` or a metadata object shows it. `ctx` = `{actor, item, activity, targets, step, mode, defaults, crit, allowCritical, adv}`; read the actor, never write |
+| `initial(ctx)` | optional; `boolean` or `{checked, reason, hints}` |
+| `apply(ctx, process, on)` | changes a clone of the process config before the rolls are built (`process.rolls[i].parts / data / options`); called only when on |
+| `text(ctx)` / `hint` | optional line under the checkbox |
+| `remember` | optional; keep the checked state per user |
+
+Shipped: `tripleAdvantage` (attack; sets dnd5e's `elvenAccuracy` roll option, which adds the `adv2` modifier: 3d20 keep highest) and `critical` (damage). Planned the same way: bonus-die chips (detect from effects / items / flags, apply adds a `parts` entry such as `1d4`), cover (detect from the target's `coverHalf` / `coverThreeQuarters` / `coverTotal`), once-per-turn riders with a used-this-turn marker, versatile grip, rerolls, and reminders (a toggle with only `text`).
+
 ## Shops (GM)
 
 **Utilities → Shops**. The GM has two sub-tabs, **Shops & services** and **Merchant lists**. An editor opens in place of its list (no sub-tabs while it is open; **All shops** / **All merchant lists** goes back, asking first when there are unsaved changes).
