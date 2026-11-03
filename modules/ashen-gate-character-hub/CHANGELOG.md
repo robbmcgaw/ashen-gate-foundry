@@ -1,3 +1,11 @@
+## 0.75.2 — 2026-11-03
+
+The NPC sheet's condition icons are small again.
+
+- **Fixed:** the status icons in the Conditions section (the recent-condition buttons, such as Prone, and the chips) had no size, so Foundry's SVG icons filled the section and covered the rest of the sheet. They now have a fixed size at every window size.
+- **Fixed:** the Conditions section keeps its own overflow (it scrolls inside its box) and cannot spread over the sections above it.
+- **Checked:** with 0 conditions the only icons shown are the recent-condition buttons (your last few applied), now small; nothing else changed.
+
 ## 0.75.1 — 2026-11-03
 
 Socket requests and receipts are addressed, not broadcast.
