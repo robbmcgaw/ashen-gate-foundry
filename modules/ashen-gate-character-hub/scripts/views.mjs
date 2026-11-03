@@ -3,7 +3,7 @@
  * without touching the sheet class. Every value is read from the live Actor at render time.
  */
 import {MODULE_ID, esc, signed} from './constants.mjs';
-import {skillsData, overviewData, headerData} from './data.mjs';
+import {skillsData, overviewData, headerData, defensesData} from './data.mjs';
 import {characterPanelHtml, compactPanelHtml, identityLineHtml, levelUpBtn, restoreBtn, configureBtn} from './character.mjs';
 import {canPopOut, isPoppedOut} from './popout.mjs';
 import {btn} from './buttons.mjs';
@@ -37,9 +37,27 @@ function overviewTab(ctx) {
     <div class="agch-overview__col">
       ${sectionHtml(sectionKey('overview', 'passives'), 'Passives &amp; Senses', kv([...o.passives.map(p => [`Passive ${p.label}`, String(p.value)]), ['Senses', esc(o.senses.join(', ') || 'None'), cfg('senses')]]))}
       ${sectionHtml(sectionKey('overview', 'proficiencies'), 'Proficiencies', kv(o.proficiencies.map(p => [p.label, esc(p.list.join(', ') || 'None'), TRAIT_KEYS[p.label] ? cfg('trait', TRAIT_KEYS[p.label]) : ''])))}
+      ${defensesBox(actor, off)}
       ${professionsBox(actor)}
     </div></div>
     <p class="agch-muted agch-hint">Ability checks and saving throws roll from the ability tiles on the left.${off ? '' : ' Right-click a skill, sense or proficiency (or AC, speed, initiative, HP, an ability on the left), or use Configure… under the name, to open dnd5e\'s own settings for it.'}</p>`;
+}
+
+/**
+ * Defenses (0.74.2): under Proficiencies. One row per non-empty group (resistances, immunities, vulnerabilities, damage
+ * modifiers, condition immunities); no groups, no section. Each entry is its name (with dnd5e's damage-type icon, hidden
+ * from screen readers since the name is beside it) and, for physical damage, dnd5e's bypass wording. Owners and the GM get
+ * a real Configure button per group (and right-click) that opens dnd5e's own window; others see it read only.
+ */
+export function defensesBox(actor, off = false) {
+  const groups = defensesData(actor);
+  if (!groups.length) return '';
+  const rows = groups.map(g => {
+    const items = g.items.map(i => `<li class="agch-def__item">${i.icon ? `<img class="agch-def__icon" src="${esc(i.icon)}" alt="" aria-hidden="true">` : ''}<span class="agch-def__name">${esc(i.label)}</span>${i.bypass.map(b => ` <span class="agch-muted agch-def__bypass">(${esc(b)})</span>`).join('')}</li>`).join('');
+    const conf = off ? '' : `<button type="button" class="ag-btn ag-btn--ghost ag-btn--icon agch-def__cfg" data-action="configure-trait" data-trait="${esc(g.key)}" data-ag-always aria-label="${esc(`Configure ${g.label}…`)}" data-tooltip="${esc(`Configure ${g.label}…`)}"><i class="fa-solid fa-sliders" aria-hidden="true"></i></button>`;
+    return `<div class="agch-def__row"${off ? '' : configAttrs('trait', g.key)}><h4 class="agch-def__label">${esc(g.label)}</h4><ul class="agch-def__list" aria-label="${esc(g.label)}">${items}</ul>${conf}</div>`;
+  }).join('');
+  return sectionHtml(sectionKey('overview', 'defenses'), 'Defenses', `<div class="agch-def">${rows}</div>`);
 }
 
 /**
@@ -78,8 +96,8 @@ export function professionsBox(actor) {
   const list = knownProfessions(actor);
   if (!list) return '';
   const rows = list.map(p => `<span class="agch-profbox__row"><i class="${professionIcon(p)} agch-profbox__icon" aria-hidden="true"></i><span class="agch-profbox__name">${esc(professionLine(p))}</span></span>`).join('');
-  const body = `<button type="button" class="agch-profbox" data-action="ag-jump" data-partner="ashen-gate-profession-ledger" data-ag-always data-tooltip="Show Ashen Gate → Professions" aria-label="${esc(`Professions: ${list.map(professionLine).join(', ') || 'none yet'}. Show Ashen Gate → Professions`)}">
-    ${rows || '<span class="agch-profbox__row agch-muted">No professions yet.</span>'}</button>`;
+  const body = `<div class="agch-profwrap"><button type="button" class="agch-profbox" data-action="ag-jump" data-partner="ashen-gate-profession-ledger" data-ag-always data-tooltip="Show Ashen Gate → Professions" aria-label="${esc(`Professions: ${list.map(professionLine).join(', ') || 'none yet'}. Show Ashen Gate → Professions`)}">
+    ${rows || '<span class="agch-profbox__row agch-muted">No professions yet.</span>'}</button></div>`;
   return sectionHtml(sectionKey('overview', 'professions'), `Professions${hiddenBadge('professions')}`, body);
 }
 

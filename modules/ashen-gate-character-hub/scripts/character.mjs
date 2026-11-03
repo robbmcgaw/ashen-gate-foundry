@@ -356,6 +356,7 @@ export function configChoices(actor) {
   for (const a of abilitiesData(actor)) list.push(['ability', a.key, `${a.label} (ability and saving throw)`]);
   for (const s of skillsData(actor)) list.push(['skill', s.key, `Skill: ${s.label}`]);
   for (const [key, label] of [['armor', 'Armor'], ['weapon', 'Weapons'], ['tool', 'Tools'], ['languages', 'Languages']]) list.push(['trait', key, `Proficiencies: ${label}`]);
+  for (const [key, label] of [['dr', 'Damage resistances'], ['di', 'Damage immunities'], ['dv', 'Damage vulnerabilities'], ['dm', 'Damage modifiers'], ['ci', 'Condition immunities']]) list.push(['trait', key, `Defenses: ${label}`]);
   return list.map(([kind, key, label]) => ({value: key ? `${kind}:${key}` : kind, label}));
 }
 export const configureBtn = off => off ? '' : btn('configure', 'Configure…', {kind: 'ghost', extra: 'agch-menu__btn agch-configure', icon: 'fa-solid fa-sliders', title: 'Open dnd5e\'s settings for a stat (the same as right-clicking it)'});

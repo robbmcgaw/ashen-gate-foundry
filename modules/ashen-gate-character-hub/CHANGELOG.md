@@ -1,3 +1,12 @@
+## 0.74.2 — 2026-11-03
+
+**New: a Defenses block on the Overview tab, and a smaller Professions box.**
+
+- **Defenses:** under Proficiencies, the character's damage **resistances**, **immunities** and **vulnerabilities**, damage modifiers, and **condition immunities**, one row per group, with dnd5e's damage-type icon beside each type. Custom entries (for example "Fire from non-magical sources") show as written, and physical resistances show dnd5e's bypass note ("Bypassed by Magical Sources"). A group with nothing in it is left out; with no defenses at all there is no block. Read from dnd5e's prepared traits, so anything that grants one (a Cinder, an item, an Active Effect) appears by itself, with the same wording as the standard sheet.
+- **Configure:** owners and the GM get a **Configure…** button on each group (also right-click the group, or **⋯ > Configure… > Defenses: …**) that opens dnd5e's own window. Others see the block read only. The Compact window has no Overview, so it is unchanged.
+- **Professions:** the box is now a two-column grid (two professions per row, one column when the column is narrow), with tighter padding. Names wrap and are never cut off; it is still one button that opens Ashen Gate → Professions.
+- No new setting (Defenses is part of the Overview player-visibility switch); no saved data, no migration. Tests are mocked Foundry. Check in Forge: open a character with a resistance, click **Overview**: **Defenses** is under Proficiencies. Right-click it, or press its Configure button, and dnd5e's window opens. Add and remove a resistance there: the block updates. A character with no defenses shows no block. With the Profession Ledger on, Professions shows two per row; narrow the window and it becomes one per row.
+
 ## 0.74.1 — 2026-11-03
 
 **NPC Codex is now People in Codex.** General Manager's NPC Codex is being removed; the header's **⋯** menu opens Codex's People tab instead.
