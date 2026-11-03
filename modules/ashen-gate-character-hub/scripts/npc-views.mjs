@@ -173,15 +173,13 @@ export function defenseStripHtml(ctx) {
 }
 
 const paras = list => list.map(t => `<p class="agnpc-gmtext">${esc(t)}</p>`).join('');
-/** The GM sections (read aloud, tactics and notes, loot) from npc-gm-sections.mjs, each left out when empty, and the move / restore buttons. GM only (the tab is). */
+/** The GM sections from the creature's record (npc-gm-sections.mjs), each left out when empty. GM only (the tab is). */
 export function gmSectionsHtml(ctx) {
-  const g = gmSectionsOf(ctx.actor), {readAloud, notes, loot} = g.sections;
-  const aloud = readAloud ? `<section class="agnpc-readaloud" aria-label="Read aloud"><h3 class="agch-heading">Read aloud ${btn('npc-readaloud', 'Post to chat', {kind: 'ghost', extra: 'ag-btn--sm', icon: 'fa-solid fa-message', title: 'Post this text to chat for everyone'})}</h3><blockquote class="agnpc-readaloud__text">${readAloud.split(/\n{2,}/).map(t => `<p>${esc(t)}</p>`).join('')}</blockquote></section>` : '';
+  const g = gmSectionsOf(ctx.actor);
+  if (!g.any) return `<p class="agch-muted agnpc-hint">No read-aloud or GM notes in this creature's record.</p>`;
+  const aloud = g.readAloud ? `<section class="agnpc-readaloud" aria-label="Read aloud"><h3 class="agch-heading">Read aloud ${btn('npc-readaloud', 'Post to chat', {kind: 'ghost', extra: 'ag-btn--sm', icon: 'fa-solid fa-message', title: 'Post this text to chat for everyone'})}</h3><blockquote class="agnpc-readaloud__text">${g.readAloud.split(/\n{2,}/).map(t => `<p>${esc(t)}</p>`).join('')}</blockquote></section>` : '';
   const sec = (title, list) => list.length ? `<section class="agnpc-gmsec"><h3 class="agch-heading">${title}</h3>${paras(list)}</section>` : '';
-  const tools = g.canMove ? btn('npc-gm-move', 'Move GM sections out of Details…', {kind: 'ghost', extra: 'ag-btn--sm', icon: 'fa-solid fa-arrow-right-from-bracket', title: 'These sections are still in the Details everyone can read'})
-    : g.moved ? '<span class="ag-badge">Already moved</span>' : '';
-  const restore = g.canRestore ? btn('npc-gm-restore', 'Restore to Details…', {kind: 'ghost', extra: 'ag-btn--sm', icon: 'fa-solid fa-rotate-left', title: 'Put the moved sections back at the end of Details'}) : '';
-  return `${aloud}${sec('GM tactics and notes', notes)}${sec('GM loot', loot)}${tools || restore ? `<div class="agnpc-gmtools">${g.canMove ? '<span class="agch-muted agnpc-hint">Some of these are still in Details, which players can read.</span>' : ''}${tools}${restore}</div>` : ''}`;
+  return `${aloud}${sec('GM tactics and notes', g.notes)}${sec('GM loot', g.loot)}`;
 }
 /** GM notes: the GM sections above, then My notes: a draft kept on the sheet, saved with Save Changes. Plain text. */
 export function notesTab(ctx) {

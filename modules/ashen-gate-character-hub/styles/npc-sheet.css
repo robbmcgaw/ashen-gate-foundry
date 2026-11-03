@@ -58,4 +58,3 @@
 .agnpc-app .agnpc-readaloud__text { margin: 0; padding: var(--ag-space-3) var(--ag-space-4); border-left: 3px solid var(--ag-accent); border-radius: var(--ag-radius-sm); background: var(--agch-bg-sunken); font-style: italic; }
 .agnpc-app .agnpc-readaloud__text p, .agnpc-app .agnpc-gmtext { margin: 0 0 var(--ag-space-2); white-space: pre-line; overflow-wrap: anywhere; }
 .agnpc-app .agnpc-gmsec { margin-bottom: var(--ag-space-3); }
-.agnpc-app .agnpc-gmtools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-2); margin-bottom: var(--ag-space-3); }

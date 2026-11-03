@@ -111,8 +111,6 @@ export const NPC_ACTIONS = {
   },
   'npc-token': s => npc.openTokenConfig(s.document, s),
   'npc-readaloud': s => gms.postReadAloud(s.document),
-  'npc-gm-move': async s => { const r = await gms.moveGmSections(s.document); if (r.ok) { if (r.notice) globalThis.ui?.notifications?.info?.(r.notice); s.render(); } return r; },
-  'npc-gm-restore': async s => { const r = await gms.restoreGmSections(s.document); if (r.ok) s.render(); return r; },
   'npc-notes-save': async s => {
     const box = s.element?.querySelector?.('[data-npc-notes]'), text = box ? box.value : (s.notesDraft ?? readNotes(s.document));
     const r = await npc.saveNotes(s.document, text);
