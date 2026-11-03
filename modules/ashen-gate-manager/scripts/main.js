@@ -252,8 +252,15 @@ async function updateRecord(record, pkg, doc, patch, availableIds) {
   return doc;
 }
 /** Metadata-only reconciliation never touches Foundry rule fields or actor state. */
+/** 0.106.1: world document uuid -> permanent source id, so the planner can tell which document a description link points at. */
+function worldUuidSourceIds() {
+  const map=new Map();
+  for(const collection of [game.items,game.journal,game.actors,game.tables])
+    for(const d of collection?.contents??[]){const id=d.getFlag?.(MODULE_ID,'source')?.sourceId??d.flags?.[MODULE_ID]?.source?.sourceId; if(id&&d.uuid)map.set(d.uuid,id);}
+  return map;
+}
 function planWithMetadata(record,matches,unmanaged,includeDrafts,pkg) {
-  const planned=planRecord(record,matches,unmanaged,includeDrafts);
+  const planned=planRecord(record,matches,unmanaged,includeDrafts,{idOfUuid:worldUuidSourceIds()});
   if (!['unchanged','local'].includes(planned.action) || matches.length !== 1) return planned;
   const f=matches[0].flag;
   const available=new Set(existingSourceIndex().keys());

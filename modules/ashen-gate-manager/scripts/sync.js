@@ -19,6 +19,7 @@ import {effectDefinition, effectCreateData, effectFields, liveEffectValue, effec
 import {resultMatches, resultCreateData} from './table-results.js';
 import {wantsSmartIcon, plannerIcon} from './smart-icons.js';
 import {domainHandoff} from './delivery.js';
+import {richTextMatches} from './rich-link-match.js';
 import {contentHash} from './world-export.js';
 import {dependencyOrder} from './workflows.js';
 import {isArtPath, artDecision, liveArt, artLabel, artSentence} from './art-fields.js';
@@ -197,29 +198,8 @@ export function equivalentValue(path, live, incoming) {
  * has the marker's id (known from the snapshots of this world; a link to anything else is a real change).
  */
 let uuidSourceIds = new Map();
-const MARKER_RE = /\[\[AGREF:([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)(?:\|([^\]\r\n]{1,160}))?\]\]/g;
-// 0.68.0: an import may also write @AGRef[<id>]{label} (Actors, handout journals); its id is the marker's id directly.
-const LINK_RE = /@UUID\[([^\]]+)\]\{([^}]*)\}|@AGRef\[([^\]]+)\]\{([^}]*)\}/y;
-const linkLabel = text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/[{}\[\]]/g, '');
-export function markerTextMatches(live, incoming, idOfUuid = uuidSourceIds) {
-  if (typeof live !== 'string' || typeof incoming !== 'string' || !hasMarker(incoming)) return false;
-  // Walk the incoming text piece by piece against the live text.
-  let pos = 0, last = 0;
-  for (const m of incoming.matchAll(MARKER_RE)) {
-    const lit = incoming.slice(last, m.index);
-    if (live.slice(pos, pos + lit.length) !== lit) return false;
-    pos += lit.length; last = m.index + m[0].length;
-    LINK_RE.lastIndex = pos;
-    const link = LINK_RE.exec(live);
-    if (!link) return false;
-    const linkedId = link[3] ?? idOfUuid.get(link[1]), shown = link[3] ? link[4] : link[2];
-    if (linkedId !== m[1]) return false;
-    if (m[2] && m[2] !== m[1] && shown !== linkLabel(m[2])) return false;
-    pos = LINK_RE.lastIndex;
-  }
-  const tail = incoming.slice(last);
-  return live.slice(pos) === tail;
-}
+// 0.106.1: the comparison itself lives in rich-link-match.js (the import planner in core.js uses it too).
+export const markerTextMatches = (live, incoming, idOfUuid = uuidSourceIds) => richTextMatches(live, incoming, idOfUuid);
 function matches(path, live, incoming, memo) {
   if (same(live, incoming) || equivalentValue(path, live, incoming)) return true;
   if (hasMarker(incoming) && markerTextMatches(live, incoming)) return true;
