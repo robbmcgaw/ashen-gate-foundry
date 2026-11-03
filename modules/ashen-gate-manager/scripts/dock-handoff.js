@@ -7,6 +7,7 @@
  */
 export const DOCK_MODULE_ID = 'ashen-gate-dock';
 export const DOCK_CONTRACT = 'ag-dock/1';
+export const DOCK_SETUP_CONTRACT = 'ag-dock-setup/1';
 
 /** true when the Dock is installed, enabled and says (manifest flag) that it provides ag-dock/1. A manifest that cannot be read counts as "no". */
 export function dockOwnsChrome(game) {
@@ -23,6 +24,18 @@ export function dockApi(game) {
   try {
     const api = game?.modules?.get?.(DOCK_MODULE_ID)?.api;
     return api?.contract === DOCK_CONTRACT ? api : null;
+  } catch { return null; }
+}
+
+/**
+ * The Dock's setup hosting hook (ag-dock-setup/1) when this General Manager can show the form in its Modules area: the Dock must own the docks and offer
+ * `mount` and `registerHost` (Dock 0.2.0 and later). Otherwise null, and the Modules area shows nothing new.
+ */
+export function dockSetup(game) {
+  try {
+    if (!dockOwnsChrome(game)) return null;
+    const setup = dockApi(game)?.setup;
+    return setup?.contract === DOCK_SETUP_CONTRACT && typeof setup.mount === 'function' && typeof setup.registerHost === 'function' ? setup : null;
   } catch { return null; }
 }
 

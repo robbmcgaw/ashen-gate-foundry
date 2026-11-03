@@ -1,29 +1,36 @@
-// The GM Setup template as it renders when the Dock module is NOT active (dockOwns false): the old structure tests read it this way.
-// The {{#if dockOwns}} pointer sections are dropped, {{#unless dockOwns}} wrappers are opened up, and {{#if dockOwns}}A{{else}}B{{/if}} becomes B.
-export function withoutDock(src) {
+// The templates as they render for each state of the Dock hand-off. The conditional blocks that read `dockOwns` / `dockHosted` are resolved the way Handlebars
+// would, so the structure tests can read the markup of one state at a time:
+//   withoutDock(src)       the Dock is not active: the markup General Manager always had (nothing about the Dock appears)
+//   withDock(src)          the Dock is active but cannot be hosted (Dock 0.1.0): the "Managed by the Dock module" panels
+//   withDockHosted(src)    the Dock hosts its form in the Modules area (Dock 0.2.0 and later)
+export function renderFlags(src, flags) {
   const tokens = src.split(/(\{\{[#/]?(?:if|unless|each|with)\b[^}]*\}\}|\{\{else\}\})/);
   const out = [], stack = [];
   let skip = 0;
+  const flagOf = expr => { const m = /^\s*(dockOwns|dockHosted)\s*$/.exec(expr); return m ? m[1] : null; };
   for (const t of tokens) {
     const open = t.match(/^\{\{#(if|unless|each|with)\b([^}]*)\}\}$/);
     if (open) {
-      const dock = /\bdockOwns\b/.test(open[2]);
-      stack.push({kind: open[1], dock, elseSeen: false});
-      if (dock && open[1] === 'if') { skip++; continue; }          // the Dock-active branch is dropped
-      if (dock && open[1] === 'unless') continue;                   // the wrapper is opened up
+      const flag = open[1] === 'if' || open[1] === 'unless' ? flagOf(open[2]) : null;
+      if (flag) {
+        const truth = Boolean(flags[flag]), keep = open[1] === 'if' ? truth : !truth;
+        stack.push({flag: true, keep, elseSeen: false});
+        if (!keep) skip++;
+        continue;
+      }
+      stack.push({flag: false});
       if (skip === 0) out.push(t);
       continue;
     }
-    if (/^\{\{else\}\}$/.test(t)) {
+    if (t === '{{else}}') {
       const top = stack[stack.length - 1];
-      if (top?.dock && top.kind === 'if') { top.elseSeen = true; skip--; continue; }
+      if (top?.flag) { if (top.keep) skip++; else skip--; top.keep = !top.keep; continue; }
       if (skip === 0) out.push(t);
       continue;
     }
     if (/^\{\{\/(if|unless|each|with)\}\}$/.test(t)) {
       const top = stack.pop();
-      if (top?.dock && top.kind === 'if') { if (!top.elseSeen) skip--; continue; }
-      if (top?.dock && top.kind === 'unless') continue;
+      if (top?.flag) { if (!top.keep) skip--; continue; }
       if (skip === 0) out.push(t);
       continue;
     }
@@ -31,36 +38,6 @@ export function withoutDock(src) {
   }
   return out.join('');
 }
-
-/** The same template as it renders when the Dock module IS active (dockOwns true): pointer sections shown, the dock controls dropped. */
-export function withDock(src) {
-  const tokens = src.split(/(\{\{[#/]?(?:if|unless|each|with)\b[^}]*\}\}|\{\{else\}\})/);
-  const out = [], stack = [];
-  let skip = 0;
-  for (const t of tokens) {
-    const open = t.match(/^\{\{#(if|unless|each|with)\b([^}]*)\}\}$/);
-    if (open) {
-      const dock = /\bdockOwns\b/.test(open[2]);
-      stack.push({kind: open[1], dock, elseSeen: false});
-      if (dock && open[1] === 'if') continue;                      // the Dock-active branch is kept
-      if (dock && open[1] === 'unless') { skip++; continue; }      // the wrapper is dropped
-      if (skip === 0) out.push(t);
-      continue;
-    }
-    if (/^\{\{else\}\}$/.test(t)) {
-      const top = stack[stack.length - 1];
-      if (top?.dock && top.kind === 'if') { top.elseSeen = true; skip++; continue; }
-      if (skip === 0) out.push(t);
-      continue;
-    }
-    if (/^\{\{\/(if|unless|each|with)\}\}$/.test(t)) {
-      const top = stack.pop();
-      if (top?.dock && top.kind === 'if') { if (top.elseSeen) skip--; continue; }
-      if (top?.dock && top.kind === 'unless') { skip--; continue; }
-      if (skip === 0) out.push(t);
-      continue;
-    }
-    if (skip === 0) out.push(t);
-  }
-  return out.join('');
-}
+export const withoutDock = src => renderFlags(src, {dockOwns: false, dockHosted: false});
+export const withDock = src => renderFlags(src, {dockOwns: true, dockHosted: false});
+export const withDockHosted = src => renderFlags(src, {dockOwns: true, dockHosted: true});

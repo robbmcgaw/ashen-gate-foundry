@@ -106,6 +106,24 @@ function checkVersions(game) {
   });
 }
 
+// ---------- 1b. Dock module (0.109.0) ----------
+/**
+ * When the Dock module is on, this module has stood down its own docks, so the Dock must really be running. Reads only the Dock's public `api.status()`:
+ * running is a PASS; anything else (no api, failed, standby) is a FAIL or WARN naming the reason. No row when the Dock is not active (nothing to check).
+ */
+export function checkDock(game) {
+  const C = 'Dock module';
+  const mod = game.modules?.get?.('ashen-gate-dock');
+  if (mod?.active !== true) return [];
+  const api = mod.api;
+  if (api?.contract !== 'ag-dock/1' || typeof api.status !== 'function') return [row(C, STATUS.fail, 'The Dock module is active but not running: it offers no ag-dock/1 status. The docks are not drawn; update or reinstall it, or turn it off to bring the General Manager docks back.')];
+  let status;
+  try { status = api.status(); } catch (error) { status = {state: 'failed', reason: errText(error)}; }
+  if (status?.state === 'running') return [row(C, STATUS.pass, `Dock ${mod.version ?? ''} is running.`.replace('  ', ' '))];
+  if (status?.state === 'standby') return [row(C, STATUS.warn, `The Dock module is on standby (${status.reason ?? 'unknown reason'}), so it draws nothing. Update General Manager or turn the Dock off.`)];
+  return [row(C, STATUS.fail, `The Dock module is active but not running${status?.reason ? ` (${status.reason})` : ''}. Players see Foundry without a dock. Turn it off to bring the General Manager docks back.`)];
+}
+
 // ---------- 2. GM storage ----------
 const STORES = [
   {id: 'ashen-gate-locations', label: 'Codex GM Data', fns: ['listLocations'], read: api => {
@@ -480,7 +498,7 @@ export async function runPreSessionCheck(game, {now = new Date()} = {}) {
   const managed = managedItems(game);
   const ctx = {locations: readLocations(game), quests: readQuests(game), managed, ids: sourceIds(managed)};
   const rows = [];
-  const steps = [['Module versions', () => checkVersions(game)], ['GM storage', () => checkStorage(game)],
+  const steps = [['Module versions', () => checkVersions(game)], ['Dock module', () => checkDock(game)], ['GM storage', () => checkStorage(game)],
     ['Player Access', () => checkPlayerAccess(game)], ['Test data', () => checkTestData(game, ctx)],
     ['Leak scan', () => checkLeaks(game, ctx)], ['Migration', () => checkMigration(game, ctx)], ['Environment', () => checkEnvironment(game)],
     ['Recipes', () => checkRecipes(game, ctx)], ['Skill trees', () => checkSkillTrees(game, ctx)], ['Core links', () => checkCoreLinks(game, ctx)],
