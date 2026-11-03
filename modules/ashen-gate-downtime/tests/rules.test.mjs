@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DEFAULT_CONFIG, normalizeConfig, configProblems, periodLength, scribingCost, costOf, requestProblems, approvalNeeded, budgetOf, slotMap, countLabel, capacityOf} from '../scripts/rules.mjs';
+import {extendedValue, DEFAULT_CONFIG, normalizeConfig, configProblems, periodLength, scribingCost, costOf, requestProblems, approvalNeeded, budgetOf, slotMap, countLabel, capacityOf} from '../scripts/rules.mjs';
 import {STARTER_ACTIVITIES} from '../scripts/starter.mjs';
 
 const cfg = normalizeConfig({});
@@ -10,13 +10,14 @@ const live = (id, start, span, status = 'approved', actorId = 'A1') => ({id, act
 
 test('defaults are the labelled starting values, and a missing or broken setting reads as the defaults', () => {
   assert.deepEqual(cfg, normalizeConfig(DEFAULT_CONFIG));
-  assert.deepEqual(cfg.intervals, {short: 1, long: 7, extended: 30});
+  assert.deepEqual(cfg.intervals, {short: 1, long: 2}, 'Short 1, Long 2; Extended has no setting');
   assert.equal(cfg.unit, 'day');
   assert.equal(cfg.requireApproval, true);
   assert.equal(cfg.carryOver, false);
   assert.equal(cfg.maxActivities, null);
   assert.deepEqual(cfg.scribing, {slotsPerLevel: 1, goldPerLevel: 50});
-  assert.equal(normalizeConfig({intervals: {short: 'x', long: -3}, unit: '<b>'}).intervals.long, 7);
+  assert.equal(normalizeConfig({intervals: {short: 'x', long: -3}, unit: '<b>'}).intervals.long, 2);
+  assert.deepEqual(normalizeConfig({intervals: {short: 1, long: 7, extended: 30}}).intervals, {short: 1, long: 7}, 'a stored 7 is the GM\'s own value and wins; the old Extended seed is ignored');
   assert.equal(normalizeConfig(null).unit, 'day');
   assert.deepEqual(configProblems(cfg), []);
 });
@@ -34,10 +35,10 @@ test('settings problems are explained, not repaired', () => {
 test('period length: Short and Long use the configured counts, Extended any whole number', () => {
   assert.deepEqual(periodLength('short', cfg), {length: 1});
   assert.deepEqual(periodLength('long', {...cfg, intervals: {...cfg.intervals, long: 10}}), {length: 10});
+  assert.deepEqual(periodLength('long', cfg), {length: 2});
   assert.deepEqual(periodLength('extended', cfg, 45), {length: 45});
-  assert.deepEqual(periodLength('extended', cfg), {length: 30});
-  assert.ok(periodLength('extended', cfg, 2.5).error);
-  assert.ok(periodLength('extended', cfg, 0).error);
+  for (const bad of [undefined, null, '', 'abc', '5', 2.5, 0, -1, 401, NaN]) assert.match(periodLength('extended', cfg, bad).error, /whole number of days/, String(bad));
+  assert.deepEqual([extendedValue(' 12 '), extendedValue(''), extendedValue('1.5'), extendedValue('0'), extendedValue('-3'), extendedValue('401'), extendedValue(undefined)], [12, null, null, null, null, null, null]);
   assert.ok(periodLength('medium', cfg).error);
 });
 

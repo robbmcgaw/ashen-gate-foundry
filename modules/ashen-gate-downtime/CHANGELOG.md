@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- **Period lengths.** Short is 1 slot and Long is 2 slots on a fresh install (GM Setup > Periods, still editable). An Extended downtime has no setting: in Period, choosing Extended asks for a whole number of days (1 or more), shows a message until it is valid, and keeps Set up downtime disabled until then. The old "suggested Extended length" field is gone.
+- Saved data: nothing is migrated. A GM Setup value you already saved (for example Long 7) stays as it is, and downtimes already set up keep their length.
+- Check in Forge: Period tab, pick Short (1 day), Long (2 days), Extended (asks for a number).
+
 ## 0.1.0
 
 First release of Ashen Gate | Downtime.

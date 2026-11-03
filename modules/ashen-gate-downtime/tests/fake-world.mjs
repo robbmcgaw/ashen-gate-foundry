@@ -45,6 +45,7 @@ export function makeTable({access = true, testPlayers = []} = {}) {
 /** GM sets up and presents a downtime with the starter activities, for Mira and Bram. */
 export async function presented(t, over = {}) {
   await t.gm.service.seedLibrary();
+  await t.gm.service.saveConfig({intervals: {long: 7}}); // the suites below use a 7-slot Long period
   await t.gm.service.createPeriod({type: 'long', activities: ['DT-ACT-CRAFTING', 'DT-ACT-RESEARCH', 'DT-ACT-SCRIBING', 'DT-ACT-WORKING'], participants: ['A1', 'A2'], ...over});
   await t.gm.service.presentPeriod();
   return t;

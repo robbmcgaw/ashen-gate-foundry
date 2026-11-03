@@ -2,7 +2,7 @@
 export const helpHtml = () => `<div class="agdt-help">
 <details open><summary>What it does</summary><p>Downtime lets the GM set aside a stretch of time between adventures. Each player fills the slots of their character with activities, the GM answers each request, and results are handed out when the GM is ready.</p></details>
 <details><summary>For the GM</summary>
-<ol><li><strong>Period</strong>: choose Short, Long or Extended, the activities on offer and the characters, then <strong>Set up downtime</strong>. Players see nothing yet.</li>
+<ol><li><strong>Period</strong>: choose Short, Long or Extended (you type the length of an Extended downtime), the activities on offer and the characters, then <strong>Set up downtime</strong>. Players see nothing yet.</li>
 <li><strong>Present to players…</strong> when you are ready. Each player now sees one slot per day (or the unit name you chose in GM Setup).</li>
 <li><strong>Requests</strong>: approve, adjust or decline each request. After the activity happens, <strong>Write result…</strong>.</li>
 <li><strong>Release results</strong> shows each player their own result in a pop-up. Until then only you can read results.</li>

@@ -29,7 +29,7 @@ Four generic activities are added the first time the GM opens the module: **Craf
 
 ## GM Setup
 
-- **Periods**: slots in a Short and a Long period (starting values 1 and 7, change them freely), a suggested Extended length (30; any whole number can be typed when setting up), the name of one slot (day), most activities each (off), keep unspent time by default (off), **Require GM approval** (on).
+- **Periods**: slots in a Short and a Long period (starting values 1 and 2, change them freely; an Extended downtime has no setting, you type its length when you set it up), the name of one slot (day), most activities each (off), keep unspent time by default (off), **Require GM approval** (on).
 - **Scribing**: slots per spell level (1) and gold per spell level (50).
 - **Camp**: campsite picture (16:9, about 1920x1080 WebP or JPG under 500 KB, calm edges and a calm strip along the top), campfire position, panel look. Saved for the Camp view.
 - **Access**: Player Access.

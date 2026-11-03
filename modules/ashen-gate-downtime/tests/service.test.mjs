@@ -316,3 +316,23 @@ test('work left over from an ended downtime stays in the GM queue; a carried per
   assert.equal(t.gm.service.getBudget('A1').total, 1 + 4, 'seven slots, three held by the approved request');
   assert.ok(waiting.id);
 });
+
+test('fresh install: Short is 1 slot, Long is 2, Extended needs an explicit whole number; saved values and existing periods are not rewritten', async () => {
+  const t = makeTable(); await t.gm.service.seedLibrary();
+  const mk = input => t.gm.service.createPeriod({activities: ['DT-ACT-WORKING'], participants: ['A1'], ...input});
+  for (const bad of [{}, {extendedDays: 0}, {extendedDays: 2.5}, {extendedDays: '7'}, {extendedDays: null}, {extendedDays: 9999}]) await assert.rejects(mk({type: 'extended', ...bad}), /whole number of days/);
+  assert.deepEqual(t.settings.state, {}, 'nothing saved by a refused period');
+  assert.equal((await mk({type: 'short'})).length, 1);
+  await t.gm.service.closePeriod();
+  assert.equal((await mk({type: 'long'})).length, 2);
+  await t.gm.service.closePeriod();
+  assert.equal((await mk({type: 'extended', extendedDays: 21})).length, 21);
+  await t.gm.service.closePeriod();
+  // An older world that saved Long 7 and Extended 30 keeps 7; the old Extended value is not used.
+  t.settings.config = {intervals: {short: 1, long: 7, extended: 30}};
+  assert.equal((await mk({type: 'long'})).length, 7);
+  await t.gm.service.closePeriod();
+  await t.gm.service.saveConfig({intervals: {long: 3}});
+  assert.deepEqual(Object.values(t.settings.state.periods).map(p => p.length), [1, 2, 21, 7], 'earlier periods keep their length when GM Setup changes');
+  await assert.rejects(t.gm.service.createPeriod({type: 'extended', activities: ['DT-ACT-WORKING'], participants: ['A1']}), /whole number of days/);
+});

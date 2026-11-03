@@ -3,15 +3,16 @@
  * the only numbers here are technical bounds, the editable starting values in DEFAULT_CONFIG (plain seeds the GM changes
  * in GM Setup, not rules), and the one cited rule value, the Scribing gold per spell level (see DEFAULT_CONFIG).
  */
-import {LIMITS, PERIOD_TYPES, SURFACES, LIVE_STATUSES} from './constants.mjs';
+import {LIMITS, PERIOD_TYPES, INTERVAL_TYPES, SURFACES, LIVE_STATUSES} from './constants.mjs';
 
 /**
- * Editable starting values. `intervals` (Short 1, Long 7, Extended 30) are SEEDS Robb has not confirmed; they are not rules.
+ * Editable starting values for a fresh install. Short 1 and Long 2 intervals are Robb's answer (2026-11-03); a stored value, such as an older 7, is the GM's own and wins.
+ * Extended has no setting: the GM types a whole number when setting up a period.
  * `scribing.goldPerLevel` 50 is the 2024 spell-scribing rule (50 gp per spell level) quoted from memory: UNVERIFIED against the book.
  * `scribing.slotsPerLevel` 1 is a seed for "adjustable days per spell level"; the rule itself is 2 hours per level.
  */
 export const DEFAULT_CONFIG = Object.freeze({
-  intervals: Object.freeze({short: 1, long: 7, extended: 30}),
+  intervals: Object.freeze({short: 1, long: 2}),
   unit: 'day',
   requireApproval: true,
   carryOver: false,
@@ -28,7 +29,7 @@ const cleanText = (v, max) => typeof v === 'string' && v.length >= 1 && v.length
 export function configProblems(c) {
   const e = [];
   if (!plain(c)) return ['Settings must be an object.'];
-  for (const type of PERIOD_TYPES) if (!wholeIn(c.intervals?.[type], 1, LIMITS.maxSlots)) e.push(`${type[0].toUpperCase()}${type.slice(1)} period: enter a whole number from 1 to ${LIMITS.maxSlots}.`);
+  for (const type of INTERVAL_TYPES) if (!wholeIn(c.intervals?.[type], 1, LIMITS.maxSlots)) e.push(`${type[0].toUpperCase()}${type.slice(1)} period: enter a whole number from 1 to ${LIMITS.maxSlots}.`);
   if (!cleanText(c.unit, 20)) e.push('Unit name: enter a short word such as day (plain text, up to 20 characters).');
   if (typeof c.requireApproval !== 'boolean') e.push('Require GM approval must be on or off.');
   if (typeof c.carryOver !== 'boolean') e.push('Carry over must be on or off.');
@@ -47,7 +48,7 @@ export function normalizeConfig(raw) {
   const d = DEFAULT_CONFIG, r = plain(raw) ? raw : {};
   const num = (v, fallback, lo, hi) => (wholeIn(v, lo, hi) ? v : fallback);
   return {
-    intervals: Object.fromEntries(PERIOD_TYPES.map(t => [t, num(r.intervals?.[t], d.intervals[t], 1, LIMITS.maxSlots)])),
+    intervals: Object.fromEntries(INTERVAL_TYPES.map(t => [t, num(r.intervals?.[t], d.intervals[t], 1, LIMITS.maxSlots)])),
     unit: cleanText(r.unit, 20) ? r.unit : d.unit,
     requireApproval: typeof r.requireApproval === 'boolean' ? r.requireApproval : d.requireApproval,
     carryOver: typeof r.carryOver === 'boolean' ? r.carryOver : d.carryOver,
@@ -68,13 +69,19 @@ export function normalizeConfig(raw) {
 /** "1 day", "7 days". Plural by adding s: the GM's unit word is used as typed. */
 export const countLabel = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
-/** Slots in a new period: the configured count for Short and Long, the GM's whole number of days for Extended. */
+/** The typed Extended length as a number, or null while it is empty or not a whole number from 1 to the limit. */
+export function extendedValue(text) {
+  const t = String(text ?? '').trim();
+  const n = /^\d+$/.test(t) ? Number(t) : null;
+  return n !== null && wholeIn(n, 1, LIMITS.maxSlots) ? n : null;
+}
+
+/** Slots in a new period: the configured count for Short and Long; for Extended the GM's own whole number, which must be given (no default). */
 export function periodLength(type, cfg, extended) {
   if (!PERIOD_TYPES.includes(type)) return {error: 'Choose Short, Long or Extended.'};
   if (type !== 'extended') return {length: cfg.intervals[type]};
-  const n = extended ?? cfg.intervals.extended;
-  if (!wholeIn(n, 1, LIMITS.maxSlots)) return {error: `An Extended period needs a whole number of ${cfg.unit}s from 1 to ${LIMITS.maxSlots}.`};
-  return {length: n};
+  if (!wholeIn(extended, 1, LIMITS.maxSlots)) return {error: `Enter the length of the Extended downtime as a whole number of ${cfg.unit}s, from 1 to ${LIMITS.maxSlots}.`};
+  return {length: extended};
 }
 
 // ---------- slots ----------

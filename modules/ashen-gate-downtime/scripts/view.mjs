@@ -5,8 +5,8 @@
 import {esc} from './ag-dialogs.mjs';
 import {subTabs, tabPanelAttrs} from './ag-html.mjs';
 import {freeSlots} from './plan.mjs';
-import {countLabel} from './rules.mjs';
-import {TYPE_LABELS, PERIOD_TYPES, PAY_SOURCES, PAY_LABELS} from './constants.mjs';
+import {countLabel, extendedValue} from './rules.mjs';
+import {TYPE_LABELS, PERIOD_TYPES, INTERVAL_TYPES, PAY_SOURCES, PAY_LABELS} from './constants.mjs';
 
 const icon = c => (c ? `<i class="${esc(c)}" aria-hidden="true"></i> ` : '');
 export const btn = (action, label, {kind = '', ic = '', data = {}, disabled = false, tip = '', aria = ''} = {}) =>
@@ -141,13 +141,19 @@ export function logHtml(c) {
 }
 
 // ---------- Period (GM) ----------
+const extendedBad = d => d.type === 'extended' && extendedValue(d.extendedDays) === null;
+function extendedField(d, unit) {
+  const bad = extendedBad(d), msg = String(d.extendedDays ?? '').trim() === '' ? `Enter how many ${unit}s this downtime lasts.` : `Enter a whole number of ${unit}s, 1 or more.`;
+  return `<label class="ag-field"><span>Length (${esc(unit)}s)</span><input type="number" min="1" step="1" data-bind="p:extendedDays" value="${esc(d.extendedDays)}"${bad ? ' aria-invalid="true" aria-describedby="agdt-ext-msg"' : ''} required>
+    <span class="ag-field__hint" id="agdt-ext-msg"${bad ? ' role="status"' : ''}>${bad ? esc(msg) : 'Any whole number.'}</span></label>`;
+}
 function periodSetup(c) {
   const d = c.periodDraft, m = c.model, cfg = c.settings;
   return `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Set up a downtime</h3></div>
     <p class="ag-field__hint">Players see nothing until you present it.</p>
-    <div class="ag-field"><span id="agdt-type-label">Kind of downtime</span><div class="ag-segmented" role="radiogroup" aria-labelledby="agdt-type-label">${PERIOD_TYPES.map(t => `<button type="button" role="radio" aria-checked="${d.type === t}" tabindex="${d.type === t ? 0 : -1}" data-action="period-type" data-type="${t}">${esc(TYPE_LABELS[t])} (${esc(cfg.intervals[t])})</button>`).join('')}</div></div>
+    <div class="ag-field"><span id="agdt-type-label">Kind of downtime</span><div class="ag-segmented" role="radiogroup" aria-labelledby="agdt-type-label">${PERIOD_TYPES.map(t => `<button type="button" role="radio" aria-checked="${d.type === t}" tabindex="${d.type === t ? 0 : -1}" data-action="period-type" data-type="${t}">${esc(TYPE_LABELS[t])}${t === 'extended' ? '' : ` (${esc(cfg.intervals[t])})`}</button>`).join('')}</div></div>
     <div class="ag-form-grid">
-      ${d.type === 'extended' ? field(`Length (${m.unit}s)`, `<input type="number" min="1" step="1" data-bind="p:extendedDays" value="${esc(d.extendedDays)}">`, 'Any whole number.') : ''}
+      ${d.type === 'extended' ? extendedField(d, m.unit) : ''}
       ${field('Name', `<input type="text" maxlength="80" data-bind="p:label" value="${esc(d.label)}" placeholder="${esc(`${TYPE_LABELS[d.type]} downtime`)}">`)}
       ${field('Most activities each', `<input type="number" min="1" step="1" data-bind="p:maxActivities" value="${esc(d.maxActivities)}">`, 'Leave empty for no limit.')}
     </div>
@@ -189,9 +195,8 @@ export function setupHtml(c) {
   const d = c.setupDraft, u = d.unit || 'day';
   const panes = {
     periods: `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Periods</h3></div>
-      <p class="ag-field__hint">Each ${esc(u)} is one slot a player fills with an activity. These counts are starting values you can change.</p>
-      <div class="ag-form-grid">${PERIOD_TYPES.filter(t => t !== 'extended').map(t => field(`${TYPE_LABELS[t]} period (${u}s)`, `<input type="number" min="1" step="1" data-bind="intervals:${t}" value="${esc(d.intervals[t])}">`)).join('')}
-      ${field('Extended period, suggested length', `<input type="number" min="1" step="1" data-bind="intervals:extended" value="${esc(d.intervals.extended)}">`, 'You can type any whole number when you set up an Extended period.')}
+      <p class="ag-field__hint">Each ${esc(u)} is one slot a player fills with an activity. An Extended downtime has no fixed length: you enter it when you set one up.</p>
+      <div class="ag-form-grid">${INTERVAL_TYPES.map(t => field(`${TYPE_LABELS[t]} period (${u}s)`, `<input type="number" min="1" step="1" data-bind="intervals:${t}" value="${esc(d.intervals[t])}">`)).join('')}
       ${field('Name of one slot', `<input type="text" maxlength="20" data-bind="unit" value="${esc(d.unit)}">`, 'For example day or week.')}
       ${field('Most activities each', `<input type="number" min="1" step="1" data-bind="maxActivities" value="${esc(d.maxActivities)}">`, 'Leave empty for no limit.')}</div>
       ${checkbox('carryOver', 'Keep unspent time for the next downtime', d.carryOver, 'The default for a new downtime. You can change it per downtime.')}
@@ -220,7 +225,7 @@ export function footerHtml(c) {
   const status = `<span class="ag-footer__status" role="status">${c.dirty ? 'Unsaved changes' : ''}</span>`;
   if (c.tab === 'setup') return `<footer class="ag-footer">${btn('setup-cancel', 'Cancel')}${status}${btn('setup-save', 'Save Changes', {kind: 'primary'})}</footer>`;
   if (c.tab === 'downtime' && c.model.role === 'player' && c.model.period) return `<footer class="ag-footer">${btn('plan-cancel', 'Cancel', {disabled: !c.drafts.length})}${status}${btn('plan-submit', c.drafts.length ? `Submit to GM (${c.drafts.length})` : 'Submit to GM', {kind: 'primary', disabled: !c.drafts.length})}</footer>`;
-  if (c.tab === 'period' && !c.model.period) return `<footer class="ag-footer">${btn('period-reset', 'Cancel')}${status}${btn('period-create', 'Set up downtime', {kind: 'primary'})}</footer>`;
+  if (c.tab === 'period' && !c.model.period) return `<footer class="ag-footer">${btn('period-reset', 'Cancel')}${status}${btn('period-create', 'Set up downtime', {kind: 'primary', disabled: extendedBad(c.periodDraft)})}</footer>`;
   if (c.tab === 'requests') return `<footer class="ag-footer"><span></span>${status}${btn('release', c.unreleased ? `Release results (${c.unreleased})` : 'Release results', {kind: 'primary', disabled: !c.unreleased, ic: 'fa-solid fa-paper-plane'})}</footer>`;
   return '';
 }
