@@ -1,3 +1,15 @@
+## 0.2.0 — 2026-11-03
+
+**Fights look like fights: Multiattack, area abilities and a Skipped actions table.**
+
+- **Multiattack and Extra Attack.** A creature whose Multiattack feature carries structured data (`flags.ashen-gate-battle-sim.multiattack`, format in the README) makes those attacks in one action. Each attack picks its own target from what is in range at that moment, and the AI weighs the whole sequence by expected damage. Most monsters only have Multiattack as text, and the module does not read text: those features are listed under Skipped actions with the reason, and `node scripts/battle-sim-multiattack-flags.mjs` fills the flag into a pack for the plain sentences.
+- **Area and save abilities.** Save and damage features with an area (sphere, radius, cylinder, cube, square, cone, line) hit everyone in it: one damage roll, a saving throw per creature, half damage on a success when the feature says so. The AI picks where to aim for the most expected damage on enemies. New Setup rule **Avoid hitting allies with area effects** (on): allies in the area count against it. Single-target saves are unchanged.
+- **Recharge.** Recharge abilities are unavailable until dnd5e recharges them at the start of the creature's turn; a note appears if dnd5e's Auto recharge setting is off.
+- **Skipped actions table** in Results: each reason, how many times, and which creatures. Reasons are more specific (reactions, legendary actions, lair actions, utility features such as Second Wind, unsupported area shapes).
+- Action economy is unchanged: movement (with Dash), one action (a Multiattack is the action), one bonus action, and one reaction per round for opportunity attacks.
+- Not in this version: conditions and effects from hits and failed saves, concentration saves, Disengage, kiting, fleeing to an edge, reactions beyond opportunity attacks, legendary actions, summons, utility features, cover and difficult terrain.
+- Check in Forge: run a fight with a creature that has Multiattack data and one with a cone or sphere ability; see the Multiattack lines in the running report, the saves for each creature in the area, and the Skipped actions table in Results.
+
 ## 0.1.4 — 2026-11-03
 
 **Guard diagnostics, and other modules' flag writes no longer end a run.** In a world with other combat and targeting modules, those modules reacted to the sim's combat and tried to write to real actors; the guard stopped the run five times and blamed concentration.

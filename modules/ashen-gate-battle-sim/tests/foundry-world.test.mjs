@@ -19,7 +19,7 @@ test('a melee weapon attack becomes an option with the system to-hit', () => {
 });
 test('unsupported activities and non-action timing are skipped with a reason', () => {
   assert.match(buildOption(actor(), item(), A({type: 'summon'})).skip, /Summoning/);
-  assert.match(buildOption(actor(), item(), A({activation: {type: 'reaction'}})).skip, /Action and Bonus/);
+  assert.match(buildOption(actor(), item(), A({activation: {type: 'reaction'}})).skip, /Reactions other than opportunity attacks/);
   assert.match(buildOption(actor(), item(), A({damage: {parts: [{custom: {enabled: true, formula: 'nonsense'}}]}})).skip, /could not be read/);
 });
 test('readActions lists usable options, skipped notes, Multiattack and leaves unequipped weapons out', () => {
@@ -30,7 +30,7 @@ test('readActions lists usable options, skipped notes, Multiattack and leaves un
   const web = item({id: 'i4', name: 'Odd Feature', type: 'feat'}); web.system.activities = new Map([['u1', A({id: 'u1', type: 'utility'})]]);
   const r = readActions(actor([sword, multi, bag, web]));
   assert.equal(r.options.length, 1);
-  assert.deepEqual(r.skipped.map(s => s.name), ['Multiattack', 'Odd Feature']);
+  assert.deepEqual(r.skipped.map(s => s.name).sort(), ['Multiattack', 'Odd Feature']);
 });
 test('affordable checks spell slots and uses', () => {
   const sp = item({type: 'spell', system: {level: 1, method: 'spell'}});

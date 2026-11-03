@@ -6,6 +6,7 @@
  * view: {cellFt, creatures, grid:{sees}, reachFor(creature, maxFt), lastTargets:Map}
  */
 import {gapFt, pathTo, key} from './grid.mjs';
+import {placements} from './area.mjs';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export const isUp = c => c.state === 'up';
@@ -15,6 +16,16 @@ const pctHp = c => (c.maxHp > 0 ? (c.hp / c.maxHp) * 100 : 100);
 
 /** Expected damage of an option against a target, with the numbers that explain it. */
 export function expectedDamage(opt, target) {
+  if (opt.kind === 'multi') {
+    let best = null;
+    for (const v of opt.variants) {
+      let ev = 0;
+      const parts = [];
+      for (const {option, count} of v) { ev += count * expectedDamage(option, target).ev; parts.push(`${count} x ${option.name}`); }
+      if (!best || ev > best.ev) best = {ev, why: `Multiattack ${parts.join(' + ')}`};
+    }
+    return best ?? {ev: 0, why: ''};
+  }
   const avg = opt.avg ?? 0;
   if (opt.kind === 'damage') return {ev: avg, why: `${avg.toFixed(1)} damage, no roll to hit`};
   if (opt.kind === 'attack') {
@@ -33,6 +44,7 @@ export function expectedDamage(opt, target) {
 export const expectedHeal = (opt, target) => Math.min(opt.avg ?? 0, Math.max(0, target.maxHp - target.hp));
 
 export function inRange(me, opt, target, view, at = me.cell) {
+  if (opt.kind === 'multi') return opt.variants.flat().some(c => inRange(me, c.option, target, view, at));
   const from = {...me, cell: at};
   const gap = gapFt(from, target, view.cellFt);
   const reach = opt.melee ? (opt.reach ?? 5) : (opt.range ?? 5);
@@ -69,26 +81,58 @@ export function pickTarget(me, pool, view) {
 const offensive = (me, slot) => me.options.filter(o => o.kind !== 'heal' && o.slot === slot && o.affordable !== false);
 const healing = (me, slot) => me.options.filter(o => o.kind === 'heal' && o.slot === slot && o.affordable !== false);
 
-/** Options allowed by the spell policy and the melee/ranged preference, given what is in range. */
-function allowed(me, options, target, view, at) {
-  let opts = options.filter(o => inRange(me, o, target, view, at));
-  if (me.params.spells === 'never') opts = opts.filter(o => !o.leveled);
-  const ev = o => expectedDamage(o, target).ev;
+/**
+ * How an option fares against a target from a position: {ev, why, placement?} or null when it cannot be used there.
+ * An area option is judged by its best placement that includes the target: enemies add expected damage and, unless the
+ * Setup rule is off, allies in the area subtract it.
+ */
+export function evaluate(me, opt, target, view, at = me.cell) {
+  if (opt.area) {
+    let best = null;
+    for (const p of placements(me, opt, view, at).filter(x => x.targets.some(t => t.id === target.id))) {
+      let gain = 0, cost = 0, foes = 0, friends = 0;
+      for (const t of p.targets) {
+        if (t.state !== 'up') continue;
+        const e = expectedDamage(opt, t).ev;
+        if (t.side === me.side) { cost += e; friends++; } else { gain += e; foes++; }
+      }
+      const net = gain - (view.avoidFriendlyFire === false ? 0 : cost);
+      if (net > 0 && (!best || net > best.ev)) best = {ev: net, placement: p, why: `${foes} ${foes === 1 ? 'enemy' : 'enemies'}${friends ? ` and ${friends} ${friends === 1 ? 'ally' : 'allies'}` : ''} in the area, ${gain.toFixed(1)} expected on enemies${friends && view.avoidFriendlyFire !== false ? ` minus ${cost.toFixed(1)} on allies` : ''}`};
+    }
+    return best;
+  }
+  if (!inRange(me, opt, target, view, at)) return null;
+  const e = expectedDamage(opt, target);
+  return {ev: e.ev, why: e.why};
+}
+
+/** Options that can be used against the target from `at`, after the spell policy and melee/ranged preference. */
+function scored(me, options, target, view, at) {
+  let list = options.map(o => ({o, r: evaluate(me, o, target, view, at)})).filter(x => x.r);
+  if (me.params.spells === 'never') list = list.filter(x => !x.o.leveled);
   if (me.params.spells === 'conserve') {
-    const free = opts.filter(o => !o.leveled);
-    const bestFree = Math.max(0, ...free.map(ev));
-    opts = opts.filter(o => !o.leveled || ev(o) > 1.5 * bestFree);
+    const bestFree = Math.max(0, ...list.filter(x => !x.o.leveled).map(x => x.r.ev));
+    list = list.filter(x => !x.o.leveled || x.r.ev > 1.5 * bestFree);
   }
   if (me.params.prefer !== 'any') {
-    const want = opts.filter(o => (me.params.prefer === 'melee') === o.melee);
-    if (want.length) opts = want;
+    const want = list.filter(x => (me.params.prefer === 'melee') === Boolean(x.o.melee));
+    if (want.length) list = want;
   }
-  return opts;
+  return list;
+}
+/** The variant of a Multiattack that does the most against this target: [{option, count}, ...]. */
+export function bestVariant(opt, target) {
+  let best = null;
+  for (const v of opt.variants) {
+    const ev = v.reduce((n, {option, count}) => n + count * expectedDamage(option, target).ev, 0);
+    if (!best || ev > best.ev) best = {ev, v};
+  }
+  return best?.v ?? [];
 }
 export function bestOption(me, options, target, view, at) {
-  const opts = allowed(me, options, target, view, at);
-  const scored = opts.map(o => ({o, ...expectedDamage(o, target)})).sort((a, b) => b.ev - a.ev || a.o.name.localeCompare(b.o.name));
-  return scored[0] ? {option: scored[0].o, ev: scored[0].ev, why: scored[0].why} : null;
+  const list = scored(me, options, target, view, at).sort((a, b) => b.r.ev - a.r.ev || a.o.name.localeCompare(b.o.name));
+  const top = list[0];
+  return top ? {option: top.o, ev: top.r.ev, why: top.r.why, placement: top.r.placement} : null;
 }
 
 export const shouldFlee = (me, view) => me.params.fleeAt > 0 && pctHp(me) <= me.params.fleeAt && enemiesOf(me, view).length > 0;
@@ -146,12 +190,16 @@ export function chooseAction(me, view, slot, plannedTargetId = null) {
   let attack = null;
   const opts = offensive(me, slot);
   if (opts.length && foes.length) {
-    const reachable = foes.filter(f => opts.some(o => inRange(me, o, f, view)));
+    const reachable = foes.filter(f => opts.some(o => evaluate(me, o, f, view)));
     const planned = reachable.find(f => f.id === plannedTargetId);
     const pick = planned ? {target: planned, why: `${me.name} attacks ${planned.name}`} : pickTarget(me, reachable, view);
     if (pick) {
       const best = bestOption(me, opts, pick.target, view);
-      if (best) attack = {option: best.option, targetId: pick.target.id, ev: best.ev, why: `${pick.why}. ${best.option.name}: ${best.why} = ${best.ev.toFixed(1)} expected`};
+      if (best) {
+        attack = {option: best.option, targetId: pick.target.id, ev: best.ev, why: `${pick.why}. ${best.option.name}: ${best.why} = ${best.ev.toFixed(1)} expected`};
+        if (best.option.kind === 'multi') attack.variant = bestVariant(best.option, pick.target);
+        if (best.placement) attack.targetIds = best.placement.targets.map(t => t.id);
+      }
     }
   }
   let heal = null;

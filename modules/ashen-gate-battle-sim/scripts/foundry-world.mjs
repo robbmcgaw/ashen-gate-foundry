@@ -7,6 +7,7 @@
 import {MODULE_ID, FLAG_RUN, AG_PANEL} from './constants.mjs';
 import {key as cellKey, footprint} from './grid.mjs';
 import {isolateActor} from './isolate.mjs';
+import {AREA_SHAPES} from './area.mjs';
 
 const SUPPORTED = new Set(['attack', 'save', 'damage', 'heal']);
 const SKIP_REASONS = {
@@ -41,14 +42,15 @@ function averageDamage(activity, data) {
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : null);
 
 /**
- * The AI's description of one activity, or {skip: reason}. Area spells are marked partial: they affect only the chosen creature.
+ * The AI's description of one activity, or {skip: reason}. Area save and damage activities carry an `area` the AI uses to find targets.
  */
 export function buildOption(actor, item, activity) {
   const type = activity.type;
   if (!SUPPORTED.has(type)) return {skip: SKIP_REASONS[type] ?? `${type} activities are not supported in this version.`};
   const act = activity.activation?.type;
   const slot = act === 'action' ? 'action' : act === 'bonus' ? 'bonus' : null;
-  if (!slot) return {skip: 'Only Action and Bonus Action features are used in this version.'};
+  if (!slot) return {skip: act === 'reaction' ? 'Reactions other than opportunity attacks are not used in this version.' : act === 'legendary' ? 'Legendary actions are not used in this version.' : act === 'lair' ? 'Lair actions are not used in this version.' : 'Only Action and Bonus Action features are used in this version.'};
+  if (type === 'utility') return {skip: 'Utility features (Second Wind, Action Surge and similar) are not used in this version.'};
   const data = activity.getRollData?.({deterministic: true}) ?? actor.getRollData?.() ?? {};
   const avg = averageDamage(activity, data);
   if (avg === null) return {skip: 'Its damage formula could not be read.'};
@@ -63,12 +65,21 @@ export function buildOption(actor, item, activity) {
   const mod = String(activity.labels?.modifier ?? '').replace(/\s/g, '');
   const toHit = /^[+-]?\d+$/.test(mod) ? Number(mod) : null;
   const ability = [...(activity.save?.ability ?? [])][0];
+  const tpl = activity.target?.template ?? {};
+  let area = null;
+  if (tpl.type && (type === 'save' || type === 'damage')) {
+    if (!AREA_SHAPES.includes(tpl.type)) return {skip: `The ${tpl.type} area shape is not supported in this version.`};
+    const size = num(tpl.size);
+    if (!size) return {skip: 'Its area has no size.'};
+    const selfOrigin = ['cone', 'line'].includes(tpl.type) || units === 'self' || !value;
+    area = {shape: tpl.type, size, width: num(tpl.width) ?? 5, origin: selfOrigin ? 'self' : 'point'};
+  }
   const option = {
     key: `${item.id}.${activity.id}`, itemId: item.id, activityId: activity.id, name: item.name, kind: type, slot, melee, reach: melee ? reach : undefined,
     range, selfOnly: units === 'self', leveled: item.type === 'spell' && (item.system?.level ?? 0) > 0,
     toHit: toHit ?? 4, estimated: type === 'attack' && toHit === null, avg,
     saveDc: num(activity.save?.dc?.value) ?? 10, saveAbility: ability ?? 'dex', onSave: activity.damage?.onSave ?? 'none',
-    partial: Boolean(activity.target?.template?.type) ? 'Area effects hit only the chosen creature in this version.' : ''
+    area
   };
   return {option};
 }
@@ -89,22 +100,45 @@ export function affordable(actor, item, activity) {
   } catch { return true; }
 }
 
+const flagOf = item => item.getFlag?.(MODULE_ID, 'multiattack') ?? item.flags?.[MODULE_ID]?.multiattack ?? null;
+/** {options:[[{attack:'Bite', count:2}, ...], ...]}: each inner list is one way to spend the action. */
+export function validMultiattack(flag) {
+  return Boolean(flag) && Array.isArray(flag.options) && flag.options.length > 0 && flag.options.every(seq => Array.isArray(seq) && seq.length > 0
+    && seq.every(c => c && typeof c.attack === 'string' && c.attack.trim() && Number.isInteger(c.count) && c.count >= 1 && c.count <= 6));
+}
+const NEEDS_MULTI = /^(multiattack|extra attack)/i;
+
 /** Options and skipped notes for an actor's items. */
 export function readActions(actor) {
-  const options = [], skipped = [];
+  const options = [], skipped = [], multi = [];
   for (const item of asArray(actor.items)) {
     if (!['weapon', 'spell', 'feat'].includes(item.type)) continue;
     if (item.type === 'weapon' && item.system?.equipped === false) continue;
     if (item.type === 'spell' && item.system?.method === 'spell' && (item.system.level ?? 0) > 0 && item.system.prepared === 0) continue;
+    if (flagOf(item) || NEEDS_MULTI.test(item.name)) { multi.push(item); continue; }
     const acts = asArray(item.system?.activities);
-    if (/^multiattack$/i.test(item.name)) { skipped.push({name: item.name, reason: 'Multiattack is not modelled in this version: each creature makes one attack per action.'}); continue; }
     for (const activity of acts) {
       const built = buildOption(actor, item, activity);
       if (built.skip) { if (item.type !== 'feat' || acts.length) skipped.push({name: item.name, reason: built.skip}); continue; }
       built.option.affordable = affordable(actor, item, activity);
-      if (built.option.partial) skipped.push({name: item.name, reason: built.option.partial});
       options.push(built.option);
     }
+  }
+  const singles = options.filter(o => (o.kind === 'attack' || o.kind === 'save' || o.kind === 'damage') && o.slot === 'action' && !o.area);
+  for (const item of multi) {
+    const flag = flagOf(item);
+    if (!flag) { skipped.push({name: item.name, reason: 'It has no structured Multiattack data, so it makes one attack per action. Add flags.ashen-gate-battle-sim.multiattack to the feature (see the module README).'}); continue; }
+    if (!validMultiattack(flag)) { skipped.push({name: item.name, reason: 'Its Multiattack data is not valid (see the module README for the format).'}); continue; }
+    const variants = [], missing = [];
+    for (const seq of flag.options) {
+      const comps = seq.map(({attack, count}) => ({option: singles.find(o => o.name.toLowerCase() === attack.trim().toLowerCase()), count, attack}));
+      const gone = comps.filter(c => !c.option).map(c => c.attack);
+      if (gone.length) missing.push(...gone); else variants.push(comps);
+    }
+    if (!variants.length) { skipped.push({name: item.name, reason: `Multiattack lists ${[...new Set(missing)].join(', ')}, which this creature does not have as a usable attack.`}); continue; }
+    if (missing.length) skipped.push({name: item.name, reason: `One Multiattack option was dropped: ${[...new Set(missing)].join(', ')} not found as a usable attack.`});
+    const usable = variants.filter(v => v.every(c => c.option.affordable !== false));
+    options.push({key: `multi.${item.id}`, itemId: item.id, name: 'Multiattack', kind: 'multi', slot: 'action', variants: usable.length ? usable : variants, melee: variants.flat().every(c => c.option.melee), leveled: false, affordable: usable.length > 0});
   }
   return {options, skipped};
 }
@@ -170,6 +204,10 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
     async start({surprisedIds = [], fullStart = true}) {
       const notes = [];
       await chatGuard(async () => {
+        try {
+          const hasRecharge = a => asArray(a.items).some(i => asArray(i.system?.uses?.recovery).some(r => r.period === 'recharge'));
+          if (env.game?.settings?.get?.('dnd5e', 'autoRecharge') === 'no' && [...tokens.values()].some(td => hasRecharge(td.actor))) notes.push("dnd5e's Auto recharge setting is off, so recharge abilities (breath weapons and similar) will not come back during this fight.");
+        } catch { /* the setting is optional */ }
         mark('preparing the copies');
         for (const td of tokens.values()) notes.push(...await isolateActor(td.actor, td.name));
         if (fullStart) {
@@ -225,7 +263,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
       const out_ = death.failure >= 3 ? 'dead' : death.success >= 3 ? 'stable' : r?.total >= 10 ? 'success' : 'failure';
       return {total: r?.total ?? 0, outcome: out_, successes: death.success ?? 0, failures: death.failure ?? 0};
     },
-    async perform(id, option, targetId) {
+    async perform(id, option, targetId, extra = {}) {
       const td = tokens.get(id), tt = tokens.get(targetId);
       const activity = td.actor.items.get(option.itemId)?.system?.activities?.get(option.activityId);
       if (!activity || !tt) return {ok: false, reason: 'The feature or its target is no longer there.'};
@@ -272,27 +310,32 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
           r.details.damage = dmg;
           return r;
         }
-        if (option.kind === 'save') {
-          const saves = await tt.actor.rollSavingThrow({ability: option.saveAbility, target: option.saveDc, ...roll}, noDialog, {create: false});
-          const s = saves?.[0];
-          if (!s) return {ok: false, reason: 'The saving throw returned nothing.'};
-          const success = s.total >= option.saveDc;
-          const mult = success ? (option.onSave === 'half' ? 0.5 : 0) : 1;
-          let dt = [];
-          if (activity.damage?.parts?.length || option.avg) {
-            const rolls = await activity.rollDamage({...roll}, noDialog, msg);
-            if (rolls?.length) { await apply(rolls, mult); dt = types(rolls); }
+        if (option.kind === 'save' || option.kind === 'damage') {
+          const ids = [...new Set(extra.targetIds?.length ? extra.targetIds : [targetId])].filter(i => tokens.has(i));
+          const rolls = (option.avg || activity.damage?.parts?.length) ? await activity.rollDamage({...roll}, noDialog, msg) : null;
+          if (option.kind === 'damage' && !rolls?.length) return {ok: false, reason: 'The damage roll returned nothing.'};
+          const dt = rolls?.length ? types(rolls) : [];
+          const entries = [];
+          for (const id of ids) {
+            const t = tokens.get(id), b4 = hpOf(t.actor), hp0 = t.actor.system.attributes.hp.value;
+            let details = {damage: 0, damageTypes: dt}, mult = 1;
+            if (option.kind === 'save') {
+              const saves = await t.actor.rollSavingThrow({ability: option.saveAbility, target: option.saveDc, ...roll}, noDialog, {create: false});
+              const sv = saves?.[0];
+              if (!sv) { entries.push({targetId: id, details: {ability: option.saveAbility, dc: option.saveDc, total: 0, success: false, damage: 0, damageTypes: [], skipped: true}, targetHp: {before: hp0, after: hp0}}); continue; }
+              const success = sv.total >= option.saveDc;
+              mult = success ? (option.onSave === 'half' ? 0.5 : 0) : 1;
+              details = {ability: option.saveAbility, dc: option.saveDc, total: sv.total, success, damage: 0, damageTypes: dt};
+            }
+            if (rolls?.length && mult > 0) await t.actor.applyDamage(damageList(rolls, env), {multiplier: mult, isDelta: true});
+            await afterDamage(t);
+            details.damage = Math.max(0, b4 - hpOf(t.actor));
+            entries.push({targetId: id, details, targetHp: {before: hp0, after: t.actor.system.attributes.hp.value}});
           }
-          const r = await finish('save', {ability: option.saveAbility, dc: option.saveDc, total: s.total, success, damage: 0, damageTypes: dt});
-          r.details.damage = Math.max(0, r.hpTotalBefore - hpOf(tt.actor));
-          return r;
+          if (!entries.length) return {ok: false, reason: 'The saving throw returned nothing.'};
+          return {ok: true, type: option.kind, entries, details: entries[0].details, targetHp: entries[0].targetHp};
         }
-        const rolls = await activity.rollDamage({...roll}, noDialog, msg);
-        if (!rolls?.length) return {ok: false, reason: 'The damage roll returned nothing.'};
-        await apply(rolls, 1);
-        const r = await finish('damage', {damage: 0, damageTypes: types(rolls)});
-        r.details.damage = Math.max(0, r.hpTotalBefore - hpOf(tt.actor));
-        return r;
+        return {ok: false, reason: `${option.kind} actions cannot be performed directly.`};
       });
     }
   };
