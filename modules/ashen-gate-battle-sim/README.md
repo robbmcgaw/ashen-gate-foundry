@@ -18,6 +18,10 @@ Battle Sim plays a fight out on a **sim scene** with real dnd5e rolls. Tokens mo
 - **Run**: speed (Watch, Fast, Instant), Pause, Step, Stop, and the running report. Open "Why" on a line to see the choice.
 - **Results**: the report, **Copy summary**, **Post summary to chat (GM only)…**.
 
+## API
+
+`api.makeTestCopy(scene)` resolves `{scene, skippedTokens}` (the new test copy and how many actorless tokens were not copied), not a scene. Every call is GM only.
+
 ## Rules calls
 
 - **Surprise**: Ambush uses dnd5e's own Surprised condition. In the 2024 rules data of dnd5e 6.0.6 it gives disadvantage on the initiative roll; the condition is removed once initiative is rolled.
