@@ -433,6 +433,11 @@ test('Location gallery (Locations 0.57.0, optional) takes safe image paths and f
   assert.equal(bad.length, 3, JSON.stringify(bad));
   assert.match(bad.join(' '), /gallery\[1\].*duplicate/); assert.match(bad.join(' '), /gallery\[2\].*safe path/); assert.match(bad.join(' '), /gallery\[3\].*not an image file/);
   assert.match((await checkContent(pack([withG('a.webp')]))).errors.join(' '), /gallery must be a list/);
+  // 0.58.0: entries may be {path, caption, visible}
+  assert.deepEqual((await checkContent(pack([withG([{path: 'assets/a.webp', caption: 'The gate', visible: false}, 'assets/b.png'])]))).errors, []);
+  const obj = (await checkContent(pack([withG([{path: 'assets/a.webp', visible: 'no'}, {path: 'assets/b.png', caption: 'two\nlines'}, {path: 'x"y.png'}, {caption: 'no path'}])]))).errors.join(' ');
+  assert.match(obj, /gallery\[0\]\.visible must be true or false/); assert.match(obj, /gallery\[1\]\.caption must be one line/);
+  assert.match(obj, /gallery\[2\].*safe path/); assert.match(obj, /gallery\[3\].*safe path/);
   assert.match((await checkContent(pack([withG(['a.webp'], {gallery: 'yes'})]))).errors.join(' '), /show\.gallery must be true or false/);
 });
 
