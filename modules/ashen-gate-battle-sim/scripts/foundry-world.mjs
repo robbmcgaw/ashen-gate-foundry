@@ -9,7 +9,7 @@ import {key as cellKey, footprint, gapFt} from './grid.mjs';
 import {isolateActor} from './isolate.mjs';
 import {AREA_SHAPES} from './area.mjs';
 import {validMultiattack, expandMultiattack} from './multiattack.mjs';
-import {attackMods, autoFailSave, effectLinks, escapeInfo, expiryOf, applicableStatuses, conditionImmunities, ESCAPABLE, INCAPACITATING} from './effects.mjs';
+import {saveEndsFor, saveEndsProblems, validSaveEnds, attackMods, autoFailSave, effectLinks, escapeInfo, expiryOf, applicableStatuses, conditionImmunities, ESCAPABLE, INCAPACITATING} from './effects.mjs';
 
 const SUPPORTED = new Set(['attack', 'save', 'damage', 'heal']);
 const SKIP_REASONS = {
@@ -113,7 +113,7 @@ export function affordable(actor, item, activity) {
 }
 
 const flagOf = item => item.getFlag?.(MODULE_ID, 'multiattack') ?? item.flags?.[MODULE_ID]?.multiattack ?? null;
-export {validMultiattack};
+export {validMultiattack, validSaveEnds, saveEndsProblems};
 const NEEDS_MULTI = /^(multi-?attack|extra attack)/i;
 const isMultiItem = item => flagOf(item) || NEEDS_MULTI.test(item.name ?? '') || ['multiattack', 'extra-attack'].includes(item.system?.identifier);
 
@@ -282,11 +282,13 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
       const key = `${td.id}|${(applies.length ? applies : [name]).join(',')}`;
       const old = asArray(tt.actor.effects).find(e => fxOf(e)?.key === key);
       const escape = applies.some(s => ESCAPABLE.includes(s)) ? escapeInfo(item) : null;
-      data.flags = {...(data.flags ?? {}), [MODULE_ID]: {...(data.flags?.[MODULE_ID] ?? {}), fx: {key, sourceId: td.id, sourceName: td.name, statuses: applies, edge: end?.edge ?? null, rounds: end?.rounds ?? null, round: combat?.round ?? 0, actingId: actingId(), escape}}};
+      const saveEnds = saveEndsFor(item, l.id);
+      const saveEndsProblem = !saveEnds && item.getFlag?.(MODULE_ID, 'saveEnds') !== undefined && saveEndsProblems(item).length ? saveEndsProblems(item)[0] : null;
+      data.flags = {...(data.flags ?? {}), [MODULE_ID]: {...(data.flags?.[MODULE_ID] ?? {}), fx: {key, sourceId: td.id, sourceName: td.name, statuses: applies, edge: end?.edge ?? null, rounds: end?.rounds ?? null, round: combat?.round ?? 0, actingId: actingId(), escape, saveEnds: saveEnds ? {ability: saveEnds.ability, dc: saveEnds.dc} : null, concentration: Boolean(activity.duration?.concentration)}}};
       if (old) await old.delete();
       await tt.actor.createEmbeddedDocuments('ActiveEffect', [data]);
       results.push({targetId: tt.id, name, statuses: applies, applied: true, refreshed: Boolean(old), blocked, edge: end?.edge ?? null, rounds: end?.rounds ?? null,
-        escapeMissing: applies.some(s => ESCAPABLE.includes(s)) && !escape});
+        escapeMissing: applies.some(s => ESCAPABLE.includes(s)) && !escape, saveEnds: saveEnds ? {ability: saveEnds.ability, dc: saveEnds.dc} : null, saveEndsProblem, concentration: Boolean(activity.duration?.concentration)});
     }
     return results;
   }
@@ -298,7 +300,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
     return {
       id: td.id, name: td.name, img: td.texture?.src ?? '', initiative: combat?.combatants?.find?.(c => c.tokenId === td.id)?.initiative ?? null, side: m.side, params: m.params, cell: cellOf(td), w: unitW(td), h: unitH(td),
       hp: sys.attributes.hp.value, maxHp: sys.attributes.hp.max, tempHp: sys.attributes.hp.temp ?? 0, ac: sys.attributes.ac?.value ?? 10,
-      speedFt: speedOf(sys.attributes.movement).ft, speedAssumed: speedOf(sys.attributes.movement).assumed, state: stateOf(td), statuses: [...(a.statuses ?? [])], conds: condsOf(a), escape: escapeOf(a), immune: conditionImmunities(a), saves,
+      speedFt: speedOf(sys.attributes.movement).ft, speedAssumed: speedOf(sys.attributes.movement).assumed, state: stateOf(td), statuses: [...(a.statuses ?? [])], concentrating: Boolean(a.statuses?.has?.('concentrating')), conds: condsOf(a), escape: escapeOf(a), immune: conditionImmunities(a), saves,
       options: acts.options, skipped: acts.skipped, multi: multiattackProblems(a), legendary: sys.resources?.legact?.max > 0 ? {max: sys.resources.legact.max, value: sys.resources.legact.value ?? Math.max(0, sys.resources.legact.max - (sys.resources.legact.spent ?? 0))} : null, deathSaves: makesDeathSaves(td), death: {success: sys.attributes.death?.success ?? 0, failure: sys.attributes.death?.failure ?? 0}
     };
   }
@@ -408,6 +410,16 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
             if (fx.edge === (start ? 'targetStart' : 'targetEnd') && td.id === id) why = start ? 'the start of its turn' : 'the end of its turn';
             else if (fx.edge === (start ? 'sourceStart' : 'sourceEnd') && fx.sourceId === id) why = `${start ? 'the start' : 'the end'} of ${fx.sourceName}'s turn`;
             if (why && !start && fx.actingId === id && fx.round === round) why = null;
+            if (!why && !start && td.id === id && fx.saveEnds && stateOf(td) === 'up' && !(fx.actingId === id && fx.round === round)) {
+              const sv = await saveRoll(td, td, fx.saveEnds.ability, fx.saveEnds.dc, {agPanel: AG_PANEL});
+              if (sv) {
+                const saveEnd = {ability: fx.saveEnds.ability, dc: fx.saveEnds.dc, total: sv.total, success: sv.success, auto: sv.auto ?? null, legendary: sv.legendary ?? null};
+                if (!sv.success) { ended.push({targetId: td.id, targetName: td.name, name: e.name, statuses: fx.statuses ?? [], ended: false, saveEnd}); continue; }
+                await chatGuard(() => e.delete(), 'ending an effect');
+                ended.push({targetId: td.id, targetName: td.name, name: e.name, statuses: fx.statuses ?? [], why: 'it passed its saving throw', saveEnd});
+                continue;
+              }
+            }
             if (!why && start && (fx.statuses ?? []).includes('grappled')) {
               const src = tokens.get(fx.sourceId);
               if (src && (stateOf(src) !== 'up' || INCAPACITATING.some(s => src.actor.statuses?.has?.(s)))) why = `${fx.sourceName} can no longer hold it`;
@@ -576,6 +588,40 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
     if (amount === null) amount = list.reduce((n, d) => n + Math.max(0, d.value), 0) * multiplier;
     await t.actor.applyDamage(list, {multiplier, isDelta: true});
     await deathRules(t, {amount, hp0, temp0, crit});
+    await concentrationCheck(t, amount);
+  }
+
+  const concLog = [];
+  /** Ends a creature's concentration: dnd5e's own endConcentration, and the sim effects its spell applied. Returns the effects removed. */
+  async function endConcentrationOf(t) {
+    try { await t.actor.endConcentration?.(); } catch (err) { console.warn(`${MODULE_ID} | endConcentration failed`, err); }
+    const gone = [];
+    for (const o of tokens.values()) for (const e of asArray(o.actor.effects)) {
+      const fx = fxOf(e);
+      if (fx?.concentration && fx.sourceId === t.id) { gone.push({targetName: o.name, name: e.name}); await e.delete(); }
+    }
+    return gone;
+  }
+  /**
+   * 2024 rule: damage to a concentrating creature needs a Constitution save, DC 10 or half the damage if higher; dropping to
+   * 0 HP ends it outright. The roll is dnd5e's own concentration roll (its bonuses, such as War Caster, are included), compared
+   * with the DC here. A failure ends the concentration and the effects the sim created from that spell.
+   */
+  async function concentrationCheck(t, amount) {
+    const a = t.actor;
+    if (!(amount > 0) || !a.statuses?.has?.('concentrating')) return;
+    const entry = {targetId: t.id, damage: amount};
+    if (a.system.attributes.hp.value <= 0) { entry.dropped = true; entry.broken = true; }
+    else {
+      const dc = Math.max(10, Math.floor(amount / 2));
+      const cfg = {agPanel: AG_PANEL};
+      const rolls = a.rollConcentration ? await a.rollConcentration(cfg, {configure: false}, {create: false}) : await a.rollSavingThrow({ability: 'con', ...cfg}, {configure: false}, {create: false});
+      const total = rolls?.[0]?.total;
+      if (total === undefined) return;
+      Object.assign(entry, {dc, total, broken: total < dc});
+    }
+    entry.ended = entry.broken ? await endConcentrationOf(t) : [];
+    concLog.push(entry);
   }
 
   /**
@@ -603,6 +649,13 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
     if ((a.system.attributes.death?.failure ?? 0) >= 3) await markDead(td);
     else if (!a.statuses?.has?.('unconscious')) await a.toggleStatusEffect('unconscious', {active: true});
   }
+  const performInner = api.perform;
+  api.perform = async (...args) => {
+    concLog.length = 0;
+    const res = await performInner(...args);
+    if (res?.ok) res.concentration = concLog.splice(0);
+    return res;
+  };
   api.combat = () => combat;
   return api;
 }

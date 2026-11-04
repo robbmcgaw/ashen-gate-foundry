@@ -99,37 +99,85 @@ export async function renameManagerFolders({folders, done={}, update=(folder,dat
 
 /**
  * 0.71.1: folder MOVES, for packs that moved a record type to a new folder_path (Sync never re-files existing documents). The creature
- * Actors imported under "Draft Frontier Creatures" / "Draft Ashen Additions" now belong under "Ashen Gate/Bestiary/...". Only Actor folders found
- * by their exact old name at the top level, and only the documents in them that Manager imported as that kind of record (`isOwn`, a source id
- * starting CRE-), are moved; anything else in the folder stays, a folder the GM renamed or filed elsewhere is never found, and no folder is
- * ever deleted (the old one is simply left empty). The destination is created when missing and reused when it exists (a merge, no duplicates).
+ * Actors imported under "Draft Frontier Creatures" / "Draft Ashen Additions" now belong under "Ashen Gate/Bestiary/...". Only folders found
+ * by their exact old path, and only the documents in them that Manager imported as that kind of record (`isOwn`, a source id with the
+ * expected prefix), are moved; anything else in the folder stays, a folder the GM renamed or filed elsewhere is never found, a document the GM
+ * moved to another folder is never found, and no folder is ever deleted (the old one is simply left empty). The destination is created when
+ * missing and reused when it exists (a merge, no duplicates).
+ *
+ * 0.110.3: `syncOnly` moves (the cleanup renames of 2026-11-03) run only from Sync, are listed in its preview with a count, and keep no
+ * "done" key: they act on what sits in the old folders right now, so a second run finds nothing and does nothing. `dest(doc)` names the
+ * destination per document when one old folder splits into several new ones; a document it returns null for stays where it is.
  */
-const CREATURE = doc => { const s = doc?.flags?.[MODULE_ID]?.source ?? (typeof doc?.getFlag === 'function' ? doc.getFlag(MODULE_ID, 'source') : null); return /^CRE-/.test(String(s?.sourceId ?? '')); };
+const sourceIdOf = doc => String((doc?.flags?.[MODULE_ID]?.source ?? (typeof doc?.getFlag === 'function' ? doc.getFlag(MODULE_ID, 'source') : null))?.sourceId ?? '');
+const withPrefix = prefix => doc => sourceIdOf(doc).startsWith(prefix);
+const CREATURE = withPrefix('CRE-');
+const FIELD_ID = /^(REC|ITEM|MAT)-([A-Z]+)-FIELD-(\d{2})$/;
+const FIELD_TIERS = Object.freeze({'01': 'Tier 1 - Apprentice', '02': 'Tier 2 - Journeyman'});
+const FIELD_KINDS = Object.freeze({REC: 'Recipes', ITEM: 'Items', MAT: 'Field Materials'});
+/** Ashen Gate/Development/Professions held the profession records of the 0.3.2 crafting extension; they now sit by tier and profession. */
+const developmentDest = doc => {
+  const m = FIELD_ID.exec(sourceIdOf(doc));
+  if (!m) return null;
+  const tier = FIELD_TIERS[m[1] === 'MAT' ? '01' : m[3]];
+  return tier ? ['Ashen Gate', 'Professions', tier, `${m[2].charAt(0)}${m[2].slice(1).toLowerCase()} - ${FIELD_KINDS[m[1]]}`] : null;
+};
+const sandbox = (key, name) => Object.freeze({key, type: 'Item', syncOnly: true, from: Object.freeze(['Ashen Gate', 'Sandbox', name]), to: Object.freeze(['Ashen Gate', 'Items', name]), isOwn: withPrefix('ITEM-')});
 export const FOLDER_MOVES = Object.freeze([
   Object.freeze({key: 'bestiaryFrontier', type: 'Actor', from: Object.freeze(['Draft Frontier Creatures']), to: Object.freeze(['Ashen Gate', 'Bestiary', 'Frontier Creatures']), isOwn: CREATURE}),
-  Object.freeze({key: 'bestiaryAshen', type: 'Actor', from: Object.freeze(['Draft Ashen Additions']), to: Object.freeze(['Ashen Gate', 'Bestiary', 'Ashen Additions']), isOwn: CREATURE})
+  Object.freeze({key: 'bestiaryAshen', type: 'Actor', from: Object.freeze(['Draft Ashen Additions']), to: Object.freeze(['Ashen Gate', 'Bestiary', 'Ashen Additions']), isOwn: CREATURE}),
+  sandbox('itemsVendorFinds', 'Vendor Finds'),
+  sandbox('itemsFluff', 'Fluff Items'),
+  sandbox('itemsResisterKeepsakes', 'Resister Keepsakes'),
+  Object.freeze({key: 'professionsDevelopment', type: 'Item', syncOnly: true, from: Object.freeze(['Ashen Gate', 'Development', 'Professions']), dest: developmentDest, isOwn: doc => developmentDest(doc) !== null}),
+  Object.freeze({key: 'huntingPerks', type: 'Item', syncOnly: true, from: Object.freeze(['Ashen Gate', 'Professions', 'Hunting-Skinning', 'Perks']), to: Object.freeze(['Ashen Gate', 'Professions', 'Hunting', 'Perks']), isOwn: withPrefix('PERK-')}),
+  Object.freeze({key: 'artistryDefinition', type: 'Item', syncOnly: true, from: Object.freeze(['Ashen Gate', 'Professions', 'Artistry', 'Professions']), to: Object.freeze(['Ashen Gate', 'Professions', 'Definitions']), isOwn: doc => sourceIdOf(doc) === 'PROF-ARTISTRY'}),
+  Object.freeze({key: 'bestiaryAshenCreatures', type: 'Actor', syncOnly: true, from: Object.freeze(['Ashen Gate', 'Bestiary', 'Approved Creatures']), to: Object.freeze(['Ashen Gate', 'Bestiary', 'Ashen Creatures']), isOwn: CREATURE})
 ]);
-/** `moveDocs(docs, folderId)` and `create(data)` are injected (Foundry writes); returns {moved, notes, done}. */
-export async function moveManagerFolders({folders, done = {}, create, moveDocs, report = () => {}}) {
-  const list = [...(folders?.contents ?? folders ?? [])];
-  const byId = new Map(list.map(f => [f.id, f]));
-  const pathOf = f => { const names = []; for (let x = f, n = 0; x && n < 10; x = byId.get(parentOf(x)), n++) names.unshift(x.name); return names; };
+const folderPathOf = (byId, f) => { const names = []; for (let x = f, n = 0; x && n < 10; x = byId.get(parentOf(x)), n++) names.unshift(x.name); return names; };
+/** What sits in the exact old folders of one move right now: [{folder, to: [segments], docs}] (one entry per old folder and destination). */
+function gather(m, list, byId) {
+  const out = [];
+  for (const folder of list.filter(f => f.type === m.type && f.name === m.from.at(-1) && folderPathOf(byId, f).join('/') === m.from.join('/'))) {
+    const groups = new Map();
+    for (const d of [...(folder.contents ?? [])].filter(m.isOwn)) {
+      const to = m.dest ? m.dest(d) : m.to;
+      if (!to) continue;
+      const k = to.join('/');
+      (groups.get(k) ?? groups.set(k, {folder, to, docs: []}).get(k)).docs.push(d);
+    }
+    out.push(...groups.values());
+  }
+  return out;
+}
+const indexOf = folders => { const list = [...(folders?.contents ?? folders ?? [])]; return {list, byId: new Map(list.map(f => [f.id, f]))}; };
+/**
+ * 0.110.3: what Sync would move, without writing anything: {total, moves: [{key, type, from, to, count}]}. Only `syncOnly` moves are listed
+ * (the others run on their own when the world opens). Read from the live folders, so once the documents have moved it is empty.
+ */
+export function planFolderMoves({folders} = {}) {
+  const {list, byId} = indexOf(folders);
+  const moves = [];
+  for (const m of FOLDER_MOVES.filter(x => x.syncOnly)) for (const g of gather(m, list, byId)) moves.push({key: m.key, type: m.type, from: m.from.join('/'), to: g.to.join('/'), count: g.docs.length});
+  return {total: moves.reduce((n, x) => n + x.count, 0), moves};
+}
+/** `moveDocs(docs, folderId, type)` and `create(data)` are injected (Foundry writes); `includeSync` adds the Sync-only moves; returns {moved, notes, done}. */
+export async function moveManagerFolders({folders, done = {}, create, moveDocs, report = () => {}, includeSync = false}) {
+  const {list, byId} = indexOf(folders);
   const moved = [], notes = [], finished = {};
   for (const m of FOLDER_MOVES) {
-    if (done[m.key]) continue;
+    if (m.syncOnly && !includeSync) continue;
+    if (!m.syncOnly && done[m.key]) continue;
     let ok = true;
-    const old = list.filter(f => f.type === m.type && f.name === m.from.at(-1) && pathOf(f).join('/') === m.from.join('/'));
-    const owned = old.map(f => ({folder: f, docs: [...(f.contents ?? [])].filter(m.isOwn)})).filter(x => x.docs.length);
-    if (owned.length) {
+    const owned = gather(m, list, byId).filter(x => x.docs.length);
+    for (const {folder, to, docs} of owned) {
       try {
-        const dest = await ensureFolder(m.type, m.to.join('/'), {folders: {filter: fn => list.filter(fn), get: id => byId.get(id) ?? list.find(f => f.id === id)}, create: async data => { const f = await create(data); list.push(f); byId.set(f.id, f); return f; }, report});
-        for (const {folder, docs} of owned) {
-          await moveDocs(docs, dest.id);
-          moved.push({from: m.from.join('/'), to: m.to.join('/'), count: docs.length, left: Math.max(0, (folder.contents?.length ?? docs.length) - docs.length)});
-        }
+        const dest = await ensureFolder(m.type, to.join('/'), {folders: {filter: fn => list.filter(fn), get: id => byId.get(id) ?? list.find(f => f.id === id)}, create: async data => { const f = await create(data); list.push(f); byId.set(f.id, f); return f; }, report});
+        await moveDocs(docs, dest.id, m.type);
+        moved.push({type: m.type, from: m.from.join('/'), to: to.join('/'), count: docs.length, left: Math.max(0, (folder.contents?.length ?? docs.length) - docs.length)});
       } catch (error) { ok = false; notes.push(`${m.from.join('/')} (${m.type}) was not moved: ${String(error?.message ?? error)}`); }
     }
-    if (ok) finished[m.key] = true;
+    if (ok && !m.syncOnly) finished[m.key] = true;
   }
   return {moved, notes, done: {...done, ...finished}};
 }

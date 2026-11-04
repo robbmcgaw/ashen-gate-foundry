@@ -102,3 +102,38 @@ export function escapeInfo(item) {
 
 /** Statuses that need an escape action to leave. */
 export const ESCAPABLE = Object.freeze(['grappled', 'restrained']);
+
+const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+const flagValue = x => (Array.isArray(x) ? x : x?.getFlag?.('ashen-gate-battle-sim', 'saveEnds') ?? x?.flags?.['ashen-gate-battle-sim']?.saveEnds);
+
+/**
+ * Problems with the save-ends data on an Item (public contract `flags.ashen-gate-battle-sim.saveEnds`): a list of strings, empty
+ * when the data is valid or absent. Accepts the Item or the flag value. When the Item has effects, each entry must name one of them.
+ * Read-only; it never repairs anything.
+ */
+export function saveEndsProblems(itemOrFlag) {
+  const flag = flagValue(itemOrFlag);
+  if (flag === undefined || flag === null) return [];
+  if (!Array.isArray(flag) || !flag.length) return ['saveEnds must be a non-empty list'];
+  const effs = itemOrFlag?.effects, known = effs && (effs.values || Array.isArray(effs)) ? new Set((effs.values ? [...effs.values()] : Array.isArray(effs) ? effs : []).map(e => e._id ?? e.id)) : null;
+  const out = [];
+  flag.forEach((e, i) => {
+    const at = `saveEnds[${i}]`;
+    if (!e || typeof e !== 'object') { out.push(`${at} must be an object`); return; }
+    if (typeof e.effect !== 'string' || !e.effect) out.push(`${at}.effect must be the _id of an effect on the Item`);
+    else if (known && !known.has(e.effect)) out.push(`${at}.effect names an effect the Item does not have`);
+    if (!ABILITIES.includes(e.ability)) out.push(`${at}.ability must be one of ${ABILITIES.join(', ')}`);
+    if (!(typeof e.dc === 'number' && Number.isFinite(e.dc) && e.dc >= 1 && e.dc <= 40)) out.push(`${at}.dc must be a number from 1 to 40`);
+    if (e.timing !== 'turnEnd') out.push(`${at}.timing must be "turnEnd"`);
+  });
+  const ids = flag.map(e => e?.effect).filter(Boolean);
+  if (new Set(ids).size !== ids.length) out.push('saveEnds names the same effect twice');
+  return out;
+}
+export const validSaveEnds = itemOrFlag => saveEndsProblems(itemOrFlag).length === 0;
+/** The valid save-ends entry for an effect id on an Item, or null (invalid data is never used). */
+export function saveEndsFor(item, effectId) {
+  if (!validSaveEnds(item)) return null;
+  const f = flagValue(item);
+  return f?.find(e => e.effect === effectId) ?? null;
+}

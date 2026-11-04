@@ -26,7 +26,8 @@
 //   - each folder's accepted import files are also zipped together and read as a Manager ZIP bundle.
 //   - quest files: an item reward (outcomes.item_rewards) whose ITEM-*, REC-* or MAT-* id is not defined in the same file or folder gets a note.
 //   - Shop / Service / MerchantList records: Utilities' own import rules (shop items named by id outside the file get a note).
-//   - Actor records: a Multiattack / Multi-attack / Extra Attack feature needs a valid flags.ashen-gate-battle-sim.multiattack (error). A record's provenance never
+//   - Actor records: a Multiattack / Multi-attack / Extra Attack feature needs a valid flags.ashen-gate-battle-sim.multiattack (error). Any Item (embedded in an
+//     Actor, or a standalone Item record) that carries flags.ashen-gate-battle-sim.saveEnds must pass Battle Sim's saveEndsProblems (error; data contract ag-combat-data/1). A record's provenance never
 //     records approval or Robb (error; status is the only marker). foundry.folder_path deeper than 4 segments or naming Sandbox/Development/Approved/Draft/Alpha/Beta is a WARNING note.
 // Exit code 1 when any file does not behave as expected.
 import fs from 'node:fs';
@@ -62,6 +63,7 @@ import { parseBaselineFile } from '../modules/ashen-gate-profession-ledger/scrip
 import { parseNodeFile, NODE_SCHEMA } from '../modules/ashen-gate-profession-ledger/scripts/nodes.mjs';
 import { validateSource as validateDowntimeSource } from '../modules/ashen-gate-downtime/scripts/source.mjs';
 import { validMultiattack } from '../modules/ashen-gate-battle-sim/scripts/multiattack.mjs';
+import { saveEndsProblems } from '../modules/ashen-gate-battle-sim/scripts/effects.mjs';
 import { planRevealsImport, isLinkId, REVEAL_FIELDS, LINK_PREFIXES } from '../modules/ashen-gate-manager/scripts/codex-record.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -146,6 +148,8 @@ export function effectErrors(rec, isActivity) {
  */
 export const MULTIATTACK_RULE_FATAL = true;
 export const PROVENANCE_RULE_FATAL = true;
+/** SAVE_ENDS_RULE_FATAL: an Item's flags.ashen-gate-battle-sim.saveEnds must be valid (Battle Sim's saveEndsProblems). */
+export const SAVE_ENDS_RULE_FATAL = true;
 
 const BATTLE_SIM_ID = 'ashen-gate-battle-sim';
 const MULTIATTACK_FEATURE = /^\s*(multi-?attack|extra attack)\s*$/i;
@@ -180,6 +184,19 @@ export function actorMultiattackErrors(rec) {
       }
     }
   });
+  return errors;
+}
+
+/** Problems with flags.ashen-gate-battle-sim.saveEnds on the Items of a record (Actor-embedded Items, or the Item record itself). Exported for tests. */
+export function saveEndsErrors(rec) {
+  const doc = rec?.foundry;
+  const items = doc?.document_type === 'Actor' && Array.isArray(doc.data?.items) ? doc.data.items : doc?.document_type === 'Item' && doc.data ? [doc.data] : [];
+  const errors = [];
+  for (const it of items) {
+    if (it?.flags?.[BATTLE_SIM_ID]?.saveEnds === undefined) continue;
+    for (const p of saveEndsProblems({flags: it.flags, effects: Array.isArray(it.effects) ? it.effects : []}))
+      errors.push(`${rec.id}: item "${it?.name}": flags.${BATTLE_SIM_ID}.${p}`);
+  }
   return errors;
 }
 
@@ -218,6 +235,8 @@ function domainChecks(pkg, knownIds = new Set()) {
     const ma = actorMultiattackErrors(rec), pv = provenanceApprovalErrors(rec);
     (MULTIATTACK_RULE_FATAL ? errors : notes).push(...ma.map(m => MULTIATTACK_RULE_FATAL ? m : `WARNING ${m}`));
     (PROVENANCE_RULE_FATAL ? errors : notes).push(...pv.map(m => PROVENANCE_RULE_FATAL ? m : `WARNING ${m}`));
+    const se = saveEndsErrors(rec);
+    (SAVE_ENDS_RULE_FATAL ? errors : notes).push(...se.map(m => SAVE_ENDS_RULE_FATAL ? m : `WARNING ${m}`));
     notes.push(...folderPathWarnings(rec));
     // Apply refuses a marker whose target is neither in the package nor already in the world.
     for (const id of markerTargets(rec)) if (!ids.has(id)) notes.push(`${rec.id}: AGREF ${id} must already exist in the world (not in this package).`);

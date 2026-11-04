@@ -68,16 +68,16 @@ test('0.71.1 a folder the move cannot finish is reported and retried, not marked
 
 test('0.71.1 wiring: GM only, runs where the other folder renames run, bulk-safe, and the paths match the pack', () => {
   const main = read('../scripts/main.js');
-  assert.match(main, /async function runFolderRenames\(\) \{\s*if\(!game\.user\?\.isGM\) return null;/);
+  assert.match(main, /async function runFolderRenames\(\{includeSync=false\}=\{\}\) \{\s*if\(!game\.user\?\.isGM\) return null;/);
   assert.match(main, /moveManagerFolders\(\{folders:game\.folders,done:out\.done/);
-  assert.match(main, /Actor\.updateDocuments\(docs\.slice\(i,i\+25\)\.map\(d=>\(\{_id:d\.id,folder:folderId\}\)\),bulkWrite\(\)\)/);
+  assert.match(main, /Doc\.updateDocuments\(docs\.slice\(i,i\+25\)\.map\(d=>\(\{_id:d\.id,folder:folderId\}\)\),bulkWrite\(\)\)/);
   assert.match(main, /emitBulkFinished\('folders'\)/);
-  assert.deepEqual(FOLDER_MOVES.map(m => m.to.join('/')), ['Ashen Gate/Bestiary/Frontier Creatures', 'Ashen Gate/Bestiary/Ashen Additions']);
+  assert.deepEqual(FOLDER_MOVES.filter(m => !m.syncOnly).map(m => m.to.join('/')), ['Ashen Gate/Bestiary/Frontier Creatures', 'Ashen Gate/Bestiary/Ashen Additions']);
   assert.doesNotMatch(read('../scripts/folders.js').slice(read('../scripts/folders.js').indexOf('FOLDER_MOVES')), /\.delete\(/);
 });
 
 test('0.71.1 version, CHANGELOG, README and Help', () => {
-  assert.equal(JSON.parse(read('../module.json')).version, '0.110.2');
+  assert.equal(JSON.parse(read('../module.json')).version, '0.110.3');
   assert.match(read('../CHANGELOG.md'), /^## 0\.71\.1 /m); assert.match(read('../README.md'), /Ashen Gate\/Bestiary/);
   assert.match(read('../scripts/main.js'), /Draft Frontier Creatures/);
 });
