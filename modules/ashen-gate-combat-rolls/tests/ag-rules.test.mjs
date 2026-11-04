@@ -326,3 +326,65 @@ test('the three new flags are plain-property reads: an Item or Actor whose getFl
   assert.deepEqual(contracts.targetingFor({flags: {[NSP]: {targeting: tg()}}, getFlag: boom}), tg());
   assert.deepEqual(contracts.spellPrefsFor({...feat({opener: 'attack'}), getFlag: boom}), {opener: 'attack'});
 });
+
+// ---------- marked (concentration-linked effects) ----------
+const CASTER = 'Actor.caster';
+const itemOf = (id, name = id) => ({id, name, uuid: `${CASTER}.Item.${id}`, getFlag() { throw new Error('Flag scope is not valid or not currently active'); }});
+const concOf = (itemId, extra = {}) => ({id: 'conc', uuid: `${CASTER}.ActiveEffect.conc`, statuses: new Set(['concentrating']), flags: {dnd5e: {item: {id: itemId, uuid: `${CASTER}.Item.${itemId}`}, ...extra}}, getFlag() { throw new Error('no'); }});
+const caster = (effects = [concOf('hex')], items = [itemOf('hex'), itemOf('bless')]) => ({items: new Map(items.map(i => [i.id, i])), effects: new Map(effects.map(e => [e.id, e])), getFlag() { throw new Error('no'); }});
+const onTarget = (over = {}) => ({id: 'e1', uuid: 'Actor.orc.ActiveEffect.e1', origin: 'Actor.caster.ActiveEffect.conc', system: {origin: {activity: `${CASTER}.Item.hex.Activity.a1`, effect: `${CASTER}.ActiveEffect.conc`}}, flags: {dnd5e: {dependentOn: `${CASTER}.ActiveEffect.conc`}}, ...over});
+const targetOf = (...effects) => ({effects: new Map(effects.map(e => [e.id, e]))});
+test('markedBy: an effect from the creature\'s own Item that depends on its concentration marks the target (dnd5e 6.0.6 dependentOn and system.origin.effect)', () => {
+  assert.equal(contracts.markedBy(caster(), targetOf(onTarget())), true);
+  // either link alone is enough
+  assert.equal(contracts.markedBy(caster(), targetOf(onTarget({flags: {}}))), true);
+  assert.equal(contracts.markedBy(caster(), targetOf(onTarget({system: {origin: {activity: `${CASTER}.Item.hex.Activity.a1`}}}))), true);
+  // a relative dependentOn (".ActiveEffect.conc") names the same effect
+  assert.equal(contracts.markedBy(caster(), targetOf(onTarget({system: {origin: {item: `${CASTER}.Item.hex`}}, flags: {dnd5e: {dependentOn: '.ActiveEffect.conc'}}}))), true);
+});
+test('markedBy: the legacy dependents list on the concentration effect, and an effect from the very Item the concentration is for', () => {
+  const listed = caster([concOf('hex', {dependents: [{uuid: 'Actor.orc.ActiveEffect.e1'}]})]);
+  assert.equal(contracts.markedBy(listed, targetOf(onTarget({flags: {}, system: {origin: {item: `${CASTER}.Item.hex`}}}))), true);
+  const same = onTarget({flags: {}, system: {origin: {activity: `${CASTER}.Item.hex.Activity.a1`}}});
+  assert.equal(contracts.markedBy(caster(), targetOf(same)), true, 'same Item as the concentration');
+  assert.equal(contracts.markedBy(caster([concOf('bless')]), targetOf(same)), false, 'a different Item than the one being concentrated on');
+});
+test('markedBy: the origin must be an Item of this creature, the creature must be concentrating, and a disabled or foreign effect never marks', () => {
+  assert.equal(contracts.markedBy(caster(), targetOf(onTarget({system: {origin: {activity: 'Actor.other.Item.hex.Activity.a1', effect: `${CASTER}.ActiveEffect.conc`}}}))), false, 'linked, but the Item is someone else\'s');
+  assert.equal(contracts.markedBy(caster([]), targetOf(onTarget())), false, 'not concentrating');
+  assert.equal(contracts.markedBy(caster([{...concOf('hex'), statuses: new Set(['poisoned'])}]), targetOf(onTarget())), false, 'not a concentration effect');
+  assert.equal(contracts.markedBy(caster([{...concOf('hex'), disabled: true}]), targetOf(onTarget())), false);
+  assert.equal(contracts.markedBy(caster(), targetOf(onTarget({disabled: true}))), false);
+  assert.equal(contracts.markedBy(caster(), targetOf(onTarget({flags: {dnd5e: {dependentOn: 'Actor.someone.ActiveEffect.else'}}, system: {origin: {item: `${CASTER}.Item.bless`}}}))), false, 'from an Item of this creature but not linked to its concentration');
+  assert.equal(contracts.markedBy(caster(), {effects: null}), false);
+  assert.equal(contracts.markedBy(null, null), false);
+  assert.equal(contracts.markedBy({items: 5, effects: [{statuses: 3}]}, targetOf(onTarget())), false, 'odd data never throws');
+});
+test('markedBy reads plain properties: Items and effects whose getFlag throws still work', () => {
+  const c = caster();
+  for (const i of c.items.values()) assert.throws(() => i.getFlag('x', 'y'));
+  assert.equal(contracts.markedBy(c, targetOf({...onTarget(), getFlag() { throw new Error('no'); }})), true);
+  assert.deepEqual(contracts.concentrationFacts(c).concentration, [{uuid: `${CASTER}.ActiveEffect.conc`, itemUuid: `${CASTER}.Item.hex`, dependents: []}]);
+});
+
+// ---------- spellPrefs.opener ----------
+test('spellOpenerCategory: dnd5e activity types map to control, attack, buff and summon', () => {
+  const c = contracts.spellOpenerCategory;
+  assert.equal(c({type: 'save', appliesCondition: true}), 'control');
+  assert.equal(c({type: 'save', appliesCondition: true, hasDamage: true}), 'control', 'the condition is the point');
+  assert.equal(c({type: 'save', hasDamage: true}), 'attack');
+  assert.equal(c({type: 'save'}), null);
+  assert.equal(c({type: 'attack'}), 'attack'); assert.equal(c({type: 'damage'}), 'attack');
+  for (const type of ['utility', 'enchant', 'heal']) assert.equal(c({type, affects: 'ally'}), 'buff');
+  assert.equal(c({type: 'utility', affects: 'enemy'}), null);
+  assert.equal(c({type: 'summon'}), 'summon');
+  for (const type of ['check', 'cast', 'forward', 'teleport', undefined]) assert.equal(c({type}), null);
+  assert.equal(c(), null);
+});
+test('spellPrefsView: openerNow and preferOpener only hold in round 1', () => {
+  const prefs = {opener: 'control', prefer: [{spell: 'Hold Person', when: 'opener'}, {spell: 'Ray', when: 'anytime'}]};
+  const r1 = contracts.spellPrefsView(prefs, {round: 1}), r2 = contracts.spellPrefsView(prefs, {round: 2});
+  assert.equal(r1.openerNow, 'control'); assert.deepEqual(r1.preferOpener, ['hold person']);
+  assert.equal(r2.openerNow, null); assert.deepEqual(r2.preferOpener, []);
+  assert.equal(contracts.spellPrefsView(null).openerNow, null);
+});

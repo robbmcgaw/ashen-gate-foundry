@@ -10,7 +10,7 @@
  *         | {"any": "*", "count": 2}                              two attacks with any of the creature's own attacks
  * `attack` and `any` name other attack features on the same creature (case does not matter). count is 1 to 6.
  */
-export const RULES_REVISION = 2;
+export const RULES_REVISION = 3;
 /** Flag scope of the contract. Readers use item.flags[CONTRACT_NAMESPACE] directly where the module may not be active. */
 export const CONTRACT_NAMESPACE = 'ashen-gate-battle-sim';
 export const MAX_ENTRY_ALTERNATIVES = 32;
@@ -121,8 +121,9 @@ export function useHintText(hint) {
  * flags.ashen-gate-battle-sim.targeting on the Actor: {order: [selector, ...] (1 to 4), sticky?: bool (default false), avoidDowned?: bool (default true)}.
  * A selector is {by} or, for "class", {by: "class", any: [dnd5e class identifiers]}. The first selector that matches any legal target narrows the
  * choice to the targets it matches, the next breaks ties, and the last must be one that always has an answer. "Healer" is not a field on a player
- * character: it is {by: "class", any: ["cleric", "druid"]} in the creature's own list. "marked" and "lastAttacker" are valid data, but a module
- * that cannot tell supplies no answer, and the selector is then skipped like any selector nothing matches.
+ * character: it is {by: "class", any: ["cleric", "druid"]} in the creature's own list. "marked" and "lastAttacker" are answered by the module that
+ * runs the rules (see markedBy below for "marked"); a module that cannot tell supplies no answer, and the selector is then skipped like any
+ * selector nothing matches.
  */
 export const TARGET_SELECTORS = Object.freeze(['nearest', 'lowestHp', 'lowestHpPct', 'lowestAc', 'highestAc', 'concentrating', 'class', 'notRestrained', 'marked', 'lastAttacker']);
 const TOTAL_SELECTORS = Object.freeze(['nearest', 'lowestHp', 'lowestHpPct', 'lowestAc', 'highestAc']);
@@ -209,6 +210,53 @@ export function rankTargets(targeting, candidates, {previousId = null} = {}) {
   return {pick: r.pick, reason: why, ranked: r.ranked};
 }
 
+/* ---------- "marked": a target carrying an effect of this creature's concentration spell ---------- */
+const listOf = c => (c && typeof c.values === 'function' ? [...c.values()] : Array.isArray(c) ? c : []);
+const hasStatus = (e, id) => { const s = e?.statuses; return typeof s?.has === 'function' ? s.has(id) : Array.isArray(s) && s.includes(id); };
+const within = (uuid, parent) => typeof uuid === 'string' && typeof parent === 'string' && parent !== '' && (uuid === parent || uuid.startsWith(`${parent}.`));
+const dnd5eOf = e => (isObj(e?.flags?.dnd5e) ? e.flags.dnd5e : {});
+const text = v => (typeof v === 'string' && v !== '' ? v : null);
+/**
+ * What a creature's own items and concentration are, as plain facts: {itemUuids: [uuid of each owned Item], concentration: [{uuid, itemUuid, dependents: [uuid]}]}
+ * for each active effect with the "concentrating" status. dnd5e 6.0.6 keeps the Item a concentration effect is for in flags.dnd5e.item and, from older
+ * data, the effects that depend on it in flags.dnd5e.dependents. Plain property reads only. `actor` is an Actor-like object.
+ */
+export function concentrationFacts(actor) {
+  const items = listOf(actor?.items);
+  const itemUuids = items.map(i => text(i?.uuid)).filter(Boolean);
+  const concentration = listOf(actor?.effects).filter(e => e && e.disabled !== true && e.active !== false && hasStatus(e, 'concentrating')).map(e => {
+    const f = dnd5eOf(e), ref = isObj(f.item) ? f.item : {};
+    const own = items.find(i => i?.id !== undefined && i.id === ref.id);
+    return {uuid: text(e.uuid), itemUuid: text(own?.uuid) ?? (itemUuids.includes(ref.uuid) ? ref.uuid : null), dependents: (Array.isArray(f.dependents) ? f.dependents : []).map(d => text(d?.uuid)).filter(Boolean)};
+  });
+  return {itemUuids, concentration};
+}
+/**
+ * Is this effect (on some other creature) one of the caster's concentration effects' dependants? True when BOTH hold:
+ *   1. its origin is an Item owned by the caster: system.origin.activity, system.origin.item or the effect's origin is that Item or one of its activities; and
+ *   2. it is linked to a concentration effect of the caster, by any of dnd5e 6.0.6's links: flags.dnd5e.dependentOn or system.origin.effect names the
+ *      concentration effect, the concentration effect lists it in flags.dnd5e.dependents, or it comes from the very Item the concentration is for.
+ * A disabled effect never counts. Examples: Hex, Hunter's Mark, Faerie Fire.
+ */
+export function isMarkedBy(facts, effect) {
+  if (!facts || !effect || effect.disabled === true || effect.active === false) return false;
+  const so = isObj(effect.system?.origin) ? effect.system.origin : {};
+  const origins = [so.activity, so.item, effect.origin];
+  if (!facts.itemUuids.some(u => origins.some(o => within(o, u)))) return false;
+  const links = [text(dnd5eOf(effect).dependentOn), text(so.effect)].filter(Boolean);
+  const named = (link, uuid) => uuid !== null && (link === uuid || (link.startsWith('.') && uuid.endsWith(link)));
+  return facts.concentration.some(c => links.some(l => named(l, c.uuid))
+    || (text(effect.uuid) !== null && c.dependents.includes(effect.uuid))
+    || (c.itemUuid !== null && origins.some(o => within(o, c.itemUuid))));
+}
+/** Is `target` (an Actor-like object) marked by `caster`: does it carry such an effect of the caster's concentration? Never throws on odd data. */
+export function markedBy(caster, target) {
+  try {
+    const facts = concentrationFacts(caster);
+    return facts.concentration.length > 0 && listOf(target?.effects).some(e => isMarkedBy(facts, e));
+  } catch { return false; }
+}
+
 /* ---------- spellPrefs (on the caster's Spellcasting feat) ---------- */
 /**
  * flags.ashen-gate-battle-sim.spellPrefs on the Actor's Spellcasting feat: {opener?: "control"|"attack"|"buff"|"summon",
@@ -219,6 +267,22 @@ export function rankTargets(targeting, candidates, {previousId = null} = {}) {
 export const SPELL_OPENERS = Object.freeze(['control', 'attack', 'buff', 'summon']);
 export const SPELL_WHEN = Object.freeze(['opener', 'anytime', 'belowHalf', 'afterRound1']);
 export const MAX_PREFER = 8;
+/**
+ * Which spellPrefs.opener category a spell option belongs to, from dnd5e's activity type: `type` is the activity type, `appliesCondition` whether a linked
+ * effect applies a condition/status, `hasDamage` whether it deals damage, `affects` the activity's target type (target.affects.type).
+ *   control: a save activity whose linked effect applies a condition (its damage, if any, is not the point)
+ *   attack:  an attack or damage activity, or a save activity that deals damage and applies no condition
+ *   buff:    a utility, enchant or heal activity (not one aimed at enemies)
+ *   summon:  a summon activity
+ * Anything else belongs to no category (null).
+ */
+export function spellOpenerCategory({type, appliesCondition = false, hasDamage = false, affects = ''} = {}) {
+  if (type === 'attack' || type === 'damage') return 'attack';
+  if (type === 'save') return appliesCondition ? 'control' : hasDamage ? 'attack' : null;
+  if (type === 'utility' || type === 'enchant' || type === 'heal') return affects === 'enemy' ? null : 'buff';
+  if (type === 'summon') return 'summon';
+  return null;
+}
 const lower = s => String(s ?? '').trim().toLowerCase();
 /** Is this the Actor's Spellcasting feat (the only place the flag may sit)? */
 export const isSpellcastingFeat = item => item?.type !== 'spell' && (lower(item?.name) === 'spellcasting' || lower(item?.system?.identifier) === 'spellcasting');
@@ -266,8 +330,8 @@ export const spellPrefsFor = (item, opts) => (item?.flags?.[CONTRACT_NAMESPACE]?
 const whenHolds = (when, {round, hpPct}) => (when === 'anytime' ? true : when === 'opener' ? round <= 1 : when === 'belowHalf' ? hpPct <= 50 : when === 'afterRound1' ? round >= 2 : false);
 /**
  * What valid spellPrefs mean for a caster right now. `ctx`: {round, hpPct, concentrating}. Returns
- * {preferNow: [spell names in order, lower case], avoid: Set (lower case), keepConcentration: bool, opener,
- *  blocks(spell) -> reason | null} where spell is {name, concentration}: a spell to avoid, or a new concentration spell while it keeps its concentration.
+ * {preferNow: [spell names in order, lower case], preferOpener: [the "opener" entries among them, only in round 1], avoid: Set (lower case),
+ *  keepConcentration: bool, opener (as written), openerNow (the opener while it is round 1, else null), blocks(spell) -> reason | null} where spell is {name, concentration}: a spell to avoid, or a new concentration spell while it keeps its concentration.
  */
 export function spellPrefsView(prefs, {round = 1, hpPct = 100, concentrating = false} = {}) {
   const avoid = new Set((prefs?.avoid ?? []).map(lower));
@@ -275,6 +339,7 @@ export function spellPrefsView(prefs, {round = 1, hpPct = 100, concentrating = f
   const keep = prefs?.keepConcentration !== false && concentrating === true;
   return {
     preferNow, avoid, keepConcentration: keep, opener: prefs?.opener ?? null,
+    preferOpener: (prefs?.prefer ?? []).filter(p => p.when === 'opener' && round <= 1).map(p => lower(p.spell)), openerNow: round <= 1 ? prefs?.opener ?? null : null,
     blocks: spell => (avoid.has(lower(spell?.name)) ? 'it is on its avoid list' : keep && spell?.concentration === true ? 'it is already concentrating and keeps that concentration' : null)
   };
 }

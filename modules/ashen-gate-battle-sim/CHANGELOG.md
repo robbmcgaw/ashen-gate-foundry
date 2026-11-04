@@ -1,3 +1,13 @@
+## 0.11.0 — 2026-11-05
+
+**The creature data now evaluates `marked`, `lastAttacker` and `spellPrefs.opener`** (they were valid data and skipped in 0.10.0). Same flags, nothing to change on creatures; Combat Rolls 0.8.0 evaluates the same three on the GM's turn line. Shared rules revision 3.
+
+- **`marked`** (targeting): a target is marked when it carries an ActiveEffect whose origin is an Item owned by this creature and which is linked to this creature's concentration (dnd5e 6.0.6: `flags.dnd5e.dependentOn` / `system.origin.effect` naming its concentration effect, the legacy `flags.dnd5e.dependents` list, or the same Item as the concentration). Hex, Hunter's Mark, Faerie Fire. Not marked: skipped, as before.
+- **`lastAttacker`** (targeting): the last creature that damaged this one, tracked per creature by the engine (damage above 0). Nobody yet, or not a legal target: skipped.
+- **`opener`** (spellPrefs): round 1 only. `control` = a Save spell whose linked effect applies a condition; `attack` = an Attack or Damage spell (or a damaging Save spell with no condition); `buff` = a Utility, Enchant or Heal spell; `summon` = a Summon spell (not simulated). An option of that category wins among the usable ones unless a `prefer` entry with `when: "opener"` is usable. It never overrides `avoid`, `keepConcentration`, "Never use leveled spells", Conserve (a leveled opener must be worth over 1.5 times the best free option) or a `useHint` hold.
+- `avoid` now also removes a buff (Utility/Enchant) spell from the choice; before it only affected attacks and saves.
+- All three read plain properties (never `getFlag`). No settings or saved data changed. Tests are mocked Foundry.
+
 ## 0.10.1 — 2026-11-05
 
 Text is at least 13 px; the Standard skin's control edges are clearer.

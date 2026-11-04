@@ -38,6 +38,8 @@ export function createEngine({world, setup, speed = () => '1x', onEvent = () => 
   const rules = setup.rules;
   let round = 0, names = new Map(), sideNames = new Map(setup.sides.map(s => [s.key, s.name]));
   const unusable = new Set(), lastTargets = new Map(), reactions = new Set();
+  /** victim id -> the id of the creature that last damaged it (another creature, damage above 0); the targeting selector "lastAttacker" reads it. */
+  const lastDamagedBy = new Map();
   const memory = newMemory();
   const objSides = setup.sides.map(s => ({...s, objective: s.objective ?? {kind: 'defeat'}}));
   const hasObjectives = objSides.some(s => s.objective.kind !== 'defeat');
@@ -75,7 +77,7 @@ export function createEngine({world, setup, speed = () => '1x', onEvent = () => 
       return reachable(me.cell, {w: me.w, h: me.h, maxFt, cellFt: grid.cellFt}, {inBounds: grid.inBounds, blocked: grid.blocked, blockedBy: c => taken.get(cellKey(c)) ?? null});
     };
     const markers = hasObjectives ? (await world.markers?.() ?? []) : [];
-    return {cellFt: grid.cellFt, creatures, grid, reachFor, lastTargets, round, objectives: {sides: Object.fromEntries(objSides.map(s => [s.key, s.objective])), markers, freed: memory.freed}, rescueHorizon: Number(rules.rescueHorizon ?? 2), legendaryMinPct: Number(rules.legendaryMinPct ?? 50),
+    return {cellFt: grid.cellFt, creatures, grid, reachFor, lastTargets, lastDamagedBy, round, objectives: {sides: Object.fromEntries(objSides.map(s => [s.key, s.objective])), markers, freed: memory.freed}, rescueHorizon: Number(rules.rescueHorizon ?? 2), legendaryMinPct: Number(rules.legendaryMinPct ?? 50),
       ai: {skipDying: rules.aiSkipDying !== false, finishLow: rules.aiFinishLow !== false, stabilize: rules.aiStabilize !== false, selfHealFlee: rules.aiSelfHealFlee !== false, healerSafe: rules.aiHealerSafe !== false, valueEffects: rules.aiValueEffects !== false, breakConcentration: rules.aiBreakConcentration !== false, rescueSafe: rules.aiRescueSafe !== false, useEffects: rules.aiUseEffects !== false, valueSneak: rules.aiValueSneak !== false, extraAction: rules.aiUseExtraAction !== false, bonusMove: rules.aiUseBonusMove !== false}, friendlyFire: {avoid: rules.avoidFriendlyFire !== false, weight: Number(rules.allyWeight ?? 1), margin: Number(rules.allyMargin ?? 20), neverDrop: rules.neverDropAlly !== false, allowDowned: rules.allowDownedAllyHits === true}};
   }
   const find = (v, id) => v.creatures.find(c => c.id === id);
@@ -123,6 +125,7 @@ export function createEngine({world, setup, speed = () => '1x', onEvent = () => 
       const target = find(view0, en.targetId), after = find(fresh, en.targetId);
       emit({kind: res.type, actor: who(me), target: target ? who(target) : null, option: choice.option.name, opportunity, legendary: choice.legendary ?? null, why: i === 0 ? choice.why : '', ...en.details, targetHp: en.targetHp, area: entries.length > 1});
       lastTargets.set(me.id, choice.targetId);
+      if (target && target.id !== me.id && Number(en.details?.damage) > 0) lastDamagedBy.set(target.id, me.id);
       if (target && target.state === 'up' && after && after.state !== 'up') emit({kind: 'downed', actor: who(after), by: who(me), state: after.state});
       for (const c of (res.concentration ?? []).filter(x => x.targetId === en.targetId)) emit({kind: 'concentration', actor: target ? who(target) : null, ...c});
       if (i === 0) for (const r of res.riders ?? []) emit({kind: 'rider', actor: who(me), target: target ? who(target) : null, ...r});
