@@ -14,9 +14,17 @@ Battle Sim plays a fight out on a **sim scene** with real dnd5e rolls. Tokens mo
 
 ## Tabs
 
-- **Setup**: Scene (copy, mark, baseline, reset), Sides (the disposition-to-side table, side names, death saves, defaults), Creatures (follow the disposition, pick a side or sit out, per-creature overrides, Add creature…), Rules.
-- **Run**: speed (Watch, Fast, Instant), Pause, Step, Stop, and the running report. Open "Why" on a line to see the choice.
+- **Setup**: Scene (copy, mark, baseline, reset), Sides (the disposition-to-side table, side names, death saves, defaults), Creatures (follow the disposition, pick a side or sit out, per-creature overrides, Add creature…), Rules, Appearance (see below).
+- **Run**: speed (Watch, Fast, Instant), Pause, Step, Stop, and the running report. Open "Why" on a line to see the choice. In the Battle Ledger look the tab opens with the round counter, a tile per side (standing, damage dealt, team hit points) and an objectives row.
 - **Results**: a banner per side (winner first), the per-creature tables, Skipped actions, Writes to real actors, **Copy summary**, **Copy full report**, **Download report**, **Post summary to chat (GM only)…**. The Run tab has a live **Combatants** panel.
+
+## The Battle Ledger look
+
+Battle Sim has its own optional look: warm parchment (light) or leather and slate (dark), EB Garamond headings and Lato body text, heraldic side colours with a crest for each side, a pennant tile per side on the Run tab, and a Results page that opens with a verdict and the **Match MVP** (the creature that dealt the most damage), then one banner and stat table per side, winner first. Every status, side, objective and result carries a word next to its icon, so colour is never the only signal. It changes how things look only; nothing about a run changes.
+
+It shows when **both** are true: General Manager is not installed or is on its default skin (Manager writes `data-ag-skin` on `<html>`; any other Manager skin wins, and Battle Sim follows the change at once), and **Setup → Appearance → Use the default look** is off. That setting is per device and applies immediately. The status line under it says what is showing and why. Without General Manager the window simply shows the look (or the shared Ashen Gate look when the setting is on).
+
+Files: `styles/battle-sim-skin.css` (every rule scoped to the attribute `data-bsim-skin="ledger"`), `styles/fonts/` (three Latin subsets, SIL Open Font License texts beside them). This is the one documented exception to "modules ship no skin" (CLAUDE.md, docs/ui-ux-guidelines.md section 13).
 
 ## Legendary actions
 
@@ -90,6 +98,7 @@ Each feature is read in this order: the flag under `flags.ashen-gate-battle-sim`
 | Cunning Action | `bonusMove`: `{"dash": true, "disengage": true}` (`hide` is accepted and not simulated) | identifier `cunning-action` and an activity that takes a bonus action |
 
 - **Reactions** (attack hits only): once a round, the pool the opportunity attacks use. An AC bonus is used only when it turns the hit into a miss (never against a natural 20). Halving or reducing damage is used when it saves a quarter of the creature's current hit points or keeps it from dropping to 0. Spell slots and uses are spent through dnd5e; linked effects are created by the effects engine. Draft kinds `redirectAttack`, `moveSelf` and `text` validate and are not simulated.
+- **`onDefeat` kind `burst` (trigger `reachesZero`)** is accepted as valid data by the validator and the flag reader, but it is **not simulated**: only `surviveAt` acts in a run. A feature with a burst flag does nothing when its holder drops.
 - **Survive at 1 HP**: damage that would take the creature to 0 HP leaves it at 1 HP, once (the item's uses; an item without uses once per run), unless the damage is over `maxDamage` or, with no `maxDamage`, kills outright (what is left after 0 HP is at least the hit point maximum).
 - **Sneak Attack**: once a turn, on a hit with a finesse or ranged weapon, with advantage or an ally of the attacker within 5 ft of the target, and without disadvantage. The AI counts it when choosing targets and cells.
 - **Action Surge**: after an attack action, one more action when it has something worth doing.
@@ -133,7 +142,7 @@ When damage hits a creature that is concentrating (dnd5e's `concentrating` statu
 
 ## Area abilities and save abilities
 
-A save or damage feature with an area (sphere, radius, cylinder, cube, square, cone or line) hits every creature in it: one damage roll, one saving throw per creature, half damage on a success when the feature says so. Cones and lines start at the creature; a sphere with a range is centred on a creature in range. Shapes are measured between cell centres on a square grid (an approximation of Foundry's highlight), walls block the line from the aim point, and cover and difficult terrain are not applied. **Avoid hitting allies with area effects** (Setup → Rules, on by default): an area that also catches allies is chosen only when its score (enemy damage minus ally damage × **Ally damage weight**, default 1) beats the best area that catches no allies by **Margin** (default 20%). Off: allies are ignored when choosing, but still affected. Recharge abilities come back through dnd5e's own recharge at the start of the creature's turn; if dnd5e's Auto recharge setting is off, Battle Sim says so in the running report.
+A save or damage feature with an area (sphere, radius, cylinder, cube, square, cone or line) hits every creature in it: one damage roll, one saving throw per creature, half damage on a success when the feature says so. Cones and lines start at the creature; a sphere with a range is centred on a creature in range. Shapes are measured between cell centres on a square grid (an approximation of Foundry's highlight), walls block the line from the aim point, and cover and difficult terrain are not applied. **Avoid hitting allies with area effects** (Setup → Rules, on by default): an area that also catches allies is chosen only when its score (enemy damage minus ally damage × **Ally damage weight**, default 1) beats the best area that catches no allies by **Margin** (default 20%). Off: allies are ignored when choosing, but still affected. **Never use an area that could drop a nearly-dead ally** (Setup → Rules, on by default, independent of the weight and margin): an area option is excluded when an ally in the area could be reduced to 0 HP by its average damage, judged on a failed save (with no save, on the average damage itself); resistance, half damage on a success and temporary HP are not counted, so the rule errs on the safe side. A placement that catches no such ally is still allowed, and when every placement is excluded the creature uses its best non-area option as usual; the Why says `skips <option>: it could drop <ally> (<HP> HP)`. An ally already at 0 HP and dying also excludes the area (a hit adds a death-save failure) unless **Allow areas to hit downed allies** is on (default off); a stable ally is not counted. Recharge abilities come back through dnd5e's own recharge at the start of the creature's turn; if dnd5e's Auto recharge setting is off, Battle Sim says so in the running report.
 
 ## Other modules
 
@@ -153,6 +162,10 @@ The sim creates a real Foundry combat on the sim scene, so other installed modul
 Batch runs, legendary and lair actions, summons, repeat saves and other effect rules dnd5e cannot express, concentration checks, Second Wind and other utility features, reactions other than opportunity attacks, Disengage, kiting, fleeing to a map edge, difficult terrain, cover, hex and gridless grids. Skipped features are listed in the running report and counted by reason in Results → Skipped actions.
 
 ## Check it in Forge
+
+**The Battle Ledger look (0.8.0).** Open Battle Sim: with General Manager on its default skin (or not installed) the window is parchment-toned with EB Garamond headings. Setup → **Appearance**: tick **Use the default look** and the window changes to the shared look at once; untick to bring it back. In General Manager pick another skin (for example Stone Tablet): Battle Sim follows it and the Appearance status line says so; set Manager back to its default skin and the Battle Ledger look returns. Run a fight: the round counter, the side tiles and the objectives row update; Results opens with the verdict and Match MVP. Switch Foundry to light and to dark (Configure Settings → Core → Color Scheme) and check both.
+
+**The fight itself.**
 
 1. Install or update **Ashen Gate | Battle Sim**, enable it in your world, and open the Scenes sidebar: a **Battle Sim** button appears for the GM only.
 2. View a live scene that has a few tokens. Open Battle Sim → Setup → Scene → **Make a test copy of this scene…**. You land on "[Sim] name"; the original is unchanged.

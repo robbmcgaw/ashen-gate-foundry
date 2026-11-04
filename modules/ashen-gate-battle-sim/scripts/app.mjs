@@ -4,14 +4,15 @@ import {assertGM, simFlag, SimRefusal, runBlockedReason} from './guards.mjs';
 import {normalizeSetup, normalizeParams, sideOf, OUT, DISPOSITION_KEYS} from './plan.mjs';
 import {normalizeObjective, withKind, objectiveProblems} from './objectives.mjs';
 import {groupOfRule, groupFoldKey} from './priorities.mjs';
-import {windowHtml, lineHtml, planHtml, statusLabel, logHtml, combatantsListHtml} from './view.mjs';
+import {windowHtml, lineHtml, planHtml, statusLabel, logHtml, combatantsListHtml, scoreHtml} from './view.mjs';
 import {readActions, multiattackProblems} from './foundry-world.mjs';
-import {summaryText} from './report.mjs';
+import {summaryText, buildReport} from './report.mjs';
 import {fullReportText} from './report-text.mjs';
 import {windowSize, uiState, bindTablist, bindRadioGroups, bindFolds} from './ag-html.mjs';
 import {confirmDialog, confirmDanger, choiceDialog, formDialog, infoDialog, guardDirty, esc} from './ag-dialogs.mjs';
 import {capture, restore} from './keep-view.mjs';
 import {helpHtml} from './help.mjs';
+import {decideSkin, readManagerSkin, readUseDefault, applySkinAttribute, watchManagerSkin, USE_DEFAULT_SETTING} from './skin.mjs';
 
 const Base = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const list = c => (c?.values ? [...c.values()] : c?.contents ? [...c.contents] : Array.isArray(c) ? c : []);
@@ -26,7 +27,7 @@ export class BattleSimApp extends Base {
     assertGM(this.env.game);
     this.ui = uiState(MODULE_ID, {userId: this.env.game?.user?.id});
     this.tab = 'setup';
-    this.subtab = this.ui.get('subtab', 'scene', ['scene', 'sides', 'creatures', 'rules']);
+    this.subtab = this.ui.get('subtab', 'scene', ['scene', 'sides', 'creatures', 'rules', 'appearance']);
     this.speed = this.ui.get('speed', 'watch', SPEEDS);
     this.drafts = new Map();
     this.selectedToken = null;
@@ -38,6 +39,35 @@ export class BattleSimApp extends Base {
     this.order = this.ui.get('order', 'roster', ['roster', 'initiative']);
     this.combatants = [];
     this.activeId = null;
+    this.unwatchSkin = null;
+    this.statsFor = -1; this.stats = new Map();
+  }
+
+  // ---------- look ----------
+  /** Whether the Battle Ledger look shows now, and why (Manager's skin and this client's setting). */
+  skinDecision() {
+    return decideSkin({managerSkin: readManagerSkin(this.env.document), useDefault: readUseDefault(this.env.game)});
+  }
+  /** Sets or removes data-bsim-skin on the window root. Presentation only. */
+  applySkin() { return applySkinAttribute(this.element, this.skinDecision()); }
+  /** Re-evaluates when General Manager changes its skin (it writes <html data-ag-skin>). */
+  watchSkin() {
+    if (this.unwatchSkin) return;
+    this.unwatchSkin = watchManagerSkin(this.env.document, () => { this.applySkin(); if (this.tab === 'setup' && this.subtab === 'appearance') this.redraw(); });
+  }
+  async setUseDefault(on) {
+    await this.env.game.settings.set(MODULE_ID, USE_DEFAULT_SETTING, Boolean(on));
+    this.applySkin();
+    return this.redraw();
+  }
+  /** Per-creature damage, damage taken and knockouts so far, worked out from the events with the same code as the report. */
+  liveStats() {
+    const n = this.run.events.length;
+    if (this.statsFor !== n) {
+      this.statsFor = n; this.stats = new Map();
+      try { for (const s of buildReport(this.run.events)?.sides ?? []) for (const x of s.creatures) this.stats.set(x.id, x); } catch { /* shown as zeros */ }
+    }
+    return this.stats;
   }
 
   // ---------- context ----------
@@ -96,7 +126,8 @@ export class BattleSimApp extends Base {
     return {
       version: VERSION, tab: this.tab, subtab: this.subtab, speed: this.speed, draft, tokens, counts, dispCounts, dirty, running,
       multiRows: list(scene?.tokens).filter(t => t.actor).flatMap(t => multiattackProblems(t.actor).map(m => ({creature: t.name, ...m}))),
-      combatants: this.combatants, activeId: this.activeId, order: this.order, statusInfo: id => this.statusInfo(id),
+      combatants: this.combatants, activeId: this.activeId, order: this.order, statusInfo: id => this.statusInfo(id), stats: this.liveStats(),
+      skin: this.skinDecision(), useDefaultLook: readUseDefault(this.env.game), managerPresent: this.env.game.modules?.get?.('ashen-gate-manager')?.active === true,
       selectedToken: this.selectedToken, run: this.run, report: this.report,
       scene: scene ? {id: scene.id, name: scene.name, sim: flag, sourceName: source?.name ?? ''} : null,
       simScenes: list(this.env.game.scenes).filter(s => simFlag(s)).map(s => ({id: s.id, name: s.name, kind: simFlag(s).kind, viewed: s.id === scene?.id})),
@@ -120,6 +151,8 @@ export class BattleSimApp extends Base {
     this.afterRender(content);
   }
   afterRender(content) {
+    this.applySkin();
+    this.watchSkin();
     bindTablist(content);
     bindRadioGroups(content);
     bindFolds(content, this.ui);
@@ -159,6 +192,7 @@ export class BattleSimApp extends Base {
     const el = event.target;
     const bind = el?.dataset?.bind;
     if (!bind) return;
+    if (bind === 'look:useDefault') { this.setUseDefault(el.checked).catch(err => this.fail(err)); return; }
     const scene = this.scene();
     const d = this.draftFor(scene)?.draft;
     if (!d) return;
@@ -320,7 +354,7 @@ export class BattleSimApp extends Base {
     }
     const setup = normalizeSetup(d.draft, list(scene.tokens).map(t => t.id));
     this.run = {status: 'running', round: 0, events: []};
-    this.report = null;
+    this.report = null; this.statsFor = -1;
     this.combatants = []; this.activeId = null;
     this.tab = 'run';
     await this.redraw();
@@ -339,6 +373,7 @@ export class BattleSimApp extends Base {
     this.run.round = s.round;
     if (s.status !== was && s.status !== 'finished') { this.run.status = s.status; this.redraw(); }
     this.setText('[data-round]', s.round ? `Round ${s.round}` : '');
+    this.updateScore();
   }
   setText(sel, text) { const el = this.element?.querySelector?.(sel); if (el) el.textContent = text; }
   /** Name and icon for a condition id, from Foundry's status effects. */
@@ -352,11 +387,17 @@ export class BattleSimApp extends Base {
   onSnapshot({creatures, activeId}) {
     this.combatants = creatures.map(c => ({id: c.id, name: c.name, side: c.side, img: c.img, hp: c.hp, maxHp: c.maxHp, tempHp: c.tempHp, ac: c.ac, state: c.state, statuses: c.statuses, initiative: c.initiative, death: c.deathSaves ? c.death : null}));
     this.activeId = activeId;
-    if (this.speed !== 'instant') this.updatePanel();
+    if (this.speed !== 'instant') { this.updatePanel(); this.updateScore(); }
+  }
+  /** Redraws the Battle Ledger score header (round, side tiles, objectives) in place. */
+  updateScore() {
+    const el = this.tab === 'run' ? this.element?.querySelector?.('[data-score]') : null;
+    const draft = this.scene() ? this.draftFor(this.scene())?.draft : null;
+    if (el && draft) el.innerHTML = scoreHtml({draft, run: this.run, combatants: this.combatants, stats: this.liveStats()});
   }
   updatePanel() {
     const el = this.tab === 'run' ? this.element?.querySelector?.('[data-combatants]') : null;
-    if (el) el.innerHTML = combatantsListHtml({list: this.combatants, sides: this.draftFor(this.scene())?.draft.sides ?? [], activeId: this.activeId, order: this.order, statusInfo: id => this.statusInfo(id)});
+    if (el) el.innerHTML = combatantsListHtml({list: this.combatants, sides: this.draftFor(this.scene())?.draft.sides ?? [], activeId: this.activeId, order: this.order, statusInfo: id => this.statusInfo(id), stats: this.liveStats()});
   }
   /** Rewrites the whole running report from the event list (used by Instant, which redraws once per round). */
   flushLog() {
@@ -372,7 +413,7 @@ export class BattleSimApp extends Base {
     if (!log) return;
     // Instant: no per-action drawing. The report catches up at the start of each round and at the end.
     if (this.speed === 'instant') {
-      if (ev.kind === 'round' || ev.kind === 'end') { this.flushLog(); this.updatePanel(); this.setText('[data-status]', statusLabel(this.run.status)); }
+      if (ev.kind === 'round' || ev.kind === 'end') { this.flushLog(); this.updatePanel(); this.updateScore(); this.setText('[data-status]', statusLabel(this.run.status)); }
       return;
     }
     const near = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
@@ -394,6 +435,7 @@ export class BattleSimApp extends Base {
       this.engine.stop();
     }
     if (!(await this.guard.confirm())) return this;
+    this.unwatchSkin?.(); this.unwatchSkin = null;
     return super.close(options);
   }
 }

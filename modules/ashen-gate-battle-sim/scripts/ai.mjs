@@ -142,6 +142,24 @@ const offensive = (me, slot) => me.options.filter(o => isOffence(o) && o.slot ==
 const healing = (me, slot) => me.options.filter(o => o.kind === 'heal' && o.slot === slot && o.affordable !== false);
 
 /**
+ * Allies in an area that the option could put out (0.7.2, Setup → Rules "Never use an area that could drop a nearly-dead ally").
+ * Judged on a failed save at the option's average damage (the average itself when there is no save): an ally standing with
+ * that many HP or fewer could go to 0. Resistance, half damage on a save and temporary HP are not counted, which keeps the
+ * rule conservative. An ally already at 0 HP and dying ("down") counts too (a hit adds a death-save failure) unless
+ * `ff.allowDowned`; a stable ally and the dead are not counted. Returns [{ally, why}], empty when the option is safe.
+ */
+export function allyBlockers(me, opt, targets, ff = {}) {
+  if (!opt.area || !(opt.kind === 'save' || opt.kind === 'damage') || !((opt.avg ?? 0) > 0)) return [];
+  const out = [];
+  for (const t of targets) {
+    if (t.side !== me.side || t.id === me.id) continue;
+    if (t.state === 'up' && (t.hp ?? 0) <= opt.avg) out.push({ally: t, why: `${t.name} (${t.hp} HP)`});
+    else if (t.state === 'down' && !ff.allowDowned) out.push({ally: t, why: `${t.name} (0 HP, dying)`});
+  }
+  return out;
+}
+
+/**
  * How an option fares against a target from a position: {ev, why, placement?} or null when it cannot be used there.
  * An area option is judged by its best placement that includes the target: enemies add expected damage and, unless the
  * Setup rule is off, allies in the area subtract it.
@@ -149,7 +167,7 @@ const healing = (me, slot) => me.options.filter(o => o.kind === 'heal' && o.slot
 export function evaluate(me, opt, target, view, at = me.cell) {
   if (opt.area) {
     const ff = view.friendlyFire ?? {avoid: view.avoidFriendlyFire !== false, weight: 1, margin: 20};
-    const scoredP = placements(me, opt, view, at).map(p => {
+    const scoredP = placements(me, opt, view, at).filter(p => ff.neverDrop === false || !allyBlockers(me, opt, p.targets, ff).length).map(p => {
       let gain = 0, cost = 0, foes = 0, friends = 0;
       for (const t of p.targets) {
         if (t.state !== 'up') continue;
@@ -542,6 +560,18 @@ export function chooseAction(me, view, slot, plannedTargetId = null, {noLeveled 
         attack = {option: best.option, targetId: pick.target.id, ev: best.ev, priority: 5, why: `Priority 5 (${PRIORITIES[4].toLowerCase()}${pick.finishing ? ', finishing blow' : pick.concentration ? ', break concentration' : ''}): ${pick.why}${isDowned(pick.target) ? ` (${pick.target.state === 'stable' ? 'stable' : 'dying'} at 0 HP)` : ''}. ${best.option.name}: ${best.why} = ${best.ev.toFixed(1)} expected`};
         if (best.option.kind === 'multi') attack.variant = bestVariant(best.option, pick.target, {me, view, at: me.cell});
         if (best.placement) attack.targetIds = best.placement.targets.map(t => t.id);
+        // 0.7.2: say which area option the "never drop a nearly-dead ally" rule took out, when it would otherwise have won.
+        const ff = view.friendlyFire ?? {};
+        if (ff.neverDrop !== false) {
+          const notes = [];
+          for (const o of opts.filter(x => x.area && x !== best.option)) {
+            const free = evaluate(me, o, pick.target, {...view, friendlyFire: {...ff, neverDrop: false}});
+            if (!free?.placement || !(free.ev > attack.ev)) continue;
+            const hit = allyBlockers(me, o, free.placement.targets, ff);
+            if (hit.length) notes.push(`${me.name} skips ${o.name}: it could drop ${hit.map(h => h.why).join(' and ')}`);
+          }
+          if (notes.length) attack.why += `. ${notes.join('. ')}`;
+        }
       }
     }
   }

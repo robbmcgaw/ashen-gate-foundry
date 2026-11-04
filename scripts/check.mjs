@@ -1,6 +1,7 @@
 // Checks every module (or the ones named on the command line):
 //   - module.json is valid and its manifest/download URLs match its id and version
 //   - CHANGELOG.md starts with this version, and any hard-coded VERSION/BUILD_VERSION constant matches it
+//   - a module stylesheet's relative url(...) files exist, and a font folder carries its OFL licence text
 //   - every runtime script parses
 //   - styles/ag-ui.css is listed first and identical in every module; shared helpers (ag-launchers.mjs,
 //     ag-dialogs.mjs, ag-html.mjs, ag-item-drop.mjs) are identical wherever they ship; so are the shared pure rules
@@ -65,6 +66,17 @@ for (const id of ids) {
   if (!kitVersion) fail(id, 'styles/ag-ui.css must start with its "/* ag-ui kit x.y.z */" line');
   for (const file of [...(manifest.esmodules ?? []), ...(manifest.styles ?? [])]) {
     if (!fs.existsSync(path.join(dir, file))) fail(id, `module.json lists missing file ${file}`);
+  }
+
+  // A module stylesheet that loads a file (a font) points at one that ships; fonts ship with their licence text beside them.
+  for (const file of manifest.styles ?? []) {
+    const css = path.join(dir, file);
+    if (!fs.existsSync(css)) continue;
+    for (const [, ref] of fs.readFileSync(css, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/url\(\s*["']?(?!data:|https?:|\/)([^"')\s]+)["']?\s*\)/g)) {
+      const target = path.join(path.dirname(css), ref.split(/[?#]/)[0]);
+      if (!fs.existsSync(target)) fail(id, `${file} refers to ${ref}, which is not in the module`);
+      else if (/\.woff2?$/.test(target) && !fs.readdirSync(path.dirname(target)).some(n => /^OFL.*\.txt$/i.test(n))) fail(id, `${path.relative(dir, path.dirname(target))} ships a font without its OFL licence text`);
+    }
   }
 
   // The release notes are the top CHANGELOG section, so it must describe this version.
