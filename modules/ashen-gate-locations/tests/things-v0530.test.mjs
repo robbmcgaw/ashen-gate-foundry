@@ -422,8 +422,8 @@ test('players are still refused every Things write in the API, new methods inclu
 
 test('the window source: the module is 0.58.1 everywhere', () => {
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.58.1'); assert.match(m.download, /ashen-gate-locations-v0\.58\.0\/ashen-gate-locations\.zip$/);
-  assert.match(fs.readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8'), /const VERSION = '0\.58\.0'/);
+  assert.equal(m.version, '0.58.1'); assert.match(m.download, /ashen-gate-locations-v0\.58\.1\/ashen-gate-locations\.zip$/);
+  assert.match(fs.readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8'), /const VERSION = '0\.58\.1'/);
 });
 
 // ---------- 0.55.1: the editor tidying its HTML is not an edit ----------
