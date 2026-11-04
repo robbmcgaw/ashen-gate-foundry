@@ -12,7 +12,7 @@ export const ACTORS = {
   A3: {id: 'A3', name: '[TEST] Pip', img: 'p.webp', type: 'character', owners: ['p1']},
 };
 
-export function makeTable({access = true, testPlayers = []} = {}) {
+export function makeTable({access = true, testPlayers = [], gifts = null} = {}) {
   const settings = {state: {}, library: {}, config: {}};
   const users = new Users([gmUser, userP1, userP2].map(u => [u.id, u]));
   const chat = [];
@@ -30,10 +30,12 @@ export function makeTable({access = true, testPlayers = []} = {}) {
       settings: {get: key => settings[key], set: async (key, value) => { settings[key] = structuredClone(value); }},
       actorInfo: id => (ACTORS[id] ? {name: ACTORS[id].name, img: ACTORS[id].img} : null),
       isOwner: (userId, actorId) => userId === 'gm1' || (ACTORS[actorId]?.owners ?? []).includes(userId),
+      playerIds: () => ['p1', 'p2'],
       ownerIds: actorId => ACTORS[actorId]?.owners ?? [],
       candidates: () => Object.values(ACTORS).map(a => ({id: a.id, name: a.name, img: a.img})),
       playerAccessFor: userId => (userId === 'gm1' ? true : access || testPlayers.includes(userId)),
-      channel, postChat: async (html, alias) => { chat.push({html, alias, by: user.id}); },
+      gifts: user.isGM ? gifts : null,
+      channel, postChat: async (html, alias, opts = {}) => { chat.push({html, alias, by: user.id, whisper: opts.whisper ?? null}); },
     });
     const c = {user, channel, service, pushes};
     clients.set(user.id, c);

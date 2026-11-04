@@ -5,6 +5,7 @@
  */
 import {DowntimeRefusal, refuse} from './guards.mjs';
 import {PERIOD_TYPES, TYPE_LABELS, PAY_SOURCES, LIVE_STATUSES, LIMITS} from './constants.mjs';
+import {outcomeProblems, buildOutcome} from './outcome.mjs';
 import {periodLength, requestProblems, approvalNeeded, slotMap, capacityOf, participant, requestList, liveRequests, costOf, countLabel} from './rules.mjs';
 
 export const emptyState = () => ({rev: 0, seq: 0, activeId: null, carry: {}, periods: {}});
@@ -47,7 +48,7 @@ export function createPeriod(state, input, env) {
   const period = {
     id: nextId(state, 'DT-PER'), type: input.type, label, unit: env.cfg.unit, length: len.length, activities,
     participants: actors.map(actorId => ({actorId, extra: wholeIn(state.carry[actorId], 1, LIMITS.maxSlots) ? state.carry[actorId] : 0})),
-    carryOver, maxActivities: max, status: 'setup', campOpen: false, requests: {}, events: [], notes: '', created: env.now(), closed: null,
+    carryOver, maxActivities: max, status: 'setup', campOpen: false, campSeq: 0, requests: {}, events: [], notes: '', created: env.now(), closed: null,
   };
   for (const id of actors) delete state.carry[id];
   state.periods[period.id] = period;
@@ -102,6 +103,8 @@ export function setCampOpen(state, open, env) {
   if (open && (!p || p.status !== 'presented')) refuse('Present the downtime before opening the camp.');
   if (!p) return null;
   p.campOpen = open;
+  // Every opening (including the GM pressing Present again) is a new "seq", so players who left the camp on their own screen are brought back.
+  if (open) p.campSeq = (Number.isSafeInteger(p.campSeq) ? p.campSeq : 0) + 1;
   return p;
 }
 
@@ -211,7 +214,10 @@ export function resolveRequest(state, id, input, env) {
   if (!(r.status === 'approved' || (r.status === 'resolved' && !r.result.released))) refuse(r.status === 'resolved' ? 'That result has already been released.' : 'Only an approved request can be resolved.');
   const text = input?.text;
   if (typeof text !== 'string' || !text.trim() || text.length > LIMITS.maxText) refuse('Write the result (up to 2000 characters).');
-  r.result = {text, released: false, announced: false};
+  const wanted = {items: input.items, gold: input.gold};
+  const problems = outcomeProblems(wanted, {payFund: env.cfg.outcomes?.payFund === true, fundAvailable: env.fundAvailable?.() === true});
+  if (problems.length) refuse(problems[0]);
+  r.result = {text, released: false, announced: false, ...buildOutcome(wanted, r.result)};
   r.status = 'resolved';
   event(state, p, env, {type: 'resolved', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)}: ${env.library[r.activityId]?.name ?? 'Activity'} resolved.`, gm: true});
   return r;
@@ -230,6 +236,20 @@ export function releaseResults(state, ids, env) {
     out.push(r);
   }
   return out;
+}
+
+/** Records the outcome of one delivery step on a released request. A line that is already given stays given. */
+export function markDelivered(state, id, patch) {
+  const {request: r} = requestIn(state, id);
+  if (!(r.status === 'resolved' && r.result.released)) return r;
+  if (patch.kind === 'gold') {
+    if (patch.ok) { r.result.goldGiven = true; r.result.goldError = ''; } else if (r.result.goldGiven !== true) r.result.goldError = String(patch.error ?? '').slice(0, 300);
+    return r;
+  }
+  const line = (r.result.items ?? []).find(l => l.key === patch.key);
+  if (!line) return r;
+  if (patch.ok) { line.given = true; line.error = ''; } else if (line.given !== true) line.error = String(patch.error ?? '').slice(0, 300);
+  return r;
 }
 
 export function cancelRequest(state, id, env) {

@@ -16,6 +16,8 @@ import {capture, restore} from './keep-view.mjs';
 import {campView} from './camp-model.mjs';
 import {campHtml} from './camp-view.mjs';
 import {checkPlanEntry, createPlanStore, submitDrafts, planCostFor, freeSlots} from './plan.mjs';
+import {createGmActions} from './gm-actions.mjs';
+import {mediaPlan} from './camp-media.mjs';
 import {safeArea, coverLayout, placePin, resolveMode, campLayering, escapeStep} from './camp-geometry.mjs';
 
 /** Foundry's own interface, as the rectangles to keep clear. Other modules can mark a piece of their interface with data-ag-camp-avoid. */
@@ -34,12 +36,14 @@ export class CampOverlay {
     this.service = deps.service;
     this.plan = deps.plan ?? createPlanStore();
     this.openWindow = deps.openWindow ?? (async () => {});
+    this.gm = deps.gm ?? createGmActions({service: this.service, notify: (kind, msg) => this.notify(kind, msg), openOutcome: deps.openOutcome ?? null});
+    this.onLeave = null; // set by the camp sync: called when the viewer leaves on their own
     this.env = deps.env ?? globalThis;
     this.ui = uiState(MODULE_ID, {userId: this.env.game?.user?.id});
-    this.view = {drawer: false, cardId: null, pick: null, msg: '', msgKind: '', bandOpen: true, imageFailed: false};
+    this.view = {drawer: false, cardId: null, pick: null, msg: '', msgKind: '', bandOpen: true, imageFailed: false, posterFailed: false};
     this.forms = new Map(); // typed values per place, kept until Add to plan or Cancel
     this.planError = '';
-    this.root = null; this.uiEl = null; this.img = null;
+    this.root = null; this.uiEl = null; this.img = null; this.mediaKey = '';
     this.natural = null; this.pins = {}; this.viewport = {width: 0, height: 0};
     this.focusNext = null; this.trigger = null; this.opener = null;
     this.observers = []; this.frame = 0;
@@ -63,9 +67,10 @@ export class CampOverlay {
     if (this.view.cardId && !model.offered.some(a => a.id === this.view.cardId)) this.view.cardId = null; // the period changed under the card
     const act = model.offered.find(a => a.id === this.view.cardId);
     const form = this.form;
-    const hasPicture = Boolean(cfg.camp.image) && !this.view.imageFailed;
+    const plan = this.mediaPlan();
+    const hasPicture = plan.kind !== 'none';
     const mode = resolveMode({stored: this.ui.get('camp-mode', null), width: this.viewport.width, hasPicture});
-    const pictureNote = hasPicture ? '' : cfg.camp.image ? 'The campsite picture could not be loaded, so the places are listed.' : 'The GM has not chosen a campsite picture yet, so the places are listed.';
+    const pictureNote = plan.note;
     return {
       v, model, form, drafts: this.plan.drafts, actorId: this.plan.actorId, planError: this.planError, pins: this.pins,
       ...planCostFor(act, form, cfg),
@@ -104,14 +109,19 @@ export class CampOverlay {
     return this;
   }
 
-  /** Hides the camp on this screen only. Nothing is closed for anyone else. */
-  hide({restoreFocus = true} = {}) {
+  /** Hides the camp on this screen only. Nothing is closed for anyone else. byUser: false when the camp is taken down for the viewer (the GM closed it, access was turned off). */
+  hide({restoreFocus = true, byUser = true} = {}) {
     if (!this.root) return;
+    if (byUser) { try { this.onLeave?.(); } catch { /* the sync is optional */ } }
     for (const o of this.observers) { try { o.disconnect?.(); } catch { /* already gone */ } }
     this.observers = [];
     this.env.window?.removeEventListener?.('resize', this.onResize);
+    this.env.document?.removeEventListener?.('visibilitychange', this.onVisibility);
+    this.motion?.removeEventListener?.('change', this.onMotion);
+    this.stopMedia(); // a hidden camp plays and downloads nothing
     this.root.remove();
     this.root = this.uiEl = this.img = this.picEl = null;
+    this.view.imageFailed = false; this.view.posterFailed = false;
     this.view.cardId = null; this.view.pick = null; this.view.drawer = false;
     const back = this.opener;
     this.opener = null;
@@ -127,22 +137,63 @@ export class CampOverlay {
     return {interfaceZs: INTERFACE_SELECTORS.map(z), canvasZ: Number.isFinite(z('#board')) ? z('#board') : 0};
   }
 
-  // ---------- picture ----------
+  // ---------- picture or video ----------
+  reducedMotion() { try { return this.env.window?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true; } catch { return false; } }
+  mediaPlan() {
+    const c = this.cfg.camp, k = `${c.image}|${c.poster}`;
+    if (this.failKey !== k) { this.failKey = k; this.view.imageFailed = false; this.view.posterFailed = false; } // a new file gets a fresh try
+    return mediaPlan({image: c.image, poster: c.poster, reducedMotion: this.reducedMotion(), failed: {media: this.view.imageFailed, poster: this.view.posterFailed}});
+  }
+  /** Stops the one video there is: pause, drop its source so nothing keeps downloading, forget it. */
+  stopMedia() {
+    const el = this.img;
+    if (el && String(el.tagName).toLowerCase() === 'video') {
+      try { el.pause?.(); el.removeAttribute?.('src'); el.load?.(); } catch { /* already gone */ }
+    }
+    this.img?.remove?.();
+    this.img = null; this.natural = null; this.mediaKey = '';
+  }
+  /** Plays only while the camp is on screen and the page is visible. Muted and looped; a refusal to play leaves the poster or first frame. */
+  playVideo() {
+    const v = this.img;
+    if (!this.root || !v || String(v.tagName).toLowerCase() !== 'video' || this.plan?.still || this.env.document?.hidden) return;
+    try { Promise.resolve(v.play?.()).catch(() => {}); } catch { /* the first frame stays */ }
+  }
   syncPicture() {
-    const cfg = this.cfg, src = cfg.camp.image;
     if (!this.picEl) return;
-    if (!src || this.view.imageFailed) { this.img?.remove(); this.img = null; this.natural = null; return; }
-    if (this.img && this.img.dataset.src === src) return;
-    this.view.imageFailed = false;
-    const img = this.env.document.createElement('img');
-    img.alt = '';
-    img.dataset.src = src;
-    img.className = 'agdt-camp-img';
-    img.addEventListener('load', () => { this.natural = {width: img.naturalWidth, height: img.naturalHeight}; this.layout(); });
-    img.addEventListener('error', () => { this.view.imageFailed = true; this.syncPicture(); this.render(); });
-    img.src = src;
-    this.picEl.replaceChildren(img);
-    this.img = img;
+    const plan = this.mediaPlan();
+    this.plan = plan;
+    const key = `${plan.kind}|${plan.src}|${plan.poster}|${plan.still ? 1 : 0}`;
+    if (plan.kind === 'none') { this.stopMedia(); this.picEl.replaceChildren?.(); return; }
+    if (this.img && this.mediaKey === key) return;
+    this.stopMedia();
+    const doc = this.env.document;
+    if (plan.kind === 'video') {
+      const v = doc.createElement('video');
+      v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.controls = false; v.preload = 'metadata'; v.disablePictureInPicture = true;
+      for (const [k, val] of [['muted', ''], ['loop', ''], ['playsinline', ''], ['aria-hidden', 'true'], ['tabindex', '-1']]) v.setAttribute?.(k, val);
+      v.className = 'agdt-camp-img agdt-camp-video';
+      if (plan.poster) v.poster = plan.poster;
+      v.addEventListener('loadedmetadata', () => {
+        this.natural = {width: v.videoWidth, height: v.videoHeight}; this.layout();
+        if (plan.still) { try { v.currentTime = 0.1; } catch { /* first frame stays */ } }
+      });
+      v.addEventListener('error', () => { this.view.imageFailed = true; this.syncPicture(); this.render(); });
+      v.src = plan.src;
+      this.picEl.replaceChildren(v);
+      this.img = v;
+    } else {
+      const img = doc.createElement('img');
+      img.alt = '';
+      img.className = 'agdt-camp-img';
+      img.addEventListener('load', () => { this.natural = {width: img.naturalWidth, height: img.naturalHeight}; this.layout(); });
+      img.addEventListener('error', () => { if (plan.still) this.view.posterFailed = true; else this.view.imageFailed = true; this.syncPicture(); this.render(); });
+      img.src = plan.src;
+      this.picEl.replaceChildren(img);
+      this.img = img;
+    }
+    this.mediaKey = key;
+    this.playVideo();
   }
 
   // ---------- drawing ----------
@@ -247,6 +298,11 @@ export class CampOverlay {
     const win = this.env.window ?? globalThis, doc = this.env.document;
     this.onResize = () => this.schedule();
     win.addEventListener?.('resize', this.onResize);
+    this.onVisibility = () => { if (doc.hidden) { try { this.img?.pause?.(); } catch { /* ignore */ } } else this.playVideo(); };
+    doc.addEventListener?.('visibilitychange', this.onVisibility);
+    this.onMotion = () => { this.syncPicture(); this.render(); };
+    this.motion = win.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null;
+    this.motion?.addEventListener?.('change', this.onMotion);
     if (typeof win.ResizeObserver === 'function' || typeof globalThis.ResizeObserver === 'function') {
       const RO = win.ResizeObserver ?? globalThis.ResizeObserver;
       const ro = new RO(() => this.schedule());
@@ -330,6 +386,13 @@ export class CampOverlay {
         if (!(await confirmDialog('The GM will not see this request any more.', {title: 'Cancel this request?', yes: 'Cancel request', no: 'Keep request'}))) return undefined;
         await this.service.cancel(data.id); return this.render();
       }
+      case 'req-approve': await this.gm.approve(data.id, false); return this.render();
+      case 'req-adjust': await this.gm.approve(data.id, true); return this.render();
+      case 'req-reject': await this.gm.reject(data.id); return this.render();
+      case 'req-resolve': await this.gm.resolve(data.id); return this.render();
+      case 'release': await this.gm.release(); return this.render();
+      case 'deliver': await this.gm.deliver(); return this.render();
+      case 'camp-close': await this.gm.closeCamp(); return this.render();
       case 'announce': await this.service.announce(data.id); this.notify('info', 'Announced to the table.'); return this.render();
       default: return undefined;
     }

@@ -7,7 +7,9 @@
  *   user() -> {id, isGM, name}, settings: {get(key), set(key, value) -> Promise}, now(),
  *   actorInfo(id) -> {name, img}|null, isOwner(userId, actorId), ownerIds(actorId) -> [non-GM user ids],
  *   candidates() -> [{id, name, img}] (characters a player owns), playerAccessFor(userId) -> boolean,
- *   channel: {ask(action, payload), push(kind, payload, recipients)}, postChat(html, alias) -> Promise
+ *   channel: {ask(action, payload), push(kind, payload, recipients)}, postChat(html, alias) -> Promise,
+ *   gifts (optional, GM client): {findItem(line), giveItem(actorId, line, grantKey) -> {already}, payCharacter(actorId, gp), fund: {available(), pay(gp, reason)}},
+ *   playerIds() -> [non-GM user ids] (optional: who is told when the camp opens or closes; defaults to the owners of the characters in the downtime)
  * }
  */
 import {assertGM, refuse, DowntimeRefusal} from './guards.mjs';
@@ -17,6 +19,7 @@ import * as ops from './ops.mjs';
 import {validateActivity, normalizeActivity, planImport, applyPlan} from './source.mjs';
 import {STARTER_ACTIVITIES} from './starter.mjs';
 import {buildModel, requestView} from './model.mjs';
+import {deliverRequest, outstanding as hasOutstanding} from './outcome.mjs';
 
 const plain = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const clone = v => (v === undefined ? undefined : structuredClone(v));
@@ -42,8 +45,9 @@ export function createService(deps) {
     return out;
   }
   const libraryProblems = () => Object.entries(storedLibrary().activities).flatMap(([id, rec]) => validateActivity(rec).concat(rec?.id === id ? [] : [`${id}: the stored id does not match its key.`]));
-  const env = (cfg = config()) => ({cfg, library: library(), actorName: id => deps.actorInfo(id)?.name ?? null, now: deps.now});
-  const viewDeps = (user = me()) => ({state: readState(), cfg: config(), library: library(), user: {id: user.id, isGM: user.isGM === true}, isOwner: deps.isOwner, actorInfo: deps.actorInfo});
+  const fundAvailable = () => deps.gifts?.fund?.available?.() === true;
+  const env = (cfg = config()) => ({cfg, library: library(), actorName: id => deps.actorInfo(id)?.name ?? null, now: deps.now, fundAvailable});
+  const viewDeps = (user = me()) => ({state: readState(), cfg: config(), library: library(), user: {id: user.id, isGM: user.isGM === true}, isOwner: deps.isOwner, actorInfo: deps.actorInfo, fundAvailable});
 
   /** Runs `fn(state, env)` on a copy of the state and saves it, one at a time. Nothing is saved when fn throws. */
   const mutate = fn => serial(async () => {
@@ -62,7 +66,7 @@ export function createService(deps) {
   const saveConfig = guard(patch => serial(async () => {
     if (!plain(patch)) refuse('Settings must be an object.');
     const cur = config();
-    const next = {...cur, ...patch, intervals: {...cur.intervals, ...(patch.intervals ?? {})}, scribing: {...cur.scribing, ...(patch.scribing ?? {})}, camp: {...cur.camp, ...(patch.camp ?? {})}};
+    const next = {...cur, ...patch, intervals: {...cur.intervals, ...(patch.intervals ?? {})}, scribing: {...cur.scribing, ...(patch.scribing ?? {})}, outcomes: {...cur.outcomes, ...(patch.outcomes ?? {})}, camp: {...cur.camp, ...(patch.camp ?? {})}};
     const problems = configProblems(next);
     if (problems.length) refuse(problems[0]);
     await deps.settings.set(SETTING_CONFIG, next);
@@ -113,15 +117,43 @@ export function createService(deps) {
 
   const createPeriod = guard(input => mutate((s, e) => ops.createPeriod(s, input, e)).then(p => clone(p)));
   const updatePeriod = guard(patch => mutate((s, e) => ops.updatePeriod(s, patch, e)).then(p => clone(p)));
-  const presentPeriod = guard(async () => {
-    const p = await mutate((s, e) => ops.presentPeriod(s, e));
-    const owners = [...new Set(p.participants.flatMap(x => deps.ownerIds(x.actorId)))];
-    deps.channel.push('presented', {label: p.label}, owners);
+  /** Everyone who may see the camp: every player with access (not only the characters in this downtime), so a late joiner is covered too. */
+  const campAudience = () => {
+    const p = ops.activePeriod(readState());
+    const ids = typeof deps.playerIds === 'function' ? deps.playerIds() : (p?.participants ?? []).flatMap(x => deps.ownerIds(x.actorId));
+    return [...new Set(ids)].filter(id => deps.playerAccessFor(id));
+  };
+  const pushCamp = (open, p) => deps.channel.push('camp', {open, seq: Number.isSafeInteger(p?.campSeq) ? p.campSeq : 0, periodId: p?.id ?? '', label: p?.label ?? ''}, campAudience());
+  /**
+   * GM only: present the downtime (first press) and, when a campsite picture is set and the GM did not turn it off, open the camp on every
+   * screen. Pressing it again on a presented downtime brings the camp back up for players who left it. opts.openCamp overrides the GM Setup tick.
+   */
+  const presentPeriod = guard(async (opts = {}) => {
+    const cur = ops.activePeriod(readState());
+    const wantCamp = (plain(opts) && typeof opts.openCamp === 'boolean' ? opts.openCamp : config().camp.autoOpen) && Boolean(config().camp.image);
+    if (cur?.status === 'presented' && !wantCamp) refuse('This downtime has already been presented.');
+    let p = cur;
+    if (!cur || cur.status === 'setup') {
+      p = await mutate((s, e) => ops.presentPeriod(s, e));
+      const owners = [...new Set(p.participants.flatMap(x => deps.ownerIds(x.actorId)))];
+      deps.channel.push('presented', {label: p.label}, owners);
+    }
+    if (wantCamp) p = await setCampOpenNow(true);
     return clone(p);
   });
-  /** GM only: open or close the camp for the table (the flag; showing it on screens is the Camp view's job). */
-  const setCampOpen = guard(open => mutate((s, e) => ops.setCampOpen(s, open, e)).then(p => (p ? clone(p).campOpen : false)));
-  const closePeriod = guard(() => mutate((s, e) => ops.closePeriod(s, e)).then(p => clone(p)));
+  const setCampOpenNow = async open => {
+    const p = await mutate((s, e) => ops.setCampOpen(s, open, e));
+    if (p) pushCamp(open, p);
+    return p;
+  };
+  /** GM only: open or close the camp for the table. Players are told at once over the socket; the flag is what a reload or a late joiner reads. */
+  const setCampOpen = guard(open => setCampOpenNow(open).then(p => (p ? p.campOpen : false)));
+  const closePeriod = guard(async () => {
+    const was = ops.activePeriod(readState())?.campOpen === true;
+    const p = await mutate((s, e) => ops.closePeriod(s, e));
+    if (was) pushCamp(false, p);
+    return clone(p);
+  });
   const approve = guard((id, adj) => mutate((s, e) => ops.approveRequest(s, id, adj, e)).then(r => clone(r)));
   const adjust = guard((id, adj) => mutate((s, e) => ops.adjustRequest(s, id, adj, e)).then(r => clone(r)));
   const reject = guard((id, adj) => mutate((s, e) => ops.rejectRequest(s, id, adj, e)).then(r => clone(r)));
@@ -131,15 +163,58 @@ export function createService(deps) {
     for (const fn of [...listeners]) { try { fn({requestId: r.id, periodId: r.periodId, actorId: r.actorId, activityId: r.activityId, status: r.status}); } catch (err) { console.warn('ashen-gate-downtime | onResolved listener failed', err); } }
     return requestView(r, {...viewDeps(), library: e.library});
   });
-  /** Releases results and opens the pop-up on each affected player's screen (one message per owner, never to other players). */
+  // ---------- delivering items and gold ----------
+  let dq = Promise.resolve(), lastReport = [];
+  const queued = fn => { const run = dq.then(fn); dq = run.catch(() => {}); return run; };
+  const freshRequest = id => ops.findRequest(readState(), id).request;
+  /** Gives what is outstanding on the given released requests, one request at a time and one line at a time. Safe to repeat. */
+  const deliverIds = ids => queued(async () => {
+    const reports = [];
+    for (const id of ids) {
+      let r;
+      try { r = freshRequest(id); } catch { continue; }
+      if (!(r.status === 'resolved' && r.result.released && hasOutstanding(r.result))) continue;
+      const rep = await deliverRequest({
+        request: r, gifts: deps.gifts, payFund: config().outcomes.payFund, reason: `Downtime: ${library()[r.activityId]?.name ?? 'an activity'} for ${deps.actorInfo(r.actorId)?.name ?? 'a character'}`,
+        actorExists: () => deps.actorInfo(r.actorId) !== null,
+        mark: patch => mutate(s => ops.markDelivered(s, id, patch)),
+      });
+      rep.actorName = deps.actorInfo(r.actorId)?.name ?? 'A character';
+      reports.push(rep);
+      await announceGifts(r, rep);
+    }
+    return reports;
+  });
+  /** One chat line, whispered to the GM and the owners, saying what was just given. */
+  async function announceGifts(r, rep) {
+    const done = rep.lines.filter(l => l.ok && !l.already);
+    if (!done.length) return;
+    const html = `<div class="agdt-gift"><h3>${esc(rep.actorName)}: ${esc(library()[r.activityId]?.name ?? 'Downtime')}</h3><p>Received: ${esc(done.map(l => l.label).join(', '))}.</p></div>`;
+    try { await deps.postChat(html, rep.actorName, {whisper: [...new Set([me().id, ...deps.ownerIds(r.actorId)])]}); }
+    catch (err) { console.warn('ashen-gate-downtime | could not post the gift line', err); }
+  }
+  const pushResult = r => {
+    const v = requestView(r, {...viewDeps(), user: {id: '', isGM: false}});
+    deps.channel.push('result', {requestId: r.id, actorName: v.actorName, name: v.name, range: v.range, text: r.result.text, gold: r.gold, pay: v.payLabel, reply: r.reply, outcome: v.outcome}, deps.ownerIds(r.actorId));
+  };
+  /**
+   * Releases results, gives the attached items and gold to the characters, and opens the pop-up on each affected player's screen (one message per
+   * owner, never to other players). Releasing is safe to repeat: a released result is skipped and a line already given is never given twice.
+   * The plain per-line report of what was and was not given is in lastDelivery().
+   */
   const release = guard(async ids => {
     const released = await mutate((s, e) => ops.releaseResults(s, ids, e));
-    const d = viewDeps();
-    for (const r of released) {
-      const v = requestView(r, {...d, user: {id: '', isGM: false}});
-      deps.channel.push('result', {requestId: r.id, actorName: v.actorName, name: v.name, range: v.range, text: r.result.text, gold: r.gold, pay: v.payLabel, reply: r.reply}, deps.ownerIds(r.actorId));
-    }
+    lastReport = await deliverIds(released.map(r => r.id));
+    for (const r of released) pushResult(freshRequest(r.id));
     return released.map(r => r.id);
+  });
+  /** GM only: try again to give what is outstanding on released results (all of them, or the given request ids). */
+  const deliver = guard(async ids => {
+    const all = Object.values(readState().periods).flatMap(p => Object.values(p.requests)).filter(r => r.status === 'resolved' && r.result.released && hasOutstanding(r.result)).map(r => r.id);
+    const want = Array.isArray(ids) ? ids.filter(id => all.includes(id)) : all;
+    lastReport = await deliverIds(want);
+    for (const rep of lastReport) if (rep.lines.some(l => l.ok && !l.already)) pushResult(freshRequest(rep.requestId));
+    return lastReport.map(r => structuredClone(r));
   });
   const listRequests = guard(() => buildModel(viewDeps()).queue);
 
@@ -242,7 +317,7 @@ export function createService(deps) {
     perform, model, config, library, libraryProblems, getPeriod, getBudget, registerActivity, onResolved,
     request, cancel, announce, charge,
     gmConfig, saveConfig, seedLibrary, saveActivity, deleteActivity, previewImport, applyImport,
-    createPeriod, updatePeriod, presentPeriod, setCampOpen, closePeriod, approve, adjust, reject, resolve, release, listRequests,
+    createPeriod, updatePeriod, presentPeriod, setCampOpen, closePeriod, approve, adjust, reject, resolve, release, deliver, lastDelivery: guard(async () => structuredClone(lastReport)), listRequests,
     candidates: () => deps.candidates(), labels: {pay: PAY_LABELS}, contract: CONTRACT, countLabel,
   };
 }

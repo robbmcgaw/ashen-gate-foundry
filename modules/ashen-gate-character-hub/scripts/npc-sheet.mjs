@@ -195,7 +195,7 @@ export function createNpcSheetClass(Base) {
       this._actionKey = null;
       syncEscape(this);
       try { const bar = this.window?.title; if (bar && bar.textContent !== this.title) bar.textContent = this.title; } catch { /* courtesy */ }
-      if (isPoppedOut(this)) try { const a = globalThis.game?.modules?.get('ashen-gate-manager')?.api?.appearance; if (a?.contract === 'ag-appearance/0.1-beta') a.applyTo?.(content); } catch { /* courtesy */ }
+      if (isPoppedOut(this)) try { const a = globalThis.game?.modules?.get('ashen-gate-manager')?.api?.appearance; if (look.isAppearanceContract(a?.contract)) a.applyTo?.(content); } catch { /* courtesy */ }
       look.applyLook(this.element);
     }
     _bindContent(content) {
