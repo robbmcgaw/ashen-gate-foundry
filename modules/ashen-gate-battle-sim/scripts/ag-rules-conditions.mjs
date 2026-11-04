@@ -164,3 +164,15 @@ export function planEffectApplication({links, failed, immune, sourceId, targetNa
   }
   return plan;
 }
+
+/**
+ * The result of a saving throw against a DC. `auto` is truthy when the creature fails automatically (a condition such as
+ * paralyzed on a Strength or Dexterity save). `lrLeft` is the Legendary Resistance uses the creature has left (null or 0 for
+ * none) and `lrAllowed` whether the sim's rules let it use them (default true). A failed save spends one use and counts as a
+ * success. Returns {success, spendLegendary, legendary: {left} | null} where `left` is the uses remaining after the spend.
+ */
+export function saveOutcome({total, dc, auto = null, lrLeft = null, lrAllowed = true}) {
+  let success = !auto && total >= dc, legendary = null, spendLegendary = false;
+  if (!success && lrAllowed !== false && lrLeft > 0) { spendLegendary = true; success = true; legendary = {left: lrLeft - 1}; }
+  return {success, spendLegendary, legendary};
+}

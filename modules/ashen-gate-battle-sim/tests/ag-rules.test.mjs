@@ -5,7 +5,7 @@ import * as conditions from '../scripts/ag-rules-conditions.mjs';
 import * as contracts from '../scripts/ag-rules-contracts.mjs';
 import * as multiattack from '../scripts/ag-rules-multiattack.mjs';
 
-const {effectDue, planEffectApplication} = conditions;
+const {effectDue, planEffectApplication, saveOutcome} = conditions;
 
 test('each shared rules file exports a RULES_REVISION number', () => {
   for (const m of [conditions, contracts, multiattack]) assert.ok(Number.isInteger(m.RULES_REVISION) && m.RULES_REVISION >= 1);
@@ -102,4 +102,22 @@ test('planEffectApplication: valid save-ends data is carried, invalid data is ig
   assert.equal(bad.saveEnds, null); assert.match(bad.saveEndsProblem, /timing/);
   const absent = plan([link()])[0];
   assert.equal(absent.saveEnds, null); assert.equal(absent.saveEndsProblem, null);
+});
+
+// ---------- saveOutcome ----------
+test('saveOutcome: meeting the DC succeeds, falling short fails, and Legendary Resistance is not spent on a success', () => {
+  assert.deepEqual(saveOutcome({total: 14, dc: 14}), {success: true, spendLegendary: false, legendary: null});
+  assert.deepEqual(saveOutcome({total: 13, dc: 14}), {success: false, spendLegendary: false, legendary: null});
+  assert.deepEqual(saveOutcome({total: 20, dc: 14, lrLeft: 3}), {success: true, spendLegendary: false, legendary: null});
+});
+test('saveOutcome: an automatic failure fails whatever the total', () => {
+  assert.equal(saveOutcome({total: 30, dc: 5, auto: 'paralyzed'}).success, false);
+});
+test('saveOutcome: a failed save spends one Legendary Resistance and succeeds, reporting how many are left', () => {
+  assert.deepEqual(saveOutcome({total: 3, dc: 14, lrLeft: 3}), {success: true, spendLegendary: true, legendary: {left: 2}});
+  assert.deepEqual(saveOutcome({total: 3, dc: 14, lrLeft: 1}), {success: true, spendLegendary: true, legendary: {left: 0}});
+  assert.deepEqual(saveOutcome({total: 0, dc: 14, auto: 'stunned', lrLeft: 1}), {success: true, spendLegendary: true, legendary: {left: 0}});
+});
+test('saveOutcome: no uses left, none at all, or the rule switched off means the failure stands', () => {
+  for (const o of [{lrLeft: 0}, {lrLeft: null}, {}, {lrLeft: 2, lrAllowed: false}]) assert.deepEqual(saveOutcome({total: 3, dc: 14, ...o}), {success: false, spendLegendary: false, legendary: null});
 });

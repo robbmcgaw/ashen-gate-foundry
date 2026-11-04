@@ -10,7 +10,7 @@ import {isolateActor} from './isolate.mjs';
 import {AREA_SHAPES} from './area.mjs';
 import {validMultiattack, saveEndsProblems, validSaveEnds} from './ag-rules-contracts.mjs';
 import {expandMultiattack} from './ag-rules-multiattack.mjs';
-import {attackMods, autoFailSave, effectLinks, escapeInfo, expiryOf, conditionImmunities, effectDue, planEffectApplication, ESCAPABLE, INCAPACITATING} from './ag-rules-conditions.mjs';
+import {attackMods, autoFailSave, effectLinks, escapeInfo, expiryOf, conditionImmunities, effectDue, planEffectApplication, saveOutcome, ESCAPABLE, INCAPACITATING} from './ag-rules-conditions.mjs';
 
 const SUPPORTED = new Set(['attack', 'save', 'damage', 'heal']);
 const SKIP_REASONS = {
@@ -555,11 +555,9 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
     const saves = auto ? [{total: 0}] : await t.actor.rollSavingThrow({ability, target: dc, ...roll}, {configure: false}, {create: false});
     const sv = saves?.[0];
     if (!sv) return null;
-    let success = !auto && sv.total >= dc, legendary = null;
-    if (!success && rules.legendaryResistance !== false) {
-      const lr = legendaryResistance(t.actor);
-      if (lr && lr.left > 0) { await lr.spend(); success = true; legendary = {left: lr.left - 1}; }
-    }
+    const lr = rules.legendaryResistance !== false ? legendaryResistance(t.actor) : null;
+    const {success, spendLegendary, legendary} = saveOutcome({total: sv.total, dc, auto, lrLeft: lr?.left ?? null, lrAllowed: rules.legendaryResistance});
+    if (spendLegendary) await lr.spend();
     return {total: sv.total, success, legendary, auto};
   }
 
