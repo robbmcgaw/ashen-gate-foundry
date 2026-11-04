@@ -2,7 +2,7 @@
   "name": "ashen-gate-combat-rolls",
   "private": true,
   "type": "module",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Foundry V14 Ashen Gate Combat Rolls; no runtime dependencies",
   "scripts": {
     "test": "node --test tests/*.test.mjs"

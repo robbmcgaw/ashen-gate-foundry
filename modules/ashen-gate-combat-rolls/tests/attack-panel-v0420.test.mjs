@@ -45,7 +45,7 @@ globalThis.CONFIG = {Dice: {D20Roll: Object.assign(FakeD20, {DefaultConfiguratio
 
 const P = await import('../scripts/attack-panel.mjs');
 const HS = await import('../scripts/action-history.mjs');
-const reset = (me = PLAYER) => { HS.resetHistoryForTests(); HS.registerHistorySettings(); Object.assign(game.user, me); P.resetForTests(); hooks.clear(); store.clear(); P.registerAttackPanelSettings(); FakeD20.fail = false; AttackDlg.calls = 0; DamageDlg.calls = 0; game.user.targets = new Set(); natural = 15; rolledDice = [15]; };
+const reset = (me = PLAYER) => { HS.resetHistoryForTests(); HS.registerHistorySettings(); Object.assign(game.user, me); P.resetForTests(); hooks.clear(); store.clear(); P.registerAttackPanelSettings(); store.set('attackPanelRollChoice', 'attack'); FakeD20.fail = false; AttackDlg.calls = 0; DamageDlg.calls = 0; game.user.targets = new Set(); natural = 15; rolledDice = [15]; };
 const warns = []; console.warn = (...a) => warns.push(a.join(' '));
 const logs = {use: 0, damage: 0};
 function mkActivity(extra = {}) {
@@ -114,16 +114,17 @@ test('heal: the panel takes over, step 1 has the formula, bonus, roll mode and n
   const s = P.currentSession();
   assert.equal(s.kind, 'damage'); assert.equal(s.type, 'heal'); assert.equal(s.step, 'damage'); assert.equal(s.allowCritical, false);
   let html = P.__panel.html();
-  assert.match(html, /2d8/); assert.match(html, /Situational Bonus/); assert.match(html, /name="rollMode"/); assert.match(html, /Roll healing/);
-  assert.doesNotMatch(html, /Critical Hit/); assert.doesNotMatch(html, /Roll damage/); assert.match(html, /1\. Healing/); assert.match(html, /2\. Result/);
-  assert.match(html, /Healing: Ally/); assert.match(html, /aria-label="History"/);
+  assert.match(html, /2d8/); assert.match(html, /Roll healing/); assert.doesNotMatch(html, /Roll damage/);
+  s.ui.fold = true; html = P.__panel.html();
+  assert.match(html, /Situational Bonus/); assert.match(html, /name="rollMode"/); assert.doesNotMatch(html, /Critical Hit/);
+  assert.match(html, /aria-label="Healing"/); assert.match(html, /Ally/); assert.match(html, /aria-label="History"/);
   s.form.damageSituational[0] = '1d4'; s.form.rollMode = 'gm';
   P.__panel.submitDamage(); const rolls = await p; await settle();
   assert.equal(a.last.message.rollMode, 'gm'); assert.deepEqual(rolls[0].parts, ['2d8', '@situational']);
   assert.equal(a.last.message.data.type, 'healing', 'the message type dnd5e chose is untouched');
   html = P.__panel.html();
-  assert.equal(s.step, 'rolled'); assert.match(html, /HEALING ROLLED/); assert.match(html, /class="agp-big">7</); assert.match(html, /Healing: Ally/);
-  assert.match(html, /Posted to chat/); assert.doesNotMatch(html, /DAMAGE ROLLED|Critical/);
+  assert.equal(s.step, 'rolled'); assert.match(html, /HEALING ROLLED/); assert.match(html, /class="agp-big">7</); assert.match(html, /Ally/);
+  assert.doesNotMatch(html, /DAMAGE ROLLED|Critical/);
   assert.equal(spy.use, 0, 'Activity#use is never called'); assert.equal(DamageDlg.calls, 0, "dnd5e's dialog never opened");
 });
 test('heal: a type choice is offered where dnd5e offers one', async () => {
@@ -149,18 +150,18 @@ test('save spell: DC and ability header, critical tick only because dnd5e allows
   const a = mkRollable('save', {targets: [{name: 'Orc'}, {name: 'Goblin'}]}); const p = a.rollDamage({}, {}, {}); await settle();
   const s = P.currentSession(); assert.equal(s.type, 'save');
   let html = P.__panel.html();
-  assert.match(html, /Save DC 15 Dexterity · Half damage on a save/); assert.match(html, /Targets: Orc, Goblin/); assert.match(html, /Roll damage/); assert.match(html, /Critical Hit/);
-  assert.match(html, /1\. Damage/); assert.match(html, /8d6/);
+  assert.match(html, /<small>Save DC<\/small><b>15<\/b><small>Dexterity · half on save<\/small>/); assert.match(html, /Orc/); assert.match(html, /Goblin/); assert.match(html, /Roll damage/);
+  s.ui.fold = true; assert.match(P.__panel.html(), /Critical Hit/); assert.match(html, /8d6/);
   P.__panel.submitDamage(); await p; await settle();
   html = P.__panel.html();
-  assert.match(html, /DAMAGE ROLLED/); assert.match(html, /class="agp-big">7</); assert.match(html, /8d6 Fire = 7/); assert.match(html, /Save DC 15 Dexterity/); assert.match(html, /Targets: Orc, Goblin/);
+  assert.match(html, /DAMAGE ROLLED/); assert.match(html, /class="agp-big">7</); assert.match(html, /<span class="t">Fire<\/span><span class="f">8d6/); assert.match(html, /<b>15<\/b>/); assert.match(html, /Orc/); assert.match(html, /Goblin/);
 });
 test('damage activity with critical not allowed: no tick; allowed: tick', async () => {
   reset(); P.installAttackPanel();
   let a = mkRollable('damage', {critical: {allow: false}}); let p = a.rollDamage({}, {}, {}); await settle();
-  assert.doesNotMatch(P.__panel.html(), /Critical Hit/); P.__panel.cancel(); await p;
+  P.currentSession().ui.fold = true; assert.doesNotMatch(P.__panel.html(), /Critical Hit/); P.__panel.cancel(); await p;
   a = mkRollable('damage'); p = a.rollDamage({}, {}, {}); await settle();
-  assert.match(P.__panel.html(), /Critical Hit/); assert.doesNotMatch(P.__panel.html(), /Save DC/); P.__panel.cancel(); await p;
+  P.currentSession().ui.fold = true; assert.match(P.__panel.html(), /Critical Hit/); assert.doesNotMatch(P.__panel.html(), /Save DC/); P.__panel.cancel(); await p;
 });
 test('targets do not roll saves through the panel: no save action is added to the panel', () => {
   const src = readFileSync(new URL('../scripts/attack-panel.mjs', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -210,7 +211,7 @@ test('fallback when the hooks or dnd5e\'s dialog class are missing: install fail
 test('works from a macro or the chat card button: the card\'s targets are used', async () => {
   reset(); P.installAttackPanel();
   const a = mkRollable('heal', {targets: []}); const p = a.rollDamage({event: {}}, {}, {data: {system: {targets: [{name: 'Dorn'}]}}}); await settle();
-  assert.match(P.__panel.html(), /Healing: Dorn/); P.__panel.cancel(); await p;
+  assert.match(P.__panel.html(), /aria-label="Healing"/); assert.match(P.__panel.html(), /Dorn/); P.__panel.cancel(); await p;
 });
 
 /* ================= history wiring ================= */
@@ -237,7 +238,7 @@ test('history: an attack card is created at the result and filled in when the da
   assert.equal(HS.allEntries().length, 1); let e = HS.allEntries()[0];
   assert.equal(e.kind, 'attack'); assert.equal(e.attack.outcome, 'hit'); assert.deepEqual(e.targets, [{name: 'Orc', hit: true}]); assert.equal(e.effect, null);
   assert.deepEqual(e.attack.rolls[0].dice, [{v: 15, kept: true}]); assert.equal(e.attack.rolls[0].total, 19);
-  P.__panel.submitDamage(); await settle();
+  P.__panel.startDamage(); await settle(); P.__panel.submitDamage(); await settle();
   assert.equal(HS.allEntries().length, 1, 'same card'); e = HS.allEntries()[0]; assert.equal(e.effect.total, 7); assert.ok(seen >= 2);
   assert.ok(!hasAc(e, 10));
 });
@@ -261,7 +262,7 @@ test('the History button is a real labelled button and opens the history window'
   reset(); P.installAttackPanel();
   const a = mkRollable('heal'); const p = a.rollDamage({}, {}, {}); await settle();
   const html = P.__panel.html();
-  assert.match(html, /<button type="button" class="ag-btn ag-btn--icon ag-btn--sm agp-history" data-action="agp-history" aria-label="History" data-tooltip="History"/);
+  assert.match(html, /<button type="button" class="ag-btn ag-btn--ghost ag-btn--icon" data-action="agp-history" aria-label="History" aria-expanded="false" data-tooltip="History"/);
   P.__panel.cancel(); await p;
   const w = await HS.openHistory(); assert.equal(w.rendered, true); await w.close();
 });
@@ -404,8 +405,8 @@ test('malformed stored history in the setting renders as an empty list', () => {
 test('structure: version strings, docs, kit classes, no status words, tokens-only css, no AC in the history', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.equal(JSON.parse(read('../module.json')).version, '0.1.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-combat-rolls-v0\.1\.0\/ashen-gate-combat-rolls\.zip$/);
-  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.1\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.1\.0/);
+  assert.equal(JSON.parse(read('../module.json')).version, '0.2.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-combat-rolls-v0\.2\.0\/ashen-gate-combat-rolls\.zip$/);
+  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.2\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.2\.0/);
   const readme = read('../README.md');
   for (const w of ['Healing, save spells and damage-only activities', 'dnd5e.preRollDamageV2', 'HealActivity#rollDamage', 'actionHistory', 'actionHistoryShowAll', 'recipients', 'Petrified', '`activities`']) assert.ok(readme.includes(w), w);
   const main = read('../scripts/help.mjs'); assert.match(main, /Healing<\/em> \(a Heal activity/); assert.match(main, /History<\/em> button in the panel header/);

@@ -225,7 +225,7 @@ globalThis.CONFIG = {Dice: {D20Roll: Object.assign(FakeD20, {DefaultConfiguratio
   ChatMessage: {modes: {public: {label: 'Public'}, gm: {label: 'GM'}, blind: {label: 'Blind'}, self: {label: 'Self'}, ic: {label: 'IC'}}}, DND5E: {damageTypes: {slashing: {label: 'Slashing'}}, healingTypes: {}, conditionTypes: {}}, statusEffects: []};
 
 const P = await import('../scripts/attack-panel.mjs');
-const reset = () => { P.resetForTests(); hooks.clear(); store.clear(); P.registerAttackPanelSettings(); FakeD20.fail = false; AttackDlg.calls = 0; DamageDlg.calls = 0; game.user.targets = new Set(); natural = 15; rolledDice = [15]; };
+const reset = () => { P.resetForTests(); hooks.clear(); store.clear(); P.registerAttackPanelSettings(); store.set('attackPanelRollChoice', 'attack'); FakeD20.fail = false; AttackDlg.calls = 0; DamageDlg.calls = 0; game.user.targets = new Set(); natural = 15; rolledDice = [15]; };
 const warns = []; console.warn = (...a) => warns.push(a.join(' '));
 const logs = {use: 0, damage: 0};
 function mkActivity(extra = {}) {
@@ -268,9 +268,10 @@ test('install registers the four hooks once and settings are client-side with th
   reset();
   assert.equal(P.installAttackPanel(), true); assert.equal(P.installAttackPanel(), true);
   for (const n of ['dnd5e.preRollAttackV2', 'dnd5e.preRollDamageV2', 'dnd5e.postRollAttack', 'dnd5e.rollDamageV2']) assert.equal(hooks.get(n).length, 1);
-  assert.equal(P.panelEnabled(), true); assert.equal(P.autoAdvance(), true);
+  assert.equal(P.panelEnabled(), true); assert.equal(P.autoCloseOn(), true); assert.equal(P.visibilityLevel(), 'hit'); assert.equal(P.autoReveal(), true);
   const src = readFileSync(new URL('../scripts/attack-panel.mjs', import.meta.url), 'utf8');
-  assert.equal((src.match(/scope: 'client'/g) ?? []).length, 9);
+  assert.equal((src.match(/scope: 'client'/g) ?? []).length, 10);
+  assert.equal((src.match(/scope: 'world'/g) ?? []).length, 2, 'the two GM settings are world settings');
 });
 test('install is fail-soft when dnd5e lacks what it needs: one warning, no hooks', () => {
   reset(); warns.length = 0;
@@ -297,6 +298,7 @@ test('attack -> triple advantage -> result (hit) -> auto-advance to damage -> cr
   const activity = mkActivity(); rolledDice = [20, 7, 11];
   const ctl = await rollAttack(activity); ctl.targets = [{name: 'Orc', ac: 15}];
   const s = P.currentSession(); assert.equal(s.step, 'attack'); assert.equal(s.form.mode, 0);
+  s.ui.fold = true;
   assert.match(P.__panel.html(), /Roll attack/); assert.match(P.__panel.html(), /Triple advantage/);
   s.form.mode = 1; s.form.touched.mode = true; s.form.toggles.tripleAdvantage = true; s.form.situational = '1d4'; s.form.rollMode = 'gm';
   P.__panel.submitAttack(); await settle();
@@ -305,7 +307,10 @@ test('attack -> triple advantage -> result (hit) -> auto-advance to damage -> cr
   assert.equal(rolls[0].options.advantageMode, 1); assert.equal(rolls[0].options.elvenAccuracy, true); assert.match(rolls[0].formula, /adv2/);
   assert.deepEqual(rolls[0].parts, ['@mod', '@situational']);
   await settle();
-  assert.equal(s.step, 'damage', 'a hit on a known target moves on by itself');
+  assert.equal(s.step, 'result', 'attack only: a hit waits for Roll damage');
+  assert.match(P.__panel.html(), /Roll damage/);
+  P.__panel.startDamage(); await settle();
+  assert.equal(s.step, 'damage');
   assert.equal(logs.damage, 1); assert.equal(s.form.crit, true); assert.match(s.crit.reasons[0], /Critical hit/);
   assert.match(P.__panel.html(), /Roll damage/); assert.match(P.__panel.html(), /1d8/);
   s.form.damageSituational[0] = '2';
@@ -321,27 +326,28 @@ test('miss: stays on the result; Roll damage anyway works and crit is not ticked
   const activity = mkActivity(); const ctl = await rollAttack(activity); ctl.targets = [{name: 'Orc', ac: 18}];
   P.__panel.submitAttack(); await ctl.promise; await settle();
   const s = P.currentSession(); assert.equal(s.step, 'result'); assert.equal(logs.damage, 0);
-  const html = P.__panel.html(); assert.match(html, /Miss/); assert.match(html, /Roll damage anyway/); assert.match(html, /Close/);
+  P.currentSession().ui.menu = true;
+  const html = P.__panel.html(); assert.match(html, /Miss/); assert.match(html, /Roll damage anyway/); assert.match(html, />Done</);
   P.__panel.startDamage(); await settle();
   assert.equal(s.step, 'damage'); assert.equal(s.form.crit, false);
   P.__panel.backToResult(); await settle(); assert.equal(s.step, 'result');
 });
-test('auto-advance off and no-target results wait on the result; Continue works', async () => {
-  reset(); P.installAttackPanel(); store.set('attackPanelAutoAdvance', false);
+test('attack only waits on the result with Roll damage; with no target "Roll attack and damage" also waits', async () => {
+  reset(); P.installAttackPanel();
   let ctl = await rollAttack(mkActivity()); ctl.targets = [{name: 'Orc', ac: 10}];
   P.__panel.submitAttack(); await ctl.promise; await settle();
-  let s = P.currentSession(); assert.equal(s.step, 'result'); assert.match(P.__panel.html(), /Continue to damage/);
-  store.set('attackPanelAutoAdvance', true);
+  let s = P.currentSession(); assert.equal(s.step, 'result'); assert.match(P.__panel.html(), /data-action="agp-continue"[^>]*>Roll damage</);
+  store.set('attackPanelRollChoice', 'both');
   ctl = await rollAttack(mkActivity()); P.__panel.submitAttack(); await ctl.promise; await settle();
   s = P.currentSession(); assert.equal(s.step, 'result', 'no target: nothing to compare, so it waits');
-  assert.match(P.__panel.html(), /compare the total/);
+  assert.match(P.__panel.html(), /No target is selected/);
   P.__panel.startDamage(); await settle(); assert.equal(P.currentSession().step, 'damage');
 });
 test('activity with no damage ends on the result', async () => {
   reset(); P.installAttackPanel();
   const ctl = await rollAttack(mkActivity({damage: {parts: []}})); ctl.targets = [{name: 'Orc', ac: 5}];
   P.__panel.submitAttack(); await ctl.promise; await settle();
-  assert.equal(P.currentSession().step, 'result'); assert.doesNotMatch(P.__panel.html(), /Continue to damage/);
+  assert.equal(P.currentSession().step, 'result'); assert.doesNotMatch(P.__panel.html(), /agp-continue/);
 });
 test('cancel resolves with no rolls, so nothing is rolled', async () => {
   reset(); P.installAttackPanel();
@@ -400,7 +406,8 @@ test('structure: settings, hooks, help, README contract, no status words, kit cl
   assert.match(options, /data-agp-setting/); assert.match(options, /Applies now/);
   for (const w of ['detect(ctx)', 'apply(ctx, process, on)', '`remember`', 'bonus-die chips', 'dnd5e.preRollAttackV2']) assert.ok(readme.includes(w), w);
   assert.doesNotMatch(panel.replace(/\/\*[\s\S]*?\*\//g, ''), /\b(Alpha|Beta|Preview)\b/);
-  assert.match(panel, /aria-pressed/); assert.match(panel, /role="status"/); assert.match(panel, /aria-live="polite"/); assert.match(panel, /role="radiogroup"/);
+  const view = readFileSync(new URL('../scripts/surface-view.mjs', import.meta.url), 'utf8');
+  assert.match(view, /aria-expanded/); assert.match(view, /role="status"/); assert.match(view, /aria-live="polite"/); assert.match(panel, /role="radiogroup"/);
   assert.match(panel, /'Escape'/); assert.doesNotMatch(panel, /\.use\(/);
   assert.doesNotMatch(readFileSync(new URL('../styles/combat-rolls.css', import.meta.url), 'utf8').split('0.40.0 Combat Rolls panel')[1], /#[0-9a-f]{3,6}\b|\d+px/i);
 });

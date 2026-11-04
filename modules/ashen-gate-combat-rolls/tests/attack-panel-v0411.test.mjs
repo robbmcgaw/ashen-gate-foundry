@@ -182,7 +182,7 @@ globalThis.dnd5e = {applications: {dice: {AttackRollConfigurationDialog: AttackD
 globalThis.CONFIG = {Dice: {D20Roll: Object.assign(FakeD20, {DefaultConfigurationDialog: AttackDlg}), DamageRoll: FakeDamage, BasicRoll: {getMessageMode: () => 'public'}},
   ChatMessage: {modes: {public: {label: 'Public'}, gm: {label: 'GM'}}}, DND5E: {damageTypes: {slashing: {label: 'Slashing'}, necrotic: {label: 'Necrotic'}}, healingTypes: {}, conditionTypes: {}, statusEffects: {coverHalf: {coverBonus: 2}, coverThreeQuarters: {coverBonus: 5}}}, statusEffects: []};
 const P = await import('../scripts/attack-panel.mjs');
-const reset = () => { P.resetForTests(); hooks.clear(); store.clear(); P.registerAttackPanelSettings(); game.user.targets = new Set(); rolledDice = [15]; posted.length = 0; };
+const reset = () => { P.resetForTests(); hooks.clear(); store.clear(); P.registerAttackPanelSettings(); store.set('attackPanelRollChoice', 'attack'); game.user.targets = new Set(); rolledDice = [15]; posted.length = 0; };
 console.warn = () => {};
 globalThis.fromUuidSync = uuid => (uuid === 'T1' ? {name: 'Orc', actor: {statuses: new Set(['coverHalf'])}, parent: null} : null);
 const settle = () => new Promise(r => setTimeout(r, 5));
@@ -222,6 +222,7 @@ async function rollAttack(activity, targets = []) {
     return rolls;
   })();
   await settle();
+  if (P.currentSession()?.step === 'attack') P.currentSession().ui.fold = true;
   return ctl;
 }
 
@@ -332,7 +333,7 @@ test('dnd5e\'s own advantage from the roll config is combined with ours', async 
   const message = {data: {flavor: 'x', speaker: {}, system: {targets: []}}};
   Hooks.call('dnd5e.preRollAttackV2', config, dialog, message);
   const pending = dialog.applicationClass.configure(config, dialog, message); await settle();
-  const s = P.currentSession();
+  const s = P.currentSession(); s.ui.fold = true;
   assert.equal(s.form.mode, 0, 'dnd5e advantage and the invisible target cancel'); assert.match(P.__panel.html(), /Advantage: your character, the item or a held key \(dnd5e\)\./);
   P.__panel.cancel(); await pending;
 });
@@ -373,43 +374,47 @@ test('reminders in the panel: the Invisible attacker is applied (not a reminder)
 });
 
 /* ================= the attack recap on the damage steps ================= */
-test('damage step: big HIT banner, d20 glyph, d20 value and total, targets beneath, kept after damage is rolled; the old small line is gone', async () => {
+test('result and damage on one surface: big HIT banner, d20 value and total, targets beneath, kept after damage is rolled', async () => {
   fresh(); asGM(); rolledDice = [13];
   game.user.targets = new Set([targetToken('Orc')]);
   const ctl = await rollAttack(mkActivity(mkActor())); ctl.targets = [msgTarget('Orc')];
   P.__panel.submitAttack(); await ctl.promise; await settle();
-  const s = P.currentSession(); assert.equal(s.step, 'damage');
-  const html = P.__panel.html();
-  assert.match(html, /<section class="agp-recap" aria-label="Attack recap">/); assert.match(html, /agp-banner agp-banner--hit" role="status" aria-live="polite"><i class="fa-solid fa-check"[^>]*><\/i> HIT/);
-  assert.match(html, /fa-dice-d20/); assert.match(html, /<span class="agp-die is-kept">13<\/span>/); assert.match(html, /agp-big">17</);
-  assert.match(html, /Attack total 17 · Orc: Hit/); assert.doesNotMatch(html, /agp-summary/); assert.doesNotMatch(html, /Attack 17: hit\./);
-  P.__panel.submitDamage(); await settle(); assert.equal(s.step, 'rolled');
-  assert.match(P.__panel.html(), /agp-recap/); assert.match(P.__panel.html(), /DAMAGE ROLLED/);
+  const s = P.currentSession(); assert.equal(s.step, 'result');
+  let html = P.__panel.html();
+  assert.match(html, /aria-label="Attack result"/); assert.match(html, /agp-banner agp-banner--hit" role="status" aria-live="polite"><i class="fa-solid fa-check"[^>]*><\/i> HIT/);
+  assert.match(html, /<span class="agp-die is-kept">13<\/span>/); assert.match(html, /agp-big">17</);
+  assert.match(html, /Orc/); assert.match(html, /<span class="ag-badge ag-badge--ok">Hit<\/span>/);
+  P.__panel.startDamage(); await settle(); P.__panel.submitDamage(); await settle(); assert.equal(s.step, 'rolled');
+  html = P.__panel.html();
+  assert.match(html, /aria-label="Attack result"/); assert.match(html, /agp-banner--hit/); assert.match(html, /<strong>7<\/strong>/);
 });
-test('damage step: a critical hit is text plus icon (CRITICAL HIT, burst), never colour alone', async () => {
+test('a critical hit is text plus icon (CRITICAL HIT, burst), never colour alone', async () => {
   fresh(); asGM(); rolledDice = [20];
   game.user.targets = new Set([targetToken('Orc')]);
   const ctl = await rollAttack(mkActivity(mkActor())); ctl.targets = [msgTarget('Orc')];
   P.__panel.submitAttack(); await ctl.promise; await settle();
   const html = P.__panel.html();
-  assert.match(html, /agp-banner--crit"[^>]*><i class="fa-solid fa-burst" aria-hidden="true"><\/i> CRITICAL HIT/); assert.match(html, /<span class="agp-die is-kept">20<\/span>/);
-  assert.match(html, /<p class="ag-sr-only" role="status" aria-live="polite">Attack total 24, critical hit/);
+  assert.match(html, /agp-banner--crit"[^>]*><i class="fa-solid fa-burst" aria-hidden="true"><\/i> CRITICAL HIT/); assert.match(html, /<span class="agp-die is-kept is-nat">20<\/span>/);
+  assert.match(html, /<span class="ag-badge ag-badge--ok">Critical hit<\/span>/);
   P.__panel.cancel();
 });
-test('the Situational Bonus field is the same markup on the attack and the damage step; the formula is the same large element', async () => {
+test('the Situational Bonus field is the same markup on the attack and the damage step; the attack formula is a large element', async () => {
   fresh(); asGM(); rolledDice = [13];
   game.user.targets = new Set([targetToken('Orc')]);
   const ctl = await rollAttack(mkActivity(mkActor())); ctl.targets = [msgTarget('Orc')];
   const label = h => (h.match(/<label class="ag-field">Situational Bonus<input type="text" name="[^"]+" value="[^"]*" inputmode="text"><\/label>/) ?? [])[0];
-  assert.ok(label(P.__panel.html()), 'attack step');
+  const s = P.currentSession(); s.ui.fold = true;
+  assert.ok(label(P.__panel.html()), 'attack step'); assert.match(P.__panel.html(), /<div class="agp-formula"><span class="agp-label">Attack roll<\/span><code data-agp-formula>/);
   P.__panel.submitAttack(); await ctl.promise; await settle();
-  assert.ok(label(P.__panel.html()), 'damage step'); assert.match(P.__panel.html(), /<div class="agp-formula"><code>1d8/);
+  P.__panel.startDamage(); await settle(); s.ui.fold = true;
+  assert.ok(label(P.__panel.html()), 'damage step'); assert.match(P.__panel.html(), /<span class="f">1d8/);
   const css = readFileSync(new URL('../styles/combat-rolls.css', import.meta.url), 'utf8');
   assert.match(css, /\.agp-formula code \{font-size:calc\(var\(--ag-text-xl\) \* 1\.2\)/); assert.doesNotMatch(css.split('0.41.1 Why list')[1], /#[0-9a-f]{3,6}\b|\d+px/i);
+  P.__panel.cancel();
 });
 test('structure: version strings, README documents the flag and the tables, CHANGELOG, no status words', () => {
   const read = f => readFileSync(new URL(f, import.meta.url), 'utf8');
-  assert.match(read('../CHANGELOG.md'), /^## 0\.1\.0/); assert.equal(JSON.parse(read('../module.json')).version, '0.1.0');
+  assert.match(read('../CHANGELOG.md'), /^## 0\.2\.0/); assert.equal(JSON.parse(read('../module.json')).version, '0.2.0');
   const readme = read('../README.md');
   for (const w of ['grantsAttack', 'roll-grants-table.mjs', 'attackPanelAutoMode', 'consume-grant', 'TARGET_EFFECT_GRANTS']) assert.ok(readme.includes(w), w);
   const src = ['roll-grants-core.mjs', 'roll-grants-table.mjs', 'attack-panel.mjs'].map(f => read(`../scripts/${f}`).replace(/\/\*[\s\S]*?\*\//g, '')).join('');

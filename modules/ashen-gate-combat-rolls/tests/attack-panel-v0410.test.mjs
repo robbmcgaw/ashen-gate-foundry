@@ -44,7 +44,7 @@ test('applyOptionToggles: only checked, always runs off, disabled never, throwin
   for (const i of ['ap1', 'ap2', 'ap3', 'ap4']) C.unregisterOptionToggle(i);
 });
 test('every extra is a registered, grouped entry and the empty context shows nothing', () => {
-  for (const id of ['bonusDiceAttack', 'bonusDiceDamage', 'coverOverride', 'coverLine', 'oncePerTurn', 'versatile', 'reroll', 'halflingNote', 'reminders']) {
+  for (const id of ['bonusDiceAttack', 'bonusDiceDamage', 'coverOverride', 'coverLine', 'oncePerTurn', 'versatile', 'halflingNote', 'reminders']) {
     const o = C.getOption(id); assert.ok(o, id); assert.ok(X.OPTION_GROUPS.some(g => g.id === o.group), `${id} group`);
   }
   for (const step of ['attack', 'damage', 'result']) assert.deepEqual(C.optionToggles(step, {allowCritical: false}).map(t => t.id), step === 'attack' ? ['tripleAdvantage'] : [], step);
@@ -328,7 +328,7 @@ globalThis.dnd5e = {applications: {dice: {AttackRollConfigurationDialog: AttackD
 globalThis.CONFIG = {Dice: {D20Roll: Object.assign(FakeD20, {DefaultConfigurationDialog: AttackDlg}), DamageRoll: FakeDamage, BasicRoll: {getMessageMode: () => 'public'}},
   ChatMessage: {modes: {public: {label: 'Public'}, gm: {label: 'GM'}}}, DND5E: {damageTypes: {slashing: {label: 'Slashing'}, necrotic: {label: 'Necrotic'}}, healingTypes: {}, conditionTypes: {}, statusEffects: {coverHalf: {coverBonus: 2}, coverThreeQuarters: {coverBonus: 5}}}, statusEffects: []};
 const P = await import('../scripts/attack-panel.mjs');
-const reset = () => { P.resetForTests(); hooks.clear(); store.clear(); P.registerAttackPanelSettings(); game.user.targets = new Set(); rolledDice = [15]; posted.length = 0; };
+const reset = () => { P.resetForTests(); hooks.clear(); store.clear(); P.registerAttackPanelSettings(); store.set('attackPanelRollChoice', 'attack'); game.user.targets = new Set(); rolledDice = [15]; posted.length = 0; };
 console.warn = () => {};
 globalThis.fromUuidSync = uuid => (uuid === 'T1' ? {name: 'Orc', actor: {statuses: new Set(['coverHalf'])}, parent: null} : null);
 const settle = () => new Promise(r => setTimeout(r, 5));
@@ -368,6 +368,7 @@ async function rollAttack(activity, targets = []) {
     return rolls;
   })();
   await settle();
+  if (P.currentSession()?.step === 'attack') P.currentSession().ui.fold = true;
   return ctl;
 }
 
@@ -420,59 +421,65 @@ test('wiring: cover shows a line and changes the hit test only; the manual choic
   assert.match(P.__panel.html(), /Cover: three-quarters \(\+5 AC, set by you\)/);
   assert.doesNotMatch(P.__panel.html(), /AC 20|15 \+ 5 cover/, 'a miss does not show AC');
 });
-test('wiring: reroll with Heroic Inspiration confirms once, posts a marked roll, spends once, and cannot be repeated', async () => {
+test('wiring: reroll with Heroic Inspiration asks once in the inline bar, posts a marked roll, spends once, and cannot be repeated', async () => {
   reset(); P.installAttackPanel(); rolledDice = [3];
   const actor = mkActor({system: {attributes: {inspiration: true}}});
   actor.system.attributes.inspiration = true;
   const ctl = await rollAttack(mkActivity(actor), [{name: 'Orc', ac: 15, token: 'T1', actor: 'x'}]);
   P.__panel.submitAttack(); await ctl.promise; await settle();
   const s = P.currentSession(); assert.equal(s.step, 'result'); assert.equal(s.attack.hit.overall, 'miss');
-  assert.match(P.__panel.html(), /Reroll with Heroic Inspiration…/);
+  assert.match(P.__panel.html(), /data-action="agp-reroll-open">Reroll…</);
+  P.__panel.action('agp-reroll-open');
+  assert.match(P.__panel.html(), /Reroll this attack\?/); assert.match(P.__panel.html(), /Reroll with Inspiration/);
   rolledDice = [18];
-  const dialogs = []; globalThis.foundry.applications.api.DialogV2 = {wait: async o => { dialogs.push(o.window.title); return true; }};
-  const first = P.__panel.run('reroll|inspiration'); const second = P.__panel.run('reroll|inspiration');
+  const first = P.__panel.action('agp-reroll-yes'); const second = P.__panel.action('agp-reroll-yes');
   await Promise.all([first, second]); await settle();
-  assert.deepEqual(dialogs, ['Spend Heroic Inspiration and reroll?', 'Spend Heroic Inspiration and reroll?'].slice(0, dialogs.length));
   assert.equal(posted.length, 1, 'only one reroll is posted even with two clicks');
   assert.match(posted[0].msg.data.flavor, /Reroll: Heroic Inspiration/); assert.equal(posted[0].msg.data.flags[ID].reroll.source, 'inspiration');
-  assert.equal(posted[0].msg.data.system.origin, undefined === posted[0].msg.data.system.origin ? undefined : posted[0].msg.data.system.origin);
   assert.deepEqual(actor.updates.filter(u => u[0] === 'actor'), [['actor', {'system.attributes.inspiration': false}]], 'spent exactly once');
   assert.equal(s.attack.total, 22); assert.equal(s.attack.hit.overall, 'hit');
-  assert.doesNotMatch(P.__panel.html(), /Reroll with Heroic Inspiration…/);
+  assert.doesNotMatch(P.__panel.html(), /data-action="agp-reroll-open"/);
   assert.match(P.__panel.html(), /Rerolled with Heroic Inspiration: the new total 22 is used/);
   P.__panel.cancel();
 });
-test('wiring: a failed reroll spends nothing and leaves the button usable', async () => {
+test('wiring: a failed reroll spends nothing and leaves the offer usable', async () => {
   reset(); P.installAttackPanel(); rolledDice = [3];
   const actor = mkActor(); actor.system.attributes.inspiration = true;
   const ctl = await rollAttack(mkActivity(actor), [{name: 'Orc', ac: 15, token: 'T1', actor: 'x'}]);
   P.__panel.submitAttack(); await ctl.promise; await settle();
   const keep = FakeD20.buildPost; FakeD20.buildPost = async () => { throw Error('chat down'); };
-  globalThis.foundry.applications.api.DialogV2 = {wait: async () => true};
-  await P.__panel.run('reroll|inspiration'); await settle();
+  P.__panel.action('agp-reroll-open'); await P.__panel.action('agp-reroll-yes'); await settle();
   FakeD20.buildPost = keep;
-  assert.equal(actor.updates.filter(u => u[0] === 'actor').length, 0); assert.match(P.__panel.html(), /nothing was spent/); assert.match(P.__panel.html(), /Reroll with Heroic Inspiration…/);
+  assert.equal(actor.updates.filter(u => u[0] === 'actor').length, 0); assert.match(P.__panel.html(), /nothing was spent/); assert.match(P.__panel.html(), /data-action="agp-reroll-open">Reroll…</);
   P.__panel.cancel();
 });
-test('wiring: declining the confirmation rolls nothing', async () => {
+test('wiring: Keep roll rolls nothing; Do not ask again hides the offer and the setting turns it back on', async () => {
   reset(); P.installAttackPanel(); rolledDice = [3];
   const actor = mkActor(); actor.system.attributes.inspiration = true;
   const ctl = await rollAttack(mkActivity(actor), [{name: 'Orc', ac: 15, token: 'T1', actor: 'x'}]);
   P.__panel.submitAttack(); await ctl.promise; await settle();
-  globalThis.foundry.applications.api.DialogV2 = {wait: async () => false};
-  await P.__panel.run('reroll|inspiration'); assert.equal(posted.length, 0); assert.equal(actor.updates.length, 0);
+  P.__panel.action('agp-reroll-open'); P.__panel.action('agp-reroll-no'); assert.equal(posted.length, 0); assert.equal(actor.updates.length, 0);
+  assert.doesNotMatch(P.__panel.html(), /Reroll this attack\?/);
+  P.__panel.action('agp-reroll-open'); P.__panel.action('agp-reroll-dontask', {checked: true});
+  assert.equal(store.get('attackPanelRerollOffer'), false); assert.doesNotMatch(P.__panel.html(), /data-action="agp-reroll-open"/);
+  store.set('attackPanelRerollOffer', true); assert.match(P.__panel.html(), /data-action="agp-reroll-open"/, 'the client setting brings it back');
   P.__panel.cancel();
 });
-test('wiring: Lucky keeps the higher roll and spends a Luck Point once', async () => {
+test('wiring: Lucky keeps the higher roll and spends a Luck Point once; one bar offers Lucky and Inspiration together', async () => {
   reset(); P.installAttackPanel(); rolledDice = [18];
   const lucky = {name: 'Lucky', system: {identifier: 'lucky', uses: {max: '3', spent: 0, value: 3}}, update: async u => { lucky.u = u; }};
-  const actor = mkActor({items: [lucky]});
+  const actor = mkActor({items: [lucky]}); actor.system.attributes.inspiration = true;
   const ctl = await rollAttack(mkActivity(actor), [{name: 'Orc', ac: 30, token: 'T1', actor: 'x'}]);
   P.__panel.submitAttack(); await ctl.promise; await settle();
-  rolledDice = [4]; globalThis.foundry.applications.api.DialogV2 = {wait: async () => true};
-  await P.__panel.run('reroll|lucky'); await settle();
+  P.__panel.action('agp-reroll-open');
+  const bar = P.__panel.html(); assert.equal((bar.match(/Reroll this attack\?/g) ?? []).length, 1);
+  assert.match(bar, /Inspiration · 1 left/); assert.match(bar, /Lucky · 3 left/);
+  P.__panel.action('agp-reroll-source', {dataset: {agpSource: 'lucky'}}); assert.match(P.__panel.html(), /Reroll with Lucky/); assert.match(P.__panel.html(), /the higher roll is kept/);
+  rolledDice = [4];
+  await P.__panel.action('agp-reroll-yes'); await settle();
   const s = P.currentSession();
   assert.equal(s.attack.total, 22, 'the earlier, higher roll is kept'); assert.deepEqual(lucky.u, {'system.uses.spent': 1});
+  assert.equal(actor.system.attributes.inspiration, true, 'Inspiration was not spent');
   assert.match(P.__panel.html(), /earlier roll is kept/); P.__panel.cancel();
 });
 test('wiring: versatile toggle changes the damage formula and the damage extras (rider, Hex) build and are marked once', async () => {
@@ -482,7 +489,9 @@ test('wiring: versatile toggle changes the damage formula and the damage extras 
   let marked = null; actor.update = async u => { marked = u; actor.updates.push(['actor', u]); };
   const ctl = await rollAttack(mkActivity(actor), [{name: 'Orc', ac: 10, token: 'T1', actor: 'x'}]);
   P.__panel.submitAttack(); await ctl.promise; await settle();
-  const s = P.currentSession(); assert.equal(s.step, 'damage');
+  const s = P.currentSession(); assert.equal(s.step, 'result');
+  assert.match(P.__panel.html(), /Two-handed grip/, 'the damage options can be set before Roll damage');
+  P.__panel.startDamage(); await settle(); assert.equal(s.step, 'damage'); s.ui.fold = true;
   const html = P.__panel.html();
   assert.match(html, /Two-handed grip/); assert.match(html, /Sneak Attack/); assert.match(html, /Hex \+1d6/);
   s.form.toggles.versatile = true; s.form.toggles['oncePerTurn:sneak-attack'] = true; s.form.toggles['bonusDiceDamage:hex'] = true;
@@ -532,9 +541,9 @@ test('settings: two new client settings with object defaults; panel options swit
 test('structure: version strings, changelog, README contract, accessibility, no status words', () => {
   const read = f => readFileSync(new URL(f, import.meta.url), 'utf8');
   const mod = JSON.parse(read('../module.json'));
-  assert.equal(mod.version, '0.1.0'); assert.match(mod.download, /ashen-gate-combat-rolls-v0\.1\.0\/ashen-gate-combat-rolls\.zip$/);
-  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.1\.0'/);
-  assert.match(read('../CHANGELOG.md'), /^## 0\.1\.0/);
+  assert.equal(mod.version, '0.2.0'); assert.match(mod.download, /ashen-gate-combat-rolls-v0\.2\.0\/ashen-gate-combat-rolls\.zip$/);
+  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.2\.0'/);
+  assert.match(read('../CHANGELOG.md'), /^## 0\.2\.0/);
   const readme = read('../README.md');
   for (const w of ['`kind`', '`group`', '`order`', '`always`', 'variants', 'oncePerTurn', 'Spend Heroic Inspiration and reroll?', 'Used this turn', 'panel-extras-core.mjs']) assert.ok(readme.includes(w), w);
   const panel = read('../scripts/attack-panel.mjs') + read('../scripts/panel-extras-core.mjs') + read('../scripts/panel-extras.mjs');
@@ -559,13 +568,12 @@ test('result readout: banner with text, d20 faces, big total, formula; AC only a
   let ctl = await rollAttack(mkActivity(mkActor()), [{name: 'Orc', ac: 12, token: 'Tx', actor: 'x'}]);
   P.__panel.submitAttack(); await ctl.promise; await settle();
   let html = P.__panel.html();
-  assert.match(html, /agp-banner--miss[^>]*>.*MISS/s); assert.match(html, /class="agp-die is-kept">3</); assert.match(html, /class="agp-big">7</); assert.match(html, /agp-formula-line/);
-  assert.doesNotMatch(html, /AC 12|natural 1 misses|under AC/, 'no AC on a miss');
-  game.user.isGM = true; store.set('attackPanelShowAcOnMiss', true);
-  assert.match(P.__panel.html(), /AC 12/, 'GM setting shows AC on a miss');
+  assert.match(html, /agp-banner--miss[^>]*>.*MISS/s); assert.match(html, /class="agp-die is-kept">3</); assert.match(html, /class="agp-big">7</);   assert.doesNotMatch(html, /AC 12|natural 1 misses|under AC/, 'no AC on a miss');
+  game.user.isGM = true;
+  assert.match(P.__panel.html(), /AC 12/, 'the GM sees the AC');
   game.user.isGM = false; assert.doesNotMatch(P.__panel.html(), /AC 12/, 'never for players');
   P.__panel.cancel(); await settle();
-  store.set('attackPanelShowAcOnMiss', false); rolledDice = [15];
+  rolledDice = [15];
   ctl = await rollAttack(mkActivity(mkActor()), [{name: 'Orc', ac: 12, token: 'Tx', actor: 'x'}]);
   P.__panel.submitAttack(); await ctl.promise; await settle(); P.__panel.backToResult?.();
   const s = P.currentSession(); s.step = 'result'; html = P.__panel.html();
@@ -578,9 +586,10 @@ test('damage rolled summary stays in the panel with a big total and per-part bre
   reset(); P.installAttackPanel(); rolledDice = [15];
   const ctl = await rollAttack(mkActivity(mkActor()), [{name: 'Orc', ac: 10, token: 'Tx', actor: 'x'}]);
   P.__panel.submitAttack(); await ctl.promise; await settle();
+  P.__panel.startDamage(); await settle();
   P.__panel.submitDamage(); await settle();
   const html = P.__panel.html();
-  assert.match(html, /DAMAGE ROLLED/); assert.match(html, /class="agp-big">7</); assert.match(html, /1d8 Slashing = 7/); assert.match(html, /Damage rolled: 7 total/);
+  assert.match(html, /agp-banner--hit/); assert.match(html, /class="agp-big">19</); assert.match(html, /<span class="t">Slashing<\/span><span class="f">1d8/); assert.match(html, /<strong>7<\/strong>/);
   P.__panel.cancel();
 });
 test('AC is never in the effects list or the live sentence for a miss', () => {
