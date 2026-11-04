@@ -1,3 +1,14 @@
+## 0.57.0 — 2026-11-04
+
+Added: the **location card**, and the data it needs. Double-clicking a Codex pin now opens a small card beside the pin instead of the Codex window (a per-user setting sends it to the Codex as before). The module id, flags, `ag-codex-*` contracts and every saved record are unchanged; a location without the new fields behaves as before.
+
+- **Location card.** A non-modal dialog placed right of the pin (then left, below, above), kept inside the free part of the screen (clear of the Dock, scene controls, hotbar, players list and sidebar), following the pin as the board pans or zooms and closing if the pin leaves the screen. It closes with Esc, its close button, a click elsewhere or a second double-click on the same pin. Its banner, name, details and description are only what is revealed to the viewer; an unidentified place shows its label and teaser only; a hidden place has no card. The GM sees what players see plus a **GM view** switch that adds the GM-only parts, each marked GM. **Open in Codex…** appears only when the viewer may open the Codex.
+- **Banner.** The location's own Image when set (and its player toggle is on); otherwise the art of the first related scene (the `sceneUuids` list), which the card reads on the viewer's own client; otherwise a plain header. **One review point:** to let a player's client find that scene, **Publish now copies the first related scene's uuid (`bannerSceneUuid`) into the player view**, only for a revealed place with no image and the Image toggle on. The scene's art is shown whether or not the player has permission on the scene. Switch the Image eye off to hide the banner; a scene the client cannot resolve gives the plain header. Existing places pick this up at their next Publish (they show as having unpublished changes until then).
+- **Setting.** *Double-clicking a pin opens: the location card / the Codex*, per user (this browser), in Configure Settings > Ashen Gate | Codex > Open options…. Default: the location card.
+- **Gallery (data only).** A location may carry an optional `gallery` list of safe image paths with its own player toggle (`show.gallery`), copied at Publish and in the player view when shown. Nothing in the UI uses it yet; a record without one reads as `[]`. The content validator reports gallery entries Locations would drop.
+- **Fonts.** The card title and drop cap use EB Garamond (a Latin subset, weight 500, with its OFL text in `styles/fonts/`), local to this module; body text is the kit font.
+- Tests are mocked Foundry; they prove the card's data, placement maths and close rules, not the live canvas.
+
 ## 0.55.3 — 2026-11-03
 
 Registers its own entry with the Ashen Gate | Dock.

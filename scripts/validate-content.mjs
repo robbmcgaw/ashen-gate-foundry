@@ -42,7 +42,7 @@ import { flagWarnings } from '../modules/ashen-gate-manager/scripts/item-effects
 import { detectSpecialistFile, describeUnrecognized } from '../modules/ashen-gate-manager/scripts/specialist-handoff.js';
 import { readImportBundle } from '../modules/ashen-gate-manager/scripts/zip-import.js';
 import { createSceneMoods } from '../modules/ashen-gate-manager/scripts/scene-moods.js';
-import { importRecords, normalizeExotics as locationExotics, NODE_ID as LOCATION_NODE_ID, ROUTES_RETIRED } from '../modules/ashen-gate-locations/scripts/model.mjs';
+import { importRecords, GALLERY_MAX as LOCATION_GALLERY_MAX, normalizeExotics as locationExotics, NODE_ID as LOCATION_NODE_ID, ROUTES_RETIRED } from '../modules/ashen-gate-locations/scripts/model.mjs';
 import { planQuestImport } from '../modules/ashen-gate-quest-manager/scripts/core.mjs';
 import { validatePackage as validateTrees } from '../modules/ashen-gate-skill-trees/scripts/engine.mjs';
 import { validateDefinition as validateCinderDefinition, categoriesFor } from '../modules/ashen-gate-cinders/scripts/cinder.mjs';
@@ -359,6 +359,17 @@ function domainChecks(pkg, knownIds = new Set()) {
           else if (!Number.isSafeInteger(v) || v < 0 || v > 3) errors.push(`${loc.id}: location.overlandConditions.${k} ${JSON.stringify(v)} must be a whole number from 0 to 3.`);
         }
       }
+      // Locations 0.57.0: optional gallery, a list of safe image paths (at most GALLERY_MAX, no duplicates); show.gallery is its player toggle. Anything Locations would drop is an error.
+      if (src.gallery !== undefined) {
+        if (!Array.isArray(src.gallery)) errors.push(`${loc.id}: location.gallery must be a list of image paths.`);
+        else {
+          for (const [i, g] of src.gallery.entries()) {
+            if (typeof g !== 'string' || !loc.gallery.includes(g) || src.gallery.indexOf(g) !== i) errors.push(`${loc.id}: gallery[${i}] ${JSON.stringify(g)} is not a safe path (no markup, quotes or data:/javascript: schemes) or is a duplicate, or is past the ${LOCATION_GALLERY_MAX} image limit; Locations drops it.`);
+            else if (!/\.(?:webp|png|jpe?g|avif|gif|svg)(?:\?[\w=&.%-]*)?$/i.test(g)) errors.push(`${loc.id}: gallery[${i}] ${JSON.stringify(g)} is not an image file (.webp, .png, .jpg, .avif, .gif or .svg).`);
+          }
+        }
+      }
+      if (src.show?.gallery !== undefined && typeof src.show.gallery !== 'boolean') errors.push(`${loc.id}: location.show.gallery must be true or false.`);
       for (const k of ['threat', 'state', 'parentLocationId', 'placeable', 'passConditions'])
         if (src[k] !== undefined && src[k] !== loc[k]) errors.push(`${loc.id}: location.${k} ${JSON.stringify(src[k])} was changed to ${JSON.stringify(loc[k])}.`);
       if (src.audience?.mode !== undefined && src.audience.mode !== loc.audience.mode) errors.push(`${loc.id}: audience.mode ${JSON.stringify(src.audience.mode)} is not everyone/selected.`);

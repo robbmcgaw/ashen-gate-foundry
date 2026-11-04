@@ -77,6 +77,12 @@ A light way to keep days on the road. **Travel** is the fourth tab of the window
 - **Updating from 0.38.0 or earlier.** On the first GM load after the update the primary GM's client moves the severities, Mounted and Announce out of the public setting into the GM-only store and clears them there, and turns the old short log into Journal cards (a card without text). Safe to run again; nothing else changes. Until a GM client has loaded once, the old values are still in the public setting.
 - **Authoring.** The `travel` modifier scope (targets, ranges, `applies`, stacking, counting) is in `docs/modifiers-schema.md`.
 
+## Location card (0.57.0)
+
+Double-click a pin to open a small card beside it (Configure Settings > Ashen Gate | Codex > Open options… chooses the card or the Codex, per user). The card is built by one pure function, `buildCardView(viewer, loc, options)` (`scripts/card-view.mjs`), which copies a fixed list of fields from the viewer's own player view: no hidden-field text, GM notes, beasts, linked scenes or unrevealed gallery. Unidentified: label and teaser. Hidden: no card. The GM sees the player card plus a **GM view** switch for the GM-only parts. **Open in Codex…** shows only when the viewer may open the Codex.
+
+**Banner order:** the place's Image (when its player toggle is on), else the art of the first related scene, else a plain header. **Review point:** for the scene fallback, Publish copies the first related scene's uuid (`bannerSceneUuid`) into the player view of a revealed place that has no image while its Image toggle is on, and the player's client reads that scene's art whether or not they have permission on the scene (a scene the client cannot resolve gives the plain header). Switch the Image eye off to stop it. `gallery` (safe image paths, `show.gallery`) is stored and published now and shown from 0.58.0.
+
 ## People (0.54.0)
 
 **People** is the NPC Codex, moved here from General Manager. A person is an NPC Actor imported with General Manager (its `source` flag, entity type NPC). The record is only read; what the GM decides lives in this module's flag.

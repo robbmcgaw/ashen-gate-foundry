@@ -27,9 +27,38 @@ import {isNpcDefinition} from './people.mjs';
 import {askRevealTo} from './people-reveal-dialog.mjs';
 import {adoptDock} from './ag-dock-register.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
+import {PIN_OPENS, PIN_OPENS_SETTING, PIN_OPENS_DEFAULT, pinOpensMode} from './card-view.mjs';
+import {createPinCard} from './pin-card.mjs';
+import {optionsClass as codexOptionsClass} from './card-options.mjs';
+import {describeScene, safeImageSrc} from './scene-match.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 
-const VERSION = '0.55.3';
+const VERSION = '0.57.0';
+/** The Scenes collection's own document first (the one Foundry's Scenes bar views), then fromUuidSync (which can return an index entry or miss a world Scene this client holds). */
+function resolveScene(uuid) {
+  try { const m = /^Scene\.([A-Za-z0-9]+)$/.exec(String(uuid)); const s = m ? game.scenes?.get(m[1]) : null; if (s?.documentName === 'Scene') return s; } catch { /* try the uuid */ }
+  try { const d = fromUuidSync(uuid); return d?.documentName === 'Scene' && typeof d.view === 'function' ? d : null; } catch { return null; }
+}
+/** 0.57.0: the art of a scene for the location card's banner, read through describeScene (levels first, then the old field). '' when this client cannot read it. */
+function sceneBannerArt(uuid) {
+  const scene = resolveScene(uuid);
+  if (!scene) return '';
+  const row = describeScene(scene);
+  return safeImageSrc(row.art) ?? row.thumb ?? '';
+}
+let pinCardInstance = null;
+/** 0.57.0: the one location card on this client (created on first use). */
+function pinCard() {
+  return pinCardInstance ??= createPinCard({
+    doc: document, win: window, canvas: () => globalThis.canvas, isGM,
+    read: ref => (isGM() ? readAll().find(l => l.pinKey === ref || l.id === ref) : readViews().find(v => v.key === ref || v.id === ref)) ?? null,
+    canOpenCodex: () => mayOpen(),
+    openCodex: ref => game.modules.get(MODULE_ID).api.openLocation(ref),
+    label: () => { try { return game.settings.get(MODULE_ID, 'unidentifiedLabel'); } catch { return ''; } },
+    resolveSceneArt: sceneBannerArt
+  });
+}
+const pinOpens = () => { try { return pinOpensMode(game.settings.get(MODULE_ID, PIN_OPENS_SETTING)); } catch { return PIN_OPENS_DEFAULT; } };
 const playerAccessEnabled = () => game.settings.get(MODULE_ID, 'playerAccessEnabled') === true;
 /** Player Access as `user` (default: this client) sees it: the world setting, or ON for a Test player (ag-test-players/1, set in General Manager). */
 const playerAccessFor = (user = game.user) => playerAccessEnabled() || isTestPlayer(user, game);
@@ -61,7 +90,7 @@ const notifyError = err => { console.error(`${MODULE_ID} |`, err); ui.notificati
 // 1.13.0: compact read-only view for partner modules (embed.mjs).
 const embed = createEmbed({mayOpen, readViews, api: () => game.modules.get(MODULE_ID)?.api, notifyError});
 // 0.34.0: a partner that draws its own list redraws on Hooks 'ashen-gate-locations.listChanged' (no payload; read api.listModel again). Character Hub 0.73.0+ no longer does: it shows a current-location card (activeLocations, getLocation, childrenOf, resolvedConditions) and an Open Locations… button.
-const listChanged = () => { embed.refreshAll(); try { Hooks.callAll('ashen-gate-locations.listChanged'); } catch (err) { console.warn(`${MODULE_ID} |`, err); } };
+const listChanged = () => { embed.refreshAll(); try { pinCardInstance?.refresh(); } catch (err) { console.warn(`${MODULE_ID} |`, err); } try { Hooks.callAll('ashen-gate-locations.listChanged'); } catch (err) { console.warn(`${MODULE_ID} |`, err); } };
 for (const hook of ['createJournalEntryPage', 'updateJournalEntryPage', 'deleteJournalEntryPage', 'updateJournalEntry'])
   Hooks.on(hook, (doc, ...rest) => { if (rest.some(x => x && typeof x === 'object' && x.agBulk === true)) return; if ((doc?.parent ?? doc)?.getFlag?.(MODULE_ID, 'role') !== undefined) listChanged(); });
 
@@ -173,6 +202,14 @@ Hooks.once('init', () => {
   game.settings.register(MODULE_ID, 'travelAutoConditions', {
     name: 'Codex — Apply place conditions automatically', scope: 'world', config: false, type: Boolean, default: false, restricted: true
   });
+  // 0.57.0: what double-clicking a pin opens, per user (this browser). Its control is the Codex options window in Configure Settings.
+  game.settings.register(MODULE_ID, PIN_OPENS_SETTING, {
+    name: 'Codex — Double-clicking a pin opens', hint: 'The location card, or the Codex.', scope: 'client', config: false, type: String, default: PIN_OPENS_DEFAULT, choices: PIN_OPENS
+  });
+  try {
+    game.settings.registerMenu(MODULE_ID, 'options', {name: 'Codex options', label: 'Open options…', hint: 'Double-clicking a pin: the location card or the Codex. Yours alone, remembered on this browser.',
+      icon: 'fa-solid fa-sliders', type: codexOptionsClass(VERSION), restricted: false});
+  } catch (err) { console.warn(`${MODULE_ID} | Could not register the options menu.`, err); }
   registerPinLook();
   registerPinTravel(); // 0.33.0: right-click > Travel on a pin
   // 0.20.0: the route settings (defaultLegKm, trackerPosition, trackerOpacity) are no longer registered; stored values stay unused.
@@ -242,10 +279,7 @@ Hooks.once('ready', () => {
     currentUser: () => game.user,
     // 0.46.0: the Scenes collection's own document first (the one Foundry's Scenes bar views), then fromUuidSync (which can return an index entry or
     // miss a world Scene this client holds).
-    resolveScene: uuid => {
-      try { const m = /^Scene\.([A-Za-z0-9]+)$/.exec(String(uuid)); const s = m ? game.scenes?.get(m[1]) : null; if (s?.documentName === 'Scene') return s; } catch { /* try the uuid */ }
-      try { const d = fromUuidSync(uuid); return d?.documentName === 'Scene' && typeof d.view === 'function' ? d : null; } catch { return null; }
-    },
+    resolveScene,
     // 0.36.0: what this client's canvas shows, so Travel can tell "already here" and "still loading" from a real failure.
     sceneState: () => ({viewingId: globalThis.canvas?.scene?.id ?? null, loading: !!globalThis.canvas?.loading, ready: !!globalThis.canvas?.initialized}),
     setPlayerAccess: value => game.settings.set(MODULE_ID, 'playerAccessEnabled', value),
@@ -304,10 +338,20 @@ Hooks.on('activateNote', (note, options) => {
   const companion = note?.document?.getFlag?.(MODULE_ID, 'companionKey');
   if (!ref && companion) ref = isGM() ? readAll().find(l => l.companionKey === companion)?.pinKey : companion;
   if (!ref) return;
+  // 0.57.0: by default a double-click opens the location card; the per-user setting can send it to the Codex as before. The card works without Player Access
+  // (it reads only the views Foundry already lets this user open); its Open in Codex… button needs the Codex.
+  if (pinOpens() === 'card') {
+    try { pinCard().toggle(note, ref); } catch (err) { notifyError(err); }
+    return false;
+  }
   if (!mayOpen()) { ui.notifications.warn('The Codex is hidden from players right now.'); return false; }
   game.modules.get(MODULE_ID).api.openLocation(ref).catch(notifyError);
   return false;
 });
+// 0.57.0: the card follows the pin while the board pans or zooms and goes when the scene changes or its Note is deleted.
+Hooks.on('canvasPan', () => pinCardInstance?.follow());
+Hooks.on('canvasTearDown', () => pinCardInstance?.close('gone'));
+Hooks.on('deleteNote', doc => { if (pinCardInstance?.isOpen && pinCardInstance.note?.document?.id === doc?.id) pinCardInstance.close('gone'); });
 // 0.28.0: a real Map Note's companion follows it. Only the GM who made the change reacts (so it runs once), only for Notes with our pin key
 // (a companion's own update is ignored, so there is no loop), and the sync is idempotent. A companion the GM deletes by hand comes back on the
 // next save of any location; delete the location's option instead.
