@@ -123,6 +123,7 @@ export function createPopoutPositions({ storage, getUserId = () => null, win = g
       const fit = saved && clampRect(saved, viewport());
       if (!fit || typeof app?.setPosition !== 'function') return null;
       app.setPosition(fit);
+      try { globalThis.Hooks?.callAll?.('ag-dock.windowPlaced', app); } catch { /* the dock clearance just does not re-check */ }
       return fit;
     } catch { return null; }
   }
