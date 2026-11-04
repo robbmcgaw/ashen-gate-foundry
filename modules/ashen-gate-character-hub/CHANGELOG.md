@@ -1,3 +1,7 @@
+## 0.76.4 — 2026-11-05
+
+Text is at least 13 px; the Standard skin's control edges are clearer.
+
 ## 0.76.3 — 2026-11-05
 
 Fix: the **party purse** follows its module. The coins moved from Ashen Gate | Utilities to **Ashen Gate | Party Fund**.

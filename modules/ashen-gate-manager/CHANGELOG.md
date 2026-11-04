@@ -1,3 +1,7 @@
+## 0.111.4 — 2026-11-05
+
+Text is at least 13 px; the Standard skin's control edges are clearer.
+
 ## 0.111.3 — 2026-11-05
 
 **Shops and the party purse moved to their own modules; Manager follows.** Shops left Ashen Gate | Utilities for **Ashen Gate | Merchants**, and the party purse for **Ashen Gate | Party Fund**.

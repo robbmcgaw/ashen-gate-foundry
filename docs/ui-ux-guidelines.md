@@ -135,15 +135,18 @@ device to Comfortable.
 | `--ag-control-h` | 28px | 36px | buttons, inputs, selects |
 | `--ag-control-h-sm` | 24px | 30px | row actions, chips |
 | `--ag-row-h` | 32px | 44px | minimum record row |
-| `--ag-text-xs/sm/md/lg/xl` | 11 / 11.5 / 13 / 14 / 17px | 11 / 12.5 / 14 / 17 / 21px | |
+| `--ag-text-xs/sm/md/lg/xl` | 13 / 13.5 / 14 / 15 / 18px | 14 / 14.5 / 16 / 18 / 22px | Minimum text size is 13px (kit 2.5.0) |
 
 1. **Tokens only.** No raw px for spacing, sizes or font sizes in module CSS (`scripts/ui-lint.mjs` enforces most of this).
    [Fluent Layout] [Carbon Spacing]
 2. **Density is a mode, not a tweak.** Don't shrink one panel to fit more in; split it instead. Don't mix densities in one
    view: toolbar, header row and body rows use the same set. [Carbon Data table] [SAP Cozy/compact] [Cloudscape Density]
-3. **Targets are at least 24×24 CSS px** in Compact, or spaced so they don't overlap. `--ag-control-h-sm` (24px) is the
+3. **Text is never smaller than 13px** in Compact (`--ag-text-xs` is the floor), in any module. Body, labels, hints, badges,
+   chips and table headers all use the tokens; a smaller size is not a way to fit more in, split the view instead.
+   Resting control edges (`--ag-border`) are at least 3:1 against the surface in every skin. [WCAG 1.4.11] **Ours**
+4. **Targets are at least 24×24 CSS px** in Compact, or spaced so they don't overlap. `--ag-control-h-sm` (24px) is the
    floor; don't go below it for anything clickable. [WCAG 2.5.8]
-4. Spacing between controls matters as much as their size: a row of more than about six controls is a sign to group or fold.
+5. Spacing between controls matters as much as their size: a row of more than about six controls is a sign to group or fold.
    [Apple Accessibility] **Ours**
 
 ## 5. Toolbars, lists, search, filter, group, sort

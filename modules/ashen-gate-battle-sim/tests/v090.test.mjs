@@ -32,7 +32,7 @@ const statusInfo = id => ({name: id === 'prone' ? 'Prone' : id, img: ''});
 const input = (over = {}) => ({run: {status: 'running', round: 2, events}, draft, combatants, activeId: 'c1', statusInfo, speed: '1x', view: 'ladder', logOpen: true, ...over});
 
 test('the version is 0.10.0 and the defaults are Ladder and 1x', () => {
-  assert.equal(VERSION, '0.10.0');
+  assert.equal(VERSION, '0.10.1');
   assert.deepEqual([...VIEWS], ['ladder', 'armies', 'table']); assert.equal(DEFAULT_VIEW, 'ladder');
   assert.deepEqual([...SPEEDS], ['1x', '3x', '10x', 'instant']); assert.equal(DEFAULT_SPEED, '1x');
   assert.deepEqual(VIEW_LABELS, {ladder: 'Ladder', armies: 'Armies', table: 'Table'});

@@ -1,3 +1,7 @@
+## 0.29.3 — 2026-11-05
+
+Text is at least 13 px; the Standard skin's control edges are clearer.
+
 ## 0.29.2 — 2026-11-03
 
 Registers its own entry with the Ashen Gate | Dock.

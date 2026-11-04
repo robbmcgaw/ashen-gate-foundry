@@ -8,7 +8,7 @@ import {bindSkinPicker} from '../scripts/skin-picker.js';
 import {windowSize,COMFORTABLE_SCALE} from '../scripts/ag-html.mjs';
 
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
-const VERSION='0.111.3';
+const VERSION='0.111.4';
 
 // One browser: client settings live per device, world/user settings are shared.
 function device(user,{world=new Map([['worldSkin','ag-default']]),client=new Map()}={}){
@@ -122,7 +122,7 @@ test('windowSize scales by 1.2 at Comfortable, is unchanged at Compact, and fits
 
 test('kit 2: both size sets carry the same tokens; skins set the shape tokens; Manager rarity moved to the kit',()=>{
   const kit=read('../styles/ag-ui.css');
-  assert.match(kit,/^\/\* ag-ui kit 2\.4\.0 \*\/\n/);
+  assert.match(kit,/^\/\* ag-ui kit 2\.5\.0 \*\/\n/);
   const names=block=>[...block.matchAll(/(--ag-[a-z0-9-]+):/g)].map(m=>m[1]);
   const comfy=names(kit.match(/html\[data-ag-size="comfortable"\] \{([^}]*)\}/)[1]);
   const root=names(kit.match(/:root \{([^}]*)\}/)[1]);
@@ -149,4 +149,11 @@ test(`docs and version ${VERSION} are consistent`,()=>{
   assert.match(read('../scripts/main.js'),/title:"Ashen Gate \| General Manager", icon/);
   assert.match(read('../CHANGELOG.md'),new RegExp(`^## ${VERSION.replaceAll('.','\\.')} `));
   assert.match(read('../CHANGELOG.md'),/Shared UI kit 2\.0\.0: rounded compact look for shared parts, Comfortable size option \(General Manager → My Appearance\), shared dialog helper\./);
+});
+test('kit 2.5.0: no text token is smaller than 13px in Compact, and Comfortable is never smaller than Compact',()=>{
+  const kit=read('../styles/ag-ui.css');
+  const sizes=block=>Object.fromEntries([...block.matchAll(/(--ag-text-(?:xs|sm|md|lg|xl)):\s*([\d.]+)px/g)].map(m=>[m[1],Number(m[2])]));
+  const compact=sizes(kit.match(/:root \{([^}]*)\}/)[1]),comfy=sizes(kit.match(/html\[data-ag-size="comfortable"\] \{([^}]*)\}/)[1]);
+  assert.equal(Object.keys(compact).length,5);
+  for(const [t,px] of Object.entries(compact)){assert.ok(px>=13,`${t} ${px}px is below 13px`);assert.ok(comfy[t]>=px,`${t} Comfortable is not smaller`);}
 });

@@ -423,7 +423,7 @@ test('README, Help and CHANGELOG describe the GM dock; version 0.106.0, 0.x only
   assert.match(main, /GM dock \(0\.105\.0\)/); assert.match(main, /Reset to defaults/);
   assert.match(log, /^## 0\.105\.0/m); assert.match(log, /Check in Forge/); assert.match(log, /Customize…/);
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.111.3'); assert.match(m.version, /^0\./); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.111.3/ashen-gate-manager.zip'));
+  assert.equal(m.version, '0.111.4'); assert.match(m.version, /^0\./); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.111.4/ashen-gate-manager.zip'));
   assert.match(readme, /Quest Log, Renown, Battle Sim/); assert.match(main, /Renown, Battle Sim/); assert.match(log, /^## 0\.106\.0/m); assert.match(log, /Battle Sim/);
 });
 

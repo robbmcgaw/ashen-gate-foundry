@@ -1,3 +1,7 @@
+## 0.58.2 — 2026-11-05
+
+Text is at least 13 px; the Standard skin's control edges are clearer.
+
 ## 0.58.1 — 2026-11-05
 
 Fix: **Shops here** follows the shops to their new module. Shops moved from Ashen Gate | Utilities to **Ashen Gate | Merchants**.
