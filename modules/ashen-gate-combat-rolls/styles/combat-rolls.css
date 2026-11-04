@@ -180,3 +180,6 @@
 .agp-prog span {display:block;height:100%;background:var(--ag-accent);}
 .agp-multi-opts {display:flex;flex-wrap:wrap;border-radius:var(--ag-radius);}
 .agp-multi-target {grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;}
+
+.agp-fx {display:flex;flex-direction:column;gap:var(--ag-space-1);margin-top:var(--ag-space-2);}
+.agp-fxrow {display:flex;align-items:center;justify-content:space-between;gap:var(--ag-space-2);flex-wrap:wrap;}

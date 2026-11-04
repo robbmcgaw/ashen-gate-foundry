@@ -92,7 +92,7 @@ export function rerollBarHTML(b, dontAsk) {
   const seg = b.sources.length > 1 ? `<span class="ag-segmented" role="radiogroup" aria-label="Reroll with">${b.sources.map(s => `<button type="button" role="radio" data-action="agp-reroll-source" data-agp-source="${E(s.id)}" aria-checked="${s.selected}">${E(s.label)}${s.left !== null ? ` · ${E(s.left)} left` : ''}</button>`).join('')}</span>` : `<span class="agp-hint">${E(b.sources[0].label)}${b.sources[0].left !== null ? ` · ${E(b.sources[0].left)} left` : ''}</span>`;
   return `<div class="agp-ask" role="group" aria-label="Reroll"><span class="agp-ask-t"><strong>Reroll this attack?</strong><br><span class="agp-hint" role="status" aria-live="polite">${E(b.hint)}</span></span>${seg}`
     + `<button type="button" class="ag-btn ag-btn--primary ag-btn--sm" data-action="agp-reroll-yes">${E(b.confirm)}</button><button type="button" class="ag-btn ag-btn--sm" data-action="agp-reroll-no">Keep roll</button>`
-    + `<label class="ag-field ag-field--inline agp-dontask"><input type="checkbox" data-action="agp-reroll-dontask"${dontAsk ? ' checked' : ''}> Don't ask again</label></div>`;
+    + `<label class="ag-field ag-field--inline agp-dontask"><input type="checkbox" data-action="agp-reroll-dontask"${dontAsk ? ' checked' : ''}> Don't ask again (until Foundry reloads)</label></div>`;
 }
 
 /** The footer: Cancel / Reroll… / Keep open on the left, the status line, the split primary button on the right. */

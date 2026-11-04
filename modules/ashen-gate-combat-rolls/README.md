@@ -12,7 +12,11 @@ Attack, result and damage are one window that updates in place: header (item, ac
 
 **What players see of a target.** World settings `targetVisibility` (`hit` default, `health`, `full`) and `autoRevealAc` (default on), both written by a GM only. `buildTargetView(raw, {gm, level, revealed})` is the only place raw target facts become display facts and copies only what the viewer may see; the GM-only block (defenses, saves, legendary actions and resistances, concentration, damage after defenses) exists only for a GM viewer. The reveal is the key of the target's token set to true in `combat.flags.ashen-gate-combat-rolls.revealedAc` (dots in the uuid become `~`), never a value; without a combat it is kept in that client's memory. The Action marker is `flags.ashen-gate-combat-rolls.actionUsed` `{combat, round}` on the actor, read against the combat's current round.
 
-**Client settings:** `attackPanelAutoClose` (on), `attackPanelRollChoice` (`both` or `attack`), `attackPanelRerollOffer` (on).
+**Client settings:** `attackPanelAutoClose` (on), `attackPanelRollChoice` (`both` or `attack`), `attackPanelRerollOffer` (on; the reroll bar's Don't ask again lasts only until Foundry reloads and is not saved).
+
+## Effects to apply (0.4.0)
+
+`effects-core.mjs` (pure: rows from the shared `planEffectApplication`, the auto-apply decision, request check, queue, effect data), `effects.mjs` (reads messages, writes effects, hooks, whispered card), `effects-tray.mjs` (the GM window). The save-ends flag is read as a plain property from an Item snapshot without `getFlag`. World setting `autoApplyEffects` (off). Socket request `apply-effects` carries a message id and a target token only. The shared `ag-rules-*` files are used unedited.
 
 ## Multiattack (0.3.0)
 
