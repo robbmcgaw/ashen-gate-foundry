@@ -380,6 +380,20 @@ test('Shop, Service and MerchantList records (Utilities 0.21.0): the synthetic p
   }
 });
 
+test('Shop related refs (Utilities 0.48.0): an NPC-* id passes, anything else in a related ref is rejected naming the shop', async () => {
+  const env = {provenance: {sources: ['[TEST] synthetic']}, visibility: 'gm'};
+  const shop = refs => pack([{...env, id: 'SHOP-TEST-TANNER', entity_type: 'Shop', status: 'draft', version: '1.0.0', name: "[TEST] Tanner's Stall", refs,
+    shop: {merchant_name: '[TEST] Hollis Reed', lines: [{item_id: 'ITEM-TEST-WATERSKIN', price: {value: 2, denomination: 'sp'}}]}}]);
+  const ok = await checkContent(shop([{relation: 'located_at', target_id: 'LOC-TEST-MARKET', mode: 'optional'}, {relation: 'related', target_id: 'NPC-TEST-HOLLIS', mode: 'optional'}]));
+  assert.deepEqual(ok.errors, []);
+  for (const bad of ['FAC-TEST-GUILD']) {
+    const {errors} = await checkContent(shop([{relation: 'related', target_id: bad, mode: 'optional'}]));
+    assert.ok(errors.some(e => e.startsWith("SHOP-TEST-TANNER:") && e.includes('related ref must be an NPC-* id')), `${bad}: ${errors.join('\n')}`);
+  }
+  const two = await checkContent(shop([{relation: 'related', target_id: 'NPC-TEST-A', mode: 'optional'}, {relation: 'related', target_id: 'NPC-TEST-B', mode: 'optional'}]));
+  assert.deepEqual(two.errors, [], 'several NPCs may front one shop');
+});
+
 test('Work Orders: work_order_domain "creative" validates (Quest Log 0.18.0, Manager 0.51.0); an unknown domain is still rejected', async () => {
   const order = domain => ({id: 'ORDER-TEST-BALLAD', entity_type: 'Objective', objective_kind: 'work_order', status: 'draft', version: '0.1.0',
     visibility: 'player', provenance: {sources: ['[TEST] synthetic']}, refs: [], name: '[TEST] Compose a ballad',

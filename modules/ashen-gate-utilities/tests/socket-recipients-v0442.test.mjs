@@ -83,8 +83,8 @@ test('shop ping carries no shop id or name and goes to players only', () => {
   const src = readFileSync(new URL('../scripts/shop-buy.mjs', import.meta.url), 'utf8');
   assert.match(src, /filter\(u=>!u\.isGM\)/); assert.match(src, /\{recipients:ids\}/);
 });
-test('version 0.47.0, docs', () => {
+test('version 0.48.0, docs', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
-  assert.equal(JSON.parse(read('../module.json')).version, '0.47.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.47\.0\/ashen-gate-utilities\.zip$/);
-  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.47\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.47\.0/); assert.ok(read('../README.md').includes('Socket messages'));
+  assert.equal(JSON.parse(read('../module.json')).version, '0.48.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.48\.0\/ashen-gate-utilities\.zip$/);
+  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.48\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.48\.0/); assert.ok(read('../README.md').includes('Socket messages'));
 });

@@ -1,3 +1,15 @@
+## 0.48.0 — 2026-11-04
+
+**New: several Actors per shop, and Shops → Maintenance → Link merchant actors…** Sets up merchant tokens for the shops that already have a mapping.
+
+- **A shop can have several Actors.** Marit and Ewan can both front one stall; a double-click on either token opens the same shop. The editor's **Merchant actors (tokens)** has **Choose Actor…**, drop, a removable chip per Actor and **Remove all**. One Actor still belongs to at most one shop (a second shop taking it is refused with the first shop's name). Stored as the list `merchantActorUuids`; the 0.47.0 single `merchantActorUuid` is read as a one-item list, with no migration, and the next save writes the list and drops the single field. The Token HUD button, the players' index page and the "Merchant token linked" mark use the list.
+- **Preview, then Apply.** The new **Maintenance** sub-tab lists each shop or service with Actors to add: the merchant, every Actor it would get, where each came from and any reason one is left out. Untick rows; **Link n** adds only the ticked ones. It only adds, so links you made stay, and a second run changes nothing.
+- **Structured matches only, no name guessing:** (1) the Actor saved in the shop editor, when it is a world Actor that still exists; (2) every merchant NPC id of the shop (below) matched to the Actor's General Manager source id (`flags['ashen-gate-manager'].source.sourceId`). An NPC id two Actors share, an Actor that already runs another shop, or one two shops in the preview both resolve to, is left out with the reason. A shop with no usable mapping says "No NPC id on this shop" or "NPC not in this world".
+- **Import keeps the pack's merchant NPCs.** All of a Shop or Service record's `related` refs starting `NPC-` are stored as `merchantNpcIds`: set on create, replaced by Import with Update, never cleared by a file that has none, written back by Export as `related` refs. Duplicate starts without them. A malformed NPC id skips that record with a plain message.
+- **API:** `api.shops.merchantTokens.autoLink({apply, ids})`, GM only (refused for players in the API itself). Without `apply: true` it previews and writes nothing. The players' merchant-token index page is rebuilt after links change, the same way as after a shop save.
+- **Validator:** `scripts/validate-content.mjs` rejects a Shop `related` ref that is not an `NPC-*` id.
+- No migration: shops without the new fields behave as before. Tests are mocked Foundry and prove the logic, not the live window.
+
 ## 0.47.0 — 2026-11-04
 
 **New: merchant tokens.** Link a shop to an NPC and place its token on a scene.
