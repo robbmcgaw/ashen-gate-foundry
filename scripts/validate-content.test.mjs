@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkContent, validateTargets, actorMultiattackErrors, provenanceApprovalErrors, folderPathWarnings, MULTIATTACK_RULE_FATAL, PROVENANCE_RULE_FATAL } from './validate-content.mjs';
+import { checkContent, validateTargets, actorMultiattackErrors, saveEndsErrors, SAVE_ENDS_RULE_FATAL, provenanceApprovalErrors, folderPathWarnings, MULTIATTACK_RULE_FATAL, PROVENANCE_RULE_FATAL } from './validate-content.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const playtest = path.join(root, 'test-fixtures/playtest');
@@ -459,6 +459,33 @@ test('the Multiattack rule is fatal and reaches checkContent', async () => {
   assert.equal(MULTIATTACK_RULE_FATAL, true);
   const r = await checkContent(pack([actor([feat('Multiattack'), feat('Bite')])]));
   assert.ok(r.errors.some(e => /CRE-TEST-BEAST: feature "Multiattack"/.test(e)), JSON.stringify(r));
+});
+
+const withSave = (saveEnds, effects = [{_id: 'EFFECT00000001'}]) => feat('Dread Gaze', {effects, flags: {'ashen-gate-battle-sim': {saveEnds}}});
+const goodSave = {effect: 'EFFECT00000001', ability: 'wis', dc: 13, timing: 'turnEnd'};
+
+test('saveEnds flags on Items must pass Battle Sim saveEndsProblems', async () => {
+  const errs = rec => saveEndsErrors(rec).join('\n');
+  assert.deepEqual(saveEndsErrors(actor([withSave([goodSave])])), []);
+  assert.deepEqual(saveEndsErrors(actor([feat('Bite')])), []);
+  assert.match(errs(actor([withSave([{...goodSave, ability: 'luck'}])])), /CRE-TEST-BEAST: item "Dread Gaze": flags\.ashen-gate-battle-sim\.saveEnds\[0\]\.ability/);
+  assert.match(errs(actor([withSave([{...goodSave, dc: 'high'}])])), /\.dc must be a number/);
+  assert.match(errs(actor([withSave([{...goodSave, dc: 99}])])), /\.dc must be a number/);
+  assert.match(errs(actor([withSave([{...goodSave, timing: 'turnStart'}])])), /timing must be "turnEnd"/);
+  assert.match(errs(actor([withSave([{...goodSave, effect: 'NOSUCHEFFECT01'}])])), /effect the Item does not have/);
+  assert.match(errs(actor([withSave([goodSave], [])])), /effect the Item does not have/);
+  assert.match(errs(actor([withSave([])])), /non-empty list/);
+  assert.match(errs(actor([withSave('x')])), /non-empty list/);
+  assert.match(errs(actor([withSave([goodSave, goodSave])])), /same effect twice/);
+  const itemRec = (flags, effects) => ({...actor([]), foundry: {document_type: 'Item', data: {name: '[TEST] Charm', type: 'feat', effects, flags}}});
+  assert.deepEqual(saveEndsErrors(itemRec({'ashen-gate-battle-sim': {saveEnds: [goodSave]}}, [{_id: 'EFFECT00000001'}])), []);
+  assert.match(errs(itemRec({'ashen-gate-battle-sim': {saveEnds: [{...goodSave, timing: 'x'}]}}, [{_id: 'EFFECT00000001'}])), /item "\[TEST\] Charm"/);
+});
+
+test('the saveEnds rule is fatal and reaches checkContent', async () => {
+  assert.equal(SAVE_ENDS_RULE_FATAL, true);
+  const r = await checkContent(pack([actor([withSave([{...goodSave, timing: 'turnStart'}])])]));
+  assert.ok(r.errors.some(e => /CRE-TEST-BEAST: item "Dread Gaze": flags\.ashen-gate-battle-sim\.saveEnds\[0\]\.timing/.test(e)), JSON.stringify(r));
 });
 
 test('provenance never records approval or Robb; status is the only marker', async () => {
