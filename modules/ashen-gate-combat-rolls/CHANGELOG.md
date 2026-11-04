@@ -1,3 +1,11 @@
+## 0.5.4 — 2026-11-05
+
+**Advantage in view, and a panel you can read at the table.** Found in the overnight live test (Foundry 14.367, real attack rolls as a player). No settings, saved data or API changes.
+
+- **Advantage / Normal / Disadvantage is on the attack face.** It sat inside the collapsed **Roll options** fold, so the most common ad hoc change (a flanking ally, a Reckless Attack, a poisoned condition) meant opening a fold. It now sits under the Situational Bonus boxes, with its "why" lines. The fold keeps the rest (attack mode, cover, roll mode).
+- **Text in the panel is at least the kit's body size (13 px in Compact).** Tile captions, the "Target", "Damage on a hit" and "Situational Bonus?" labels, the facts line, chips, the footer note and the target sub-lines were 11 to 11.5 px. They now use the kit's `md` size, in this module's own rules only (no kit file changes, tokens only). The History window and the settings page are unchanged.
+- **Check in Forge:** (1) Use a weapon or a spell attack as a player: Advantage / Normal / Disadvantage is visible without opening Roll options; click Advantage, then Roll: the roll is 2d20 keep highest and the chip says Advantage. (2) The panel at 420 px width: tiles wrap their captions but nothing is clipped and there is no horizontal scroll. (3) A save spell and a healing spell show no advantage control (nothing to roll with advantage).
+- Tests are mocked Foundry; they prove the markup and handlers, not the live look. The live look was checked in the 14.367 harness.
 ## 0.5.3 — 2026-11-04
 
 **Fix: the effects tray plans without Battle Sim.**
