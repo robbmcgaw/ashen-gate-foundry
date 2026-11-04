@@ -86,7 +86,7 @@ test('the setting is per client and defaults to off, so the Battle Ledger look s
   assert.equal(ns, 'ashen-gate-battle-sim'); assert.equal(key, 'useDefaultLook');
   assert.equal(o.scope, 'client'); assert.equal(o.type, Boolean); assert.equal(o.default, false); assert.equal(o.name, 'Use the default look');
   assert.equal(readUseDefault({settings: {get: () => { throw new Error('unregistered'); }}}), false);
-  assert.equal(VERSION, '0.8.0');
+  assert.equal(VERSION, '0.8.1');
 });
 
 /* ---------- 3. The stylesheet ---------- */

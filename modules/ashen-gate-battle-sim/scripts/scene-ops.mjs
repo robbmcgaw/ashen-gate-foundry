@@ -92,6 +92,19 @@ async function deleteSimDocuments(scene, env) {
   return {combats, messages};
 }
 
+/**
+ * A baseline saved after a fight can carry the Dead or Unconscious effect (a fixed _id) or the sim's own condition effects in a
+ * token's delta. A reset must not bring them back, so they are left out of the recreated token.
+ */
+export function withoutDownedEffects(token) {
+  const t = structuredClone(token);
+  const effects = t.delta?.effects;
+  if (Array.isArray(effects)) {
+    t.delta.effects = effects.filter(e => !(e.statuses ?? []).some(s => s === 'dead' || s === 'unconscious') && !e.flags?.[MODULE_ID]?.fx);
+  }
+  return t;
+}
+
 /** Puts the scene back to its baseline: fresh tokens (fresh deltas), no combats, no sim chat. */
 export async function resetScene(scene, env = globalThis) {
   assertGM(env.game);
@@ -102,7 +115,7 @@ export async function resetScene(scene, env = globalThis) {
   const plan = resetPlan({currentTokenIds: list(scene.tokens).map(t => t.id), baseline: flag.baseline});
   await deleteSimDocuments(scene, env);
   if (plan.deleteTokenIds.length) await scene.deleteEmbeddedDocuments('Token', plan.deleteTokenIds);
-  if (plan.createTokens.length) await scene.createEmbeddedDocuments('Token', plan.createTokens, {keepId: true});
+  if (plan.createTokens.length) await scene.createEmbeddedDocuments('Token', plan.createTokens.map(withoutDownedEffects), {keepId: true});
   const notes = await isolateTokens(list(scene.tokens));
   return {...plan, notes};
 }
