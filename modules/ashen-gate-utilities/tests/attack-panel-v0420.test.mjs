@@ -403,8 +403,8 @@ test('malformed stored history in the setting renders as an empty list', () => {
 test('structure: version strings, docs, kit classes, no status words, tokens-only css, no AC in the history', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.equal(JSON.parse(read('../module.json')).version, '0.44.3'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.44\.3\/ashen-gate-utilities\.zip$/);
-  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.44\.3'/); assert.match(read('../CHANGELOG.md'), /^## 0\.44\.3/);
+  assert.equal(JSON.parse(read('../module.json')).version, '0.44.4'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.44\.4\/ashen-gate-utilities\.zip$/);
+  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.44\.4'/); assert.match(read('../CHANGELOG.md'), /^## 0\.44\.4/);
   const readme = read('../README.md');
   for (const w of ['Healing, save spells and damage-only activities', 'dnd5e.preRollDamageV2', 'HealActivity#rollDamage', 'actionHistory', 'actionHistoryShowAll', 'recipients', 'Petrified', '`activities`']) assert.ok(readme.includes(w), w);
   const main = read('../scripts/main.mjs'); assert.match(main, /Healing<\/em> \(a Heal activity/); assert.match(main, /History<\/em> button in the panel header/);

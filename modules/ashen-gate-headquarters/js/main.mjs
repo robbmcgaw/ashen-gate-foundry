@@ -21,6 +21,9 @@ import {launcherRoot,mountLauncher} from './ag-launchers.mjs';
 import {requirePlayerViewAccess,buildPlayerView} from './player-view.mjs';
 import {createEmbed,EMBED_MODES,EMBED_CONTRACT} from './embed.mjs';
 import {migrateFolders,SETTING as FOLDER_SETTING} from './folder-nesting.mjs';
+import {adoptDock} from './ag-dock-register.mjs';
+import {DOCK_ENTRIES} from './dock-entries.mjs';
+adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
 // Player edits are transported by server-attributed Actor document updates, not module socket packets.
 const ACK_TIMEOUT_MS=16000;

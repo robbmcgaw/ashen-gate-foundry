@@ -4,6 +4,9 @@ import {assertGM} from './guards.mjs';
 import {createApi} from './api.mjs';
 import {mountBattleSimLauncher} from './launcher.mjs';
 import {checkWrite, checkChat} from './runner.mjs';
+import {adoptDock} from './ag-dock-register.mjs';
+import {DOCK_ENTRIES} from './dock-entries.mjs';
+adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 
 let app = null;
 async function open() {

@@ -1,3 +1,10 @@
+## 0.28.2 — 2026-11-03
+
+Registers its own entry with the Ashen Gate | Dock.
+
+- **Added:** when the Dock module is on, this module now registers Skill Trees with it through `ag-dock/1` (label, icon, group, order and who sees it are the same as the Dock's built-in table, so the docks look exactly as before). It registers when the Dock starts and, if the Dock is already running, at ready.
+- **Unchanged:** with the Dock missing, off, or on another contract, nothing happens and nothing can throw; the module opens from its own launcher as always. No settings, saved data or windows change.
+
 ## 0.28.1 — 2026-11-01
 
 **Fix: a Cinder tree shown "As you unlock" now appears with its silhouettes even when only some of its perks are released.** Tests are mocked Foundry; the live window was not run, so the steps to check in Forge are in the pull request.

@@ -8,6 +8,13 @@
 - **AI, Priority 2:** no action rescue into a certain re-down, when the enemies in reach are expected to deal at least twice the HP the heal restores; a bonus-action heal is always allowed (Setup switch, on).
 - Check in Forge: see the README, Save ends and Concentration.
 
+## 0.4.1 — 2026-11-03
+
+Registers its own entry with the Ashen Gate | Dock.
+
+- **Added:** when the Dock module is on, this module now registers Battle Sim with it through `ag-dock/1` (label, icon, group, order and who sees it are the same as the Dock's built-in table, so the docks look exactly as before). It registers when the Dock starts and, if the Dock is already running, at ready.
+- **Unchanged:** with the Dock missing, off, or on another contract, nothing happens and nothing can throw; the module opens from its own launcher as always. No settings, saved data or windows change.
+
 ## 0.4.0 — 2026-11-03
 
 **Conditions and effects.**

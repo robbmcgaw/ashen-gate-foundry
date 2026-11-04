@@ -23,6 +23,9 @@ import {OPTION_GROUPS,hiddenGroups} from './panel-extras-core.mjs';
 import {SETTING as AP_SETTING} from './attack-panel-core.mjs';
 import {registerHistorySettings,setHistoryPublisher,receiveRemote,openHistory} from './action-history.mjs';
 import {HISTORY_SHOW_ALL} from './action-history-core.mjs';
+import {adoptDock} from './ag-dock-register.mjs';
+import {DOCK_ENTRIES} from './dock-entries.mjs';
+adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 
 const {ApplicationV2}=foundry.applications.api;
 let windowInstance=null;
