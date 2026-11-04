@@ -72,6 +72,77 @@ export function craftBlockers({recipe,crafter,knownIds,result,label='recipe'}){
   return out;
 }
 
+
+/* ---- Craft fee (0.48.0) ------------------------------------------------------------------------
+ * A recipe's `additional_gp` is paid by the crafter from their own Actor currency (system.currency), in the same
+ * transaction as the materials: checked before anything is written, restored if any later write fails. */
+const STANDARD_CP={pp:1000,gp:100,ep:50,sp:10,cp:1};
+const COIN_ORDER=['pp','gp','ep','sp','cp'];
+/** Value of each coin in copper, from dnd5e's own `CONFIG.DND5E.currencies` conversion chain when it is usable, else the standard rates. */
+export function coinValues(config=globalThis.CONFIG?.DND5E?.currencies){
+  const out={...STANDARD_CP};
+  if(!config||typeof config!=='object')return out;
+  const seen={};
+  const valueOf=(key,depth=0)=>{
+    if(key in seen)return seen[key];
+    const conv=config[key]?.conversion;
+    if(!conv?.into||!(Number(conv.each)>0)||depth>8||!(conv.into in config))return key==='cp'?1:null;
+    const base=valueOf(conv.into,depth+1);
+    return seen[key]=base==null?null:base*Number(conv.each);
+  };
+  seen.cp=1;
+  const derived={};
+  for(const key of Object.keys(config)){const v=valueOf(key);if(Number.isFinite(v)&&v>0)derived[key]=v;}
+  // Trust the config only if it describes the five coins; otherwise keep the standard table.
+  return COIN_ORDER.every(k=>derived[k])?{...out,...derived}:out;
+}
+/** The gp fee as a whole number of copper, or null for none / unusable. */
+export function feeInCopper(gp,values=coinValues()){
+  const n=Number(gp);if(!Number.isFinite(n)||n<=0)return null;
+  const cp=Math.round(n*values.gp);return cp>0?cp:null;
+}
+const coinsOf=currency=>Object.fromEntries(COIN_ORDER.map(k=>[k,Math.max(0,Math.floor(Number(currency?.[k])||0))]));
+const wealthOf=(coins,values)=>COIN_ORDER.reduce((n,k)=>n+coins[k]*values[k],0);
+/** "12 gp 3 sp" for plain messages. */
+export function coinText(currency){
+  const coins=coinsOf(currency),parts=COIN_ORDER.filter(k=>coins[k]>0).map(k=>`${coins[k]} ${k}`);
+  return parts.length?parts.join(' '):'no coins';
+}
+/**
+ * Plan a payment without writing. Spends gp first, then ep, sp, cp, then pp, never more than the fee from any one coin type;
+ * if a remainder is left, one coin of the smallest sufficient type is broken and the change is given back in smaller coins.
+ * Returns {ok:true, cost, before, after} or {ok:false, cost, before, short}. `before`/`after` are whole-coin objects.
+ */
+export function planFee(currency,gp,values=coinValues()){
+  const cost=feeInCopper(gp,values);
+  const before=coinsOf(currency);
+  if(!cost)return {ok:true,cost:0,before,after:{...before},none:true};
+  const wealth=wealthOf(before,values);
+  if(wealth<cost)return {ok:false,cost,before,short:cost-wealth};
+  const after={...before};let left=cost;
+  for(const k of ['gp','ep','sp','cp','pp']){
+    const take=Math.min(after[k],Math.floor(left/values[k]));
+    after[k]-=take;left-=take*values[k];
+  }
+  if(left>0){
+    const coin=COIN_ORDER.filter(k=>after[k]>0&&values[k]>left).sort((a,b)=>values[a]-values[b])[0];
+    after[coin]-=1;
+    let change=values[coin]-left;
+    for(const k of ['pp','gp','sp','cp']){
+      if(values[k]>=values[coin])continue;
+      const give=Math.floor(change/values[k]);after[k]+=give;change-=give*values[k];
+    }
+  }
+  return {ok:true,cost,before,after};
+}
+/** A plain-language reason the crafter cannot pay, or '' when they can (or there is no fee). Never writes. */
+export function feeBlocker(crafter,gp,{label='recipe',values=coinValues()}={}){
+  if(!feeInCopper(gp,values))return '';
+  const plan=planFee(crafter?.system?.currency,gp,values);
+  return plan.ok?'':`${crafter?.name??'This character'} can’t pay the ${gp} gp fee (has ${coinText(crafter?.system?.currency)}). Nothing was used.`;
+}
+const currencyUpdate=coins=>Object.fromEntries(COIN_ORDER.map(k=>[`system.currency.${k}`,coins[k]]));
+
 /** Group allocations into one consumption row per (Actor, Item). */
 function consumptionRows(allocations){
   const rows=new Map();
@@ -132,7 +203,7 @@ const heldResult=(actor,resultId)=>Array.from(actor?.items??[]).find(i=>{
  * if any write fails, earlier writes are reversed so no Items are lost or duplicated.
  * `canWrite(actor)` is the caller's ownership check (OWNER, or the GM acting for approved owners).
  */
-export async function executeCraft({crafter,recipe,allocations,resultData,resultId,actorOf,canWrite}){
+export async function executeCraft({crafter,recipe,allocations,resultData,resultId,actorOf,canWrite,feeGp=0,coinConfig}){
   if(!crafter||!recipe)throw Error('Choose a character and a recipe');
   if(!canWrite(crafter))throw Error(`You need to own ${crafter.name} to craft with them`);
   const rows=consumptionRows(allocations);
@@ -151,8 +222,17 @@ export async function executeCraft({crafter,recipe,allocations,resultData,result
   if(!recipe.ingredients?.length)throw Error(`${recipe.name} has no ingredient list`);
   for(const ing of recipe.ingredients)if(total(ing)<ing.quantity)throw Error(`Not enough materials for ${recipe.name}`);
   if(!resultData)throw Error('The item this recipe makes is not in this world yet');
+  // 0.48.0: the fee is checked with the materials, before any write.
+  const values=coinValues(coinConfig);
+  const feePlan=feeInCopper(feeGp,values)?planFee(crafter.system?.currency,feeGp,values):null;
+  if(feePlan&&!feePlan.ok)throw Error(feeBlocker(crafter,feeGp,{values}));
+  let paid=null;
   const done=[];
   const rollback=async()=>{
+    if(paid){
+      try{await crafter.update(currencyUpdate(paid.before));}
+      catch(err){console.error(`[${LEDGER_SCOPE}] Craft rollback failed for ${crafter.name}: currency`,err);}
+    }
     for(const step of done.reverse()){
       try{
         if(step.deleted)await step.actor.createEmbeddedDocuments('Item',[step.snapshot],{keepId:true});
@@ -167,6 +247,10 @@ export async function executeCraft({crafter,recipe,allocations,resultData,result
       else await step.actor.deleteEmbeddedDocuments('Item',[step.item.id]);
       done.push({...step,deleted:left<=0});
     }
+    if(feePlan){
+      await crafter.update(currencyUpdate(feePlan.after));
+      paid={before:feePlan.before,after:feePlan.after};
+    }
     const existing=heldResult(crafter,resultId);
     let created;
     if(existing){
@@ -177,7 +261,7 @@ export async function executeCraft({crafter,recipe,allocations,resultData,result
       if(!out?.length)throw Error('Foundry did not create the crafted item');
       created=out[0];
     }
-    return {created,consumed:rows.map(r=>({actorId:r.actorId,actorName:r.actorName,name:r.name,quantity:r.quantity}))};
+    return {created,fee:feePlan?feeGp:0,consumed:rows.map(r=>({actorId:r.actorId,actorName:r.actorName,name:r.name,quantity:r.quantity}))};
   }catch(err){
     await rollback();
     throw Error(`Crafting ${recipe.name} was cancelled and materials were restored: ${err.message}`);

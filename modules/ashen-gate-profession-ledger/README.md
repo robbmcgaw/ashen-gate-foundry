@@ -74,6 +74,10 @@ A `ProfessionPerk` record may be a signature perk: `signature: true`, `tier: "jo
 - A Profession record may carry `recipeLabel` (singular) and `recipeLabelPlural`, 1–30 characters each (otherwise ignored). Display only: types, `REC-*` ids, API names and saved data don't change. Order: GM Setup → Tools and checks → Recipe names, then the imported record, then draft built-in names (Alchemy Formula, Blacksmithing Blueprint, Artistry Composition, awaiting approval), then Recipe. A missing plural is made from the singular.
 - `recipeLabel(professionNameOrId, {plural = false, capitalize = true})` → the word, e.g. `"Formulas"`; unknown professions give `"Recipe"`. No permission needed (feature-detect it).
 
+### Craft fee (0.48.0)
+
+A crafted recipe's `additional_gp` is a fee the crafting character pays when the craft completes: it is taken from the crafter's own `system.currency` (gp first, then ep, sp, cp, then pp; a larger coin is broken and the change returned in smaller coins, using dnd5e's own conversion when available), in the same all-or-nothing step as the materials. It is checked first: a character who cannot pay is refused with a plain message and nothing is used; any later failure restores the materials and coins, so a retry charges once. The craft dialog and recipe card show the fee, the craft chat card says "Fee paid". A fee of 0 or none does nothing. The crafter pays even when party members supply materials. Activities and GM-applied enchantments only show their gold cost (the GM collects it). `api.craft` follows the same rule. No party fund is used.
+
 ### 0.43.0 notes
 
 - **Profession headers fold.** On the recipe list (Individual window, Tidy5e Professions tab, Character Hub → Ashen Gate → Professions) each profession header is a `<button data-action="group-toggle" aria-expanded aria-controls>` over its recipe cards; the count badge stays. Open or shut is remembered per user on that device (`uiState`, key `recipeGroupsClosed`, never world data); every profession starts open. Toggling edits the DOM in place, and a re-render keeps focus on the same header.
