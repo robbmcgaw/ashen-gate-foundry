@@ -28,7 +28,7 @@ export function validMultiattack(flag) {
 
 
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
-const flagValue = x => (Array.isArray(x) ? x : x?.getFlag?.(CONTRACT_NAMESPACE, 'saveEnds') ?? x?.flags?.[CONTRACT_NAMESPACE]?.saveEnds);
+const flagValue = x => (Array.isArray(x) ? x : x?.flags?.[CONTRACT_NAMESPACE]?.saveEnds);
 
 /**
  * Problems with the save-ends data on an Item (public contract `flags.ashen-gate-battle-sim.saveEnds`): a list of strings, empty

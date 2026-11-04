@@ -159,7 +159,7 @@ export function planEffectApplication({links, failed, immune, sourceId, targetNa
     const key = `${sourceId}|${(applies.length ? applies : [name]).join(',')}`;
     const escape = applies.some(s => ESCAPABLE.includes(s)) ? escapeInfo(item) : null;
     const saveEnds = saveEndsFor(item, l.id);
-    const saveEndsProblem = !saveEnds && item.getFlag?.(CONTRACT_NAMESPACE, 'saveEnds') !== undefined && saveEndsProblems(item).length ? saveEndsProblems(item)[0] : null;
+    const saveEndsProblem = !saveEnds && item?.flags?.[CONTRACT_NAMESPACE]?.saveEnds !== undefined && saveEndsProblems(item).length ? saveEndsProblems(item)[0] : null;
     plan.push({effectId: l.id, apply: true, name, statuses, applies, blocked, key, escape, escapeMissing: applies.some(s => ESCAPABLE.includes(s)) && !escape, saveEnds, saveEndsProblem});
   }
   return plan;

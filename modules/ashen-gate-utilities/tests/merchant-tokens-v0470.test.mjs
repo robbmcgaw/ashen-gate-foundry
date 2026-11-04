@@ -238,3 +238,32 @@ test('GM Open shop: a shown shop opens its window; a hidden one says so and open
  assert.match(notes.at(-1)[1],/is not shown to players\. Present it in the Shops tab to open it\./);
  await as(alice,()=>assert.rejects(()=>mt.openLinkedShopAsGM(rec),/GM only/));
 });
+
+// ---- 0.48.1: Foundry 14 routes a double-click through Token#_canView (needs LIMITED on the Actor) and each token binds its callbacks when it is drawn ----
+test('0.48.1 _canView: a player may double-click a merchant token without permission on the Actor; never less than Foundry allows; removed on uninstall',()=>{
+ class P{_canView(){return this.limited===true;}_onClickLeft2(){return 'orig';}}
+ const merchantTok=Object.assign(new P(),{layer:{active:true},merchant:true}),plainTok=Object.assign(new P(),{layer:{active:true}}),ownTok=Object.assign(new P(),{layer:{active:true},limited:true});
+ const w=mt.installTokenWrapper({tokenClass:P,handle:()=>false,mayView:t=>t.merchant===true,placeables:()=>[]});
+ assert.equal(w.installed,true);
+ assert.equal(merchantTok._canView(),true,'no permission on the Actor, but a merchant token');
+ assert.equal(plainTok._canView(),false,'any other token keeps Foundry\'s answer');assert.equal(ownTok._canView(),true,'Foundry\'s yes stays yes');
+ const inactiveLayer=Object.assign(new P(),{layer:{active:false},merchant:true});assert.equal(inactiveLayer._canView(),false,'only while the Tokens layer is active, like Foundry');
+ class Q{_canView(){return false;}_onClickLeft2(){}}const thrower=mt.installTokenWrapper({tokenClass:Q,mayView:()=>{throw Error('x');},placeables:()=>[]});
+ assert.equal(thrower.installed,true);assert.equal(Object.assign(new Q(),{layer:{active:true}})._canView(),false,'a throwing check keeps Foundry\'s answer');thrower.uninstall();
+ w.uninstall();assert.equal(Object.prototype.hasOwnProperty.call(P.prototype,'_canView'),true);assert.equal(P.prototype._canView.__agMerchantWrapper,undefined,'the original _canView is back');
+ assert.equal(merchantTok._canView(),false);
+});
+test('0.48.1 tokens already on the canvas are re-pointed at the wrapped functions, and back on uninstall',()=>{
+ class P{_canView(){return false;}_onClickLeft2(){return 'orig';}}
+ const origClick=P.prototype._onClickLeft2,origView=P.prototype._canView;
+ const mk=()=>({mouseInteractionManager:{callbacks:{clickLeft2:origClick,hover:5},permissions:{clickLeft2:origView}}});
+ const a=mk(),b=mk();b.mouseInteractionManager.callbacks.clickLeft2=function other(){};
+ const w=mt.installTokenWrapper({tokenClass:P,handle:()=>true,mayView:()=>true,placeables:()=>[a,b,{}, {mouseInteractionManager:null}]});
+ assert.equal(a.mouseInteractionManager.callbacks.clickLeft2.__agMerchantWrapper,true,'bound before the module was ready: now wrapped');
+ assert.equal(a.mouseInteractionManager.permissions.clickLeft2.__agMerchantWrapper,true);
+ assert.equal(a.mouseInteractionManager.callbacks.hover,5,'other callbacks untouched');
+ assert.equal(b.mouseInteractionManager.callbacks.clickLeft2.name,'other','a callback another module replaced is left alone');
+ w.uninstall();
+ assert.equal(a.mouseInteractionManager.callbacks.clickLeft2,origClick);assert.equal(a.mouseInteractionManager.permissions.clickLeft2,origView);
+ const none=mt.installTokenWrapper({tokenClass:class{_onClickLeft2(){}},placeables:()=>{throw Error('no canvas');}});assert.equal(none.installed,true,'no canvas yet is fine');none.uninstall();
+});
