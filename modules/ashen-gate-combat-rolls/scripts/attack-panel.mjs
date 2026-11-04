@@ -15,7 +15,7 @@ import {
   toggleInitial, optionLines, optionFields, optionActions, applyOptionToggles, getOption
 } from './attack-panel-core.mjs';
 import {
-  OPTION_GROUPS, hiddenGroups, applyCoverToTargets, consumedEffects, usedRiders, keptRoll, REPLACED_REMINDERS
+  OPTION_GROUPS, hiddenGroups, applyCoverToTargets, consumedEffects, usedRiders, keptRoll, REPLACED_REMINDERS, rerollSources, findLucky
 } from './panel-extras-core.mjs';
 import {
   installExtraHooks, readMarkers, markRiderUsed, resetRider, worldFacts, coverBonuses, consumeEffect, spendInspiration, spendLuckPoint, endGrantEffect
@@ -23,10 +23,19 @@ import {
 import {computeAttackMode, dndFlags, whyLines, grantRows, consumeRequests, MODE_TEXT} from './roll-grants-core.mjs';
 import {APPLIED_STATUSES} from './roll-grants-table.mjs';
 import {saveText, findCastEntry} from './action-history-core.mjs';
-import {recordAction, openHistory, allEntries} from './action-history.mjs';
+import {recordAction, openHistory, allEntries, entries, showAllEnabled} from './action-history.mjs';
+import {listHTML} from './action-history-core.mjs';
 import {CAST_WAIT, mayTakeCast, rollFollows, sameActivity, controlPatch, assignInto, copyPlain, castVerb, castSummaryLines, bypassReason} from './cast-core.mjs';
 import {buildCastModel, patchFacts, CastUnsupported} from './cast-dnd5e.mjs';
 import {castBodyHTML} from './cast-view.mjs';
+import {normalizeLevel, buildTargetView, reasonChips, isRevealed} from './visibility-core.mjs';
+import {averageFormula, toHitParts, attackTiles, effectTiles, footerModel, statusLine, AutoCloser, AUTO_CLOSE_MS, rerollBar, normalizeChoice, fmt1} from './surface-core.mjs';
+import {rawTargetFacts} from './target-facts.mjs';
+import {currentReveals, writeReveal, actionUsed, markActionUsed} from './reveal.mjs';
+import {createMultiattack} from './multiattack.mjs';
+import {footerForRun} from './multiattack-core.mjs';
+import {phaseBody, sequenceHTML} from './multiattack-view.mjs';
+import {surfaceHTML, tilesHTML, contextHTML, resultHTML, targetsHTML, damageHTML, foldHTML, rerollBarHTML, historyPopHTML} from './surface-view.mjs';
 import {activityKind, rollableConfig, saveInfo, targetNames, rollSummary, entryOutcome, effectSummary, wordsFor} from './activity-kinds-core.mjs';
 
 const safe = (fn, fallback) => { try { return fn(); } catch { return fallback; } };
@@ -41,17 +50,35 @@ export function warnOnce(message, err) {
   console.warn(`[${ID}] ${message} dnd5e's own roll dialogs are used instead.`, err ?? '');
   return true;
 }
-export function resetForTests() { templateHidden = null; historyWarned = false; grantWarned = false; grantBridge = null; warned = false; installed = false; session = null; panel = null; sessionSeq = 0; }
+export function resetForTests() { multi.end(); templateHidden = null; historyWarned = false; grantWarned = false; grantBridge = null; warned = false; installed = false; session = null; panel = null; sessionSeq = 0; }
 export const currentSession = () => session;
 
 /* ---------- settings ---------- */
 export const panelEnabled = () => safe(() => game.settings.get(ID, SETTING.ENABLED) !== false, false);
-export const autoAdvance = () => safe(() => game.settings.get(ID, SETTING.AUTO) !== false, true);
+/** 0.2.0: what players may see of a target (a world setting the GM sets; the default shows hit or miss only) and whether the first hit reveals a target's AC. */
+export const visibilityLevel = () => safe(() => normalizeLevel(game.settings.get(ID, SETTING.VISIBILITY)), 'hit');
+export const autoReveal = () => safe(() => game.settings.get(ID, SETTING.AUTO_REVEAL) !== false, true);
+/** Client settings of the one surface: close a few seconds after a roll, the remembered primary button, and whether the reroll offer shows at all. */
+export const autoCloseOn = () => safe(() => game.settings.get(ID, SETTING.AUTO_CLOSE) !== false, true);
+export const rollChoice = () => safe(() => normalizeChoice(game.settings.get(ID, SETTING.ROLL_CHOICE)), 'both');
+export const rerollOffer = () => safe(() => game.settings.get(ID, SETTING.REROLL_OFFER) !== false, true);
+let revealBridge = null;
+export const setRevealBridge = fn => { revealBridge = typeof fn === 'function' ? fn : null; };
+/** 0.3.0 Multiattack: the flow lives in multiattack.mjs; these are the few things it needs from the panel. */
+const multi = createMultiattack({
+  getSession: () => session, setSession: v => { session = v; }, render: () => panel?.render?.(), showPanel: () => showPanel(), closePanel: () => closePanelQuietly(), warn: (m, e) => warnOnce(m, e),
+  isOwner: a => a?.isOwner !== false,
+  targetChoices: () => targetChoices(), focusTarget: uuid => safe(() => fromUuidSync(uuid, {strict: false})?.object?.setTarget?.(true, {releaseOthers: true, groupSelection: true}), null)
+});
+function targetChoices() {
+  const list = safe(() => [...game.user.targets].map(t => { const d = t.document ?? t; return {value: d.uuid, label: d.name}; }), []);
+  if (list.length) return list;
+  return safe(() => canvas.tokens.placeables.filter(t => t.actor && t.document?.actorId !== session?.actor?.id).slice(0, 40).map(t => ({value: t.document.uuid, label: t.name})), []);
+}
+const closer = new AutoCloser({enabled: () => autoCloseOn(), onClose: () => closeFromTimer()});
 /** 0.43.0: the Cast step (per user, default on). Off: dnd5e's own usage window, the rolls still use the panel. */
 export const castStepEnabled = () => safe(() => game.settings.get(ID, SETTING.CAST) !== false, true);
 export const hiddenOptions = () => safe(() => hiddenGroups(game.settings.get(ID, SETTING.HIDDEN)), []);
-/** AC is shown on a hit only; the GM can also see it on a miss for their own rolls. */
-export const showAcOnMiss = () => safe(() => game.user.isGM === true && game.settings.get(ID, SETTING.SHOW_AC_MISS) === true, false);
 /** "Auto-detect advantage and disadvantage" (per user, default on): the target, the attacker's conditions and the situation. dnd5e's own advantage always shows. */
 export const autoDetect = () => safe(() => game.settings.get(ID, SETTING.AUTO_MODE) !== false, true);
 /** main.mjs hands in the GM request channel: (payload) => Promise. Without it a player's request cannot be sent and the panel says to remove the effect by hand. */
@@ -60,11 +87,14 @@ const diceMemory = () => safe(() => game.settings.get(ID, SETTING.DICE) ?? {}, {
 const rememberedMode = () => safe(() => game.settings.get(ID, SETTING.MODE), '');
 export function registerAttackPanelSettings() {
   game.settings.register(ID, SETTING.ENABLED, {name: 'Combat Rolls: Use the Combat Rolls panel', scope: 'client', config: false, type: Boolean, default: true});
-  game.settings.register(ID, SETTING.AUTO, {name: 'Combat Rolls: Combat Rolls panel auto-advance', scope: 'client', config: false, type: Boolean, default: true, onChange: () => panel?.rendered && panel.render().catch(() => {})});
+  game.settings.register(ID, SETTING.VISIBILITY, {name: 'Combat Rolls: what players may see of a target', scope: 'world', config: false, type: String, default: 'hit', onChange: () => panel?.rendered && panel.render().catch(() => {})});
+  game.settings.register(ID, SETTING.AUTO_REVEAL, {name: 'Combat Rolls: reveal a target\'s AC to players after the first hit', scope: 'world', config: false, type: Boolean, default: true});
+  game.settings.register(ID, SETTING.AUTO_CLOSE, {name: 'Combat Rolls: close the panel a few seconds after a roll', scope: 'client', config: false, type: Boolean, default: true});
+  game.settings.register(ID, SETTING.ROLL_CHOICE, {name: 'Combat Rolls: remembered Roll attack choice', scope: 'client', config: false, type: String, default: 'both'});
+  game.settings.register(ID, SETTING.REROLL_OFFER, {name: 'Combat Rolls: offer a reroll with Lucky or Heroic Inspiration', scope: 'client', config: false, type: Boolean, default: true});
   game.settings.register(ID, SETTING.MODE, {name: 'Combat Rolls: Combat Rolls panel roll mode', scope: 'client', config: false, type: String, default: ''});
   game.settings.register(ID, SETTING.POSITION, {name: 'Combat Rolls: Combat Rolls panel position', scope: 'client', config: false, type: Object, default: {}});
   game.settings.register(ID, SETTING.HIDDEN, {name: 'Combat Rolls: Combat Rolls panel options you hide', scope: 'client', config: false, type: Object, default: {}});
-  game.settings.register(ID, SETTING.SHOW_AC_MISS, {name: 'Combat Rolls: Combat Rolls panel shows AC on misses (GM)', scope: 'client', config: false, type: Boolean, default: false});
   game.settings.register(ID, SETTING.AUTO_MODE, {name: 'Combat Rolls: Auto-detect advantage and disadvantage in the Combat Rolls panel', scope: 'client', config: false, type: Boolean, default: true});
   game.settings.register(ID, SETTING.CAST, {name: 'Combat Rolls: Combat Rolls panel starts with the Cast step', scope: 'client', config: false, type: Boolean, default: true});
   game.settings.register(ID, SETTING.DICE, {name: 'Combat Rolls: Combat Rolls panel remembered bonus dice', scope: 'client', config: false, type: Object, default: {}});
@@ -212,7 +242,7 @@ function newSession(kind, activity, original, config, dialog, message) {
     id: `agp-${++sessionSeq}`, kind, type: activityKind(activity), hist: null, step: kind === 'attack' ? 'attack' : 'damage', activity, item: activity.item, actor: actorOf(activity),
     original, config, dialog, message, resolveConfigure: null, configured: null, attack: null, damage: null, error: '',
     form: {situational: '', rollMode: '', mode: ADV.NORMAL, triple: false, toggles: {}, touched: {}, selects: {}, fields: {}, damageType: {}, damageSituational: {}},
-    reroll: null, usedChips: [], usedRiderKeys: [], consumed: new Set(),
+    reroll: null, usedChips: [], usedRiderKeys: [], consumed: new Set(), ui: {fold: false, menu: false, hist: false, ask: false, source: '', open: {}, note: ''}, chain: false, autoDamage: false, forceCrit: false, revealedKeys: new Set(),
     effects: [], defaults: {}, grants: null, consumedGrants: new Set(), grantNotes: []
   };
 }
@@ -235,13 +265,15 @@ async function configureWith(kind, original, config, dialog, message) {
     if (kind === 'damage' && session && config.agPanel === session.id && session.kind === 'attack') return await enterDamage(session, original, config, dialog, message);
     const cast = adoptCast(config.subject);
     cancelPending();
+    closer.reset();
     const s = newSession(kind, config.subject, original, config, dialog, message);
     s.cast = cast;
     if (cast?.hist) { s.hist = cast.hist; s.origin = cast.hist.link?.origin ?? ''; }
     session = s;
-    if (kind === 'attack') { setupAttack(s); } else { setupDamage(s, config, dialog, message); }
+    if (kind === 'attack') { if (!multi.link(s, config) && multi.active()) multi.end(); setupAttack(s); } else { setupDamage(s, config, dialog, message); }
     const promise = holdConfigure(s);
     await showPanel();
+    if (s.multi && multi.isRollAll(s) && s.step === 'attack') submitAttack(s, {chain: true});
     return await promise;
   } catch (e) {
     warnOnce('The Combat Rolls panel hit an error.', e);
@@ -291,7 +323,7 @@ async function castWith(base, activity, config, options) {
   try {
     if (bypassReason({usageConfig: config})) return fall();
     s = {id: `agp-${++sessionSeq}`, kind: 'cast', type: activity.type, hist: null, step: 'cast', activity, item: activity.item, actor: actorOf(activity), config, options, base,
-      draft: copyPlain(config), patch: {}, model: null, error: '', cast: null, timers: {}, effects: [], grantNotes: [],
+      draft: copyPlain(config), patch: {}, model: null, error: '', cast: null, timers: {}, effects: [], grantNotes: [], ui: {fold: false, menu: false, hist: false, ask: false, source: '', open: {}, note: ''},
       form: {toggles: {}, touched: {}, selects: {}, fields: {}, damageType: {}, damageSituational: {}}};
     s.model = buildCastModel(activity, s.draft, options);
     if (s.model.empty) return config;
@@ -362,6 +394,8 @@ function restoreFromTemplate() {
 }
 export function onPostUse(activity, usageConfig, results) {
   restoreFromTemplate();
+  if (panelEnabled()) void multi.startFromUse(activity, usageConfig);
+  try { if (panelEnabled() && activity?.activation?.type === 'action' && actorOf(activity)?.isOwner !== false) Promise.resolve(markActionUsed(actorOf(activity))).catch(() => {}); } catch { /* the marker is a convenience */ }
   try { recordCast(activity, results, usageConfig); } catch (e) { logHistoryOnce(e); }
   try {
     const s = session;
@@ -435,8 +469,7 @@ function toggleCtx(s, step) {
 function envFor(s) {
   return {
     markers: () => readMarkers(s.actor), rollData: () => safe(() => s.item.getRollData(), {}), origin: uuid => safe(() => fromUuidSync(uuid, {strict: false}), null),
-    resetRider: key => resetRider(s.actor, key).then(() => panel?.render()).catch(e => { s.error = 'The marker could not be cleared.'; warnOnce('Could not clear the Used this turn marker.', e); panel?.render(); }),
-    reroll: id => rerollAttack(s, id)
+    resetRider: key => resetRider(s.actor, key).then(() => panel?.render()).catch(e => { s.error = 'The marker could not be cleared.'; warnOnce('Could not clear the Used this turn marker.', e); panel?.render(); })
   };
 }
 function attackBuild(s, {final = false, raw = false} = {}) {
@@ -463,6 +496,7 @@ function setupAttack(s) {
   f.toggles.tripleAdvantage = s.defaults.elvenAccuracy;
   f.rollMode = pickRollMode(rememberedMode(), rollModeChoices(CONFIG.ChatMessage.modes), s.message.rollMode ?? safe(() => CONFIG.Dice.BasicRoll.getMessageMode(), 'public'));
   seedToggles(s, 'attack');
+  seedToggles(s, 'damage');
   refreshAttackEffects(s);
 }
 /** The mode from every source (see roll-grants-core.mjs). It never throws: on a failure only dnd5e's own choice is used and one warning is logged. */
@@ -499,7 +533,12 @@ function refreshAttackEffects(s) {
   s.effects = sortEffects([...buildEffects({kind: 'attack', actor: s.actor, item: s.item, activity: s.activity, actionType: safe(() => s.activity.getActionType(mode)), ability: ab, targets: currentTargets(), statusName, ...skipFor()}), ...(s.grants ? grantRows(s.grants) : [])]);
 }
 const skipFor = () => (autoDetect() ? {skipAttacker: APPLIED_STATUSES.attacker, skipTarget: APPLIED_STATUSES.target} : hiddenOptions().includes('reminders') ? {} : {skipAttacker: REPLACED_REMINDERS.attacker, skipTarget: REPLACED_REMINDERS.target});
-function submitAttack(s) {
+/** `chain`: roll the damage by itself after a hit (the remembered "Roll attack and damage"); `normal`: ignore advantage and disadvantage for this roll. */
+function submitAttack(s, {chain, normal = false} = {}) {
+  if (s.step !== 'attack') return;
+  s.chain = chain === undefined ? rollChoice() === 'both' : chain === true;
+  if (normal) { s.form.mode = ADV.NORMAL; s.form.touched.mode = true; }
+  s.ui.menu = false; s.ui.note = '';
   refreshAttackEffects(s);
   s.rolledGrants = s.grants;
   const rolls = attackBuild(s, {final: true});
@@ -537,8 +576,9 @@ function attackRolled(s, rolls) {
   consumeUsedChips(s);
   endGrants(s);
   recordAttack(s);
-  const next = afterAttack({overall: s.attack.hit.overall, hasDamage: hasDamage(s.activity), auto: autoAdvance()});
-  if (next === 'damage') startDamage(s); else panel?.render();
+  revealHits(s);
+  const next = afterAttack({overall: s.attack.hit.overall, hasDamage: hasDamage(s.activity), auto: s.chain});
+  if (next === 'damage') { s.autoDamage = true; startDamage(s); } else { panel?.render(); afterTerminal(s); }
 }
 /** Bardic Inspiration and similar are used up once, after dnd5e has rolled with them. */
 function consumeUsedChips(s) {
@@ -577,6 +617,33 @@ async function endOne(s, c) {
   catch (e) { return `The ${c.effectName} on ${c.targetName} was not ended (${e?.message || 'the GM client refused'}). Ask your GM to remove it.`; }
 }
 
+/** The first hit on a target shows its AC to players for the rest of the combat. A GM client writes the flag itself; a player's client asks the GM client, which checks the hit. */
+function revealHits(s) {
+  if (!autoReveal()) return;
+  for (const r of s.attack?.hit.rows ?? []) {
+    if (r.hit !== true || !r.token || s.revealedKeys.has(r.token)) continue;
+    s.revealedKeys.add(r.token);
+    const call = isGM() ? writeReveal(r.token) : (revealBridge && s.attack?.message?.id ? revealBridge({messageId: s.attack.message.id, targetUuid: r.token}) : null);
+    Promise.resolve(call).catch(e => warnOnce('A target\'s AC could not be revealed.', e));
+  }
+}
+/* ---------- closing (0.2.0) ---------- */
+function closeFromTimer() {
+  const s = session;
+  if (!s || !terminalState(s)) return;
+  session = null; closePanelQuietly(); multi.end();
+}
+/** Done: close the panel now. */
+function doneNow() { closer.stop(); const s = session; if (s && s.step !== 'rolling') session = null; closePanelQuietly(); multi.end(); }
+/** Arms or holds the auto-close timer to match what is on screen: it runs only on a finished roll, and waits while a menu, the History or the reroll bar is open. */
+export function syncCloser() {
+  const s = session;
+  if (!s || !terminalState(s)) { closer.stop(); closer.key = ''; return; }
+  const hold = s.ui.menu || s.ui.hist || s.ui.ask || s.ui.fold || s.reroll?.busy;
+  if (hold) closer.pause(); else if (closer.paused) closer.resume();
+  closer.start(`${s.id}:${s.step}:${s.attack?.hit.overall ?? ''}:${s.reroll?.source ?? ''}`);
+}
+
 /* ---------- reroll ---------- */
 const rerollSentence = (id, kept, total) => (id === 'lucky' ? `Rolled again with Lucky: ${kept === 'after' ? `the new total ${total} is kept` : `the earlier roll is kept (the new total ${total} was lower)`}.` : `Rerolled with Heroic Inspiration: the new total ${total} is used.`);
 /**
@@ -609,6 +676,8 @@ async function rerollAttack(s, sourceId) {
     recordAttack(s, [rollSummary(before.d20, before.total, 'First roll', keep === 'before'), rollSummary(d20Summary(rolls[0]), after.total, 'Reroll', keep === 'after')]);
     s.reroll = {done: true, source: sourceId, sentence: rerollSentence(sourceId, keep, after.total)};
     s.error = spendError;
+    revealHits(s);
+    if (s.chain && hasDamage(s.activity) && ['hit', 'mixed'].includes(s.attack.hit.overall)) { s.autoDamage = true; startDamage(s); return true; }
   } catch (e) {
     warnOnce('The Combat Rolls panel could not reroll the attack.', e);
     s.reroll = null; s.error = 'The reroll could not be made, and nothing was spent.';
@@ -644,7 +713,8 @@ function critFor(s) {
   const fromChat = s.kind === 'damage' && s.config.isCritical === true;
   const d = critDecision({attackCritical: a ? a.isCritical : fromChat, attackHit: a ? (a.hit.overall === 'unknown' ? null : a.hit.overall !== 'miss') : null, targets, threshold});
   if (fromChat && !d.reasons.length) d.reasons.push('dnd5e marked the attack on the chat card as a critical hit.');
-  return {...d, checked: d.checked || fromChat};
+  if (s.forceCrit) d.reasons.push('You chose Roll damage as a critical hit.');
+  return {...d, checked: d.checked || fromChat || s.forceCrit === true};
 }
 
 /* ---------- damage step ---------- */
@@ -666,6 +736,9 @@ async function enterDamage(s, original, config, dialog, message) {
   setupDamage(s, config, dialog, message);
   const promise = holdConfigure(s);
   await showPanel();
+  // One click rolled the attack and damage (or Roll damage was pressed): carry straight on, unless a choice (a damage type) needs the player first.
+  const needsChoice = damageRows(s.damageRolls ?? [], safe(() => foundry.utils.mergeObject(CONFIG.DND5E.damageTypes, CONFIG.DND5E.healingTypes, {inplace: false}), {})).some(r => r.choices.length) || optionToggles('damage', toggleCtx(s, 'damage')).some(t => t.detail?.needsDice && !t.detail.used && s.form.toggles[t.id] && !s.form.fields[`riderDice:${t.detail.key}`]);
+  if (s.autoDamage && !needsChoice && s.step === 'damage') submitDamage(s);
   return promise;
 }
 function damageFormValues(s) {
@@ -683,6 +756,7 @@ function damageBuild(s) {
     }});
 }
 function submitDamage(s) {
+  if (s.step !== 'damage') return;
   const rolls = damageBuild(s);
   s.usedRiderKeys = usedRiders(optionToggles('damage', toggleCtx(s, 'damage')), s.form.toggles);
   s.message.rollMode = s.form.rollMode;
@@ -696,7 +770,7 @@ function finishDamage(s, rolls) {
   if (session !== s) return;
   if (rolls?.length) { markUsedRiders(s); s.damageResult = rolls.map(r => ({total: r.total, type: r.options?.type ?? '', formula: r.formula, critical: r.isCritical === true})); s.step = 'rolled'; recordEffect(s); }
   else if (s.step === 'rolling' || s.step === 'damage') s.step = s.attack ? 'result' : 'closed';
-  if (s.step === 'closed') closePanelQuietly(); else panel?.render();
+  if (s.step === 'closed') closePanelQuietly(); else { panel?.render(); afterTerminal(s); }
 }
 function markUsedRiders(s) {
   const keys = s.usedRiderKeys ?? []; s.usedRiderKeys = [];
@@ -758,6 +832,23 @@ function initialPosition() {
   return clampPosition(saved, vp) ?? {width: PANEL_DEFAULT_WIDTH, left: Math.max(0, vp.width - PANEL_DEFAULT_WIDTH - 340), top: 96};
 }
 
+/**
+ * Replaces the window's content with new markup, keeping what the player is doing: the scroll position of the body (also from one step to the next, since it is
+ * one surface), and the focused control (found again by its data attributes; the primary button when it is gone). Then re-binds and re-syncs the auto-close timer.
+ */
+export function swapContent(content, html) {
+  const active = globalThis.document?.activeElement;
+  const key = active && content.contains?.(active) ? focusKey(active) : null;
+  const body = content.querySelector?.('.agp-scroll');
+  const scroll = body ? body.scrollTop : 0;
+  content.innerHTML = html; content.dataset.agpStep = session?.step ?? '';
+  guardKeys(content);
+  bindPanel(content);
+  const nextBody = content.querySelector?.('.agp-scroll'); if (nextBody && scroll) nextBody.scrollTop = scroll;
+  if (!restoreFocus(content, key)) content.querySelector?.('[data-agp-primary]:not([disabled]), form input, form select')?.focus?.({preventScroll: true});
+  syncCloser();
+}
+
 let PanelClass = null;
 function panelClass() {
   if (PanelClass) return PanelClass;
@@ -773,17 +864,7 @@ function panelClass() {
       actions: {agpFallback: () => fallbackNow(), agpHelp: () => infoDialog('Combat Rolls Help', panelHelpHtml())}
     };
     async _renderHTML() { return panelHTML(session); }
-    _replaceHTML(html, content) {
-      const active = globalThis.document?.activeElement;
-      const key = active && content.contains?.(active) ? focusKey(active) : null;
-      const body = content.querySelector?.('.agp-scroll');
-      const scroll = body && content.dataset.agpStep === session?.step ? body.scrollTop : 0;
-      content.innerHTML = html; content.dataset.agpStep = session?.step ?? '';
-      guardKeys(content);
-      bindPanel(content);
-      const nextBody = content.querySelector?.('.agp-scroll'); if (nextBody && scroll) nextBody.scrollTop = scroll;
-      if (!restoreFocus(content, key)) content.querySelector?.('[data-agp-primary], form input, form select')?.focus?.({preventScroll: true});
-    }
+    _replaceHTML(html, content) { swapContent(content, html); }
     _onPosition(position) {
       super._onPosition?.(position);
       clearTimeout(positionTimer);
@@ -806,7 +887,7 @@ function fallbackNow() {
   closePanelQuietly();
   Promise.resolve().then(() => s.original.configure(s.config, s.dialog, s.message)).then(resolve, e => { warnOnce('dnd5e\'s dialog could not open.', e); resolve([]); });
 }
-function cancel() { const s = session; if (!s) { closePanelQuietly(); return; } cancelPending(); closePanelQuietly(); }
+function cancel() { multi.end(); const s = session; if (!s) { closePanelQuietly(); return; } cancelPending(); closePanelQuietly(); }
 function backToResult(s) { const r = s.resolveConfigure; s.step = 'result'; r?.([]); panel?.render(); }
 
 /* ---------- html ---------- */
@@ -833,9 +914,8 @@ function iconHTML(s) {
   return src && !/mystery-man/.test(src) ? `<img class="agp-icon" src="${E(src)}" alt="" width="40" height="40" data-agp-icon>` : '<span class="agp-icon agp-icon--fallback" aria-hidden="true"><i class="fa-solid fa-hand-fist"></i></span>';
 }
 function headHTML(s) {
-  const auto = autoAdvance();
   return `<div class="agp-top"><div class="agp-head">${iconHTML(s)}<h2 class="agp-title">${E(s.item?.name ?? (s.type === 'heal' ? 'Healing' : 'Attack'))}${s.activity?.name && s.activity.name !== s.item?.name ? ` <small>${E(s.activity.name)}</small>` : ''}</h2></div>`
-    + `<div class="agp-top-end">${s.kind === 'attack' ? `<button type="button" class="ag-chip agp-auto" data-agp-auto aria-pressed="${auto}" ${tip('Move to damage by itself when the attack hits')}>Auto-advance</button>` : ''}`
+    + `<div class="agp-top-end">`
     + `<button type="button" class="ag-btn ag-btn--icon ag-btn--sm agp-history" data-action="agp-history" aria-label="History" ${tip('History')}><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i></button></div>`
     + `</div>${stepsHTML(s)}`;
 }
@@ -902,33 +982,6 @@ function rollModeHTML(s) {
 function situationalHTML(name, value, suffix = '') {
   return `<label class="ag-field">${E(localize('DND5E.RollSituationalBonus', 'Situational Bonus'))}${suffix ? ` (${E(suffix)})` : ''}<input type="text" name="${E(name)}" value="${E(value)}" inputmode="text"></label>`;
 }
-function attackBodyHTML(s) {
-  const o = s.dialog.options ?? {};
-  const preview = safe(() => attackBuild(s)[0]?.formula, '') || '';
-  const abilityOpts = (o.abilityOptions ?? []).length > 1 ? o.abilityOptions : [];
-  const fields = [['ability', 'Ability', abilityOpts], ['attackMode', 'Attack mode', o.attackModeOptions ?? []], ['ammunition', 'Ammunition', o.ammunitionOptions ?? []], ['mastery', 'Mastery', o.masteryOptions ?? []]]
-    .filter(([, , list]) => list.length).map(([k, l, list]) => selectField(k, l, list.map(x => ({value: x.value, label: x.label})), s.form.selects[k])).join('');
-  const toggles = optionsHTML(s, 'attack');
-  return `<form class="agp-form" id="agp-form" data-agp-form autocomplete="off"><div class="agp-formula"><span class="agp-label">Attack roll</span><code data-agp-formula>${E(preview)}</code></div>`
-    + `${fields}${situationalHTML('situational', s.form.situational)}`
-    + `${rollModeHTML(s)}${modeHTML(s)}${toggles}</form>${effectsHTML(s)}`;
-}
-/** The AC line of a target row: only after a hit (players should not learn AC from misses); the GM may also see it on a miss. */
-function acLine(r) {
-  if (r.hit === true || (r.hit === false && showAcOnMiss())) {
-    if (r.ac === null) return '';
-    return `AC ${E(r.ac)}${r.cover?.bonus && r.cover.baseAc !== null ? ` (${E(r.cover.baseAc)} + ${E(r.cover.bonus)} cover)` : ''}`;
-  }
-  if (r.hit === null) return r.cover?.status === 'total' ? E(r.cover.warn) : 'Compare the total with its AC';
-  return '';
-}
-function targetRowHTML(r) {
-  const badge = r.hit === true ? '<span class="ag-badge ag-badge--ok"><i class="fa-solid fa-check" aria-hidden="true"></i> Hit</span>'
-    : r.hit === false ? '<span class="ag-badge ag-badge--danger"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Miss</span>' : '<span class="ag-badge">Compare with AC</span>';
-  const meta = acLine(r);
-  return `<li class="ag-row"><div class="ag-row__main"><span class="ag-row__title">${E(r.name || 'Target')}</span>${meta ? `<span class="ag-row__meta">${meta}</span>` : ''}</div><div class="ag-row__end">${badge}</div></li>`;
-}
-/** The big banner: text and an icon, never colour alone. */
 function bannerFor(a) {
   const o = a.hit.overall;
   if (a.isCritical) return {cls: 'crit', icon: 'fa-burst', text: 'CRITICAL HIT'};
@@ -938,93 +991,223 @@ function bannerFor(a) {
   if (o === 'mixed') return {cls: 'mixed', icon: 'fa-circle-half-stroke', text: 'HITS SOME TARGETS'};
   return {cls: 'unknown', icon: 'fa-circle-question', text: 'CHECK AGAINST AC'};
 }
-function resultBodyHTML(s) {
-  const a = s.attack; if (!a) return '<p>No attack result.</p>';
-  const notes = [];
-  if (a.d20.natural === 20) notes.push('Natural 20');
-  if (a.d20.count === 3) notes.push('Three d20 rolled, highest kept');
-  if (a.otherTotal !== undefined) notes.push(`Lucky: the other roll totalled ${a.otherTotal}`);
-  const overall = a.hit.overall;
-  const sentence = resultSentence({total: a.total, natural: a.d20.natural, isCritical: a.isCritical, isFumble: a.isFumble, rows: a.hit.rows, overall});
-  return `<div class="agp-result">${bannerHTML(a)}${readoutHTML(a)}`
-    + (a.formula ? `<p class="agp-formula-line"><code>${E(a.formula)}</code></p>` : '')
-    + (notes.length ? `<ul class="agp-notes">${notes.map(n => `<li>${E(n)}</li>`).join('')}</ul>` : '')
-    + (a.hit.rows.length ? `<ul class="ag-rows">${a.hit.rows.map(targetRowHTML).join('')}</ul>` : '<p class="ag-field__hint">No target is selected, so compare the total with the target\'s AC.</p>')
-    + optionsHTML(s, 'result')
-    + grantNotesHTML(s)
-    + `<p class="ag-sr-only" role="status" aria-live="polite" data-agp-live>${E(sentence)}</p>${s.error ? `<p class="ag-field__hint is-error" role="alert">${E(s.error)}</p>` : ''}</div>`;
-}
-/** The big banner (text and icon, never colour alone) shared by the Result step and the recap on the damage steps. */
-function bannerHTML(a) {
-  const ban = bannerFor(a);
-  return `<p class="agp-banner agp-banner--${ban.cls}" role="status" aria-live="polite"><i class="fa-solid ${ban.icon}" aria-hidden="true"></i> ${E(ban.text)}</p>`;
-}
-/** The d20 faces next to a d20 glyph, and the attack total. */
-function readoutHTML(a) {
-  const dice = a.d20.results.map(r => r.kept ? `<span class="agp-die is-kept">${E(r.value)}</span>` : `<span class="agp-die is-dropped"><s>${E(r.value)}</s><span class="ag-sr-only"> (not kept)</span></span>`).join('');
-  return `<div class="agp-readout"><div class="agp-dice" aria-label="d20 results"><span class="agp-d20" aria-hidden="true"><i class="fa-solid fa-dice-d20"></i></span>${dice}</div><div class="agp-totalbox"><span class="agp-label">Total</span><span class="agp-big">${E(a.total)}</span></div></div>`;
-}
-const hitWord = r => (r.hit === true ? 'Hit' : r.hit === false ? 'Miss' : 'compare with AC');
-/** The attack recap at the top of the damage steps: same banner and readout as the Result step, the targets beneath, and what happened to one-time effects. */
-function recapHTML(s) {
-  const a = s.attack; if (!a) return '';
-  const sentence = resultSentence({total: a.total, natural: a.d20.natural, isCritical: a.isCritical, isFumble: a.isFumble, rows: a.hit.rows, overall: a.hit.overall});
-  const who = a.hit.rows.length ? a.hit.rows.map(r => `${E(r.name || 'Target')}: ${hitWord(r)}`).join(' · ') : 'No target selected';
-  return `<section class="agp-recap" aria-label="Attack recap">${bannerHTML(a)}${readoutHTML(a)}<p class="agp-recap-line">Attack total ${E(a.total)} · ${who}</p>${grantNotesHTML(s)}<p class="ag-sr-only" role="status" aria-live="polite">${E(sentence)}</p></section>`;
-}
 function grantNotesHTML(s) {
   return (s.grantNotes ?? []).length ? `<ul class="agp-lines agp-grant-notes" role="status" aria-live="polite">${s.grantNotes.map(n => `<li>${E(n)}</li>`).join('')}</ul>` : '';
-}
-function damageBodyHTML(s) {
-  const allTypes = safe(() => foundry.utils.mergeObject(CONFIG.DND5E.damageTypes, CONFIG.DND5E.healingTypes, {inplace: false}), {});
-  const rolls = s.damageRolls ?? [];
-  const rows = damageRows(rolls, allTypes);
-  const summary = recapHTML(s) || standaloneHeadHTML(s);
-  const rowsHtml = rows.map(r => `<li class="agp-drow"><div class="agp-formula"><code>${E(r.formula)}</code> ${r.choices.length
-    ? `<label class="agp-type">Damage type<select name="roll.${r.index}.damageType">${r.choices.map(c => `<option value="${E(c.value)}"${c.value === r.type ? ' selected' : ''}>${E(c.label)}</option>`).join('')}</select></label>`
-    : `<span class="agp-label">${E(r.typeLabel || localize('DND5E.Formula', 'Formula'))}</span>`}</div>`
-    + `${situationalHTML(`roll.${r.index}.situational`, s.form.damageSituational[r.index] ?? '', rows.length > 1 ? r.typeLabel : '')}</li>`).join('');
-  const crit = s.crit ?? {reasons: [], hints: []};
-  const reason = s.form.crit ? (s.form.touched.crit ? 'Ticked by you.' : crit.reasons.join(' ')) : (s.form.touched.crit ? 'Unticked by you.' : '');
-  const critHtml = s.allowCritical === false ? '' : `<div class="agp-toggle"><label class="ag-field ag-field--inline"><input type="checkbox" name="toggle:critical" data-agp-toggle="critical"${s.form.crit ? ' checked' : ''}> ${E(localize('DND5E.CriticalHit', 'Critical Hit'))}</label>`
-    + `<p class="ag-field__hint" role="status" aria-live="polite" data-agp-crit>${E(reason)}</p>${crit.hints.length ? `<ul class="agp-hints">${crit.hints.map(h => `<li>${E(h)}</li>`).join('')}</ul>` : ''}</div>`;
-  const registry = optionsHTML(s, 'damage');
-  return `${summary}<form class="agp-form" id="agp-form" data-agp-form autocomplete="off"><ul class="agp-drows">${rowsHtml || '<li>No damage formula.</li>'}</ul>${rollModeHTML(s)}${critHtml}${registry}</form>${effectsHTML(s)}${s.error ? `<p class="ag-field__hint is-error" role="alert">${E(s.error)}</p>` : ''}`;
-}
-/** 0.42.0: above a roll with no attack: the save DC and ability of a save spell, and who it is for. */
-function saveLineHTML(s) {
-  const info = saveInfo(s.activity, a => safe(() => CONFIG.DND5E.abilities[a]?.label, '') || a);
-  const text = info ? saveText(info) : '';
-  return text ? `<p class="agp-saveline"><i class="fa-solid fa-shield-heart" aria-hidden="true"></i> <strong>${E(text)}</strong></p>` : '';
-}
-function targetsLineHTML(s) {
-  const names = s.targetNames ?? [];
-  const label = s.type === 'heal' ? 'Healing' : 'Targets';
-  return names.length ? `<p class="agp-targets-line">${label}: ${names.map(E).join(', ')}</p>` : '<p class="agp-targets-line ag-field__hint">No target is selected.</p>';
-}
-function standaloneHeadHTML(s) {
-  return s.kind === 'attack' ? '' : `<section class="agp-recap agp-recap--solo" aria-label="${E(wordsFor(s.type).noun)} details">${saveLineHTML(s)}${targetsLineHTML(s)}</section>`;
 }
 function typeInfo(type) {
   const cfg = CONFIG.DND5E?.damageTypes?.[type] ?? CONFIG.DND5E?.healingTypes?.[type];
   return {label: cfg?.label ?? (type || ''), icon: typeof cfg?.icon === 'string' ? cfg.icon : ''};
 }
-function rolledBodyHTML(s) {
-  const parts = s.damageResult ?? [];
-  const sum = parts.reduce((n, r) => n + (Number(r.total) || 0), 0);
-  const crit = parts.some(r => r.critical);
-  const rows = parts.map(r => { const t = typeInfo(r.type);
-    return `<li class="ag-row"><div class="ag-row__main"><span class="ag-row__title">${t.icon ? `<img class="agp-type-icon" src="${E(t.icon)}" alt="" width="16" height="16"> ` : ''}${E(r.formula)}${t.label ? ` ${E(t.label)}` : ''} = ${E(r.total)}</span></div></li>`; }).join('');
-  const kinds = [...new Set(parts.map(r => typeInfo(r.type).label).filter(Boolean))].join(', ');
-  const w = wordsFor(s.type);
-  const names = (s.targetNames ?? []);
-  return `<div class="agp-result">${recapHTML(s) || saveLineHTML(s)}<p class="agp-banner agp-banner--${crit ? 'crit' : 'hit'}" role="status" aria-live="polite"><i class="fa-solid ${crit ? 'fa-burst' : w.icon}" aria-hidden="true"></i> ${crit ? w.critDone : w.done}</p>`
-    + `<div class="agp-readout"><div class="agp-totalbox"><span class="agp-label">${w.noun}</span><span class="agp-big">${E(sum)}</span></div>${kinds ? `<span class="agp-label">${E(kinds)}</span>` : ''}</div>`
-    + (s.kind !== 'attack' ? `<p class="agp-targets-line">${s.type === 'heal' ? 'Healing' : 'Targets'}: ${names.length ? names.map(E).join(', ') : 'none selected'}</p>` : '')
-    + `<ul class="ag-rows">${rows}</ul><p class="ag-field__hint">${w.posted}</p>`
-    + `<p class="ag-sr-only" role="status" aria-live="polite">${w.noun} rolled: ${E(sum)} total${crit ? ', critical hit' : ''}.</p></div>`;
+/* ---------- the one surface (0.2.0) ---------- */
+/* Attack, result and damage are one surface that updates in place. Everything a viewer sees of a target passes through buildTargetView (visibility-core.mjs). */
+const isGM = () => safe(() => game.user?.isGM === true, false);
+const ORD = n => `${n}${[, 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th'}`;
+function kindLine(s) {
+  const who = s.actor?.name ?? '';
+  const spell = s.item?.type === 'spell';
+  const lvl = Number(s.item?.system?.level);
+  const what = s.type === 'heal' ? 'Healing' : s.type === 'save' ? 'Saving throw' : s.type === 'damage' ? 'Damage'
+    : safe(() => /sak$/.test(s.activity.getActionType(s.form.selects.attackMode ?? s.config?.attackMode)), false) ? 'Spell attack' : 'Weapon attack';
+  return [who, spell && lvl > 0 ? `Spell, ${ORD(lvl)} level` : what].filter(Boolean).join(' · ');
 }
-/** The finished cast of an activity with no roll of its own (a save spell, a utility, a check). */
+const COVER_TEXT = {half: 'Half cover', threeQuarters: 'Three-quarters cover', total: 'Total cover'};
+const coverText = c => (c && COVER_TEXT[c.status] ? `${COVER_TEXT[c.status]}${c.bonus ? ` (+${c.bonus} AC)` : ''}` : '');
+/** The damage rows to preview: from dnd5e's damage config for an attack, from the built rolls for the damage steps. */
+const formulaOf = (r, cfg) => safe(() => CONFIG.Dice.DamageRoll.fromConfig({parts: [...(r.parts ?? [])], data: r.data ?? {}, options: {...(r.options ?? {})}}, cfg)?.formula, '') || (r.parts ?? []).join(' + ');
+function damagePreview(s) {
+  if (s.kind === 'attack' && !s.damageRolls) {
+    return safe(() => {
+      const o = s.attack?.roll?.options ?? {};
+      const cfg = s.activity.getDamageConfig({ability: o.ability ?? s.form.selects.ability ?? s.config.ability, attackMode: o.attackMode ?? s.form.selects.attackMode ?? s.config.attackMode, isCritical: false});
+      return (cfg?.rolls ?? []).map(r => ({type: r.options?.type ?? '', formula: formulaOf(r, cfg)})).filter(r => r.formula);
+    }, []);
+  }
+  return (s.damageRolls ?? []).map(r => ({type: r.options?.type ?? '', formula: r.formula ?? ''}));
+}
+function damageAverage(rows) {
+  if (!rows.length) return null;
+  let avg = 0, crit = 0;
+  for (const r of rows) { const a = averageFormula(r.formula); if (a.avg === null) return {avg: null, critAvg: null}; avg += a.avg; crit += a.critAvg; }
+  return {avg, critAvg: crit};
+}
+const typeLabelOf = t => typeInfo(t).label;
+/** The targets of this session as raw lists plus the hit rows, per step. */
+function rawTargets(s) {
+  if (s.attack) return {list: s.attack.targets, rows: s.attack.hit.rows};
+  if (s.kind === 'attack' && s.step === 'attack') return {list: applyCoverToTargets(currentTargets(), coverOverrides(s), coverBonuses()), rows: []};
+  const descs = s.damage?.message?.data?.system?.targets;
+  return {list: descs ? targetsOf({system: {targets: descs}}) : [], rows: []};
+}
+/** The target cards for the viewer. Raw facts are read here and leave through buildTargetView only. */
+function targetCards(s, preview) {
+  const {list, rows} = rawTargets(s);
+  const level = visibilityLevel(), gm = isGM(), auto = autoReveal(), revealed = currentReveals();
+  const parts = preview.avg !== null && preview.rows.length ? preview.rows.map(r => ({value: Math.floor(averageFormula(r.formula).avg ?? 0), type: r.type})) : null;
+  const sum = (s.damageResult ?? []).reduce((n, r) => n + (Number(r.total) || 0), 0);
+  const save = s.type === 'save' ? [...(s.activity.save?.ability ?? [])][0] : undefined;
+  return list.map((t, i) => {
+    const row = rows[i];
+    const rev = isRevealed({autoReveal: auto, revealed, key: t.token, hitNow: row?.hit === true});
+    const raw = rawTargetFacts(t, {statusName, distance: s.facts?.distances?.find(d => d.key === t.token)?.feet, cover: coverText(t.cover), damageParts: parts, saveAbility: save});
+    raw.ac = t.ac ?? null;
+    const view = buildTargetView(raw, {gm, level, revealed: rev});
+    const done = s.step === 'rolled' && sum > 0 && row?.hit !== false;
+    const outcome = !row ? null : row.hit === true ? {tone: 'ok', text: `${s.attack.isCritical ? 'Critical hit' : 'Hit'}${done ? ` · ${sum}` : ''}`} : row.hit === false ? {tone: 'danger', text: 'Miss'} : {tone: '', text: 'Compare with AC'};
+    return {id: String(i), view, outcome, open: Boolean(s.ui.open[String(i)]), showAcSlot: Boolean(row) || s.step === 'attack'};
+  });
+}
+function contextModel(s, cards) {
+  const facts = [];
+  const used = actionUsed(s.actor);
+  if (used !== null && s.activity?.activation?.type === 'action') facts.push({text: 'Action', dot: used ? 'used' : 'free'});
+  const near = cards.map(c => c.view.range).filter(Boolean)[0];
+  if (s.kind === 'attack' || s.type === 'attack') {
+    const melee = safe(() => /^m/.test(s.activity.getActionType(s.form.selects.attackMode ?? s.config?.attackMode)), false);
+    const reach = safe(() => s.item.system.range, {});
+    facts.push({text: near ? `${melee ? 'Melee' : 'Ranged'} · ${near}` : reach?.value ? `Range ${reach.value}${reach.units ? ` ${reach.units}` : ' ft'}` : melee ? 'Melee' : 'Ranged'});
+  } else if (s.activity?.range?.value) facts.push({text: `Range ${s.activity.range.value} ${s.activity.range.units || 'ft'}`});
+  for (const l of s.cast?.lines ?? []) facts.push({text: l});
+  const chips = [];
+  const o = s.dialog?.options ?? {};
+  const mastery = (o.masteryOptions ?? []).find(x => String(x.value) === String(s.form.selects.mastery));
+  if (mastery?.label) chips.push({text: `Mastery: ${mastery.label}`});
+  if (s.kind === 'attack') {
+    const m = s.form.mode;
+    chips.push({badge: true, text: m === ADV.ADVANTAGE ? 'Advantage' : m === ADV.DISADVANTAGE ? 'Disadvantage' : 'Normal roll', tone: m === ADV.ADVANTAGE ? 'ok' : m === ADV.DISADVANTAGE ? 'danger' : ''});
+    const g = s.rolledGrants ?? s.grants;
+    const reasons = g ? [...g.advantage, ...g.disadvantage].map(x => ({label: x.label, who: x.who})) : [];
+    for (const text of reasonChips(reasons, {gm: isGM()}, visibilityLevel())) chips.push({text});
+  }
+  return {facts, chips};
+}
+function attackTileModel(s, cards, preview) {
+  const formula = s.attack?.formula || safe(() => attackBuild(s)[0]?.formula, '') || '';
+  const toHit = toHitParts(formula);
+  return attackTiles({toHit, mode: s.attack?.roll?.options?.advantageMode ?? s.form.mode, triple: s.form.toggles.tripleAdvantage === true, critMin: safe(() => s.activity.criticalThreshold, 20),
+    damage: preview.avg === null ? null : {avg: preview.avg, critAvg: preview.critAvg}, targets: cards.map(c => c.view)});
+}
+function saveModel(s) {
+  const info = saveInfo(s.activity, a => safe(() => CONFIG.DND5E.abilities[a]?.label, '') || a);
+  return info ? {dc: info.dc, ability: info.abilities.join(' or '), onSave: info.onSave} : null;
+}
+function resultModel(s) {
+  const a = s.attack;
+  if (a) {
+    const ban = bannerFor(a), mod = Number.isFinite(a.total) && Number.isFinite(a.d20.natural) ? a.total - a.d20.natural : null;
+    const notes = [];
+    if (a.d20.natural === 20) notes.push('Natural 20');
+    if (a.d20.count === 3) notes.push('Three d20 rolled, highest kept');
+    if (a.otherTotal !== undefined) notes.push(`Lucky: the other roll totalled ${a.otherTotal}`);
+    if (s.reroll?.sentence) notes.push(s.reroll.sentence);
+    const ctx = toggleCtx(s, 'result');
+    const lines = optionToggles('result', ctx).filter(t => t.kind !== 'toggle').map(t => (t.kind === 'action' || t.kind === 'note' ? optionLines(t, ctx).map(l => `<p class="agp-line">${E(l)}</p>`).join('') : '')).join('');
+    return {dice: a.d20.results.map(r => ({value: r.value, kept: r.kept, nat: r.value === 20 || r.value === 1})), math: mod === null ? '' : `${mod < 0 ? '-' : '+'} ${Math.abs(mod)} =`, total: a.total,
+      cls: ban.cls, icon: ban.icon, text: ['hit', 'crit'].includes(ban.cls) ? `${ban.text} · ${a.total}` : ban.text, notes,
+      extraHtml: `${lines}${grantNotesHTML(s)}${s.error ? `<p class="ag-field__hint is-error" role="alert">${E(s.error)}</p>` : ''}`};
+  }
+  if (s.step === 'rolled') {
+    const parts = s.damageResult ?? [], sum = parts.reduce((n, r) => n + (Number(r.total) || 0), 0), crit = parts.some(r => r.critical), w = wordsFor(s.type);
+    return {dice: [], math: '', total: sum, cls: crit ? 'crit' : 'hit', icon: crit ? 'fa-burst' : w.icon, text: crit ? w.critDone : w.done, notes: [], extraHtml: s.error ? `<p class="ag-field__hint is-error" role="alert">${E(s.error)}</p>` : ''};
+  }
+  return null;
+}
+function damageModel(s, preview) {
+  const w = wordsFor(s.type);
+  if (s.step === 'rolled') {
+    const rows = (s.damageResult ?? []).map(r => ({type: typeLabelOf(r.type) || w.noun, formula: r.formula, right: `<strong>${E(r.total)}</strong>`}));
+    return {title: w.noun, hint: 'Rolled', rows};
+  }
+  const allTypes = safe(() => foundry.utils.mergeObject(CONFIG.DND5E.damageTypes, CONFIG.DND5E.healingTypes, {inplace: false}), {});
+  const built = s.step === 'damage' ? damageRows(s.damageRolls ?? [], allTypes) : [];
+  const rows = preview.rows.map((r, i) => {
+    const a = averageFormula(r.formula);
+    const choice = built[i]?.choices?.length ? `<label class="agp-type">Damage type<select name="roll.${i}.damageType">${built[i].choices.map(c => `<option value="${E(c.value)}"${c.value === built[i].type ? ' selected' : ''}>${E(c.label)}</option>`).join('')}</select></label>` : '';
+    return {type: typeLabelOf(r.type) || w.noun, formula: r.formula, right: a.avg === null ? '' : `<span class="agp-math">avg ${E(fmt1(a.avg))}${s.type === 'heal' ? '' : ` · crit ${E(fmt1(a.critAvg))}`}</span>`, typeSelect: choice};
+  });
+  return {title: s.kind === 'attack' ? 'Damage on a hit' : w.noun, hint: 'Not rolled yet', rows};
+}
+/** The Roll options fold: the attack form, then the damage extras (a rider such as Sneak Attack, a grip), or the damage form on the damage step. */
+function foldBody(s) {
+  if (s.step === 'damage') {
+    const rows = damageRows(s.damageRolls ?? [], safe(() => foundry.utils.mergeObject(CONFIG.DND5E.damageTypes, CONFIG.DND5E.healingTypes, {inplace: false}), {}));
+    const sit = rows.map(r => situationalHTML(`roll.${r.index}.situational`, s.form.damageSituational[r.index] ?? '', rows.length > 1 ? r.typeLabel : '')).join('');
+    const crit = s.crit ?? {reasons: [], hints: []};
+    const reason = s.form.crit ? (s.form.touched.crit ? 'Ticked by you.' : crit.reasons.join(' ')) : (s.form.touched.crit ? 'Unticked by you.' : '');
+    const critHtml = s.allowCritical === false ? '' : `<div class="agp-toggle"><label class="ag-field ag-field--inline"><input type="checkbox" name="toggle:critical" data-agp-toggle="critical"${s.form.crit ? ' checked' : ''}> ${E(localize('DND5E.CriticalHit', 'Critical Hit'))}</label>`
+      + `<p class="ag-field__hint" role="status" aria-live="polite" data-agp-crit>${E(reason)}</p>${crit.hints.length ? `<ul class="agp-hints">${crit.hints.map(h => `<li>${E(h)}</li>`).join('')}</ul>` : ''}</div>`;
+    return `${sit}${rollModeHTML(s)}${critHtml}${optionsHTML(s, 'damage')}${effectsHTML(s)}`;
+  }
+  if (s.step === 'attack') {
+    const o = s.dialog.options ?? {};
+    const abilityOpts = (o.abilityOptions ?? []).length > 1 ? o.abilityOptions : [];
+    const fields = [['ability', 'Ability', abilityOpts], ['attackMode', 'Attack mode', o.attackModeOptions ?? []], ['ammunition', 'Ammunition', o.ammunitionOptions ?? []], ['mastery', 'Mastery', o.masteryOptions ?? []]]
+      .filter(([, , list]) => list.length).map(([k, l, list]) => selectField(k, l, list.map(x => ({value: x.value, label: x.label})), s.form.selects[k])).join('');
+    return `<div class="agp-formula"><span class="agp-label">Attack roll</span><code data-agp-formula>${E(safe(() => attackBuild(s)[0]?.formula, '') || '')}</code></div>${fields}${situationalHTML('situational', s.form.situational)}${rollModeHTML(s)}${modeHTML(s)}${optionsHTML(s, 'attack')}${damageExtrasHTML(s)}${effectsHTML(s)}`;
+  }
+  if (s.step === 'result' && hasDamage(s.activity)) return `${damageExtrasHTML(s)}${rollModeHTML(s)}`;
+  return '';
+}
+/** The damage-step options (a rider, a grip, a bonus die) set before a combined roll; their state is kept in the same form and used when the damage is rolled. */
+function damageExtrasHTML(s) {
+  if (s.kind !== 'attack' || !hasDamage(s.activity)) return '';
+  const html = optionsHTML(s, 'damage');
+  return html ? `<div class="agp-extras"><span class="agp-lbl">Damage options</span>${html}</div>` : '';
+}
+/** Who can reroll, as the one bar's sources. */
+function rerollSourcesFor(s) {
+  if (s.step !== 'result' || !s.attack || !rerollOffer() || hiddenOptions().includes('reroll')) return [];
+  const lucky = findLucky(s.actor);
+  return rerollSources(toggleCtx(s, 'result')).map(x => ({id: x.id, label: x.id === 'lucky' ? 'Lucky' : 'Inspiration', left: x.id === 'lucky' ? lucky?.left ?? null : 1}));
+}
+/** A roll that is finished: damage rolled, or an attack that missed or has no damage. */
+const finishedRoll = s => Boolean(s) && s.kind !== 'multi' && (s.step === 'rolled' || (s.step === 'result' && (!hasDamage(s.activity) || s.attack?.hit.overall === 'miss')));
+/** What may close by itself: a finished roll outside a Multiattack, or a finished Multiattack. Inside one, Continue moves on. */
+const terminalState = s => Boolean(s) && (s.kind === 'multi' ? s.run.phase === 'done' : !s.multi && finishedRoll(s));
+/** A finished attack of a Multiattack goes back to the sequence by itself while "Roll all remaining attacks" runs. */
+function afterTerminal(s) { if (s?.multi && multi.isRollAll(s) && finishedRoll(s) && session === s) queueMicrotask(() => finishMulti(s)); }
+function finishMulti(s) {
+  if (session !== s) return false;
+  const damage = (s.damageResult ?? []).reduce((n, r) => n + (Number(r.total) || 0), 0);
+  return multi.finishAttack(s, {outcome: entryOutcome(s.attack), total: s.attack?.total ?? null, damage});
+}
+function surfaceFooter(s) {
+  const a = s.attack, sources = rerollSourcesFor(s);
+  const f = footerModel({step: s.step, hasDamage: s.kind === 'attack' ? hasDamage(s.activity) : true, overall: a?.hit.overall ?? 'unknown', choice: rollChoice(), mode: s.form.mode,
+    canReroll: sources.length > 0 && !s.ui.ask, attack: s.kind === 'attack', damageWord: s.type === 'heal' ? 'healing' : 'damage'});
+  if (s.multi && finishedRoll(s)) { f.primary = {action: 'agp-multi-next', label: multi.left() > 1 ? 'Next attack' : 'Finish Multiattack'}; f.menu = []; }
+  f.menuOpen = s.ui.menu === true && f.menu.length > 0;
+  let note = '';
+  if (s.step === 'attack') note = rollChoice() === 'both' && hasDamage(s.activity) ? 'Remembers your last choice: Roll attack and damage.' : '';
+  else if (s.step === 'result' && hasDamage(s.activity)) note = a?.hit.overall === 'miss' ? 'Damage not rolled because the attack missed.' : 'It hit: roll damage now, or close.';
+  const arm = terminalState(s) && autoCloseOn() && !closer.kept && !closer.paused;
+  const status = s.ui.note || [note, statusLine({step: 'terminal', autoCloseOn: arm, kept: closer.kept})].filter(Boolean).join(' ');
+  return {f, status};
+}
+function surfaceBody(s) {
+  const preview = damagePreview(s);
+  const avg = damageAverage(preview);
+  const p = {rows: preview, avg: avg?.avg ?? null, critAvg: avg?.critAvg ?? null};
+  const cards = targetCards(s, p);
+  const views = cards.map(c => c.view);
+  const tiles = s.kind === 'attack' ? attackTileModel(s, cards, p) : effectTiles({kind: s.type, save: saveModel(s), targets: views, damage: avg ? {avg: p.avg, critAvg: p.critAvg} : null});
+  const sources = rerollSourcesFor(s);
+  const bar = s.ui.ask ? rerollBar({sources, chosen: s.ui.source, dontAsk: false, state: s.reroll ?? {}}) : null;
+  const fold = foldBody(s);
+  const heading = s.type === 'heal' ? 'Healing' : cards.length > 1 ? 'Targets' : 'Target';
+  const inner = `${s.multi ? sequenceHTML(s.multi.run) : ''}${tilesHTML(tiles)}${contextHTML(contextModel(s, cards))}${resultHTML(resultModel(s))}${targetsHTML(cards, heading)}${damageHTML(damageModel(s, p))}`
+    + (fold ? foldHTML({open: s.ui.fold === true, label: 'Roll options', body: fold}) : '') + rerollBarHTML(bar);
+  return `<form class="agp-form" id="agp-form" data-agp-form autocomplete="off">${inner}</form>`;
+}
+function historyPop(s) {
+  if (!s.ui.hist) return '';
+  return historyPopHTML(listHTML(entries().slice(0, 5), {showWho: showAllEnabled()}), 'Open full history…');
+}
+function surfaceHTMLFor(s) {
+  const { f, status } = surfaceFooter(s);
+  return surfaceHTML({step: s.step, head: {img: s.activity?.img || s.item?.img, title: s.item?.name ?? (s.type === 'heal' ? 'Healing' : 'Attack'), line: kindLine(s), gm: isGM(), historyOpen: s.ui.hist === true},
+    body: surfaceBody(s), footer: f, status, pop: historyPop(s)});
+}
+
 function castDoneHTML(s) {
   const verb = castVerb(s.activity).step, lines = s.cast?.lines ?? [];
   const more = s.type === 'save' ? `<p class="ag-field__hint">The targets roll their saves from the chat card.${canRollDamage(s) ? ' Roll the damage here, or with the card\'s Damage button.' : ''}</p>` : '';
@@ -1038,33 +1221,36 @@ function footerHTML(s) {
   const L = (action, text, attrs = '') => button(action, text, {kind: 'ghost', attrs});
   const P = (action, text, extra = '') => button(action, text, {kind: 'primary', attrs: `data-agp-primary ${extra}`});
   switch (s.step) {
-    case 'attack': return `<footer class="ag-footer">${L('agp-cancel', 'Cancel')}<span class="ag-footer__status"></span><button type="submit" form="agp-form" class="ag-btn ag-btn--primary" data-agp-primary>Roll attack</button></footer>`;
-    case 'rolling': return `<footer class="ag-footer">${L('agp-cancel', 'Close')}<span class="ag-footer__status" role="status">Rolling…</span></footer>`;
-    case 'result': {
-      const a = s.attack, dmg = hasDamage(s.activity);
-      if (!dmg) return `<footer class="ag-footer"><span class="ag-footer__status"></span>${P('agp-cancel', 'Close')}</footer>`;
-      if (a?.hit.overall === 'miss') return `<footer class="ag-footer">${L('agp-continue', 'Roll damage anyway')}<span class="ag-footer__status"></span>${P('agp-cancel', 'Close')}</footer>`;
-      return `<footer class="ag-footer">${L('agp-cancel', 'Close')}<span class="ag-footer__status"></span>${P('agp-continue', 'Continue to damage')}</footer>`;
-    }
-    case 'damage': return `<footer class="ag-footer">${s.attack ? L('agp-back', 'Back to result') : L('agp-cancel', 'Cancel')}<span class="ag-footer__status"></span><button type="submit" form="agp-form" class="ag-btn ag-btn--primary" data-agp-primary>${wordsFor(s.type).roll}</button></footer>`;
     case 'done': if (canRollDamage(s)) return `<footer class="ag-footer">${L('agp-cancel', 'Close')}<span class="ag-footer__status"></span>${P('agp-roll-damage', 'Roll damage')}</footer>`; return `<footer class="ag-footer"><span class="ag-footer__status"></span>${P('agp-cancel', 'Close')}</footer>`;
     case 'cast': return `<footer class="ag-footer">${L('agp-cancel', 'Cancel')}<span class="ag-footer__status"></span><button type="submit" form="agp-form" class="ag-btn ag-btn--primary" data-agp-primary>${E(castVerb(s.activity).button)}</button></footer>`;
     case 'using': return `<footer class="ag-footer">${L('agp-cancel', 'Close')}<span class="ag-footer__status" role="status">${E(castVerb(s.activity).step === 'Cast' ? 'Casting…' : 'Using…')}</span></footer>`;
     default: return `<footer class="ag-footer"><span class="ag-footer__status"></span>${P('agp-cancel', 'Close')}</footer>`;
   }
 }
+/** The Multiattack steps: pick an option, then the sequence with a target for each attack. */
+function multiHTMLFor(s) {
+  const r = s.run, f = footerForRun(r);
+  if (r.pending) f.primary = {...f.primary, disabled: true};
+  f.menuOpen = s.ui.menu === true && f.menu.length > 0;
+  const used = actionUsed(s.actor);
+  const ctx = used === null ? '' : contextHTML({facts: [{text: 'Action', dot: used ? 'used' : 'free'}], chips: []});
+  const status = s.ui.note || (r.phase === 'pick' ? 'Choose how to spend the action.' : r.phase === 'done' ? (closer.kept ? 'Stays open until you close it.' : autoCloseOn() ? `Closes in ${AUTO_CLOSE_MS / 1000} s.` : '') : r.pending ? 'Waiting for dnd5e…' : 'Each attack is used on its own: ammunition and charges are taken once per attack.');
+  return surfaceHTML({step: 'multi', head: {img: s.activity?.img || s.item?.img, title: s.item?.name ?? 'Multiattack', line: [s.actor?.name, 'Multiattack'].filter(Boolean).join(' · '), gm: isGM(), historyOpen: s.ui.hist === true},
+    body: `<form class="agp-form" id="agp-form" data-agp-form autocomplete="off">${ctx}${phaseBody(r, targetChoices())}</form>`, footer: f, status, pop: historyPop(s)});
+}
+const CAST_STEPS = new Set(['cast', 'using', 'done', 'stalled']);
 export function panelHTML(s) {
   if (!s) return '<div class="agp"><p>No roll.</p></div>';
+  if (s.kind === 'multi') return multiHTMLFor(s);
+  if (!CAST_STEPS.has(s.step)) return surfaceHTMLFor(s);
   const body = s.step === 'cast' ? castBodyHTML(s.model, s.error) : s.step === 'using' ? `<p class="agp-busy" role="status" aria-busy="true">${E(castVerb(s.activity).step === 'Cast' ? 'Casting…' : 'Using…')}</p>`
-    : s.step === 'done' ? castDoneHTML(s) : s.step === 'stalled' ? castStalledHTML(s)
-    : s.step === 'attack' ? attackBodyHTML(s) : s.step === 'result' ? resultBodyHTML(s) : s.step === 'damage' ? damageBodyHTML(s)
-    : s.step === 'rolled' ? rolledBodyHTML(s) : `<p class="agp-busy" role="status" aria-busy="true">Rolling…</p>`;
+    : s.step === 'done' ? castDoneHTML(s) : castStalledHTML(s);
   return `<div class="agp" data-step="${E(s.step)}">${headHTML(s)}${castLineHTML(s)}<div class="agp-scroll">${body}</div>${footerHTML(s)}</div>`;
 }
 export function panelHelpHtml() {
   return `<p>The panel's first step, <strong>Cast</strong> (or <strong>Use</strong> for an item or feature), replaces dnd5e's usage window when there is something to choose: the spell slot level with the slots you have left, what changes at that level, whether you will start or end concentration, the costs (slots, charges, uses, ammunition, item quantity) and whether a template is placed. Press <em>Cast spell</em> and dnd5e takes the costs once and posts the card; when a cast places a template the window steps aside while you place it and comes back afterwards; a save spell then offers <em>Roll damage</em> on the finished card; the cast is recorded in the History and the damage or healing you roll next fills in the same entry; the same window then carries on to the attack, the damage or the healing. A cantrip or an item with nothing to choose skips this step. Everything shown is what dnd5e works out; <em>Use dnd5e's dialogs</em> in the window menu opens dnd5e's own usage window instead, and <em>Start with the Cast step</em> in Rolls turns the step off.</p><p>The Combat Rolls panel replaces dnd5e's attack, damage and healing roll windows when you use an item or activity. Roll the attack, see the result and the targets, then roll the damage in the same window. Healing (such as Cure Wounds) and the damage of save spells and damage-only activities (such as Fireball) open the same panel in two steps: configure, then the result with a big total, the breakdown and the targets. A save spell shows its save DC above; the targets roll their own saves from the chat card.</p>`
-    + `<ul><li>The <strong>History</strong> button (clock) in the header opens your last 25 actions, newest first, with the rolls, results, damage or healing and a time. Clear history is at the bottom of that window.</li></ul>`
-    + `<ul><li>The Result step shows Hit or Miss only. A target's AC is shown after a hit, never after a miss (the GM can turn on AC on misses in Rolls).</li><li><strong>Auto-advance</strong> moves to damage by itself when the attack hits a target (kept for you on this browser). Off, the panel waits on the result with Continue to damage.</li>`
+    + `<ul><li>The <strong>History</strong> button (clock) in the header opens a popover with your last five actions; <strong>Open full history…</strong> shows the last 25 with the rolls, results, damage or healing and a time. Clear history is at the bottom of that window.</li></ul>`
+    + `<ul><li>What you see of a target is up to your GM: hit or miss only, health and conditions, or everything. A target's AC is shown to players once a hit lands on it when the GM has <strong>Auto reveal AC on first hit</strong> on.</li><li>The big button rolls the attack and the damage; its arrow offers <strong>Roll attack only</strong> and <strong>Roll at normal</strong>. The panel closes a few seconds after a roll unless you press <strong>Keep open</strong>.</li>`
     + `<li><strong>Triple advantage</strong> rolls three d20 and keeps the highest, when you roll with Advantage.</li>`
     + `<li><strong>Critical hit</strong> is ticked for a critical attack roll. Other cases (a Paralyzed or Unconscious target within 5 feet) are suggested in a note, and you can always tick it yourself.</li>`
     + `<li><strong>Use dnd5e's dialogs</strong> in the window menu opens dnd5e's own window for this roll. Turn the panel off for good in the Combat Rolls options (Configure Settings, Ashen Gate | Combat Rolls).</li>`
@@ -1072,7 +1258,7 @@ export function panelHelpHtml() {
     + `<li><strong>Cover</strong> on the target (half +2, three-quarters +5) is already in its AC; the result shows it. Pick a different cover per target on the Attack step if the token is wrong. Total cover cannot be targeted. The roll itself does not change.</li>`
     + `<li><strong>Once-per-turn damage</strong> such as Sneak Attack is a tick on the Damage step. After you roll damage with it ticked it shows Used this turn until your next turn in combat, the end of combat, or Reset. Outside combat it stays until Reset or the next combat round.</li>`
     + `<li><strong>Two-handed grip</strong> switches a versatile weapon between its normal and versatile damage.</li>`
-    + `<li><strong>Reroll</strong> on the Result step spends Heroic Inspiration (you keep the replacement roll) or a Luck Point (you keep the higher roll) after you confirm. It posts a second attack roll marked as a reroll and uses no ammunition. Halfling Lucky is already built into the roll.</li>`
+    + `<li><strong>Reroll…</strong> opens one bar for Heroic Inspiration (you keep the replacement roll) and Lucky (you keep the higher roll); confirm there. <strong>Don't ask again</strong> hides the offer. It posts a second attack roll marked as a reroll and uses no ammunition. Halfling Lucky is already built into the roll.</li>`
     + `<li><strong>Reminders</strong> are short notes about long range, a hostile creature next to you, Prone and unseen creatures, and weapon mastery. They never change a roll.</li>`
     + `<li>Hide any of these for yourself in Rolls, Combat Rolls panel, Panel options.</li>`
     + `<li>Esc closes the panel without rolling.</li></ul>`;
@@ -1085,6 +1271,7 @@ function updatePreview(content) {
     refreshAttackEffects(s);
     const f = content.querySelector('[data-agp-formula]'); if (f) f.textContent = safe(() => attackBuild(s)[0]?.formula, '') || '';
     const r = content.querySelector('[data-agp-why]'); if (r) r.innerHTML = whyHTML(s);
+    refreshTiles(content, s);
     for (const x of content.querySelectorAll('[data-agp-mode]')) x.setAttribute('aria-checked', String(Number(x.dataset.agpMode) === s.form.mode));
     const ctx = toggleCtx(s, 'attack');
     for (const el of content.querySelectorAll('[data-agp-lines]')) {
@@ -1093,23 +1280,31 @@ function updatePreview(content) {
     }
   } else if (s.step === 'damage') {
     s.damageRolls = safe(() => damageBuild(s), s.damageRolls);
-    const rows = content.querySelectorAll('.agp-drow code'); (s.damageRolls ?? []).forEach((roll, i) => { if (rows[i]) rows[i].textContent = roll.formula; });
+    const rows = content.querySelectorAll('.agp-dr .f'); (s.damageRolls ?? []).forEach((roll, i) => { if (rows[i]) rows[i].textContent = roll.formula; });
     if (rows.length !== (s.damageRolls ?? []).length) panel?.render();
   }
 }
+/** The tiles and chips depend on the mode, the bonus and the targets: refreshed in place, so typing in a field keeps its caret. */
+function refreshTiles(content, s) {
+  const tiles = content.querySelector?.('.agp-tiles'), ctx = content.querySelector?.('.agp-ctx');
+  if (!tiles && !ctx) return;
+  const preview = damagePreview(s), avg = damageAverage(preview), cards = targetCards(s, {rows: preview, avg: avg?.avg ?? null, critAvg: avg?.critAvg ?? null});
+  if (tiles) tiles.outerHTML = tilesHTML(attackTileModel(s, cards, {avg: avg?.avg ?? null, critAvg: avg?.critAvg ?? null}));
+  if (ctx) ctx.outerHTML = contextHTML(contextModel(s, cards));
+}
 function bindPanel(content) {
   const s = session; if (!s) return;
-  content.querySelector('[data-agp-auto]')?.addEventListener('click', ev => {
-    const next = !(ev.currentTarget.getAttribute('aria-pressed') === 'true');
-    ev.currentTarget.setAttribute('aria-pressed', String(next));
-    try { game.settings.set(ID, SETTING.AUTO, next)?.catch?.(() => {}); } catch { /* not remembered */ }
-  });
   const img = content.querySelector('[data-agp-icon]');
   img?.addEventListener('error', () => { const f = globalThis.document?.createElement('span'); if (f) { f.className = 'agp-icon agp-icon--fallback'; f.setAttribute('aria-hidden', 'true'); f.innerHTML = '<i class="fa-solid fa-hand-fist"></i>'; img.replaceWith(f); } });
   const form = content.querySelector('[data-agp-form]');
-  form?.addEventListener('submit', ev => { ev.preventDefault(); if (s.step === 'cast') castNow(s); else if (s.step === 'attack') submitAttack(s); else if (s.step === 'damage') submitDamage(s); });
-  form?.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.preventDefault(); cancel(); } });
-  content.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !ev.defaultPrevented) { ev.preventDefault(); cancel(); } });
+  form?.addEventListener('submit', ev => { ev.preventDefault(); if (s.step === 'cast') castNow(s); else if (s.step === 'attack') submitAttack(s, {}); else if (s.step === 'damage') submitDamage(s); });
+  // Esc closes an open menu, the History or the reroll bar first, then the panel.
+  content.addEventListener('keydown', ev => {
+    if (ev.key !== 'Escape' || ev.defaultPrevented) return;
+    ev.preventDefault();
+    if (s.ui?.menu || s.ui?.hist || s.ui?.ask) { s.ui.menu = s.ui.hist = s.ui.ask = false; panel?.render(); } else cancel();
+  });
+  content.addEventListener('click', ev => { if (s.ui?.menu && !ev.target?.closest?.('.agp-split')) { s.ui.menu = false; panel?.render(); } });
   form?.addEventListener('input', ev => {
     const t = ev.target, name = t.name ?? '';
     if (name === 'situational') s.form.situational = t.value;
@@ -1122,6 +1317,7 @@ function bindPanel(content) {
     if (s.step === 'cast') { castChanged(s, ev); return; }
     const t = ev.target, name = t.name ?? '';
     if (name === 'rollMode') { s.form.rollMode = t.value; return; }
+    if (t.dataset.action === 'agp-reroll-dontask') return;
     if (t.dataset.agpField !== undefined) {
       s.form.fields[name] = t.value;
       if (name.startsWith('die:')) rememberDie(s, name.slice(4), t.value);
@@ -1141,16 +1337,45 @@ function bindPanel(content) {
     for (const x of content.querySelectorAll('[data-agp-mode]')) x.setAttribute('aria-checked', String(x === b));
     updatePreview(content);
   });
+  for (const el of content.querySelectorAll('[data-agp-multi-target]')) el.addEventListener('change', () => { multi.target(el.dataset.agpMultiTarget, el.value); });
   const radios = content.querySelector('[role="radiogroup"]'); if (radios) bindRadioGroups(radios);
-  for (const b of content.querySelectorAll('[data-action]')) b.addEventListener('click', () => {
-    const a = b.dataset.action;
-    if (a === 'agp-cancel') cancel();
-    else if (a === 'agp-back') backToResult(s);
-    else if (a === 'agp-continue') { s.error = ''; startDamage(s); }
-    else if (a === 'agp-roll-damage') rollDamageFromCast(s);
-    else if (a === 'agp-run') runAction(s, b.dataset.agpRun);
-    else if (a === 'agp-history') openHistory();
-  });
+  for (const b of content.querySelectorAll('[data-action]')) b.addEventListener('click', () => { runAction2(s, b.dataset.action, b); });
+}
+const remember = (key, value) => { try { game.settings.set(ID, key, value)?.catch?.(() => {}); } catch { /* not remembered */ } };
+/** One click on a button of the panel. Public so the click-count tests can drive the same paths the buttons do. */
+export function runAction2(s, a, b = null) {
+  const ui = s.ui;
+  switch (a) {
+    case 'agp-cancel': case 'agp-close': cancel(); return;
+    case 'agp-done': doneNow(); return;
+    case 'agp-keep': closer.keep(); ui.menu = false; panel?.render(); return;
+    case 'agp-back': backToResult(s); return;
+    case 'agp-submit': submitDamage(s); return;
+    case 'agp-roll-both': remember(SETTING.ROLL_CHOICE, 'both'); submitAttack(s, {chain: true}); return;
+    case 'agp-roll-attack': remember(SETTING.ROLL_CHOICE, 'attack'); submitAttack(s, {chain: false}); return;
+    case 'agp-roll-normal': submitAttack(s, {normal: true}); return;
+    case 'agp-continue': s.error = ''; s.autoDamage = true; ui.menu = false; startDamage(s); return;
+    case 'agp-continue-crit': s.error = ''; s.autoDamage = true; s.forceCrit = true; ui.menu = false; startDamage(s); return;
+    case 'agp-menu': ui.menu = !ui.menu; panel?.render(); return;
+    case 'agp-fold': ui.fold = !ui.fold; panel?.render(); return;
+    case 'agp-target': { const id = b?.dataset?.agpTarget; if (id !== undefined) ui.open[id] = !ui.open[id]; panel?.render(); return; }
+    case 'agp-history': if (s.kind === 'cast') { openHistory(); return; } ui.hist = !ui.hist; panel?.render(); return;
+    case 'agp-history-full': ui.hist = false; panel?.render(); openHistory(); return;
+    case 'agp-reroll-open': ui.ask = true; ui.menu = false; panel?.render(); return;
+    case 'agp-reroll-no': ui.ask = false; panel?.render(); return;
+    case 'agp-reroll-source': ui.source = b?.dataset?.agpSource ?? ui.source; panel?.render(); return;
+    case 'agp-reroll-dontask': remember(SETTING.REROLL_OFFER, b?.checked !== true); ui.ask = false; panel?.render(); return;
+    case 'agp-reroll-yes': { const src = ui.source || rerollSourcesFor(s)[0]?.id; ui.ask = false; if (src) return rerollAttack(s, src); panel?.render(); return; }
+    case 'agp-multi-pick': multi.pick(b?.dataset?.agpOption); return;
+    case 'agp-multi-start': multi.start(); return;
+    case 'agp-multi-roll': ui.menu = false; return multi.rollCurrent();
+    case 'agp-multi-all': ui.menu = false; return multi.rollAll();
+    case 'agp-multi-skip': ui.menu = false; multi.skip(); return;
+    case 'agp-multi-next': finishMulti(s); return;
+    case 'agp-roll-damage': rollDamageFromCast(s); return;
+    case 'agp-run': runAction(s, b?.dataset?.agpRun); return;
+    default:
+  }
 }
 
 function rememberDie(s, id, value) {
@@ -1177,5 +1402,5 @@ export const __panel = {
   submitAttack: () => submitAttack(session), submitDamage: () => submitDamage(session), startDamage: () => startDamage(session),
   cast: () => castNow(session), rollDamage: () => rollDamageFromCast(session), castChange: ev => castChanged(session, ev), window: () => panel,
   fallbackNow, cancel, backToResult: () => backToResult(session), html: () => panelHTML(session),
-  endGrants: () => endGrants(session), refresh: () => refreshAttackEffects(session), critFor: () => critFor(session), run: token => runAction(session, token), updatePreview: () => updatePreview({querySelector: () => null, querySelectorAll: () => []})
+  multi, closer, syncCloser, action: (a, el) => runAction2(session, a, el), swapContent, doneNow, endGrants: () => endGrants(session), refresh: () => refreshAttackEffects(session), critFor: () => critFor(session), run: token => runAction(session, token), updatePreview: () => updatePreview({querySelector: () => null, querySelectorAll: () => []})
 };

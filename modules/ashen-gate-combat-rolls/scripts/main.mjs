@@ -4,7 +4,8 @@
  * Independent module: it needs only dnd5e; the Dock, Battle Sim and General Manager are optional and feature-detected.
  */
 import {ID, VERSION} from './constants.mjs';
-import {registerAttackPanelSettings, installAttackPanel, setGrantBridge} from './attack-panel.mjs';
+import {registerAttackPanelSettings, installAttackPanel, setGrantBridge, setRevealBridge} from './attack-panel.mjs';
+import {executeRevealAc, installRevealHooks} from './reveal.mjs';
 import {executeConsumeGrant} from './panel-extras.mjs';
 import {registerHistorySettings, setHistoryPublisher, receiveRemote, openHistory} from './action-history.mjs';
 import {openOptions, optionsClass} from './options.mjs';
@@ -43,7 +44,9 @@ function requestGM(type, data, timeout = 15000, {timeoutMessage = 'The GM client
 }
 const gmHandlers = {
   /** A player's attack ended a one-time effect (Guiding Bolt) on a creature they do not own; the checks are in verifyConsume. */
-  'consume-grant': async (msg, user) => executeConsumeGrant(msg, user)
+  'consume-grant': async (msg, user) => executeConsumeGrant(msg, user),
+  /** A player's hit revealed a target's AC (the Auto reveal option); the GM client checks the hit in the attack message and sets the flag on the combat. */
+  'reveal-ac': async (msg, user) => executeRevealAc(msg, user)
 };
 async function onSocket(msg, senderId) {
   if (!msg || typeof msg !== 'object') return;
@@ -75,7 +78,7 @@ Hooks.once('init', () => {
 
 Hooks.once('ready', () => {
   // The Combat Rolls panel; fail-soft, logs one warning and leaves dnd5e's dialogs alone if dnd5e lacks what it needs.
-  try { setGrantBridge(data => requestGM('consume-grant', data)); setHistoryPublisher((entry, gmIds) => emitTo({type: 'history-entry', entry}, gmIds)); installAttackPanel(); }
+  try { setGrantBridge(data => requestGM('consume-grant', data)); setRevealBridge(data => requestGM('reveal-ac', data)); installRevealHooks(); setHistoryPublisher((entry, gmIds) => emitTo({type: 'history-entry', entry}, gmIds)); installAttackPanel(); }
   catch (e) { console.warn(`[${ID}] Could not set up the Combat Rolls panel; dnd5e's own roll dialogs are used.`, e); }
   const m = game.modules.get(ID);
   // No Player Access contract: the panel has no launcher window to gate. It is hook-driven and History is each client's own.

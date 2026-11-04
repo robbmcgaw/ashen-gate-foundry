@@ -6,6 +6,18 @@ Module ID `ashen-gate-combat-rolls` · Foundry V14 · dnd5e 6. The Combat Rolls 
 
 Open the **History** from the Dock (Combat Rolls) or from `game.modules.get('ashen-gate-combat-rolls').api.open()`. The panel itself opens by itself when you cast, attack, heal or roll damage. The switches are in **Configure Settings → Ashen Gate | Combat Rolls → Open options…** (also `api.openOptions()`): they are yours alone and apply at once.
 
+## The one surface (0.2.0)
+
+Attack, result and damage are one window that updates in place: header (item, actor line, History, Close), summary tiles, a facts line and chips, the result, the target cards, the damage and a **Roll options** fold, then a footer with a split primary button. `surface-core.mjs` holds the pure rules (formula averages, hit chance, the footer states, the auto-close timer, the reroll bar), `surface-view.mjs` the markup, `visibility-core.mjs` what a viewer may see.
+
+**What players see of a target.** World settings `targetVisibility` (`hit` default, `health`, `full`) and `autoRevealAc` (default on), both written by a GM only. `buildTargetView(raw, {gm, level, revealed})` is the only place raw target facts become display facts and copies only what the viewer may see; the GM-only block (defenses, saves, legendary actions and resistances, concentration, damage after defenses) exists only for a GM viewer. The reveal is the key of the target's token set to true in `combat.flags.ashen-gate-combat-rolls.revealedAc` (dots in the uuid become `~`), never a value; without a combat it is kept in that client's memory. The Action marker is `flags.ashen-gate-combat-rolls.actionUsed` `{combat, round}` on the actor, read against the combat's current round.
+
+**Client settings:** `attackPanelAutoClose` (on), `attackPanelRollChoice` (`both` or `attack`), `attackPanelRerollOffer` (on).
+
+## Multiattack (0.3.0)
+
+`multiattack-core.mjs` (pure: the options, the run, the sequence, the footer), `multiattack-view.mjs` (markup), `multiattack.mjs` (the flow). A Multiattack feature with a valid `flags.ashen-gate-battle-sim.multiattack` (contract `ag-combat-data/1`, `ag-rules-contracts.mjs` / `ag-rules-multiattack.mjs`, used unedited) opens the panel on `dnd5e.postUseActivity`; a usage config carrying `agPanel` never does. The creature's own attacks are its Items with an attack activity; the flag names them by Item name. Each attack calls `Activity#use` once on the player's click (the only call site in the module), and the attack roll that dnd5e then starts opens as the normal attack surface linked to the run.
+
 ## Public API (`game.modules.get('ashen-gate-combat-rolls').api`)
 
 `{version, contract: 'ag-combat-rolls/0.1', open, openHistory, openOptions}`. `open` and `openHistory` open the History window; `openOptions` opens the options window. The module has no Player Access contract: the panel is hook-driven and the History is each client's own, so there is no launcher window to gate.
@@ -28,7 +40,7 @@ A roll config, usage config, dialog config or message config that carries `agPan
 
 ## Socket messages
 
-Channel `module.ashen-gate-combat-rolls`, addressed with `recipients` as in Utilities 0.44.2. `consume-grant`: a player's request to the active GM clients to end a one-time effect (Guiding Bolt) on a creature they do not own; the sender must be the claimed user and the checks are in `verifyConsume`. `receipt`: the answer, to the requesting user only, accepted only from a GM. `history-entry`: a player's finished action summary, to the active GM clients only, kept only when a GM has "Show everyone's rolls to me" on and the sender is a non-GM.
+Channel `module.ashen-gate-combat-rolls`, addressed with `recipients` as in Utilities 0.44.2. `reveal-ac`: a player's request to the active GM client to reveal a target's AC after a hit (`{messageId, targetUuid}`; the GM client checks the author, the target and the hit in the attack message). `consume-grant`: a player's request to the active GM clients to end a one-time effect (Guiding Bolt) on a creature they do not own; the sender must be the claimed user and the checks are in `verifyConsume`. `receipt`: the answer, to the requesting user only, accepted only from a GM. `history-entry`: a player's finished action summary, to the active GM clients only, kept only when a GM has "Show everyone's rolls to me" on and the sender is a non-GM.
 
 ## Shared rules files
 
