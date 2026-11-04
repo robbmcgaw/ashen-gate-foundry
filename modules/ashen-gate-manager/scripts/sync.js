@@ -1028,6 +1028,7 @@ function finish(plan) {
  */
 export function phraseRequired(plan) {
   const rows = plan?.rows ?? [];
+  if (plan?.foldersOnly) return false;
   if (!rows.some(r => r.group === 'rename')) return true;
   if ((plan.specialistSupersedes ?? []).some(x => x.pending !== 0)) return true;
   return rows.some(r => ['create', 'overwrite', 'rebind', 'recreate', 'delete', 'archive', 'restore'].includes(r.group));
@@ -1035,3 +1036,21 @@ export function phraseRequired(plan) {
 
 /** True when the typed text is the confirmation phrase (case and surrounding space do not matter). */
 export const phraseOk = text => String(text ?? '').trim().toLowerCase() === SYNC_PHRASE.toLowerCase();
+
+/**
+ * 0.110.3: adds the folder moves Sync would make to a finished plan (read from the live world folders by `planFolderMoves`; nothing is written).
+ * They are not rows: they only re-file documents Manager already imported, so they never need the typed phrase on their own. `foldersOnly` is
+ * true when they are all the run would do.
+ */
+export function attachFolderMoves(plan, folderMoves) {
+  const total = folderMoves?.total ?? 0;
+  plan.folderMoves = folderMoves ?? {total: 0, moves: []};
+  plan.counts.folderMoves = total;
+  const others = plan.records > 0 || plan.counts.delete > 0 || plan.counts.archive > 0 || plan.counts.restore > 0 || plan.counts.metadataRefreshes > 0 || plan.counts.supersedeFiles > 0;
+  plan.foldersOnly = total > 0 && !others && !plan.errors?.length;
+  if (total > 0) {
+    const sentence = `move ${total} document${total === 1 ? '' : 's'} to their new folders`;
+    plan.buttonLabel = plan.foldersOnly ? sentence.charAt(0).toUpperCase() + sentence.slice(1) : `${plan.buttonLabel} and ${sentence}`;
+  }
+  return plan;
+}
