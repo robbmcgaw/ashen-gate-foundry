@@ -10,6 +10,7 @@
 //   - the module's automated tests pass
 //   - the shared kit helper tests (scripts/kit-tests, mocked DOM) pass
 //   - (full run only) the playtest data pack loads, ids are unique and references resolve
+//   - a module that declares flags.ashen-gate.appearance.ownLook documents it (scripts/appearance-rules.mjs)
 //   - the suite is pre-release: every module version is 0.x; no module.json relationship asks for an Ashen Gate module
 //     at 1.x or above; no runtime script compares a Locations version (partners feature-detect its API instead)
 // Usage: node scripts/check.mjs [module-id ...]
@@ -18,6 +19,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { runUiLint } from './ui-lint.mjs';
 import { locationsVersionCompare, relationshipProblems } from './version-rules.mjs';
+import { ownLookProblems } from './appearance-rules.mjs';
 
 const REPO = 'robbmcgaw/ashen-gate-foundry';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -54,6 +56,12 @@ for (const id of ids) {
   if (!/^0\./.test(v ?? '')) fail(id, `version "${v}" must stay 0.x (the suite is pre-release; see CLAUDE.md Versioning)`);
   // Foundry enforces relationships: a 1.x minimum on another Ashen Gate module would stop this one enabling beside it.
   for (const problem of relationshipProblems(manifest)) fail(id, problem);
+  // A module that declares an optional look of its own (flags.ashen-gate.appearance.ownLook) must document it in its README.
+  {
+    let readme = '';
+    try { readme = fs.readFileSync(path.join(dir, 'README.md'), 'utf8'); } catch { /* reported by ownLookProblems when a look is declared */ }
+    for (const problem of ownLookProblems(manifest, readme)) fail(id, problem);
+  }
   const expected = {
     manifest: `https://raw.githubusercontent.com/${REPO}/main/modules/${id}/module.json`,
     download: `https://github.com/${REPO}/releases/download/${id}-v${v}/${id}.zip`,
@@ -137,6 +145,9 @@ if (!wanted.length) {
   const vr = spawnSync(process.execPath, ['--test', path.join(root, 'scripts/version-rules.test.mjs')], { cwd: root, encoding: 'utf8' });
   console.log(`version rules: ${(vr.stdout.match(/^# (pass|fail) \d+$/gm) ?? []).join(', ')}`);
   if (vr.status !== 0) fail('version-rules', `tests failed\n${vr.stdout.split('\n').filter(x => /^not ok/.test(x)).join('\n')}`);
+  const ar = spawnSync(process.execPath, ['--test', path.join(root, 'scripts/appearance-rules.test.mjs')], { cwd: root, encoding: 'utf8' });
+  console.log(`appearance rules: ${(ar.stdout.match(/^# (pass|fail) \d+$/gm) ?? []).join(', ')}`);
+  if (ar.status !== 0) fail('appearance-rules', `tests failed\n${ar.stdout.split('\n').filter(x => /^not ok/.test(x)).join('\n')}`);
   const l = spawnSync(process.execPath, ['--test', path.join(root, 'scripts/ui-lint.test.mjs')], { cwd: root, encoding: 'utf8' });
   console.log(`ui lint rules: ${(l.stdout.match(/^# (pass|fail) \d+$/gm) ?? []).join(', ')}`);
   if (l.status !== 0) fail('ui-lint', `tests failed\n${l.stdout.split('\n').filter(x => /^not ok/.test(x)).join('\n')}`);

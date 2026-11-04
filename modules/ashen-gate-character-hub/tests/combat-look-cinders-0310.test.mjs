@@ -99,7 +99,7 @@ const managerMod = ({codex = null, appearance = true} = {}) => {
   const calls = [];
   const state = {worldDefault: 'ag-default', userOverride: '', effective: 'ag-default', size: 'compact'};
   const api = {calls, state};
-  if (appearance) api.appearance = {contract: 'ag-appearance/0.1-beta', getState: () => ({...state}), listSkins: () => [{id: 'ag-default', label: 'Standard'}, {id: 'ag-slate', label: 'Slate'}],
+  if (appearance) api.appearance = {contract: 'ag-appearance/0.1-beta', getState: () => ({...state}), listSkins: () => [{id: 'ag-default', label: 'Standard'}, {id: 'ag-moss-plum', label: 'Moss Plum'}],
     listSizes: () => [{id: 'compact', label: 'Compact', selected: state.size === 'compact'}, {id: 'comfortable', label: 'Comfortable', selected: state.size === 'comfortable'}],
     applyTo: root => calls.push(['applyTo', !!root]), setUserOverride: async id => { calls.push(['setUserOverride', id]); state.userOverride = id; return {...state}; },
     setSize: async v => { calls.push(['setSize', v]); state.size = v; }, openMyAppearance: () => calls.push(['openMyAppearance'])};
@@ -140,12 +140,12 @@ test('Appearance with Manager: the menu lists Manager\'s skins and sizes and set
   assert.doesNotMatch(await sheet._renderHTML(), /agch-moremenu[\s\S]*data-action="look-menu"/, '0.46.0: not in the ⋯ menu any more');
   await ACTIONS['look-menu'](sheet, {dataset: {}});
   const open = await sheet._renderHTML();
-  assert.match(open, /GM default \(Standard\)/); assert.match(open, /data-action="look-skin" data-value="ag-slate"/); assert.match(open, /data-action="look-size" data-value="comfortable"/);
-  assert.equal((await ACTIONS['look-skin'](sheet, {dataset: {value: 'ag-slate'}})).ok, true);
+  assert.match(open, /GM default \(Standard\)/); assert.match(open, /data-action="look-skin" data-value="ag-moss-plum"/); assert.match(open, /data-action="look-size" data-value="comfortable"/);
+  assert.equal((await ACTIONS['look-skin'](sheet, {dataset: {value: 'ag-moss-plum'}})).ok, true);
   assert.equal((await ACTIONS['look-skin'](sheet, {dataset: {value: 'nope'}})).ok, false);
   assert.equal((await ACTIONS['look-size'](sheet, {dataset: {value: 'comfortable'}})).ok, true);
   ACTIONS['look-more'](sheet, {dataset: {}});
-  assert.deepEqual(m.api.calls, [['setUserOverride', 'ag-slate'], ['setSize', 'comfortable'], ['openMyAppearance']]);
+  assert.deepEqual(m.api.calls, [['setUserOverride', 'ag-moss-plum'], ['setSize', 'comfortable'], ['openMyAppearance']]);
   const el = {dataset: {agchTheme: 'light', agchDensity: 'compact'}};
   look.applyLook(el);
   assert.deepEqual({...el.dataset}, {}, 'Manager\'s tokens apply instead');
