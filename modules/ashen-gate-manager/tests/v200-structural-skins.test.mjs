@@ -1,11 +1,13 @@
-// Structural skins (Stone Tablet, Tome Pages, Ledger Book, Field Journal, Frontier Map): registry, fallback, stylesheet injection and CSS scoping.
+// Structural skins (Moss Plum is the only one since 0.111.0): registry, fallback, stylesheet injection and CSS scoping.
 // Proves controller logic and CSS text with a mocked document, not live Foundry rendering.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {createAppearanceController,skinStylesheet,syncSkinStylesheet,SKIN_STYLESHEET_ID} from '../scripts/appearance.js';
 
-const STRUCTURAL=['ag-stone-tablet','ag-tome-pages','ag-ledger-book','ag-field-journal','ag-frontier-map'];
+const STRUCTURAL=['ag-moss-plum'];
+// The 15 skins removed in 0.111.0; a saved choice naming one falls back and is never rewritten.
+const RETIRED=['ag-slate','ag-ember','ag-verdigris','ag-blightgreen','ag-cinderlight','ag-hearthfire','ag-frostbound','ag-daylight','ag-stone-tablet','ag-tome-pages','ag-ledger-book','ag-field-journal','ag-frontier-map','ag-black-ink','ag-iron-ember'];
 const controller=world=>createAppearanceController({currentUser:()=>({id:'u'}),getSetting:k=>k==='worldSkin'?world:'',setSetting:async()=>{},subscribeSettings:()=>()=>{}});
 const tokensOf=id=>{const v=new Map();controller(id).applyTo({style:{setProperty:(k,x)=>v.set(k,x)},dataset:{}});return v;};
 
@@ -18,23 +20,42 @@ function fakeDocument(){
       remove(){head.children=head.children.filter(c=>c!==n);nodes.delete(n.id);}};return n;}};
 }
 
-test('picker lists both structural skins with descriptions; colour skins stay colour-only',()=>{
+test('picker lists the structural skin with descriptions; colour skins stay colour-only',()=>{
   const skins=controller('ag-default').listSkins();
   for(const id of STRUCTURAL){
     const s=skins.find(x=>x.id===id);
     assert.ok(s,id);assert.equal(s.structural,true);assert.match(s.description,/\w{8,}/);
     assert.equal('stylesheet' in s,false,'stylesheet path stays internal');
   }
-  assert.deepEqual(skins.filter(s=>!s.structural).map(s=>s.id),['ag-default','ag-slate','ag-ember','ag-verdigris','ag-parchment','ag-blightgreen','ag-cinderlight','ag-hearthfire','ag-frostbound','ag-high-contrast','ag-daylight']);
+  assert.deepEqual(skins.filter(s=>!s.structural).map(s=>s.id),['ag-default','ag-parchment','ag-high-contrast']);
+  assert.deepEqual(skins.map(s=>s.id),['ag-default','ag-parchment','ag-high-contrast','ag-moss-plum']);
+  for(const retired of RETIRED)assert.equal(skins.some(s=>s.id===retired),false,retired);
 });
 test('structural skins are selectable as world default and user override; unknown ids still fall back',async()=>{
   const world=new Map([['worldSkin','ag-default']]),mine=new Map();
   const gm=createAppearanceController({currentUser:()=>({id:'gm',isGM:true}),getSetting:k=>k==='worldSkin'?world.get(k):mine.get(k)??'',
     setSetting:async(k,v)=>{(k==='worldSkin'?world:mine).set(k,v);},subscribeSettings:()=>()=>{}});
-  await gm.setWorldDefault('ag-tome-pages');assert.equal(gm.getState().effective,'ag-tome-pages');
-  await gm.setUserOverride('ag-stone-tablet');assert.equal(gm.getState().effective,'ag-stone-tablet');
+  await gm.setWorldDefault('ag-moss-plum');assert.equal(gm.getState().effective,'ag-moss-plum');
+  await gm.setUserOverride('ag-parchment');assert.equal(gm.getState().effective,'ag-parchment');
   const root={style:{setProperty(){}},dataset:{}};
   assert.equal(controller('ag-removed-tablet').applyTo(root).effective,'ag-default');assert.equal(root.dataset.agSkin,'ag-default');
+});
+test('a saved retired skin id falls back to Standard without any write, and never throws',()=>{
+  for(const id of RETIRED){
+    const writes=[];
+    const c=createAppearanceController({currentUser:()=>({id:'u'}),getSetting:k=>k==='worldSkin'||k==='userSkin'?id:'',setSetting:async(...a)=>{writes.push(a);},subscribeSettings:()=>()=>{}});
+    const root={style:{setProperty(){}},dataset:{}};
+    const state=c.applyTo(root);
+    assert.equal(root.dataset.agSkin,'ag-default',id);assert.equal(root.dataset.agScheme,'dark',id);
+    assert.equal(state.effective,'ag-default');assert.equal(state.invalidWorld,true);assert.equal(state.invalidUser,true);assert.equal(state.userOverride,null);
+    assert.deepEqual(writes,[],'nothing is written or deleted');
+    assert.equal(skinStylesheet(id),null);
+  }
+});
+test('a retired id saved as the user choice inherits a valid world default; the saved value stays untouched',()=>{
+  const writes=[];
+  const c=createAppearanceController({currentUser:()=>({id:'u'}),getSetting:k=>k==='worldSkin'?'ag-moss-plum':k==='userSkin'?'ag-ember':'',setSetting:async(...a)=>{writes.push(a);},subscribeSettings:()=>()=>{}});
+  assert.equal(c.getState().effective,'ag-moss-plum');assert.deepEqual(writes,[]);
 });
 test('stylesheet path is only known for structural skins and the files ship in the module',()=>{
   for(const id of STRUCTURAL){
@@ -48,15 +69,16 @@ test('stylesheet path is only known for structural skins and the files ship in t
 test('one link element follows the effective skin and is removed for colour skins',()=>{
   const doc=fakeDocument(),opts={basePath:'/modules/ashen-gate-manager',version:'0.20.0'};
   assert.equal(syncSkinStylesheet(doc,'ag-default',opts),null);assert.equal(doc.head.children.length,0);
-  syncSkinStylesheet(doc,'ag-stone-tablet',opts);
+  syncSkinStylesheet(doc,'ag-moss-plum',opts);
   const link=doc.getElementById(SKIN_STYLESHEET_ID);
-  assert.equal(link.rel,'stylesheet');assert.equal(link.getAttribute('href'),'/modules/ashen-gate-manager/styles/skins/stone-tablet.css?v=0.20.0');
-  syncSkinStylesheet(doc,'ag-tome-pages',opts);
+  assert.equal(link.rel,'stylesheet');assert.equal(link.getAttribute('href'),'/modules/ashen-gate-manager/styles/skins/moss-plum.css?v=0.20.0');
+  syncSkinStylesheet(doc,'ag-moss-plum',opts);
   assert.equal(doc.head.children.length,1);assert.equal(doc.getElementById(SKIN_STYLESHEET_ID),link);
-  assert.match(link.getAttribute('href'),/tome-pages\.css/);assert.equal(link.dataset.agSkin,'ag-tome-pages');
-  syncSkinStylesheet(doc,'ag-slate',opts);assert.equal(doc.head.children.length,0);
+  assert.match(link.getAttribute('href'),/moss-plum\.css/);assert.equal(link.dataset.agSkin,'ag-moss-plum');
+  syncSkinStylesheet(doc,'ag-parchment',opts);assert.equal(doc.head.children.length,0);
+  syncSkinStylesheet(doc,'ag-tome-pages',opts);assert.equal(doc.head.children.length,0,'a retired structural skin loads no stylesheet');
   syncSkinStylesheet(doc,'unknown',opts);assert.equal(doc.head.children.length,0);
-  assert.equal(syncSkinStylesheet(null,'ag-tome-pages',opts),null,'no document: no-op');
+  assert.equal(syncSkinStylesheet(null,'ag-moss-plum',opts),null,'no document: no-op');
 });
 test('Manager syncs the skin stylesheet from the document skin each time it applies appearance',()=>{
   const main=readFileSync(new URL('../scripts/main.js',import.meta.url),'utf8');
@@ -107,7 +129,7 @@ for(const id of STRUCTURAL){
 const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
 const hexOf=c=>'#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
 const mix=(fg,bg,p)=>hexOf(rgb(fg).map((v,i)=>v*p+rgb(bg)[i]*(1-p)));
-const ALL_SKINS=['ag-default','ag-slate','ag-ember','ag-verdigris','ag-parchment','ag-blightgreen','ag-cinderlight','ag-hearthfire','ag-frostbound','ag-high-contrast','ag-daylight',...STRUCTURAL];
+const ALL_SKINS=['ag-default','ag-parchment','ag-high-contrast',...STRUCTURAL];
 for(const id of ALL_SKINS){
   test(`${id}: kit pairs (links, badges, danger) meet WCAG AA (text 4.5:1, focus 3:1)`,()=>{
     const t=tokensOf(id);

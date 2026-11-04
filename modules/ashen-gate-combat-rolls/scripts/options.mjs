@@ -15,6 +15,7 @@ import {windowSize} from './ag-html.mjs';
 import {infoDialog} from './ag-dialogs.mjs';
 import {helpHtml} from './help.mjs';
 import {AUTO_APPLY} from './effects-core.mjs';
+import {FAIL_AUTO} from './save-ends-core.mjs';
 
 const get = key => globalThis.game.settings.get(ID, key);
 const isGM = () => globalThis.game?.user?.isGM === true;
@@ -46,7 +47,7 @@ export function optionsHTML() {
     + box(SETTING.AUTO_MODE, get(SETTING.AUTO_MODE) !== false, 'Auto-detect advantage and disadvantage', 'On: the panel pre-selects Advantage, Normal or Disadvantage from the target (Guiding Bolt, Faerie Fire, conditions), your own conditions, long range and a hostile creature next to you, and says why. You can always change it. Off: only dnd5e\'s own choice is used. Guiding Bolt\'s effect is also ended after your attack.')
     + (gm ? box(HISTORY_SHOW_ALL, get(HISTORY_SHOW_ALL) === true, 'Show everyone\'s rolls to me', 'On: your history also lists the attacks, healing and damage your players roll in the panel (each player\'s client sends the finished summary to GM clients only, never an AC, and only while this is on). Off: your history has your own rolls only.') : '')
     + (gm ? targetVisibilityHTML() : '')
-    + (gm ? `<fieldset class="agcr-panel-options"><legend>Effects to apply <span class="ag-gm-flag">GM</span></legend>${box(AUTO_APPLY, get(AUTO_APPLY) === true, 'Apply effects automatically from Combat Rolls', 'Off (default): after a hit or a failed save you confirm each effect in the Effects to apply tray. On: effects that pass every check (no immunity, valid data) are applied without asking. Immune and doubtful rows still wait for you. This is a world setting for the whole table.').replace('data-agp-setting', 'data-agp-world-box')}</fieldset>` : '')
+    + (gm ? `<fieldset class="agcr-panel-options"><legend>Effects to apply <span class="ag-gm-flag">GM</span></legend>${box(AUTO_APPLY, get(AUTO_APPLY) === true, 'Apply effects automatically from Combat Rolls', 'Off (default): after a hit or a failed save you confirm each effect in the Effects to apply tray. On: effects that pass every check (no immunity, valid data) are applied without asking. Immune and doubtful rows still wait for you. This is a world setting for the whole table.').replace('data-agp-setting', 'data-agp-world-box')}${box(FAIL_AUTO, get(FAIL_AUTO) === true, 'Fail automatically without asking', 'Off (default): when a paralyzed, stunned, unconscious or petrified creature rolls a Strength or Dexterity save, the roll step says it automatically fails and asks. On: it fails at once with a chat line. A roll is never dropped without one.').replace('data-agp-setting', 'data-agp-world-box')}</fieldset>` : '')
     + group
     + `</section></div><footer class="ag-footer">${button('agp-history', 'Open history…', {kind: 'ghost', ic: 'fa-clock-rotate-left'})}<span class="ag-footer__status"></span>${button('close', 'Close')}</footer></div>`;
 }

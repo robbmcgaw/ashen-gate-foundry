@@ -13,6 +13,12 @@ export const THREATS = Object.freeze([
 ]);
 /** Single-value fields with their own player-visibility toggle. Name is always shown once revealed. */
 export const FIELDS = Object.freeze(['type', 'region', 'description', 'img', 'threat']);
+/**
+ * 0.57.0: the optional image gallery on a location (data only; the Codex shows it from 0.58.0). A list of safe image paths, copied at Publish, with its own
+ * player-visibility toggle `show.gallery` like `img`. It is not in FIELDS (FIELDS are single values); GALLERY_MAX caps the list.
+ */
+export const GALLERY_MAX = 24;
+export const SHOW_KEYS = Object.freeze([...FIELDS, 'gallery']);
 /** List sections; each has a section toggle and a per-entry toggle. */
 export const SECTIONS = Object.freeze([
   {key: 'conditions', label: 'Conditions'},
@@ -277,9 +283,14 @@ function normalizeBody(r, id) {
     type: line(r.type), region: line(r.region), description: text(r.description),
     img: safePath(r.img),
     threat: THREATS.some(t => t.value === r.threat) ? r.threat : 'normal',
+    // 0.57.0: safe image paths, no duplicates, at most GALLERY_MAX; [] when missing. Copied at Publish; shown to players only while show.gallery is on.
+    gallery: [...new Set((Array.isArray(r.gallery) ? r.gallery : []).map(g => (typeof g === 'string' ? safePath(g) : '')).filter(Boolean))].slice(0, GALLERY_MAX),
+    // 0.57.0: the first linked scene's uuid, DERIVED at Publish (publishable) for the location card's banner when the place has no image of its own.
+    // A draft never holds one; only a published copy does. Scene uuid only, never a name or art path.
+    bannerSceneUuid: safeUuid(r.bannerSceneUuid),
     show: {}, sections: {}
   };
-  for (const f of FIELDS) body.show[f] = bool(r.show?.[f], true);
+  for (const f of SHOW_KEYS) body.show[f] = bool(r.show?.[f], true);
   for (const {key} of SECTIONS) {
     body.sections[key] = bool(r.sections?.[key], false);
     const list = Array.isArray(r[key]) ? r[key] : [];
@@ -324,6 +335,8 @@ export const publishable = loc => {
   const body = clone(Object.fromEntries(BODY_KEYS.map(k => [k, loc[k]])));
   for (const k of GM_ONLY_BLOCKS) delete body.sections?.[k]; // 0.32.0: the GM-side switch is not content
   body.travelSceneUuids = body.travelSceneUuids.filter(u => (loc.sceneUuids ?? []).includes(u)); // 0.33.0: only scenes that are still linked
+  // 0.57.0: the card's fallback banner is the first related scene (sceneUuids is GM only and never published; only this one uuid is).
+  body.bannerSceneUuid = (loc.sceneUuids ?? [])[0] ?? '';
   return body;
 };
 /**
@@ -621,6 +634,10 @@ export function playerView(raw, all = [], {label = '', normalized = null, nodeVi
   // 0.32.0: a revealed Region says so, so the list can nest places under it. Only on a place the player already sees by name.
   if (pub.isRegion) view.isRegion = true;
   for (const f of FIELDS) if (pub.show[f] && pub[f]) view[f] = pub[f];
+  // 0.57.0: the gallery, only while its own toggle is on and it has images (data only until 0.58.0).
+  if (pub.show.gallery && pub.gallery.length) view.gallery = [...pub.gallery];
+  // 0.57.0: no image of its own, the Image toggle on, a related scene at Publish: the card may use that scene's art as its banner (the one scene uuid; see card-view.mjs).
+  if (!pub.img && pub.show.img && pub.bannerSceneUuid) view.bannerSceneUuid = pub.bannerSceneUuid;
   const on = key => pub.sections[key] ? pub[key].filter(e => e.visible) : [];
   const resources = on('resources').map(e => nodeForPlayer(e, nodeView));
   const factions = on('factions').map(e => ({label: e.label, uuid: e.uuid, docType: e.docType, note: e.note}));
@@ -998,7 +1015,7 @@ export function parseImport(pkg, existing = []) {
 
 /** Fields added in 1.3.0, 1.4.0, 1.8.0, 0.20.0, 0.25.0, 0.30.0, 0.32.0 (beasts) and 0.33.0 (travelSceneUuids). An update that leaves one out keeps the world's value instead of clearing it. */
 const ADDITIVE = ['beasts', 'npcs', 'parentLocationId', 'unidentifiedLabel', 'teaser', 'pin', 'sceneUuids', 'travelSceneUuids', 'layout', 'details', 'isRegion', 'conditionOverrides', 'conditions', 'loot',
-  'passConditions', 'placeable', 'hazards', 'rollTables', 'convertedFromRoute', 'childPin', 'pinKeepProportions', 'pinShowNameWithProportions', 'pinBannerWidth', 'overlandConditions'];
+  'passConditions', 'placeable', 'hazards', 'rollTables', 'convertedFromRoute', 'childPin', 'pinKeepProportions', 'pinShowNameWithProportions', 'pinBannerWidth', 'overlandConditions', 'gallery'];
 
 /**
  * Imports Location records (Manager's import run, or the package path above) into `existing`.

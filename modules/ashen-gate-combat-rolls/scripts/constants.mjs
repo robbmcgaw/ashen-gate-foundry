@@ -1,6 +1,6 @@
 /** Ashen Gate | Combat Rolls: module id, version and the few shared constants the panel files import. */
 export const ID = 'ashen-gate-combat-rolls';
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.1';
 /** The namespace the panel's content flags lived under before it became its own module. Content (effects, items) still carries them. */
 export const LEGACY_ID = 'ashen-gate-utilities';
 export const escapeHTML = x => String(x ?? '').replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));

@@ -2,7 +2,7 @@
   "id": "ashen-gate-combat-rolls",
   "title": "Ashen Gate | Combat Rolls",
   "description": "One panel for casting or using an item, the attack and its damage, healing and the damage of save spells in place of dnd5e's roll windows, with a History of your recent actions. Works on its own with the dnd5e system.",
-  "version": "0.4.0",
+  "version": "0.5.1",
   "authors": [
     {
       "name": "Ashen Gate project"
@@ -34,5 +34,5 @@
   "readme": "README.md",
   "url": "https://github.com/robbmcgaw/ashen-gate-foundry",
   "manifest": "https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-combat-rolls/module.json",
-  "download": "https://github.com/robbmcgaw/ashen-gate-foundry/releases/download/ashen-gate-combat-rolls-v0.4.0/ashen-gate-combat-rolls.zip"
+  "download": "https://github.com/robbmcgaw/ashen-gate-foundry/releases/download/ashen-gate-combat-rolls-v0.5.1/ashen-gate-combat-rolls.zip"
 }

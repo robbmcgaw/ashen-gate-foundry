@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {bindSkinPicker,nextRadioIndex} from '../scripts/skin-picker.js';
 
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
-const SKINS=['ag-default','ag-slate','ag-ember','ag-verdigris','ag-parchment','ag-blightgreen','ag-cinderlight','ag-hearthfire','ag-frostbound','ag-high-contrast','ag-daylight','ag-stone-tablet','ag-tome-pages','ag-ledger-book','ag-field-journal','ag-frontier-map'];
+const SKINS=['ag-default','ag-parchment','ag-high-contrast','ag-moss-plum'];
 
 function fakePicker(values,selected){
   const listeners={};
@@ -18,14 +18,14 @@ function fakePicker(values,selected){
 }
 
 test('clicking a card selects it, only one stays checked, and the value is reported',()=>{
-  const p=fakePicker(['',...SKINS],'ag-slate');let got;bindSkinPicker(p.group,v=>{got=v;});
-  const at=SKINS.indexOf('ag-stone-tablet')+1;p.fire('click',p.radios[at]);
-  assert.equal(got,'ag-stone-tablet');assert.deepEqual(p.checked(),['ag-stone-tablet']);
+  const p=fakePicker(['',...SKINS],'ag-parchment');let got;bindSkinPicker(p.group,v=>{got=v;});
+  const at=SKINS.indexOf('ag-moss-plum')+1;p.fire('click',p.radios[at]);
+  assert.equal(got,'ag-moss-plum');assert.deepEqual(p.checked(),['ag-moss-plum']);
   assert.equal(p.radios[at].getAttribute('tabindex'),'0');assert.equal(p.radios[2].getAttribute('tabindex'),'-1');
   assert.equal(p.radios[at].classList.has('is-selected'),true);assert.equal(p.radios[2].classList.has('is-selected'),false);
 });
 test('the Inherit card reports an empty value',()=>{
-  const p=fakePicker(['',...SKINS],'ag-ember');let got='unset';bindSkinPicker(p.group,v=>{got=v;});
+  const p=fakePicker(['',...SKINS],'ag-high-contrast');let got='unset';bindSkinPicker(p.group,v=>{got=v;});
   p.fire('click',p.radios[0]);assert.equal(got,'');assert.deepEqual(p.checked(),['']);
 });
 test('arrow keys move and select with wrap, move focus, and ignore other keys',()=>{
@@ -60,7 +60,9 @@ test('both pickers feed the existing selection state; save semantics are unchang
   // 0.46.0: GM Setup's skin cards write the GM Setup draft; saveGmSetup writes the world default with Save Changes.
   assert.match(m,/bindSkinPicker\(form\.querySelector\('\[data-ag-skin-picker="world"\]'\),\(\)=>note\(\)\)/);
   assert.match(m,/bindSkinPicker\(root\.querySelector\('\[data-ag-skin-picker="my"\]'\),value=>\{this\.selection=value;this\.guard\.markDirty\(\);\}\)/);
-  assert.match(m,/const chosen=this\.selection===null \? \(state\.userOverride\?\?''\) : this\.selection;\s*await appearanceController\.setUserOverride\(chosen\)/);
+  assert.match(m,/const chosen=this\.selection===null \? \(state\.userOverride\?\?''\) : this\.selection;[\s\S]*?await appearanceController\.setUserOverride\(chosen\)/);
+  // 0.111.0: the personal skin is written only when the choice changed, so a saved retired id is not overwritten by an unrelated Save.
+  assert.match(m,/if\(this\.selection!==null&&this\.selection!==\(state\.userOverride\?\?''\)\)await appearanceController\.setUserOverride\(chosen\)/);
   assert.match(read('../scripts/gm-setup.js'),/await appearance\.setWorldDefault\(values\.worldSkin\)/);
   assert.doesNotMatch(m,/appearance-save-world|appearanceSelection/);
   assert.doesNotMatch(m,/data-ag-world-skin|data-ag-my-skin/);

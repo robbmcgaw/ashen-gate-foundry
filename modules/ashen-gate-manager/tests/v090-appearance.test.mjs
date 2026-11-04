@@ -26,18 +26,18 @@ test('theme contract reports only current-user override and skin state',()=>{
 });
 test('GM world default propagates to inheriting players, not an overriding user',async()=>{
   const w=world(),gm=w.session('gm',true),alice=w.session('alice'),bob=w.session('bob');
-  await bob.setUserOverride('ag-ember');
-  await gm.setWorldDefault('ag-slate');
-  assert.equal(alice.getState().effective,'ag-slate');
-  assert.equal(bob.getState().effective,'ag-ember');
-  assert.equal(gm.getState().effective,'ag-slate');
+  await bob.setUserOverride('ag-parchment');
+  await gm.setWorldDefault('ag-moss-plum');
+  assert.equal(alice.getState().effective,'ag-moss-plum');
+  assert.equal(bob.getState().effective,'ag-parchment');
+  assert.equal(gm.getState().effective,'ag-moss-plum');
   await bob.setUserOverride('');
-  assert.equal(bob.getState().effective,'ag-slate');
+  assert.equal(bob.getState().effective,'ag-moss-plum');
   assert.equal(bob.getState().source,'world');
 });
 test('normal player cannot change default through public API',async()=>{
   const w=world(),player=w.session('player');
-  await assert.rejects(player.setWorldDefault('ag-ember'),/Only GMs/);
+  await assert.rejects(player.setWorldDefault('ag-parchment'),/Only GMs/);
   assert.equal(w.world.get('worldSkin'),'ag-default');
 });
 test('malformed or unknown skin identifiers never persist',async()=>{
@@ -48,13 +48,13 @@ test('malformed or unknown skin identifiers never persist',async()=>{
 });
 test('theme writes only two authorized setting keys; never gameplay or access state',async()=>{
   const w=world(),gm=w.session('gm',true),p=w.session('p');
-  await gm.setWorldDefault('ag-slate');await p.setUserOverride('ag-ember');
+  await gm.setWorldDefault('ag-moss-plum');await p.setUserOverride('ag-parchment');
   assert.deepEqual([...w.world.keys()],['worldSkin']);
   assert.deepEqual([...w.users.get('p').keys()],['userSkin']);
 });
 test('per-user override survives controller reconstruction as persistent user-scope state',async()=>{
-  const w=world();await w.session('player').setUserOverride('ag-slate');
-  const again=w.session('player');assert.equal(again.getState().userOverride,'ag-slate');
+  const w=world();await w.session('player').setUserOverride('ag-moss-plum');
+  const again=w.session('player');assert.equal(again.getState().userOverride,'ag-moss-plum');
 });
 test('missing/obsolete skin falls back safely without rewriting stored preferences',()=>{
   const w=world();w.world.set('worldSkin','uninstalled');
@@ -65,15 +65,15 @@ test('missing/obsolete skin falls back safely without rewriting stored preferenc
 });
 test('applyTo changes only scoped application root CSS properties',async()=>{
   const w=world(),p=w.session('p'),root=fakeRoot();
-  await p.setUserOverride('ag-slate');const state=p.applyTo(root);
-  assert.equal(root.dataset.agSkin,'ag-slate');assert.equal(state.effective,'ag-slate');
+  await p.setUserOverride('ag-moss-plum');const state=p.applyTo(root);
+  assert.equal(root.dataset.agSkin,'ag-moss-plum');assert.equal(state.effective,'ag-moss-plum');
   assert.ok(root.style.values.has('--ag-bg'));
   assert.throws(()=>p.applyTo({}),/application root/);
 });
 test('live settings change publishes updates; disposed controller unsubscribes',async()=>{
   const w=world(),gm=w.session('gm',true),p=w.session('p');let calls=0;
-  p.subscribe(()=>calls++);await gm.setWorldDefault('ag-ember');assert.ok(calls>=1);
-  const count=calls;p.dispose();await gm.setWorldDefault('ag-slate');assert.equal(calls,count);
+  p.subscribe(()=>calls++);await gm.setWorldDefault('ag-parchment');assert.ok(calls>=1);
+  const count=calls;p.dispose();await gm.setWorldDefault('ag-moss-plum');assert.equal(calls,count);
 });
 test('registers world default as GM restricted and override as user scoped',()=>{
   const registered=[];registerAppearanceSettings({game:{settings:{register:(n,k,v)=>registered.push({n,k,v})}},namespace:'ashen-gate-manager'});

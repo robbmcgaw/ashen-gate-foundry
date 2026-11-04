@@ -5,7 +5,7 @@
    message and the Item, and the write function checks game.user.isGM itself. dnd5e's own apply path (EffectApplicationElement#_applyEffectToActor) is used when it
    exists and no status has to be left out; otherwise the effect is created from buildEffectData. */
 import {ID, escapeHTML as E} from './constants.mjs';
-import {effectLinks, conditionImmunities} from './ag-rules-conditions.mjs';
+import {effectLinks, conditionImmunities, autoFailSave} from './ag-rules-conditions.mjs';
 import {AUTO_APPLY, REQUEST, itemSnapshot, attackResult, outcomesFrom, buildRows, overrideImmunity, decide, mayApply, verifyApplyRequest, createQueue, buildEffectData, parseRowId} from './effects-core.mjs';
 
 const safe = (fn, fallback) => { try { return fn(); } catch { return fallback; } };
@@ -23,17 +23,29 @@ export function registerEffectsSettings() {
 export function kindOf(message) {
   if (message?.type === 'attack') return 'attack';
   if (message?.type === 'save' && (message.system?.type ?? 'ability') === 'ability') return 'save';
+  if (message?.flags?.[ID]?.autoFail) return 'save'; // 0.5.0: "X automatically fails the save" (save-ends.mjs); the GM client checks the condition is real
   return null;
 }
-const originMessage = m => { const o = m?.system?.origin; return typeof o === 'string' ? safe(() => game.messages.get(o), null) : o ?? null; };
+const originMessage = m => { const af = m?.flags?.[ID]?.autoFail; if (af) return safe(() => game.messages.get(af.origin), null); const o = m?.system?.origin; return typeof o === 'string' ? safe(() => game.messages.get(o), null) : o ?? null; };
 const labelOf = s => {
   const c = safe(() => globalThis.CONFIG?.DND5E?.conditionTypes?.[s] ?? globalThis.CONFIG?.statusEffects?.find?.(x => x.id === s), null);
   const raw = c?.name ?? s, loc = safe(() => game.i18n.localize(raw), raw);
   return (loc && loc !== raw ? loc : String(s).replace(/^./, x => x.toUpperCase()));
 };
+/** The automatic failures posted for this usage whose claim holds now: the creature really has the condition and its owner (or a GM) posted it. */
+function autoFailsOf(usage) {
+  return safe(() => [...game.messages].filter(m => m.flags?.[ID]?.autoFail?.origin === usage.id), []).map(m => {
+    const f = m.flags[ID].autoFail, actor = safe(() => fromUuidSync(f.token, {strict: false})?.actor, null);
+    const real = Boolean(actor && autoFailSave({statuses: [...(actor.statuses ?? [])]}, f.ability) && safe(() => m.author?.isGM === true || actor.testUserPermission(m.author, 'OWNER'), false));
+    return {message: m, token: f.token, autoFail: real};
+  });
+}
+/** Every save message of a usage that can decide a target's outcome (rolled saves and checked automatic failures). */
+export const saveMessagesFor = usage => [...(safe(() => usage.getAssociatedRolls?.('save'), null) ?? safe(() => [...game.messages].filter(m => m.type === 'save' && originMessage(m)?.id === usage.id), [])), ...autoFailsOf(usage).map(x => x.message)];
 function savesOf(usage) {
+  const fails = autoFailsOf(usage).map(({token, autoFail}) => ({token, autoFail}));
   const list = safe(() => usage.getAssociatedRolls?.('save'), null) ?? safe(() => [...game.messages].filter(m => m.type === 'save' && originMessage(m)?.id === usage.id), []);
-  return list.map(m => ({token: safe(() => m.getAssociatedToken()?.uuid, null), success: m.rolls?.[0]?.isSuccess === true, failure: m.rolls?.[0]?.isFailure === true, forceSuccess: m.system?.forceSuccess === true, autoFail: m.flags?.[ID]?.autoFail === true}));
+  return list.map(m => ({token: safe(() => m.getAssociatedToken()?.uuid, null), success: m.rolls?.[0]?.isSuccess === true, failure: m.rolls?.[0]?.isFailure === true, forceSuccess: m.system?.forceSuccess === true})).concat(fails);
 }
 function linksOf(activity, item) {
   return effectLinks(activity).map(l => {
@@ -75,8 +87,8 @@ export function deriveRows(message, {playerView = false} = {}) {
 export function rowFromId(id) {
   const p = parseRowId(id); if (!p) return null;
   const usage = safe(() => game.messages.get(p.messageId), null); if (!usage) return null;
-  const sources = usage.type === 'usage' ? safe(() => (usage.getAssociatedRolls?.('save') ?? []), []) : [usage];
-  const candidates = usage.type === 'usage' ? sources.filter(m => safe(() => m.getAssociatedToken()?.uuid, null) === p.targetKey) : [usage];
+  const sources = usage.type === 'usage' ? safe(() => saveMessagesFor(usage), []) : [usage];
+  const candidates = usage.type === 'usage' ? sources.filter(m => safe(() => m.getAssociatedToken()?.uuid ?? m.flags?.[ID]?.autoFail?.token, null) === p.targetKey) : [usage];
   for (const m of candidates.reverse()) { const row = deriveRows(m).find(r => r.id === id); if (row) return row; }
   return null;
 }
@@ -98,7 +110,7 @@ export async function applyRow(rowOrId, {override = false} = {}) {
   if (!row.apply) throw Error(row.reason || 'That effect does not apply.');
   if (row.applied) throw Error('That effect was already applied.');
   const usage = safe(() => game.messages.get(row.messageId), null);
-  const c = usage && (usage.type === 'usage' ? contextOf(safe(() => usage.getAssociatedRolls('save').find(m => m.getAssociatedToken()?.uuid === row.targetKey), null) ?? usage) : contextOf(usage));
+  const c = usage && (usage.type === 'usage' ? contextOf(safe(() => saveMessagesFor(usage).find(m => (m.getAssociatedToken?.()?.uuid ?? m.flags?.[ID]?.autoFail?.token) === row.targetKey), null) ?? usage) : contextOf(usage));
   const item = c?.item ?? safe(() => usage.getAssociatedItem(), null), effect = effectOf(item, row.effectId);
   if (!effect) throw Error('The effect is no longer on the item.');
   const origin = safe(() => c?.message?.getOriginatingMessage?.() ?? usage, usage);
@@ -135,7 +147,7 @@ export async function propose(rows) {
       try { queue.mark(row.id, 'applied', await applyRow(row.id)); out.applied++; } catch (e) { queue.mark(row.id, 'pending', e?.message ?? String(e)); out.asked++; }
     } else out.asked++;
   }
-  if (queue.pending().length || out.added) await showTray();
+  if (queue.pending().length) await showTray(); // rows that are applied or skipped need no window
   return out;
 }
 async function showTray() {

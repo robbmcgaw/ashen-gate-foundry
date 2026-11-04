@@ -8,7 +8,7 @@ import {bindSkinPicker} from '../scripts/skin-picker.js';
 import {windowSize,COMFORTABLE_SCALE} from '../scripts/ag-html.mjs';
 
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
-const VERSION='0.110.3';
+const VERSION='0.111.0';
 
 // One browser: client settings live per device, world/user settings are shared.
 function device(user,{world=new Map([['worldSkin','ag-default']]),client=new Map()}={}){
@@ -68,9 +68,9 @@ test('an unknown or missing stored size falls back to compact without rewriting 
   assert.equal(c.getState().size,'compact');
 });
 
-test('state keeps every existing field and adds size; contract unchanged; noteChange covers the size key',()=>{
+test('state keeps every existing field and adds size; contract ag-appearance/1 since 0.111.0; noteChange covers the size key',()=>{
   const {c}=device({id:'p'});const s=c.getState();
-  assert.equal(APPEARANCE_CONTRACT,'ag-appearance/0.1-beta');
+  assert.equal(APPEARANCE_CONTRACT,'ag-appearance/1');
   for(const k of ['contract','worldDefault','userOverride','effective','source','invalidWorld','invalidUser','size'])assert.ok(k in s,k);
   let n=0;c.subscribe(()=>n++);c.noteChange(SIZE_KEY,'comfortable');assert.equal(n,1);assert.equal(c.getState().size,'comfortable');
   assert.deepEqual(listSizes('comfortable'),[{id:'compact',label:'Compact',selected:false},{id:'comfortable',label:'Comfortable',selected:true}]);
@@ -130,9 +130,9 @@ test('kit 2: both size sets carry the same tokens; skins set the shape tokens; M
   assert.ok(!comfy.some(n=>n.includes('radius')),'shape is not size');
   for(const [token,value] of [['--ag-control-h','28px'],['--ag-radius-control','999px'],['--ag-radius-window','16px'],['--ag-radius-field','10px'],['--ag-row-h','32px']])
     assert.match(kit,new RegExp(`${token}: ${value};`));
-  for(const [file,value] of [['stone-tablet','1px'],['tome-pages','3px']]){
+  for(const [file,values] of [['moss-plum',{'--ag-radius-control':'10px','--ag-radius-window':'22px'}]]){
     const css=read(`../styles/skins/${file}.css`);
-    for(const t of ['--ag-radius-control','--ag-radius-window'])assert.match(css,new RegExp(`${t}: ${value};`),`${file} ${t}`);
+    for(const [t,value] of Object.entries(values))assert.match(css,new RegExp(`${t}: ${value};`),`${file} ${t}`);
     assert.doesNotMatch(css,/\.ag-slot[^{]*\{[^}]*border-radius/,`${file}: slots stay circles`);
   }
   assert.match(kit,/\.ag-slot \{[^}]*border-radius: 50%/);

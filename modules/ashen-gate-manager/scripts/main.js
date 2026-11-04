@@ -13,7 +13,8 @@ import {openGmDockCustomize} from "./gm-dock-customize.js";
 import {installSidebarIdleCollapse} from "./sidebar-idle.js";
 import {installDirectoryFilter,DIRECTORIES} from "./directory-filter.js";
 import {pauseGlowReport} from "./pause-glow-report.js";
-import {PLAYER_SCREEN_FLAGS, DOCK_CORNERS, createAppearanceController, registerAppearanceSettings, makeFoundryAppearanceController, syncSkinStylesheet, APPEARANCE_CONTRACT, DEFAULT_SKIN_ID} from "./appearance.js";
+import {PLAYER_SCREEN_FLAGS, DOCK_CORNERS, createAppearanceController, registerAppearanceSettings, makeFoundryAppearanceController, syncSkinStylesheet, APPEARANCE_CONTRACT, LEGACY_APPEARANCE_CONTRACT, DEFAULT_SKIN_ID} from "./appearance.js";
+import {listModuleLooks, setModuleLook} from "./module-looks.js";
 import {auditTypedReferences, renderGmReferenceMarkers} from "./manager-resolver-bridge.mjs";
 import {createManagerDefinitionReader, READER_CONTRACT} from './native-definition-reader.mjs';
 import {sourceMetadata as projectionSourceMetadata, replacingSourceFlag} from './source-projection.mjs';
@@ -4594,7 +4595,7 @@ class AshenGateMyAppearance extends HandlebarsApplicationMixin(ApplicationV2) {
   static PARTS={main:{template:`modules/${MODULE_ID}/templates/my-appearance.hbs`}};
   constructor(options={}){
     super({...options,position:{...windowSize(AshenGateMyAppearance.DEFAULT_OPTIONS.position),...options.position}});
-    myAppearanceApp=this;this.selection=null;this.sizeSelection=null;this.chatSelection=null;this.status='Select a skin, or inherit the GM world default.';
+    myAppearanceApp=this;this.selection=null;this.sizeSelection=null;this.chatSelection=null;this.looksSelection={};this.status='Select a skin, or inherit the GM world default.';
     // 0.46.0: skin and size both wait for Save My Appearance; closing with a change asks first.
     this.guard=guardDirty({status:()=>this.element?.querySelector('[data-ag-my-appearance-status]')});
   }
@@ -4609,7 +4610,8 @@ class AshenGateMyAppearance extends HandlebarsApplicationMixin(ApplicationV2) {
       selected,isInherit:selected==='',status:this.status,
       skins:appearanceController.listSkins().map(s=>({...s,current:s.id===state.effective,selected:s.id===selected})),
       sizes:appearanceController.listSizes().map(s=>({...s,selected:s.id===size})),
-      styleChat:this.chatSelection??state.chat};
+      styleChat:this.chatSelection??state.chat,
+      looks:listModuleLooks(game).map(row=>({...row,checked:this.looksSelection[row.moduleId]??row.wants,disabled:!row.available}))};
   }
   async _onRender(ctx,options){
     await super._onRender(ctx,options);
@@ -4617,28 +4619,36 @@ class AshenGateMyAppearance extends HandlebarsApplicationMixin(ApplicationV2) {
     bindSkinPicker(root.querySelector('[data-ag-skin-picker="my"]'),value=>{this.selection=value;this.guard.markDirty();});
     bindSkinPicker(root.querySelector('[data-ag-size-picker="my"]'),value=>{this.sizeSelection=value;this.guard.markDirty();},{valueKey:'agSizeValue'});
     root.querySelector('[data-ag-chat-style]')?.addEventListener('change',e=>{this.chatSelection=e.currentTarget.checked;this.guard.markDirty();});
+    for(const box of root.querySelectorAll('[data-ag-module-look]'))box.addEventListener('change',e=>{this.looksSelection[e.currentTarget.dataset.agModuleLook]=e.currentTarget.checked;this.guard.markDirty();});
     if(this.guard.dirty)this.guard.markDirty();
     root.querySelector('[data-ag-my-help]')?.addEventListener('click',e=>{e.preventDefault();
-      void infoDialog('My Appearance help','<p>Pick a skin for every Ashen Gate window, or <strong>Inherit world default</strong> to follow the GM\u2019s choice. <strong>Size</strong> makes text and controls larger on this device only. Nothing changes until <strong>Save My Appearance</strong>; Cancel puts back what is saved.</p><p>This never opens GM tools, and it never changes Player Access, progress or permissions.</p>');});
+      void infoDialog('My Appearance help','<p>Pick a skin for every Ashen Gate window, or <strong>Inherit world default</strong> to follow the GM\u2019s choice. <strong>Size</strong> makes text and controls larger on this device only. Nothing changes until <strong>Save My Appearance</strong>; Cancel puts back what is saved.</p><p>A skin restyles Ashen Gate windows, the chat panel (if you keep it on) and the Paused indicator. Foundry\u2019s own sidebar, scene controls and canvas keep their usual look.</p><p><strong>Module looks</strong> lists any module that has a look of its own; tick one to use it on this device. It shows only while Standard is the skin, and the choice is kept when you pick another skin.</p><p>This never opens GM tools, and it never changes Player Access, progress or permissions.</p>');});
     root.querySelector('[data-ag-my-cancel]')?.addEventListener('click',async e=>{
-      e.preventDefault();this.selection=null;this.sizeSelection=null;this.chatSelection=null;this.guard.markClean();this.status='Changes discarded.';await this.render();
+      e.preventDefault();this.selection=null;this.sizeSelection=null;this.chatSelection=null;this.looksSelection={};this.guard.markClean();this.status='Changes discarded.';await this.render();
     });
     root.querySelector('[data-ag-my-save]')?.addEventListener('click',async e=>{
       e.preventDefault();const button=e.currentTarget;button.disabled=true;
       try {const state=appearanceController.getState();
         const chosen=this.selection===null ? (state.userOverride??'') : this.selection;
-        await appearanceController.setUserOverride(chosen);
+        // Written only when the choice changed, so a saved id for a retired skin (shown as Inherit) is left as it is until the person picks something.
+        if(this.selection!==null&&this.selection!==(state.userOverride??''))await appearanceController.setUserOverride(chosen);
         if(this.sizeSelection&&this.sizeSelection!==state.size)await appearanceController.setSize(this.sizeSelection);
         if(this.chatSelection!==null&&this.chatSelection!==state.chat)await appearanceController.setChat(this.chatSelection);
-        this.status=chosen?'Your personal Ashen Gate appearance is saved.':'You now inherit the GM world default.';
-        this.selection=null;this.sizeSelection=null;this.chatSelection=null;this.guard.markClean();await this.render();
+        const lookProblems=[];
+        for(const row of listModuleLooks(game)){
+          const want=this.looksSelection[row.moduleId];
+          if(want===undefined||want===row.wants||!row.available)continue;
+          try{await setModuleLook(game,row.moduleId,want);}catch(error){lookProblems.push(error.message);}
+        }
+        this.status=lookProblems.length?`Saved, except: ${lookProblems.join(' ')}`:(chosen?'Your personal Ashen Gate appearance is saved.':'You now inherit the GM world default.');
+        this.selection=null;this.sizeSelection=null;this.chatSelection=null;this.looksSelection={};this.guard.markClean();await this.render();
       }catch(error){this.status=`Unable to save appearance: ${error.message}`;await this.render();}
       finally{button.disabled=false;}
     });
   }
   async close(options){
     if(!(await this.guard.confirm()))return this;
-    this.selection=null;this.sizeSelection=null;
+    this.selection=null;this.sizeSelection=null;this.chatSelection=null;this.looksSelection={};
     return super.close(options);
   }
 }
@@ -4936,10 +4946,12 @@ Hooks.once("ready",()=>{
   // Every Ashen Gate window and launcher inherits the kit's --ag-* tokens from <html>, so
   // writing the effective skin there re-themes all modules live, with no per-app wiring.
   // Presentation only: no Actor/Item/source or specialist-state writes.
-  // Structural skins (Stone Tablet, Tome Pages) also load their own stylesheet, only while active.
+  // A structural skin (Moss Plum) also loads its own stylesheet, only while active.
   const applyDocumentSkin=()=>{try{
     appearanceController.applyTo(document.documentElement);
     syncSkinStylesheet(document,document.documentElement.dataset.agSkin,{basePath:globalThis.foundry?.utils?.getRoute?.(`modules/${MODULE_ID}`)??`modules/${MODULE_ID}`,version:game.modules.get(MODULE_ID)?.version});
+    // ag-appearance/1: a convenience for modules; the <html> data-ag-* attributes are the contract and work without it.
+    Hooks.callAll('ag-appearance.changed',appearanceController.getAppearanceState());
   }catch(error){console.warn(`[${MODULE_ID}] Appearance not applied`,error);}};
   applyDocumentSkin();
   appearanceController.subscribe(applyDocumentSkin);
@@ -4997,13 +5009,16 @@ Hooks.once("ready",()=>{
     pauseGlowReport:()=>pauseGlowReport({doc:document,win:window,game}),
     appearance:{
       contract:APPEARANCE_CONTRACT,
+      // The old provisional string, for a consumer that still matches it exactly. Hub 0.76.2+ and Utilities 0.46.0+ accept both.
+      legacyContract:LEGACY_APPEARANCE_CONTRACT,
       listSkins:()=>appearanceController.listSkins(),
-      getState:()=>appearanceController.getState(),
+      // Appearance only. The player-screen settings (sidebar tabs, dock corner, auto-collapse, handouts filter...) belong to the Dock and are not returned.
+      getState:()=>appearanceController.getAppearanceState(),
       // Every window under <html> already follows the skin live (ready hook below), so a module never needs to call
       // applyTo on its own window content: that writes a second, stale copy of the tokens (GM-CO-04). Use it only for a
       // detached root that is not inside this document (a pop-out or iframe), and call it again on each change (subscribe).
       applyTo:root=>appearanceController.applyTo(root),
-      subscribe:callback=>appearanceController.subscribe(callback),
+      subscribe:callback=>{if(typeof callback!=='function')throw new TypeError('Appearance subscriber must be callable');return appearanceController.subscribe(()=>callback(appearanceController.getAppearanceState()));},
       refresh:()=>{if(!game.user?.isGM)throw new Error('Only a GM can refresh the shared appearance.');return appearanceController.refresh();},
       setWorldDefault:id=>appearanceController.setWorldDefault(id),
       setUserOverride:id=>appearanceController.setUserOverride(id),

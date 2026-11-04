@@ -6,7 +6,7 @@
 import {ID,escapeHTML as E,COIN_LABELS,CP_VALUE,coinChoices,shownCoins,strandedElectrum,coinsText,normalizeShop,normalizeLine,normalizePurse,
  priceToCp,shopIdFromName,validId,SHOPS_CONTRACT,SHOP_SORTS,SHOP_BUY_TYPES,SHOP_LOG_CAP,listShops,shopPlace,initials,lineFromItem,lineRepeats,
  duplicateShop,restockLines,placeIdSet,shopsAtPlaces,planShopPurseAdjust,shopLogEntry,MERCHANT_NAME_MAX,SHOP_FLAVOUR_MAX,LINE_FLAVOUR_MAX,coinStripHTML,coinChipsHTML,isSettlementLocation,groupByCategory,
- merchantActorRef,SETTLEMENT_WORDS} from './core.mjs';
+ merchantActorRef,SETTLEMENT_WORDS,assertMerchantLinkFree,merchantActorUuidOf,merchantLinkOwner} from './core.mjs';
 import {itemButton} from './item-tips.mjs';
 import {shopsFolderId} from './folder-nesting.mjs';
 import {confirmDialog,confirmDanger,formDialog} from './ag-dialogs.mjs';
@@ -124,6 +124,8 @@ function linesFor(found,lines){
 }
 
 /* ---------- API (contract ag-utilities-shops/1). Every call is GM only. ---------- */
+/** 0.47.0: every shop and service, for the one-Actor-one-shop rule of merchant tokens. */
+const allLinkable=()=>[...readAll(),...readServices()];
 export function mustGet(id){const s=readAll().find(x=>x.id===id);if(!s)throw Error('That shop no longer exists.');return s;}
 const stamp=()=>({updatedAt:Date.now(),updatedBy:game.user?.id??null});
 const withLines=data=>({...data,lines:(Array.isArray(data?.lines)?data.lines:[]).map(l=>normalizeLine(l,{randomId}))});
@@ -143,6 +145,7 @@ async function create(data={}){
   const id=data.id||shopIdFromName(data.name,taken,'SHOP',meta.retiredIds),now=Date.now();
   const purse=data.purse??null;
   const record=norm({...data,id,purse,purseStart:data.purseStart===undefined?purse:data.purseStart,presented:null,rev:0,createdAt:now,...stamp()});
+  assertMerchantLinkFree(allLinkable(),record);
   await writeShop(record,{log:[]});
   return clone(record);
  });
@@ -153,6 +156,7 @@ async function save(record={}){
  return queueShops(async()=>{
   const old=mustGet(record.id);
   const next=norm({...record,id:old.id,presented:old.presented??null,createdAt:old.createdAt,rev:(Number(old.rev)||0)+1,...stamp()});
+  assertMerchantLinkFree(allLinkable(),next);
   await writeShop(next);return clone(next);
  });
 }
@@ -253,12 +257,14 @@ const rowActions=s=>{
  return edit+(s.presented?compactBtn('shop-view','Open','fa-store',s,{aria:`Open ${s.name} as players see it`})+compactBtn('shop-stop','Stop showing','fa-eye-slash',s,{aria:`Stop showing ${s.name}`}):compactBtn('shop-present','Present…','fa-eye',s,{aria:`Present ${s.name}`}));
 };
 const shownCell=s=>!s.presented?'<span class="agu-sc agu-sc--shown"></span>':`<span class="agu-sc agu-sc--shown"><span class="ag-badge ag-badge--ok" ${tip(s.presented.mode==='all'?'Shown to all players':`Shown to ${s.presented.userIds.length} ${s.presented.userIds.length===1?'player':'players'}`)}>${icon('fa-eye')}<span class="agu-sc__txt ag-sr-only">${s.presented.mode==='all'?'Shown to all players':`Shown to ${s.presented.userIds.length} ${s.presented.userIds.length===1?'player':'players'}`}</span></span></span>`;
+/** 0.47.0: a linked merchant token, in words (not colour only). */
+const tokenCell=s=>s.merchantActorUuid?`<span class="agu-sc agu-sc--token"><span class="ag-badge" ${tip('A token of this Actor opens the shop for players while it is shown to them')}>${icon('fa-user-tag')}<span class="agu-sc__txt ag-sr-only"> Merchant token linked</span></span></span>`:'<span class="agu-sc agu-sc--token"></span>';
 const pre=(label,html)=>html?`<span class="ag-sr-only">${label}: </span>${html}`:'';
 function compactRow(s,{merchant,place,what,cash='',extra='',open=false}){
  const more=`agu-more-${String(s.id).split('').reduce((h,c)=>((h*33)^c.charCodeAt(0))>>>0,5381).toString(36)}`,verb=open?'Hide':'Show';
- const facts=[['Merchant',merchant],['Place',place],[s.kind==='service'?'Type':'Items',what],['Cash',cash],['Shown to',s.presented?(s.presented.mode==='all'?'All players':`${s.presented.userIds.length} ${s.presented.userIds.length===1?'player':'players'}`):'Nobody']].filter(([,v])=>v);
+ const facts=[['Merchant',merchant],['Place',place],[s.kind==='service'?'Type':'Items',what],['Cash',cash],...(s.merchantActorUuid?[['Token','Merchant token linked']]:[]),['Shown to',s.presented?(s.presented.mode==='all'?'All players':`${s.presented.userIds.length} ${s.presented.userIds.length===1?'player':'players'}`):'Nobody']].filter(([,v])=>v);
  return `<li class="ag-row agu-shop-row agu-srow${open?' is-open':''}" data-shop-row="${E(s.id)}"><div class="agu-srow__line">${art(s.merchant,'ag-row__icon agu-shop-avatar')}<span class="agu-srow__name ag-row__title" ${tip(s.name)}>${E(s.name)}</span>`
- +`<span class="agu-sc agu-sc--items">${what}</span><span class="agu-sc agu-sc--merchant">${pre('Merchant',merchant)}</span><span class="agu-sc agu-sc--place">${pre('Place',place)}</span><span class="agu-sc agu-sc--cash">${pre('Cash',cash)}</span>${extra}${shownCell(s)}`
+ +`<span class="agu-sc agu-sc--items">${what}</span><span class="agu-sc agu-sc--merchant">${pre('Merchant',merchant)}</span><span class="agu-sc agu-sc--place">${pre('Place',place)}</span><span class="agu-sc agu-sc--cash">${pre('Cash',cash)}</span>${extra}${tokenCell(s)}${shownCell(s)}`
  +`<span class="agu-srow__end"><button type="button" class="ag-btn ag-btn--sm ag-btn--ghost agu-srow__chev" data-shop-more="${E(more)}" aria-expanded="${open}" aria-controls="${E(more)}" aria-label="${verb} details of ${E(s.name)}" ${tip(`${verb} details`)}>${icon('fa-chevron-right')}</button>${rowActions(s)}</span></div>`
  +`<dl class="agu-srow__detail" id="${E(more)}" role="region" aria-label="Details of ${E(s.name)}"${open?'':' hidden'}><div class="agu-srow__full"><dt class="ag-sr-only">Name</dt><dd>${E(s.name)}</dd></div>${facts.map(([k,v])=>`<div><dt>${E(k)}</dt><dd>${v}</dd></div>`).join('')}</dl></li>`;
 }
@@ -370,13 +376,23 @@ function actorGone(ref){
  if(!ref)return false;
  try{const f=globalThis.fromUuidSync;if(typeof f==='function'&&ref.uuid)return !f(ref.uuid);return ref.id?!game.actors?.get?.(ref.id):false;}catch{return false;}
 }
+/** 0.47.0: the world Actor for a merchant-token link, or null when it is gone. */
+function linkActor(uuid){try{const f=globalThis.fromUuidSync;const a=typeof f==='function'&&uuid?f(uuid):null;return a?.documentName==='Actor'?a:null;}catch{return null;}}
+/** 0.47.0: "Merchant token": the Actor whose token opens this shop for players (only while the shop is shown to them). Shops and services. */
+function tokenLinkField(d){
+ const uuid=d.merchantActorUuid||'',actor=uuid?linkActor(uuid):null,portrait=String(actor?.img??'');
+ const status=!uuid?'<span class="agu-merchant__none">No Actor linked</span>':actor?`${icon('fa-user-tag')} <strong>${E(actor.name)}</strong>`:`${icon('fa-user-slash')} <span>An Actor that no longer exists. Clear it, or choose another.</span>`;
+ const artBtn=actor&&portrait&&portrait!==(d.merchant?.img??'')?button('shop-link-art','Use its portrait as merchant art',{kind:'sm',ic:'fa-image',attrs:tip('Copies the Actor\'s portrait into Merchant art. You can change it again.')}):'';
+ return `<div class="ag-field ag-field--wide agu-merchant" data-merchant-link-drop><span id="agu-link-label">Merchant actor (token)</span><p class="agu-merchant__linked" role="status" aria-labelledby="agu-link-label">${status}</p>
+  <div class="agu-dropzone agu-merchant__drop">${button('shop-link-pick','Choose Actor…',{kind:'sm',ic:'fa-user-plus'})}${uuid?button('shop-link-clear','Clear',{kind:'sm',ic:'fa-eraser',attrs:tip('Unlink the Actor. Its tokens stop opening this shop.')}):''}${artBtn}<span>or drop an Actor here. Players double-click this Actor\'s token to open the shop, only while it is shown to them. You keep the Actor sheet; use the Token HUD to open the shop. One Actor can run one shop.</span></div></div>`;
+}
 /** Merchant name, art, the Actor drop and (when one was dropped) the reference note with Clear. Shops and services. */
 function merchantFields(d){
  const ref=d.merchant?.actor??null,gone=actorGone(ref);
  const linked=ref?`<p class="agu-merchant__linked" role="status">${icon(gone?'fa-user-slash':'fa-user-tag')}<span>${gone?`From an Actor that no longer exists (${E(ref.name||ref.id||'unknown')}); the name and art stay as they are.`:`Name and art taken from the Actor <strong>${E(ref.name||ref.id)}</strong>. Edit either by hand; the Actor is only a note.`}</span>${button('shop-merchant-clear','Clear',{kind:'sm',ic:'fa-eraser',attrs:tip('Forget the Actor and empty the merchant name and art, for typing them by hand')})}</p>`:'';
  return `<label class="ag-field">Merchant name<input type="text" maxlength="${MERCHANT_NAME_MAX}" data-shop-field="merchantName" value="${E(d.merchant?.name??'')}"></label>
   <div class="ag-field"><span>Merchant art</span><div class="agu-shop-art">${art(d.merchant,'agu-shop-art__img')}<input type="text" data-shop-field="merchantImg" value="${E(d.merchant?.img??'')}" placeholder="Image path" aria-label="Merchant art path">${button('shop-pick-art','Choose image',{kind:'sm',ic:'fa-image'})}</div><span class="ag-field__hint">Empty: the merchant's initials.</span></div>
-  <div class="ag-field ag-field--wide agu-merchant" data-merchant-drop>${linked}<div class="agu-dropzone agu-merchant__drop">${button('shop-merchant-pick','Choose Actor…',{kind:'sm',ic:'fa-user-plus'})}<span>or drop an Actor (an NPC) here to use its name and portrait as the merchant. You can still change both by hand.</span></div></div>`;
+  <div class="ag-field ag-field--wide agu-merchant" data-merchant-drop>${linked}<div class="agu-dropzone agu-merchant__drop">${button('shop-merchant-pick','Choose Actor…',{kind:'sm',ic:'fa-user-plus'})}<span>or drop an Actor (an NPC) here to use its name and portrait as the merchant. You can still change both by hand.</span></div></div>`+tokenLinkField(d);
 }
 /**
  * 0.26.0: the Settlement select (Locations' settlements; a place already picked that isn't one stays, marked), for the
@@ -509,6 +525,18 @@ export async function dropMerchant(app,data){
  app.shopDraft.merchant=merchantFromActor(app.shopDraft.merchant,actor);app.shopDirty=true;app.shopStatus='Unsaved changes';
  ui.notifications?.info(`Merchant: ${actor.name}. Save Changes to keep it.`);return app.shopDraft.merchant;
 }
+/** 0.47.0: sets the open draft's merchant-token Actor from a pick or drop. Refuses a non-world Actor and an Actor another shop already runs (plain message, nothing changes). GM only. */
+export async function linkMerchantActor(app,data){
+ gmOnly();const d=app.shopDraft;if(!d)return null;
+ const x=[].concat(data??[])[0];
+ let actor=null;try{actor=x?.type==='Actor'&&x.uuid?await fromUuid(x.uuid):null;}catch{actor=null;}
+ if(actor?.documentName!=='Actor'){ui.notifications?.warn('Drop an Actor (an NPC from the Actors sidebar) to link the merchant token.');return null;}
+ let uuid;try{uuid=merchantActorUuidOf(actor.uuid);}catch(e){ui.notifications?.warn(e.message);return null;}
+ const owner=merchantLinkOwner([...readAll(),...readServices()],uuid,d.id);
+ if(owner){ui.notifications?.warn(`${actor.name} already runs ${owner.name}. One Actor can be linked to one shop. Clear the other link first.`);return null;}
+ d.merchantActorUuid=uuid;app.shopDirty=true;app.shopStatus='Unsaved changes';
+ ui.notifications?.info(`Merchant token: ${actor.name}. Save Changes to keep it.`);return uuid;
+}
 const isActorDrop=data=>[].concat(data??[])[0]?.type==='Actor';
 export function bindShops(app,root,{error,render}){
  if(app.tab!=='shops'||!isGM())return;
@@ -551,6 +579,12 @@ export function bindShops(app,root,{error,render}){
   zone.addEventListener('drop',ev=>{ev.preventDefault();ev.stopPropagation();zone.classList.remove('agu-drop-over');const data=dragData(ev);
    if(isActorDrop(data)){dropMerchant(app,data).then(m=>{if(m)return render();}).catch(error);return;}
    dropIntoDraft(app,data).then(r=>{if(r.added.length)return render();}).catch(error);});
+ }
+ const link=root.querySelector('[data-merchant-link-drop]');
+ if(link){
+  link.addEventListener('dragover',ev=>{ev.preventDefault();link.classList.add('agu-drop-over');});
+  link.addEventListener('dragleave',ev=>{if(!link.contains(ev.relatedTarget))link.classList.remove('agu-drop-over');});
+  link.addEventListener('drop',ev=>{ev.preventDefault();ev.stopPropagation();link.classList.remove('agu-drop-over');linkMerchantActor(app,dragData(ev)).then(u=>{if(u)return render();}).catch(error);});
  }
  const who=root.querySelector('[data-merchant-drop]');
  if(who){
@@ -609,6 +643,17 @@ export async function handleShops(app,action,b,{render,root}){
    try{const data=await pickMerchantActor({actors:game.actors??[]});if(data)await dropMerchant(app,data);}
    finally{await render();}
    return true;
+  }
+  case 'shop-link-pick':{
+   if(!d)return true;
+   try{const data=await pickMerchantActor({actors:game.actors??[],title:'Choose the merchant token Actor',ok:'Link this Actor',hint:'Players double-click this Actor\'s token to open the shop, only while it is shown to them.'});if(data)await linkMerchantActor(app,data);}
+   finally{await render();}
+   return true;
+  }
+  case 'shop-link-clear':{if(!d)return true;delete d.merchantActorUuid;app.shopDirty=true;app.shopStatus='Unsaved changes';break;}
+  case 'shop-link-art':{
+   if(!d)return true;const a=linkActor(d.merchantActorUuid);if(!a?.img)return true;
+   d.merchant={...d.merchant,img:String(a.img)};app.shopDirty=true;app.shopStatus='Unsaved changes';break;
   }
   case 'shop-merchant-clear':{if(!d)return true;d.merchant={name:'',img:''};app.shopDirty=true;app.shopStatus='Unsaved changes';break;}
   case 'shop-line-remove':{

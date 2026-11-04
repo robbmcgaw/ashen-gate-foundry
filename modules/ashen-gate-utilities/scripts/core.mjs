@@ -1,7 +1,7 @@
 /** Ashen Gate | Utilities 0.2.0-alpha pure session rules. No Foundry globals. */
 import {statusSource, dedupeConditionRows, nearDuplicateRows} from './condition-kinds.mjs';
 export const ID = 'ashen-gate-utilities';
-export const VERSION = '0.46.0';
+export const VERSION = '0.47.0';
 /** The Party Stash character Actor's default name (0.34.0; was the legacy name). The Actor is found by its flag, never by name. */
 export const DEFAULT_STASH_NAME = 'Party', LEGACY_STASH_NAME = 'Ashen Gate | Party Stash';
 export const SKILL_IDS = Object.freeze(['acr','ani','arc','ath','dec','his','ins','itm','inv','med','nat','prc','prf','per','rel','slt','ste','sur']);
@@ -969,14 +969,45 @@ export const merchantActorRef = a => {
   const uuid = str(a.uuid, 400) || null, id = str(a.id, 100) || null;
   return uuid || id ? {uuid, id, name: str(a.name, MERCHANT_NAME_MAX) ?? ''} : null;
 };
+/**
+ * 0.47.0 merchant tokens: the world Actor ('Actor.<id>') whose token opens this shop or service. Lives on the shop record only (Utilities owns
+ * shop state), never as a flag on the Actor, and never in the import file or the export (a world uuid is not canonical). A missing field
+ * means no link. A bad value is refused with a plain message; nothing is guessed.
+ */
+export const MERCHANT_ACTOR_UUID_RE = /^Actor\.[A-Za-z0-9]{1,64}$/;
+export const merchantActorUuidOf = v => {
+  if (v === undefined || v === null || v === '') return null;
+  const s = typeof v === 'string' ? v.trim() : '';
+  if (!MERCHANT_ACTOR_UUID_RE.test(s)) throw Error('The merchant token Actor must be an Actor from the Actors sidebar.');
+  return s;
+};
+/** The shop or service (other than `exceptId`) already linked to this Actor, or null. */
+export const merchantLinkOwner = (records, uuid, exceptId = null) => (uuid ? (records ?? []).find(r => r && r.id !== exceptId && r.merchantActorUuid === uuid) ?? null : null);
+/** Throws a plain message when another shop or service already uses this Actor. One Actor, one shop. */
+export function assertMerchantLinkFree(records, record) {
+  const owner = merchantLinkOwner(records, record?.merchantActorUuid, record?.id);
+  if (owner) throw Error(`That Actor already runs ${owner.name}. One Actor can be linked to one shop. Clear the other link first.`);
+}
+/**
+ * The world Actor uuid a token stands for: a linked token's Actor, or an unlinked token's base (world) Actor. null when there is none
+ * (no Actor, or a token whose base Actor is gone), so such a token is never treated as a merchant.
+ */
+export function baseActorUuid(actor) {
+  try {
+    if (!actor) return null;
+    const base = actor.isToken ? (actor.baseActor ?? null) : actor;
+    const uuid = base?.uuid ?? (actor.isToken && actor.token?.actorId ? `Actor.${actor.token.actorId}` : null);
+    return typeof uuid === 'string' && MERCHANT_ACTOR_UUID_RE.test(uuid) ? uuid : null;
+  } catch { return null; }
+}
 const textField = (v, max, label) => { const s = String(v ?? '').trim(); if (s.length > max) throw Error(`${label} can be up to ${max} characters.`); return s; };
 const shared = (raw, prefix, label) => {
   if (!validId(raw.id, prefix)) throw Error(`${label} id must be ${prefix}- and upper-case letters, digits and single hyphens.`);
   const name = textField(raw.name, MERCHANT_NAME_MAX, `${label} name`);
   if (!name) throw Error(`A ${label.toLowerCase()} needs a name.`);
-  const actor = merchantActorRef(raw.merchant?.actor), settlement = textField(raw.settlement, MERCHANT_NAME_MAX, 'Settlement');
+  const actor = merchantActorRef(raw.merchant?.actor), settlement = textField(raw.settlement, MERCHANT_NAME_MAX, 'Settlement'), link = merchantActorUuidOf(raw.merchantActorUuid);
   return {id: raw.id, name, merchant: {name: textField(raw.merchant?.name, MERCHANT_NAME_MAX, 'Merchant name'), img: str(raw.merchant?.img, 400) ?? '', ...(actor ? {actor} : {})},
-    flavour: textField(raw.flavour, SHOP_FLAVOUR_MAX, 'Flavour text'), locationId: str(raw.locationId)?.trim() || null, ...(settlement ? {settlement} : {}), gmNotes: String(raw.gmNotes ?? ''),
+    flavour: textField(raw.flavour, SHOP_FLAVOUR_MAX, 'Flavour text'), locationId: str(raw.locationId)?.trim() || null, ...(settlement ? {settlement} : {}), ...(link ? {merchantActorUuid: link} : {}), gmNotes: String(raw.gmNotes ?? ''),
     presented: normalizePresented(raw.presented), rev: Number.isInteger(raw.rev) && raw.rev >= 0 ? raw.rev : 0,
     createdAt: num(raw.createdAt) ?? 0, updatedAt: num(raw.updatedAt) ?? 0, updatedBy: str(raw.updatedBy)};
 };
@@ -1089,7 +1120,7 @@ const projectBase = (rec, locationName, place = shownPlace(rec, locationName), p
   flavour: rec.flavour ?? '', ...(place ? {location: {name: String(place)}} : {}),
   // 0.35.0: the linked place's player-facing key (its map-pin key in Locations, never its LOC id), only while its name is shown too
   // (revealed to everyone), so Locations can list the shop on that place's card.
-  ...(locationName && placeKey ? {placeKey: String(placeKey)} : {}), rev: rec.rev ?? 0});
+  ...(locationName && placeKey ? {placeKey: String(placeKey)} : {}), ...(rec.merchantActorUuid ? {merchantActorUuid: rec.merchantActorUuid} : {}), rev: rec.rev ?? 0});
 const TIP_DROP = ['container', 'identifier'];
 /**
  * 0.24.0: the item data a player's tooltip and item sheet are built from, for one shown line. Only what the shop
@@ -1440,7 +1471,8 @@ export function lineRepeats(lines, line) {
 /** A copy of a shop under a new id: lines (stock as it is) and the purse are kept, live state is not. */
 export function duplicateShop(shop, {taken = [], retired = [], now = Date.now(), userId = null} = {}) {
   const name = `${shop.name} (copy)`.slice(0, MERCHANT_NAME_MAX);
-  return {...structuredClone(shop), id: shopIdFromName(name, taken, 'SHOP', retired), name, presented: null, rev: 0, createdAt: now, updatedAt: now, updatedBy: userId};
+  const {merchantActorUuid, ...rest} = structuredClone(shop); // one Actor, one shop: a copy starts unlinked
+  return {...rest, id: shopIdFromName(name, taken, 'SHOP', retired), name, presented: null, rev: 0, createdAt: now, updatedAt: now, updatedBy: userId};
 }
 /** Stock back to where it started; `lineIds` limits it to those lines. Unlimited stays unlimited. */
 export function restockLines(lines, lineIds = null) {
