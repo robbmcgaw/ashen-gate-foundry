@@ -1,3 +1,10 @@
+## 0.2.3
+
+**Fix: the docked scene controls lagged one step behind a moved dock.** After dragging the dock, nudging it with the arrow keys, picking a corner from its *Move the dock* menu or choosing *Reset position* (GM and player), the controls under the dock kept following the previous placement until the next reload (a dragged dock left them at the old corner; Top right put them 56 px past the dock's right edge; the next menu choice showed the choice before it).
+
+- Cause: the layout was only re-measured after a move, never told the new corner, so the corner recorded on the page (and the variables derived from it) stayed one move old. The dock now records the new placement first and re-applies the layout in the same step, on every drag move, every arrow-key press, every menu choice and Reset.
+- Right corners still keep the controls' right edge on the dock's right edge; a dragged spot puts the controls left-aligned under the dock. Only the profile that owns the docked state updates it.
+
 ## 0.2.2
 
 **Fixes for the docked scene controls.**

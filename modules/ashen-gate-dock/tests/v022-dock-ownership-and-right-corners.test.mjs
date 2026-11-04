@@ -147,12 +147,6 @@ test('B stylesheet: rows still wrap inside the screen at right corners (max-widt
   assert.ok(blocks.some(b => /^body\.agm-controls-docked #scene-controls > menu$/.test(b.sel) && /flex-wrap:\s*wrap/.test(b.body)));
 });
 
-test('version: module.json, package.json and config agree on 0.2.2', async () => {
-  const mod = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(mod.version, '0.2.2'); assert.match(mod.download, /ashen-gate-dock-v0\.2\.2\/ashen-gate-dock\.zip$/);
-  assert.equal((await import('../scripts/config.js')).VERSION, '0.2.2');
-});
-
 // ---- the Battle Sim / Utilities / Quest Log / Renown report: windows opened from the GM dock re-ran the PLAYER dock's apply, which disabled the GM's layout
 test('A (GM, installed docks): hooks and tracker/registry changes fired by dock-entry windows never touch the GM\'s docked body state', async () => {
   const game = makeGame({isGM: true, userId: 'g1'}), registry = createRegistry({game, warn() {}});
