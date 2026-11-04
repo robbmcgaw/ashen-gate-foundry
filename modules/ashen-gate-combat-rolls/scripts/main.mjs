@@ -16,6 +16,7 @@ import {reopenLast} from './closed-roll.mjs';
 import {registerHistorySettings, setHistoryPublisher, receiveRemote, openHistory} from './action-history.mjs';
 import {openOptions, optionsClass} from './options.mjs';
 import {registerGmWhisperSettings, whisperPlayerRoll} from './gm-whisper.mjs';
+import {registerTurnLineSettings, installTurnLineHooks} from './turn-line.mjs';
 import {adoptDock} from './ag-dock-register.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
@@ -88,7 +89,7 @@ async function onSocket(msg, senderId) {
 export const __socket = {emitTo, activeGmIds, fromGM, requestGM, onSocket: (m, s) => onSocket(m, s)};
 
 Hooks.once('init', () => {
-  registerAttackPanelSettings(); registerHistorySettings(); registerEffectsSettings(); registerSaveEndsSettings(); registerGmWhisperSettings();
+  registerAttackPanelSettings(); registerHistorySettings(); registerEffectsSettings(); registerSaveEndsSettings(); registerGmWhisperSettings(); registerTurnLineSettings();
   // The options are client settings the panel reads; their form is the options window, reached from Configure Settings.
   try {
     game.settings.registerMenu(ID, 'options', {name: 'Combat Rolls options', label: 'Open options…', hint: 'The Combat Rolls panel and history switches. They are yours alone and are remembered on this browser.', icon: 'fa-solid fa-sliders', type: optionsClass(), restricted: false});
@@ -101,6 +102,8 @@ Hooks.once('ready', () => {
   catch (e) { console.warn(`[${ID}] Could not set up the Combat Rolls panel; dnd5e's own roll dialogs are used.`, e); }
   try { setEffectsBridge({requestGM, isCoordinator: coordinatorIsMe, openTray, warn: m => console.warn(`[${ID}] ${m}`)}); installEffectsHooks(); setSaveEndsBridge({requestGM, warn: m => console.warn(`[${ID}] ${m}`)}); installSaveEndsHooks(); }
   catch (e) { console.warn(`[${ID}] Could not set up Effects to apply.`, e); }
+  try { installTurnLineHooks({isCoordinator: coordinatorIsMe, warn: m => console.warn(`[${ID}] ${m}`)}); }
+  catch (e) { console.warn(`[${ID}] Could not set up the GM turn line.`, e); }
   const m = game.modules.get(ID);
   // No Player Access contract: the panel has no launcher window to gate. It is hook-driven and History is each client's own.
   m.api = {version: VERSION, contract: 'ag-combat-rolls/0.1', open: openHistory, openHistory, reopenLast, openOptions, requestEffects, openEffects: openTray};
