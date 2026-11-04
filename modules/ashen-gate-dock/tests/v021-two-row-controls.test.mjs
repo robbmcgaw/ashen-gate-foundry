@@ -83,8 +83,8 @@ test('stylesheet: every corner anchors the block (bottom corners from the bottom
   assert.ok(at('bottom-right', 'bottom') && at('bottom-right', 'left'));
   assert.ok(at('custom', 'top') && at('custom', 'left'));
   const right = rules(/top-right"\] #scene-controls,/);
-  assert.ok(right.some(b => /align-items:\s*flex-end/.test(b.body) && /max-width:\s*calc\(100vw/.test(b.body)));
-  assert.ok(rules(/^body\.agm-controls-docked #scene-controls$/).some(b => /max-width:\s*calc\(100vw/.test(b.body)));
+  assert.ok(right.some(b => /align-items:\s*flex-end/.test(b.body) && /max-width:\s*calc\(\(100vw/.test(b.body)));
+  assert.ok(rules(/^body\.agm-controls-docked #scene-controls$/).some(b => /max-width:\s*calc\(\(100vw/.test(b.body)));
   // bottom corners: the dock sits above the controls block, which grows upward when it wraps (--agm-controls-h is re-measured)
   assert.ok(rules(/\.agm-dock\[data-corner="bottom-(left|right)"\]/).filter(b => /agm-controls-h/.test(b.body)).length >= 2);
 });
