@@ -281,14 +281,30 @@ function headquarters(actor, api) {
 
 /** Stash items listed in a summary: all of them since 0.33.0 (CH-24); `shown` still caps it for a caller that wants fewer. */
 const STASH_SHOWN = Infinity;
-function utilities(actor, api, {shown = STASH_SHOWN} = {}) {
+/**
+ * The party purse api: Ashen Gate | Party Fund's `purse` (0.1.0+) first, Utilities' older `purse` (up to 0.48.1) second, else null.
+ * `utilitiesApi` is the Utilities api the caller already holds, if any.
+ */
+export function purseApi(utilitiesApi = partnerApi('ashen-gate-utilities')) {
+  const fund = partnerApi('ashen-gate-party-fund')?.purse;
+  if (typeof fund?.totals === 'function') return fund;
+  const legacy = utilitiesApi?.purse;
+  return typeof legacy?.totals === 'function' ? legacy : null;
+}
+/** The party purse line and the electrum note, or '' when no module offers a purse; a refusal is shown as its message. */
+function purseSummary(api) {
+  const purseModule = purseApi(api);
+  if (!purseModule) return '';
   let purse = null;
-  try { purse = api.purse?.totals?.(); } catch (err) { return `<p class="agch-muted">${esc(err?.message ?? 'Party purse unavailable.')}</p>`; }
+  try { purse = purseModule.totals(); } catch (err) { return `<p class="agch-muted">${esc(err?.message ?? 'Party purse unavailable.')}</p>`; }
   if (!purse) return '<p class="agch-muted">Party purse unavailable.</p>';
   const offEp = electrumHidden();
-  const coins = `<p class="agch-purseline">Party purse: ${['pp', 'gp', 'ep', 'sp', 'cp'].filter(k => num(purse[k]) && !(offEp && k === 'ep')).map(k => coinChip(k, num(purse[k]))).join(' ') || 'empty'}</p>`
+  return `<p class="agch-purseline">Party purse: ${['pp', 'gp', 'ep', 'sp', 'cp'].filter(k => num(purse[k]) && !(offEp && k === 'ep')).map(k => coinChip(k, num(purse[k]))).join(' ') || 'empty'}</p>`
     + (offEp && num(purse.ep) ? `<p class="agch-muted agch-ep-off">Also ${num(purse.ep)} ep (electrum is off in Utilities; the GM can convert it there).</p>` : '');
-  // Stash items (Utilities 0.11.0+). Same gate as the purse; a refusal just leaves the item list out.
+}
+function utilities(actor, api, {shown = STASH_SHOWN} = {}) {
+  const coins = purseSummary(api);
+  // Stash items (Utilities 0.11.0+). A refusal just leaves the item list out.
   let items = null;
   try { items = typeof api.stash?.listItems === 'function' ? api.stash.listItems() : null; } catch { items = null; }
   if (!Array.isArray(items)) return coins;
@@ -428,8 +444,22 @@ export function unmountEmbeds(mounted) {
 /** Inventory → Party stash: Utilities' own stash view when it offers one (0.12.0+), else the purse and item list. */
 export function partyStashHtml(actor) {
   const panel = {...PANELS.find(p => p.id === 'ashen-gate-utilities'), label: 'Party stash', badge: hiddenBadge('partyStash')};
-  if (embedApi(panel.id, 'stash')) return panelHtml({...panel, summary: () => embedSlot(panel.id, 'stash', actor)}, actor);
-  return panelHtml({...panel, summary: (a, api) => utilities(a, api, {shown: Infinity})}, actor);
+  const fund = partyFundHtml(actor);
+  if (embedApi(panel.id, 'stash')) return panelHtml({...panel, summary: () => embedSlot(panel.id, 'stash', actor)}, actor) + fund;
+  return panelHtml({...panel, summary: (a, api) => utilities(a, api, {shown: Infinity})}, actor) + fund;
+}
+
+/**
+ * The Party Fund beside the stash (since the purse moved to Ashen Gate | Party Fund): its own embed (the purse with Deposit / Take) when it
+ * offers one, else the purse totals. Nothing while that module is not active; Utilities' older embed (up to 0.48.1) carried the purse itself.
+ */
+export const FUND_PANEL = {id: 'ashen-gate-party-fund', embedMode: 'fund', label: 'Party Fund', icon: 'fa-solid fa-sack-dollar',
+  summary: (a, api) => purseSummary(null) || '<p class="agch-muted">Party purse unavailable.</p>', open: api => api.open()};
+export function partyFundHtml(actor) {
+  if (!partnerApi(FUND_PANEL.id)) return '';
+  const panel = {...FUND_PANEL, badge: hiddenBadge('partyStash')};
+  if (embedApi(panel.id, 'fund')) return panelHtml({...panel, summary: () => embedSlot(panel.id, 'fund', actor)}, actor);
+  return panelHtml(panel, actor);
 }
 
 /**
@@ -463,7 +493,7 @@ export async function depositToParty(actor, itemId, canEdit) {
 }
 
 export async function openPartner(actor, id, ref = null) {
-  const panel = PANELS.find(p => p.id === id), api = partnerApi(id);
+  const panel = [...PANELS, FUND_PANEL].find(p => p.id === id), api = partnerApi(id);
   if (!panel || !api) return {ok: false, error: 'That module is not active.'};
   // A part hidden from players can't be opened from the Hub either (the module still checks its own permissions).
   const part = partForPartner(id), hidden = part ? requirePart(part) : null;

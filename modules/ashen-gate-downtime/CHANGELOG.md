@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.2
+
+Fix: **Pay gold into the party fund** follows the purse to its new module. The party purse moved from Ashen Gate | Utilities to **Ashen Gate | Party Fund**.
+
+- Downtime pays through Ashen Gate | Party Fund's `purse.adjust` when that module is active, and Utilities' older `purse.adjust` (up to 0.48.1) second. With neither active the option is hidden and the fund path says why. No settings or saved data change.
+- The messages name the Party Fund.
+
 ## 0.3.1
 
 - **Items and gold on outcomes.** *Write result…* (Requests tab and the camp) now opens a result editor: the text, optional **gold** (whole gp) and **items**. Drag items in from the Items directory or a compendium, or search this world's items by name; each has a quantity and a tick (untick one to leave it out). Nothing reaches a character until you **Release results**; you can edit a written result (*Edit result…*) any time before. The result stores only references: the item's world or compendium uuid, its permanent id when it has one, its name and the quantity (no item data is copied). Items dropped from a character are refused.

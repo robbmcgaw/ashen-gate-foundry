@@ -177,6 +177,18 @@ async function world({util, locs = []} = {}) {
 const innRecord = () => inn({id: LOC, npcs: [person({visible: true, uuid: 'Actor.mira'}), person({key: 'p2', label: '[TEST] Secret', uuid: 'Actor.secret', sourceId: 'NPC-TEST-SECRET', visible: false})]});
 const ownedBy = (uuid, name, level) => ({uuid, name, documentName: 'Actor', testUserPermission: (u, need) => u.isGM || level >= ({LIMITED: 1, OBSERVER: 2, OWNER: 3})[need]});
 
+test('feature detection: Merchants first, Utilities\' older api second; a dormant or inactive one is skipped', () => {
+  installFoundry();
+  const merchants = utilities({shops: [{id: 'SHOP-M', name: '[TEST] M'}]}), legacy = utilities({shops: [{id: 'SHOP-U', name: '[TEST] U'}]});
+  const mods = (m, u) => ({get: id => id === 'ashen-gate-merchants' ? m : id === 'ashen-gate-utilities' ? u : null});
+  assert.deepEqual(shopsHere(mods(merchants.mod, legacy.mod), LOC).rows.map(r => r.id), ['SHOP-M'], 'both active: Merchants');
+  assert.deepEqual(shopsHere(mods(null, legacy.mod), LOC).rows.map(r => r.id), ['SHOP-U'], 'Merchants absent: Utilities\' older api');
+  assert.deepEqual(shopsHere(mods({active: true, api: {}}, legacy.mod), LOC).rows.map(r => r.id), ['SHOP-U'], 'Merchants waiting (no shops api): Utilities');
+  assert.deepEqual(shopsHere(mods({...merchants.mod, active: false}, legacy.mod), LOC).rows.map(r => r.id), ['SHOP-U'], 'Merchants inactive: Utilities');
+  assert.equal(shopsApiState(mods(null, null)).state, 'inactive');
+  const oldM = utilities({old: true, shops: []});
+  assert.equal(shopsApiState(mods(oldM.mod, legacy.mod)).state, 'old', 'an older Merchants api is reported as old, not skipped for Utilities');
+});
 test('feature detection: no Utilities, an older Utilities without atPlace, and a current one', () => {
   installFoundry();
   const none = {get: () => null};
@@ -219,11 +231,11 @@ test('GM editor: Shops here lists the shops, Present… / Open, Stop showing onl
   await world({util: null, locs: [innRecord()]});
   const a2 = new LocationsApp(); a2.select(LOC);
   const h2 = await a2._renderHTML();
-  assert.match(h2, /Activate Ashen Gate \| Utilities/); assert.doesNotMatch(h2, /data-action="present-shop"/);
+  assert.match(h2, /Activate Ashen Gate \| Merchants/); assert.doesNotMatch(h2, /data-action="present-shop"/);
   // Older Utilities without atPlace.
   await world({util: utilities({old: true}).mod, locs: [innRecord()]});
   const a3 = new LocationsApp(); a3.select(LOC);
-  assert.match(await a3._renderHTML(), /Update Ashen Gate \| Utilities/);
+  assert.match(await a3._renderHTML(), /Update Ashen Gate \| Merchants/);
 });
 
 test('Present… calls Utilities (All / Chosen players), Stop showing asks first, and only the GM can use either', async () => {

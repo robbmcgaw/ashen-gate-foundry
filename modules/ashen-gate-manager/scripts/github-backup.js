@@ -197,6 +197,18 @@ export function npcLayer(game) {
   if (fromPeople) { try { const rows = fromPeople.call(people); if (Array.isArray(rows)) return rows; } catch { /* fall back to the legacy read below */ } }
   return legacyBackupLayer({game, moduleId: MODULE_ID});
 }
+/**
+ * The module whose shop export the backup reads: Ashen Gate | Merchants when it is active and exports shops, else Utilities' older
+ * `api.shops` (up to 0.48.1) when that is, else whichever is installed (so the skip reason names the right module).
+ */
+function shopsBackupModule(game) {
+  for (const id of ['ashen-gate-merchants', 'ashen-gate-utilities']) {
+    const {api} = activeApi(game, id);
+    if (typeof api?.shops?.exportShops === 'function') return id;
+  }
+  // Neither exports: name the one that is installed (Merchants first), so the skip reason is about the right module.
+  return ['ashen-gate-merchants', 'ashen-gate-utilities'].find(id => game?.modules?.get?.(id)) ?? 'ashen-gate-merchants';
+}
 const SOURCES = [
   {id: 'manager', ids: EDIT_TYPES, path: 'manager-edits.json', label: 'Edited records (General Manager)',
     build: (game, now, found, picked) => {
@@ -231,10 +243,10 @@ const SOURCES = [
       if (!exportDefinitions) throw new Skip('this version of Renown has no definitions export; update Renown');
       return {data: exportDefinitions.call(api)};
     }},
-  {id: 'shops', ids: ['shops'], path: 'shops.json', label: 'Shops (Utilities)', module: 'ashen-gate-utilities',
+  {id: 'shops', ids: ['shops'], path: 'shops.json', label: 'Shops (Merchants)', module: 'ashen-gate-merchants', moduleFor: shopsBackupModule,
     build: (game, now, {api}) => {
       const exportShops = fn(api, 'shops', 'exportShops');
-      if (!exportShops) throw new Skip('this version of Utilities has no shop export');
+      if (!exportShops) throw new Skip('this version of Merchants has no shop export');
       return {data: exportShops.call(api.shops)};
     }},
   // Renown's play state (ag-factions-state-export/0.1): standings, claims, requests, reveals, membership, Vows. Not content.
@@ -285,10 +297,11 @@ export function collectBackup(game, {now = new Date(), selection} = {}) {
     const picked = source.ids.filter(id => chosen.has(id));
     if (!picked.length) continue;
     const rows = reason => picked.map(id => ({id, label: labelOf(id), path: `${FOLDER}/${source.path}`, available: false, reason}));
-    const found = source.module ? activeApi(game, source.module) : {api: null};
-    if (source.module && !found.mod) { skipped.push({label: source.label, reason: 'the module is not installed'}); types.push(...rows('the module is not installed')); continue; }
-    if (source.module && !found.mod.active) { skipped.push({label: source.label, reason: 'the module is not active in this world'}); types.push(...rows('the module is not active in this world')); continue; }
-    if (source.module && !found.api) { skipped.push({label: source.label, reason: 'this version of the module has no export'}); types.push(...rows('this version of the module has no export')); continue; }
+    const moduleId = source.moduleFor ? source.moduleFor(game) : source.module;
+    const found = moduleId ? activeApi(game, moduleId) : {api: null};
+    if (moduleId && !found.mod) { skipped.push({label: source.label, reason: 'the module is not installed'}); types.push(...rows('the module is not installed')); continue; }
+    if (moduleId && !found.mod.active) { skipped.push({label: source.label, reason: 'the module is not active in this world'}); types.push(...rows('the module is not active in this world')); continue; }
+    if (moduleId && !found.api) { skipped.push({label: source.label, reason: 'this version of the module has no export'}); types.push(...rows('this version of the module has no export')); continue; }
     try {
       const out = source.build(game, now, found, picked);
       const text = pretty(out.data);

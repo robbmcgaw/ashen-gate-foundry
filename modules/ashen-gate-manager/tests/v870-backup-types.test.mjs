@@ -147,5 +147,15 @@ test('wiring: dialog is a form dialog with Back up as the action, choice saved o
   assert.match(main, /not written and not removed/);
   assert.match(main, /one tick box per type/);
   assert.doesNotMatch(main, /sends five files/);
-  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.111.1');
+  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.111.2');
+});
+
+test('the Shops backup reads Merchants first and Utilities\' older shop export second', () => {
+  const shops = tag => ({shops: {exportShops() { return {tag}; }}});
+  const dataOf = g => JSON.parse(bk.collectBackup(g, {selection: ['shops']}).files.find(f => f.path.endsWith('shops.json')).text);
+  assert.equal(dataOf(mkGame({'ashen-gate-merchants': {active: true, api: shops('merchants')}, 'ashen-gate-utilities': {active: true, api: shops('utilities')}})).tag, 'merchants');
+  assert.equal(dataOf(mkGame({'ashen-gate-utilities': {active: true, api: shops('utilities')}})).tag, 'utilities');
+  assert.equal(dataOf(mkGame({'ashen-gate-merchants': {active: true, api: {}}, 'ashen-gate-utilities': {active: true, api: shops('utilities')}})).tag, 'utilities', 'Merchants waiting: Utilities');
+  const none = bk.collectBackup(mkGame({'ashen-gate-merchants': {active: false, api: {}}, 'ashen-gate-utilities': {active: false, api: {}}}), {selection: ['shops']});
+  assert.deepEqual(none.skipped.map(s => [s.label, s.reason]), [['Shops (Merchants)', 'the module is not active in this world']]);
 });

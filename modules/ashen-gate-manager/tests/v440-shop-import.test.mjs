@@ -1,5 +1,5 @@
 /** 0.44.0: Shop, Service and MerchantList records through Manager's import (shopping brief 6). Routed to Utilities'
- *  api.shops.importShops after the package's Items, feature-detected ("Needs Utilities 0.21.0" otherwise); preview rows
+ *  api.shops.importShops after the package's Items, feature-detected ("Needs Ashen Gate | Merchants" otherwise); preview rows
  *  like Routes; drafts, blocked statuses, keep vs update. Utilities' real import rules run over an in-memory store;
  *  mirrors #preview / #apply in main.js and proves the logic, not the live Manager window. */
 import test from 'node:test';
@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {validatePackage} from '../scripts/core.js';
 import {dependencyOrder} from '../scripts/workflows.js';
-import {isShopRecord, shopsApi, shopIds, planShop, shopsNote, applyShops, NEEDS_UTILITIES} from '../scripts/shop-handoff.js';
-import {planShopImport, shopImportRecords, importItemRefs} from '../../ashen-gate-utilities/scripts/core.mjs';
+import {isShopRecord, shopsApi, shopIds, planShop, shopsNote, applyShops, NEEDS_MERCHANTS} from '../scripts/shop-handoff.js';
+import {planShopImport, shopImportRecords, importItemRefs} from '../../ashen-gate-merchants/scripts/core.mjs';
 
 const fixture = JSON.parse(fs.readFileSync(new URL('../../../test-fixtures/shops/AG_Test_Shops.json', import.meta.url), 'utf8'));
 /** Utilities' shops API over memory: its own planner, items found among `worldItems` by permanent id. */
@@ -48,8 +48,8 @@ test('the synthetic package validates in Manager (shop records are not Foundry d
 test('without Utilities 0.21.0 (or with an older Utilities) the records are reported, never break the import', async () => {
   for (const game of [{modules: {get: () => null}}, gameWith({list: () => []}), {modules: {get: () => ({active: false, api: {shops: {importShops() {}}}})}}])
     assert.equal(shopsApi(game), null);
-  assert.equal(shopsNote(fixture.records, null), `3 shop, service or merchant list records skipped: ${NEEDS_UTILITIES}`);
-  assert.deepEqual(preview(fixture, null, {includeDrafts: true}).map(r => [r.action, r.reason]), Array(3).fill(['skipped', NEEDS_UTILITIES]));
+  assert.equal(shopsNote(fixture.records, null), `3 shop, service or merchant list records skipped: ${NEEDS_MERCHANTS}`);
+  assert.deepEqual(preview(fixture, null, {includeDrafts: true}).map(r => [r.action, r.reason]), Array(3).fill(['skipped', NEEDS_MERCHANTS]));
   assert.deepEqual((await applyShops(fixture.records.filter(isShopRecord), null)).map(r => r.status), ['skipped', 'skipped', 'skipped']);
 });
 test('preview: drafts need Include drafts, retired is blocked, new records are created after the Items', () => {
@@ -58,7 +58,7 @@ test('preview: drafts need Include drafts, retired is blocked, new records are c
   assert.equal(shopsNote(fixture.records, api), null);
   assert.deepEqual(preview(fixture, api).map(r => r.action), ['skipped', 'skipped', 'skipped'], 'the fixture is draft');
   assert.deepEqual(preview(fixture, api, {includeDrafts: true}).map(r => [r.kind, r.action]), [['Shop', 'create'], ['Service', 'create'], ['MerchantList', 'create']]);
-  assert.match(preview(fixture, api, {includeDrafts: true})[0].reason, /imported through Utilities after the Items/);
+  assert.match(preview(fixture, api, {includeDrafts: true})[0].reason, /imported through Merchants after the Items/);
   const retired = {...fixture, records: fixture.records.map(r => r.entity_type === 'Shop' ? {...r, status: 'retired'} : r)};
   assert.equal(preview(retired, api, {includeDrafts: true})[0].action, 'blocked');
 });
@@ -88,4 +88,18 @@ test('a missing item line and a refused record come back with their reasons', as
   assert.deepEqual([log[1].status, log[1].message], ['error', 'Unknown service type: tailor.']);
   const boom = await applyShops([fixture.records[3]], {importShops: async () => { throw Error('GM only.'); }});
   assert.deepEqual([boom[0].status, boom[0].message], ['error', 'GM only.']);
+});
+
+test('shop import: Ashen Gate | Merchants first, Utilities\' older shops api second, a waiting or inactive module skipped', async () => {
+  const mk = (id, active, tag, calls) => [id, {active, api: {shops: {importShops: async recs => { calls.push([tag, recs.length]); return []; }, list: () => []}}}];
+  const world = entries => ({modules: {get: id => new Map(entries).get(id) ?? null}});
+  const calls = [];
+  const both = world([mk('ashen-gate-merchants', true, 'merchants', calls), mk('ashen-gate-utilities', true, 'utilities', calls)]);
+  await shopsApi(both).importShops([{}]); assert.deepEqual(calls.splice(0), [['merchants', 1]]);
+  await shopsApi(world([mk('ashen-gate-utilities', true, 'utilities', calls)])).importShops([{}, {}]); assert.deepEqual(calls.splice(0), [['utilities', 2]]);
+  const waiting = world([['ashen-gate-merchants', {active: true, api: {}}], mk('ashen-gate-utilities', true, 'utilities', calls)]);
+  await shopsApi(waiting).importShops([{}]); assert.deepEqual(calls.splice(0), [['utilities', 1]], 'Merchants without a shop import is skipped');
+  await shopsApi(world([mk('ashen-gate-merchants', false, 'merchants', calls), mk('ashen-gate-utilities', true, 'utilities', calls)])).importShops([{}]); assert.deepEqual(calls.splice(0), [['utilities', 1]]);
+  assert.equal(shopsApi(world([])), null); assert.equal(shopsApi(world([['ashen-gate-merchants', {active: false, api: {}}]])), null);
+  assert.match(NEEDS_MERCHANTS, /Ashen Gate \| Merchants/);
 });

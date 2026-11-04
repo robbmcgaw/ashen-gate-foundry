@@ -1,3 +1,11 @@
+## 0.76.3 — 2026-11-05
+
+Fix: the **party purse** follows its module. The coins moved from Ashen Gate | Utilities to **Ashen Gate | Party Fund**.
+
+- **Inventory → Party stash** shows the stash (still Utilities') and, under it, the **Party Fund**: its own embed (the purse with Deposit and Take) when that module is active, else the purse totals. Utilities' older embed carried the purse itself up to 0.48.1, and the totals still come from its `purse` api then.
+- **Partner summary:** the purse line reads `ashen-gate-party-fund`'s `purse.totals()` first and Utilities' older `purse.totals()` second; with neither there is no purse line (no error text).
+- **Open Party Fund** opens that module's window. No settings or saved data change.
+
 ## 0.76.2 — 2026-11-04
 
 The Hub now accepts General Manager's new appearance contract as well as the old one. No change in what you see.

@@ -1,3 +1,12 @@
+## 0.111.2 — 2026-11-05
+
+**Shops and the party purse moved to their own modules; Manager follows.** Shops left Ashen Gate | Utilities for **Ashen Gate | Merchants**, and the party purse for **Ashen Gate | Party Fund**.
+
+- **Shop import.** The Shop, Service and MerchantList records are handed to Merchants' `shops.importShops` when that module is active, and to Utilities' older `shops` api (up to 0.48.1) otherwise. A Merchants that is waiting for Utilities to be updated is skipped. The preview and the "needs" note name Merchants. Ledger entries and Sync name the hand-off Merchants.
+- **Links to shops.** A `SHOP-` link resolves against Merchants' shops first and Utilities' second; the preview says "Merchants record".
+- **Backup.** The Shops backup file reads Merchants' export first and Utilities' second. Pre-session check and the world export list Merchants and Party Fund.
+- No settings or saved data change.
+
 ## 0.111.1 — 2026-11-04
 
 **Sync says why a required link has no target.** After a Sync, Recipes showed `Required link ITEM-ALCHEMY-HEALING-DRAUGHT: missing.` with no hint whether the Item was never written, was refused, or is archived.

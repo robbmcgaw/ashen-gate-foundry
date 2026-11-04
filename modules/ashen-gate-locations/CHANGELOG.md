@@ -1,3 +1,11 @@
+## 0.57.1 — 2026-11-05
+
+Fix: **Shops here** follows the shops to their new module. Shops moved from Ashen Gate | Utilities to **Ashen Gate | Merchants**.
+
+- Codex asks Merchants for the shops at a place, and Utilities' older `api.shops` (up to 0.48.1) second, so it works with either. With neither active the card says to activate Merchants.
+- Redraws on `ashen-gate-merchants.shopsChanged` as well as the older `ashen-gate-utilities.shopsChanged`.
+- Text only otherwise: the card, its Help and its warnings name Merchants. No settings or saved data change.
+
 ## 0.57.0 — 2026-11-04
 
 Added: the **location card**, and the data it needs. Double-clicking a Codex pin now opens a small card beside the pin instead of the Codex window (a per-user setting sends it to the Codex as before). The module id, flags, `ag-codex-*` contracts and every saved record are unchanged; a location without the new fields behaves as before.

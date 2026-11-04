@@ -6,12 +6,13 @@
  * way) and sometimes as a plain `location_id`. Those make a SUGGESTION the GM confirms with one click; nothing links by itself.
  * A `related` ref to a location is much looser (the packs use it for any connection), so it is offered too but labelled as such.
  *
- * Shops: Ashen Gate | Utilities owns shops and who they are shown to. Locations only asks its API, and works without it.
+ * Shops: Ashen Gate | Merchants owns shops and who they are shown to (Utilities did up to 0.48.1). Locations only asks the API of whichever is active, and works without either.
  */
 import {NPC_ID, BEAST_ID, LOCATION_ID} from './model.mjs';
 
 export const MANAGER_MODULE = 'ashen-gate-manager';
 export const UTILITIES_MODULE = 'ashen-gate-utilities';
+export const MERCHANTS_MODULE = 'ashen-gate-merchants';
 /** Relations that put an NPC at a place. */
 export const PLACED_RELATIONS = Object.freeze(['found_at', 'located_at', 'based_at', 'resides_at', 'lives_at', 'works_at', 'present_at', 'home_location']);
 /** Relations that only say the record mentions the place. */
@@ -114,15 +115,22 @@ export function applyRelink(entries, plan) {
   return entries.map(e => by.has(e.key) ? {...e, uuid: by.get(e.key).uuid, docType: by.get(e.key).docType} : e);
 }
 
-/* ---------------- Shops (through Ashen Gate | Utilities) ---------------- */
+/* ---------------- Shops (through Ashen Gate | Merchants, else Utilities' older api) ---------------- */
 
-/** The Utilities shops API, or a reason there is none: {state: 'ok' | 'inactive' | 'old', shops}. */
+/**
+ * The shops API, or a reason there is none: {state: 'ok' | 'inactive' | 'old', shops}. Ashen Gate | Merchants is asked first; Utilities'
+ * older `api.shops` (up to 0.48.1) second. A module that is not active, or has no shops api (Merchants waits while Utilities still runs
+ * them), is skipped.
+ */
 export function shopsApiState(modules) {
-  const m = modules?.get?.(UTILITIES_MODULE);
-  if (!m?.active) return {state: 'inactive', shops: null};
-  const shops = m.api?.shops;
-  if (!shops || typeof shops.present !== 'function') return {state: 'inactive', shops: null};
-  return typeof shops.atPlace === 'function' ? {state: 'ok', shops} : {state: 'old', shops};
+  for (const id of [MERCHANTS_MODULE, UTILITIES_MODULE]) {
+    const m = modules?.get?.(id);
+    if (!m?.active) continue;
+    const shops = m.api?.shops;
+    if (!shops || typeof shops.present !== 'function') continue;
+    return typeof shops.atPlace === 'function' ? {state: 'ok', shops} : {state: 'old', shops};
+  }
+  return {state: 'inactive', shops: null};
 }
 /** "Shown to all players" / "Shown to 2 players" / "Not shown", from an atPlace row. */
 export function shownText(row) {
@@ -131,7 +139,7 @@ export function shownText(row) {
   return 'Shown to all players';
 }
 /**
- * GM rows for "Shops here": [{id, name, merchant, kind, presented, shown}] or {state}. Never throws: a Utilities that refuses or
+ * GM rows for "Shops here": [{id, name, merchant, kind, presented, shown}] or {state}. Never throws: a shops module that refuses or
  * fails reads as an empty list with state 'error'.
  */
 export function shopsHere(modules, locationId, {includeChildren = false} = {}) {
@@ -144,9 +152,9 @@ export function shopsHere(modules, locationId, {includeChildren = false} = {}) {
   } catch (err) { return {state: 'error', rows: [], error: err?.message ?? String(err)}; }
 }
 /**
- * The shops shown to THIS player at a place, from Utilities' own player-filtered `forMe()`: [{id, name, merchant, kind}].
+ * The shops shown to THIS player at a place, from the shops module's own player-filtered `forMe()`: [{id, name, merchant, kind}].
  * `view` is the player's Locations view of the place (null, hidden or unidentified: nothing). A shop matches by the place key
- * Utilities puts on the view, which it does only for a place revealed to everyone. Nothing about an unshown shop is ever read.
+ * the shops module puts on the view, which it does only for a place revealed to everyone. Nothing about an unshown shop is ever read.
  */
 export function shopsForPlayer(modules, view) {
   if (!view || view.state !== 'revealed' || !view.key) return [];

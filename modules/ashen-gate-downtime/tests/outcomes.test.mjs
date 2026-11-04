@@ -6,7 +6,7 @@ import {normalizeConfig, configProblems} from '../scripts/rules.mjs';
 import {StrictApplicationV2} from './strict-appv2.mjs';
 globalThis.foundry = {applications: {api: {ApplicationV2: StrictApplicationV2}}};
 const {draftFrom, payloadFrom, OutcomeEditor} = await import('../scripts/outcome-app.mjs');
-const {utilitiesPurse, createGifts} = await import('../scripts/gifts.mjs');
+const {fundPurse, createGifts} = await import('../scripts/gifts.mjs');
 
 const POTION = {uuid: 'Item.potion0000000001', itemId: 'ITEM-POTION', name: '[TEST] Potion', quantity: 2, include: true};
 const ROPE = {uuid: 'Compendium.test.items.Item.rope00000000001', itemId: null, name: '[TEST] Rope', quantity: 1, include: true};
@@ -49,7 +49,7 @@ test('outcome checks: references only, whole numbers, no duplicates, fund rules'
   assert.match(outcomeProblems({gold: {amount: 2.5, to: 'character'}})[0], /whole number/);
   assert.match(outcomeProblems({gold: {amount: 5, to: 'bank'}})[0], /where the gold goes/);
   assert.match(outcomeProblems({gold: {amount: 5, to: 'fund'}}, {payFund: false, fundAvailable: true})[0], /is off/);
-  assert.match(outcomeProblems({gold: {amount: 5, to: 'fund'}}, {payFund: true, fundAvailable: false})[0], /Utilities/);
+  assert.match(outcomeProblems({gold: {amount: 5, to: 'fund'}}, {payFund: true, fundAvailable: false})[0], /Party Fund/);
   assert.deepEqual(outcomeProblems({gold: {amount: 5, to: 'fund'}}, {payFund: true, fundAvailable: true}), []);
   assert.deepEqual(outcomeProblems({}), [], 'text-only is fine');
 });
@@ -157,7 +157,7 @@ test('a character that no longer exists is reported for every line and nothing i
   assert.equal(w.inv.A1.length, 1);
 });
 
-test('gold paths: character, party fund with Utilities and the setting, and every refusal', async () => {
+test('gold paths: character, party fund with the Party Fund and the setting, and every refusal', async () => {
   const w = world(), t = await presented(makeTable({gifts: w.gifts}));
   const r1 = await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-WORKING', start: 1, span: 1});
   await t.gm.service.approve(r1.id, {});
@@ -166,13 +166,13 @@ test('gold paths: character, party fund with Utilities and the setting, and ever
   await t.gm.service.saveConfig({outcomes: {payFund: true}});
   w.fundOn = false;
   assert.equal(t.gm.service.model().settings.fundAvailable, false);
-  await assert.rejects(t.gm.service.resolve(r1.id, {text: 'x', gold: {amount: 5, to: 'fund'}}), /Utilities/);
+  await assert.rejects(t.gm.service.resolve(r1.id, {text: 'x', gold: {amount: 5, to: 'fund'}}), /Party Fund/);
   w.fundOn = true;
   await t.gm.service.resolve(r1.id, {text: 'x', gold: {amount: 5, to: 'fund'}});
-  w.fundOn = false; // Utilities is switched off before release
+  w.fundOn = false; // the Party Fund is switched off before release
   await t.gm.service.release();
   const rep = await t.gm.service.lastDelivery();
-  assert.match(rep[0].lines[0].reason, /Utilities is not active/);
+  assert.match(rep[0].lines[0].reason, /Party Fund is not active/);
   assert.equal(w.fundGp, 0);
   w.fundOn = true; w.failFund = true;
   await t.gm.service.deliver();
@@ -194,7 +194,7 @@ test('gold paths: character, party fund with Utilities and the setting, and ever
   assert.equal(w2.fundGp, 0);
 });
 
-test('without Utilities (no gifts adapter at all) Downtime still resolves and releases text; fund is unavailable; items say why they were not given', async () => {
+test('without the Party Fund (no gifts adapter at all) Downtime still resolves and releases text; fund is unavailable; items say why they were not given', async () => {
   const t = await presented(makeTable());
   assert.equal(t.gm.service.model().settings.fundAvailable, false);
   const r = await resolved(t, {items: [POTION]});
@@ -259,18 +259,33 @@ test('the editor: drafts from a request, quantities merge, unticking is kept, th
   assert.equal(back.items[0].uuid, POTION.uuid);
 });
 
-test('Utilities is only used through its public purse API, and only when active', async () => {
-  const mk = mod => ({modules: {get: id => (id === 'ashen-gate-utilities' ? mod : undefined)}});
-  assert.equal(utilitiesPurse(mk(undefined)), null);
-  assert.equal(utilitiesPurse(mk({active: false, api: {purse: {adjust() {}}}})), null);
-  assert.equal(utilitiesPurse(mk({active: true, api: {}})), null);
-  const calls = [];
-  const game = mk({active: true, api: {purse: {adjust: async a => { calls.push(a); }}}});
-  const g = createGifts({game});
+test('the party fund is used only through a public purse API, only when active: Party Fund first, Utilities\' older one second', async () => {
+  const mk = (pf, ut) => ({modules: {get: id => (id === 'ashen-gate-party-fund' ? pf : id === 'ashen-gate-utilities' ? ut : undefined)}});
+  const api = calls => ({purse: {adjust: async a => { calls.push(a); }}});
+  assert.equal(fundPurse(mk(undefined, undefined)), null);
+  assert.equal(fundPurse(mk({active: false, api: {purse: {adjust() {}}}}, {active: false, api: {purse: {adjust() {}}}})), null);
+  assert.equal(fundPurse(mk({active: true, api: {}}, {active: true, api: {}})), null);
+  // Only the Party Fund: Downtime pays through it.
+  const pfCalls = [];
+  const g = createGifts({game: mk({active: true, api: api(pfCalls)}, undefined)});
   assert.equal(g.fund.available(), true);
   await g.fund.pay(8, 'Downtime: Working');
-  assert.deepEqual(calls, [{coin: 'gp', op: 'add', amount: 8, reason: 'Downtime: Working'}]);
-  const off = createGifts({game: mk(undefined)});
+  assert.deepEqual(pfCalls, [{coin: 'gp', op: 'add', amount: 8, reason: 'Downtime: Working'}]);
+  // Only Utilities' older api (up to 0.48.1): the same call works.
+  const utCalls = [];
+  const legacy = createGifts({game: mk(undefined, {active: true, api: api(utCalls)})});
+  assert.equal(legacy.fund.available(), true);
+  await legacy.fund.pay(2, 'Downtime: Crafting');
+  assert.deepEqual(utCalls, [{coin: 'gp', op: 'add', amount: 2, reason: 'Downtime: Crafting'}]);
+  // Both active: the Party Fund wins and Utilities is not touched.
+  const a = [], b = [];
+  await createGifts({game: mk({active: true, api: api(a)}, {active: true, api: api(b)})}).fund.pay(1, 'x');
+  assert.deepEqual([a.length, b.length], [1, 0]);
+  // A Party Fund that is installed but inactive falls back to an active Utilities.
+  const c = [];
+  await createGifts({game: mk({active: false, api: api([])}, {active: true, api: api(c)})}).fund.pay(1, 'y');
+  assert.equal(c.length, 1);
+  const off = createGifts({game: mk(undefined, undefined)});
   assert.equal(off.fund.available(), false);
   await assert.rejects(off.fund.pay(1, 'x'), /not active/);
 });

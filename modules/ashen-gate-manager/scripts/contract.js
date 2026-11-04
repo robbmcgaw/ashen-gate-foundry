@@ -78,8 +78,9 @@ export const MODULE_OWNED_PREFIXES = Object.freeze([
   {moduleId:'ashen-gate-factions', label:'Renown', prefixes:['FACTION-','RENOWN-','DEITY-']},
   {moduleId:'ashen-gate-quest-manager', label:'Quest Log', prefixes:['QUEST-','ORDER-','CONTRACT-','ASSIGN-']},
   {moduleId:'ashen-gate-headquarters', label:'Headquarters', prefixes:['FAC-']},
-  // 0.44.3: Utilities shops. Not a linkable document; a link to one is informational, like the others.
-  {moduleId:'ashen-gate-utilities', label:'Utilities', prefixes:['SHOP-']}
+  // 0.44.3: shops. Not a linkable document; a link to one is informational, like the others. Ashen Gate | Merchants holds them now;
+  // Utilities did up to 0.48.1 (fallbackModuleIds: the lookup asks it second).
+  {moduleId:'ashen-gate-merchants', fallbackModuleIds:['ashen-gate-utilities'], label:'Merchants', prefixes:['SHOP-']}
 ]);
 /** The module that owns an id by its prefix, or null when Manager (or nobody) does. */
 export function ownerModuleFor(id) {

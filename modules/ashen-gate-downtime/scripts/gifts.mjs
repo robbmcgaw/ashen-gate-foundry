@@ -1,18 +1,24 @@
 /**
  * The Foundry side of outcomes: adds an item to a character, pays gold, and reaches the party fund. Everything is read from `game` at call time
  * and runs on the GM's client. Items come from ag-item-drop.mjs (the shared standard), so a container arrives with what is inside it and the
- * stored reference is found again by permanent id first, then uuid. The party fund is Ashen Gate | Utilities' public purse API, feature-detected:
- * nothing of Utilities is imported, and without it every fund path reports "not available" and the option is hidden.
+ * stored reference is found again by permanent id first, then uuid. The party fund is Ashen Gate | Party Fund's public purse API, with Utilities'
+ * older `purse` (up to 0.48.1) as the second choice, both feature-detected: nothing of either is imported, and without one every fund path
+ * reports "not available" and the option is hidden.
  */
 import {MODULE_ID} from './constants.mjs';
 import {resolveRef, grantBundle} from './ag-item-drop.mjs';
 
+export const PARTY_FUND_ID = 'ashen-gate-party-fund';
 export const UTILITIES_ID = 'ashen-gate-utilities';
 
-/** Utilities' purse API when the module is active and offers the GM-only adjust call; otherwise null. */
-export function utilitiesPurse(game = globalThis.game) {
-  const mod = game?.modules?.get?.(UTILITIES_ID);
+/** The purse API of `id` when that module is active and offers the GM-only adjust call; otherwise null. */
+function purseOf(game, id) {
+  const mod = game?.modules?.get?.(id);
   return mod?.active === true && typeof mod.api?.purse?.adjust === 'function' ? mod.api.purse : null;
+}
+/** The party fund's purse API: Ashen Gate | Party Fund first, Utilities' older one second; otherwise null. */
+export function fundPurse(game = globalThis.game) {
+  return purseOf(game, PARTY_FUND_ID) ?? purseOf(game, UTILITIES_ID);
 }
 
 export function createGifts({game = globalThis.game} = {}) {
@@ -42,10 +48,10 @@ export function createGifts({game = globalThis.game} = {}) {
       await actor.update({'system.currency.gp': held + amount});
     },
     fund: {
-      available: () => utilitiesPurse(game) !== null,
+      available: () => fundPurse(game) !== null,
       async pay(amount, reason) {
-        const purse = utilitiesPurse(game);
-        if (!purse) throw new Error('Ashen Gate | Utilities is not active, so the party fund is not available.');
+        const purse = fundPurse(game);
+        if (!purse) throw new Error('Ashen Gate | Party Fund is not active, so the party fund is not available.');
         await purse.adjust({coin: 'gp', op: 'add', amount, reason});
       },
     },

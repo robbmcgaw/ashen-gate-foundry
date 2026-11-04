@@ -339,3 +339,36 @@ test('0.31.1: Locations renumbered to 0.18.0 still gets its panel, Open and embe
   await openPartner(makeActor(), 'ashen-gate-locations', 'LOC-TEST-MILL');
   assert.deepEqual(calls.at(-1), ['loc.openLocation', 'LOC-TEST-MILL']);
 });
+
+// ---- 0.76.3: the party purse moved to Ashen Gate | Party Fund; the Utilities api (up to 0.48.1) is the second choice ----
+const fundModule = (extra = {}) => ({active: true, api: {purse: {totals: () => ({pp: 0, gp: 7, ep: 0, sp: 0, cp: 0})}, open: () => calls.push(['fund.open']), ...extra}});
+test('Party stash purse line: the Party Fund first, Utilities\' older purse second, and no line (no error text) when neither offers one', () => {
+  const mods = partners();
+  installGlobals({user: users.owner, modules: {...mods, 'ashen-gate-party-fund': fundModule()}});
+  const both = partyStashHtml(makeActor());
+  assert.match(both, /7 gp<\/span>/); assert.doesNotMatch(both, /42 gp/, 'the Party Fund wins when both are active');
+  installGlobals({user: users.owner, modules: {...mods, 'ashen-gate-party-fund': {...fundModule(), active: false}}});
+  assert.match(partyStashHtml(makeActor()), /42 gp<\/span>/, 'an inactive Party Fund falls back to Utilities\' older purse');
+  const noPurse = partners(); delete noPurse['ashen-gate-utilities'].api.purse;
+  installGlobals({user: users.owner, modules: noPurse});
+  const none = partyStashHtml(makeActor());
+  assert.doesNotMatch(none, /Party purse|unavailable/i, 'Utilities 0.49.0 alone has no purse: nothing is said about one');
+  assert.match(none, /data-partner="ashen-gate-utilities"/, 'the stash itself is still shown');
+});
+test('Party stash: the Party Fund appears under the stash, as its embed when it offers one and as its totals otherwise; the stash is unchanged', () => {
+  const mods = partners();
+  installGlobals({user: users.owner, modules: {...mods, 'ashen-gate-party-fund': fundModule({embed: {modes: ['fund'], mount() {}}})}});
+  const html = partyStashHtml(makeActor());
+  assert.match(html, /data-partner="ashen-gate-utilities"[\s\S]*data-partner="ashen-gate-party-fund"[\s\S]*data-agch-embed="ashen-gate-party-fund" data-mode="fund"/);
+  assert.match(html, /Party Fund<\/h3>/);
+  installGlobals({user: users.owner, modules: {...mods, 'ashen-gate-party-fund': fundModule()}});
+  assert.match(partyStashHtml(makeActor()), /data-partner="ashen-gate-party-fund" data-state="ok"[\s\S]*7 gp<\/span>/);
+  installGlobals({user: users.owner, modules: mods});
+  assert.doesNotMatch(partyStashHtml(makeActor()), /ashen-gate-party-fund/, 'no panel without the module');
+});
+test('Open Party Fund opens that module; it is not a partner tab', async () => {
+  installGlobals({user: users.owner, modules: {...partners(), 'ashen-gate-party-fund': fundModule()}});
+  assert.equal((await openPartner(makeActor(), 'ashen-gate-party-fund')).ok, true);
+  assert.deepEqual(calls.at(-1), ['fund.open']);
+  assert.equal(AG_PANELS.some(p => p.id === 'ashen-gate-party-fund'), false); assert.equal(PANELS.some(p => p.id === 'ashen-gate-party-fund'), false);
+});
