@@ -6,7 +6,7 @@ import {mountBattleSimLauncher} from './launcher.mjs';
 import {checkWrite, checkChat} from './runner.mjs';
 import {adoptDock} from './ag-dock-register.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
-import {registerSkinSetting} from './skin.mjs';
+import {registerSkinSetting, createAppearanceLook} from './skin.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 
 let app = null;
@@ -24,7 +24,7 @@ Hooks.once('init', () => {
 
 Hooks.once('ready', () => {
   const mod = game.modules.get(MODULE_ID);
-  if (mod) mod.api = createApi({open});
+  if (mod) mod.api = createApi({open, appearanceLook: createAppearanceLook({game, onChange: () => (app?.rendered ? app.refreshLook() : undefined)})});
   // Write guard: while the sim is working, a change to a real actor or another scene is cancelled and the run stops.
   for (const hook of ['preUpdateActor', 'preUpdateItem', 'preCreateItem', 'preDeleteItem', 'preCreateActiveEffect', 'preUpdateActiveEffect', 'preDeleteActiveEffect', 'preUpdateActorDelta', 'preUpdateToken', 'preUpdateCombat', 'preUpdateCombatant']) {
     Hooks.on(hook, (doc, changes, options) => checkWrite(doc, hook, changes, options));

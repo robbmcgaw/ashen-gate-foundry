@@ -1,10 +1,21 @@
-## 0.57.1 — 2026-11-05
+## 0.58.1 — 2026-11-05
 
 Fix: **Shops here** follows the shops to their new module. Shops moved from Ashen Gate | Utilities to **Ashen Gate | Merchants**.
 
 - Codex asks Merchants for the shops at a place, and Utilities' older `api.shops` (up to 0.48.1) second, so it works with either. With neither active the card says to activate Merchants.
 - Redraws on `ashen-gate-merchants.shopsChanged` as well as the older `ashen-gate-utilities.shopsChanged`.
 - Text only otherwise: the card, its Help and its warnings name Merchants. No settings or saved data change.
+
+## 0.58.0 — 2026-11-04
+
+Added: the **gallery** on the location card and in the editor, and a banner guard. The module id, flags and `ag-codex-*` contracts are unchanged. Existing galleries (plain path lists from 0.57.0) read as before: every image visible, no caption.
+
+- **Card gallery.** A revealed place's card shows small thumbnails under the description. Clicking one (or pressing Enter) opens a viewer over the card: Left / Right (and Up / Down, PageUp / PageDown) step through the images and wrap, Home / End jump to the first / last, Esc closes the viewer only (a second Esc closes the card), Tab stays inside it, and clicking the dark backdrop closes it. Each image shows its caption and "Image 2 of 5". Focus returns to the thumbnail. A broken image says so. Nothing shows when there is no gallery.
+- **Who sees which image.** Each gallery entry is now `{path, caption, visible}`. **Publish copies only the images whose eye is open**, so a GM-only image is not in the published copy or the player view at all; the player view carries `{path, caption}` pairs, only while the Gallery eye is on. The card copies a fixed list of fields and drops anything marked hidden, so a GM-only image cannot reach a player's card even from a stray record. The GM's card shows the same as players by default; the **GM view** switch adds every image, each one players do not get marked GM, with a note when the whole gallery's eye is off or there are no images. A change to a GM-only image alone needs no Publish.
+- **Editor.** Content tab, a **Gallery** block under the Image field: a header eye (the gallery's player toggle) and a count, then one row per image with a thumbnail, caption, path, up / down buttons, its own eye, and Remove (asks "Remove this image?" with a **Remove image** button; Cancel is the default; the file is not deleted). **Add images…** opens the file picker. Up to 24 images, no duplicates; an unusable, duplicate or surplus pick says so. Alt+Up / Alt+Down in a caption box also moves that image, and focus stays put. Everything is a draft edit: "Unsaved changes" and Save Changes in the footer as always, and the window keeps its scroll position and focus.
+- **Banner.** A player's card no longer uses the art of a related scene their own client cannot observe: it shows the plain header instead (the GM always can). This replaces the 0.57.0 review point that the scene art showed whether or not the player had permission on the scene. A player who can observe the scene still sees it.
+- **Content check.** `validate-content` accepts gallery entries as a path string or `{path, caption, visible}` and reports a caption that is not one line of up to 200 characters or a `visible` that is not true/false.
+- Tests are mocked Foundry and a fake document; they prove the data, the keys and the editor's draft handling, not the live Forge UI.
 
 ## 0.57.0 — 2026-11-04
 

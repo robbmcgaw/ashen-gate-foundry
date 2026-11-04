@@ -2,7 +2,7 @@
   "id": "ashen-gate-battle-sim",
   "title": "Ashen Gate | Battle Sim",
   "description": "GM-only. Simulates a fight on a test copy or a dedicated sim scene using real dnd5e rolls: tokens move and act on the scene, a running report shows each action, and a results report follows. Real actors and your live scenes are never changed.",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "authors": [
     {
       "name": "Ashen Gate project"
@@ -31,8 +31,20 @@
     "styles/battle-sim.css",
     "styles/battle-sim-skin.css"
   ],
+  "flags": {
+    "ashen-gate": {
+      "appearance": {
+        "contract": "ag-appearance/1",
+        "ownLook": {
+          "id": "battle-ledger",
+          "label": "Battle Ledger",
+          "description": "Battle Sim in warm parchment or leather and slate, with a crest for each side."
+        }
+      }
+    }
+  },
   "readme": "README.md",
   "url": "https://github.com/robbmcgaw/ashen-gate-foundry",
   "manifest": "https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-battle-sim/module.json",
-  "download": "https://github.com/robbmcgaw/ashen-gate-foundry/releases/download/ashen-gate-battle-sim-v0.9.1/ashen-gate-battle-sim.zip"
+  "download": "https://github.com/robbmcgaw/ashen-gate-foundry/releases/download/ashen-gate-battle-sim-v0.9.2/ashen-gate-battle-sim.zip"
 }

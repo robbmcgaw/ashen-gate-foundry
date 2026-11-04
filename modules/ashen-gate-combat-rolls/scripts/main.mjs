@@ -15,6 +15,7 @@ import {REQUEST as APPLY_EFFECTS} from './effects-core.mjs';
 import {reopenLast} from './closed-roll.mjs';
 import {registerHistorySettings, setHistoryPublisher, receiveRemote, openHistory} from './action-history.mjs';
 import {openOptions, optionsClass} from './options.mjs';
+import {registerGmWhisperSettings, whisperPlayerRoll} from './gm-whisper.mjs';
 import {adoptDock} from './ag-dock-register.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
@@ -65,7 +66,15 @@ async function onSocket(msg, senderId) {
     pendingRequests.delete(msg.requestId); clearTimeout(p.timer); msg.ok ? p.resolve(msg.message) : p.reject(Error(msg.message || 'The GM client rejected the request.')); return;
   }
   /** A player's finished action summary for a GM's history; kept only by a GM client with the switch on. No receipt: nothing is changed in the world. */
-  if (msg.type === 'history-entry') { if (isGM() && typeof senderId === 'string') receiveRemote(msg, senderId); return; }
+  if (msg.type === 'history-entry') {
+    if (isGM() && typeof senderId === 'string') {
+      receiveRemote(msg, senderId);
+      // 0.6.0: one GM client (the coordinator) turns the same summary into a one-line whisper to GMs when the world setting is on.
+      const sender = game.users.get(senderId);
+      if (coordinatorIsMe() && sender) whisperPlayerRoll(msg, {id: sender.id, name: sender.name, isGM: sender.isGM === true});
+    }
+    return;
+  }
   const handler = gmHandlers[msg.type]; if (!handler || !isGM() || !coordinatorIsMe()) return;
   let ok = false, message = '';
   try {
@@ -79,7 +88,7 @@ async function onSocket(msg, senderId) {
 export const __socket = {emitTo, activeGmIds, fromGM, requestGM, onSocket: (m, s) => onSocket(m, s)};
 
 Hooks.once('init', () => {
-  registerAttackPanelSettings(); registerHistorySettings(); registerEffectsSettings(); registerSaveEndsSettings();
+  registerAttackPanelSettings(); registerHistorySettings(); registerEffectsSettings(); registerSaveEndsSettings(); registerGmWhisperSettings();
   // The options are client settings the panel reads; their form is the options window, reached from Configure Settings.
   try {
     game.settings.registerMenu(ID, 'options', {name: 'Combat Rolls options', label: 'Open options…', hint: 'The Combat Rolls panel and history switches. They are yours alone and are remembered on this browser.', icon: 'fa-solid fa-sliders', type: optionsClass(), restricted: false});

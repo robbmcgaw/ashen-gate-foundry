@@ -24,6 +24,10 @@ Attack, result and damage are one window that updates in place: header (item, ac
 
 ## Empty window (0.5.1)
 
+**0.6.0: utility and template-only spells never reach the panel.** `mayTakeCast` (`cast-core.mjs`) takes a use only for an attack, save, damage or heal activity (`CAST_PANEL_TYPES`); Silence, Detect Magic, Mage Hand and every other utility, check, summon or enchant use go straight to dnd5e's own usage dialog, so no window is made at all. A save spell with no damage (Hold Person) keeps its Cast step.
+
+**GM whisper for player rolls (0.6.0).** A player's client already sends each finished panel summary to GM clients (the History `history-entry` socket message). The coordinating GM client (`gm-whisper.mjs`, rules in `gm-whisper-core.mjs`) turns it into one line, e.g. `Aria: Longsword vs Ash Goblin: hit, 9 damage`, and whispers it to the GMs after a 1.2 s quiet time, so a combined attack and damage is one line; a later damage roll adds a shorter second line; a reroll says so. The line is built from the sanitised summary only (names, hit or miss, totals, never an AC or a condition), HTML-escaped, and capped at 12 lines per player per 10 seconds. The GM creates the message, so the player sees nothing. World setting `gmWhisperPlayerRolls` (default on, GM-only switch in the Combat Rolls options). A GM's own rolls are never sent, so never whispered.
+
 The panel never stays on screen with nothing in it. `offersRows(activity)` (`cast-core.mjs`) says whether a use gives the panel anything (attack, damage, heal, or a save with damage). A use that does not (template-only, utility) closes the window at `dnd5e.preCreateMeasuredTemplate` or when `dnd5e.postUseActivity` arrives; a minimized-for-template window is restored when the use stalls or is cancelled; a session with no markup closes the window; the auto-close timer is stopped whenever the window closes or is reused. The Effects to apply tray opens only for pending rows.
 
 ## Save ends and automatic failure (0.5.0)

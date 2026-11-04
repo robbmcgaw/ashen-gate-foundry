@@ -1,11 +1,18 @@
 # Changelog
 
-## 0.3.2
+## 0.4.1
 
 Fix: **Pay gold into the party fund** follows the purse to its new module. The party purse moved from Ashen Gate | Utilities to **Ashen Gate | Party Fund**.
 
 - Downtime pays through Ashen Gate | Party Fund's `purse.adjust` when that module is active, and Utilities' older `purse.adjust` (up to 0.48.1) second. With neither active the option is hidden and the fund path says why. No settings or saved data change.
 - The messages name the Party Fund.
+
+## 0.4.0
+
+- **Drag-to-place editor for the camp.** With a campsite picture chosen, the GM's camp panel has **Arrange places…**. The places become draggable on the picture: drag one to move it, or focus it and press the arrow keys (1 point per press, **Shift** 5 points). A panel lists every activity on offer with **Left to right (%)** and **Top to bottom (%)** fields as the numeric fallback (0 is the left or top edge, 100 the right or bottom edge), and **Put on picture** / **Remove from picture** for each activity. Everything is a draft until **Save places** (bottom right); **Cancel** is bottom left and the footer shows **Unsaved changes**. Cancel, Esc, **Leave camp** and the Picture/List switch ask **Discard unsaved changes?** (Discard changes / Keep editing) when something changed; Esc closes the card, then the Requests drawer, then the editor, then the camp.
+- **Same data, nothing new.** Positions are saved into the existing `camp.places` (`{x, y, label?, icon?}` per activity id, percent of the picture) through the existing GM-only `saveConfig` and its validator. Labels and icons are kept; places stored for activities that are not on offer now are kept untouched. A coordinate is always a number from 0 to 100 with one decimal, so a drag or nudge can never leave the picture; a typed number outside 0 to 100 (or not a number) is refused with a sentence and the field keeps its value. While no place has been saved the camp shows its default layout, and the editor starts from those positions so saving keeps what you saw.
+- Saved data: nothing is migrated and nothing is written until Save places. Players never see a draft.
+- Tests prove logic with mocked Foundry and stand-in elements (the draft rules, bounds, keyboard steps, numeric fallback, save and refusal, unsaved-changes prompts, the pointer drag handler); they do not prove how dragging feels in the live Forge world. Check in Forge: see the pull request.
 
 ## 0.3.1
 

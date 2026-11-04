@@ -11,13 +11,14 @@
  */
 import {MODULE_ID} from './constants.mjs';
 import {uiState, bindRadioGroups} from './ag-html.mjs';
-import {confirmDialog} from './ag-dialogs.mjs';
+import {confirmDialog, confirmDanger} from './ag-dialogs.mjs';
 import {capture, restore} from './keep-view.mjs';
 import {campView} from './camp-model.mjs';
 import {campHtml} from './camp-view.mjs';
 import {checkPlanEntry, createPlanStore, submitDrafts, planCostFor, freeSlots} from './plan.mjs';
 import {createGmActions} from './gm-actions.mjs';
 import {mediaPlan} from './camp-media.mjs';
+import {startDraft, isDirty, pointToPercent, movePlace, nudgePlace, setCoordinate, putOnPicture, takeOffPicture, draftProblem, savePatch} from './camp-arrange.mjs';
 import {safeArea, coverLayout, placePin, resolveMode, campLayering, escapeStep} from './camp-geometry.mjs';
 
 /** Foundry's own interface, as the rectangles to keep clear. Other modules can mark a piece of their interface with data-ag-camp-avoid. */
@@ -26,6 +27,7 @@ export const AVOID_SELECTORS = Object.freeze(['.agm-dock', '#scene-controls', '#
 export const INTERFACE_SELECTORS = Object.freeze(['#interface', '#ui-left', '#ui-middle', '#ui-right', '#ui-top', '#ui-bottom']);
 export const NARROW = 640;
 const GAP = 8;
+const DRAG_SLOP = 4;
 
 const blankForm = () => ({activityId: '', start: '', span: '', details: '', spell: '', level: '', what: '', effort: ''});
 const first = (root, sel) => root?.querySelector?.(sel) ?? null;
@@ -37,10 +39,12 @@ export class CampOverlay {
     this.plan = deps.plan ?? createPlanStore();
     this.openWindow = deps.openWindow ?? (async () => {});
     this.gm = deps.gm ?? createGmActions({service: this.service, notify: (kind, msg) => this.notify(kind, msg), openOutcome: deps.openOutcome ?? null});
+    this.confirmDiscard = deps.confirmDiscard ?? (() => confirmDanger('Your changes to the places have not been saved.', {title: 'Discard unsaved changes?', yes: 'Discard changes', no: 'Keep editing'}));
+    this.drag = null;
     this.onLeave = null; // set by the camp sync: called when the viewer leaves on their own
     this.env = deps.env ?? globalThis;
     this.ui = uiState(MODULE_ID, {userId: this.env.game?.user?.id});
-    this.view = {drawer: false, cardId: null, pick: null, msg: '', msgKind: '', bandOpen: true, imageFailed: false, posterFailed: false};
+    this.view = {drawer: false, cardId: null, pick: null, msg: '', msgKind: '', bandOpen: true, imageFailed: false, posterFailed: false, arrange: null};
     this.forms = new Map(); // typed values per place, kept until Add to plan or Cancel
     this.planError = '';
     this.root = null; this.uiEl = null; this.img = null; this.mediaKey = '';
@@ -61,7 +65,9 @@ export class CampOverlay {
   }
   context() {
     const model = this.service.model(), cfg = this.cfg;
-    const v = campView({model, cfg, drafts: this.plan.drafts});
+    const arr = this.view.arrange;
+    // While the GM arranges the places, the camp is drawn from the draft, so the picture and the panel always agree.
+    const v = campView({model, cfg: arr ? {...cfg, camp: {...cfg.camp, places: arr.draft}} : cfg, drafts: this.plan.drafts});
     const ch = model.characters.find(x => x.actorId === this.plan.actorId) ?? model.characters[0] ?? null;
     if (ch) this.plan.actorId = ch.actorId;
     if (this.view.cardId && !model.offered.some(a => a.id === this.view.cardId)) this.view.cardId = null; // the period changed under the card
@@ -74,7 +80,7 @@ export class CampOverlay {
     return {
       v, model, form, drafts: this.plan.drafts, actorId: this.plan.actorId, planError: this.planError, pins: this.pins,
       ...planCostFor(act, form, cfg),
-      ui: {...this.view, mode, hasPicture, pictureNote},
+      ui: {...this.view, mode, hasPicture, pictureNote, arrange: arr && v.gm ? {draft: arr.draft, error: arr.error, dirty: isDirty(arr.base, arr.draft)} : null},
     };
   }
   html() { return campHtml(this.context()); }
@@ -102,6 +108,10 @@ export class CampOverlay {
     root.addEventListener('change', e => this.onBind(e, false));
     root.addEventListener('submit', e => this.onSubmit(e));
     root.addEventListener('keydown', e => this.onKey(e));
+    root.addEventListener('pointerdown', e => this.onPointerDown(e));
+    root.addEventListener('pointermove', e => this.onPointerMove(e));
+    root.addEventListener('pointerup', e => this.onPointerUp(e));
+    root.addEventListener('pointercancel', e => this.onPointerUp(e));
     this.observe();
     this.syncPicture();
     this.render();
@@ -122,7 +132,7 @@ export class CampOverlay {
     this.root.remove();
     this.root = this.uiEl = this.img = this.picEl = null;
     this.view.imageFailed = false; this.view.posterFailed = false;
-    this.view.cardId = null; this.view.pick = null; this.view.drawer = false;
+    this.view.cardId = null; this.view.pick = null; this.view.drawer = false; this.view.arrange = null; this.drag = null;
     const back = this.opener;
     this.opener = null;
     if (restoreFocus && back?.isConnected !== false) { try { back?.focus?.({preventScroll: true}); } catch { /* focus stays where it lands */ } }
@@ -199,6 +209,7 @@ export class CampOverlay {
   // ---------- drawing ----------
   render() {
     if (!this.uiEl) return;
+    if (this.drag?.moved) return; // never redraw under a dragging pointer; the drag draws once when it ends
     this.syncPicture();
     const snap = capture(this.uiEl, this.env.document?.activeElement);
     this.uiEl.innerHTML = this.html();
@@ -263,6 +274,7 @@ export class CampOverlay {
     if (this.img) Object.assign(this.img.style, {left: `${geo.ox}px`, top: `${geo.oy}px`, width: `${geo.iw}px`, height: `${geo.ih}px`});
     this.geo = geo; this.area = area;
     const pad = {x: 5.5 * fs, top: 1.8 * fs, bottom: 4.2 * fs};
+    this.pad = pad;
     const pins = {};
     for (const el of this.uiEl.querySelectorAll('.agdt-camp-hs')) {
       const p = this.context().v.places.find(x => x.id === el.dataset.id);
@@ -275,10 +287,11 @@ export class CampOverlay {
     const put = (sel, style) => { const el = first(this.uiEl, sel); if (el) for (const [k, v] of Object.entries(style)) el.style[k] = v; return el; };
     const maxH = `${Math.max(0, area.b - area.t - GAP)}px`;
     if (narrow) {
-      for (const sel of ['.agdt-camp-drawer', '.agdt-camp-list', '.agdt-camp-card', '.agdt-camp-unplaced']) put(sel, {left: '', right: '', top: '', bottom: '', maxHeight: ''});
+      for (const sel of ['.agdt-camp-drawer', '.agdt-camp-list', '.agdt-camp-card', '.agdt-camp-unplaced', '.agdt-camp-arrange']) put(sel, {left: '', right: '', top: '', bottom: '', maxHeight: ''});
     } else {
       put('.agdt-camp-drawer', {top: `${area.t}px`, right: `${W - area.r + GAP}px`, left: '', bottom: '', maxHeight: maxH});
       put('.agdt-camp-list', {top: `${area.t}px`, left: `${area.l + GAP}px`, right: '', bottom: '', maxHeight: maxH});
+      put('.agdt-camp-arrange', {top: `${area.t}px`, right: `${W - area.r + GAP}px`, left: '', bottom: '', maxHeight: maxH});
       put('.agdt-camp-unplaced', {left: `${area.l + GAP}px`, bottom: `${H - area.b + GAP}px`, top: '', right: ''});
       const card = first(this.uiEl, '.agdt-camp-card');
       if (card) {
@@ -336,6 +349,8 @@ export class CampOverlay {
     if (event.target?.matches?.('[data-form="plan"]')) this.planAdd();
   }
   onBind(event, typing) {
+    const num = event.target?.closest?.('[data-arrange]');
+    if (num) { if (!typing) this.arrangeType(num.dataset.id, num.dataset.arrange, num.value); return undefined; } // committed when the field is left, not on every key
     const el = event.target?.closest?.('[data-bind]');
     if (!el) return;
     const bind = el.dataset.bind, value = el.value;
@@ -345,6 +360,12 @@ export class CampOverlay {
     if (typing ? bind === 'level' : ['level', 'spell', 'effort'].includes(bind)) this.render(); // the time and gold line, and the fields an effort needs
   }
   onKey(event) {
+    const pin = this.view.arrange ? event.target?.closest?.('[data-arrange-pin]') : null;
+    if (pin && event.key?.startsWith?.('Arrow')) {
+      event.preventDefault?.(); event.stopPropagation?.();
+      this.arrangeNudge(pin.dataset.id, event.key, event.shiftKey === true);
+      return;
+    }
     if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
     if (event.target?.tagName === 'SELECT') return; // Esc closes an open list first
     this.escape();
@@ -353,9 +374,10 @@ export class CampOverlay {
   }
   /** Esc closes the top layer; with nothing open it hides the camp on this screen only. */
   escape() {
-    const step = escapeStep({card: this.view.cardId, drawer: this.view.drawer});
+    const step = escapeStep({card: this.view.cardId, drawer: this.view.drawer, arrange: Boolean(this.view.arrange)});
     if (step === 'card') return this.closeCard();
     if (step === 'drawer') return this.toggleDrawer(false);
+    if (step === 'arrange') return this.arrangeCancel();
     return this.hide();
   }
 
@@ -371,9 +393,15 @@ export class CampOverlay {
     const s = this.view;
     switch (action) {
       case 'skip': { const el = first(this.uiEl, '#agdt-camp-places button'); el?.focus?.({preventScroll: true}); return undefined; }
-      case 'hide': return this.hide();
-      case 'window': return this.openWindow();
-      case 'mode': this.ui.set('camp-mode', data.type === 'list' ? 'list' : 'picture'); s.cardId = null; this.focusNext = `button[data-action="mode"][data-type="${data.type}"]`; return this.render();
+      case 'hide': if (s.arrange && !(await this.arrangeLeave())) return undefined; return this.hide();
+      case 'arrange': return this.arrangeStart();
+      case 'arrange-pin': return undefined; // a press without a drag only focuses the place; the arrow keys and the panel move it
+      case 'arrange-add': return this.arrangeChange(putOnPicture(s.arrange?.draft, data.id), {focus: `#agdt-arr-x-${data.id}`});
+      case 'arrange-remove': return this.arrangeChange(takeOffPicture(s.arrange?.draft, data.id), {focus: `button[data-action="arrange-add"][data-id="${data.id}"]`});
+      case 'arrange-cancel': return this.arrangeCancel();
+      case 'arrange-save': return this.arrangeSave();
+      case 'window': if (s.arrange && !(await this.arrangeLeave())) return undefined; return this.openWindow();
+      case 'mode': if (s.arrange && !(await this.arrangeLeave())) return undefined; this.ui.set('camp-mode', data.type === 'list' ? 'list' : 'picture'); s.cardId = null; this.focusNext = `button[data-action="mode"][data-type="${data.type}"]`; return this.render();
       case 'days': s.bandOpen = !s.bandOpen; this.focusNext = 'button[data-action="days"]'; return this.render();
       case 'drawer': return this.toggleDrawer(!s.drawer);
       case 'place': return this.openCard(data.id);
@@ -396,6 +424,118 @@ export class CampOverlay {
       case 'announce': await this.service.announce(data.id); this.notify('info', 'Announced to the table.'); return this.render();
       default: return undefined;
     }
+  }
+
+  // ---------- the GM's place editor ----------
+  /** Starts the editor on a draft copy of the stored places. GM only (the service refuses a player's save as well). */
+  arrangeStart() {
+    const ctx = this.context();
+    if (!ctx.v.gm || !ctx.ui.hasPicture || ctx.v.state !== 'ready') return undefined;
+    const draft = startDraft(ctx.model.offered, this.cfg.camp.places);
+    const s = this.view;
+    s.arrange = {base: startDraft(ctx.model.offered, this.cfg.camp.places), draft, error: ''};
+    s.cardId = null; s.drawer = false; s.pick = null; this.say('');
+    this.focusNext = '#agdt-camp-arrange-h';
+    return this.render();
+  }
+  /** Replaces the draft (a button, a nudge, a typed number). */
+  arrangeChange(draft, {focus = null} = {}) {
+    const a = this.view.arrange;
+    if (!a || !draft) return undefined;
+    a.draft = draft; a.error = '';
+    if (focus) this.focusNext = focus;
+    return this.render();
+  }
+  arrangeNudge(id, key, big) {
+    const a = this.view.arrange;
+    if (!a) return undefined;
+    this.arrangeChange(nudgePlace(a.draft, id, key, big), {focus: `button[data-arrange-pin][data-id="${id}"]`});
+    return undefined;
+  }
+  /** The numeric fallback. A value that is not a number from 0 to 100 is refused with a sentence and the field goes back to the draft's value. */
+  arrangeType(id, axis, text) {
+    const a = this.view.arrange;
+    if (!a) return undefined;
+    const r = setCoordinate(a.draft, id, axis, text);
+    if (!r.ok) { a.error = r.error; this.focusNext = `#agdt-arr-${axis}-${id}`; return this.render(); }
+    return this.arrangeChange(r.draft);
+  }
+  /** Moves one place while the pointer drags it: only that button and the two number fields change; the window is drawn once when the drag ends. */
+  arrangeMove(id, at) {
+    const a = this.view.arrange;
+    if (!a?.draft[id]) return;
+    const next = movePlace(a.draft, id, at);
+    if (next === a.draft) return;
+    a.draft = next; a.error = '';
+    const p = next[id], el = first(this.uiEl, `button[data-arrange-pin][data-id="${id}"]`);
+    if (el && this.geo && this.area) {
+      const pin = placePin(p, this.geo, this.area, this.pad ?? {x: 0, top: 0, bottom: 0});
+      this.pins[id] = pin;
+      el.style.left = `${pin.x}px`; el.style.top = `${pin.y}px`;
+    }
+    for (const axis of ['x', 'y']) { const f = first(this.uiEl, `#agdt-arr-${axis}-${id}`); if (f) f.value = String(p[axis]); }
+    const dirty = isDirty(a.base, a.draft);
+    const status = first(this.uiEl, '#agdt-arr-status'); if (status) status.textContent = dirty ? 'Unsaved changes' : '';
+    const save = first(this.uiEl, 'button[data-action="arrange-save"]'); if (save) save.disabled = !dirty;
+  }
+  /** Asks before the edits are thrown away. True when it is fine to leave (nothing changed, or the GM chose Discard changes). */
+  async arrangeLeave() {
+    const a = this.view.arrange;
+    if (!a) return true;
+    if (isDirty(a.base, a.draft) && (await this.confirmDiscard()) !== true) return false;
+    this.view.arrange = null; this.drag = null;
+    return true;
+  }
+  async arrangeCancel() {
+    if (!(await this.arrangeLeave())) return undefined;
+    this.focusNext = 'button[data-action="arrange"]';
+    return this.render();
+  }
+  async arrangeSave() {
+    const a = this.view.arrange;
+    if (!a) return undefined;
+    if (!isDirty(a.base, a.draft)) return undefined;
+    const problem = draftProblem(a.draft);
+    if (problem) { a.error = problem; return this.render(); }
+    try {
+      await this.service.saveConfig(savePatch(a.draft));
+    } catch (err) {
+      a.error = err?.message ?? String(err); // the draft stays, nothing is lost
+      return this.render();
+    }
+    this.view.arrange = null; this.drag = null;
+    this.say('Places saved.');
+    this.notify('info', 'Camp places saved.');
+    this.focusNext = 'button[data-action="arrange"]';
+    return this.render();
+  }
+
+  onPointerDown(event) {
+    if (!this.view.arrange || (event.button !== undefined && event.button !== 0)) return;
+    const el = event.target?.closest?.('[data-arrange-pin]');
+    if (!el || !this.root?.contains?.(el)) return;
+    const id = el.dataset.id, pin = this.pins[id], rect = this.root.getBoundingClientRect?.() ?? {left: 0, top: 0};
+    this.drag = {id, pointerId: event.pointerId, el, sx: event.clientX, sy: event.clientY, dx: event.clientX - rect.left - (pin?.x ?? 0), dy: event.clientY - rect.top - (pin?.y ?? 0), moved: false};
+    try { el.setPointerCapture?.(event.pointerId); } catch { /* the move events still arrive */ }
+  }
+  onPointerMove(event) {
+    const d = this.drag;
+    if (!d || (event.pointerId !== undefined && d.pointerId !== undefined && event.pointerId !== d.pointerId)) return;
+    if (!d.moved && Math.hypot(event.clientX - d.sx, event.clientY - d.sy) < DRAG_SLOP) return;
+    d.moved = true;
+    event.preventDefault?.();
+    const rect = this.root?.getBoundingClientRect?.() ?? {left: 0, top: 0};
+    const at = pointToPercent({x: event.clientX - rect.left - d.dx, y: event.clientY - rect.top - d.dy}, this.geo);
+    if (at) this.arrangeMove(d.id, at);
+  }
+  onPointerUp(event) {
+    const d = this.drag;
+    if (!d) return;
+    this.drag = null;
+    try { d.el?.releasePointerCapture?.(d.pointerId); } catch { /* released already */ }
+    if (!d.moved) return;
+    this.focusNext = `button[data-arrange-pin][data-id="${d.id}"]`;
+    this.render();
   }
 
   toggleDrawer(open) {
