@@ -18,6 +18,10 @@ Attack, result and damage are one window that updates in place: header (item, ac
 
 `effects-core.mjs` (pure: rows from the shared `planEffectApplication`, the auto-apply decision, request check, queue, effect data), `effects.mjs` (reads messages, writes effects, hooks, whispered card), `effects-tray.mjs` (the GM window). The save-ends flag is read as a plain property from an Item snapshot without `getFlag`. World setting `autoApplyEffects` (off). Socket request `apply-effects` carries a message id and a target token only. The shared `ag-rules-*` files are used unedited.
 
+## Empty window (0.5.1)
+
+The panel never stays on screen with nothing in it. `offersRows(activity)` (`cast-core.mjs`) says whether a use gives the panel anything (attack, damage, heal, or a save with damage). A use that does not (template-only, utility) closes the window at `dnd5e.preCreateMeasuredTemplate` or when `dnd5e.postUseActivity` arrives; a minimized-for-template window is restored when the use stalls or is cancelled; a session with no markup closes the window; the auto-close timer is stopped whenever the window closes or is reused. The Effects to apply tray opens only for pending rows.
+
 ## Save ends and automatic failure (0.5.0)
 
 `save-ends-core.mjs` (pure: due prompts via the shared `effectDue`, `saveEndsFor`/`saveEndsProblems`, `saveOutcome`, `autoFailSave`; request check) and `save-ends.mjs` (`preUpdateCombat`/`updateCombat` pair, the prompt, the end request, `dnd5e.preRollSavingThrowV2`). World setting `failAutomatically` (off). Socket request `end-save-effect` names a save message id and an effect uuid only.

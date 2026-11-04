@@ -1,3 +1,14 @@
+## 0.47.0 — 2026-11-04
+
+**New: merchant tokens.** Link a shop to an NPC and place its token on a scene.
+
+- **Link:** shop and service editor, Details, **Merchant actor (token)**: choose or drop an Actor; Clear unlinks. One Actor, one shop (a second link is refused; Duplicate starts unlinked). Stored on the shop record only (`merchantActorUuid`), nothing on the Actor. Not in the import schema, left out of Export, kept by Import with Update.
+- **Players:** double-click a linked token to open the shop while it is shown to you; otherwise nothing opens and you see "The shop is closed." (not repeated within 3 seconds). `api.shops.open` refuses a shop that is not shown to the player; the token path never falls back to a merchant list's read-only look.
+- **GM:** double-click still opens the Actor sheet. New **Open shop** button on the Token HUD for a linked token. The shops list marks linked shops "Merchant token linked".
+- Part of the Shops feature: with Shops off the double-click hook is not installed. It wraps `Token#_onClickLeft2` once, falls through to Foundry for everything else, and never throws.
+- Players can read which Actors have a merchant token (uuids only) from the Player View journal; shop names, state and contents stay hidden until shown.
+- No migration: a shop without the field has no token. Tests are mocked Foundry and prove the logic, not the live canvas.
+
 ## 0.46.0 — 2026-11-04
 
 **New: GM Setup → Features. Each part of Utilities can be switched on or off.** Utilities is a bundle of small optional functions; larger ones will become their own modules later.
