@@ -52,7 +52,7 @@ import * as travelEngine from '../modules/ashen-gate-locations/scripts/travel-mo
 import { CONDITION_IDS as TRAVEL_CONDITION_IDS } from '../modules/ashen-gate-locations/scripts/overland-conditions.mjs';
 import { validateConfig as validateStrainConfig } from '../modules/ashen-gate-cinders/scripts/strain.mjs';
 import { planImport as planFactions } from '../modules/ashen-gate-factions/scripts/import.mjs';
-import { planShopImport, importItemRefs, SHOP_IMPORT_TYPES } from '../modules/ashen-gate-utilities/scripts/core.mjs';
+import { planShopImport, importItemRefs, SHOP_IMPORT_TYPES } from '../modules/ashen-gate-merchants/scripts/core.mjs';
 import { planFacilityImport } from '../modules/ashen-gate-headquarters/js/logic.mjs';
 import { normalizeRecipe, EFFECT_NOTE_MAX } from '../modules/ashen-gate-profession-ledger/scripts/core.mjs';
 import { cleanRecipeLabel, RECIPE_LABEL_MAX } from '../modules/ashen-gate-profession-ledger/scripts/recipe-labels.mjs';

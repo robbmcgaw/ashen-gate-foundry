@@ -29,9 +29,8 @@ export const FEATURE_DEFS = Object.freeze([
   {id: 'groupRolls', label: 'Group rolls', description: 'The Rolls tab: Group Checks and Roll Requests, and the Roll Now prompt for players.', default: true, reload: true, apiGroups: ['rolls']},
   {id: 'rollTables', label: 'Roll tables', description: 'The GM-only Roll Tables tab: draw a native RollTable and send the result to chat.', default: true, reload: true, apiGroups: []},
   {id: 'conditions', label: 'Conditions', description: 'The party Conditions tab and overlay, condition icons, removal locks and controllers, and the Dock entry.', default: true, reload: true, apiGroups: ['conditions']},
-  {id: 'stashFund', label: 'Party stash and fund', description: 'The Party Inventory tab: the shared stash, the Party Fund purse, coin exchange and Award Gold.', default: true, reload: true, apiGroups: ['stash', 'purse', 'currency', 'embed', 'gold']},
-  {id: 'shops', label: 'Shops', description: 'The Shops tab: shops, services and merchant lists, buying and selling, and shop import.', default: true, reload: true, apiGroups: ['shops']},
-  {id: 'itemTips', label: 'Item tooltips', description: 'Hover tooltips and click-to-open for items shown in the stash and shop windows.', default: true, reload: true, apiGroups: []}
+  {id: 'stashFund', label: 'Party stash', description: 'The Party Inventory tab: the shared stash and Award Gold.', default: true, reload: true, apiGroups: ['stash', 'currency', 'embed', 'gold']},
+  {id: 'itemTips', label: 'Item tooltips', description: 'Hover tooltips and click-to-open for items shown in the stash window.', default: true, reload: true, apiGroups: []}
 ].map(def => Object.freeze({...def, apiGroups: Object.freeze([...def.apiGroups])})));
 
 const DEF_BY_ID = new Map(FEATURE_DEFS.map(def => [def.id, def]));

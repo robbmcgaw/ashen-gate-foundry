@@ -61,48 +61,7 @@ test('bad users are not Test players', () => {
   for (const u of [undefined, null, {}, {isGM: false}, {id: 5, isGM: false}, 42]) assert.equal(isTestPlayer(u, g), false);
 });
 
-// ---- Utilities: launcher, shops, party stash and conditions follow the effective Player Access ----
-import {ID, overlayControlState} from '../scripts/core.mjs';
-import {accessFor, playerGate} from '../scripts/shop-buy.mjs';
-import {fundGate} from '../scripts/party-fund.mjs';
-
-/** Utilities' own Player Access is `access`; the stash and shops are on for players. */
-function boot({access, user, ...rest}) {
-  const g = makeGame(rest);
-  const inner = g.settings.get;
-  g.user = user;
-  g.settings.get = (module, key) => module === ID ? ({playerAccessEnabled: access, shopsEnabled: true})[key] : inner(module, key);
-  globalThis.game = g;
-  return g;
-}
-
-test('Player Access off: a Test player passes, a normal player does not, a GM is unaffected', () => {
-  boot({access: false, user: tester});
-  assert.equal(accessFor(tester), true);
-  assert.equal(accessFor(normal), false);
-  assert.equal(accessFor(), true, 'default: this client');
-  assert.doesNotThrow(() => playerGate(tester));
-  assert.throws(() => playerGate(normal), /hidden for players/);
-  assert.doesNotThrow(() => playerGate(gm));
-  assert.equal(overlayControlState({actor: {id: 'a'}, user: tester, playerAccess: accessFor(tester), users: []}).reason !== 'Utilities access is hidden by the GM.', true);
-  assert.equal(overlayControlState({actor: {id: 'a'}, user: normal, playerAccess: accessFor(normal), users: []}).reason, 'Utilities access is hidden by the GM.');
-});
-
-test('the party stash gate tests the user it is given (the GM client checks the requester)', () => {
-  boot({access: false, user: gm});
-  assert.equal(accessFor(tester), true, 'checked from the GM client for another user');
-  assert.throws(() => fundGate(normal), /hidden for players/);
-  assert.throws(() => fundGate(tester), err => !/hidden for players/.test(err.message), 'past Player Access (the stash switch is separate)');
-});
-
-test('Manager absent, setting unregistered or malformed: the normal rule applies', () => {
-  for (const rest of [{active: null}, {registered: false}, {value: 'u-test'}]) {
-    boot({access: false, user: tester, ...rest});
-    assert.equal(accessFor(tester), false, JSON.stringify(rest));
-    assert.throws(() => playerGate(tester), /hidden for players/);
-  }
-});
-
+// ---- Utilities: launcher, socket handlers and stash follow the effective Player Access ----
 test('Utilities wiring: the launcher, socket handlers and stash all use accessFor', () => {
   const main = fs.readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8');
   assert.match(main, /const permitted=\(\)=>isGM\(\)\|\|accessFor\(\);/);

@@ -36,7 +36,7 @@ const render=(tab,user=gm,setup=()=>{})=>as(user,async()=>{const app=await api()
 
 test('tabs: six for the GM (GM tabs last); players get no Roll Tables tab, and the old History tab opens Rolls → History',async()=>{
  const {html}=await render('setup');
- assert.deepEqual([...html.matchAll(/role="tab" id="agu-tab-([a-z]+)"/g)].map(m=>m[1]),['rolls','inventory','shops','conditions','tables','setup']);
+ assert.deepEqual([...html.matchAll(/role="tab" id="agu-tab-([a-z]+)"/g)].map(m=>m[1]),['rolls','inventory','conditions','tables','setup']);
  assert.doesNotMatch(html,/<p>Group challenges|ag-header__title"><h1>[^<]*<span[^>]*>[^<]*<\/span>[^<]*<\/h1><p>/,'no subtitle');
  await game.settings.set(ID,'playerAccessEnabled',true);
  const player=(await render('tables',alice)).html;
@@ -88,16 +88,14 @@ test('GM Setup: unsaved edits are guarded on a tab switch (Keep editing is the d
  assert.equal(seen[0].window.title,'Discard unsaved changes?');assert.deepEqual(seen[0].buttons.map(b=>[b.label,b.default]),[['Keep editing',true],['Discard changes',false]]);
  answer='confirm';await app.selectTab('rolls');assert.equal(app.tab,'rolls');assert.equal(app.setupGuard.dirty,false);
 });
-test('vote prompt: title and buttons name what is approved (purchase, coins, item)',()=>{
- assert.deepEqual(main.votePromptText({purpose:'shop'}),{title:'Party purse: approve purchase?',deny:'Deny purchase',allow:'Allow purchase'});
- assert.deepEqual(main.votePromptText({purpose:'coins'}),{title:'Party purse: approve take-out?',deny:'Deny take-out',allow:'Allow take-out'});
+test('vote prompt: title and buttons name what is approved (a stash item; purchases and coins are Merchants\' and the Party Fund\' own prompts)',()=>{
  assert.deepEqual(main.votePromptText({}),{title:'Party stash: approve take-out?',deny:'Deny take-out',allow:'Allow take-out'});
 });
 test('Help is grouped by topic and carries the explanations that left the working screens',async()=>{
  const app=await api().open();seen=[];await app.handle('help',{disabled:false},{});
  const html=seen[0].content;
- for(const h of ['Rolls','Party Inventory','Shops','Roll Tables','Conditions','GM Setup'])assert.match(html,new RegExp(`<h3>${h}</h3>`));
- assert.match(html,/NPC Actor kept by Utilities/);assert.match(html,/Applies now/);assert.match(html,/Automatic duration, exhaustion and concentration/);
+ for(const h of ['Rolls','Party Inventory','Roll Tables','Conditions','GM Setup'])assert.match(html,new RegExp(`<h3>${h}</h3>`));
+ assert.match(html,/NPC Actor kept by Utilities/);assert.doesNotMatch(html,/<h3>Shops<\/h3>|Party Fund<\/em> holds/,'shops and the purse are explained in their own modules');assert.match(html,/Automatic duration, exhaustion and concentration/);
 });
 test('ui-parts: one button helper (kit kinds only), one empty state, kit rows',()=>{
  assert.equal(button('x','Go',{kind:'ghost sm bogus',ic:'fa-plus',attrs:'data-a="1"'}),'<button type="button" class="ag-btn ag-btn--ghost ag-btn--sm" data-action="x" data-a="1"><i class="fa-solid fa-plus" aria-hidden="true"></i> Go</button>');

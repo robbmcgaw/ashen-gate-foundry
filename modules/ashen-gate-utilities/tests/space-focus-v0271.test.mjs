@@ -109,7 +109,6 @@ const notes=[];globalThis.ui={notifications:{info:m=>notes.push(['info',m]),warn
 globalThis.Hooks={once:(k,fn)=>handlers.once.set(k,fn),on:(k,fn)=>handlers.on.set(k,fn),off:()=>{},callAll:()=>{}};
 globalThis.ChatMessage={create:async m=>m,getSpeaker:()=>({})};
 await import('../scripts/main.mjs');
-const shopsMod=await import('../scripts/shops.mjs');
 handlers.once.get('init')();handlers.once.get('ready')();
 const api=game.modules.get(ID).api;
 await game.settings.set(ID,'playerAccessEnabled',true);await game.settings.set(ID,'stashEnabled',true);
@@ -137,16 +136,16 @@ let currentBuild=null;
 Object.getPrototypeOf(await api.stash.open()).bind=function(root){try{realBind.call(this,root);}catch{}currentBuild?.();};
 async function setup(buttons){const w=await windowWith(buttons);currentBuild=w.build;w.build();return w;}
 const reset=()=>{dialogs.length=0;answers=[];notes.length=0;doc.paused=false;};
-const BUTTONS=[['stash-add','Add to stash…'],['shop-add-item','Add item…'],['shop-merchant-pick','Choose Actor…'],['help','Help']];
-const shopReady=app=>{app.shopDraft=shopsMod.draftFrom(null);app.shopDirty=false;};
+const BUTTONS=[['stash-add','Add to stash…'],['help','Help']];
+const shopReady=()=>{};
 
 test('without the guard the stand-in shows the bug: Space on a button pauses and the button never clicks',()=>{
  reset();const root=new El(doc,'div',{},doc.body),b=new El(doc,'button',{type:'button'},root);b.focus();
  press(b,' ');assert.equal(doc.paused,true);assert.equal(b.clicks,0);root.remove();
 });
-test('Space and Enter on Add to stash…, Add item…, Choose Actor… (and a tab, a select) press it once and never reach the pause binding',async()=>{
+test('Space and Enter on Add to stash… (and a tab, a select) press it once and never reach the pause binding',async()=>{
  const {app,btn,extras}=await setup(BUTTONS);
- for(const [action] of BUTTONS.slice(0,3))for(const key of [' ','Enter']){
+ for(const [action] of BUTTONS.slice(0,1))for(const key of [' ','Enter']){
   reset();shopReady(app);answers=[null,null];const b=btn(action);b.focus();
   const {down,up}=press(b,key);
   assert.equal(down.propagationStopped,true,`${action} ${JSON.stringify(key)} keydown stays in the window`);
@@ -188,7 +187,7 @@ test('the Party stash embed holds Space/Enter on its controls too',async()=>{
 for(const outcome of ['confirm','cancel']){
  test(`focus returns to the button after its dialog closes (${outcome}), even when the view re-rendered`,async()=>{
   const {app,btn}=await setup(BUTTONS);
-  const pick={'stash-add':['pcA',pcA.items.contents[0]?.uuid],'shop-add-item':['world',worldItems.contents[0].uuid],'shop-merchant-pick':[brin.uuid],'help':[]};
+  const pick={'stash-add':['pcA',pcA.items.contents[0]?.uuid],'help':[]};
   for(const [action] of BUTTONS){
    reset();shopReady(app);answers=outcome==='confirm'?[...pick[action]]:[null];
    const before=btn(action);before.focus();press(before,'Enter');
@@ -200,14 +199,6 @@ for(const outcome of ['confirm','cancel']){
   }
  });
 }
-test('Choose Actor… confirm sets the merchant and Add item… adds the line (the focus fix changes no result)',async()=>{
- const {app,btn}=await setup(BUTTONS);
- reset();shopReady(app);answers=[brin.uuid];btn('shop-merchant-pick').focus();press(btn('shop-merchant-pick'),' ');await sleep(150);
- assert.equal(app.shopDraft.merchant.name,'[TEST] Brin Tallow');
- reset();answers=['world',worldItems.contents[0].uuid];btn('shop-add-item').focus();press(btn('shop-add-item'),' ');await sleep(150);
- assert.deepEqual(app.shopDraft.lines.map(l=>l.item.name),['[TEST] Lantern']);
- app.shopDraft=null;
-});
 test('refocusSoon never takes focus back once the user has moved on, and gives up when the control is gone',async()=>{
  const root=new El(doc,'div',{},doc.body),b=new El(doc,'button',{type:'button','data-action':'x'},root),other=new El(doc,'input',{},doc.body);
  const win=new El(doc,'dialog',{class:'ag-dialog'},doc.body);doc.modal=win;doc.activeElement=win;

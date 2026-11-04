@@ -1,6 +1,6 @@
 /* ---- 0.27.0 (UT-31): keyboard and click alternatives to drag and drop. Each picker only chooses what a drop would
    carry and resolves that drop data ({type, uuid}), or null on Cancel. The caller hands it to the very function its
-   drop zone calls (stashListDrop, dropIntoDraft, dropMerchant), so the rules, permissions and messages stay the
+   drop zone calls (stashListDrop), so the rules, permissions and messages stay the
    drop's own; nothing here moves, copies or saves anything. ---- */
 import {isLevelBackup} from './core.mjs';
 import {formDialog} from './ag-dialogs.mjs';
@@ -71,40 +71,4 @@ export async function pickStashDeposit({characters=[],gm=false,worldItems=[],pre
  const hint=actor?`The whole stack moves from ${actor.name} to the stash, and a container brings what is inside it, as when you drag it.`:'A copy goes in the stash; the Items sidebar keeps its item.';
  const uuid=await pickOne(`Add to stash from ${actor?actor.name:'the Items sidebar'}`,'Item',choices,{ok:'Add to stash',hint});
  return uuid?{type:'Item',uuid}:null;
-}
-
-/* ---------- Shop editor: Add item… and Choose Actor… (the same as the editor's drop zones) ---------- */
-const SHOP_WORLD='world',SHOP_FOLDER='folder';
-/** Where shop items can come from: the Items sidebar, one of its folders, or an Actor's inventory (not level backups). */
-export function shopSources({actors=[],folders=[],worldItems=[]}={}){
- const out=[];
- if(listOf(worldItems).length)out.push({value:SHOP_WORLD,label:'Items sidebar'});
- if(folderChoices(folders).length)out.push({value:SHOP_FOLDER,label:'A whole folder from the Items sidebar'});
- for(const a of listOf(actors).filter(a=>a&&!isLevelBackup(a)&&listOf(a.items).length).sort(byName))out.push({value:`actor:${a.id}`,label:`${a.name}'s inventory`});
- return out;
-}
-/**
- * Add item…: From, then Item (or Folder). Resolves {type:'Item'|'Folder', uuid} for the editor's drop path, or null.
- * Compendium items are not listed: drag those, or bring them into the Items sidebar first.
- */
-export async function pickShopItems({actors=[],folders=[],worldItems=[],notify=globalThis.ui?.notifications}={}){
- const sources=shopSources({actors,folders,worldItems});
- if(!sources.length){notify?.info?.('There are no items to add: the Items sidebar and every inventory are empty.');return null;}
- const from=sources.length===1?sources[0].value:await pickOne('Add items to this shop','From',sources,{ok:'Choose item…'});
- if(from===null)return null;
- if(from===SHOP_FOLDER){
-  const uuid=await pickOne('Add a folder to this shop','Folder',folderChoices(folders),{ok:'Add items',hint:'Every item in the folder and its subfolders is added, as when you drop the folder.'});
-  return uuid?{type:'Folder',uuid}:null;
- }
- const actor=from===SHOP_WORLD?null:listOf(actors).find(a=>`actor:${a.id}`===from);
- if(from!==SHOP_WORLD&&!actor)throw Error('Choose one of the listed options.');
- const uuid=await pickOne(`Add an item from ${actor?`${actor.name}'s inventory`:'the Items sidebar'}`,'Item',itemChoices(actor?actor.items:worldItems),{ok:'Add item',hint:'A container brings what is inside it. The source item is not changed.'});
- return uuid?{type:'Item',uuid}:null;
-}
-/** Choose Actor…: the merchant's name and portrait from an Actor in the Actors sidebar. Resolves {type:'Actor', uuid}, or null. */
-export async function pickMerchantActor({actors=[],notify=globalThis.ui?.notifications,title='Choose the merchant',ok='Use this Actor',hint='Its name and portrait become the merchant\'s. You can still change both by hand.'}={}){
- const options=listOf(actors).filter(a=>a?.uuid&&!isLevelBackup(a)).sort(byName).map(a=>({value:a.uuid,label:a.type==='npc'?`${a.name} (NPC)`:a.name}));
- if(!options.length){notify?.info?.('There are no Actors in the Actors sidebar.');return null;}
- const uuid=await pickOne(title,'Actor',options,{ok,hint});
- return uuid?{type:'Actor',uuid}:null;
 }

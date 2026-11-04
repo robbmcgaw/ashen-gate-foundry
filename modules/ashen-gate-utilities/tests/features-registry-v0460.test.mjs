@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {FEATURE_DEFS, FEATURE_IDS, FEATURE_NEW_DEFAULT, FEATURES_CONTRACT, cleanFeatureMap, featureEnabled, featureStates, applyFeaturePatch, createFeatureRegistry, isFeatureId} from '../scripts/features.mjs';
 
-test('the registry lists the six features, every existing one defaulting to ON; Combat Rolls is not among them', () => {
-  assert.deepEqual(FEATURE_IDS, ['groupRolls', 'rollTables', 'conditions', 'stashFund', 'shops', 'itemTips']);
+test('the registry lists the five features, every existing one defaulting to ON; Combat Rolls is not among them', () => {
+  assert.deepEqual(FEATURE_IDS, ['groupRolls', 'rollTables', 'conditions', 'stashFund', 'itemTips']);
   assert.ok(FEATURE_DEFS.every(d => d.default === true && d.label && d.description && !d.description.includes('\n')));
   assert.ok(!FEATURE_IDS.some(id => /combat/i.test(id)));
   assert.equal(FEATURES_CONTRACT, 'ag-utilities-features/1');
@@ -15,9 +15,9 @@ test('with no saved setting every feature is ON (defaults)', () => {
   assert.ok(featureStates(undefined).every(f => f.enabled && !f.saved));
 });
 test('a missing key means the default; an explicit value wins; non-boolean values read as missing', () => {
-  const raw = {conditions: false, shops: 'no', itemTips: 0};
+  const raw = {conditions: false, rollTables: 'no', itemTips: 0};
   assert.equal(featureEnabled(raw, 'conditions'), false);
-  assert.equal(featureEnabled(raw, 'shops'), true);
+  assert.equal(featureEnabled(raw, 'rollTables'), true);
   assert.equal(featureEnabled(raw, 'itemTips'), true);
   assert.equal(featureEnabled(raw, 'stashFund'), true);
 });
@@ -25,14 +25,14 @@ test('unknown keys are ignored and unknown ids are never on', () => {
   assert.deepEqual(cleanFeatureMap({conditions: false, nope: true, combatRolls: true}), {conditions: false});
   assert.equal(featureEnabled({nope: true}, 'nope'), false);
   assert.equal(isFeatureId('nope'), false);
-  assert.deepEqual(applyFeaturePatch({a: 1}, {nope: true, shops: false}), {shops: false});
+  assert.deepEqual(applyFeaturePatch({a: 1}, {nope: true, rollTables: false}), {rollTables: false});
 });
 test('a patch changes only the named features, rejects non-booleans, never mutates', () => {
-  const raw = Object.freeze({shops: false});
-  assert.deepEqual(applyFeaturePatch(raw, {conditions: false}), {shops: false, conditions: false});
+  const raw = Object.freeze({rollTables: false});
+  assert.deepEqual(applyFeaturePatch(raw, {conditions: false}), {rollTables: false, conditions: false});
   assert.throws(() => applyFeaturePatch(raw, {conditions: 'off'}), /true or false/);
   assert.throws(() => applyFeaturePatch(raw, null), /object/);
-  assert.deepEqual(raw, {shops: false});
+  assert.deepEqual(raw, {rollTables: false});
 });
 
 function harness(saved) {
@@ -46,12 +46,12 @@ function bindAll(h, data) {
   const shared = () => 'shared';
   h.reg.bind('conditions', {install: c => { c.api('conditions', {x: 1}); c.hook('updateActor', () => data.log.push('u')); c.socket('gm', 'apply-status', () => 1); }});
   h.reg.bind('stashFund', {install: c => { c.api('stash', {}); c.hook('createItem', () => {}); c.socket('poll', 'vote', shared); }});
-  h.reg.bind('shops', {install: c => { c.api('shops', {}); c.hook('createJournalEntryPage', () => {}); c.socket('poll', 'vote', shared); }});
+  h.reg.bind('rollTables', {install: c => { c.api('tables', {}); c.hook('createJournalEntryPage', () => {}); c.socket('poll', 'vote', shared); }});
 }
 test('only enabled features install: no hooks, api group or socket handler for an OFF feature', () => {
   const h = harness({conditions: false}); bindAll(h, {log: []});
-  assert.deepEqual(h.reg.installAll(), ['groupRolls', 'rollTables', 'stashFund', 'shops', 'itemTips']);
-  assert.equal(h.api.conditions, undefined); assert.ok(h.api.stash && h.api.shops);
+  assert.deepEqual(h.reg.installAll(), ['groupRolls', 'rollTables', 'stashFund', 'itemTips']);
+  assert.equal(h.api.conditions, undefined); assert.ok(h.api.stash && h.api.tables);
   assert.ok(![...h.registered.values()].some(r => r.event === 'updateActor'));
   assert.equal(h.tables.gm['apply-status'], undefined);
   assert.equal(h.reg.isInstalled('conditions'), false);
@@ -63,8 +63,8 @@ test('uninstall removes exactly what install added, and a socket handler two fea
   assert.equal(h.api.conditions, undefined); assert.equal(h.tables.gm['apply-status'], undefined);
   assert.ok(![...h.registered.values()].some(r => r.event === 'updateActor'));
   assert.equal(h.api.version, '0', 'unrelated api keys stay');
-  h.reg.uninstall('stashFund'); assert.ok(h.tables.poll.vote, 'shops still needs the shared handler');
-  h.reg.uninstall('shops'); assert.equal(h.tables.poll.vote, undefined);
+  h.reg.uninstall('stashFund'); assert.ok(h.tables.poll.vote, 'rollTables still needs the shared handler');
+  h.reg.uninstall('rollTables'); assert.equal(h.tables.poll.vote, undefined);
   assert.equal(h.reg.uninstall('conditions'), false);
 });
 test('installing twice does nothing; an install that throws is contained; a throwing reader means defaults', () => {
