@@ -4,10 +4,12 @@ import {windowSize, bindTablist, bindRadioGroups, bindFileButtons, fileButton, u
 import {confirmDialog, confirmDanger, formDialog, infoDialog, checklistDialog, guardDirty, esc} from './ag-dialogs.mjs';
 import {windowHtml, tabsFor, popupHtml} from './view.mjs';
 import {checkPlanEntry, createPlanStore, submitDrafts, planCostFor} from './plan.mjs';
-import {countLabel, extendedValue} from './rules.mjs';
+import {extendedValue} from './rules.mjs';
 import {PERIOD_TYPES, INTERVAL_TYPES, PAY_SOURCES, PAY_LABELS, KINDS, KIND_LABELS} from './constants.mjs';
 import {capture, restore} from './keep-view.mjs';
 import {helpHtml} from './help.mjs';
+import {isVideoPath, videoNote} from './camp-media.mjs';
+import {createGmActions} from './gm-actions.mjs';
 
 const Base = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const filePickerClass = () => globalThis.foundry?.applications?.apps?.FilePicker?.implementation ?? globalThis.FilePicker?.implementation ?? globalThis.FilePicker ?? null;
@@ -21,12 +23,14 @@ const blankPeriod = cfg => ({type: 'short', extendedDays: '', label: '', maxActi
 const setupFrom = (cfg, access) => ({
   intervals: Object.fromEntries(INTERVAL_TYPES.map(t => [t, str(cfg.intervals[t])])), unit: cfg.unit, requireApproval: cfg.requireApproval, carryOver: cfg.carryOver, maxActivities: str(cfg.maxActivities),
   scribing: {slotsPerLevel: str(cfg.scribing.slotsPerLevel), goldPerLevel: str(cfg.scribing.goldPerLevel)},
-  camp: {image: cfg.camp.image, focalX: str(cfg.camp.focalX), focalY: str(cfg.camp.focalY), surface: cfg.camp.surface}, playerAccess: access,
+  outcomes: {payFund: cfg.outcomes.payFund},
+  camp: {image: cfg.camp.image, poster: cfg.camp.poster, focalX: str(cfg.camp.focalX), focalY: str(cfg.camp.focalY), surface: cfg.camp.surface, autoOpen: cfg.camp.autoOpen}, playerAccess: access,
 });
 const setupPatch = d => ({
   intervals: Object.fromEntries(INTERVAL_TYPES.map(t => [t, num(d.intervals[t])])), unit: d.unit, requireApproval: d.requireApproval, carryOver: d.carryOver, maxActivities: num(d.maxActivities),
   scribing: {slotsPerLevel: num(d.scribing.slotsPerLevel), goldPerLevel: num(d.scribing.goldPerLevel)},
-  camp: {image: d.camp.image, focalX: num(d.camp.focalX), focalY: num(d.camp.focalY), surface: d.camp.surface},
+  outcomes: {payFund: d.outcomes.payFund},
+  camp: {image: d.camp.image, poster: d.camp.poster, focalX: num(d.camp.focalX), focalY: num(d.camp.focalY), surface: d.camp.surface, autoOpen: d.camp.autoOpen},
 });
 
 export class DowntimeApp extends Base {
@@ -50,6 +54,8 @@ export class DowntimeApp extends Base {
     this.periodError = '';
     this.setupDraft = null;
     this.setupErrors = [];
+    this.openOutcome = deps.openOutcome ?? null;
+    this.gm = createGmActions({service: this.service, notify: (kind, msg) => this.notify(kind, msg), openOutcome: this.openOutcome});
     this.guard = guardDirty({status: () => this.element?.querySelector?.('.ag-footer__status'), message: 'Your changes have not been saved.'});
   }
 
@@ -86,9 +92,25 @@ export class DowntimeApp extends Base {
       version: VERSION, model, tab: this.tab, subtab: this.subtab, actorId: this.actorId, form: this.planForm, drafts: this.drafts, planError: this.planError, planCost, planLevelInvalid,
       periodDraft: this.periodDraft, periodError: this.periodError, setupDraft: this.setupDraft, setupErrors: this.setupErrors, settings: this.cfg, dirty,
       library: model.activities, candidates: this.isGM ? this.service.candidates() : [], libraryProblems: this.isGM ? this.service.libraryProblems() : [],
-      unreleased: model.unreleased,
+      unreleased: model.unreleased, mediaNote: this.mediaNote(),
       fileButton: this.isGM ? fileButton({label: 'Import file…', accept: '.json,application/json', icon: 'fa-solid fa-file-import'}) : '',
     };
+  }
+
+  /** The GM Setup note about the chosen video. The size is read once per file (a HEAD request); when it cannot be, the note says so. */
+  mediaNote() {
+    const path = this.setupDraft?.camp?.image;
+    if (!this.isGM || this.tab !== 'setup' || !isVideoPath(path)) return null;
+    if (!this.videoBytes.has(path)) { this.videoBytes.set(path, null); this.probeSize(path); }
+    return videoNote({image: path, bytes: this.videoBytes.get(path)});
+  }
+  async probeSize(path) {
+    try {
+      const f = this.env.fetch ?? globalThis.fetch;
+      const res = await f?.(path, {method: 'HEAD'});
+      const n = Number(res?.headers?.get?.('content-length'));
+      if (res?.ok && Number.isFinite(n) && n > 0) { this.videoBytes.set(path, n); this.redraw(); }
+    } catch { /* the note then says the size could not be read */ }
   }
 
   // ---------- rendering ----------
@@ -203,26 +225,25 @@ export class DowntimeApp extends Base {
       case 'period-type': this.periodDraft.type = data.type; return this.redraw();
       case 'period-reset': if (await this.guard.confirm()) { this.periodDraft = null; this.periodBaseline = undefined; this.redraw(); } return;
       case 'period-create': return this.periodCreate();
-      case 'period-present': {
-        const p = s.model().period;
-        if (!(await confirmDialog(`Players will see ${p.label} and can start choosing activities.`, {title: `Present ${p.label}?`, yes: 'Present downtime'}))) return;
-        await s.presentPeriod(); return this.redraw();
-      }
-      case 'period-close': return this.periodClose();
+      case 'period-present': await this.gm.present(); return this.redraw();
+      case 'camp-close': await this.gm.closeCamp(); return this.redraw();
+      case 'period-close': await this.gm.end(); return this.redraw();
       case 'period-activities': return this.periodActivities();
       case 'period-limits': return this.periodLimits();
       // ----- GM: requests -----
-      case 'req-approve': return this.reqApprove(data.id, false);
-      case 'req-adjust': return this.reqApprove(data.id, true);
-      case 'req-reject': return this.reqReject(data.id);
-      case 'req-resolve': return this.reqResolve(data.id);
-      case 'release': return this.release();
+      case 'req-approve': await this.gm.approve(data.id, false); return this.redraw();
+      case 'req-adjust': await this.gm.approve(data.id, true); return this.redraw();
+      case 'req-reject': await this.gm.reject(data.id); return this.redraw();
+      case 'req-resolve': await this.gm.resolve(data.id); return this.redraw();
+      case 'release': await this.gm.release(); return this.redraw();
+      case 'deliver': await this.gm.deliver(); return this.redraw();
       // ----- GM: activities -----
       case 'activity-new': return this.activityForm(null);
       case 'activity-edit': return this.activityForm(data.id);
       case 'activity-delete': return this.activityDelete(data.id);
       // ----- GM: setup -----
-      case 'choose-image': return this.chooseImage();
+      case 'choose-image': return this.chooseImage('imagevideo', 'image');
+      case 'choose-poster': return this.chooseImage('image', 'poster');
       case 'setup-cancel': if (await this.guard.confirm()) { this.discardDrafts(); this.redraw(); } return;
       case 'setup-save': return this.setupSave();
       default: return undefined;
@@ -257,13 +278,6 @@ export class DowntimeApp extends Base {
     } catch (err) { if (err.name !== 'DowntimeRefusal') throw err; this.periodError = err.message; }
     return this.redraw();
   }
-  async periodClose() {
-    const m = this.service.model(), waiting = m.queue.filter(r => r.status === 'pending').length;
-    const text = `${waiting ? `${waiting} ${waiting === 1 ? 'request is' : 'requests are'} still waiting and will be cancelled. ` : ''}${m.period.carryOver ? 'Unspent time is kept for the next downtime.' : 'Unspent time is lost.'}`;
-    if (!(await confirmDanger(text, {title: `End ${m.period.label}?`, yes: 'End downtime'}))) return;
-    await this.service.closePeriod();
-    return this.redraw();
-  }
   async periodActivities() {
     const m = this.service.model();
     const picked = await checklistDialog('Change activities', 'Choose what players can pick in this downtime.', m.activities.map(a => ({key: a.id, label: a.name, checked: m.period.activityIds.includes(a.id)})), {ok: 'Save activities'});
@@ -279,60 +293,6 @@ export class DowntimeApp extends Base {
     ], {ok: 'Save limits'});
     if (!v) return;
     await this.service.updatePeriod({maxActivities: num(v.maxActivities), carryOver: v.carryOver !== undefined});
-    return this.redraw();
-  }
-
-  // ---------- GM: requests ----------
-  find(id) { return this.service.model().queue.find(r => r.id === id); }
-  async reqApprove(id, adjusting) {
-    const r = this.find(id);
-    if (!r) return;
-    let error = '';
-    for (;;) {
-      const v = await formDialog(`${adjusting ? 'Adjust' : 'Approve'} ${r.name} for ${r.actorName}?`, [
-        {name: 'start', label: `First ${this.service.model().unit}`, type: 'number', value: r.start},
-        {name: 'span', label: `${this.service.model().unit}s it takes`, type: 'number', value: r.span, hint: error || (r.effort === 'extended' || r.level === 0 ? 'The player proposed this. Set the time you allow.' : '')},
-        {name: 'gold', label: 'Gold cost', type: 'number', value: r.gold ?? '', hint: r.gold === null ? 'No cost is set. Leave empty for none.' : ''},
-        {name: 'pay_source', label: 'Who pays', type: 'select', value: r.pay, options: PAY_SOURCES.map(k => ({value: k, label: PAY_LABELS[k]}))},
-        {name: 'reply', label: 'Note to the player', type: 'textarea', value: r.reply},
-        {name: 'gm_note', label: 'Your private note', type: 'textarea', value: r.gmNote ?? ''},
-      ], {ok: adjusting ? 'Save changes' : 'Approve request'});
-      if (!v) return;
-      const adj = {start: Number(v.start), span: Number(v.span), gold: num(v.gold), pay_source: v.pay_source, reply: v.reply ?? '', gm_note: v.gm_note ?? ''};
-      try { await (adjusting ? this.service.adjust(id, adj) : this.service.approve(id, adj)); break; }
-      catch (err) { if (err.name !== 'DowntimeRefusal') throw err; error = err.message; }
-    }
-    return this.redraw();
-  }
-  async reqReject(id) {
-    const r = this.find(id);
-    if (!r) return;
-    const v = await formDialog(`Decline ${r.name} for ${r.actorName}?`, [
-      {name: 'reply', label: 'Note to the player', type: 'textarea', value: r.reply, hint: 'The player sees this.'},
-      {name: 'gm_note', label: 'Your private note', type: 'textarea', value: r.gmNote ?? ''},
-    ], {ok: 'Decline request'});
-    if (!v) return;
-    await this.service.reject(id, {reply: v.reply ?? '', gm_note: v.gm_note ?? ''});
-    return this.redraw();
-  }
-  async reqResolve(id) {
-    const r = this.find(id);
-    if (!r) return;
-    let text = '', error = '';
-    for (;;) {
-      const v = await formDialog(`Result: ${r.name} for ${r.actorName}`, [{name: 'text', label: 'What happens', type: 'textarea', value: text, hint: error || 'Only you see this until you release results.'}], {ok: 'Save result'});
-      if (!v) return;
-      text = v.text ?? '';
-      try { await this.service.resolve(id, {text}); break; } catch (err) { if (err.name !== 'DowntimeRefusal') throw err; error = err.message; }
-    }
-    return this.redraw();
-  }
-  async release() {
-    const n = this.service.model().unreleased;
-    if (!n) return;
-    if (!(await confirmDialog('Each player sees their own result in a pop-up. Nothing is announced to the table.', {title: `Release ${n} ${n === 1 ? 'result' : 'results'}?`, yes: 'Release results'}))) return;
-    await this.service.release();
-    this.notify('info', `Released ${countLabel(n, 'result')}.`);
     return this.redraw();
   }
 
@@ -387,10 +347,10 @@ export class DowntimeApp extends Base {
   }
 
   // ---------- GM: setup ----------
-  async chooseImage() {
+  async chooseImage(type = 'imagevideo', field = 'image') {
     const FP = filePickerClass();
     if (!FP) { this.notify('warn', 'The file picker is not available here. Type the path instead.'); return; }
-    const picker = new FP({type: 'image', current: this.setupDraft.camp.image, callback: path => { this.setupDraft.camp.image = path; this.guard.markDirty(); this.redraw(); }});
+    const picker = new FP({type, current: this.setupDraft.camp[field], callback: path => { this.setupDraft.camp[field] = path; this.guard.markDirty(); this.redraw(); }});
     return picker.browse?.();
   }
   async setupSave() {

@@ -5,10 +5,12 @@ import {isTestPlayer} from './ag-test-players.mjs';
 import {createService} from './service.mjs';
 import {createChannel} from './channel.mjs';
 import {createApi} from './api.mjs';
+import {createCampSync} from './camp-sync.mjs';
+import {createGifts} from './gifts.mjs';
 import {mountDowntimeLauncher} from './launcher.mjs';
 import {registerWithDock, DOCK_MODULE_ID} from './dock-entry.mjs';
 
-let service = null, app = null, camp = null;
+let service = null, app = null, camp = null, campSync = null;
 let planStore = null;
 const popups = new Map();
 const OWNER = 'OWNER';
@@ -25,14 +27,38 @@ const notify = (message, kind = 'info') => globalThis.ui?.notifications?.[kind]?
 
 const sharedPlan = async () => { planStore ??= (await import('./plan.mjs')).createPlanStore(); return planStore; };
 
+/** The result editor (text, items, gold). Loaded when the GM first writes a result. */
+async function openOutcome(request) {
+  const {openOutcomeEditor} = await import('./outcome-app.mjs');
+  return openOutcomeEditor({service, request, env: globalThis});
+}
+
+async function getCamp() {
+  if (!camp) {
+    const {CampOverlay} = await import('./camp-overlay.mjs');
+    camp = new CampOverlay({service, plan: await sharedPlan(), openWindow: open, openOutcome, env: globalThis});
+  }
+  return camp;
+}
+
 /** Opens the Camp view (a full-screen layer, not a window). Anyone with access can open it; the GM always can. */
 async function openCamp() {
   assertPlayerAccess(game, MODULE_ID);
-  if (!camp) {
-    const {CampOverlay} = await import('./camp-overlay.mjs');
-    camp = new CampOverlay({service, plan: await sharedPlan(), openWindow: open, env: globalThis});
-  }
-  return camp.open();
+  return (await getCamp()).open();
+}
+
+/**
+ * Brings this screen's camp in step with the GM's (open, closed, brought back). `hint` is the socket push. Nothing is loaded until the GM
+ * has opened a camp (or this client already has one), so a world that never uses the camp pays nothing.
+ */
+async function syncCamp(hint = null) {
+  if (!service) return;
+  try {
+    const wanted = service.model().period?.campOpen === true || hint?.open === true;
+    if (!campSync && !wanted) return;
+    if (!campSync) campSync = createCampSync({service, overlay: await getCamp(), canShow: () => game.user?.isGM === true || playerAccessAllowed(game, MODULE_ID), notify});
+    campSync.sync(hint);
+  } catch (err) { console.warn(`${MODULE_ID} | could not sync the camp`, err); }
 }
 
 async function open() {
@@ -40,7 +66,7 @@ async function open() {
   const {DowntimeApp} = await import('./app.mjs');
   if (!app || app._state === -1 || !app.rendered) {
     app = new DowntimeApp({}, {
-      service, plan: await sharedPlan(), openCamp,
+      service, plan: await sharedPlan(), openCamp, openOutcome,
       access: {get: () => game.settings.get(MODULE_ID, PLAYER_ACCESS_SETTING) !== false, set: enabled => game.modules.get(MODULE_ID).api.playerAccess.setEnabled(enabled)},
     });
   }
@@ -60,11 +86,12 @@ async function showResult(payload) {
 function redraw() {
   camp?.refresh();
   if (app?.rendered) app.redraw();
+  syncCamp();
 }
 
 Hooks.once('init', () => {
   game.settings.register(MODULE_ID, PLAYER_ACCESS_SETTING, {name: 'Downtime | Player Access', hint: 'Show Downtime to players. Change it in Downtime > GM Setup > Access.', scope: 'world', config: false, type: Boolean, default: true, restricted: true,
-    onChange: () => { const d = globalThis.ui?.actors; if (d?.element) mountDowntimeLauncher(d, d.element, {visible: playerAccessAllowed(game, MODULE_ID), onOpen: open}); if (!game.user?.isGM && !playerAccessAllowed(game, MODULE_ID)) { app?.close?.(); camp?.hide?.(); } } });
+    onChange: () => { const d = globalThis.ui?.actors; if (d?.element) mountDowntimeLauncher(d, d.element, {visible: playerAccessAllowed(game, MODULE_ID), onOpen: open}); if (!game.user?.isGM && !playerAccessAllowed(game, MODULE_ID)) { app?.close?.(); camp?.hide?.({byUser: false}); } } });
   for (const key of [SETTING_STATE, SETTING_LIBRARY, SETTING_CONFIG]) {
     game.settings.register(MODULE_ID, key, {name: `Downtime | ${key}`, scope: 'world', config: false, type: Object, default: {}, restricted: true, onChange: redraw});
   }
@@ -82,6 +109,7 @@ Hooks.once('ready', () => {
     handle: (action, user, payload) => service.perform(action, user, payload),
     onPush: (kind, payload) => {
       if (kind === 'result') showResult(payload).catch(err => console.warn(`${MODULE_ID} |`, err));
+      if (kind === 'camp') syncCamp(payload);
       if (kind === 'presented' && playerAccessAllowed(game, MODULE_ID)) notify(`${payload?.label ?? 'Downtime'} has begun. Open Downtime from the Actors sidebar.`);
     },
   });
@@ -91,10 +119,12 @@ Hooks.once('ready', () => {
     settings: {get: key => game.settings.get(MODULE_ID, key), set: (key, value) => game.settings.set(MODULE_ID, key, value)},
     actorInfo: id => { const a = game.actors?.get(id); return a ? {name: a.name, img: a.img} : null; },
     isOwner, playerAccessFor,
+    playerIds: () => [...game.users].filter(u => !u.isGM).map(u => u.id),
     ownerIds: actorId => [...game.users].filter(u => !u.isGM && isOwner(u.id, actorId)).map(u => u.id),
     candidates: () => [...game.actors].filter(a => a.type === 'character' && [...game.users].some(u => !u.isGM && isOwner(u.id, a.id))).map(a => ({id: a.id, name: a.name, img: a.img})).sort((a, b) => a.name.localeCompare(b.name)),
     channel,
-    postChat: (html, alias) => ChatMessage.create({content: html, speaker: {alias}}),
+    gifts: createGifts({game}),
+    postChat: (html, alias, opts = {}) => ChatMessage.create({content: html, speaker: {alias}, ...(Array.isArray(opts.whisper) && opts.whisper.length ? {whisper: opts.whisper} : {})}),
   });
   mod.api = createApi({service, open, openCamp, game});
   if (game.user.isGM) service.seedLibrary().catch(err => console.warn(`${MODULE_ID} | could not add the starter activities`, err));
@@ -103,5 +133,6 @@ Hooks.once('ready', () => {
   // The Dock may have announced itself before this hook ran; registering twice just replaces the entry.
   const dock = game.modules.get(DOCK_MODULE_ID);
   if (dock?.active) registerWithDock({dockApi: dock.api, open, openCamp, onError: err => notify(err?.message ?? String(err), 'warn')});
+  syncCamp(); // a reload or a late joiner sees a camp the GM left open
   console.info(`${MODULE_ID} | ${VERSION} ready`);
 });

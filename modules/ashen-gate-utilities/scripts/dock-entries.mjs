@@ -3,6 +3,7 @@
  * the Dock naming it. The values match the Dock's built-in Ashen table; when the Dock is missing nothing happens (see ag-dock-register.mjs).
  */
 import {launcherEntry} from './ag-dock-register.mjs';
+import {featureEnabled} from './features.mjs';
 
 const MODULE_ID = 'ashen-gate-utilities';
 const conditionsApi = () => globalThis.game?.modules?.get?.(MODULE_ID)?.api?.conditions;
@@ -28,3 +29,9 @@ export const DOCK_ENTRIES = [
     toggle: {isOpen: conditionsOpen, close: toggleConditions},
   },
 ];
+
+/**
+ * 0.46.0: the entries to register for the saved Features map `raw`. The Utilities launcher is always there; the Conditions entry only
+ * while the Conditions feature is on (a missing key means on). Read at registration time, so an OFF feature registers nothing.
+ */
+export const dockEntriesFor = raw => DOCK_ENTRIES.filter(entry => entry.id !== 'conditions' || featureEnabled(raw, 'conditions'));
