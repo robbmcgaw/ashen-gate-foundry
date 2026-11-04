@@ -40,7 +40,8 @@ function describeBase(ev) {
     case 'downed': return {text: `${a} ${ev.state === 'dead' ? (ev.by ? 'is killed' : 'dies') : 'falls'}${ev.by ? ` by ${ev.by.name}` : ''}.`, why: '', tone: 'down'};
     case 'deathSave': return {text: `${a} makes a death saving throw: ${ev.total} (${{revived: 'natural 20, regains 1 HP', stable: 'stable', dead: 'dies'}[ev.outcome] ?? ev.outcome}). ${ev.successes} successes, ${ev.failures} failures.`, why: '', tone: 'info'};
     case 'fled': return {text: `${a} flees the fight.`, why: ev.why, tone: 'down'};
-    case 'skipped': return {text: `[skipped] ${a}: ${ev.what}. ${ev.reason}`, why: '', tone: 'warn'};
+    case 'buff': return {text: `${a} uses ${ev.option}${ev.target && ev.target.name !== a ? ` on ${t}` : ' on themselves'}${ev.enchanted ? ` (${ev.enchanted})` : ''}.`, why: ev.why, tone: 'heal'};
+    case 'skipped': return {text: `[${ev.skipKind === 'not-combat' ? 'not a combat action' : 'skipped'}] ${a}: ${ev.what}. ${ev.reason}`, why: '', tone: ev.skipKind === 'not-combat' ? 'info' : 'warn'};
     case 'note': return {text: ev.text, why: '', tone: 'info'};
     case 'write': return {text: '', why: '', tone: 'hidden'};
     case 'roundEnd': return {text: '', why: '', tone: 'hidden'};

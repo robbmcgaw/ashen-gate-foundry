@@ -69,7 +69,15 @@ Read-only and GM only. Pass a Scene (its tokens' actors), an Actor, or a list or
 
 ### Healing features: use a Heal activity
 
-A utility activity has no structured effect. A feature such as Second Wind that restores hit points should be a **Heal** activity with its healing formula; Battle Sim then uses it like any heal, at the bonus action or action it declares, when a creature is at or below its heal threshold (Setup → Sides or the creature's overrides), and only while dnd5e's uses allow. The same script turns utility features whose sentence reads "regains 8 (1d10 + 3) Hit Points" into Heal activities. Utility activities that are left are listed under Skipped actions.
+A Utility activity with no linked effect has nothing to apply. A feature such as Second Wind that restores hit points should be a **Heal** activity with its healing formula; Battle Sim then uses it like any heal, at the bonus action or action it declares, when a creature is at or below its heal threshold (Setup → Sides or the creature's overrides), and only while dnd5e's uses allow. The same script turns utility features whose sentence reads "regains 8 (1d10 + 3) Hit Points" into Heal activities. Utility activities that are left are listed under Skipped actions.
+
+### Helpful effects: Utility and Enchant activities with effects (the generic effect rule)
+
+A Utility or Enchant activity (action or bonus action) that links ActiveEffects is used on the creature itself or an ally in range when it is worth it. The sim reads only what the effect data says: a formula added to attack rolls or damage rolls (`system.rolls.attack.<kind>.bonus`, `system.rolls.damage.<kind>.bonus`, and the older `system.bonuses.<kind>.attack` or `.damage`), advantage on attack rolls (`system.rolls.attack.<kind>.mode` = 1), an Armor Class bonus (`system.attributes.ac.bonus`), the invisible status, and for an Enchant activity a weapon's `system.magicalBonus`. Its value is the expected damage gained over up to three rounds, and it is used when that is at least the best attack in the same slot (a bonus action needs only a small value). The effect is created on the sim copy by the same engine as conditions, and uses, spell slots and the action or bonus action are spent through dnd5e. It is not used while the creature is concentrating on something else, and not again on a target that already has it from the same creature. Changes the sim cannot read are listed as not counted; an activity with no readable change is skipped with the reason "effect cannot be valued". The Setup switch is Rules, Priority 5, "Use helpful effects".
+
+### Skipped actions and non-combat features
+
+Every skipped action is labelled in the running report and in Results: **Not a combat action** (cantrips such as Light, Mending, Prestidigitation, Guidance, Mage Hand, Minor Illusion; detection and disguise spells; and anything with an activation time of a minute or longer), **Nothing to apply** (a Utility activity with no linked effect), **Effect cannot be valued**, **Not supported in this version**, and **Needs data**.
 
 ### Areas: dnd5e's own template fields
 

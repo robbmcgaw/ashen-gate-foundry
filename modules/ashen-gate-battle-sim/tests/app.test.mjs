@@ -26,7 +26,7 @@ function fakeContent() {
   return c;
 }
 
-const baseCtx = (over = {}) => ({version: '0.6.1', tab: 'setup', subtab: 'scene', speed: 'watch', draft: normalizeSetup({}, []), tokens: [], counts: {}, dirty: false, running: false, selectedToken: null,
+const baseCtx = (over = {}) => ({version: '0.7.0', tab: 'setup', subtab: 'scene', speed: 'watch', draft: normalizeSetup({}, []), tokens: [], counts: {}, dirty: false, running: false, selectedToken: null,
   run: {status: 'idle', round: 0, events: []}, report: null, scene: {id: 'S', name: '[TEST] Arena', sim: null}, simScenes: [], blocked: '', runBlocked: 'View a sim scene to run.', ...over});
 
 test('scroll positions and focus survive a re-render', () => {
@@ -64,7 +64,7 @@ test('a non-GM cannot construct the window', () => {
 test('window: header, three tabs, GM wording, empty states, footer primary on the right', () => {
   const html = windowHtml(baseCtx());
   assert.match(html, /<h1><span class="ag-header__brand">Ashen Gate<\/span> \| Battle Sim<\/h1>/);
-  assert.match(html, /class="ag-version">v0\.6\.1/);
+  assert.match(html, /class="ag-version">v0\.7\.0/);
   for (const t of ['Setup', 'Run', 'Results']) assert.ok(html.includes(`</i>${t}</button>`) || html.includes(`${t}</button>`));
   assert.match(html, /Make a test copy of this scene…/);
   assert.match(html, /Mark this scene as a sim scene…/);
@@ -96,7 +96,7 @@ test('creatures tab: a blocked token shows its reason in words, with no raw ids'
   const ctx = baseCtx({subtab: 'creatures', scene: {id: 'S', name: 'x', sim: {kind: 'copy'}}, tokens: [{id: 'TKN123', name: '[TEST] Bran', actorName: 'Bran', hp: '5/5', ac: 14, speed: 30, disposition: 1, usable: ['Sword'], skipped: [{name: 'Multiattack', reason: 'Not modelled.'}], problem: 'This token is linked to its actor.'}]});
   const html = windowHtml(ctx);
   assert.match(html, /This token is linked to its actor\./);
-  assert.match(html, /Multiattack \(Not modelled\.\)/);
+  assert.match(html, /Multiattack \(Not supported in this version: Not modelled\.\)/);
   assert.doesNotMatch(html.replace(/data-[a-z-]+="[^"]*"|value="[^"]*"/g, ''), /TKN123/);
 });
 

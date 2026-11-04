@@ -15,6 +15,7 @@ export const AI_GROUPS = Object.freeze([
   {n: 5, key: 'attack', title: 'Attack', items: [
     {rule: 'aiFinishLow', label: 'Finish a low enemy first, no overkill', hint: 'Picks the enemy it can probably drop, and sends extra attacks of a Multiattack elsewhere once it is down.'},
     {rule: 'aiSkipDying', label: 'Do not spend a Multiattack on dying targets', hint: 'Remaining attacks go to standing enemies; a downed enemy gets at most one attack.'},
+    {rule: 'aiUseEffects', label: 'Use helpful effects (buffs, enchantments)', hint: 'A Utility or Enchant feature whose effects add attack or damage bonuses, advantage on attacks or Armor Class is used on itself or an ally when its value, worked out from the effect data over up to three rounds, is at least the best attack in the same slot (a bonus action only needs a small value). Effects the sim cannot read are never guessed.'},
     {rule: 'aiBreakConcentration', label: 'Go for a concentrating enemy', hint: 'A concentrating enemy is worth a modest extra (its chance to fail the Constitution save times half the damage), so it is chosen over the usual target when that makes it the better one.'},
     {rule: 'aiValueEffects', label: 'Count conditions an attack applies when choosing', hint: 'A knockdown, grapple or blinding effect adds a modest amount to an option, chance-weighted and capped at half its damage. Never counted for a target that is immune or already has it.'}]}
 ]);
