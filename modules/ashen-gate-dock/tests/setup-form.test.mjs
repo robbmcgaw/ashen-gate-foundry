@@ -199,6 +199,7 @@ test('Scene tools: a tool toggle and a group toggle save as deviations into that
 test('Scene tools: "New tools added later: Hide", the Token tools only preset (which also sets the Region and Note switches), and Show everything', async () => {
   const e = env();
   assert.equal(inPanel(e, 'player', '[data-agm-matrix-group="walls"]'), null, 'players are not offered GM-only groups');
+  assert.match(inPanel(e, 'player', '[data-agm-matrix-unavailable]').textContent, /GMs only.*Tiles.*Walls.*Lighting/s, 'the player matrix says which groups Foundry keeps from players');
   inPanel(e, 'player', '[data-agm-matrix-preset="tokens"]').click();
   assert.equal(key(e, 'hideRegionControls').checked, true); assert.equal(key(e, 'hideNoteControls').checked, true);
   assert.equal(await e.form.save(), true);
