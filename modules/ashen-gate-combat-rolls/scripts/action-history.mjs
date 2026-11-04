@@ -3,9 +3,10 @@
    with `recipients` set to the GM user ids, and the GM client keeps it only when its own "Show everyone's rolls to me" switch is on (default off). Everything a
    client receives goes through `acceptRemote`, which re-sanitises it; a summary never carries an AC or GM data (see action-history-core.mjs). Fail-soft: a
    history error never stops a roll. */
-import {ID} from './constants.mjs';
+import {ID, escapeHTML as E} from './constants.mjs';
 import {button, tip, focusKey, restoreFocus, guardKeys} from './ui-parts.mjs';
 import {confirmDialog} from './ag-dialogs.mjs';
+import {reopenInfo, reopenLast, onReopenChange} from './closed-roll.mjs';
 import {HISTORY_SETTING, HISTORY_SHOW_ALL, HISTORY_MAX, parseStored, pushEntry, toPublic, acceptRemote, visibleEntries, listHTML} from './action-history-core.mjs';
 
 const safe = (fn, fallback) => { try { return fn(); } catch { return fallback; } };
@@ -66,7 +67,7 @@ function historyClass() {
   if (HistoryClass) return HistoryClass;
   const {ApplicationV2} = foundry.applications.api;
   HistoryClass = class ActionHistory extends ApplicationV2 {
-    static DEFAULT_OPTIONS = {id: 'ashen-gate-utilities-history', classes: ['ag-app', 'agh-app'], tag: 'div', window: {title: 'Combat Rolls History', resizable: true, minimizable: true}, position: {width: 380, height: 520}};
+    static DEFAULT_OPTIONS = {id: 'ashen-gate-utilities-history', classes: ['ag-app', 'agh-app'], tag: 'div', window: {title: 'Combat Rolls History', resizable: true, minimizable: true, controls: [{action: 'aghReopen', icon: 'fa-solid fa-rotate-left', label: 'Reopen last roll', visible: () => reopenInfo().available}]}, position: {width: 380, height: 520}, actions: {aghReopen: () => reopenLast()}};
     async _renderHTML() { return historyHTML(); }
     _replaceHTML(html, content) {
       const active = globalThis.document?.activeElement;
@@ -77,19 +78,22 @@ function historyClass() {
       const next = content.querySelector?.('.agh-scroll'); if (next && top) next.scrollTop = top;
       if (key) restoreFocus(content, key);
     }
-    _onClose(options) { super._onClose?.(options); if (win === this) win = null; clearInterval(tick); tick = null; this._unsub?.(); }
+    _onClose(options) { super._onClose?.(options); if (win === this) win = null; clearInterval(tick); tick = null; this._unsub?.(); this._unsubReopen?.(); }
   };
   return HistoryClass;
 }
 export function historyHTML(now = Date.now()) {
   const list = entries(), all = showAllEnabled();
-  return `<div class="agh"><div class="agh-scroll" tabindex="-1">${listHTML(list, {now, showWho: all})}</div>`
+  const re = reopenInfo();
+  const bar = `<div class="agh-bar">${button('agh-reopen', 'Reopen last roll', {kind: 'sm', ic: 'fa-rotate-left', disabled: !re.available, attrs: tip(re.available ? 'Bring back the roll you closed last' : 'No closed roll to bring back')})}<span class="ag-field__hint" role="status">${E(re.available ? re.label : 'Nothing closed to reopen.')}</span></div>`;
+  return `<div class="agh">${bar}<div class="agh-scroll" tabindex="-1">${listHTML(list, {now, showWho: all})}</div>`
     + `<footer class="ag-footer">${button('agh-clear', 'Clear history', {kind: 'danger', disabled: !list.length, attrs: `${tip('Delete every action in this list')}`})}<span class="ag-footer__status">${list.length} of ${HISTORY_MAX} kept${all ? ', including other players' : ''}</span>${button('agh-close', 'Close', {kind: 'primary'})}</footer></div>`;
 }
 function bindHistory(content) {
   for (const b of content.querySelectorAll?.('[data-action]') ?? []) b.addEventListener('click', async () => {
     const a = b.dataset.action;
     if (a === 'agh-close') win?.close?.();
+    else if (a === 'agh-reopen') await reopenLast();
     else if (a === 'agh-clear') {
       const ok = await confirmDialog('Delete every action from this history? It cannot be undone.', {title: 'Clear history?', yes: 'Clear history', danger: true});
       if (ok) await clearHistory();
@@ -103,6 +107,7 @@ export async function openHistory() {
     if (!win || win._destroyed) {
       win = new Cls();
       win._unsub = subscribeHistory(() => { if (win?.rendered) win.render().catch?.(() => {}); });
+      win._unsubReopen = onReopenChange(() => { if (win?.rendered) win.render().catch?.(() => {}); });
       clearInterval(tick);
       tick = setInterval(() => { if (win?.rendered) win.render().catch?.(() => {}); }, 60000); tick?.unref?.();
     }

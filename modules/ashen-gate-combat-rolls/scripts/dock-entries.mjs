@@ -8,5 +8,5 @@ import {launcherEntry} from './ag-dock-register.mjs';
 import {ID} from './constants.mjs';
 
 export const DOCK_ENTRIES = [
-  launcherEntry({id: 'combat-rolls', moduleId: ID, label: 'Combat Rolls', icon: 'fa-solid fa-clock-rotate-left', tooltip: 'Open the Combat Rolls history', group: 'run', order: 105, gmOrder: 45, audience: 'both', gating: 'none'}),
+  launcherEntry({id: 'combat-rolls', moduleId: ID, label: 'Roll History', icon: 'fa-solid fa-clock-rotate-left', tooltip: 'Open your Combat Rolls history', group: 'run', order: 105, gmOrder: 45, audience: 'both', gating: 'none'}),
 ];
