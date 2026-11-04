@@ -1,3 +1,18 @@
+## 0.2.0 — 2026-11-04
+
+The Combat Rolls panel is one sleeker surface. Attack, result and damage update in place in the same window.
+
+- **One split button.** The primary button rolls the attack and, on a hit, the damage in one click (**Roll attack and damage**). Its arrow offers **Roll attack only** and **Roll at normal (ignore advantage)**. The panel remembers your last choice. After an attack-only hit the button becomes **Roll damage** (menu: **Roll damage as a critical hit**, **Done**); after a miss it is **Done** (menu: **Roll damage anyway**, **Keep open**). Choices that need you (a damage type to pick) still stop at the damage step.
+- **At a glance.** The header shows the item and the actor line. Centered tiles show To hit, Target AC, Hit chance and Expected damage (Average damage when the hit chance is hidden); healing, save and damage-only activities show Save DC, Targets and the average. One quiet line holds the facts: the **Action** marker (a dot, free or used this round, shown once and only in combat), the range or distance, and the cast summary. Mastery, the roll mode and the reasons for advantage or disadvantage are small chips. Everything else is under **Roll options**.
+- **What players see of a target** (new GM setting, Combat Rolls options, a world setting): **Hit or miss only** (default), **Health and conditions**, or **Everything** (AC, exact hit points, hit chance, damage defenses). **Auto reveal AC on first hit** (GM setting, on) shows a target's AC to players once a hit lands on it, for the rest of the combat; only that fact is stored on the combat, a player's client asks the GM client, which checks the hit in the attack message. Panels are built from a per-viewer view of each target, so a hidden number is never sent to the renderer. The old per-GM "Show AC on misses" switch is gone; a GM sees the AC always.
+- **GM detail.** Selecting a target card opens its detail. For a GM it also shows defenses, save modifiers, legendary actions and resistances, the concentration check and the damage after defenses (from `Actor#calculateDamage`). Nobody else is given these.
+- **Closes by itself.** About 4 seconds after a finished roll the panel closes, unless you press **Keep open**. It waits while a menu, the History or the reroll bar is open. New client setting (on): *Close the panel a few seconds after a roll*.
+- **Lucky and Heroic Inspiration in one inline bar.** **Reroll…** opens a bar with both sources and one confirm button; no dialog. **Don't ask again** hides the offer; turn it back on with *Offer a reroll with Lucky or Heroic Inspiration* in the options. A reroll that turns a miss into a hit goes on to the damage when you chose Roll attack and damage.
+- **History** is a popover from the header (your last five actions, and **Open full history…**).
+- **Scroll and focus** stay where they were across every update, from one step to the next.
+- **Settings.** *Auto-advance to damage on a hit* is replaced by the remembered split-button choice. The stored value is left alone and no longer read. Also retired: *Show AC on misses (GM only)*.
+- The Cast step is unchanged.
+
 ## 0.1.0 — 2026-11-04
 
 New module: **Ashen Gate | Combat Rolls**. The Combat Rolls panel and its History, moved out of Utilities with their behaviour unchanged.

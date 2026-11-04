@@ -35,7 +35,7 @@ globalThis.CONFIG = {Dice: {D20Roll: Object.assign(FakeD20, {DefaultConfiguratio
 const P = await import('../scripts/attack-panel.mjs');
 const HS = await import('../scripts/action-history.mjs');
 const HC = await import('../scripts/action-history-core.mjs');
-const reset = () => { HS.resetHistoryForTests(); P.resetForTests(); HS.registerHistorySettings(); hooks.clear(); store.clear(); P.registerAttackPanelSettings(); BaseDlg.calls = 0; OtherDlg.calls = 0; game.user.targets = new Set(); P.installAttackPanel(); spy.consumed = 0; spy.rolls = 0; };
+const reset = () => { HS.resetHistoryForTests(); P.resetForTests(); HS.registerHistorySettings(); hooks.clear(); store.clear(); P.registerAttackPanelSettings(); store.set('attackPanelRollChoice', 'attack'); BaseDlg.calls = 0; OtherDlg.calls = 0; game.user.targets = new Set(); P.installAttackPanel(); spy.consumed = 0; spy.rolls = 0; };
 const warns = []; console.warn = (...a) => warns.push(a.join(' '));
 const spy = {consumed: 0, rolls: 0, usage: null, damageCalls: 0, damageMsg: null, cards: 0};
 /** Activity#rollDamage in the call order of dnd5e 6.0.6 (preRollDamageV2 -> dialog class -> rollDamageV2). */
@@ -211,7 +211,7 @@ test('flow: after Cast the roll takes the same window over: Cast, Attack, Result
   assert.match(html(), /1\. Cast.*2\. Attack.*3\. Result.*4\. Damage/);
   P.__panel.cast(); await run; await settle();
   const s = P.currentSession(); assert.equal(s.kind, 'attack'); assert.equal(s.step, 'attack'); assert.deepEqual(s.cast.lines, ['Cast at 3rd Level', 'Ended concentration on Bless', 'Measured template to place']);
-  const h = html(); assert.match(h, /1\. Cast/); assert.match(h, /2\. Attack/); assert.match(h, /Roll attack/); assert.match(h, /Cast at 3rd Level · Ended concentration on Bless · Measured template to place/);
+  const h = html(); assert.match(h, /Roll attack/); assert.match(h, /Cast at 3rd Level.*Ended concentration on Bless.*Measured template to place/s);
   assert.equal(spy.consumed, 1); assert.equal(spy.rolls, 1);
   P.__panel.cancel(); await a.pending;
 });
@@ -260,8 +260,8 @@ test('re-render in the cast step keeps the scroll position and the focused contr
 test('structure: version, docs, setting, no status words, css tokens only, the step never calls Activity#use', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.equal(JSON.parse(read('../module.json')).version, '0.1.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-combat-rolls-v0\.1\.0\/ashen-gate-combat-rolls\.zip$/);
-  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.1\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.1\.0/);
+  assert.equal(JSON.parse(read('../module.json')).version, '0.2.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-combat-rolls-v0\.2\.0\/ashen-gate-combat-rolls\.zip$/);
+  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.2\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.2\.0/);
   const readme = read('../README.md'); for (const w of ['dnd5e.preUseActivity', 'attackPanelCastStep', 'scaledClone', 'CastUnsupported', 'postUseActivity']) assert.ok(readme.includes(w), w);
   const main = read('../scripts/help.mjs'); assert.match(read('../scripts/options.mjs'), /Start with the Cast step/); assert.match(main, /<em>Cast<\/em> \(or <em>Use<\/em>\)/);
   assert.match(read('../scripts/attack-panel.mjs'), /Cast, the first step|first step, <strong>Cast<\/strong>/);
@@ -282,7 +282,7 @@ test('Roll damage on the finished cast card: the same window rolls the damage th
   assert.equal(e.kind, 'save'); assert.equal(e.cast.slot, '3rd Level'); assert.equal(e.effect, null); assert.match(HC.entryHTML(e), /Cast at 3rd Level/); assert.ok(e.link.origin.startsWith('card')); assert.ok(e.save === null || e.save.dc === null || true);
   const p = P.__panel.rollDamage(); await settle();
   s = P.currentSession(); assert.equal(s.kind, 'damage'); assert.equal(s.step, 'damage'); assert.equal(spy.damageMsg.data.system.origin, e.link.origin, 'linked by the usage message');
-  assert.match(html(), /1\. Cast.*2\. Damage.*3\. Result/); assert.match(html(), /Cast at 3rd Level/);
+  assert.match(html(), /Cast at 3rd Level/);
   P.__panel.submitDamage(); await p; await settle();
   assert.equal(spy.consumed, 1, 'nothing used again'); assert.equal(hist().length, 1, 'still one entry for the use');
   e = hist()[0]; assert.equal(e.effect.total, 7); assert.equal(e.effect.parts[0].type, 'Fire'); assert.equal(e.cast.slot, '3rd Level'); assert.equal(e.id, hist()[0].id);
@@ -330,7 +330,7 @@ test('the name is Combat Rolls everywhere the UI says it', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   for (const f of ['../scripts/attack-panel.mjs', '../scripts/main.mjs', '../scripts/options.mjs', '../scripts/help.mjs', '../scripts/action-history.mjs', '../scripts/action-history-core.mjs', '../README.md']) assert.doesNotMatch(read(f), /Attack, Damage and Healing|Attack and Damage panel/, f);
   assert.match(read('../scripts/attack-panel.mjs'), /title: 'Combat Rolls'/); assert.match(read('../scripts/action-history.mjs'), /title: 'Combat Rolls History'/);
-  assert.match(read('../scripts/options.mjs'), /Use the Combat Rolls panel/); assert.match(read('../CHANGELOG.md'), /^## 0\.1\.0/);
+  assert.match(read('../scripts/options.mjs'), /Use the Combat Rolls panel/); assert.match(read('../CHANGELOG.md'), /^## 0\.2\.0/);
 });
 
 test('a cast older than 15 minutes is not linked by a card Damage button: the roll gets its own entry', async () => {
@@ -378,8 +378,8 @@ test('template: Battle Sim and other panel-free uses never touch a window; the s
 });
 test('template: structure, 0.44.1 version, docs', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
-  assert.equal(JSON.parse(read('../module.json')).version, '0.1.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-combat-rolls-v0\.1\.0\/ashen-gate-combat-rolls\.zip$/);
-  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.1\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.1\.0/);
+  assert.equal(JSON.parse(read('../module.json')).version, '0.2.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-combat-rolls-v0\.2\.0\/ashen-gate-combat-rolls\.zip$/);
+  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.2\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.2\.0/);
   assert.ok(read('../README.md').includes('dnd5e.preCreateMeasuredTemplate')); assert.match(read('../scripts/attack-panel.mjs'), /steps aside while a template is aimed|steps aside/);
   assert.match(read('../scripts/attack-panel.mjs'), /template[^<]*steps aside|steps aside for the template|Combat Rolls steps aside/);
 });

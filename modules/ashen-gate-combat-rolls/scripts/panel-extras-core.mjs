@@ -343,13 +343,6 @@ export function keptRoll(sourceId, before, after) {
   return 'after';
 }
 registerOptionToggle({
-  id: 'reroll', kind: 'action', label: 'Reroll', step: 'result', group: 'reroll', order: 50,
-  detect: ctx => (rerollSources(ctx).length || ctx.rerollState?.done ? true : false),
-  actions: ctx => rerollSources(ctx),
-  lines: ctx => (ctx.rerollState?.done ? [ctx.rerollState.sentence] : []),
-  run: (ctx, id) => ctx.env?.reroll?.(id)
-});
-registerOptionToggle({
   id: 'halflingNote', kind: 'note', label: 'Halfling Lucky', step: 'result', group: 'reroll', order: 51,
   detect: ctx => {
     if (!halflingLucky(ctx.actor) || !ctx.attack) return false;
