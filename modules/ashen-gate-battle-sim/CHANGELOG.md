@@ -1,3 +1,7 @@
+## 0.10.1 — 2026-11-05
+
+Text is at least 13 px; the Standard skin's control edges are clearer.
+
 ## 0.10.0 — 2026-11-05
 
 **Creature data: hold a recharge ability, choose targets by a list, prefer spells.** Three new public flags of the combat data contract (`ag-combat-data/1`), read as plain properties under `flags.ashen-gate-battle-sim` (never `getFlag`). Without a flag, nothing changes. Combat Rolls 0.7.0 reads the same flags for the GM's turn line.

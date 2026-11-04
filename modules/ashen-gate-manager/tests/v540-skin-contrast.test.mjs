@@ -6,12 +6,10 @@ import assert from 'node:assert/strict';
 import {createAppearanceController} from '../scripts/appearance.js';
 
 // 0.111.0: four skins ship; every one is checked.
-// Control edges (WCAG 1.4.11) are checked at 3:1 in every skin except Standard (recorded gap below): the resting edge --ag-border itself (what the kit paints on buttons, inputs and selects) and the
+// Control edges (WCAG 1.4.11) are checked at 3:1 in every skin: the resting edge --ag-border itself (what the kit paints on buttons, inputs and selects) and the
 // hover/strong edge. Standard's danger on its own tint is 4.47:1, a recorded gap; the floor keeps it from growing. Every body-text pair meets 4.5:1 in all four skins.
-// Standard's border is the shared kit default (styles/ag-ui.css :root, identical in every module; v013-ui-kit-appearance.test.mjs ties them together), so darkening
-// it is a kit-wide change for all modules, not a Manager-only one. Its resting edge is 1.3 to 1.6:1; the strong/hover edge 2.4 to 2.9. Floors keep it from shrinking.
-const EDGE_FLOOR={'ag-default':2.4};
-const REST_EDGE_FLOOR={'ag-default':1.3};
+// Standard's border is the shared kit default (styles/ag-ui.css :root, identical in every module; v013-ui-kit-appearance.test.mjs ties them together).
+// It is #6e727a (kit 2.5.0, 3.3 to 3.9:1 on the three Standard surfaces); before that it was #34373d at 1.3 to 1.6:1.
 const DANGER_TINT_FLOOR={'ag-default':4.4};
 const SKIN_IDS=['ag-default','ag-parchment','ag-high-contrast','ag-moss-plum'];
 const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
@@ -32,14 +30,14 @@ function tokensOf(id){
 function pairsOf(id){
   const {c}=tokensOf(id);
   const hc=id==='ag-high-contrast';
-  const text=hc?7:4.5, edge=hc?4.5:(EDGE_FLOOR[id]??3);
+  const text=hc?7:4.5, edge=hc?4.5:3;
   const out=[];
   const surfaces=['--ag-surface','--ag-surface-sunken','--ag-surface-raised'];
   for(const bg of surfaces){
     for(const fg of ['--ag-text','--ag-muted','--ag-accent','--ag-danger','--ag-ok','--ag-warn'])out.push([`${fg} on ${bg}`,c(fg),c(bg),text]);
     out.push([`--ag-focus ring on ${bg}`,c('--ag-focus'),c(bg),3]);
     // Resting control edge: the kit paints buttons, inputs and selects with --ag-border (Moss Plum's sheet uses the strong edge, tested below).
-    if(id!=='ag-moss-plum')out.push([`--ag-border (resting control edge) on ${bg}`,c('--ag-border'),c(bg),REST_EDGE_FLOOR[id]??edge]);
+    if(id!=='ag-moss-plum')out.push([`--ag-border (resting control edge) on ${bg}`,c('--ag-border'),c(bg),edge]);
     // Control edges are painted with --ag-border-strong (kit: text 22% over border); the hairline --ag-border itself is decoration.
     out.push([`--ag-border-strong (control boundary) on ${bg}`,mix(c('--ag-text'),c('--ag-border'),.22),c(bg),edge]);
   }
@@ -91,8 +89,8 @@ test('each skin declares a scheme and it matches its surface tokens (data-ag-sch
     assert.equal(lum(tok('--ag-surface'))>.3?'light':'dark',skin.scheme,`${skin.id} tokens agree with the declared scheme`);
   }
 });
-test('Parchment resting control edge is at least 3:1 on every surface (non-text contrast)',()=>{
-  for(const id of ['ag-parchment']){
+test('Standard and Parchment resting control edge is at least 3:1 on every surface (non-text contrast)',()=>{
+  for(const id of ['ag-default','ag-parchment']){
     const {c}=tokensOf(id);
     for(const bg of ['--ag-surface','--ag-surface-sunken','--ag-surface-raised'])assert.ok(ratio(c('--ag-border'),c(bg))>=3,`${id} --ag-border on ${bg}: ${ratio(c('--ag-border'),c(bg)).toFixed(2)}`);
   }

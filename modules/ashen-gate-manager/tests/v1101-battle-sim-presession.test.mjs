@@ -46,5 +46,5 @@ test('Manager imports nothing from Battle Sim and does not depend on it', () => 
   assert.doesNotMatch(src, /from ['"][^'"]*battle-sim/);
   const mod = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
   assert.ok(!JSON.stringify(mod.relationships ?? {}).includes(ID));
-  assert.equal(mod.version, '0.111.3'); assert.ok(mod.download.endsWith('/ashen-gate-manager-v0.111.3/ashen-gate-manager.zip'));
+  assert.equal(mod.version, '0.111.4'); assert.ok(mod.download.endsWith('/ashen-gate-manager-v0.111.4/ashen-gate-manager.zip'));
 });

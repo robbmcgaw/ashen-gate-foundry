@@ -1,3 +1,7 @@
+## 0.48.1 — 2026-11-05
+
+Text is at least 13 px; the Standard skin's control edges are clearer.
+
 ## 0.48.0 — 2026-11-04
 
 **Crafting now takes the recipe's gold fee.** Before, the fee (`additional_gp`) was only shown ("not deducted automatically").

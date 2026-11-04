@@ -1,3 +1,7 @@
+## 0.7.1 — 2026-11-05
+
+Text is at least 13 px; the Standard skin's control edges are clearer.
+
 ## 0.7.0 — 2026-11-05
 
 **A turn line for the GM from the creature's combat data.** Combat Rolls now reads three public flags of the combat data contract (`ag-combat-data/1`) that Battle Sim 0.10.0 also reads, as plain properties under `flags.ashen-gate-battle-sim` (never `getFlag`, so it works with Battle Sim off). At the start of an NPC's turn the GM gets one whispered card; a creature with no combat data gets none.

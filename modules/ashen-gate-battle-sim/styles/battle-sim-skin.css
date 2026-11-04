@@ -190,7 +190,7 @@
 .bsim-app[data-bsim-skin="ledger"] .bsim-roundline small{font:400 14px var(--bsim-font-body);letter-spacing:0}
 .bsim-app[data-bsim-skin="ledger"] .bsim-turnline{font-size:18px}
 .bsim-app[data-bsim-skin="ledger"] .bsim-now{background:var(--bsim-panel);border:1px solid var(--bsim-hair);border-top:3px double var(--bsim-line);border-left:3px solid var(--bsim-accent);box-shadow:var(--bsim-shadow)}
-.bsim-app[data-bsim-skin="ledger"] .bsim-now__cap,.bsim-app[data-bsim-skin="ledger"] .bsim-now__k{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--bsim-accent-ink)}
+.bsim-app[data-bsim-skin="ledger"] .bsim-now__cap,.bsim-app[data-bsim-skin="ledger"] .bsim-now__k{font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--bsim-accent-ink)}
 .bsim-app[data-bsim-skin="ledger"] .bsim-now__who strong{font:var(--bsim-display-weight) calc(24px*var(--bsim-display-scale))/1.15 var(--bsim-font-display)}
 .bsim-app[data-bsim-skin="ledger"] .bsim-box,.bsim-app[data-bsim-skin="ledger"] .bsim-acard,.bsim-app[data-bsim-skin="ledger"] .bsim-army{background:var(--bsim-panel);border-color:var(--bsim-hair);box-shadow:var(--bsim-shadow)}
 .bsim-app[data-bsim-skin="ledger"] .bsim-acard{border-color:var(--bsim-accent)}
@@ -291,7 +291,7 @@
 .bsim-app[data-bsim-skin="ledger"] .bsim-srow{display:grid;grid-template-columns:1.8rem minmax(11rem,1.8fr) 7.4rem minmax(9rem,1.2fr) repeat(6,3.4rem);gap:6px 12px;align-items:center;padding:6px 12px 6px 10px;border-bottom:1px solid var(--bsim-hair);border-left:3px solid var(--bsim-x)}
 .bsim-app[data-bsim-skin="ledger"] .bsim-srow:last-child{border-bottom:0}
 .bsim-app[data-bsim-skin="ledger"] .bsim-srow__stats{display:contents}
-.bsim-app[data-bsim-skin="ledger"] .bsim-srow--head{background:var(--bsim-panel2);border-left-color:transparent;font-size:12px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--bsim-muted)}
+.bsim-app[data-bsim-skin="ledger"] .bsim-srow--head{background:var(--bsim-panel2);border-left-color:transparent;font-size:13px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--bsim-muted)}
 .bsim-app[data-bsim-skin="ledger"] .bsim-srow--head>*:nth-child(n+5){text-align:right}
 .bsim-app[data-bsim-skin="ledger"] .bsim-srow__n{text-align:right;font:600 16px var(--bsim-font-body);color:var(--bsim-muted)}
 .bsim-app[data-bsim-skin="ledger"] .bsim-srow__who{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
@@ -328,7 +328,7 @@
   .bsim-app[data-bsim-skin="ledger"] .bsim-srow__state{grid-column:3;grid-row:1}
   .bsim-app[data-bsim-skin="ledger"] .bsim-srow__hp{grid-column:1/-1;grid-row:2}
   .bsim-app[data-bsim-skin="ledger"] .bsim-srow__stats{grid-column:1/-1;grid-row:3;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-    .bsim-app[data-bsim-skin="ledger"] .bsim-num::before{content:attr(data-label);display:block;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--bsim-muted)}
+    .bsim-app[data-bsim-skin="ledger"] .bsim-num::before{content:attr(data-label);display:block;font-size:13px;letter-spacing:.09em;text-transform:uppercase;color:var(--bsim-muted)}
 }
 
 /* ---------- Motion and forced colours: nothing animates unless motion is welcome ---------- */
