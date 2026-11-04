@@ -27,8 +27,8 @@ const warns = []; console.warn = (...a) => warns.push(a.join(' '));
 
 test('init registers the options menu and ready publishes the api', () => {
   assert.equal(menus.length, 1); assert.equal(menus[0][0], ID); assert.equal(menus[0][2].restricted, false); assert.equal(typeof menus[0][2].type, 'function');
-  assert.deepEqual(Object.keys(module.api).sort(), ['contract', 'open', 'openEffects', 'openHistory', 'openOptions', 'requestEffects', 'version']);
-  assert.equal(module.api.version, '0.5.1'); assert.equal(module.api.playerAccess, undefined, 'no Player Access contract: there is no launcher window');
+  assert.deepEqual(Object.keys(module.api).sort(), ['contract', 'open', 'openEffects', 'openHistory', 'openOptions', 'reopenLast', 'requestEffects', 'version']);
+  assert.equal(module.api.version, '0.5.2'); assert.equal(module.api.playerAccess, undefined, 'no Player Access contract: there is no launcher window');
   assert.equal(settings.get(`${ID}.attackPanelEnabled`).value, true, 'the panel settings live in this module namespace');
   assert.equal(settings.has('ashen-gate-utilities.attackPanelEnabled'), false);
 });

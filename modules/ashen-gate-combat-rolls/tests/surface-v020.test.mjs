@@ -384,12 +384,13 @@ test('auto-close: closes about 4 seconds after a finished roll, Keep open stops 
   ctl = await rollAttack(mkActivity()); await click('agp-roll-both'); await ctl.promise; P.__panel.syncCloser(); t.mock.timers.tick(20000);
   assert.equal(P.currentSession().step, 'rolled'); assert.doesNotMatch(html(), /Closes in/); P.__panel.cancel();
 });
-test('Done closes the panel at once and a reroll in progress holds the timer', async t => {
+test('Done closes the panel at once (a finished roll) and a reroll in progress holds the timer', async t => {
   reset(); P.installAttackPanel(); t.mock.timers.enable({apis: ['setTimeout']}); rolledDice = [3];
   const actor = {id: 'a', name: 'A', statuses: new Set(), system: {attributes: {inspiration: true}}, items: new Map(), isOwner: true, update: async () => {}};
   let ctl = await rollAttack(mkActivity({}, actor)); await click('agp-roll-attack'); await ctl.promise; P.__panel.syncCloser();
   P.__panel.action('agp-reroll-open'); P.__panel.syncCloser(); t.mock.timers.tick(10000); assert.notEqual(P.currentSession(), null, 'the open reroll bar holds the timer');
-  P.__panel.action('agp-done'); assert.equal(P.currentSession(), null);
+  await P.__panel.action('agp-done'); assert.notEqual(P.currentSession(), null, '0.5.2: an open reroll bar and an undamaged hit are pending, so Done asks first (no dialog here: kept)');
+  P.__panel.doneNow(); assert.equal(P.currentSession(), null);
 });
 
 /* ================= scroll and focus survive a re-render ================= */

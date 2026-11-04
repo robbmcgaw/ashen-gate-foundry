@@ -18,6 +18,10 @@ Attack, result and damage are one window that updates in place: header (item, ac
 
 `effects-core.mjs` (pure: rows from the shared `planEffectApplication`, the auto-apply decision, request check, queue, effect data), `effects.mjs` (reads messages, writes effects, hooks, whispered card), `effects-tray.mjs` (the GM window). The save-ends flag is read as a plain property from an Item snapshot without `getFlag`. World setting `autoApplyEffects` (off). Socket request `apply-effects` carries a message id and a target token only. The shared `ag-rules-*` files are used unedited.
 
+## Pending rolls, the bonus boxes and Reopen (0.5.2)
+
+`pending-core.mjs` (pure) decides what is pending (`pendingReasons`: hit without damage, damage set up, save-spell damage, open reroll bar, unsent effect offer) and the close question's words. `attack-panel.mjs` asks it from `requestClose` (Close, Done, Cancel, Esc and the window's `close()`), keeps the closed session in memory as `closedRoll` (never saved) and `reopenClosedRoll()` restores it; `closed-roll.mjs` is the hand-off to the History window (`api.reopenLast()`). The Situational Bonus boxes (`bonusHTML`) are bound to `session.form.situational` and `session.form.damageSituational[0]`, the same values the fold uses for later damage parts. `averageFormula` first works out bracketed whole-number terms (`normalizeFormula`); `averageReason` gives the words when it cannot.
+
 ## Empty window (0.5.1)
 
 The panel never stays on screen with nothing in it. `offersRows(activity)` (`cast-core.mjs`) says whether a use gives the panel anything (attack, damage, heal, or a save with damage). A use that does not (template-only, utility) closes the window at `dnd5e.preCreateMeasuredTemplate` or when `dnd5e.postUseActivity` arrives; a minimized-for-template window is restored when the use stalls or is cancelled; a session with no markup closes the window; the auto-close timer is stopped whenever the window closes or is reused. The Effects to apply tray opens only for pending rows.

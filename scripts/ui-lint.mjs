@@ -13,7 +13,7 @@ import {pathToFileURL} from 'node:url';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const modulesDir = path.join(root, 'modules');
 const MANAGER = 'ashen-gate-manager';
-const SKIN_FILES = ['stone-tablet', 'tome-pages', 'ledger-book', 'field-journal', 'frontier-map', 'black-ink', 'iron-ember', 'moss-plum'].map(n => `styles/skins/${n}.css`);
+const SKIN_FILES = ['moss-plum'].map(n => `styles/skins/${n}.css`);
 
 function walk(dir, out = []) {
   if (!fs.existsSync(dir)) return out;
@@ -286,11 +286,7 @@ function readDerivedRules(kitCss) {
   return rules;
 }
 // Fills the structural skins (styles/skins/*.css) paint instead of the kit's soft tones; keep in step with those files.
-const SKIN_TONE_FILLS = {
-  'ag-stone-tablet': Object.fromEntries([...['accent', 'ok', 'warn', 'danger'].map(t => [t, d => mixSrgb(d(`--ag-${t}`), d('--ag-surface-sunken'), .14)]),
-    ['dangerButton', d => mixSrgb(d('--ag-danger'), d('--ag-surface-sunken'), .14)]]),
-  'ag-tome-pages': {dangerButton: d => d('--ag-surface-sunken'), selectedRow: d => mixSrgb(d('--ag-accent'), d('--ag-surface'), .10)},
-};
+const SKIN_TONE_FILLS = {};
 
 /** Text pairs of every skin (from Manager's skin tables) reach 4.5:1. */
 export async function checkContrast(managerDir, kitCss) {

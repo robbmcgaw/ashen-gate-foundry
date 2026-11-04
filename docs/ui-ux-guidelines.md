@@ -8,8 +8,8 @@ where the sources disagree or say nothing. Rules marked *(kit 2.2)* need a share
 [Kit gaps](#15-kit-gaps-proposed-kit-22)).
 
 Scope: Foundry VTT V14 ApplicationV2 windows, DialogV2 dialogs, sidebar launchers, embeds in Character Hub, and chat cards,
-in every skin (Standard, the colour skins, High Contrast, Daylight, and the shaped skins: Stone Tablet, Tome Pages,
-Ledger Book, Field Journal, Frontier Map) and at both sizes (Compact, Comfortable).
+in every skin (four since Manager 0.111.0: Standard, Parchment, High Contrast and the shaped skin Moss Plum) and at both
+sizes (Compact, Comfortable).
 
 ---
 
@@ -355,8 +355,14 @@ device to Comfortable.
    `ag-default` AND the per-device setting "Use the default look" is off, so any other Manager skin wins; colour is never
    the only signal; nothing animates under reduced motion; fonts ship in the module with their OFL texts. ui-lint
    (`SKIN_FILE_EXCEPTIONS`) allows px sizes and token colours in that one file and nothing else.
-4. Structural skins reshape **kit classes only**, so a hand-rolled copy of a kit component won't follow Stone Tablet, Tome
-   Pages, Ledger Book, Field Journal or Frontier Map. That's one more reason to use the kit (section 14). **Ours**
+4. Structural skins reshape **kit classes only**, so a hand-rolled copy of a kit component won't follow Moss Plum. That's one
+   more reason to use the kit (section 14). **Ours**
+   **Contract `ag-appearance/1` (Manager 0.111.0).** The `<html>` attributes are the contract: `data-ag-skin` (permanent
+   skin id; an unknown id means Standard), `data-ag-scheme` (`dark` or `light`, declared by each skin; use it instead of the
+   OS preference or a list of ids), `data-ag-size`, `data-ag-chat`, `data-ag-pause`. A module with an optional look of its own
+   declares `flags.ashen-gate.appearance.ownLook` in `module.json`, exposes `api.appearanceLook = {isOn, wants, setOn}`, and
+   documents both in its README; General Manager lists it in My Appearance > Module looks (`scripts/check.mjs` enforces the
+   documentation). Modules accept `ag-appearance/1` and the older `ag-appearance/0.1-beta`.
 5. Test new UI in one dark and one light skin and at both sizes before release. [Apple Dark mode]
 
 ## 14. Use the kit

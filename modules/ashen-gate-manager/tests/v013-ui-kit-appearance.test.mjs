@@ -19,7 +19,7 @@ test('kit :root defaults equal the Standard skin, so modules look the same with 
 });
 test('every skin sets every base token, including the pre-kit --ag-bg/--ag-panel aliases',()=>{
   const ids=controller(DEFAULT_SKIN_ID).listSkins().map(s=>s.id);
-  assert.ok(ids.length>=5);
+  assert.ok(ids.length>=4);
   for(const id of ids){
     const {values,root}=applied(id);
     assert.equal(root.dataset.agSkin,id);

@@ -167,7 +167,7 @@ export function setupHtml(c) {
 
 const MULTI_HINT = "Add the flag to the creature's Multiattack item; the format is in Help.";
 
-const STATUS_TONE = {Winner: 'ok', Defeated: 'danger', Fled: 'warn', Draw: 'accent', Stopped: 'accent'};
+const STATUS_TONE = {Winner: 'ok', Defeated: 'danger', Fled: 'warn', Draw: 'accent', Stopped: 'accent', 'Stopped by a problem': 'danger'};
 /** One banner per side, in the side's colour with its status as text; the winner first (the report already sorts them). */
 export function bannerHtml(s, rep) {
   const status = s.status ?? 'Draw';
@@ -181,10 +181,11 @@ export function bannerHtml(s, rep) {
 
 const END_STATE = {up: 'Standing', down: 'Down', stable: 'Stable', dead: 'Dead', fled: 'Fled'};
 const END_ICON = {up: 'up', down: 'down', stable: 'stable', dead: 'dead', fled: 'fled'};
-const RESULT_ICON = {Winner: 'crown', Defeated: 'dead', Fled: 'fled', Draw: 'na', Stopped: 'na'};
+const RESULT_ICON = {Winner: 'crown', Defeated: 'dead', Fled: 'fled', Draw: 'na', Stopped: 'na', 'Stopped by a problem': 'na'};
 
 /** The Match MVP: the creature that dealt the most damage over the whole fight (damage only, as the per-side figure always did). */
 export function matchMvp(rep) {
+  if (rep?.errored) return null;
   const all = (rep?.sides ?? []).flatMap(s => (s.creatures ?? []).map(x => ({...x, sideName: s.name, sideKey: s.key})));
   const top = [...all].sort((a, b) => b.dealt - a.dealt || b.kills - a.kills)[0];
   return top && top.dealt > 0 ? top : null;
@@ -194,11 +195,11 @@ export function matchMvp(rep) {
 export function verdictHtml(rep) {
   const win = rep.sides?.find(s => s.key === rep.winner) ?? null;
   const mvp = matchMvp(rep);
-  const title = rep.winnerName ? `<span class="bsim-verdict__crown">${iconHtml('crown')}</span><em>${esc(rep.winnerName)}</em> wins` : esc(rep.stopped ? 'Stopped' : 'Draw');
+  const title = rep.winnerName ? `<span class="bsim-verdict__crown">${iconHtml('crown')}</span><em>${esc(rep.winnerName)}</em> wins` : esc(rep.errored ? 'Stopped by a problem' : rep.stopped ? 'Stopped' : 'Draw');
   const obj = win?.objective ? `<span>Objective: <b>${esc(win.objective.result)}</b>, ${esc(win.objective.label)}</span>` : '';
   return `<section class="bsim-verdict bsim-skin-only${win ? ` bsim-side--${esc(win.key)}` : ''}" aria-label="Result"><h2 class="bsim-verdict__title">${title}</h2>
     <p class="bsim-verdict__sub"><span><b>${rep.rounds} ${rep.rounds === 1 ? 'round' : 'rounds'}</b></span>${obj}<span>${esc(rep.reason)}</span>
-    <span class="bsim-mvp">${iconHtml('laurel')}Match MVP: <b>${mvp ? `${esc(mvp.name)} (${esc(mvp.sideName)})` : 'Nobody dealt damage'}</b>${mvp ? `, ${mvp.dealt} damage, ${mvp.kills} ${mvp.kills === 1 ? 'knockout' : 'knockouts'}` : ''}</span></p></section>`;
+    <span class="bsim-mvp">${iconHtml('laurel')}Match MVP: <b>${rep.errored ? 'not decided, the run stopped' : mvp ? `${esc(mvp.name)} (${esc(mvp.sideName)})` : 'Nobody dealt damage'}</b>${mvp ? `, ${mvp.dealt} damage, ${mvp.kills} ${mvp.kills === 1 ? 'knockout' : 'knockouts'}` : ''}</span></p></section>`;
 }
 
 /** One banner and one stat table per side, the winner first (the report already orders them). Battle Ledger look only. */
@@ -228,7 +229,7 @@ export function resultsHtml(c) {
   const rep = c.report;
   if (!rep) return `<div class="ag-empty"><p class="ag-empty__title">No results yet</p><p class="ag-empty__text">Run a simulation, and its report appears here.</p></div>`;
   const tone = rep.winner ? 'ok' : 'warn';
-  const head = `<p class="ag-notice ag-notice--${tone}" role="status"><i class="fa-solid ${rep.winner ? 'fa-trophy' : 'fa-handshake'}" aria-hidden="true"></i><span><strong>${esc(rep.winnerName ? `${rep.winnerName} wins` : rep.stopped ? 'Stopped' : 'Draw')}</strong> after ${rep.rounds} ${rep.rounds === 1 ? 'round' : 'rounds'}. ${esc(rep.reason)}${rep.firstFall ? ` First to fall: ${esc(rep.firstFall.name)} (round ${rep.firstFall.round}).` : ''}${rep.skipped ? ` ${rep.skipped} ${rep.skipped === 1 ? 'action was' : 'actions were'} skipped or not combat actions, see the table below.` : ''}</span></p>`;
+  const head = `<p class="ag-notice ag-notice--${tone}" role="status"><i class="fa-solid ${rep.winner ? 'fa-trophy' : 'fa-handshake'}" aria-hidden="true"></i><span><strong>${esc(rep.winnerName ? `${rep.winnerName} wins` : rep.errored ? 'Stopped by a problem' : rep.stopped ? 'Stopped' : 'Draw')}</strong> after ${rep.rounds} ${rep.rounds === 1 ? 'round' : 'rounds'}. ${esc(rep.reason)}${rep.firstFall ? ` First to fall: ${esc(rep.firstFall.name)} (round ${rep.firstFall.round}).` : ''}${rep.skipped ? ` ${rep.skipped} ${rep.skipped === 1 ? 'action was' : 'actions were'} skipped or not combat actions, see the table below.` : ''}</span></p>`;
   const needs = rep.needsMulti?.length ? `<p class="ag-notice ag-notice--warn" role="note"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span><strong>Needs Multiattack data:</strong> ${rep.needsMulti.map(n => esc(n.creature)).join(', ')}. ${esc(MULTI_HINT)}</span></p>` : '';
   const banners = `<div class="bsim-banners">${rep.sides.map(s => bannerHtml(s, rep)).join('')}</div>`;
   const tables = rep.sides.map(s => `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">${esc(s.name)}</h3><span class="ag-badge">${s.standing} of ${s.creatures.length} standing</span></div>

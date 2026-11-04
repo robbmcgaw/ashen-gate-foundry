@@ -176,13 +176,13 @@ export function createEngine({world, setup, speed = () => '1x', onEvent = () => 
       emit({kind: 'note', actor: who(me), text: `Bonus action: ${me.name} Disengages (Cunning Action style), so leaving reach provokes ${prov.length === 1 ? 'one opportunity attack' : `${prov.length} opportunity attacks`} no more. Why: moving away from ${[...new Set(prov.map(p => find(v, p.attackerId)?.name))].join(', ')} would have provoked.`});
       prov = [];
     }
-    let cursor = 0, done = true;
+    let cursor = 0, done = true, stopReason = '';
     const from = me.cell;
     if (rules.pan && normalizeSpeed(speed()) === '1x') await world.focus(me.id);
     for (const p of [...prov, {step: path.length}]) {
       await gate();
       const seg = path.slice(cursor, p.step);
-      if (seg.length) { const r = await world.move(me.id, seg); if (!r?.completed) { done = false; break; } }
+      if (seg.length) { const r = await world.move(me.id, seg); if (!r?.completed) { done = false; cursor += Math.min(seg.length, Math.max(0, r?.reached ?? 0)); stopReason = r?.reason ?? ''; break; } }
       cursor = p.step;
       if (p.attackerId) {
         const fresh = await view();
@@ -195,7 +195,7 @@ export function createEngine({world, setup, speed = () => '1x', onEvent = () => 
         if (find(await view(), me.id)?.state !== 'up') return {done: false, fell: true};
       }
     }
-    emit({kind: 'move', actor: who(me), ft: (done ? path.length : cursor) * world.grid.cellFt, dash: plan.dash, why: plan.why, completed: done, from, to: path[Math.max(0, (done ? path.length : cursor) - 1)] ?? from});
+    emit({kind: 'move', actor: who(me), ft: (done ? path.length : cursor) * world.grid.cellFt, dash: plan.dash, why: plan.why, completed: done, ...(stopReason ? {stopReason} : {}), from, to: path[Math.max(0, (done ? path.length : cursor) - 1)] ?? from});
     await pace();
     return {done, fell: false};
   }
@@ -409,5 +409,6 @@ export function createEngine({world, setup, speed = () => '1x', onEvent = () => 
   }
 
   const note = text => emit({kind: 'note', text});
-  return {run, pause, resume, step, stop, note, record: ev => emit(ev), state, events};
+  const problem = text => emit({kind: 'problem', text});
+  return {run, pause, resume, step, stop, note, problem, record: ev => emit(ev), state, events};
 }

@@ -35,6 +35,25 @@ export function matrixRows({ profile, live = null, localize = s => s }) {
   return rows;
 }
 
+/** Groups Foundry offers to GMs only (players never get them, whatever is ticked): labels, for the note under the player matrix. */
+export const gmOnlyGroupLabels = () => SCENE_CATALOG.filter(g => g.gmOnly || g.id === 'templates').map(g => g.label);
+
+/**
+ * The plain line under a permission-gated group's fold (player profile). `access` = {yes, total} from the current non-GM users, or null when unknown.
+ * Foundry, not the Dock, decides: the group is on a player's screen only when Foundry's own permission lets them use it.
+ */
+export function accessNote(group, access) {
+  if (!group) return '';
+  if (group.permission) {
+    const [, label] = group.permission;
+    const base = `Foundry shows this group to a player only when their role has the "${label}" permission (Game Settings > Configure Permissions).`;
+    if (!access || !access.total) return base;
+    return `${base} Right now ${access.yes} of ${access.total} player${access.total === 1 ? '' : 's'} ${access.yes === 1 ? 'has' : 'have'} it.`;
+  }
+  if (group.permissionNote) return 'Foundry decides which players get this group; a player whose role is not allowed will not see it, whatever is ticked here.';
+  return '';
+}
+
 /** Edits that keep the draft in deviation form: a value equal to the default is removed. Each returns the same policy object. */
 export function setGroupShow(policy, gid, show) {
   const g = (policy.groups[gid] ??= {});
@@ -82,7 +101,10 @@ export function createSceneMatrix(doc, api) {
   const everything = text(doc, 'button', { type: 'button', class: 'ag-btn ag-btn--sm', 'data-agm-matrix-preset': 'everything' }, 'Show everything');
   const tokensOnly = text(doc, 'button', { type: 'button', class: 'ag-btn ag-btn--sm', 'data-agm-matrix-preset': 'tokens' }, 'Token tools only');
   toolbar.append(everything, tokensOnly, summary);
-  root.append(toolbar, list);
+  const unavailable = api.profile === 'player'
+    ? text(doc, 'p', { class: 'ag-field__hint', 'data-agm-matrix-unavailable': '' }, `Not listed because Foundry offers them to GMs only, so players never see them: ${gmOnlyGroupLabels().join(', ')}.`)
+    : null;
+  root.append(toolbar, list); if (unavailable) root.append(unavailable);
   const counts = new Map();
 
   const refreshCounts = rows => {
@@ -107,6 +129,11 @@ export function createSceneMatrix(doc, api) {
       const body = make(doc, 'div', { class: 'ag-fold__body' });
       const locked = api.isGM && r.id === 'tokens';
       if (r.note) body.append(text(doc, 'p', { class: 'ag-field__hint' }, r.note));
+      if (api.profile === 'player') {
+        const g = SCENE_CATALOG.find(x => x.id === r.id), perm = g?.permission?.[0];
+        const msg = accessNote(g, perm ? (api.playerAccess?.(perm) ?? null) : null);
+        if (msg) body.append(text(doc, 'p', { class: 'ag-field__hint', 'data-agm-matrix-access': r.id }, msg));
+      }
       if (r.switched) body.append(text(doc, 'p', { class: 'ag-field__hint' }, r.id === 'regions' ? 'The group is shown or hidden with Hide Region Controls above.' : 'The group is shown or hidden with Hide Journal Note controls above.'));
       else if (r.tools.length || r.extra) {
         const box = make(doc, 'input', { type: 'checkbox', 'data-agm-matrix-show': r.id, 'aria-label': `Show ${r.label}` });

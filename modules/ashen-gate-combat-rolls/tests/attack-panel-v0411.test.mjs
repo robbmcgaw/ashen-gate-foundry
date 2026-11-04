@@ -402,9 +402,9 @@ test('the Situational Bonus field is the same markup on the attack and the damag
   fresh(); asGM(); rolledDice = [13];
   game.user.targets = new Set([targetToken('Orc')]);
   const ctl = await rollAttack(mkActivity(mkActor())); ctl.targets = [msgTarget('Orc')];
-  const label = h => (h.match(/<label class="ag-field">Situational Bonus<input type="text" name="[^"]+" value="[^"]*" inputmode="text"><\/label>/) ?? [])[0];
+  const label = h => (h.match(/<label class="ag-field">Situational Bonus<input type="text" name="[^"]+" value="[^"]*" inputmode="text" autocomplete="off" placeholder="\+1d4 or \+2"><\/label>/) ?? [])[0];
   const s = P.currentSession(); s.ui.fold = true;
-  assert.ok(label(P.__panel.html()), 'attack step'); assert.match(P.__panel.html(), /<div class="agp-formula"><span class="agp-label">Attack roll<\/span><code data-agp-formula>/);
+  assert.match(P.__panel.html(), /<legend>Situational Bonus<\/legend>/); assert.match(P.__panel.html(), /name="situational"/); assert.match(P.__panel.html(), /<div class="agp-formula"><span class="agp-label">Attack roll<\/span><code data-agp-formula>/);
   P.__panel.submitAttack(); await ctl.promise; await settle();
   P.__panel.startDamage(); await settle(); s.ui.fold = true;
   assert.ok(label(P.__panel.html()), 'damage step'); assert.match(P.__panel.html(), /<span class="f">1d8/);
@@ -414,7 +414,7 @@ test('the Situational Bonus field is the same markup on the attack and the damag
 });
 test('structure: version strings, README documents the flag and the tables, CHANGELOG, no status words', () => {
   const read = f => readFileSync(new URL(f, import.meta.url), 'utf8');
-  assert.match(read('../CHANGELOG.md'), /^## 0\.5\.1/); assert.equal(JSON.parse(read('../module.json')).version, '0.5.1');
+  assert.match(read('../CHANGELOG.md'), /^## 0\.5\.2/); assert.equal(JSON.parse(read('../module.json')).version, '0.5.2');
   const readme = read('../README.md');
   for (const w of ['grantsAttack', 'roll-grants-table.mjs', 'attackPanelAutoMode', 'consume-grant', 'TARGET_EFFECT_GRANTS']) assert.ok(readme.includes(w), w);
   const src = ['roll-grants-core.mjs', 'roll-grants-table.mjs', 'attack-panel.mjs'].map(f => read(`../scripts/${f}`).replace(/\/\*[\s\S]*?\*\//g, '')).join('');

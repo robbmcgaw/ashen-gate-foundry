@@ -89,14 +89,11 @@ test('stylesheet: every corner anchors the block (bottom corners from the bottom
   assert.ok(rules(/\.agm-dock\[data-corner="bottom-(left|right)"\]/).filter(b => /agm-controls-h/.test(b.body)).length >= 2);
 });
 
-test('default player view is unchanged: docked players keep only the Tokens group (as when the group buttons were hidden); GMs and undocked players are not narrowed', async () => {
+test('0.2.6: docking narrows nobody to Tokens; the policy alone decides, Foundry decides the rest', async () => {
   const {hidingInput, hiddenGroupsFor} = await import('../scripts/scene-tools.js');
-  const {SCENE_CATALOG} = await import('../scripts/tool-policy.js');
-  const others = SCENE_CATALOG.map(g => g.id).filter(id => id !== 'tokens');
   const docked = {toolPolicy: {v: 1, groups: {}}, dockSceneControls: true};
-  assert.deepEqual(hiddenGroupsFor(docked, false).sort(), others.sort());
-  assert.equal(hiddenGroupsFor(docked, false).includes('tokens'), false);
-  assert.deepEqual(hiddenGroupsFor(docked, true), [], 'GM keeps every group');
-  assert.deepEqual(hiddenGroupsFor({...docked, dockSceneControls: false}, false), [], 'undocked players: nothing changes');
-  assert.equal(hidingInput(docked, false).options.tokensOnly, true);
+  assert.deepEqual(hiddenGroupsFor(docked, false), [], 'a docked player with an empty policy: nothing hidden by the Dock');
+  assert.deepEqual(hiddenGroupsFor(docked, true), []);
+  assert.deepEqual(hiddenGroupsFor({...docked, toolPolicy: {v: 1, groups: {drawings: {show: false}}}}, false), ['drawings']);
+  assert.equal('tokensOnly' in hidingInput(docked, false).options, false);
 });

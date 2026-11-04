@@ -15,6 +15,15 @@ import { CORE_TAB_IDS, checklistRows, summarizeRows, policyFromChecklist, preset
 import { listExtraTabs, GM_PROTECTED_TABS } from './sidebar-tabs.js';
 import { createCustomizeForm } from './gm-dock-customize.js';
 import { createSceneMatrix } from './scene-matrix.js';
+
+/** How many of the world's non-GM users Foundry lets use a permission, read from Foundry's own `User#can`. null when Foundry does not say. Never throws. */
+export function playerAccessFromUsers(permission, users = globalThis.game?.users) {
+  try {
+    const players = [...(users?.contents ?? users ?? [])].filter(u => u && !u.isGM && typeof u.can === 'function');
+    if (!players.length) return null;
+    return { yes: players.filter(u => u.can(permission) === true).length, total: players.length };
+  } catch { return null; }
+}
 import { cleanToolPolicy, serializeToolPolicy, toolVisible, groupVisible, SCENE_CATALOG } from './tool-policy.js';
 import { resolveLayout, serializeLayout, sameLayout } from './gm-dock-layout.js';
 import { fromUuidSafe } from './gm-dock.js';
@@ -32,7 +41,7 @@ const text = (doc, tag, attrs, value) => { const el = make(doc, tag, attrs); el.
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export function createSetupForm(doc, { game, state, fromUuid = globalThis.fromUuid, notify = () => {}, onDirty = () => {}, onCancel = null, tab = 'player', uid = 'agm-setup', askDiscard,
-  hideTabs = false, resetPosition = () => false, getLive = () => globalThis.ui?.controls?.controls ?? null, localize = s => globalThis.game?.i18n?.localize?.(s) ?? s } = {}) {
+  hideTabs = false, resetPosition = () => false, getLive = () => globalThis.ui?.controls?.controls ?? null, getPlayerAccess = playerAccessFromUsers, localize = s => globalThis.game?.i18n?.localize?.(s) ?? s } = {}) {
   const isGM = Boolean(game?.user?.isGM);
   const root = make(doc, 'div', { class: 'ag-pad agm-setup', 'data-agm-setup': '' });
   const tabsRow = make(doc, 'div', { class: 'ag-tabs ag-tabs--sub', role: 'tablist', 'aria-label': 'Dock profiles' });
@@ -147,7 +156,7 @@ export function createSetupForm(doc, { game, state, fromUuid = globalThis.fromUu
   function profilePanel(p) {
     const k = PROFILE_KEYS[p], isP = p === 'player', scope = isP ? 'world' : 'user';
     const matrix = createSceneMatrix(doc, {
-      profile: p, isGM: !isP, uid, localize, live: getLive, policy: () => draft.tools[p], replace: next => { draft.tools[p] = next; },
+      profile: p, isGM: !isP, uid, localize, live: getLive, playerAccess: getPlayerAccess, policy: () => draft.tools[p], replace: next => { draft.tools[p] = next; },
       isSwitched: gid => draft[gid === 'regions' ? k.hideRegionControls : k.hideNoteControls] === true,
       setSwitch: (gid, hide) => { const key = gid === 'regions' ? k.hideRegionControls : k.hideNoteControls; draft[key] = hide; controls.get(key)?.set(hide); },
       onChange: () => guard.markDirty()
@@ -159,7 +168,7 @@ export function createSetupForm(doc, { game, state, fromUuid = globalThis.fromUu
       ? section('Dock', 'world',
         checkbox(k.shown, 'Show the player dock', 'A small group of buttons for players in the corner you pick: Combat (with a small round Macros button beside it), Conditions and Quest Log (each only while its module is on and the player may open it), User Settings, Foundry Settings and an Ashen Gate menu of the windows that player may open (with a small round Music button beside it), plus a button that minimizes the dock to a small handle. Each player can also move their own dock with its handle. GMs never see the player dock.'),
         corners(k.corner, 'Player dock corner', 'player-corner'),
-        checkbox(k.dockSceneControls, 'Move players\' scene controls under the player dock', 'Needs the player dock. Moves the players\' scene controls to just under the dock in two rows: the Tokens group on top, its tools below (docked players only get the Tokens group, as before). The buttons work as before.'),
+        checkbox(k.dockSceneControls, 'Move players\' scene controls under the player dock', 'Needs the player dock. Moves the players\' scene controls to just under the dock in two rows: the Tokens group on top, its tools below (players get every group Foundry lets them use, not just Tokens). The buttons work as before.'),
         checkbox(k.pullSceneNavigationLeft, 'Pull the scene navigation to the left', 'Moves the players\' scene navigation bar to sit beside the player dock (dock in the top left corner) or beside the scene controls. It works with or without the dock.'))
       : section('Dock', 'client',
         checkbox(k.shown, 'Show the GM dock', 'A small group of navigation buttons in a corner of your screen, like the player dock: Combat, Conditions, the Ashen Gate windows, Manager and your settings, with round Music and Macros buttons and a minimize handle. Nothing in Foundry\'s sidebar, hotbar or scene controls is hidden or moved by it. The dock and its corner are kept on this device.'),
@@ -183,7 +192,7 @@ export function createSetupForm(doc, { game, state, fromUuid = globalThis.fromUu
       seconds(k.autoCollapseSeconds, 'When the sidebar chat or the Settings panel is opened, it closes again after this many seconds without use. It stays open while the pointer is over it, something is typed in the chat box, or a window or menu from it is open. 0 turns it off.'),
       tabs.node);
     const toolsGroup = section('Scene tools', scope,
-      hint(isP ? 'Choose which scene control groups and tools players see. Only the buttons are hidden: nothing is locked and permissions do not change. Tools another module adds to a group are listed when the controls have been built on this screen.' : 'Choose which scene control groups and tools you see. Your Tokens group and its Select tool are always on, and Chat and Settings are always kept, so you can always get back here.'),
+      hint(isP ? 'Choose which scene control groups and tools players see. Only the buttons are hidden: nothing is locked and permissions do not change. Groups Foundry keeps from players (GM-only groups, or a missing permission) never appear for them, whatever is ticked. Tools another module adds to a group are listed when the controls have been built on this screen.' : 'Choose which scene control groups and tools you see. Your Tokens group and its Select tool are always on, and Chat and Settings are always kept, so you can always get back here.'),
       matrix.root);
     const kids = [dockGroup, interfaceGroup, toolsGroup];
     if (isP) kids.push(section('Launchers', 'world', checkbox('hideLaunchersWithDock', 'Hide the Actors sidebar launchers while the dock is showing', 'On by default: a player who has the player dock does not also see the Ashen Gate launcher buttons at the top of the Actors tab, because the dock\'s Ashen Gate menu opens the same windows. A minimized dock still counts as showing. Only the buttons are hidden: Player Access and permissions are unchanged. GMs always see their launchers.')));
