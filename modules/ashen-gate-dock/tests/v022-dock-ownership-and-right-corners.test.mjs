@@ -132,7 +132,7 @@ test('B stylesheet: right corners (open and collapsed sidebar) derive left from 
     const rules = blocks.filter(b => new RegExp(`data-agm-dock-corner="${corner}"\\] #scene-controls$`).test(b.sel));
     const lefts = rules.map(b => b.body.match(/(?:^|[;\s])left\s*:\s*([^;]+)/)?.[1]).filter(Boolean);
     assert.equal(lefts.length, 2, `${corner}: one left for the open sidebar, one for the collapsed`);
-    for (const left of lefts) assert.match(left, /calc\(100vw - var\(--agm-controls-w, 0px\) - /, corner);
+    for (const left of lefts) assert.match(left, /calc\(\(100vw - var\(--agm-controls-w, 0px\) - /, corner);
     assert.ok(lefts.some(l => /--sidebar-width/.test(l)) && lefts.some(l => /4rem/.test(l)), corner);
     assert.ok(rules.some(b => /bottom\s*:/.test(b.body) || /top\s*:/.test(b.body)), `${corner} keeps its vertical anchor`);
   }
@@ -143,14 +143,8 @@ test('B stylesheet: right corners (open and collapsed sidebar) derive left from 
 });
 
 test('B stylesheet: rows still wrap inside the screen at right corners (max-width from the viewport)', () => {
-  assert.ok(blocks.some(b => /top-right"\] #scene-controls,/.test(b.sel) && /max-width:\s*calc\(100vw/.test(b.body)));
+  assert.ok(blocks.some(b => /top-right"\] #scene-controls,/.test(b.sel) && /max-width:\s*calc\(\(100vw/.test(b.body)));
   assert.ok(blocks.some(b => /^body\.agm-controls-docked #scene-controls > menu$/.test(b.sel) && /flex-wrap:\s*wrap/.test(b.body)));
-});
-
-test('version: module.json, package.json and config agree on 0.2.2', async () => {
-  const mod = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(mod.version, '0.2.2'); assert.match(mod.download, /ashen-gate-dock-v0\.2\.2\/ashen-gate-dock\.zip$/);
-  assert.equal((await import('../scripts/config.js')).VERSION, '0.2.2');
 });
 
 // ---- the Battle Sim / Utilities / Quest Log / Renown report: windows opened from the GM dock re-ran the PLAYER dock's apply, which disabled the GM's layout

@@ -39,6 +39,7 @@ export function fakeWorld(list, {rolls = [], grid = openGrid(), obstacles = []} 
         const entries = (extra.targetIds ?? [targetId]).map(tid => { const x = cs.get(tid), before = x.hp; const ok = d20() + (x.saves?.[opt.saveAbility] ?? 0) >= opt.saveDc; const dmg = ok ? Math.floor(opt.avg / 2) : opt.avg; x.hp = Math.max(0, x.hp - dmg); x.state = state(x); return {targetId: tid, details: {ability: opt.saveAbility, dc: opt.saveDc, total: 0, success: ok, damage: dmg, damageTypes: ['fire']}, targetHp: {before, after: x.hp}}; });
         return {ok: true, type: 'save', entries};
       }
+      if (opt.kind === 'escape') { me.held = false; me.escape = null; me.statuses = []; return {ok: true, type: 'escape', details: {skill: 'ath', total: 17, dc: 16, success: true, freed: ['Grappled']}, targetHp: {before: me.hp, after: me.hp}}; }
       if (opt.kind === 'stabilize') { t.stabilized = true; t.state = 'stable'; return {ok: true, type: 'stabilize', details: {total: 12, dc: 10, success: true}, targetHp: {before: t.hp, after: t.hp}}; }
       if (opt.kind === 'heal') { const before = t.hp; t.hp = Math.min(t.maxHp, t.hp + opt.avg); t.state = state(t); return {ok: true, type: 'heal', details: {amount: t.hp - before}, targetHp: {before, after: t.hp}}; }
       const n = d20(), total = n + opt.toHit, hit = n === 20 || (n !== 1 && total >= t.ac);

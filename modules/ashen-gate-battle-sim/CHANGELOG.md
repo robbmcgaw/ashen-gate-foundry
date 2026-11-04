@@ -1,9 +1,22 @@
-## 0.3.4 — 2026-11-03
+## 0.4.1 — 2026-11-03
 
 Registers its own entry with the Ashen Gate | Dock.
 
 - **Added:** when the Dock module is on, this module now registers Battle Sim with it through `ag-dock/1` (label, icon, group, order and who sees it are the same as the Dock's built-in table, so the docks look exactly as before). It registers when the Dock starts and, if the Dock is already running, at ready.
 - **Unchanged:** with the Dock missing, off, or on another contract, nothing happens and nothing can throw; the module opens from its own launcher as always. No settings, saved data or windows change.
+
+## 0.4.0 — 2026-11-03
+
+**Conditions and effects.**
+
+- **Effects are applied.** dnd5e does not apply an activity's effects on use, so the sim creates them on the target's test copy from the activity's `effects` links: after a hit, on a failed save for `onSave: false` links, and for rider save activities (no activation) on the same Item. Condition immunities are checked first, there is one stack per source and status, and the report lists applied, refused and ended effects (Results has a Conditions and effects table).
+- **Effects end on time.** The sim ends each effect on the right turn edge in its own combat (`targetEnd`, `targetStart`, `sourceEnd`, `sourceStart`, core `turnStart` or `turnEnd`, or rounds), never on the edge it was applied on, and ends a grapple when its grappler is down or incapacitated.
+- **Speed fix.** Speed is read from dnd5e's prepared speeds, not the deprecated `movement.walk`. 0 stays 0, so a grappled or restrained creature no longer moves; 30 ft is assumed only when no speed is set, with a note in the report.
+- **2024 consequences.** Advantage and Disadvantage are passed into attack rolls from conditions (prone by distance, grappled, restrained, blinded, poisoned, frightened with line of sight, invisible, paralyzed, stunned, unconscious, petrified), automatic critical hits within 5 ft of paralyzed or unconscious targets, automatic failure of Strength and Dexterity saves, petrified creatures make no opportunity attacks, a prone creature stands up for half its speed.
+- **Escape.** A held creature with a numeric DC on a check activity of the same Item uses its action to escape (Athletics or Acrobatics) when it has nothing to attack. No structured DC: no guess, and the report says so.
+- **AI.** Applied conditions add a modest value (new Setup switch, on), and the odds include Advantage, Disadvantage and automatic failures.
+- Not built: repeat saves, "next attack only", can't take Reactions, push and pull, concentration checks on damage.
+- Check in Forge: see the README, Conditions and effects.
 
 ## 0.3.3 — 2026-11-03
 

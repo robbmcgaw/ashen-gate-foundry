@@ -293,7 +293,7 @@ export function applyGmDock({ game, doc, registry, tracker = null, appearance = 
     }
   });
   dock.setAttribute('data-layout', layoutSig);
-  try { dock.agmPositioner = createDockPositioner({ doc, win: doc.defaultView ?? globalThis.window, dock, profile: 'gm', userId, storage, getPreset: () => cleanGmDockCorner(getSetting(GM_DOCK_CORNER_KEY)), onChange: () => { try { layout?.measure(); } catch { /* next render */ } }, noun: 'GM dock' }); } catch (error) { console.warn('[ashen-gate-dock] Dock position not wired', error); }
+  try { dock.agmPositioner = createDockPositioner({ doc, win: doc.defaultView ?? globalThis.window, dock, profile: 'gm', userId, storage, getPreset: () => cleanGmDockCorner(getSetting(GM_DOCK_CORNER_KEY)), onChange: corner => { try { if (!layout?.update?.({ corner, owner: 'gm' })) layout?.measure(); } catch { /* next render */ } }, noun: 'GM dock' }); } catch (error) { console.warn('[ashen-gate-dock] Dock position not wired', error); }
   if (existing) {
     try { existing.agmPositioner?.destroy?.(); } catch { /* none */ }
     // A changed layout replaces the element: keep the focus on the same control (or Customize).

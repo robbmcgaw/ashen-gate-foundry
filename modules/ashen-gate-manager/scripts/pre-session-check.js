@@ -124,6 +124,25 @@ export function checkDock(game) {
   return [row(C, STATUS.fail, `The Dock module is active but not running${status?.reason ? ` (${status.reason})` : ''}. Players see Foundry without a dock. Turn it off to bring the General Manager docks back.`)];
 }
 
+// ---------- 1c. Battle Sim Multiattack data (0.110.1) ----------
+/**
+ * When Battle Sim is on and offers its read-only `api.checkRoster(actors)` (rows {creature, feature, problem, hint}), lists the creatures
+ * that have a Multiattack / Extra Attack feature without valid Battle Sim data: WARN naming them, PASS when none. No row when Battle Sim is
+ * off or the API is missing. Feature-detected through game.modules; nothing is imported from Battle Sim and nothing is written. Never throws.
+ */
+export async function checkBattleSim(game) {
+  const C = 'Battle Sim: Multiattack data';
+  try {
+    const mod = game.modules?.get?.('ashen-gate-battle-sim');
+    if (mod?.active !== true || !has(mod.api, 'checkRoster')) return [];
+    const found = await mod.api.checkRoster(game.actors);
+    if (!Array.isArray(found)) return [];
+    const names = [...new Set(found.map(r => String(r?.creature ?? '').trim()).filter(Boolean))];
+    if (!names.length) return [row(C, STATUS.pass, 'Every Multiattack or Extra Attack feature has Battle Sim data.')];
+    return [row(C, STATUS.warn, `${plural(names.length, 'creature')} with a Multiattack or Extra Attack feature but no valid Battle Sim data, so the simulation will not use Multiattack for them: ${capList(names)}. Fix the record (its flags.ashen-gate-battle-sim.multiattack), then re-import.`)];
+  } catch { return []; }
+}
+
 // ---------- 2. GM storage ----------
 const STORES = [
   {id: 'ashen-gate-locations', label: 'Codex GM Data', fns: ['listLocations'], read: api => {
@@ -498,7 +517,7 @@ export async function runPreSessionCheck(game, {now = new Date()} = {}) {
   const managed = managedItems(game);
   const ctx = {locations: readLocations(game), quests: readQuests(game), managed, ids: sourceIds(managed)};
   const rows = [];
-  const steps = [['Module versions', () => checkVersions(game)], ['Dock module', () => checkDock(game)], ['GM storage', () => checkStorage(game)],
+  const steps = [['Module versions', () => checkVersions(game)], ['Dock module', () => checkDock(game)], ['Battle Sim', () => checkBattleSim(game)], ['GM storage', () => checkStorage(game)],
     ['Player Access', () => checkPlayerAccess(game)], ['Test data', () => checkTestData(game, ctx)],
     ['Leak scan', () => checkLeaks(game, ctx)], ['Migration', () => checkMigration(game, ctx)], ['Environment', () => checkEnvironment(game)],
     ['Recipes', () => checkRecipes(game, ctx)], ['Skill trees', () => checkSkillTrees(game, ctx)], ['Core links', () => checkCoreLinks(game, ctx)],

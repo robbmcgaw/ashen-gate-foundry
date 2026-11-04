@@ -184,7 +184,7 @@ test('README, Help and CHANGELOG say where the NPC Codex went; api.codex is mark
   assert.doesNotMatch(log, /\b(Alpha|Beta|Preview)\b/);
 });
 
-test('version 0.110.0, 0.x only, download URL', () => {
+test('version 0.110.1, 0.x only, download URL', () => {
   const m = JSON.parse(read('../module.json'));
   assert.equal(m.version, '0.110.2'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.110.2/ashen-gate-manager.zip'));
 });

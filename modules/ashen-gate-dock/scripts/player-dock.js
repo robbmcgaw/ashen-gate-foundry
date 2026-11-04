@@ -283,7 +283,7 @@ export function applyPlayerDock({ game, doc, appearance, registry, tracker = nul
     notify
   } });
   doc.body.append(dock);
-  try { dock.agmPositioner = createDockPositioner({ doc, win: doc.defaultView ?? globalThis.window, dock, profile: 'player', userId, storage, getPreset: () => appearance?.getState?.()?.playerDockCorner ?? 'top-left', onChange: () => { try { layout?.measure(); } catch { /* next render */ } }, noun: 'player dock' }); } catch (error) { console.warn('[ashen-gate-dock] Dock position not wired', error); }
+  try { dock.agmPositioner = createDockPositioner({ doc, win: doc.defaultView ?? globalThis.window, dock, profile: 'player', userId, storage, getPreset: () => appearance?.getState?.()?.playerDockCorner ?? 'top-left', onChange: corner => { try { if (!layout?.update?.({ corner, owner: 'player' })) layout?.measure(); } catch { /* next render */ } }, noun: 'player dock' }); } catch (error) { console.warn('[ashen-gate-dock] Dock position not wired', error); }
   place(dock);
   launchers(true);
   return dock;

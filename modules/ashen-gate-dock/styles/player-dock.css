@@ -101,25 +101,30 @@ body.agm-controls-docked #scene-controls {
   inset: auto !important;
 }
 body.agm-controls-docked[data-agm-dock-corner="top-left"] #scene-controls {
-  left: var(--agm-dock-left) !important;
-  top: calc(var(--agm-dock-top) + var(--agm-dock-h, 0px) + var(--ag-space-2, 0.5rem)) !important;
+  left: calc((var(--agm-dock-left) - var(--agm-ui-x, 0px)) / var(--agm-ui-scale, 1)) !important;
+  top: calc((var(--agm-dock-top) + var(--agm-dock-h, 0px) + var(--ag-space-2, 0.5rem) - var(--agm-ui-y, 0px)) / var(--agm-ui-scale, 1)) !important;
 }
 body.agm-controls-docked[data-agm-dock-corner="top-right"] #scene-controls {
-  left: calc(100vw - var(--agm-controls-w, 0px) - var(--sidebar-width, 18.75rem) - var(--ag-space-4, 1rem)) !important;
-  top: calc(var(--agm-dock-top) + var(--agm-dock-h, 0px) + var(--ag-space-2, 0.5rem)) !important;
+  left: calc((100vw - var(--agm-controls-w, 0px) - var(--sidebar-width, 18.75rem) - var(--ag-space-4, 1rem) - var(--agm-ui-x, 0px)) / var(--agm-ui-scale, 1)) !important;
+  top: calc((var(--agm-dock-top) + var(--agm-dock-h, 0px) + var(--ag-space-2, 0.5rem) - var(--agm-ui-y, 0px)) / var(--agm-ui-scale, 1)) !important;
 }
-body.agm-controls-docked:has(#sidebar-content:not(.expanded))[data-agm-dock-corner="top-right"] #scene-controls { left: calc(100vw - var(--agm-controls-w, 0px) - 4rem) !important; }
+body.agm-controls-docked:has(#sidebar-content:not(.expanded))[data-agm-dock-corner="top-right"] #scene-controls { left: calc((100vw - var(--agm-controls-w, 0px) - 4rem - var(--agm-ui-x, 0px)) / var(--agm-ui-scale, 1)) !important; }
 body.agm-controls-docked[data-agm-dock-corner="bottom-left"] #scene-controls {
-  left: var(--agm-dock-left) !important;
-  bottom: var(--agm-dock-bottom) !important;
+  left: calc((var(--agm-dock-left) - var(--agm-ui-x, 0px)) / var(--agm-ui-scale, 1)) !important;
+  bottom: calc(var(--agm-ui-h, 100vh) - (100vh - var(--agm-dock-bottom) - var(--agm-ui-y, 0px)) / var(--agm-ui-scale, 1)) !important;
 }
 body.agm-controls-docked .agm-dock[data-corner="bottom-left"] {
   bottom: calc(var(--agm-dock-bottom) + var(--agm-controls-h, 0px) + var(--ag-space-2, 0.5rem));
 }
 
 /* 0.2.2: right corners are placed by `left`, never `right`. #ui-left has a transform, so it is the containing block of this position:fixed element and `right`
-   would be measured from #ui-left's right edge, not the screen's. #ui-left starts at x=0 and is full height, so left, top and bottom are already screen
-   coordinates; `left` is the viewport width minus the controls' measured width (--agm-controls-w, dock-controls.js) minus the same offset the dock uses. */
+   would be measured from #ui-left's right edge, not the screen's. `left` is the viewport width minus the controls' measured width (--agm-controls-w, dock-controls.js)
+   minus the same offset the dock uses.
+   0.2.4: the same transform also SCALES every offset (core's interface scale, `transform: scale(uiScale)` on #ui-left): a viewport offset V lands at origin + scale*V.
+   dock-controls.js therefore publishes the containing block's scale and origin (--agm-ui-scale, --agm-ui-x, --agm-ui-y) and its layout height (--agm-ui-h) while they are
+   not the identity, and every offset below is written in viewport pixels, then converted to the block's own pixels:
+     left/top = (viewport - origin) / scale;  bottom = block height - (viewport height - viewport bottom offset - origin y) / scale;  max-width = viewport / scale.
+   With the variables absent (scale 1) the fallbacks (1, 0px, 0px, 100vh) make each expression equal the plain 0.2.3 value. */
 /* ---- 0.83.0 ---- */
 /* ---- 0.2.1: the docked scene controls are two rows ---- */
 /* Foundry's V14 #scene-controls holds two <menu>s in DOM order: the group buttons first (#scene-controls-layers; the 0.83 build notes call it
@@ -135,7 +140,7 @@ body.agm-controls-docked #scene-controls {
   gap: var(--ag-space-2, 0.5rem);
   width: max-content !important;
   height: auto !important;
-  max-width: calc(100vw - var(--agm-dock-left, 0.5rem) - var(--ag-space-3, 0.5rem));
+  max-width: calc((100vw - var(--agm-dock-left, 0.5rem) - var(--ag-space-3, 0.5rem)) / var(--agm-ui-scale, 1));
   overflow: visible !important;
 }
 body.agm-controls-docked #scene-controls > menu {
@@ -150,13 +155,13 @@ body.agm-controls-docked #scene-controls > menu {
 body.agm-controls-docked[data-agm-dock-corner="top-right"] #scene-controls,
 body.agm-controls-docked[data-agm-dock-corner="bottom-right"] #scene-controls {
   align-items: flex-end;
-  max-width: calc(100vw - var(--sidebar-width, 18.75rem) - var(--ag-space-4, 1rem) - var(--ag-space-3, 0.5rem));
+  max-width: calc((100vw - var(--sidebar-width, 18.75rem) - var(--ag-space-4, 1rem) - var(--ag-space-3, 0.5rem)) / var(--agm-ui-scale, 1));
 }
 body.agm-controls-docked[data-agm-dock-corner="top-right"] #scene-controls > menu,
 body.agm-controls-docked[data-agm-dock-corner="bottom-right"] #scene-controls > menu { justify-content: flex-end; }
 body.agm-controls-docked:has(#sidebar-content:not(.expanded))[data-agm-dock-corner="top-right"] #scene-controls,
-body.agm-controls-docked:has(#sidebar-content:not(.expanded))[data-agm-dock-corner="bottom-right"] #scene-controls { max-width: calc(100vw - 4rem - var(--ag-space-3, 0.5rem)); }
-body.agm-controls-docked[data-agm-dock-corner="custom"] #scene-controls { max-width: calc(100vw - var(--agm-dock-x, 0rem) - var(--ag-space-3, 0.5rem)); }
+body.agm-controls-docked:has(#sidebar-content:not(.expanded))[data-agm-dock-corner="bottom-right"] #scene-controls { max-width: calc((100vw - 4rem - var(--ag-space-3, 0.5rem)) / var(--agm-ui-scale, 1)); }
+body.agm-controls-docked[data-agm-dock-corner="custom"] #scene-controls { max-width: calc((100vw - var(--agm-dock-x, 0rem) - var(--ag-space-3, 0.5rem)) / var(--agm-ui-scale, 1)); }
 
 /* ---- 0.85.0 ---- */
 /* Scene navigation (0.85.3): left where Foundry (or Monk's Scene Navigation) puts it. Only when the dock is top left AND the bar's own
@@ -170,10 +175,10 @@ body.agm-nav-offset #navigation { translate: var(--agm-nav-shift, 0px) 0; }
 body:has(#sidebar-content:not(.expanded)) .agm-dock[data-corner="bottom-right"] { right: 4rem; }
 .agm-dock[data-corner="bottom-right"] .agm-dock__menu { top: auto; bottom: 0; left: auto; right: calc(100% + var(--ag-space-3)); }
 body.agm-controls-docked[data-agm-dock-corner="bottom-right"] #scene-controls {
-  left: calc(100vw - var(--agm-controls-w, 0px) - var(--sidebar-width, 18.75rem) - var(--ag-space-4, 1rem)) !important;
-  bottom: var(--agm-dock-bottom) !important;
+  left: calc((100vw - var(--agm-controls-w, 0px) - var(--sidebar-width, 18.75rem) - var(--ag-space-4, 1rem) - var(--agm-ui-x, 0px)) / var(--agm-ui-scale, 1)) !important;
+  bottom: calc(var(--agm-ui-h, 100vh) - (100vh - var(--agm-dock-bottom) - var(--agm-ui-y, 0px)) / var(--agm-ui-scale, 1)) !important;
 }
-body.agm-controls-docked:has(#sidebar-content:not(.expanded))[data-agm-dock-corner="bottom-right"] #scene-controls { left: calc(100vw - var(--agm-controls-w, 0px) - 4rem) !important; }
+body.agm-controls-docked:has(#sidebar-content:not(.expanded))[data-agm-dock-corner="bottom-right"] #scene-controls { left: calc((100vw - var(--agm-controls-w, 0px) - 4rem - var(--agm-ui-x, 0px)) / var(--agm-ui-scale, 1)) !important; }
 body.agm-controls-docked .agm-dock[data-corner="bottom-right"] {
   bottom: calc(var(--agm-dock-bottom) + var(--agm-controls-h, 0px) + var(--ag-space-2, 0.5rem));
 }
@@ -248,8 +253,8 @@ body.agm-controls-docked #ui-left #ui-left-column-1 { width: 0 !important; min-w
 .agm-dock[data-corner="custom"][data-menu-side="left"] .agm-dock__menu { left: auto; right: calc(100% + var(--ag-space-3)); }
 .agm-dock[data-corner="custom"][data-menu-v="up"] .agm-dock__menu { top: auto; bottom: 0; }
 body.agm-controls-docked[data-agm-dock-corner="custom"] #scene-controls {
-  left: var(--agm-dock-x, 0px) !important;
-  top: calc(var(--agm-dock-y, 0px) + var(--agm-dock-h, 0px) + var(--ag-space-2, 0.5rem)) !important;
+  left: calc((var(--agm-dock-x, 0px) - var(--agm-ui-x, 0px)) / var(--agm-ui-scale, 1)) !important;
+  top: calc((var(--agm-dock-y, 0px) + var(--agm-dock-h, 0px) + var(--ag-space-2, 0.5rem) - var(--agm-ui-y, 0px)) / var(--agm-ui-scale, 1)) !important;
 }
 /* A short glide when the dock snaps to a corner; none at all under reduced motion (the script also skips the class then). */
 .agm-dock--settling { transition: left var(--ag-dur-fast) var(--ag-ease), top var(--ag-dur-fast) var(--ag-ease); }

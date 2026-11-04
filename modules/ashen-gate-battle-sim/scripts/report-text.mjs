@@ -40,7 +40,7 @@ function setupSnapshot(start) {
   out.push(`  Sim chat cards: ${yn(r.chatCards)}`, `  Pan to the active creature: ${yn(r.pan)}`, `  Health bars on the test copy: ${yn(r.showBars)}`, `  Spend Legendary Resistance on failed saves: ${yn(r.legendaryResistance)}`);
   out.push(`  Legendary actions: use when worth at least ${r.legendaryMinPct}% of a normal action`, `  Rescue look-ahead: ${r.rescueHorizon} rounds`);
   const on = x => (x === false ? 'off' : 'on');
-  out.push(`  AI priorities: self-heal before fleeing ${on(r.aiSelfHealFlee)}, finish low enemy ${on(r.aiFinishLow)}, skip dying targets ${on(r.aiSkipDying)}, stabilize ${on(r.aiStabilize)}, healer stays safe ${on(r.aiHealerSafe)}`);
+  out.push(`  AI priorities: self-heal before fleeing ${on(r.aiSelfHealFlee)}, finish low enemy ${on(r.aiFinishLow)}, skip dying targets ${on(r.aiSkipDying)}, stabilize ${on(r.aiStabilize)}, healer stays safe ${on(r.aiHealerSafe)}, count applied conditions ${on(r.aiValueEffects)}`);
   out.push(`  Avoid hitting allies with area effects: ${yn(r.avoidFriendlyFire)} (ally weight ${r.allyWeight}, margin ${r.allyMargin}%)`, `  Allow other modules' flag writes on real actors: ${yn(r.allowFlagWrites)}`);
   out.push('Token dispositions:');
   for (const [k, label] of Object.entries(DISPOSITION_LABELS)) out.push(`  ${label}: ${s.sides?.find(x => x.key === s.dispositions?.[k])?.name ?? 'Sits out'}`);
