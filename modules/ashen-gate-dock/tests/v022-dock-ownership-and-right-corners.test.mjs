@@ -118,12 +118,12 @@ test('B: the layout publishes the controls\' measured width (rounded up) for the
 });
 
 const css = fs.readFileSync(new URL('../styles/player-dock.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({sel: m[1].trim(), body: m[2]}));
+const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({sel: m[1].trim().replace(/(^|,\s*)html\s+/g, '$1'), body: m[2]}));
 
 test('B stylesheet: docked #scene-controls never uses `right:` or `inset` offsets (its containing block is the transformed #ui-left)', () => {
   const docked = blocks.filter(b => /agm-controls-docked/.test(b.sel) && /#scene-controls\s*$/.test(b.sel.split(',').pop().trim()) || /agm-controls-docked.*#scene-controls/.test(b.sel));
   assert.ok(docked.length > 8);
-  for (const b of docked) assert.doesNotMatch(b.body, /(^|[;\s])right\s*:/, b.sel);
+  for (const b of docked) assert.doesNotMatch(b.body.replace(/right:\s*auto\s*!important/g, ''), /(^|[;\s])right\s*:/, b.sel);   // 0.2.5: only `right: auto` (clears a Manager offset)
   assert.ok(docked.some(b => /inset:\s*auto/.test(b.body)), 'inset only resets');
 });
 
