@@ -1,3 +1,15 @@
+## 0.4.0 — 2026-11-04
+
+**Effects to apply**, and a shorter-lived "Don't ask again".
+
+- **A tray of proposed effects.** After an attack hits, or a target fails a saving throw, the effects the activity links to are listed in a GM-only **Effects to apply** window: one row per target and effect with the duration, the immunity result and Why. **Apply** creates the effect, **Refuse** drops it. A target immune to every status of an effect is skipped ("Immune to Frightened"); only a GM can **Apply anyway**. Partly immune targets get only the statuses they are not immune to, and wait for your confirmation.
+- **Save activities.** An effect linked with *only on a failed save* (dnd5e's `onSave` off) is proposed when the target fails; one linked to apply on a save too is proposed either way. Rider save activities work the same.
+- **Confirmation is the default.** New GM world setting **Apply effects automatically from Combat Rolls** (Open options…, default off) applies only the rows that pass every check. Nothing is written without a click or that setting.
+- **Players ask, the GM applies.** When a player's Combat Rolls attack hits and links effects, the result lists them with **Ask the GM to apply**. The request names a chat message and a target token only; the GM client re-reads the message and the Item, re-derives the plan and lists it. Only a GM client writes an effect onto a creature the user does not own, and the check is inside the apply function. With no GM connected it says so and does nothing. If the tray cannot open, a whispered card with Apply and Dismiss is posted instead.
+- **dnd5e's own apply path** (the chat card tray's `_applyEffectToActor`: origin, concentration link, scaling, re-enabling an existing copy) is used when it exists and no status has to be left out; otherwise the effect is created from the same data.
+- **Don't ask again** on the reroll bar now lasts only until Foundry reloads (kept in memory, not saved). The **Offer a reroll with Lucky or Heroic Inspiration** option is the permanent switch.
+- API: `requestEffects({messageId, targetToken})`, `openEffects()`.
+
 ## 0.3.0 — 2026-11-04
 
 **Multiattack** in the same panel.

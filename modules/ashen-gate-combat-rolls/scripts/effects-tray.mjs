@@ -1,0 +1,77 @@
+/* ---- 0.4.0 The "Effects to apply" tray: a GM-only window listing the proposals of effects-core.mjs. One row per effect and target: the target, the effect, its
+   duration, the immunity result and Why. Apply and Refuse on every row; an immune row is skipped and only a GM can Apply anyway. Scroll and focus survive every update. ---- */
+import {ID, VERSION, escapeHTML as E} from './constants.mjs';
+import {button, tip, focusKey, restoreFocus, guardKeys, rowHTML, rowsHTML, emptyState} from './ui-parts.mjs';
+import {windowSize} from './ag-html.mjs';
+import {infoDialog} from './ag-dialogs.mjs';
+import {queue, trayAction, autoApplyOn, isGM} from './effects.mjs';
+
+const STATE_TEXT = {applied: 'Applied', dismissed: 'Refused', skipped: 'Skipped'};
+/** One row's markup (pure). */
+export function rowMarkup(r, gm = true) {
+  const done = r.state !== 'pending';
+  const badge = r.immune ? `<span class="ag-badge ag-badge--warn">${E(r.reason)}</span>` : r.partial ? `<span class="ag-badge ag-badge--warn">${E(r.summary)}</span>` : done ? `<span class="ag-badge">${E(STATE_TEXT[r.state] ?? r.state)}</span>` : '';
+  const meta = [`${E(r.duration)}`, `Why: ${E(r.why)}`, r.immune ? 'Skipped.' : '', r.saveEndsProblem ? `Needs data: ${E(r.saveEndsProblem)}` : '', r.note && !done ? E(r.note) : '', done && r.note ? E(r.note) : ''].filter(Boolean).join(' · ');
+  const id = `data-row="${E(r.id)}"`;
+  let end = badge;
+  if (!done && gm) {
+    if (r.apply) end += button('fx-apply', 'Apply', {kind: 'primary sm', attrs: id});
+    else if (r.immune) end += button('fx-override', 'Apply anyway', {kind: 'sm', attrs: `${id} ${tip('Overrides the immunity. Only a GM can.')}`});
+    end += button('fx-refuse', 'Refuse', {kind: 'ghost sm', attrs: id});
+  }
+  return rowHTML({title: `${E(r.targetName)}: ${E(r.effectName)}`, meta, end, cls: done ? 'is-done' : '', attrs: `data-agcr-row="${E(r.id)}"`});
+}
+/** The window's content (pure). */
+export function trayHTML(rows, {auto = false, gm = true} = {}) {
+  const list = rows.length ? rowsHTML(rows.map(r => rowMarkup(r, gm))) : emptyState('No effects to apply', 'When an attack hits or a target fails a save, the effects it links to appear here.', {icon: 'fa-bolt'});
+  const n = rows.filter(r => r.state === 'pending' && r.apply).length;
+  return `<div class="ag-window agcr-root"><header class="ag-header"><div class="ag-header__title"><h1><span class="ag-header__brand">Ashen Gate</span> | Combat Rolls</h1></div><div class="ag-header__meta"><span class="ag-version">v${E(VERSION)}</span>${button('fx-help', 'Help', {kind: 'ghost sm', ic: 'fa-circle-question'})}</div></header>`
+    + `<div class="ag-scroll agcr-body"><section class="ag-card" aria-label="Effects to apply"><h2>Effects to apply</h2><p class="ag-field__hint">${auto ? 'Automatic apply is on: rows that pass every check are applied without asking. The rest wait here.' : 'Nothing is applied until you press Apply.'}</p>${list}</section></div>`
+    + `<footer class="ag-footer">${button('fx-clear', 'Clear finished', {kind: 'ghost'})}<span class="ag-footer__status" role="status"></span>${button('fx-all', n ? `Apply all (${n})` : 'Apply all', {kind: 'primary', disabled: !n || !gm})}</footer></div>`;
+}
+
+let Cls = null, instance = null;
+export function trayClass() {
+  if (Cls) return Cls;
+  const {ApplicationV2} = globalThis.foundry.applications.api;
+  Cls = class EffectsTray extends ApplicationV2 {
+    static DEFAULT_OPTIONS = {id: `${ID}-effects`, classes: ['ag-app', 'agcr-app'], tag: 'div', window: {title: 'Ashen Gate | Combat Rolls', resizable: true, minimizable: true}, position: {width: 560, height: 420}};
+    constructor(options = {}) { super({...options, position: {...windowSize(EffectsTray.DEFAULT_OPTIONS.position), ...(options.position ?? {})}}); }
+    async _renderHTML() { return trayHTML(queue.list(), {auto: autoApplyOn(), gm: isGM()}); }
+    _replaceHTML(html, content) {
+      const active = globalThis.document?.activeElement;
+      const key = active && content.contains?.(active) ? focusKey(active) : null;
+      const body = content.querySelector?.('.agcr-body'), top = body ? body.scrollTop : 0;
+      content.innerHTML = html; guardKeys(content); this.bind(content);
+      const next = content.querySelector?.('.agcr-body'); if (next && top) next.scrollTop = top;
+      if (key) restoreFocus(content, key);
+    }
+    say(text) { const s = this.element?.querySelector?.('.ag-footer__status'); if (s) s.textContent = text; }
+    async run(action, id) {
+      try { const note = await trayAction(action, id); await this.render(); this.say(typeof note === 'string' ? note : ''); }
+      catch (e) { await this.render(); this.say(e?.message ?? String(e)); }
+    }
+    bind(root) {
+      for (const b of root.querySelectorAll?.('[data-action]') ?? []) b.addEventListener('click', async () => {
+        const a = b.dataset.action, id = b.dataset.row;
+        if (a === 'fx-apply') await this.run('apply', id);
+        else if (a === 'fx-override') await this.run('override', id);
+        else if (a === 'fx-refuse') { await trayAction('dismiss', id); await this.render(); }
+        else if (a === 'fx-all') { for (const r of queue.pending().filter(x => x.apply)) { try { await trayAction('apply', r.id); } catch { /* the row keeps its note */ } } await this.render(); }
+        else if (a === 'fx-clear') { queue.clearDone(); await this.render(); }
+        else if (a === 'fx-help') infoDialog('Combat Rolls Help', '<p>Each row is one effect on one target, proposed after a hit or a failed save. <em>Apply</em> creates the effect; <em>Refuse</em> drops it. A target that is immune is skipped; <em>Apply anyway</em> overrides that. Turn on <em>Apply effects automatically</em> in the Combat Rolls options to skip the confirmation for rows that pass every check.</p>');
+      });
+    }
+    _onClose(o) { super._onClose?.(o); if (instance === this) instance = null; }
+  };
+  return Cls;
+}
+/** Opens (or refreshes) the tray. GM clients only. */
+export async function openTray() {
+  if (!isGM()) return null;
+  const C = trayClass();
+  if (!instance || instance._destroyed) instance = new C();
+  await instance.render({force: true});
+  return instance;
+}
+export const refreshTray = () => (instance?.rendered ? instance.render() : null);

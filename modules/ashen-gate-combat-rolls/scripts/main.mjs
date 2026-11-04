@@ -7,6 +7,9 @@ import {ID, VERSION} from './constants.mjs';
 import {registerAttackPanelSettings, installAttackPanel, setGrantBridge, setRevealBridge} from './attack-panel.mjs';
 import {executeRevealAc, installRevealHooks} from './reveal.mjs';
 import {executeConsumeGrant} from './panel-extras.mjs';
+import {registerEffectsSettings, setEffectsBridge, installEffectsHooks, executeApplyEffects, requestEffects} from './effects.mjs';
+import {openTray} from './effects-tray.mjs';
+import {REQUEST as APPLY_EFFECTS} from './effects-core.mjs';
 import {registerHistorySettings, setHistoryPublisher, receiveRemote, openHistory} from './action-history.mjs';
 import {openOptions, optionsClass} from './options.mjs';
 import {adoptDock} from './ag-dock-register.mjs';
@@ -46,7 +49,9 @@ const gmHandlers = {
   /** A player's attack ended a one-time effect (Guiding Bolt) on a creature they do not own; the checks are in verifyConsume. */
   'consume-grant': async (msg, user) => executeConsumeGrant(msg, user),
   /** A player's hit revealed a target's AC (the Auto reveal option); the GM client checks the hit in the attack message and sets the flag on the combat. */
-  'reveal-ac': async (msg, user) => executeRevealAc(msg, user)
+  'reveal-ac': async (msg, user) => executeRevealAc(msg, user),
+  /** A player's hit asks the GM to apply the attack's linked effects: ids only; the GM client re-derives the plan and lists it (or applies it when the GM turned on auto-apply). */
+  [APPLY_EFFECTS]: async (msg, user) => executeApplyEffects(msg, user)
 };
 async function onSocket(msg, senderId) {
   if (!msg || typeof msg !== 'object') return;
@@ -69,7 +74,7 @@ async function onSocket(msg, senderId) {
 export const __socket = {emitTo, activeGmIds, fromGM, requestGM, onSocket: (m, s) => onSocket(m, s)};
 
 Hooks.once('init', () => {
-  registerAttackPanelSettings(); registerHistorySettings();
+  registerAttackPanelSettings(); registerHistorySettings(); registerEffectsSettings();
   // The options are client settings the panel reads; their form is the options window, reached from Configure Settings.
   try {
     game.settings.registerMenu(ID, 'options', {name: 'Combat Rolls options', label: 'Open options…', hint: 'The Combat Rolls panel and history switches. They are yours alone and are remembered on this browser.', icon: 'fa-solid fa-sliders', type: optionsClass(), restricted: false});
@@ -80,9 +85,11 @@ Hooks.once('ready', () => {
   // The Combat Rolls panel; fail-soft, logs one warning and leaves dnd5e's dialogs alone if dnd5e lacks what it needs.
   try { setGrantBridge(data => requestGM('consume-grant', data)); setRevealBridge(data => requestGM('reveal-ac', data)); installRevealHooks(); setHistoryPublisher((entry, gmIds) => emitTo({type: 'history-entry', entry}, gmIds)); installAttackPanel(); }
   catch (e) { console.warn(`[${ID}] Could not set up the Combat Rolls panel; dnd5e's own roll dialogs are used.`, e); }
+  try { setEffectsBridge({requestGM, isCoordinator: coordinatorIsMe, openTray, warn: m => console.warn(`[${ID}] ${m}`)}); installEffectsHooks(); }
+  catch (e) { console.warn(`[${ID}] Could not set up Effects to apply.`, e); }
   const m = game.modules.get(ID);
   // No Player Access contract: the panel has no launcher window to gate. It is hook-driven and History is each client's own.
-  m.api = {version: VERSION, contract: 'ag-combat-rolls/0.1', open: openHistory, openHistory, openOptions};
+  m.api = {version: VERSION, contract: 'ag-combat-rolls/0.1', open: openHistory, openHistory, openOptions, requestEffects, openEffects: openTray};
   game.socket?.on?.(SOCKET, (msg, senderId) => { void onSocket(msg, senderId).catch(error); });
   console.info(`${ID} ${VERSION} initialized.`);
 });
