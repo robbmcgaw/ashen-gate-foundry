@@ -16,17 +16,39 @@ export const enemiesOf = (me, view) => view.creatures.filter(c => c.side !== me.
 export const alliesOf = (me, view) => view.creatures.filter(c => c.side === me.side && c.id !== me.id && c.state !== 'dead' && c.state !== 'fled');
 const pctHp = c => (c.maxHp > 0 ? (c.hp / c.maxHp) * 100 : 100);
 
+/**
+ * Scores every variant of a Multiattack against a target. With a position (ctx.me, ctx.view, ctx.at) a part whose attack
+ * cannot reach the target from there is worth 0, because the sim loses it ("no target in range"); so a variant is chosen by
+ * what it can actually do from where the creature will stand. Without a position every part counts (threat estimates).
+ * Ties go to the variant that loses fewer parts, then to the first listed. Returns {best, all, note}.
+ */
+function scoreVariants(opt, target, ctx) {
+  const placed = Boolean(ctx?.me && ctx.view?.grid?.sees && ctx.view.cellFt);
+  const rows = opt.variants.map(variant => {
+    let ev = 0, lost = 0;
+    const parts = [];
+    for (const {option, count} of variant) {
+      parts.push(`${count} x ${option.name}`);
+      if (placed && !inRange(ctx.me, option, target, ctx.view, ctx.at ?? ctx.me.cell)) { lost += count; continue; }
+      ev += count * expectedDamage(option, target, ctx).ev;
+    }
+    return {variant, ev, lost, parts};
+  });
+  let best = null;
+  for (const r of rows) if (!best || r.ev > best.ev + 1e-9 || (Math.abs(r.ev - best.ev) <= 1e-9 && r.lost < best.lost)) best = r;
+  let note = '';
+  if (placed && best) {
+    const raw = rows.reduce((m, r) => { const full = r.variant.reduce((n, {option, count}) => n + count * expectedDamage(option, target, ctx).ev, 0); return full > m.full ? {full, r} : m; }, {full: -1, r: null});
+    if (raw.r && raw.r !== best && raw.full > best.ev + 1e-9) note = ` (the better Multiattack ${raw.r.parts.join(' + ')} cannot reach ${target.name} from here)`;
+  }
+  return {best, all: rows, note};
+}
+
 /** Expected damage of an option against a target, with the numbers that explain it. */
 export function expectedDamage(opt, target, ctx = null) {
   if (opt.kind === 'multi') {
-    let best = null;
-    for (const v of opt.variants) {
-      let ev = 0;
-      const parts = [];
-      for (const {option, count} of v) { ev += count * expectedDamage(option, target, ctx).ev; parts.push(`${count} x ${option.name}`); }
-      if (!best || ev > best.ev) best = {ev, why: `Multiattack ${parts.join(' + ')}`};
-    }
-    return best ?? {ev: 0, why: ''};
+    const v = scoreVariants(opt, target, ctx);
+    return v.best ? {ev: v.best.ev, why: `Multiattack ${v.best.parts.join(' + ')}${v.note}`} : {ev: 0, why: ''};
   }
   const avg = opt.avg ?? 0;
   if (opt.kind === 'damage') return withEffects({ev: avg, why: `${avg.toFixed(1)} damage, no roll to hit`}, opt, target, ctx, 1);
@@ -155,14 +177,13 @@ function scored(me, options, target, view, at) {
   }
   return list;
 }
-/** The variant of a Multiattack that does the most against this target: [{option, count}, ...]. */
-export function bestVariant(opt, target) {
-  let best = null;
-  for (const v of opt.variants) {
-    const ev = v.reduce((n, {option, count}) => n + count * expectedDamage(option, target).ev, 0);
-    if (!best || ev > best.ev) best = {ev, v};
-  }
-  return best?.v ?? [];
+/**
+ * The variant of a Multiattack that does the most against this target: [{option, count}, ...]. Given the creature, the view
+ * and the cell it will attack from, parts that cannot reach the target from there do not count, so the variant is one that
+ * can actually be used.
+ */
+export function bestVariant(opt, target, ctx = null) {
+  return scoreVariants(opt, target, ctx).best?.variant ?? [];
 }
 export function bestOption(me, options, target, view, at) {
   const list = scored(me, options, target, view, at).sort((a, b) => b.r.ev - a.r.ev || a.o.name.localeCompare(b.o.name));
@@ -202,6 +223,25 @@ export function healerPosition(me, view) {
   const pick = safe ?? (here ? null : cells.sort((a, b) => a.cost - b.cost)[0]);
   if (!pick) return {kind: 'stay', target: need, why: `${label}: ${me.name} is next to an enemy but has no safer cell from which ${heal.name} reaches ${need.name}, so it stays`};
   return {kind: 'move', target: need, path: pathTo(map, pick.cell), dash: false, ft: pick.cost, why: `${label}: ${me.name} moves ${pick.cost} ft to a cell from which ${heal.name} reaches ${need.name}${safe ? ' and no enemy is next to it' : ', the only way to reach them'}`};
+}
+
+/** Margin by which moving must improve a Multiattack's expected damage before the creature leaves a position it can already use. */
+export const MULTI_MOVE_GAIN = 1.2;
+/**
+ * Movement rule for a Multiattack (v0.6.1): among the cells reachable with normal movement, take the nearest (cheapest) one where the
+ * best Multiattack variant is worth at least MULTI_MOVE_GAIN times what it is worth from here. Returns a move plan or null.
+ */
+function betterMultiCell(me, opts, target, view, here, picked) {
+  const map = view.reachFor(me, me.speedFt);
+  let best = null;
+  for (const [k, node] of map) {
+    if (node.passOnly || !node.prev) continue;
+    const b = bestOption(me, opts, target, view, node.cell);
+    if (!b || b.option.kind !== 'multi' || !(b.ev >= here.ev * MULTI_MOVE_GAIN - 1e-9)) continue;
+    if (!best || node.cost < best.node.cost || (node.cost === best.node.cost && (b.ev > best.b.ev + 1e-9 || (Math.abs(b.ev - best.b.ev) <= 1e-9 && k < best.k)))) best = {k, node, b};
+  }
+  if (!best) return null;
+  return {kind: 'move', target, path: pathTo(map, best.node.cell), dash: false, ft: best.node.cost, why: `${picked.why}; moves ${best.node.cost} ft so the best Multiattack can be used: ${best.b.why} = ${best.b.ev.toFixed(1)} expected there, against ${here.ev.toFixed(1)} from where it stands (${here.why})`};
 }
 
 export function planMovement(me, view) {
@@ -245,7 +285,14 @@ export function planMovement(me, view) {
   const target = picked.target;
   if (rooted && !bestOption(me, offensive(me, 'action'), target, view)) return {kind: 'stay', target, why: `${me.name} cannot move (Speed 0${me.statuses?.length ? `: ${me.statuses.join(', ')}` : ''}), and nothing is in reach`};
   if (!opts.length) return {kind: 'stay', target, why: `${me.name} has no supported attack, so it takes the Dodge action`};
-  if (bestOption(me, opts, target, view)) return {kind: 'stay', target, why: `${picked.why}; already in range`};
+  const here = bestOption(me, opts, target, view);
+  if (here) {
+    // A Multiattack whose best variant needs reach the creature does not have from here (a melee variant with the target at
+    // 15 ft) is worth moving for: step to the nearest cell from which a clearly better variant can be used. Never when it
+    // holds position, is holding out, or is rooted; unchanged when the best variant already reaches.
+    const up = here.option.kind === 'multi' && !rooted && me.params.stance !== 'hold' && !holdingOut(me, view) ? betterMultiCell(me, opts, target, view, here, picked) : null;
+    return up ?? {kind: 'stay', target, why: `${picked.why}; already in range`};
+  }
   if (rooted) return {kind: 'stay', target, why: `${me.name} cannot move (Speed 0), and nothing is in reach`};
   if (me.params.stance === 'hold' || holdingOut(me, view)) {
     return {kind: 'stay', target, why: me.params.stance === 'hold' ? `${me.name} holds position` : `Objective (hold out): ${me.name} holds position and lets the enemy come`};
@@ -370,7 +417,11 @@ function pickFrom(me, view, opts, plannedTargetId, pool) {
     }
   }
   const planned = pool.find(f => f.id === plannedTargetId);
+  // The planned target (chosen when the turn was planned) may have fallen, or may be out of reach of this part of a Multiattack:
+  // the Why says so, instead of naming the old target and then attacking another.
+  const gone = !planned && plannedTargetId ? view.creatures.find(c => c.id === plannedTargetId) : null;
   const base = planned ? {target: planned, why: `${me.name} attacks ${planned.name}`} : pickTarget(me, pool, view);
+  if (gone) base.why = `${gone.name} is ${gone.state === 'up' ? 'out of reach of this attack' : gone.state === 'dead' ? 'dead' : gone.state === 'fled' ? 'gone' : 'down'}, so ${base.why}`;
   return breakConcentrationPick(me, view, opts, pool, base) ?? base;
 }
 
@@ -437,7 +488,7 @@ export function chooseAction(me, view, slot, plannedTargetId = null, {noLeveled 
       const best = bestOption(me, opts, pick.target, view);
       if (best) {
         attack = {option: best.option, targetId: pick.target.id, ev: best.ev, priority: 5, why: `Priority 5 (${PRIORITIES[4].toLowerCase()}${pick.finishing ? ', finishing blow' : pick.concentration ? ', break concentration' : ''}): ${pick.why}${isDowned(pick.target) ? ` (${pick.target.state === 'stable' ? 'stable' : 'dying'} at 0 HP)` : ''}. ${best.option.name}: ${best.why} = ${best.ev.toFixed(1)} expected`};
-        if (best.option.kind === 'multi') attack.variant = bestVariant(best.option, pick.target);
+        if (best.option.kind === 'multi') attack.variant = bestVariant(best.option, pick.target, {me, view, at: me.cell});
         if (best.placement) attack.targetIds = best.placement.targets.map(t => t.id);
       }
     }

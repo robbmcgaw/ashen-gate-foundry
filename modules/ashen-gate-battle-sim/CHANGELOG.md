@@ -1,3 +1,13 @@
+## 0.6.1 — 2026-11-04
+
+**Bug fixes: heals, Multiattack choice and movement, and three log fixes.**
+
+- **Heal activities no longer hurt.** The sim negated a healing roll and dnd5e's own damage calculation negated it again, so Second Wind applied as damage (37 -> 24 HP) and temporary HP (Adrenaline Rush) came out as 0. Rolls now go to dnd5e unchanged and dnd5e does the healing, capped at maximum HP. A temporary HP heal is logged as "gives N temporary HP".
+- **Multiattack uses what can reach.** A variant is now scored by the parts that can reach the target from where the creature will stand (a part out of reach is worth nothing). With the target already in reach, nothing changes. With a melee variant best but the target a few feet beyond reach, the creature first walks (normal movement, no Dash) to the nearest cell where that variant is worth at least 20% more than the best one it can use from where it stands; otherwise it uses the variant that does reach (the ranged one). Hold position, holding out and Speed 0 still stay put. The Why names the variant and the numbers.
+- **Log.** When the planned target has fallen the Why says so ("Pony is dead, so Maelin targets Velwin: nearest") instead of naming the old target. A hit on a creature already at 0 HP reads "was already at 0 HP" instead of "0 -> 0 HP". A downed or stable creature that is skipped gets a note ("Velwin is unconscious and stable, so no turn.").
+- The shared ag-rules files are unchanged.
+- Check in Forge: run the same sim as before with a Heal activity (Second Wind, Adrenaline Rush) and a Multiattack creature starting 15 to 40 ft from the enemy; the report shows heals that raise HP, the Multiattack creature stepping up or shooting, and no "no target in range" notes.
+
 ## 0.6.0 — 2026-11-04
 
 **Team objectives, AI priority groups, and Surprised for any side.**
