@@ -1,3 +1,11 @@
+## 0.58.1 — 2026-11-05
+
+Fix: **Shops here** follows the shops to their new module. Shops moved from Ashen Gate | Utilities to **Ashen Gate | Merchants**.
+
+- Codex asks Merchants for the shops at a place, and Utilities' older `api.shops` (up to 0.48.1) second, so it works with either. With neither active the card says to activate Merchants.
+- Redraws on `ashen-gate-merchants.shopsChanged` as well as the older `ashen-gate-utilities.shopsChanged`.
+- Text only otherwise: the card, its Help and its warnings name Merchants. No settings or saved data change.
+
 ## 0.58.0 — 2026-11-04
 
 Added: the **gallery** on the location card and in the editor, and a banner guard. The module id, flags and `ag-codex-*` contracts are unchanged. Existing galleries (plain path lists from 0.57.0) read as before: every image visible, no caption.

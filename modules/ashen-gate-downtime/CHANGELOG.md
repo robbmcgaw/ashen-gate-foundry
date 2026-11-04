@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1
+
+Fix: **Pay gold into the party fund** follows the purse to its new module. The party purse moved from Ashen Gate | Utilities to **Ashen Gate | Party Fund**.
+
+- Downtime pays through Ashen Gate | Party Fund's `purse.adjust` when that module is active, and Utilities' older `purse.adjust` (up to 0.48.1) second. With neither active the option is hidden and the fund path says why. No settings or saved data change.
+- The messages name the Party Fund.
+
 ## 0.4.0
 
 - **Drag-to-place editor for the camp.** With a campsite picture chosen, the GM's camp panel has **Arrange places…**. The places become draggable on the picture: drag one to move it, or focus it and press the arrow keys (1 point per press, **Shift** 5 points). A panel lists every activity on offer with **Left to right (%)** and **Top to bottom (%)** fields as the numeric fallback (0 is the left or top edge, 100 the right or bottom edge), and **Put on picture** / **Remove from picture** for each activity. Everything is a draft until **Save places** (bottom right); **Cancel** is bottom left and the footer shows **Unsaved changes**. Cancel, Esc, **Leave camp** and the Picture/List switch ask **Discard unsaved changes?** (Discard changes / Keep editing) when something changed; Esc closes the card, then the Requests drawer, then the editor, then the camp.

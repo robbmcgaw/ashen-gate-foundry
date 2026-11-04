@@ -896,21 +896,21 @@ export class LocationsApp extends Base {
     return `<section class="ag-card agl-shops" data-shops-card="1"><h3>Shops</h3><ul class="ag-list agl-entries">${shops.map(s => `<li><span class="agl-entry"><strong>${esc(s.name)}</strong>${s.merchant ? ` <small>${esc(s.merchant)}</small>` : ''}</span>
       ${btn('open-shop', s.kind === 'service' ? 'Open service' : 'Open shop', {kind: 'sm', icon: 'fa-solid fa-store', data: {id: s.id}, title: `Open ${s.name}`})}</li>`).join('')}</ul></section>`;
   }
-  /** 0.30.0, GM: the "Shops here" card (Content tab). Utilities owns the shops; this lists those linked to this place and presents them. */
+  /** 0.30.0, GM: the "Shops here" card (Content tab). Merchants owns the shops; this lists those linked to this place and presents them. */
   shopsHereHtml(d) {
     const head = `<header class="ag-card__head"><h3>Shops here</h3><span class="agl-head-tools">${NOW}</span></header>`;
     const wrap = body => `<section class="ag-card agl-section agl-shops" data-shops-here="1">${head}${body}</section>`;
     if (!d.id) return wrap('<p class="agl-hint">Save the location first; then the shops linked to it are listed here.</p>');
     const {state} = shopsApiState(game.modules);
-    if (state === 'inactive') return wrap('<p class="agl-hint">Activate Ashen Gate | Utilities to list and present the shops at this place.</p>');
-    if (state === 'old') return wrap('<p class="agl-hint">Update Ashen Gate | Utilities to list the shops at this place.</p>');
+    if (state === 'inactive') return wrap('<p class="agl-hint">Activate Ashen Gate | Merchants to list and present the shops at this place.</p>');
+    if (state === 'old') return wrap('<p class="agl-hint">Update Ashen Gate | Merchants to list the shops at this place.</p>');
     const {rows, state: got, error} = shopsHere(game.modules, d.id, {includeChildren: this.shopsChildren});
     const kids = `<label class="ag-field ag-field--inline agl-switch"><input type="checkbox" id="agl-shops-children" ${this.shopsChildren ? 'checked' : ''}> Include places inside</label>`;
     if (got === 'error') return wrap(`<p class="agl-hint">Could not read the shops: ${esc(error)}</p>${kids}`);
     const list = rows.length ? `<ul class="ag-list agl-entries">${rows.map(r => `<li><span class="agl-entry"><strong>${esc(r.name)}</strong>${r.merchant ? ` <small>${esc(r.merchant)}</small>` : ''}
       <span class="ag-badge${r.presented ? ' ag-badge--ok' : ''}">${esc(r.shown)}</span></span><span class="agl-tools">
       ${btn('present-shop', 'Present…', {kind: 'sm', icon: 'fa-solid fa-eye', data: {id: r.id}, title: `Choose who sees ${r.name}`})}${r.presented ? `${btn('open-shop', 'Open', {kind: 'sm', icon: 'fa-solid fa-store', data: {id: r.id}, title: `Open ${r.name} as players see it`})}${btn('stop-shop', 'Stop showing', {kind: 'sm', icon: 'fa-solid fa-eye-slash', data: {id: r.id}, title: `Stop showing ${r.name} to players`})}` : ''}</span></li>`).join('')}</ul>`
-      : `<p class="agl-hint">${this.shopsChildren ? 'No shops are linked to this place or the places inside it.' : 'No shops are linked to this place.'} Link a shop to a location in Utilities, in the shop's editor.</p>`;
+      : `<p class="agl-hint">${this.shopsChildren ? 'No shops are linked to this place or the places inside it.' : 'No shops are linked to this place.'} Link a shop to a location in Merchants, in the shop's editor.</p>`;
     return wrap(`${list}${kids}<p class="agl-hint">Players see a shop on this location only while you present it to them. Present…, Stop showing and Open act at once (Open shows the shop as players see it, so it appears while the shop is shown); Save Changes is not needed.</p>`);
   }
 
@@ -1145,7 +1145,7 @@ export class LocationsApp extends Base {
   }
 
   /**
-   * 0.58.0: the Gallery block in the Content tab. Edits go into the draft (Save Changes, Publish); nothing here applies at once. Each image has a caption,
+   * 0.58.1: the Gallery block in the Content tab. Edits go into the draft (Save Changes, Publish); nothing here applies at once. Each image has a caption,
    * its own eye (an image with the eye closed is GM only and never published), up / down buttons (the keyboard way to reorder; Alt+Up / Alt+Down in the
    * caption box does the same) and a Remove that asks first. The header eye is the whole gallery's player toggle.
    */
@@ -1890,7 +1890,7 @@ export class LocationsApp extends Base {
       else if (el.dataset.bind === 'pin.size') this.showDrawnSize(root);
       if (['threat', 'img', 'parentLocationId'].includes(el.dataset.bind) || /\.(?:tier|finite|dcVisible)$/.test(el.dataset.bind)) this.render();
     });
-    // 0.58.0: gallery captions and per-image eyes edit the draft (identified by path); Alt+Up / Alt+Down in a caption box moves that image.
+    // 0.58.1: gallery captions and per-image eyes edit the draft (identified by path); Alt+Up / Alt+Down in a caption box moves that image.
     for (const el of root.querySelectorAll('[data-gal-caption]')) {
       el.addEventListener('input', () => { this.draft.gallery = galleryUpdate(this.draft.gallery, el.dataset.galCaption, {caption: el.value}); this.touch(); });
       el.addEventListener('keydown', ev => {
@@ -1984,7 +1984,7 @@ export class LocationsApp extends Base {
     this.draft.layout = reorder(normalizeLayout(this.draft.layout, this.draft.details), k => k, key, opts);
     this.touch(); return this.render();
   }
-  /** 0.58.0: moves one gallery image up or down in the draft and puts focus back where it was. */
+  /** 0.58.1: moves one gallery image up or down in the draft and puts focus back where it was. */
   moveGallery(path, by, focus) {
     const next = galleryMove(this.draft.gallery, path, by);
     if (next.map(g => g.path).join('\n') === this.draft.gallery.map(g => g.path).join('\n')) return Promise.resolve();
@@ -2647,7 +2647,7 @@ export class LocationsApp extends Base {
   /** 0.30.0: Utilities' own shop window (the GM sees it as players do; a player only for a shop shown to them). */
   async openShop(id) {
     const shops = shopsApiState(game.modules).shops;
-    if (!id || typeof shops?.open !== 'function') return ui.notifications.warn('Ashen Gate | Utilities is not available.');
+    if (!id || typeof shops?.open !== 'function') return ui.notifications.warn('Ashen Gate | Merchants is not available.');
     try { await shops.open(id); } catch (err) { ui.notifications.warn(err?.message ?? String(err)); }
   }
   /** 0.30.0, GM: Present… asks who (all players or chosen ones); Utilities does the presenting and re-checks that the caller is the GM. */
@@ -2784,7 +2784,7 @@ export class LocationsApp extends Base {
       topic('People and shops', [
         '<strong>People</strong> (Content sub-tab) links NPC Actors or Journals to this place. Drop one on the block, or choose one and click <strong>Link</strong>. A link is only a link: nothing is copied, and players never see anything from the Actor itself. Each person has an eye (hidden by default), the <em>Name shown to players</em> and an optional note, both written by you. Turn on the eye and <em>Show section to players</em>, then Publish: players get a <strong>People</strong> card where a name opens the Actor or Journal only if Foundry lets them.',
         'If General Manager imported your NPCs, People suggests the ones whose record names this place, each with <strong>Link &lt;name&gt;</strong>. A record that places the NPC here is listed first; one that only mentions the place (a plain <em>related</em> link) is listed after and says so. If you delete an NPC and import it again, the row offers <strong>Re-link to &lt;name&gt;</strong>; Save Changes and Publish keep it.',
-        '<strong>Shops here</strong> lists the shops and services linked to this place in Ashen Gate | Utilities (set a shop\'s place in the shop\'s editor). <em>Include places inside</em> adds the places below this one. <strong>Present…</strong> shows a shop to all players or chosen ones, <strong>Stop showing</strong> ends it, <strong>Open</strong> shows it as players see it. These act at once; Save Changes is not needed. Players see a <strong>Shops</strong> card with <strong>Open shop</strong> only for shops you have presented to them (and only while <em>Shops on for players</em> is on in Utilities\' GM Setup). Without Utilities, or with an older one, the card tells you to activate or update it.']),
+        '<strong>Shops here</strong> lists the shops and services linked to this place in Ashen Gate | Merchants (set a shop\'s place in the shop\'s editor). <em>Include places inside</em> adds the places below this one. <strong>Present…</strong> shows a shop to all players or chosen ones, <strong>Stop showing</strong> ends it, <strong>Open</strong> shows it as players see it. These act at once; Save Changes is not needed. Players see a <strong>Shops</strong> card with <strong>Open shop</strong> only for shops you have presented to them (and only while <em>Shops on for players</em> is on in Utilities\' GM Setup). Without Utilities, or with an older one, the card tells you to activate or update it.']),
       topic('Delete or duplicate one location', [
         '<strong>Delete location…</strong> (editor, next to Publish) and <strong>Delete…</strong> (right-click a list row) run the same Delete as Select mode on just that location: a preview of what goes, a JSON backup download, then <em>Delete &lt;name&gt;</em> (Cancel is the default). Places inside it are offered too, because a location is never deleted with places left inside it. A location from a pack is created again by a later General Manager import that still has it; archive it to keep it out. A location you have not saved yet has nothing to delete.',
         '<strong>Duplicate location…</strong> (editor) and <strong>Duplicate…</strong> (right-click a row) make a <em>Hidden</em> copy named <em>&lt;name&gt; (copy)</em> with a new id and select it so you can rename it. If the location has places inside it you can copy those too. The copy keeps content, look, parent, linked scenes and conditions; it starts with no audience, Party Notes or map pins.'

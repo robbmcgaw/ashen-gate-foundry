@@ -1,4 +1,4 @@
-// 0.4.0 drag-to-place editor. Mocked: pure rules, the saved data, the draft/save/cancel flow and the pointer and key handling on stand-in elements.
+// 0.4.1 drag-to-place editor. Mocked: pure rules, the saved data, the draft/save/cancel flow and the pointer and key handling on stand-in elements.
 // No layout engine and no live Foundry here; how it feels to drag in Forge is checked by hand.
 import test from 'node:test';
 import assert from 'node:assert/strict';

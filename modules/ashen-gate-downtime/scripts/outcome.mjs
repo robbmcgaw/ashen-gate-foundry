@@ -45,7 +45,7 @@ export function outcomeProblems({items, gold}, ctx = {}) {
     if (!plain(gold) || !wholeIn(gold.amount, 1, LIMITS.maxGold)) e.push(`Gold must be a whole number of gp from 1 to ${LIMITS.maxGold}, or empty.`);
     else if (!GOLD_TARGETS.includes(gold.to)) e.push('Choose where the gold goes: the character or the party fund.');
     else if (gold.to === 'fund' && ctx.payFund !== true) e.push('Paying into the party fund is off. Turn on "Pay gold into the party fund" in GM Setup, or pay the character.');
-    else if (gold.to === 'fund' && ctx.fundAvailable !== true) e.push('The party fund needs Ashen Gate | Utilities to be active. Pay the character instead.');
+    else if (gold.to === 'fund' && ctx.fundAvailable !== true) e.push('The party fund needs Ashen Gate | Party Fund to be active. Pay the character instead.');
   }
   return e;
 }
@@ -137,7 +137,7 @@ export async function deliverRequest(ctx) {
       if (!hasActor) throw new Error('The character no longer exists.');
       if (o.gold.to === 'fund') {
         if (ctx.payFund !== true) throw new Error('Paying into the party fund is off in GM Setup.');
-        if (ctx.gifts?.fund?.available?.() !== true) throw new Error('Ashen Gate | Utilities is not active, so the party fund is not available.');
+        if (ctx.gifts?.fund?.available?.() !== true) throw new Error('Ashen Gate | Party Fund is not active, so the party fund is not available.');
         await ctx.gifts.fund.pay(o.gold.amount, ctx.reason ?? 'Downtime');
       } else {
         if (!ctx.gifts?.payCharacter) throw new Error('Paying gold is not available here.');

@@ -26,6 +26,8 @@ export const AG_MODULES = Object.freeze([
   {id: 'ashen-gate-headquarters', title: 'Headquarters', min: '0.7.0', why: 'facility import'},
   {id: 'ashen-gate-profession-ledger', title: 'Profession Ledger', min: null},
   {id: 'ashen-gate-utilities', title: 'Utilities', min: null},
+  {id: 'ashen-gate-merchants', title: 'Merchants', min: null},
+  {id: 'ashen-gate-party-fund', title: 'Party Fund', min: null},
   {id: 'ashen-gate-character-hub', title: 'Character Hub', min: null},
   {id: 'ashen-gate-cinders', title: 'Cinders', min: null}
 ]);

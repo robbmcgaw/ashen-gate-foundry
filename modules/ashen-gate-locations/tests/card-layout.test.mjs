@@ -257,7 +257,7 @@ test('a parent loop cannot hang condition lookup', () => {
 test('player view and API never leak GM-only blocks, scenes, unrevealed details/loot, or an unrevealed Region', async () => {
   const api = boot();
   const region = await api.saveLocation({name: '[TEST] SECRET Region', isRegion: true, sections: {conditions: true}, conditions: [{key: 'c', label: 'Fog'}]});
-  const child = await api.saveLocation({name: '[TEST] Child', parentLocationId: region.id, sceneUuids: ['Scene.SECRETSCENE'], show: {img: false} /* 0.58.0: with the Image toggle on, the first scene's uuid is the card banner (card-view.test.mjs) */, sections: {loot: true, conditions: true},
+  const child = await api.saveLocation({name: '[TEST] Child', parentLocationId: region.id, sceneUuids: ['Scene.SECRETSCENE'], show: {img: false} /* 0.58.1: with the Image toggle on, the first scene's uuid is the card banner (card-view.test.mjs) */, sections: {loot: true, conditions: true},
     details: [{key: 'g', title: 'SECRET GM notes', text: 'SECRET', visible: false}], loot: [{key: 'x', label: 'SECRET stash', visible: false}, {key: 'y', label: 'Public coin'}]});
   await api.setLocationState(child.id, 'revealed');
   as(player);

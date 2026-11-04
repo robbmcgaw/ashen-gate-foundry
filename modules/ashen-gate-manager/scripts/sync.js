@@ -71,7 +71,7 @@ export function handoffDecision({fp, entry, held = null, overwriteEdited = false
   if (entry.fp === fp && !edited) return {group: 'untouched', unchanged: true};
   return {group: 'overwrite'};
 }
-/** 0.76.0: Sync's switch for hand-offs to Locations and Utilities (Locations, Routes, Shops, Services, Merchant Lists). Off by default. */
+/** 0.76.0: Sync's switch for hand-offs to Locations and Merchants (Locations, Routes, Shops, Services, Merchant Lists). Off by default. */
 export const UPDATE_EXTERNAL_LABEL = 'Also update existing locations, routes and shops';
 export const UPDATE_EXTERNAL_EXPLAIN = 'Reveal and play state is always kept.';
 export const ledgerKey = (packageId, kind = null) => kind ? `specialist:${kind}` : String(packageId);
@@ -935,7 +935,7 @@ function planModuleRows(set, ctx, rows, errors) {
     if (group === 'create') more = {fp: handoffFingerprint(record)}; // remembered after the hand-off, so the next sync can say Unchanged
     if (group === 'overwrite') {
       const fp = handoffFingerprint(record), entry = ctx.ledger?.[ledgerKey(extra.line)]?.[record.id];
-      const d = handoffDecision({fp, entry, held: ctx.heldFingerprint?.(moduleLabel === 'Utilities' ? 'shops' : 'locations', record.id) ?? null, overwriteEdited: ctx.overwriteEdited});
+      const d = handoffDecision({fp, entry, held: ctx.heldFingerprint?.(moduleLabel === 'Merchants' ? 'shops' : 'locations', record.id) ?? null, overwriteEdited: ctx.overwriteEdited});
       group = d.group; more = {fp, ...(d.unchanged ? {unchanged: true} : {}), ...(d.keptEdited ? {keptEdited: true} : {})};
       const renamed = entry?.name && name && entry.name !== name && !d.unchanged && !d.keptEdited ? `Renamed in the package: ${entry.name} → ${name}. ` : '';
       reason = d.unchanged ? `Already matches the package (last handed to ${moduleLabel} unchanged).` : d.keptEdited ? `Kept: edited in ${moduleLabel}. Tick "Also overwrite records I edited" to replace it.`
@@ -950,7 +950,7 @@ function planModuleRows(set, ctx, rows, errors) {
   for (const r of records) {
     if (isLocationRecord(r)) push(r, 'Codex', 'Location', planLocation(r, {existingIds: locationIds, includeDrafts: drafts, updateExisting: upd}), {line: set.records.get(r.id).manifest.package_id});
     else if (isRouteRecord(r)) push(r, 'Codex', 'Route', planRoute(r, {existingIds: ctx.routeIds ?? null, locationIds: endpoints, includeDrafts: drafts, updateExisting: upd}), {line: set.records.get(r.id).manifest.package_id});
-    else if (isShopRecord(r)) push(r, 'Utilities', r.entity_type, planShop(r, {existingIds: ctx.shopIds ?? null, includeDrafts: drafts, updateExisting: upd}), {line: set.records.get(r.id).manifest.package_id});
+    else if (isShopRecord(r)) push(r, 'Merchants', r.entity_type, planShop(r, {existingIds: ctx.shopIds ?? null, includeDrafts: drafts, updateExisting: upd}), {line: set.records.get(r.id).manifest.package_id});
   }
   for (const file of set.specialistFiles) {
     const spec = SPECIALISTS[file.kind], api = ctx.specialistApi?.(file.kind) ?? null;

@@ -1,5 +1,5 @@
 /**
- * 0.58.0: editing helpers for a location's gallery (the GM editor). Pure: each takes the list and returns a new list or a result, never touching the input.
+ * 0.58.1: editing helpers for a location's gallery (the GM editor). Pure: each takes the list and returns a new list or a result, never touching the input.
  * Entries are {path, caption, visible}; the path is the identity (unique within a gallery).
  */
 import {GALLERY_MAX, normalizeGallery, safePath, reorder} from './model.mjs';

@@ -1,7 +1,7 @@
 /**
  * 0.44.3: does another Ashen Gate module hold a record? Asked only through that module's public, GM-readable API
  * (feature-detected; never its settings or documents). Used by the post-apply link pass so a link to an existing
- * Locations, Renown, Quest Log, Headquarters or Utilities record is not reported missing.
+ * Locations, Renown, Quest Log, Headquarters or Merchants record is not reported missing.
  */
 import {ownerModuleFor} from './contract.js';
 import {shopIds} from './shop-handoff.js';
@@ -22,6 +22,8 @@ const READERS = {
   'ashen-gate-quest-manager': api => typeof api.listQuests === 'function'
     ? [...idsOf(tryList(() => api.listQuests())), ...idsOf(typeof api.assignments?.list === 'function' ? tryList(() => api.assignments.list()) : [])] : null,
   'ashen-gate-headquarters': api => typeof api.getState === 'function' ? idsOf(tryList(() => api.getState()?.catalog)) : null,
+  'ashen-gate-merchants': api => { const ids = shopIds(typeof api.shops?.importShops === 'function' ? api.shops : null); return ids ? [...ids] : null; },
+  // Utilities' older shops api (up to 0.48.1): the fallback holder of SHOP- records (see contract.js).
   'ashen-gate-utilities': api => { const ids = shopIds(typeof api.shops?.importShops === 'function' ? api.shops : null); return ids ? [...ids] : null; }
 };
 
@@ -33,11 +35,17 @@ export function moduleRecordLookup(game) {
   const cache = new Map();
   const holdings = owner => {
     if (!cache.has(owner.moduleId)) {
-      const mod = game?.modules?.get?.(owner.moduleId);
-      const active = Boolean(mod?.active);
-      const reader = READERS[owner.moduleId];
-      const ids = active && mod.api && reader ? reader(mod.api) : null;
-      cache.set(owner.moduleId, {active, ids: ids ? new Set(ids) : null});
+      // The owner first; a record kind that moved between modules also names the module that held it before (fallbackModuleIds).
+      let held = {active: false, ids: null};
+      for (const moduleId of [owner.moduleId, ...(owner.fallbackModuleIds ?? [])]) {
+        const mod = game?.modules?.get?.(moduleId);
+        const active = Boolean(mod?.active);
+        const reader = READERS[moduleId];
+        const ids = active && mod.api && reader ? reader(mod.api) : null;
+        if (active && !held.active) held = {active, ids: null};
+        if (ids) { held = {active, ids: new Set(ids)}; break; }
+      }
+      cache.set(owner.moduleId, held);
     }
     return cache.get(owner.moduleId);
   };

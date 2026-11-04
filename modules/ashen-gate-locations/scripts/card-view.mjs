@@ -37,7 +37,7 @@ function bannerFor({img, sceneUuid, name, resolveSceneArt}) {
 }
 
 /**
- * 0.58.0: the gallery of a player view: [{src, caption, gm: false}]. Only objects with a safe path and not marked hidden are read (a stray string or an
+ * 0.58.1: the gallery of a player view: [{src, caption, gm: false}]. Only objects with a safe path and not marked hidden are read (a stray string or an
  * entry with visible:false is dropped), so a GM-only image cannot reach the card even if it were in the data. Never throws.
  */
 export function galleryItems(list, {includeHidden = false} = {}) {
@@ -54,7 +54,7 @@ export function galleryItems(list, {includeHidden = false} = {}) {
 }
 
 /**
- * 0.58.0: may this viewer's client use a scene's art for the banner? The GM always. A player only for a scene their own client can observe (Foundry's
+ * 0.58.1: may this viewer's client use a scene's art for the banner? The GM always. A player only for a scene their own client can observe (Foundry's
  * document permission check); a scene without that check, or one that throws, is skipped (the card then shows the plain header). Never throws.
  */
 export function mayReadSceneArt(scene, user) {
@@ -118,7 +118,7 @@ export function buildCardView(viewer, loc, options = {}) {
   view.empty = !view.paragraphs.length && !view.chips.length;
   view.banner = bannerFor({img: rec.img, sceneUuid: (rec.sceneUuids ?? [])[0], name: rec.name, resolveSceneArt: options.resolveSceneArt});
   view.gm.bannerGm = view.banner.source !== 'none' && !(pv?.state === 'revealed' && (pv.img || pv.bannerSceneUuid));
-  // 0.58.0: the GM view lists every gallery image; the ones players do not get (hidden entry, eye off, not published yet) are marked GM.
+  // 0.58.1: the GM view lists every gallery image; the ones players do not get (hidden entry, eye off, not published yet) are marked GM.
   {
     const seenByPlayers = new Set(view.gallery.map(g => g.src));
     view.gallery = galleryItems(rec.gallery, {includeHidden: true}).map(g => ({...g, gm: !seenByPlayers.has(g.src)}));

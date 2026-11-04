@@ -1,5 +1,5 @@
 /**
- * 0.58.0: the gallery viewer (lightbox) opened from the location card's thumbnails. Pure helpers (stepIndex, viewerHtml) and a small controller
+ * 0.58.1: the gallery viewer (lightbox) opened from the location card's thumbnails. Pure helpers (stepIndex, viewerHtml) and a small controller
  * that needs only a document, so it is tested with a fake one.
  *
  * Keys while it is open: Left / Right (and Up / Down, PageUp / PageDown) step through the images and wrap around, Home / End jump to the first / last,

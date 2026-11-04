@@ -1,5 +1,5 @@
 /**
- * The place editor's rules (0.4.0): a draft copy of `config.camp.places` that the GM drags, nudges or types into, and the patch that saves it.
+ * The place editor's rules (0.4.1): a draft copy of `config.camp.places` that the GM drags, nudges or types into, and the patch that saves it.
  * Pure: no Foundry globals, no DOM. The data shape is the one camp-places.mjs defines and validates ({x, y, label?, icon?} per activity id, x and y
  * percent of the picture, 0 to 100); nothing here adds a field. Every function returns a new draft and never changes the one it is given.
  *

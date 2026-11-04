@@ -97,7 +97,7 @@ export const SKIN_TOKEN_NAMES=Object.freeze(['--ag-surface','--ag-surface-sunken
 const DEFAULT_TOKENS=skinTokens({surface:'#17191d',sunken:'#111316',raised:'#1f2227',text:'#ece6dc',muted:'#a7a197',
   border:'#34373d',accent:'#d2a86a',onAccent:'#1a1408',danger:'#e0817a',ok:'#7cc19a',warn:'#e5b85c',focus:'#f0cf94'});
 // --ag-border is the resting edge of every button, input and select (styles/ag-ui.css), so Parchment carries it at 3:1 or more against all three
-// surfaces (0.111.2, WCAG 1.4.11; v540-skin-contrast.test.mjs). High Contrast and Moss Plum (whose sheet paints controls with --ag-border-strong) already did.
+// surfaces (0.111.3, WCAG 1.4.11; v540-skin-contrast.test.mjs). High Contrast and Moss Plum (whose sheet paints controls with --ag-border-strong) already did.
 // Standard keeps the kit's default border (identical in every module's styles/ag-ui.css), so changing it is a kit-wide change.
 // Four skins ship (0.111.0). Ids are permanent. A saved choice naming a retired skin is never rewritten or deleted: readers treat it as unknown and
 // fall back (see getState), so it comes back to life if the id is ever restored. Each skin declares its scheme ('dark' | 'light'), which is

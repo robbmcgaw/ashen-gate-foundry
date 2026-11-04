@@ -16,7 +16,7 @@ const PLAY_ACTOR_TYPES = new Set(['character', 'group']);
 const PLAY_KEYS = new Set(['exhausted', 'available', 'lock', 'updatedBy', 'updatedAt', 'rev', 'partyNotes', 'progress', 'stash',
   'party_notes', 'play_state', 'sceneUuids']);
 const AG_MODULES = ['ashen-gate-manager', 'ashen-gate-locations', 'ashen-gate-quest-manager', 'ashen-gate-factions',
-  'ashen-gate-skill-trees', 'ashen-gate-headquarters', 'ashen-gate-profession-ledger', 'ashen-gate-utilities'];
+  'ashen-gate-skill-trees', 'ashen-gate-headquarters', 'ashen-gate-profession-ledger', 'ashen-gate-utilities', 'ashen-gate-merchants', 'ashen-gate-party-fund'];
 
 /** Deep copy with object keys sorted, so the same data always serialises the same way. */
 export function sortKeys(value) {

@@ -1,4 +1,4 @@
-/** 0.58.0: the gallery on the location card and in the editor, and the banner scene guard. Mocked data and a tiny fake document: these prove the logic (what a viewer
+/** 0.58.1: the gallery on the location card and in the editor, and the banner scene guard. Mocked data and a tiny fake document: these prove the logic (what a viewer
  *  may see, keys, reorder maths, the editor markup), not the live Foundry UI. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -229,7 +229,7 @@ test('editor source: Gallery block with empty state, header eye, caption, per-im
   assert.match(app, /Save Changes/, 'the one footer is still there');
 });
 test('editor edits are draft edits: captions and eyes mark it unsaved (touch), add/remove set dirty; none call the API', () => {
-  const from = app.indexOf('// 0.58.0: gallery captions'), m = app.slice(from, app.indexOf("for (const el of root.querySelectorAll('[data-toggle]'))", from));
+  const from = app.indexOf('// 0.58.1: gallery captions'), m = app.slice(from, app.indexOf("for (const el of root.querySelectorAll('[data-toggle]'))", from));
   assert.match(m, /galleryUpdate\(this\.draft\.gallery[^;]*\); this\.touch\(\);/);
   assert.equal(/api\(\)\./.test(m), false);
   const act = app.slice(app.indexOf("case 'gallery-add'"), app.indexOf("case 'browse-img'"));

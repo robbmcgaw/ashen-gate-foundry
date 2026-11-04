@@ -28,7 +28,7 @@ test('0.44.3: links to records that exist in the owning module resolve by id, no
   assert.deepEqual(r.bindings,[],'no UUID binding is invented for another module\'s record');
   assert.deepEqual(r.moduleLinks.map(l=>l.target_id),ids);
   assert.equal(r.moduleLinks[0].module,'Codex');
-  assert.equal(r.moduleLinks.at(-1).module,'Utilities');
+  assert.equal(r.moduleLinks.at(-1).module,'Merchants');
   // Required links to existing records resolve too.
   assert.deepEqual(resolveTypedRefs([req('LOC-TEST-PLACE')],empty,[],moduleRecordLookup(fullWorld())).issues,[]);
 });
@@ -37,7 +37,7 @@ test('0.44.3: a record the owning module has not imported yet is informational; 
   const r=resolveTypedRefs([opt('LOC-TEST-LATER'),opt('SHOP-TEST-LATER'),opt('ZZZ-TEST-NONE')],empty,[],moduleRecordLookup(fullWorld()));
   assert.deepEqual(r.issues.map(i=>[i.level,i.message]),[
     ['info','Optional link LOC-TEST-LATER: will link when Codex imports it.'],
-    ['info','Optional link SHOP-TEST-LATER: will link when Utilities imports it.'],
+    ['info','Optional link SHOP-TEST-LATER: will link when Merchants imports it.'],
     ['warning','Optional link ZZZ-TEST-NONE: missing.']
   ]);
   assert.deepEqual(r.moduleLinks,[]);
@@ -78,11 +78,11 @@ test('0.44.3: Manager-owned links keep their old behaviour, and a Manager UUID s
   assert.deepEqual(resolveTypedRefs([opt('LOC-TEST-PLACE')],empty).issues.map(i=>i.message),['Optional link LOC-TEST-PLACE: missing.']);
 });
 
-test('0.44.3: SHOP- is owned by Utilities and informational in the preview too',()=>{
-  assert.equal(ownerModuleFor('SHOP-TEST-STALL').moduleId,'ashen-gate-utilities');
+test('0.44.3: SHOP- is owned by Merchants and informational in the preview too',()=>{
+  assert.equal(ownerModuleFor('SHOP-TEST-STALL').moduleId,'ashen-gate-merchants');
   const g=checkContractGraph([{id:'MAT-TEST-LINKER',entity_type:'Material',scope:'generic_rules',refs:[opt('SHOP-TEST-STALL')]}]);
   assert.deepEqual(g.warnings,[]);
-  assert.deepEqual(g.moduleLinks,['MAT-TEST-LINKER: links to Utilities record SHOP-TEST-STALL (imported separately).']);
+  assert.deepEqual(g.moduleLinks,['MAT-TEST-LINKER: links to Merchants record SHOP-TEST-STALL (imported separately).']);
 });
 
 test('0.44.3: apply pass uses the lookup, logs notes, and keeps pending ids as unresolved optional refs',()=>{
@@ -96,4 +96,17 @@ test('0.44.3: apply pass uses the lookup, logs notes, and keeps pending ids as u
   assert.ok(main.indexOf('applyShops(shopRows')<main.indexOf('moduleRecordLookup(game)'));
   // Feature-detected through public APIs only.
   assert.doesNotMatch(read('../scripts/module-records.js'),/settings\.get|game\.journal|getFlag/);
+});
+
+// ---- Shops moved to Ashen Gate | Merchants (Utilities held them up to 0.48.1) ----
+test('SHOP- records are found in Merchants first and in Utilities\' older api second; neither active reads as the owner being inactive',()=>{
+  const shop=ids=>({shops:{importShops:()=>{},list:()=>ids.map(id=>({id}))}});
+  const world=(merchants,utilities)=>({modules:new Map([['ashen-gate-merchants',merchants],['ashen-gate-utilities',utilities]].filter(([,m])=>m))});
+  const look=(w,id)=>moduleRecordLookup(w)(id);
+  assert.deepEqual(look(world(mod(shop(['SHOP-TEST-NEW'])),mod(shop(['SHOP-TEST-OLD']))),'SHOP-TEST-NEW')?.exists,true);
+  assert.equal(look(world(mod(shop(['SHOP-TEST-NEW'])),mod(shop(['SHOP-TEST-OLD']))),'SHOP-TEST-OLD')?.exists,false,'Merchants is the holder when it can list shops');
+  assert.equal(look(world(undefined,mod(shop(['SHOP-TEST-OLD']))),'SHOP-TEST-OLD')?.exists,true,'Utilities up to 0.48.1');
+  assert.equal(look(world({id:'ashen-gate-merchants',active:true,api:{}},mod(shop(['SHOP-TEST-OLD']))),'SHOP-TEST-OLD')?.exists,true,'Merchants waiting (no shops api): Utilities');
+  const none=look(world(undefined,undefined),'SHOP-TEST-OLD');assert.deepEqual([none.active,none.exists,none.owner.label],[false,false,'Merchants']);
+  assert.equal(look(world({id:'ashen-gate-merchants',active:true,api:{}},undefined),'SHOP-TEST-X').active,true,'an active owner without a list is active but holds nothing');
 });
