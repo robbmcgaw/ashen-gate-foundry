@@ -1,3 +1,16 @@
+## 0.8.0 — 2026-11-04
+
+**The Battle Ledger look.**
+
+- **A new look** for the whole window: parchment (light) or leather and slate (dark) tones, EB Garamond headings and Lato body text, hairline rules, heraldic side colours (azure, crimson, verdigris, amber) with a crest for each side (shield, sword, crown, flame).
+- **Run** opens with a round counter, one tile per side (standing, damage dealt, team hit-point bar) and an objectives row (icon, state word and the latest progress). The Combatants panel gets round portraits and Dmg, Taken and KO columns, with the same status words plus an icon.
+- **Results** opens with a verdict (result, rounds, the winning side's objective) and the **Match MVP** (most damage, as the report always counted it), then one banner per side, winner first, each with a stat table: Dmg, Taken, Hit/Miss, Crit, Heal, KO, status and hit-point bar. On a narrow window the rows become cards. Struck-through names for creatures that are out; every icon has its word.
+- **Setup** keeps its layout and takes the same look; a new **Appearance** sub-tab holds **Use the default look** (per device, applies now) and a line saying what is showing and why.
+- **When it shows:** only when General Manager is absent or on its default skin (`<html data-ag-skin>` absent or `ag-default`) and the setting is off. Any other Manager skin wins, and the window follows a change of skin at once.
+- The default look, behaviour, saved setups, API and reports are unchanged. No animation under reduced motion.
+- **Files:** `styles/battle-sim-skin.css` (every rule scoped to `.bsim-app[data-bsim-skin="ledger"]`), `styles/fonts/` (EB Garamond 500, Lato 400 and 700, Latin subsets, OFL texts). The repo rules gain a narrow written exception for this one file (CLAUDE.md, docs/ui-ux-guidelines.md section 13), and `scripts/ui-lint.mjs` allows px sizes and token colours in that file only.
+- Check in Forge: see the README, Check it in Forge.
+
 ## 0.7.1 — 2026-11-04
 
 **Reactions, survive at 1 HP, Sneak Attack, Action Surge and Cunning Action.**

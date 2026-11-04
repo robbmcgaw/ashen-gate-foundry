@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {idsInTemplate, RULES, STRICT_EXCEPTIONS, statusWords, kitBlocks, lintModule, judgeModule, checkExceptions, checkSizeSets, checkSkinCoverage, contrast} from './ui-lint.mjs';
+import {idsInTemplate, RULES, STRICT_EXCEPTIONS, statusWords, kitBlocks, lintModule, judgeModule, checkExceptions, checkSizeSets, checkSkinCoverage, contrast, skinExempt, SKIN_FILE_EXCEPTIONS} from './ui-lint.mjs';
 
 const kitCss = `/* ag-ui kit 2.0.0 */
 :root { --ag-text-md: 13px; --ag-space-1: 3px; --ag-control-h: 28px; --ag-radius: 8px; }
@@ -209,4 +209,26 @@ test('template-id-text flags ids in text, titles and labels but not wiring or GM
   assert.equal(idsInTemplate('<details><summary>Details</summary><code>{{id}}</code></details>'), 0);
   assert.equal(idsInTemplate('<dd>{{libraryDetail.packageId}}</dd>'), 0);
   assert.equal(idsInTemplate('{{! {{id}} }}<p>ok</p>'), 0);
+});
+
+test('the Battle Sim skin file exception is narrow: one module, one file, tokens only for colour', () => {
+  assert.deepEqual(Object.keys(SKIN_FILE_EXCEPTIONS), ['ashen-gate-battle-sim']);
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-lint-skin-'));
+  const mk = id => {
+    const dir = path.join(parent, id);
+    for (const [rel, text] of Object.entries({
+      'styles/battle-sim-skin.css': `.a {\n  --bsim-bg: #fff;\n  --bsim-shadow: 0 1px rgba(0,0,0,.2);\n}\n.b { color: #fff; font-size: 14px; padding: 4px 8px; }`,
+      'styles/other.css': `.c { color: #fff; font-size: 14px; padding: 4px 8px; }`})) { fs.mkdirSync(path.dirname(path.join(dir, rel)), {recursive: true}); fs.writeFileSync(path.join(dir, rel), text); }
+    return dir;
+  };
+  const sim = lintModule(mk('ashen-gate-battle-sim'), kitBlocks(kitCss));
+  assert.equal(sim.counts['css-colour-literal'], 2, 'colour counts outside token lines: .b in the skin file and .c in the other file');
+  assert.deepEqual(sim.where['css-colour-literal'].map(w => w.split(':')[0]).sort(), ['styles/battle-sim-skin.css', 'styles/other.css']);
+  assert.equal(sim.counts['css-raw-font-size'], 1, 'px font sizes are allowed in the skin file only');
+  assert.equal(sim.where['css-raw-font-size'][0].split(':')[0], 'styles/other.css');
+  assert.equal(sim.counts['css-raw-px-box'], 1);
+  const stranger = lintModule(mk('ashen-gate-other'), kitBlocks(kitCss));
+  assert.equal(stranger.counts['css-raw-font-size'], 2, 'another module gets no exception, even for a file of the same name');
+  assert.equal(stranger.counts['css-colour-literal'], 4);
+  assert.equal(skinExempt('ashen-gate-battle-sim', 'styles/battle-sim-skin.css', 'css-legacy-alias', 'x'), false, 'other rules stay strict in the skin file');
 });

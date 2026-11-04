@@ -7,6 +7,13 @@ import {skipLabel} from './skips.mjs';
 import {AI_GROUPS, groupFoldKey, groupDiffers} from './priorities.mjs';
 import {describe} from './log.mjs';
 import {MAX_SIDES, SIDE_KEYS} from './constants.mjs';
+import {skinStatusText} from './skin.mjs';
+
+/** Battle Ledger decoration. These render in every look but only the Battle Ledger stylesheet shows them (battle-sim.css hides them). */
+const CRESTS = {a: 'shield', b: 'sword', c: 'crown', d: 'flame'};
+export const crestHtml = key => `<span class="bsim-crest" data-crest="${CRESTS[key] ?? 'shield'}" aria-hidden="true"></span>`;
+export const iconHtml = name => `<span class="bsim-ic" data-ic="${esc(name)}" aria-hidden="true"></span>`;
+const initialsOf = name => { const w = String(name ?? '').replace(/^\[[^\]]*\]\s*/, '').split(/\s+/).filter(Boolean); return ((w.length > 1 ? w[0][0] + w[1][0] : (w[0] ?? '').slice(0, 2)) || '?').toUpperCase(); };
 
 const icon = c => (c ? `<i class="${esc(c)}" aria-hidden="true"></i> ` : '');
 export const btn = (action, label, {kind = '', ic = '', data = {}, disabled = false, tip = ''} = {}) =>
@@ -44,6 +51,12 @@ function sceneTab(c) {
   return `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">${esc(s.name)}</h3><span class="ag-badge">Live scene</span>${head}</div>
     <p class="ag-field__hint">A simulation runs only on a sim scene, so your real scenes and actors stay untouched. Pick one way to get one.</p>
     <div class="ag-card__actions">${btn('make-copy', 'Make a test copy of this scene…', {ic: 'fa-solid fa-copy'})}${btn('mark-scene', 'Mark this scene as a sim scene…', {ic: 'fa-solid fa-map-pin'})}</div></div>${list}`;
+}
+
+function appearanceTab(c) {
+  return `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Look</h3><span class="ag-badge ag-badge--accent bsim-now">Applies now</span></div>
+    ${checkbox('look:useDefault', 'Use the default look', c.useDefaultLook === true, 'Turn on to show Battle Sim in the standard Ashen Gate look instead of the Battle Ledger look. Kept on this device only.')}
+    <p class="ag-notice ag-notice--info bsim-look-status" role="status"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span>${esc(skinStatusText(c.skin, {managerPresent: c.managerPresent === true}))}</span></p></div>`;
 }
 
 const sideOptions = (sides, value, {first = ''} = {}) => `${first}${sides.map(s => `<option value="${s.key}"${value === s.key ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}<option value="${OUT}"${value === OUT || value === '' && !first ? ' selected' : ''}>Sits out</option>`;
@@ -149,10 +162,10 @@ function rulesTab(c) {
 }
 
 export function setupHtml(c) {
-  const tabs = [{id: 'scene', label: 'Scene'}, {id: 'sides', label: 'Sides'}, {id: 'creatures', label: 'Creatures', count: c.tokens.length}, {id: 'rules', label: 'Rules'}];
-  const body = {scene: sceneTab, sides: sidesTab, creatures: creaturesTab, rules: rulesTab}[c.subtab] ?? sceneTab;
+  const tabs = [{id: 'scene', label: 'Scene'}, {id: 'sides', label: 'Sides'}, {id: 'creatures', label: 'Creatures', count: c.tokens.length}, {id: 'rules', label: 'Rules'}, {id: 'appearance', label: 'Appearance'}];
+  const body = {scene: sceneTab, sides: sidesTab, creatures: creaturesTab, rules: rulesTab, appearance: appearanceTab}[c.subtab] ?? sceneTab;
   return `${subTabs({group: 'bsim-setup', label: 'Setup sections', tabs, selected: c.subtab})}
-    <div ${tabPanelAttrs('bsim-setup', c.subtab)} class="bsim-panel ag-scroll" data-keep="setup-panel">${c.scene?.sim || c.subtab === 'scene' ? body(c) : sceneTab(c)}</div>`;
+    <div ${tabPanelAttrs('bsim-setup', c.subtab)} class="bsim-panel ag-scroll" data-keep="setup-panel">${c.scene?.sim || c.subtab === 'scene' || c.subtab === 'appearance' ? body(c) : sceneTab(c)}</div>`;
 }
 
 /** One log line, as HTML. */
@@ -182,6 +195,8 @@ const HP_WORDS = {healthy: 'Healthy', bloodied: 'Bloodied', critical: 'Critical'
 export function hpBand(hp, max) { const f = max > 0 ? hp / max : 0; return f <= 0.25 ? 'critical' : f <= 0.5 ? 'bloodied' : 'healthy'; }
 const BAND_TONE = {healthy: 'ok', bloodied: 'warn', critical: 'danger'};
 const stateWord = (c, activeId) => ({dead: 'Dead', down: 'Down', stable: 'Stable', fled: 'Fled'}[c.state] ?? (c.id === activeId ? 'Acting' : 'Waiting'));
+const STATE_ICON = {Acting: 'act', Waiting: 'prog', Down: 'down', Stable: 'stable', Dead: 'dead', Fled: 'fled'};
+const statCell = (label, v) => `<span class="bsim-stat"><span class="bsim-stat__v">${v}</span><span class="bsim-stat__k">${label}</span></span>`;
 const sideIndex = (sides, key) => Math.max(0, sides.findIndex(x => x.key === key));
 
 /** One health bar: the kit meter with the numbers and a word beside it, so colour is never the only signal. */
@@ -196,27 +211,68 @@ export function hpBar(c, {label = 'Hit points'} = {}) {
 }
 
 /** The creatures, grouped by side (winner order is not used here), in roster order or by initiative within each side. */
-export function combatantsListHtml({list = [], sides = [], activeId = null, order = 'roster', statusInfo = () => null} = {}) {
+export function combatantsListHtml({list = [], sides = [], activeId = null, order = 'roster', statusInfo = () => null, stats = null} = {}) {
   if (!list.length) return '<div class="ag-empty"><p class="ag-empty__title">No combatants yet</p><p class="ag-empty__text">They appear here when the run starts.</p></div>';
   return sides.map(side => {
     let rows = list.filter(c => c.side === side.key);
     if (!rows.length) return '';
     if (order === 'initiative') rows = [...rows].sort((a, b) => (b.initiative ?? -Infinity) - (a.initiative ?? -Infinity) || a.name.localeCompare(b.name));
     const standing = rows.filter(c => c.state === 'up').length;
-    return `<section class="bsim-group bsim-side--${side.key}" aria-label="${esc(side.name)}"><h4 class="bsim-group__head"><span class="ag-badge bsim-chip bsim-side--${side.key}">${esc(side.name)}</span> <span class="ag-field__hint">${standing} of ${rows.length} standing</span></h4>
+    return `<section class="bsim-group bsim-side--${side.key}" aria-label="${esc(side.name)}"><h4 class="bsim-group__head">${crestHtml(side.key)}<span class="ag-badge bsim-chip bsim-side--${side.key}">${esc(side.name)}</span> <span class="ag-field__hint">${standing} of ${rows.length} standing</span></h4>
       <ul class="bsim-combatants">${rows.map(c => {
         const conds = (c.statuses ?? []).filter(id => id !== 'concentrating').map(id => statusInfo(id)).filter(Boolean);
         const conc = (c.statuses ?? []).includes('concentrating');
         return `<li class="bsim-combatant${c.id === activeId ? ' is-active' : ''}${c.state !== 'up' ? ' is-out' : ''}">
-          ${c.img ? `<img class="bsim-thumb" src="${esc(c.img)}" alt="">` : '<span class="bsim-thumb" aria-hidden="true"></span>'}
+          ${c.img ? `<img class="bsim-thumb" src="${esc(c.img)}" alt="">` : `<span class="bsim-thumb" aria-hidden="true"><span class="bsim-skin-only">${esc(initialsOf(c.name))}</span></span>`}
           <span class="bsim-combatant__main"><span class="bsim-combatant__name">${esc(c.name)}</span>
-            <span class="bsim-combatant__meta"><span class="ag-badge${c.id === activeId ? ' ag-badge--accent' : ''}">${stateWord(c, activeId)}</span> AC ${esc(c.ac ?? '-')}${c.initiative !== null && c.initiative !== undefined ? ` · Initiative ${esc(Math.round(c.initiative * 100) / 100)}` : ''}</span>
-            ${hpBar(c)}
+            <span class="bsim-combatant__meta"><span class="ag-badge${c.id === activeId ? ' ag-badge--accent' : ''}">${iconHtml(STATE_ICON[stateWord(c, activeId)])}${stateWord(c, activeId)}</span> AC ${esc(c.ac ?? '-')}${c.initiative !== null && c.initiative !== undefined ? ` · Initiative ${esc(Math.round(c.initiative * 100) / 100)}` : ''}</span>
+            ${stats ? (s => `<span class="bsim-cstats bsim-skin-only">${statCell('Dmg', s?.dealt ?? 0)}${statCell('Taken', s?.taken ?? 0)}${statCell('KO', s?.kills ?? 0)}</span>`)(stats.get?.(c.id)) : ''}
+            <span class="bsim-hp">${hpBar(c)}</span>
             ${c.state === 'down' && c.death ? `<span class="bsim-death">Death saves: ${c.death.success} of 3 successes, ${c.death.failure} of 3 failures</span>` : ''}
             ${conds.length || conc ? `<span class="bsim-conds">${conc ? '<span class="ag-badge ag-badge--accent">Concentrating</span> ' : ''}${conds.map(i => `<span class="bsim-cond">${i.img ? `<img src="${esc(i.img)}" alt="" width="16" height="16">` : ''} ${esc(i.name)}</span>`).join(' ')}</span>` : ''}
           </span></li>`;
       }).join('')}</ul></section>`;
   }).join('');
+}
+
+/** Standing, damage dealt and team hit points per side, from the latest snapshot and the per-creature stats. Pure. */
+export function sideScores({sides = [], combatants = [], stats = null} = {}) {
+  return sides.map(s => {
+    const mine = combatants.filter(x => x.side === s.key);
+    const get = x => stats?.get?.(x.id);
+    return {key: s.key, name: s.name, total: mine.length, standing: mine.filter(x => x.state === 'up').length,
+      hp: mine.reduce((n, x) => n + (x.state === 'up' ? Math.max(0, x.hp ?? 0) : 0), 0), max: mine.reduce((n, x) => n + Math.max(0, x.maxHp ?? 0), 0),
+      dealt: mine.reduce((n, x) => n + (get(x)?.dealt ?? 0), 0)};
+  });
+}
+
+/** What an objective row shows: the label, the latest progress text from the report events, and a state (icon and word). */
+export function objectiveRows({sides = [], events = [], finished = false} = {}) {
+  const end = events.find(e => e.kind === 'end');
+  return sides.filter(s => s.objective && s.objective.kind !== 'defeat').map(s => {
+    const mine = events.filter(e => e.kind === 'objective' && e.side === s.key);
+    const last = mine.filter(e => e.phase !== 'start').at(-1) ?? mine[0];
+    const mark = end?.objective?.side === s.key ? (end.objective.result === 'won' ? ['met', 'Achieved'] : ['failed', 'Failed']) : null;
+    const [state, word] = mark ?? (finished ? ['na', 'Not achieved'] : ['prog', 'In progress']);
+    return {key: s.key, name: s.name, label: OBJECTIVES[s.objective.kind] ?? s.objective.kind, text: last?.text ?? '', state, word};
+  });
+}
+
+/** The Run tab's score header: round shield, a tile per side and the objectives row. Shown only in the Battle Ledger look. */
+export function scoreHtml(c) {
+  const sides = c.draft?.sides ?? [], r = c.run ?? {round: 0, events: []};
+  const cap = c.draft?.rules?.roundCap ?? 30;
+  const scores = sideScores({sides, combatants: c.combatants ?? [], stats: c.stats});
+  const tiles = scores.map(s => {
+    const pct = s.max ? Math.min(100, Math.round(s.hp / s.max * 100)) : 0;
+    return `<div class="bsim-tile bsim-side--${esc(s.key)}${s.total && !s.standing ? ' is-out' : ''}"><span class="bsim-tile__name">${crestHtml(s.key)}${esc(s.name)}</span>
+      <span class="bsim-tile__stat">${s.standing} of ${s.total} standing · ${s.dealt} damage</span>
+      <span class="bsim-tile__bar" role="progressbar" aria-label="Team hit points, ${esc(s.name)}" aria-valuemin="0" aria-valuemax="${s.max}" aria-valuenow="${s.hp}" aria-valuetext="${s.hp} of ${s.max} hit points"><i style="width:${pct}%"></i></span>
+      <span class="bsim-tile__stat">Team HP ${s.hp}/${s.max}</span></div>`;
+  }).join('');
+  const rows = objectiveRows({sides, events: r.events ?? [], finished: r.status === 'finished'});
+  const obj = rows.length ? `<ul class="bsim-objrow" aria-label="Objectives">${rows.map(o => `<li class="bsim-obj bsim-side--${esc(o.key)}"><span class="bsim-obj__g">${crestHtml(o.key)}</span><span class="bsim-obj__t"><b>${esc(o.name)}</b><span>${esc(o.label)}${o.text ? `. ${esc(o.text)}` : ''}</span></span><span class="bsim-obj__state is-${o.state}">${iconHtml(o.state)}${esc(o.word)}</span></li>`).join('')}</ul>` : '';
+  return `<div class="bsim-scorebar"><div class="bsim-roundbox" role="group" aria-label="Round ${r.round ?? 0} of ${cap}"><span class="bsim-roundbox__k">Round</span><span class="bsim-roundbox__v">${String(r.round ?? 0).padStart(2, '0')}<small> / ${cap}</small></span></div><div class="bsim-tiles">${tiles}</div></div>${obj}`;
 }
 
 export function runHtml(c) {
@@ -230,9 +286,9 @@ export function runHtml(c) {
     : `<div class="ag-empty"><p class="ag-empty__title">Nothing has run yet</p><p class="ag-empty__text">Choose Run simulation. Each move, attack and spell appears here as it happens, and the tokens act on the scene.</p></div>`;
   const panel = `<section class="bsim-panel-combatants" aria-label="Combatants"><div class="ag-section__head"><h3 class="ag-section__title">Combatants</h3>
     <div class="ag-segmented" role="radiogroup" aria-label="Order">${[['roster', 'Roster'], ['initiative', 'Initiative']].map(([k, l]) => `<button type="button" role="radio" aria-checked="${c.order === k}" tabindex="${c.order === k ? 0 : -1}" data-action="combatant-order" data-order="${k}" class="${c.order === k ? 'active' : ''}">${l}</button>`).join('')}</div></div>
-    <div class="bsim-combatants-list" data-keep="combatants" data-combatants>${combatantsListHtml({list: c.combatants ?? [], sides: c.draft.sides, activeId: c.activeId, order: c.order, statusInfo: c.statusInfo})}</div></section>`;
+    <div class="bsim-combatants-list" data-keep="combatants" data-combatants>${combatantsListHtml({list: c.combatants ?? [], sides: c.draft.sides, activeId: c.activeId, order: c.order, statusInfo: c.statusInfo, stats: c.stats})}</div></section>`;
   const note = !running ? `<p class="ag-field__hint">Other installed modules may react to the sim's combat, for example movement restrictions or targeting helpers. Results lists any writes to real actors that Battle Sim blocked or allowed.</p>` : '';
-  return `${toolbar}${status}<div class="bsim-run">${panel}<div class="bsim-run__log">${log}</div></div>${note}`;
+  return `${toolbar}${status}<div class="bsim-score bsim-skin-only" data-score>${scoreHtml(c)}</div><div class="bsim-run">${panel}<div class="bsim-run__log">${log}</div></div>${note}`;
 }
 export const statusLabel = s => ({idle: 'Ready', running: 'Running', paused: 'Paused', finished: 'Finished'}[s] ?? 'Ready');
 
@@ -246,6 +302,51 @@ export function bannerHtml(s, rep) {
       <dt>Rounds survived</dt><dd>${s.survived ?? 0} of ${rep.rounds}</dd><dt>First to fall</dt><dd>${s.firstFall ? `${esc(s.firstFall.name)} (round ${s.firstFall.round})` : 'Nobody'}</dd><dt>Most damage</dt><dd>${s.mvp ? `${esc(s.mvp.name)} (${s.mvp.dealt})` : 'Nobody dealt damage'}</dd>
       ${s.objective ? `<dt>Objective</dt><dd>${esc(s.objective.label)}: <strong>${esc(s.objective.result)}</strong>. ${esc(s.objective.text)}</dd>` : ''}</dl>
     <ul class="bsim-minibars">${s.creatures.map(x => `<li class="bsim-minibar"><span class="bsim-minibar__name">${esc(x.name)}</span>${hpBar({...x, tempHp: 0}, {label: 'Final hit points'})}</li>`).join('')}</ul></section>`;
+}
+
+const END_STATE = {up: 'Standing', down: 'Down', stable: 'Stable', dead: 'Dead', fled: 'Fled'};
+const END_ICON = {up: 'up', down: 'down', stable: 'stable', dead: 'dead', fled: 'fled'};
+const RESULT_ICON = {Winner: 'crown', Defeated: 'dead', Fled: 'fled', Draw: 'na', Stopped: 'na'};
+
+/** The Match MVP: the creature that dealt the most damage over the whole fight (damage only, as the per-side figure always did). */
+export function matchMvp(rep) {
+  const all = (rep?.sides ?? []).flatMap(s => (s.creatures ?? []).map(x => ({...x, sideName: s.name, sideKey: s.key})));
+  const top = [...all].sort((a, b) => b.dealt - a.dealt || b.kills - a.kills)[0];
+  return top && top.dealt > 0 ? top : null;
+}
+
+/** Verdict: the result in large type, the round count, the winner's objective and the Match MVP. Battle Ledger look only. */
+export function verdictHtml(rep) {
+  const win = rep.sides?.find(s => s.key === rep.winner) ?? null;
+  const mvp = matchMvp(rep);
+  const title = rep.winnerName ? `<span class="bsim-verdict__crown">${iconHtml('crown')}</span><em>${esc(rep.winnerName)}</em> wins` : esc(rep.stopped ? 'Stopped' : 'Draw');
+  const obj = win?.objective ? `<span>Objective: <b>${esc(win.objective.result)}</b>, ${esc(win.objective.label)}</span>` : '';
+  return `<section class="bsim-verdict bsim-skin-only${win ? ` bsim-side--${esc(win.key)}` : ''}" aria-label="Result"><h2 class="bsim-verdict__title">${title}</h2>
+    <p class="bsim-verdict__sub"><span><b>${rep.rounds} ${rep.rounds === 1 ? 'round' : 'rounds'}</b></span>${obj}<span>${esc(rep.reason)}</span>
+    <span class="bsim-mvp">${iconHtml('laurel')}Match MVP: <b>${mvp ? `${esc(mvp.name)} (${esc(mvp.sideName)})` : 'Nobody dealt damage'}</b>${mvp ? `, ${mvp.dealt} damage, ${mvp.kills} ${mvp.kills === 1 ? 'knockout' : 'knockouts'}` : ''}</span></p></section>`;
+}
+
+/** One banner and one stat table per side, the winner first (the report already orders them). Battle Ledger look only. */
+export function ledgersHtml(rep) {
+  const mvp = matchMvp(rep);
+  const head = ['#|Rank', 'Creature', 'Status', 'Hit points', 'Dmg|Damage dealt', 'Taken|Damage taken', 'Hit/Miss|Hits and misses', 'Crit|Critical hits', 'Heal|Healing given', 'KO|Knockouts'];
+  return `<div class="bsim-ledgers bsim-skin-only">${(rep.sides ?? []).map((s, i) => {
+    const status = s.status ?? 'Draw';
+    const members = [...(s.creatures ?? [])].sort((a, b) => b.dealt - a.dealt || b.kills - a.kills);
+    const healed = members.reduce((n, x) => n + (x.healGiven ?? 0), 0);
+    const rows = members.map((x, j) => {
+      const isMvp = mvp && x.id === mvp.id;
+      return `<div class="bsim-srow bsim-side--${esc(s.key)}${isMvp ? ' is-mvp' : ''}${x.state !== 'up' ? ' is-out' : ''}" role="row"><span class="bsim-srow__n" role="cell">${j + 1}</span>
+        <span class="bsim-srow__who" role="cell"><span class="bsim-srow__name">${esc(x.name)}</span>${isMvp ? `<span class="bsim-mvp-tag">${iconHtml('laurel')}MVP</span>` : ''}</span>
+        <span class="bsim-srow__state" role="cell"><span class="bsim-state is-${esc(x.state)}">${iconHtml(END_ICON[x.state] ?? 'na')}${esc(END_STATE[x.state] ?? x.state)}</span></span>
+        <span class="bsim-srow__hp bsim-hp" role="cell">${hpBar({...x, tempHp: 0}, {label: 'Final hit points'})}</span>
+        <span class="bsim-srow__stats">${[['Dmg', x.dealt], ['Taken', x.taken], ['Hit/Miss', `${x.hits}/${x.misses}`], ['Crit', x.crits], ['Heal', x.healGiven], ['KO', x.kills]].map(([k, v]) => `<span class="bsim-num" role="cell" data-label="${k}">${v}</span>`).join('')}</span></div>`;
+    }).join('');
+    return `<section class="bsim-ledger bsim-side--${esc(s.key)}" aria-label="${esc(s.name)}, ${esc(status)}">
+      <header class="bsim-lbanner" data-rank="${i + 1}">${crestHtml(s.key)}<h3 class="bsim-lbanner__name">${esc(s.name)}</h3><span class="bsim-res">${iconHtml(RESULT_ICON[status] ?? 'na')}${esc(status)}</span>
+        <p class="bsim-tot"><span><b>${s.standing}/${s.creatures.length}</b> standing</span><span><b>${s.dealt}</b> dealt</span><span><b>${s.taken}</b> taken</span><span><b>${s.kills ?? 0}</b> ${(s.kills ?? 0) === 1 ? 'knockout' : 'knockouts'}</span><span><b>${healed}</b> healed</span>${s.objective ? `<span>Objective <b>${esc(s.objective.result)}</b></span>` : ''}</p></header>
+      <div class="bsim-board" role="table" aria-label="${esc(s.name)} stats"><div role="rowgroup"><div class="bsim-srow bsim-srow--head" role="row">${head.map(h => { const [a, b] = h.split('|'); return `<span role="columnheader"${b ? ` aria-label="${esc(b)}"` : ''}>${esc(a)}</span>`; }).join('')}</div></div><div role="rowgroup">${rows}</div></div></section>`;
+  }).join('')}</div>`;
 }
 
 export function resultsHtml(c) {
@@ -263,7 +364,7 @@ export function resultsHtml(c) {
   const timeline = `<details class="ag-fold"><summary class="ag-fold__summary"><span class="ag-fold__title">Round timeline</span><span class="ag-fold__count">${rep.timeline.length}</span></summary><div class="ag-fold__body">${rep.timeline.map(t => `<div class="bsim-round"><h4>Round ${t.round}</h4>${t.notes.length ? `<ul>${t.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '<p class="ag-field__hint">Nobody fell or fled.</p>'}${t.hp ? `<p class="ag-field__hint">HP at the end: ${t.hp.map(h => `${esc(h.name)} ${h.hp}`).join(', ')}.</p>` : ''}</div>`).join('')}</div></details>`;
   const effectsTable = rep.effects?.length ? `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">Conditions and effects</h3></div><div class="ag-table-wrap"><table class="ag-table"><thead><tr><th scope="col">Effect</th><th scope="col">Applied</th><th scope="col">Did not apply</th><th scope="col">Ended</th></tr></thead><tbody>${rep.effects.map(e => `<tr><th scope="row">${esc(e.name)}</th><td>${e.applied}</td><td>${e.blocked}</td><td>${e.ended}</td></tr>`).join('')}</tbody></table></div></div>` : '';
   const progress = rep.objectiveRounds?.length ? `<details class="ag-fold"><summary class="ag-fold__summary"><span class="ag-fold__title">Objective progress</span><span class="ag-fold__count">${rep.objectiveRounds.length}</span></summary><div class="ag-fold__body">${rep.objectiveRounds.map(r => `<div class="bsim-round"><h4>${r.final ? `When the fight ended (round ${r.round})` : `End of round ${r.round}`}</h4><ul>${r.items.map(i => `<li><strong>${esc(i.name)}:</strong> ${esc(i.text)}</li>`).join('')}</ul></div>`).join('')}</div></details>` : '';
-  return `${head}${needs}${banners}${writes}${tables}${effectsTable}${skippedTable}${progress}${timeline}`;
+  return `<div class="bsim-kit-only">${head}</div>${verdictHtml(rep)}${needs}<div class="bsim-banners-kit bsim-kit-only">${banners}</div>${ledgersHtml(rep)}${writes}<div class="bsim-kit-only">${tables}</div>${effectsTable}${skippedTable}${progress}${timeline}`;
 }
 
 export function footerHtml(c) {
