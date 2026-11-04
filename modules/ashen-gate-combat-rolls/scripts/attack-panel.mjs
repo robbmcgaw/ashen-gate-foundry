@@ -4,7 +4,7 @@
    (`dnd5e.preRollAttackV2`, `dnd5e.preRollDamageV2`) we hand it a class whose `configure` shows the panel instead. dnd5e then evaluates, posts the chat
    message and consumes ammunition exactly as before; we never call Activity#use, so uses and resources are consumed once, by dnd5e, in the use step.
    Fail-soft: any missing API or thrown error falls back to the dialog class dnd5e had chosen, with one console warning. */
-import {ID, VERSION, escapeHTML as E} from './core.mjs';
+import {ID, VERSION, escapeHTML as E} from './constants.mjs';
 import {button, tip, focusKey, restoreFocus, guardKeys} from './ui-parts.mjs';
 import {bindRadioGroups} from './ag-html.mjs';
 import {infoDialog, confirmDialog} from './ag-dialogs.mjs';
@@ -59,15 +59,15 @@ export const setGrantBridge = fn => { grantBridge = typeof fn === 'function' ? f
 const diceMemory = () => safe(() => game.settings.get(ID, SETTING.DICE) ?? {}, {});
 const rememberedMode = () => safe(() => game.settings.get(ID, SETTING.MODE), '');
 export function registerAttackPanelSettings() {
-  game.settings.register(ID, SETTING.ENABLED, {name: 'Utilities: Use the Combat Rolls panel', scope: 'client', config: false, type: Boolean, default: true});
-  game.settings.register(ID, SETTING.AUTO, {name: 'Utilities: Combat Rolls panel auto-advance', scope: 'client', config: false, type: Boolean, default: true, onChange: () => panel?.rendered && panel.render().catch(() => {})});
-  game.settings.register(ID, SETTING.MODE, {name: 'Utilities: Combat Rolls panel roll mode', scope: 'client', config: false, type: String, default: ''});
-  game.settings.register(ID, SETTING.POSITION, {name: 'Utilities: Combat Rolls panel position', scope: 'client', config: false, type: Object, default: {}});
-  game.settings.register(ID, SETTING.HIDDEN, {name: 'Utilities: Combat Rolls panel options you hide', scope: 'client', config: false, type: Object, default: {}});
-  game.settings.register(ID, SETTING.SHOW_AC_MISS, {name: 'Utilities: Combat Rolls panel shows AC on misses (GM)', scope: 'client', config: false, type: Boolean, default: false});
-  game.settings.register(ID, SETTING.AUTO_MODE, {name: 'Utilities: Auto-detect advantage and disadvantage in the Combat Rolls panel', scope: 'client', config: false, type: Boolean, default: true});
-  game.settings.register(ID, SETTING.CAST, {name: 'Utilities: Combat Rolls panel starts with the Cast step', scope: 'client', config: false, type: Boolean, default: true});
-  game.settings.register(ID, SETTING.DICE, {name: 'Utilities: Combat Rolls panel remembered bonus dice', scope: 'client', config: false, type: Object, default: {}});
+  game.settings.register(ID, SETTING.ENABLED, {name: 'Combat Rolls: Use the Combat Rolls panel', scope: 'client', config: false, type: Boolean, default: true});
+  game.settings.register(ID, SETTING.AUTO, {name: 'Combat Rolls: Combat Rolls panel auto-advance', scope: 'client', config: false, type: Boolean, default: true, onChange: () => panel?.rendered && panel.render().catch(() => {})});
+  game.settings.register(ID, SETTING.MODE, {name: 'Combat Rolls: Combat Rolls panel roll mode', scope: 'client', config: false, type: String, default: ''});
+  game.settings.register(ID, SETTING.POSITION, {name: 'Combat Rolls: Combat Rolls panel position', scope: 'client', config: false, type: Object, default: {}});
+  game.settings.register(ID, SETTING.HIDDEN, {name: 'Combat Rolls: Combat Rolls panel options you hide', scope: 'client', config: false, type: Object, default: {}});
+  game.settings.register(ID, SETTING.SHOW_AC_MISS, {name: 'Combat Rolls: Combat Rolls panel shows AC on misses (GM)', scope: 'client', config: false, type: Boolean, default: false});
+  game.settings.register(ID, SETTING.AUTO_MODE, {name: 'Combat Rolls: Auto-detect advantage and disadvantage in the Combat Rolls panel', scope: 'client', config: false, type: Boolean, default: true});
+  game.settings.register(ID, SETTING.CAST, {name: 'Combat Rolls: Combat Rolls panel starts with the Cast step', scope: 'client', config: false, type: Boolean, default: true});
+  game.settings.register(ID, SETTING.DICE, {name: 'Combat Rolls: Combat Rolls panel remembered bonus dice', scope: 'client', config: false, type: Object, default: {}});
 }
 
 /* ---------- install ---------- */
@@ -1067,7 +1067,7 @@ export function panelHelpHtml() {
     + `<ul><li>The Result step shows Hit or Miss only. A target's AC is shown after a hit, never after a miss (the GM can turn on AC on misses in Rolls).</li><li><strong>Auto-advance</strong> moves to damage by itself when the attack hits a target (kept for you on this browser). Off, the panel waits on the result with Continue to damage.</li>`
     + `<li><strong>Triple advantage</strong> rolls three d20 and keeps the highest, when you roll with Advantage.</li>`
     + `<li><strong>Critical hit</strong> is ticked for a critical attack roll. Other cases (a Paralyzed or Unconscious target within 5 feet) are suggested in a note, and you can always tick it yourself.</li>`
-    + `<li><strong>Use dnd5e's dialogs</strong> in the window menu opens dnd5e's own window for this roll. Turn the panel off for good in Utilities, Rolls, Combat Rolls panel.</li>`
+    + `<li><strong>Use dnd5e's dialogs</strong> in the window menu opens dnd5e's own window for this roll. Turn the panel off for good in the Combat Rolls options (Configure Settings, Ashen Gate | Combat Rolls).</li>`
     + `<li><strong>Bonus dice</strong> (Bless, Bane, Bardic Inspiration, Hex and similar) appear only when your character has the effect and dnd5e is not already counting it. Tick one to add its die to the roll. Bardic Inspiration is switched off after you roll with it. If its die size cannot be told, pick it once; it is remembered for the character.</li>`
     + `<li><strong>Cover</strong> on the target (half +2, three-quarters +5) is already in its AC; the result shows it. Pick a different cover per target on the Attack step if the token is wrong. Total cover cannot be targeted. The roll itself does not change.</li>`
     + `<li><strong>Once-per-turn damage</strong> such as Sneak Attack is a tick on the Damage step. After you roll damage with it ticked it shows Used this turn until your next turn in combat, the end of combat, or Reset. Outside combat it stays until Reset or the next combat round.</li>`

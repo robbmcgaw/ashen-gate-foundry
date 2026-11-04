@@ -3,8 +3,8 @@ import {MODULE_ID, VERSION} from './constants.mjs';
 import {windowSize, bindTablist, bindRadioGroups, bindFileButtons, fileButton, uiState, generateId, idSlug} from './ag-html.mjs';
 import {confirmDialog, confirmDanger, formDialog, infoDialog, checklistDialog, guardDirty, esc} from './ag-dialogs.mjs';
 import {windowHtml, tabsFor, popupHtml} from './view.mjs';
-import {checkPlanEntry, toRequest} from './plan.mjs';
-import {scribingCost, countLabel, extendedValue} from './rules.mjs';
+import {checkPlanEntry, createPlanStore, submitDrafts, planCostFor} from './plan.mjs';
+import {countLabel, extendedValue} from './rules.mjs';
 import {PERIOD_TYPES, INTERVAL_TYPES, PAY_SOURCES, PAY_LABELS, KINDS, KIND_LABELS} from './constants.mjs';
 import {capture, restore} from './keep-view.mjs';
 import {helpHtml} from './help.mjs';
@@ -42,9 +42,9 @@ export class DowntimeApp extends Base {
     this.isGM = this.env.game?.user?.isGM === true;
     this.tab = 'downtime';
     this.subtab = this.ui.get('setup-tab', 'periods', ['periods', 'scribing', 'camp', 'access']);
-    this.actorId = null;
+    this.openCamp = deps.openCamp ?? (async () => {});
+    this.plan = deps.plan ?? createPlanStore(); // shared with the Camp view when both are open
     this.planForm = blankForm();
-    this.drafts = [];
     this.planError = '';
     this.periodDraft = null;
     this.periodError = '';
@@ -54,6 +54,10 @@ export class DowntimeApp extends Base {
   }
 
   // ---------- context ----------
+  get drafts() { return this.plan.drafts; }
+  set drafts(list) { this.plan.drafts = list; }
+  get actorId() { return this.plan.actorId; }
+  set actorId(id) { this.plan.actorId = id; }
   get cfg() { return this.service.config(); }
   isDirty() {
     if (this.tab === 'downtime') return this.drafts.length > 0;
@@ -75,8 +79,7 @@ export class DowntimeApp extends Base {
     const ch = model.characters.find(x => x.actorId === this.actorId) ?? model.characters[0] ?? null;
     if (ch) this.actorId = ch.actorId;
     const act = model.offered.find(a => a.id === this.planForm.activityId);
-    let planCost = null, planLevelInvalid = false;
-    if (act?.kind === 'scribing' && this.planForm.level !== '') { const s = scribingCost(Number(this.planForm.level), this.cfg); if (s.error) planLevelInvalid = true; else planCost = s; }
+    const {planCost, planLevelInvalid} = planCostFor(act, this.planForm, this.cfg);
     const dirty = this.isDirty();
     dirty ? this.guard.markDirty() : this.guard.markClean();
     return {
@@ -184,6 +187,7 @@ export class DowntimeApp extends Base {
     const s = this.service;
     switch (action) {
       case 'retry': return this.redraw();
+      case 'open-camp': return this.openCamp();
       case 'help': return infoDialog('Downtime help', helpHtml());
       // ----- player plan -----
       case 'plan-add': return this.planAdd();
@@ -238,11 +242,7 @@ export class DowntimeApp extends Base {
     return this.redraw();
   }
   async planSubmit() {
-    const failed = [];
-    for (const d of [...this.drafts]) {
-      try { await this.service.request(toRequest(this.actorId, d)); this.drafts.splice(this.drafts.indexOf(d), 1); }
-      catch (err) { failed.push(`${d.name}: ${err.message}`); }
-    }
+    const {failed} = await submitDrafts(this.service, this.actorId, this.drafts);
     if (failed.length) { this.planError = failed.join(' '); this.notify('warn', 'Some activities could not be sent. They are still in your plan.'); }
     else this.notify('info', 'Sent to the GM.');
     return this.redraw();

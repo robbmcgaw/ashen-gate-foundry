@@ -8,7 +8,7 @@ import {PLAYER_ACCESS_CONTRACT, accessState, setPlayerAccess} from './player-acc
 import {refuse} from './guards.mjs';
 import {MODULE_ID} from './constants.mjs';
 
-export function createApi({service, open, game}) {
+export function createApi({service, open, openCamp = async () => {}, game}) {
   const flat = input => {
     if (!input || typeof input !== 'object' || Array.isArray(input)) refuse('Choose an activity first.');
     const {inputs, ...rest} = input;
@@ -19,6 +19,8 @@ export function createApi({service, open, game}) {
     contract: CONTRACT,
     sourceSchema: SOURCE_SCHEMA,
     open,
+    /** Opens the Camp view (full-screen campsite) on this screen. */
+    openCamp,
     /** The open period as this viewer may see it, or null. */
     getPeriod: () => service.getPeriod(),
     /** {total, spent, remaining, unit} for a character the viewer owns (or any, for the GM); null when there is no open period. */
@@ -43,6 +45,7 @@ export function createApi({service, open, game}) {
       createPeriod: input => service.createPeriod(input),
       updatePeriod: patch => service.updatePeriod(patch),
       presentPeriod: () => service.presentPeriod(),
+      setCampOpen: open => service.setCampOpen(open),
       closePeriod: () => service.closePeriod(),
       requests: () => service.listRequests(),
       approve: (id, adj) => service.approve(id, adj),

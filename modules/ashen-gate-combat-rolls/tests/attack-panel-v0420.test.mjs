@@ -10,7 +10,7 @@ import * as C from '../scripts/attack-panel-core.mjs';
 import * as G from '../scripts/roll-grants-core.mjs';
 import {TARGET_CONDITION_GRANTS, APPLIED_STATUSES} from '../scripts/roll-grants-table.mjs';
 
-const ID = 'ashen-gate-utilities';
+const ID = 'ashen-gate-combat-rolls';
 const deep = (a, b) => { for (const [k, v] of Object.entries(b ?? {})) a[k] = (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype && a[k] && typeof a[k] === 'object') ? deep(a[k], v) : v; return a; };
 const clone = v => Array.isArray(v) ? v.map(clone) : (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clone(x)])) : v;
 const hooks = new Map();
@@ -296,11 +296,12 @@ test('GM client keeps a received summary only with the switch on, takes the send
 });
 test('main wires the socket: GM-only handler, recipients are the GM ids, no receipt; labels', () => {
   const main = readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8');
-  assert.match(main, /type==='history-entry'\)\{if\(isGM\(\)&&typeof senderId==='string'\)receiveRemote\(msg,senderId\);return;\}/);
-  assert.match(main, /emitTo\(\{type:'history-entry',entry\},gmIds\)/);
-  assert.match(main, /registerHistorySettings\(\)/); assert.match(main, /Show everyone\\'s rolls to me/);
-  assert.match(main, /'Use the Combat Rolls panel'/); assert.doesNotMatch(main, /Use the Attack and Damage panel/);
-  assert.match(main, /AP_SETTING\.ENABLED/);
+  const options = readFileSync(new URL('../scripts/options.mjs', import.meta.url), 'utf8');
+  assert.match(main, /msg\.type === 'history-entry'\) \{ if \(isGM\(\) && typeof senderId === 'string'\) receiveRemote\(msg, senderId\); return; \}/);
+  assert.match(main, /emitTo\(\{type: 'history-entry', entry\}, gmIds\)/);
+  assert.match(main, /registerHistorySettings\(\)/); assert.match(options, /Show everyone\\'s rolls to me/);
+  assert.match(options, /'Use the Combat Rolls panel'/); assert.doesNotMatch(options, /Use the Attack and Damage panel/);
+  assert.match(options, /SETTING\.ENABLED/);
 });
 
 /* ================= history core ================= */
@@ -403,12 +404,12 @@ test('malformed stored history in the setting renders as an empty list', () => {
 test('structure: version strings, docs, kit classes, no status words, tokens-only css, no AC in the history', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.equal(JSON.parse(read('../module.json')).version, '0.44.4'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.44\.4\/ashen-gate-utilities\.zip$/);
-  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.44\.4'/); assert.match(read('../CHANGELOG.md'), /^## 0\.44\.4/);
+  assert.equal(JSON.parse(read('../module.json')).version, '0.1.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-combat-rolls-v0\.1\.0\/ashen-gate-combat-rolls\.zip$/);
+  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.1\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.1\.0/);
   const readme = read('../README.md');
   for (const w of ['Healing, save spells and damage-only activities', 'dnd5e.preRollDamageV2', 'HealActivity#rollDamage', 'actionHistory', 'actionHistoryShowAll', 'recipients', 'Petrified', '`activities`']) assert.ok(readme.includes(w), w);
-  const main = read('../scripts/main.mjs'); assert.match(main, /Healing<\/em> \(a Heal activity/); assert.match(main, /History<\/em> button in the panel header/);
+  const main = read('../scripts/help.mjs'); assert.match(main, /Healing<\/em> \(a Heal activity/); assert.match(main, /History<\/em> button in the panel header/);
   for (const f of ['action-history.mjs', 'action-history-core.mjs', 'activity-kinds-core.mjs']) assert.doesNotMatch(strip(read(`../scripts/${f}`)), /\b(Alpha|Beta|Preview)\b/, f);
   assert.doesNotMatch(strip(read('../scripts/action-history-core.mjs')), /\.ac\b|\bac:/, 'the history core never reads or writes an AC');
-  assert.doesNotMatch(read('../styles/utilities.css').split('0.42.0 healing, save spells')[1], /#[0-9a-f]{3,6}\b|\d+px/i);
+  assert.doesNotMatch(read('../styles/combat-rolls.css').split('0.42.0 healing, save spells')[1], /#[0-9a-f]{3,6}\b|\d+px/i);
 });

@@ -3,7 +3,7 @@
    line of a save spell. It never carries a target's AC (a miss never shows it, and a hit shows only "Hit"), nor any GM data. `normalizeEntry` is the one gate:
    everything read from storage and everything received from another client goes through it, so unknown fields are dropped, strings are capped and numbers
    are finite. Rendering escapes every string. */
-import {escapeHTML as E} from './core.mjs';
+import {escapeHTML as E} from './constants.mjs';
 
 export const HISTORY_SETTING = 'actionHistory';
 export const HISTORY_SHOW_ALL = 'actionHistoryShowAll';

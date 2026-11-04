@@ -3,7 +3,7 @@
    with `recipients` set to the GM user ids, and the GM client keeps it only when its own "Show everyone's rolls to me" switch is on (default off). Everything a
    client receives goes through `acceptRemote`, which re-sanitises it; a summary never carries an AC or GM data (see action-history-core.mjs). Fail-soft: a
    history error never stops a roll. */
-import {ID} from './core.mjs';
+import {ID} from './constants.mjs';
 import {button, tip, focusKey, restoreFocus, guardKeys} from './ui-parts.mjs';
 import {confirmDialog} from './ag-dialogs.mjs';
 import {HISTORY_SETTING, HISTORY_SHOW_ALL, HISTORY_MAX, parseStored, pushEntry, toPublic, acceptRemote, visibleEntries, listHTML} from './action-history-core.mjs';
@@ -15,8 +15,8 @@ const warn = (msg, e) => { if (warned) return; warned = true; try { console.warn
 export function resetHistoryForTests() { cache = null; publisher = null; win = null; warned = false; listeners.clear(); clearInterval(tick); tick = null; }
 
 export function registerHistorySettings() {
-  game.settings.register(ID, HISTORY_SETTING, {name: 'Utilities: Combat Rolls history', scope: 'client', config: false, type: Array, default: [], onChange: () => { cache = null; changed(); }});
-  game.settings.register(ID, HISTORY_SHOW_ALL, {name: 'Utilities: Show everyone\'s rolls in the history (GM)', scope: 'client', config: false, type: Boolean, default: false, onChange: () => changed()});
+  game.settings.register(ID, HISTORY_SETTING, {name: 'Combat Rolls: Combat Rolls history', scope: 'client', config: false, type: Array, default: [], onChange: () => { cache = null; changed(); }});
+  game.settings.register(ID, HISTORY_SHOW_ALL, {name: 'Combat Rolls: Show everyone\'s rolls in the history (GM)', scope: 'client', config: false, type: Boolean, default: false, onChange: () => changed()});
 }
 /** main.mjs hands in how to reach the GM clients: (summary) => void. Without it nothing is ever sent. */
 export const setHistoryPublisher = fn => { publisher = typeof fn === 'function' ? fn : null; };
@@ -66,7 +66,7 @@ function historyClass() {
   if (HistoryClass) return HistoryClass;
   const {ApplicationV2} = foundry.applications.api;
   HistoryClass = class ActionHistory extends ApplicationV2 {
-    static DEFAULT_OPTIONS = {id: `${ID}-history`, classes: ['ag-app', 'agh-app'], tag: 'div', window: {title: 'Combat Rolls History', resizable: true, minimizable: true}, position: {width: 380, height: 520}};
+    static DEFAULT_OPTIONS = {id: 'ashen-gate-utilities-history', classes: ['ag-app', 'agh-app'], tag: 'div', window: {title: 'Combat Rolls History', resizable: true, minimizable: true}, position: {width: 380, height: 520}};
     async _renderHTML() { return historyHTML(); }
     _replaceHTML(html, content) {
       const active = globalThis.document?.activeElement;

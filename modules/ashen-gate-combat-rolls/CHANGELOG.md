@@ -1,0 +1,11 @@
+## 0.1.0 — 2026-11-04
+
+New module: **Ashen Gate | Combat Rolls**. The Combat Rolls panel and its History, moved out of Utilities with their behaviour unchanged.
+
+- **Moved, not changed.** Casting or using (the Cast step), the attack, damage, healing and the damage of save spells in the one panel, the History of your last 25 actions, the roll-mode and advantage reading, the extras (bonus dice, cover, once-per-turn damage, versatile grip, rerolls) and the Guiding Bolt style effect ending are the Utilities code as it was in 0.44.4, with its tests. The window ids, the hook behaviour and the `agPanel` marker (Battle Sim sets it so the panel stays out of its rolls) are unchanged.
+- **Own settings.** The client settings live in the `ashen-gate-combat-rolls` namespace, and the History is stored there. The values you had under Utilities are not copied: everything starts at its default (the panel on, auto-advance on, an empty History). Nothing in an Actor or an Item is rewritten.
+- **Options window.** The switches that were a card in the Utilities Rolls tab (use the panel, start with the Cast step, auto-advance, auto-detect advantage, show everyone's rolls and AC on misses for the GM, and the Panel options) are now in **Configure Settings → Ashen Gate | Combat Rolls → Open options…**, with the same wording, plus Help. They apply at once and are yours alone.
+- **Own socket.** `module.ashen-gate-combat-rolls`, addressed with `recipients` and sender-checked as in Utilities 0.44.2, carries the `consume-grant` request (to the active GM client) and a player's `history-entry` summary (to GM clients only).
+- **Flags.** Content written for the panel under `flags.ashen-gate-utilities` (`grantsAttack`, `oncePerTurn`, `bonusDie`, `bonusDice`) is still read, beside the new `flags.ashen-gate-combat-rolls` namespace; the module writes only in its own namespace.
+- **Dock.** Registers a Combat Rolls entry (Run group, GM and players, opens the History) through `ag-dock/1`; nothing happens without the Dock.
+- **Shared rules.** Carries the same pure rules files as Battle Sim (`ag-rules-conditions`, `ag-rules-contracts`, `ag-rules-multiattack`) and their test, byte-identical. The panel's own condition tables are not rewired to them yet.

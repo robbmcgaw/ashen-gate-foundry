@@ -1,5 +1,5 @@
 /* ---- 0.43.0 The Cast step: the markup of step 1 (pure strings; no Foundry globals). Kit classes only; every changing region is a polite live region. ---- */
-import {escapeHTML as E} from './core.mjs';
+import {escapeHTML as E} from './constants.mjs';
 
 const select = (name, label, options, value) => `<label class="ag-field">${E(label)}<select name="${E(name)}" data-agp-cast="${E(name)}">${options.map(o =>
   `<option value="${E(o.value)}"${o.disabled ? ' disabled' : ''}${String(o.value) === String(value) ? ' selected' : ''}>${E(o.label)}</option>`).join('')}</select></label>`;

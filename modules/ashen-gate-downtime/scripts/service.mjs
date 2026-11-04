@@ -119,6 +119,8 @@ export function createService(deps) {
     deps.channel.push('presented', {label: p.label}, owners);
     return clone(p);
   });
+  /** GM only: open or close the camp for the table (the flag; showing it on screens is the Camp view's job). */
+  const setCampOpen = guard(open => mutate((s, e) => ops.setCampOpen(s, open, e)).then(p => (p ? clone(p).campOpen : false)));
   const closePeriod = guard(() => mutate((s, e) => ops.closePeriod(s, e)).then(p => clone(p)));
   const approve = guard((id, adj) => mutate((s, e) => ops.approveRequest(s, id, adj, e)).then(r => clone(r)));
   const adjust = guard((id, adj) => mutate((s, e) => ops.adjustRequest(s, id, adj, e)).then(r => clone(r)));
@@ -240,7 +242,7 @@ export function createService(deps) {
     perform, model, config, library, libraryProblems, getPeriod, getBudget, registerActivity, onResolved,
     request, cancel, announce, charge,
     gmConfig, saveConfig, seedLibrary, saveActivity, deleteActivity, previewImport, applyImport,
-    createPeriod, updatePeriod, presentPeriod, closePeriod, approve, adjust, reject, resolve, release, listRequests,
+    createPeriod, updatePeriod, presentPeriod, setCampOpen, closePeriod, approve, adjust, reject, resolve, release, listRequests,
     candidates: () => deps.candidates(), labels: {pay: PAY_LABELS}, contract: CONTRACT, countLabel,
   };
 }
