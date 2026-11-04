@@ -153,7 +153,7 @@ async function duplicate(id){
  return queueShops(async()=>{
   const old=mustGetService(id);if(!old.known)throw Error(`${UNKNOWN_TYPE}: ${old.service?.type}. Update Utilities to change it.`);
   const meta=readMeta(),name=`${old.name} (copy)`.slice(0,120),now=Date.now();
-  const {merchantActorUuid,...plain}=strip(old);// one Actor, one shop: a copy starts unlinked
+  const {merchantActorUuid,merchantActorUuids,merchantNpcIds,...plain}=strip(old);// one Actor, one shop: a copy starts unlinked, with no NPC id
   const copy=normSvc({...plain,id:shopIdFromName(name,takenIds(),'SVC',meta.retiredIds),name,presented:null,rev:0,createdAt:now,...stamp()});
   await writeService(copy);return clone({...copy,known:true});
  });

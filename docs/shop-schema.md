@@ -14,7 +14,7 @@ JSON** for a shops-only file (its Items must already be in the world). Check a f
 | `entity_type` | `"Shop"`, `"Service"` or `"MerchantList"` | yes | |
 | `status`, `version`, `name` | string | yes | `name` is what players see. `superseded` / `retired` records are not imported. |
 | `visibility` | string | yes (Manager) | `"gm"` |
-| `refs` | array | yes (Manager, may be empty) | a shop or service may have `{"relation": "located_at", "target_id": "LOC-…", "mode": "optional"}` |
+| `refs` | array | yes (Manager, may be empty) | a shop or service may have `{"relation": "located_at", "target_id": "LOC-…", "mode": "optional"}` and, since Utilities 0.48.0, one `{"relation": "related", "target_id": "NPC-…", "mode": "optional"}` per NPC who fronts it (several are allowed; every `related` ref starting `NPC-` is kept, in order, as the shop's merchant NPC ids; a Shop's `related` ref must be an `NPC-*` id). **Shops → Maintenance → Link merchant actors…** uses them to find the world Actors (matched to General Manager's source id) for the shop's merchant tokens; each becomes a token of the same shop. Import with Update replaces them with the file's; a file with none never clears them; Export writes them back |
 | `provenance` | object | yes (Manager) | `{"sources": ["…"]}` |
 
 ## Shop (`shop`)

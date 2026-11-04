@@ -1,7 +1,7 @@
 /** Ashen Gate | Utilities 0.2.0-alpha pure session rules. No Foundry globals. */
 import {statusSource, dedupeConditionRows, nearDuplicateRows} from './condition-kinds.mjs';
 export const ID = 'ashen-gate-utilities';
-export const VERSION = '0.47.0';
+export const VERSION = '0.48.0';
 /** The Party Stash character Actor's default name (0.34.0; was the legacy name). The Actor is found by its flag, never by name. */
 export const DEFAULT_STASH_NAME = 'Party', LEGACY_STASH_NAME = 'Ashen Gate | Party Stash';
 export const SKILL_IDS = Object.freeze(['acr','ani','arc','ath','dec','his','ins','itm','inv','med','nat','prc','prf','per','rel','slt','ste','sur']);
@@ -982,11 +982,106 @@ export const merchantActorUuidOf = v => {
   return s;
 };
 /** The shop or service (other than `exceptId`) already linked to this Actor, or null. */
-export const merchantLinkOwner = (records, uuid, exceptId = null) => (uuid ? (records ?? []).find(r => r && r.id !== exceptId && r.merchantActorUuid === uuid) ?? null : null);
+/**
+ * 0.48.0: a shop or service can be fronted by several Actors, so the link is a list, `merchantActorUuids`. The 0.47.0 single field
+ * `merchantActorUuid` is still read as a one-item list (no migration); every new write stores the list and drops the single field.
+ * This reader never throws and returns the valid world uuids, no repeats, list first.
+ */
+export const merchantActorUuidsOf = r => {
+  const out = [];
+  for (const u of [...(Array.isArray(r?.merchantActorUuids) ? r.merchantActorUuids : []), r?.merchantActorUuid]) if (typeof u === 'string' && MERCHANT_ACTOR_UUID_RE.test(u) && !out.includes(u)) out.push(u);
+  return out;
+};
+/** The checked list for storing: every entry a world Actor uuid (a bad one is refused plainly), no repeats; the old single field is folded in. */
+export const merchantActorListOf = raw => {
+  if (raw?.merchantActorUuids !== undefined && raw.merchantActorUuids !== null && !Array.isArray(raw.merchantActorUuids)) throw Error('The merchant token Actors must be a list of Actors from the Actors sidebar.');
+  const out = [];
+  for (const u of [...(raw?.merchantActorUuids ?? []), raw?.merchantActorUuid]) { const v = merchantActorUuidOf(u); if (v && !out.includes(v)) out.push(v); }
+  return out;
+};
+/** The shop or service (other than `exceptId`) already linked to this Actor, or null. */
+export const merchantLinkOwner = (records, uuid, exceptId = null) => (uuid ? (records ?? []).find(r => r && r.id !== exceptId && merchantActorUuidsOf(r).includes(uuid)) ?? null : null);
+/**
+ * 0.48.0: the canonical NPC ids (NPC-*) of the people who run a shop or service, from the pack record's own structured data: every
+ * `related` ref whose target_id starts with NPC-, in order, no repeats. Kept on the record as `merchantNpcIds`; never read from a name.
+ * Used only by "Link merchant actors…". [] when there are none; a malformed NPC- id is refused with a plain message.
+ */
+export const NPC_ID_RE = /^NPC(-[A-Z0-9]+)+$/;
+export const merchantNpcIdOf = v => {
+  if (v === undefined || v === null || v === '') return null;
+  const s = typeof v === 'string' ? v.trim() : '';
+  if (!NPC_ID_RE.test(s)) throw Error('The merchant NPC id must be an NPC-* id in upper case.');
+  return s;
+};
+export const merchantNpcIdListOf = v => {
+  if (v !== undefined && v !== null && !Array.isArray(v)) throw Error('The merchant NPC ids must be a list.');
+  const out = [];
+  for (const x of v ?? []) { const id = merchantNpcIdOf(x); if (id && !out.includes(id)) out.push(id); }
+  return out;
+};
+/** The merchant NPC ids a pack record names in its refs ({relation:'related', target_id:'NPC-…'}). Other relations and ids are ignored. */
+export const npcIdsFromRefs = refs => merchantNpcIdListOf((Array.isArray(refs) ? refs : []).filter(r => r?.relation === 'related' && typeof r.target_id === 'string' && r.target_id.startsWith('NPC-')).map(r => r.target_id));
+/**
+ * 0.48.0: the plan for "Link merchant actors…". For every shop or service, the world Actors it should be fronted by that it does not have
+ * yet, from structured data only: (a) the Actor reference note the editor keeps (merchant.actor.uuid) when it is a world Actor that still
+ * exists, (b) every merchantNpcIds entry matched to the world Actors carrying that General Manager source id. Nothing is guessed from a name.
+ * Linking only ever adds: Actors a shop already has stay. `records` are shops and known services; `actorByUuid(uuid)` gives a world Actor or
+ * null; `actorsByNpcId(id)` the world Actors with that source id. Never writes. A row exists for each record with something to add or say:
+ * {id, kind, name, merchantName, status: 'ready' | 'skipped' | 'unmatched', actors: [{uuid, name, source: 'editor' | 'npc-id'}], notes: [], reason}.
+ * 'ready' has at least one Actor to add (notes name any others left out and why); 'skipped' had candidates but every one was refused;
+ * 'unmatched' had none. One Actor, one shop: an Actor another shop already has, or that two shops in this plan resolve to, is left out of both.
+ */
+export function planMerchantLinks(records, {actorByUuid = () => null, actorsByNpcId = () => []} = {}) {
+  const all = (records ?? []).filter(r => r && typeof r.id === 'string'), owner = new Map();
+  for (const r of all) for (const u of merchantActorUuidsOf(r)) if (!owner.has(u)) owner.set(u, r);
+  const rows = [];
+  for (const r of all) {
+    const have = merchantActorUuidsOf(r), cands = [], notes = [];
+    const add = (a, source) => { if (a && !have.includes(a.uuid) && !cands.some(c => c.uuid === a.uuid)) cands.push({uuid: a.uuid, name: a.name ?? '', source}); };
+    const noteRaw = typeof r.merchant?.actor?.uuid === 'string' ? r.merchant.actor.uuid : '';
+    let noteMissing = '';
+    if (noteRaw) {
+      if (!MERCHANT_ACTOR_UUID_RE.test(noteRaw)) noteMissing = 'The Actor saved in the shop editor is not a world Actor.';
+      else { const a = actorByUuid(noteRaw); if (a) add(a, 'editor'); else noteMissing = 'The Actor saved in the shop editor is not in this world.'; }
+    }
+    const ids = merchantNpcIdListOf(r.merchantNpcIds ?? []), missing = [];
+    let ambiguous = false;
+    for (const id of ids) {
+      const hit = [...(actorsByNpcId(id) ?? [])].filter(x => x && MERCHANT_ACTOR_UUID_RE.test(String(x.uuid)));
+      if (hit.length > 1) { ambiguous = true; notes.push(`More than one Actor in this world has the NPC id ${id}; none was used.`); continue; }
+      if (!hit.length) { missing.push(id); continue; }
+      add(hit[0], 'npc-id');
+    }
+    const row = {id: r.id, kind: r.kind === 'service' ? 'service' : 'shop', name: r.name ?? '', merchantName: r.merchant?.name ?? '', status: 'unmatched', actors: cands, notes, reason: ''};
+    if (cands.length) { for (const id of missing) notes.push(`NPC ${id} is not in this world.`); rows.push(row); continue; }
+    if (have.length) continue; // already fronted, nothing to add
+    row.reason = ambiguous ? notes.join(' ') : ids.length ? (ids.length === 1 ? 'NPC not in this world.' : 'None of its NPCs are in this world.') : noteMissing || 'No NPC id on this shop.';
+    if (ambiguous) { row.status = 'skipped'; row.notes = []; }
+    rows.push(row);
+  }
+  const wanted = new Map();
+  for (const row of rows) for (const a of row.actors) wanted.set(a.uuid, [...(wanted.get(a.uuid) ?? []), row]);
+  for (const row of rows) {
+    if (!row.actors.length) continue;
+    const keep = [];
+    for (const a of row.actors) {
+      const held = owner.get(a.uuid), rivals = (wanted.get(a.uuid) ?? []).filter(x => x !== row);
+      if (held && held.id !== row.id) row.notes.push(`${a.name || 'That Actor'} already runs ${held.name}.`);
+      else if (rivals.length) row.notes.push(`${a.name || 'That Actor'} is also the match for ${rivals.map(x => x.name).join(', ')}. One Actor can run one shop.`);
+      else keep.push(a);
+    }
+    row.actors = keep;
+    row.status = keep.length ? 'ready' : 'skipped';
+    if (!keep.length) row.reason = row.notes.join(' ');
+  }
+  return {rows, linked: all.filter(r => merchantActorUuidsOf(r).length && !rows.some(x => x.id === r.id)).length};
+}
 /** Throws a plain message when another shop or service already uses this Actor. One Actor, one shop. */
 export function assertMerchantLinkFree(records, record) {
-  const owner = merchantLinkOwner(records, record?.merchantActorUuid, record?.id);
-  if (owner) throw Error(`That Actor already runs ${owner.name}. One Actor can be linked to one shop. Clear the other link first.`);
+  for (const u of merchantActorUuidsOf(record)) {
+    const owner = merchantLinkOwner(records, u, record?.id);
+    if (owner) throw Error(`That Actor already runs ${owner.name}. One Actor can be linked to one shop. Clear the other link first.`);
+  }
 }
 /**
  * The world Actor uuid a token stands for: a linked token's Actor, or an unlinked token's base (world) Actor. null when there is none
@@ -1005,9 +1100,9 @@ const shared = (raw, prefix, label) => {
   if (!validId(raw.id, prefix)) throw Error(`${label} id must be ${prefix}- and upper-case letters, digits and single hyphens.`);
   const name = textField(raw.name, MERCHANT_NAME_MAX, `${label} name`);
   if (!name) throw Error(`A ${label.toLowerCase()} needs a name.`);
-  const actor = merchantActorRef(raw.merchant?.actor), settlement = textField(raw.settlement, MERCHANT_NAME_MAX, 'Settlement'), link = merchantActorUuidOf(raw.merchantActorUuid);
+  const actor = merchantActorRef(raw.merchant?.actor), settlement = textField(raw.settlement, MERCHANT_NAME_MAX, 'Settlement'), links = merchantActorListOf(raw), npcIds = merchantNpcIdListOf(raw.merchantNpcIds);
   return {id: raw.id, name, merchant: {name: textField(raw.merchant?.name, MERCHANT_NAME_MAX, 'Merchant name'), img: str(raw.merchant?.img, 400) ?? '', ...(actor ? {actor} : {})},
-    flavour: textField(raw.flavour, SHOP_FLAVOUR_MAX, 'Flavour text'), locationId: str(raw.locationId)?.trim() || null, ...(settlement ? {settlement} : {}), ...(link ? {merchantActorUuid: link} : {}), gmNotes: String(raw.gmNotes ?? ''),
+    flavour: textField(raw.flavour, SHOP_FLAVOUR_MAX, 'Flavour text'), locationId: str(raw.locationId)?.trim() || null, ...(settlement ? {settlement} : {}), ...(links.length ? {merchantActorUuids: links} : {}), ...(npcIds.length ? {merchantNpcIds: npcIds} : {}), gmNotes: String(raw.gmNotes ?? ''),
     presented: normalizePresented(raw.presented), rev: Number.isInteger(raw.rev) && raw.rev >= 0 ? raw.rev : 0,
     createdAt: num(raw.createdAt) ?? 0, updatedAt: num(raw.updatedAt) ?? 0, updatedBy: str(raw.updatedBy)};
 };
@@ -1120,7 +1215,7 @@ const projectBase = (rec, locationName, place = shownPlace(rec, locationName), p
   flavour: rec.flavour ?? '', ...(place ? {location: {name: String(place)}} : {}),
   // 0.35.0: the linked place's player-facing key (its map-pin key in Locations, never its LOC id), only while its name is shown too
   // (revealed to everyone), so Locations can list the shop on that place's card.
-  ...(locationName && placeKey ? {placeKey: String(placeKey)} : {}), ...(rec.merchantActorUuid ? {merchantActorUuid: rec.merchantActorUuid} : {}), rev: rec.rev ?? 0});
+  ...(locationName && placeKey ? {placeKey: String(placeKey)} : {}), ...(merchantActorUuidsOf(rec).length ? {merchantActorUuids: merchantActorUuidsOf(rec)} : {}), rev: rec.rev ?? 0});
 const TIP_DROP = ['container', 'identifier'];
 /**
  * 0.24.0: the item data a player's tooltip and item sheet are built from, for one shown line. Only what the shop
@@ -1471,7 +1566,7 @@ export function lineRepeats(lines, line) {
 /** A copy of a shop under a new id: lines (stock as it is) and the purse are kept, live state is not. */
 export function duplicateShop(shop, {taken = [], retired = [], now = Date.now(), userId = null} = {}) {
   const name = `${shop.name} (copy)`.slice(0, MERCHANT_NAME_MAX);
-  const {merchantActorUuid, ...rest} = structuredClone(shop); // one Actor, one shop: a copy starts unlinked
+  const {merchantActorUuid, merchantActorUuids, merchantNpcIds, ...rest} = structuredClone(shop); // one Actor, one shop: a copy starts unlinked, and has no NPC ids of its own
   return {...rest, id: shopIdFromName(name, taken, 'SHOP', retired), name, presented: null, rev: 0, createdAt: now, updatedAt: now, updatedBy: userId};
 }
 /** Stock back to where it started; `lineIds` limits it to those lines. Unlimited stays unlimited. */
@@ -1730,6 +1825,8 @@ function importLine(raw, n, electrum) {
   out.hidden = optBool(raw.hidden, `${where} hidden`) === true;
   return out;
 }
+/** Import with Update: the file's related NPC refs replace the stored ids; a file with none leaves them as they are. */
+const refreshNpcIds = (refs, old) => { const ids = npcIdsFromRefs(refs); return ids.length ? ids : old; };
 const merchantOf = (block, old) => ({name: block.merchant_name ?? old?.name ?? '', img: block.merchant_img ?? old?.img ?? '', ...(old?.actor ? {actor: old.actor} : {})});
 const locationOf = (rec, block) => block.location_id ?? (Array.isArray(rec.refs) ? rec.refs.find(r => r?.relation === 'located_at' && typeof r.target_id === 'string')?.target_id : undefined) ?? null;
 /** The shared text fields of a Shop or Service block, checked. */
@@ -1821,10 +1918,10 @@ export function planShopImport(records, {mode = 'create', shops = [], services =
         if (old) {
           if (missing.length) row.lines.skipped = missing.map(f => ({ref: f.ref, reason: 'Item not found in this world; the line is kept as it was.'}));
           const lines = mergeLines(old.lines, fresh, new Set(missing.map(f => f.importKey)));
-          const next = normalizeShop({...old, name, merchant: merchantOf(b, old.merchant), flavour: b.flavour ?? old.flavour, lines, rev: (Number(old.rev) || 0) + 1, ...stamp}, {electrum});
+          const next = normalizeShop({...old, name, merchant: merchantOf(b, old.merchant), flavour: b.flavour ?? old.flavour, merchantNpcIds: refreshNpcIds(rec.refs, old.merchantNpcIds), lines, rev: (Number(old.rev) || 0) + 1, ...stamp}, {electrum});
           writes.shops.push(next); row.result = 'updated'; row.name = name; continue;
         }
-        const shop = normalizeShop({id, name, merchant: merchantOf(b), flavour: b.flavour ?? '', locationId: locationOf(rec, b), gmNotes: b.gm_notes ?? '',
+        const shop = normalizeShop({id, name, merchant: merchantOf(b), flavour: b.flavour ?? '', locationId: locationOf(rec, b), merchantNpcIds: npcIdsFromRefs(rec.refs), gmNotes: b.gm_notes ?? '',
           purse, purseStart: purse ? {...purse} : null, showPurse: showPurse ?? true, buys: buys ?? SHOP_BUYS_DEFAULT, lines: fresh.map(f => f.line).filter(Boolean),
           presented: null, rev: 0, createdAt: now, ...stamp}, {electrum});
         writes.shops.push(shop); row.result = 'created'; row.name = name;
@@ -1841,10 +1938,10 @@ export function planShopImport(records, {mode = 'create', shops = [], services =
         if (old) {
           if (old.service?.type !== b.type) throw Error(`The service type can't change on import (${old.service?.type} → ${b.type}).`);
           const settings = kind.checkSettings({...old.service.settings, ...given});
-          const {known, ...next} = normalizeService({...old, name, merchant: merchantOf(b, old.merchant), flavour: b.flavour ?? old.flavour, service: {type: b.type, settings}, rev: (Number(old.rev) || 0) + 1, ...stamp});
+          const {known, ...next} = normalizeService({...old, name, merchant: merchantOf(b, old.merchant), flavour: b.flavour ?? old.flavour, merchantNpcIds: refreshNpcIds(rec.refs, old.merchantNpcIds), service: {type: b.type, settings}, rev: (Number(old.rev) || 0) + 1, ...stamp});
           writes.services.push(next); row.result = 'updated'; row.name = name; continue;
         }
-        const {known, ...svc} = normalizeService({id, kind: 'service', name, merchant: merchantOf(b), flavour: b.flavour ?? '', locationId: locationOf(rec, b), gmNotes: b.gm_notes ?? '',
+        const {known, ...svc} = normalizeService({id, kind: 'service', name, merchant: merchantOf(b), flavour: b.flavour ?? '', locationId: locationOf(rec, b), merchantNpcIds: npcIdsFromRefs(rec.refs), gmNotes: b.gm_notes ?? '',
           service: {type: b.type, settings: kind.checkSettings({...kind.defaults(), ...given})}, presented: null, rev: 0, createdAt: now, ...stamp});
         writes.services.push(svc); row.result = 'created'; row.name = name;
       } else {
@@ -1873,6 +1970,11 @@ export function exportPrice(cp, coin = 'gp') {
   const c = [coin, 'pp', 'gp', 'sp', 'cp'].find(x => CP_VALUE[x] && n % CP_VALUE[x] === 0);
   return {value: n / CP_VALUE[c], denomination: c};
 }
+/** A shop's refs as exported: its place (located_at) and, since 0.48.0, its merchant NPC (related, NPC-*), so a re-import keeps both. */
+const exportRefs = s => {
+  const refs = [...(s.locationId ? [{relation: 'located_at', target_id: s.locationId, mode: 'optional'}] : []), ...(s.merchantNpcIds ?? []).map(id => ({relation: 'related', target_id: id, mode: 'optional'}))];
+  return refs.length ? {refs} : {};
+};
 const snake = o => Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [k.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`), v]));
 const envelope = (id, type, name, extra) => ({id, entity_type: type, status: 'draft', version: '1.0.0', name, visibility: 'gm', refs: [],
   provenance: {sources: ['ashen-gate-utilities export']}, ...extra});
@@ -1891,12 +1993,12 @@ export function exportShopsPackage({shops = [], services = [], lists = []} = {},
       lines.push({...ref, price: exportPrice(l.priceCp, l.priceCoin), ...(l.stockStart !== null && l.stockStart !== undefined ? {stock: l.stockStart} : {}),
         ...(l.flavour ? {flavour: l.flavour} : {}), ...(l.costCp !== null && l.costCp !== undefined ? {cost: exportPrice(l.costCp, l.priceCoin)} : {}), ...(l.hidden ? {hidden: true} : {})});
     }
-    records.push(envelope(s.id, 'Shop', s.name, {...(s.locationId ? {refs: [{relation: 'located_at', target_id: s.locationId, mode: 'optional'}]} : {}),
+    records.push(envelope(s.id, 'Shop', s.name, {...exportRefs(s),
       shop: {merchant_name: s.merchant?.name ?? '', ...(s.merchant?.img ? {merchant_img: s.merchant.img} : {}), ...(s.flavour ? {flavour: s.flavour} : {}),
         ...(s.locationId ? {location_id: s.locationId} : {}), ...(s.gmNotes ? {gm_notes: s.gmNotes} : {}), ...(s.purseStart ?? s.purse ? {purse: {...(s.purseStart ?? s.purse)}} : {}),
         show_purse: s.showPurse !== false, ...(s.buys?.enabled ? {buys: {enabled: true, percent: s.buys.percent, ...(s.buys.types?.length ? {types: [...s.buys.types]} : {})}} : {}), lines}}));
   }
-  for (const s of services) records.push(envelope(s.id, 'Service', s.name, {...(s.locationId ? {refs: [{relation: 'located_at', target_id: s.locationId, mode: 'optional'}]} : {}),
+  for (const s of services) records.push(envelope(s.id, 'Service', s.name, {...exportRefs(s),
     service: {type: s.service?.type, ...(s.merchant?.name ? {merchant_name: s.merchant.name} : {}), ...(s.merchant?.img ? {merchant_img: s.merchant.img} : {}),
       ...(s.flavour ? {flavour: s.flavour} : {}), ...(s.locationId ? {location_id: s.locationId} : {}), ...(s.gmNotes ? {gm_notes: s.gmNotes} : {}), settings: snake(s.service?.settings)}}));
   for (const l of lists) records.push(envelope(l.id, 'MerchantList', l.name, {merchant_list: {...(l.locationId ? {location_id: l.locationId} : {}), shop_ids: [...l.shopIds]}}));

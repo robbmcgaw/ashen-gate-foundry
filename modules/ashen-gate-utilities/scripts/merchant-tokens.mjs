@@ -1,11 +1,11 @@
-/* ---- 0.47.0: merchant tokens. A shop or service can be linked to a world Actor (record.merchantActorUuid, set in the shop editor).
+/* ---- 0.47.0: merchant tokens. A shop or service can be linked to a world Actor (record.merchantActorUuids, a list since 0.48.0; set in the shop editor).
    A player double-clicking that Actor's token opens the shop, but only while the shop is shown to them; otherwise they get one short
    notice. The GM keeps the Actor sheet on double-click and gets an "Open shop" button on the Token HUD instead.
    The link lives on the shop record only. The player never reads that record: they read the Player View (the shops shown to
    them, which carry the Actor uuid) and a small index page of linked Actor uuids (no shop id, name or state), both written by the GM.
    Intercepting the double-click: Token#_onClickLeft2 is wrapped once, feature-detected, falls through to the original for anything
    that is not a linked merchant seen by a player, never throws, and is removed again when the Shops feature is off. ---- */
-import {baseActorUuid,merchantActorUuidOf} from './core.mjs';
+import {baseActorUuid,merchantActorUuidOf,merchantActorUuidsOf} from './core.mjs';
 import {readAll} from './shops.mjs';
 import {servicesAll} from './services.mjs';
 import {shopsOn,accessFor,merchantIndex,forMe,openShop,tradeCtx} from './shop-buy.mjs';
@@ -28,7 +28,7 @@ export function noticeClosed(now=Date.now()){
 export function linkedRecord(actor){
  try{
   const uuid=baseActorUuid(actor);if(!uuid)return null;
-  return [...readAll(),...servicesAll().filter(s=>s.known)].find(r=>r.merchantActorUuid===uuid)??null;
+  return [...readAll(),...servicesAll().filter(s=>s.known)].find(r=>merchantActorUuidsOf(r).includes(uuid))??null;
  }catch{return null;}
 }
 
@@ -42,7 +42,7 @@ export function handleTokenDoubleClick(token){
   if(!shopsOn()||!accessFor())return false;
   const uuid=baseActorUuid(token?.actor);if(!uuid)return false;
   if(!merchantIndex().has(uuid))return false;
-  const view=forMe().find(v=>v?.merchantActorUuid===uuid);
+  const view=forMe().find(v=>merchantActorUuidsOf(v).includes(uuid));
   if(!view){noticeClosed();return true;}
   openShop(view.id,{presentedOnly:true}).catch(e=>notify('warn',e?.message??CLOSED_NOTICE));
   return true;
