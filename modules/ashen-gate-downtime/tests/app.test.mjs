@@ -71,7 +71,7 @@ test('roles: a player gets three tabs, the GM six with the GM ones last and mark
   assert.equal((g.match(/ag-tab--gm/g) ?? []).length, 3);
   assert.doesNotMatch(p, /GM Setup|data-tab="(period|requests|setup)"/);
   assert.match(g, /<h1><span class="ag-header__brand">Ashen Gate<\/span> \| Downtime<\/h1>/);
-  assert.match(p, /class="ag-version">v0\.1\.4/);
+  assert.match(p, /class="ag-version">v0\.1\.5/);
 });
 
 test('a player never gets a GM control, another player\'s name, or a result before release', async () => {
@@ -187,6 +187,22 @@ test('typing a Scribing level refreshes the cost line without waiting for blur',
   assert.equal(redraws, 1); assert.equal(app.planForm.level, '2');
   typeInto('spell', '[TEST] Shield'); assert.equal(redraws, 1, 'typing the spell name does not redraw');
   assert.match(await app._renderHTML(), /Takes 2 days and 100 gp\./);
+});
+
+test('Scribing cost line: out-of-range or fractional level says the secret-magics line; blank, cantrip and 1-9 are unchanged', async () => {
+  const t = await presented(makeTable());
+  const app = appFor(t.p1);
+  await app._renderHTML();
+  const lineFor = async level => { app.planForm = {...app.planForm, activityId: 'DT-ACT-SCRIBING', spell: '[TEST] Shield', level}; return app._renderHTML(); };
+  for (const bad of ['10', '3.5', '-1', '99']) {
+    const html = await lineFor(bad);
+    assert.match(html, /You tamper with secret magics\./, bad); assert.doesNotMatch(html, /Enter the spell and its level/, bad); assert.doesNotMatch(html, /Takes \d+ days?/, bad);
+  }
+  assert.match(await lineFor(''), /Enter the spell and its level to see the time and gold\./);
+  assert.match(await lineFor('0'), /A cantrip has no set time or gold/);
+  assert.match(await lineFor('2'), /Takes 2 days and 100 gp\./);
+  assert.match(await lineFor('9'), /Takes 9 days and 450 gp\./);
+  for (const ok of ['', '0', '2', '9']) assert.doesNotMatch(await lineFor(ok), /secret magics/);
 });
 
 test('crafting form asks for text and an effort; a cantrip asks for a time; the queue shows only what needs the GM', async () => {
