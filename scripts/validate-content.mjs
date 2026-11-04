@@ -26,6 +26,8 @@
 //   - each folder's accepted import files are also zipped together and read as a Manager ZIP bundle.
 //   - quest files: an item reward (outcomes.item_rewards) whose ITEM-*, REC-* or MAT-* id is not defined in the same file or folder gets a note.
 //   - Shop / Service / MerchantList records: Utilities' own import rules (shop items named by id outside the file get a note).
+//   - Actor records: a Multiattack / Multi-attack / Extra Attack feature needs a valid flags.ashen-gate-battle-sim.multiattack (error). A record's provenance never
+//     records approval or Robb (error; status is the only marker). foundry.folder_path deeper than 4 segments or naming Sandbox/Development/Approved/Draft/Alpha/Beta is a WARNING note.
 // Exit code 1 when any file does not behave as expected.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -59,6 +61,7 @@ import { professionKey } from '../modules/ashen-gate-profession-ledger/scripts/c
 import { parseBaselineFile } from '../modules/ashen-gate-profession-ledger/scripts/assign.mjs';
 import { parseNodeFile, NODE_SCHEMA } from '../modules/ashen-gate-profession-ledger/scripts/nodes.mjs';
 import { validateSource as validateDowntimeSource } from '../modules/ashen-gate-downtime/scripts/source.mjs';
+import { validMultiattack } from '../modules/ashen-gate-battle-sim/scripts/multiattack.mjs';
 import { planRevealsImport, isLinkId, REVEAL_FIELDS, LINK_PREFIXES } from '../modules/ashen-gate-manager/scripts/codex-record.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -135,12 +138,87 @@ export function effectErrors(rec, isActivity) {
   return errors;
 }
 
+/**
+ * Rule flags. Both rules are always reported; a flag set to false reports its problems as WARNING notes instead of errors.
+ * MULTIATTACK_RULE_FATAL: Actor Multiattack/Extra Attack features need valid Battle Sim data.
+ * PROVENANCE_RULE_FATAL: provenance never records approval or Robb (Robb, 2026-11-03; `status` is the only marker). Flip to true
+ * once the private packs are clean.
+ */
+export const MULTIATTACK_RULE_FATAL = true;
+export const PROVENANCE_RULE_FATAL = true;
+
+const BATTLE_SIM_ID = 'ashen-gate-battle-sim';
+const MULTIATTACK_FEATURE = /^\s*(multi-?attack|extra attack)\s*$/i;
+const MULTIATTACK_IDENTIFIER = /^(multiattack|extra-attack)$/i;
+const APPROVAL_WORDING = /Robb|approv|pending|await|his review|he approves|until he|unapproved|proposed|under review|standing approval|for review|review candidate|not canon|draft until|draft for/i;
+/** Test data declares itself: in a string that starts with "Synthetic", "not canon" is not approval wording. */
+const SYNTHETIC = /^Synthetic\b/;
+const NOT_CANON = /not canon/gi;
+const APPROVAL_KEYS = ['approval', 'prior_content_review_status', 'authoring_state'];
+const FOLDER_SEGMENT_MAX = 4;
+const FOLDER_SEGMENT_BAD = /Sandbox|Development|Approved|Draft|Alpha|Beta/i;
+
+/** Problems with the Battle Sim Multiattack data on an Actor record's Multiattack / Extra Attack features. Exported for tests. */
+export function actorMultiattackErrors(rec) {
+  const items = rec?.foundry?.document_type === 'Actor' && Array.isArray(rec.foundry.data?.items) ? rec.foundry.data.items : [];
+  const names = items.map(it => String(it?.name ?? '').trim().toLowerCase());
+  const errors = [];
+  items.forEach((it, i) => {
+    const isFeature = MULTIATTACK_FEATURE.test(String(it?.name ?? '')) || MULTIATTACK_IDENTIFIER.test(String(it?.system?.identifier ?? ''));
+    if (!isFeature) return;
+    const at = `${rec.id}: feature "${it?.name}": flags.${BATTLE_SIM_ID}.multiattack`;
+    const flag = it?.flags?.[BATTLE_SIM_ID]?.multiattack;
+    if (flag === undefined) return errors.push(`${at} is missing. Battle Sim reads this structured flag, never the description (options: a list of lists of {attack|any, count}).`);
+    if (!validMultiattack(flag)) return errors.push(`${at} is not valid: options must be a non-empty list of non-empty lists of {attack, count} or {any, count}; any is "*" or a non-empty list of names; count is a whole number 1 to 6.`);
+    const own = names[i];
+    const others = names.filter((_, j) => j !== i);
+    for (const entry of flag.options.flat()) {
+      for (const n of 'attack' in entry ? [entry.attack] : entry.any === '*' ? [] : entry.any) {
+        const key = String(n).trim().toLowerCase();
+        if (key === own) errors.push(`${at} names the feature itself ("${n}").`);
+        else if (!others.includes(key)) errors.push(`${at} names "${n}", which is not another item on this actor.`);
+      }
+    }
+  });
+  return errors;
+}
+
+/** Strings in a record's provenance that record approval or Robb. Exported for tests. */
+export function provenanceApprovalErrors(rec) {
+  const hits = [];
+  const walk = (v, where) => {
+    if (typeof v === 'string') { const m = APPROVAL_WORDING.exec(SYNTHETIC.test(v.trim()) ? v.replace(NOT_CANON, '') : v); if (m) hits.push(`${rec.id}: provenance${where} contains approval wording ("${m[0]}"). Provenance never records approval or Robb; status is the only marker (Robb, 2026-11-03). Remove the wording.`); }
+    else if (Array.isArray(v)) v.forEach((x, i) => walk(x, `${where}[${i}]`));
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, `${where}.${k}`);
+  };
+  const prov = rec?.provenance;
+  if (prov && typeof prov === 'object' && !Array.isArray(prov))
+    for (const k of APPROVAL_KEYS) if (k in prov) hits.push(`${rec.id}: provenance.${k} records approval state. Provenance never records approval or Robb; status is the only marker (Robb, 2026-11-03). Remove the key.`);
+  walk(prov, '');
+  return hits;
+}
+
+/** Warnings (never fatal) for a record's foundry.folder_path: too deep, or a working-state segment. Exported for tests. */
+export function folderPathWarnings(rec) {
+  const fp = rec?.foundry?.folder_path;
+  if (typeof fp !== 'string') return [];
+  const segs = fp.split('/').map(x => x.trim()).filter(Boolean), out = [];
+  if (segs.length > FOLDER_SEGMENT_MAX) out.push(`WARNING ${rec.id}: foundry.folder_path has ${segs.length} segments (more than ${FOLDER_SEGMENT_MAX}); keep world folders shallow.`);
+  const bad = segs.filter(x => FOLDER_SEGMENT_BAD.test(x));
+  if (bad.length) out.push(`WARNING ${rec.id}: foundry.folder_path segment ${bad.map(x => JSON.stringify(x)).join(', ')} names a working state (Sandbox/Development/Approved/Draft/Alpha/Beta); folders describe content, not status.`);
+  return out;
+}
+
 function domainChecks(pkg, knownIds = new Set()) {
   const errors = [], notes = [];
   const ids = new Set(pkg.records.map(r => r.id));
   const owned = modifierDefinitionChecks(ownerGame, pkg.records);
   errors.push(...owned.errors); notes.push(...owned.warnings);
   for (const rec of pkg.records) {
+    const ma = actorMultiattackErrors(rec), pv = provenanceApprovalErrors(rec);
+    (MULTIATTACK_RULE_FATAL ? errors : notes).push(...ma.map(m => MULTIATTACK_RULE_FATAL ? m : `WARNING ${m}`));
+    (PROVENANCE_RULE_FATAL ? errors : notes).push(...pv.map(m => PROVENANCE_RULE_FATAL ? m : `WARNING ${m}`));
+    notes.push(...folderPathWarnings(rec));
     // Apply refuses a marker whose target is neither in the package nor already in the world.
     for (const id of markerTargets(rec)) if (!ids.has(id)) notes.push(`${rec.id}: AGREF ${id} must already exist in the world (not in this package).`);
     // Item effects are checked by validatePackage (Manager 0.37.0); flags outside the allow-list import as nothing.
