@@ -171,6 +171,6 @@ test('stylesheet: still no `right:` offsets on the docked controls, and every le
 
 test('version: 0.2.7 in module.json (version and download), package.json and config', async () => {
   const mod = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')), pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(mod.version, '0.2.7'); assert.equal(pkg.version, '0.2.7'); assert.match(mod.download, /ashen-gate-dock-v0\.2\.7\/ashen-gate-dock\.zip$/);
-  assert.equal((await import('../scripts/config.js')).VERSION, '0.2.7');
+  assert.equal(mod.version, '0.2.8'); assert.equal(pkg.version, '0.2.8'); assert.match(mod.download, /ashen-gate-dock-v0\.2\.8\/ashen-gate-dock\.zip$/);
+  assert.equal((await import('../scripts/config.js')).VERSION, '0.2.8');
 });

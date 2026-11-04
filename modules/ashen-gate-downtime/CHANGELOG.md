@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+
+Text is at least 13 px; the Standard skin's control edges are clearer.
+
 ## 0.4.1
 
 Fix: **Pay gold into the party fund** follows the purse to its new module. The party purse moved from Ashen Gate | Utilities to **Ashen Gate | Party Fund**.

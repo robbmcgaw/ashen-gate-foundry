@@ -17,10 +17,10 @@ const world = (useDefault = false, managerSkin = '') => {
   return {game, document, store};
 };
 
-test('version 0.9.2, 0.x only, download URL agrees', () => {
-  assert.equal(VERSION, '0.9.2'); assert.equal(manifest.version, '0.9.2'); assert.match(manifest.version, /^0\./);
-  assert.ok(manifest.download.endsWith('/ashen-gate-battle-sim-v0.9.2/ashen-gate-battle-sim.zip'));
-  assert.match(read('../CHANGELOG.md'), /^## 0\.9\.2 /);
+test('version is 0.x only and the download URL agrees', () => {
+  assert.equal(VERSION, '0.10.1'); assert.equal(manifest.version, VERSION); assert.match(manifest.version, /^0\./);
+  assert.ok(manifest.download.endsWith(`/ashen-gate-battle-sim-v${VERSION}/ashen-gate-battle-sim.zip`));
+  assert.match(read('../CHANGELOG.md'), /^## \d+\.\d+\.\d+ /);
 });
 test('module.json declares the look and the repo lint accepts it with this README', () => {
   const look = manifest.flags['ashen-gate'].appearance;

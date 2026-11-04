@@ -1,3 +1,7 @@
+## 0.1.1 — 2026-11-05
+
+Text is at least 13 px; the Standard skin's control edges are clearer.
+
 ## 0.1.0 — 2026-11-05
 
 New module: **Ashen Gate | Merchants**. Shops, services, merchant lists, buying and selling, merchant tokens (the Token HUD button and the players' double-click), Link merchant actors…, the Bank, the GM shop log and the shop importer, moved out of Utilities with their behaviour unchanged.

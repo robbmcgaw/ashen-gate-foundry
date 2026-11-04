@@ -215,8 +215,8 @@ test('0.70.1 wiring: no per-record world scans in the Sync path; legacy conversi
 });
 test('0.70.1 version, CHANGELOG, README and Help agree', () => {
   const manifest = JSON.parse(read('../module.json'));
-  assert.equal(manifest.version, '0.111.3');
-  assert.ok(manifest.download.endsWith('/ashen-gate-manager-v0.111.3/ashen-gate-manager.zip'));
+  assert.equal(manifest.version, '0.111.4');
+  assert.ok(manifest.download.endsWith('/ashen-gate-manager-v0.111.4/ashen-gate-manager.zip'));
   assert.match(read('../CHANGELOG.md'), /^## 0\.70\.1 /m);
   assert.match(read('../README.md'), /has not moved for 60 s/);
   assert.match(read('../scripts/main.js'), /not moved for 60 s|resumes/);
@@ -264,7 +264,7 @@ test('0.70.3 a link step that stops making progress is abandoned: the Sync finis
 test('0.70.3 every Ashen Gate module ignores agBulk writes and refreshes once on bulk finished', () => {
   const files = {
     hub: '../../ashen-gate-character-hub/scripts/main.mjs', ledger: '../../ashen-gate-profession-ledger/scripts/main.js',
-    utilities: '../../ashen-gate-utilities/scripts/main.mjs', shopBuy: '../../ashen-gate-merchants/scripts/shop-buy.mjs', shops: '../../ashen-gate-merchants/scripts/shops.mjs',
+    utilities: '../../ashen-gate-utilities/scripts/main.mjs', shopBuy: '../../ashen-gate-utilities/scripts/shop-buy.mjs', shops: '../../ashen-gate-utilities/scripts/shops.mjs',
     quest: '../../ashen-gate-quest-manager/scripts/main.mjs', locations: '../../ashen-gate-locations/scripts/main.mjs',
     renown: '../../ashen-gate-factions/scripts/module.mjs', trees: '../../ashen-gate-skill-trees/scripts/main.js'};
   for (const [name, rel] of Object.entries(files)) {

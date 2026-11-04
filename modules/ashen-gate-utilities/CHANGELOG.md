@@ -10,6 +10,10 @@
 - **Features.** Switching *Party stash and fund* off before keeps working: the key is the same and now means the stash only. A saved `shops` key is ignored.
 - Tests are mocked Foundry; they prove the logic and the markup, not the live Forge.
 
+## 0.48.2 — 2026-11-05
+
+Text is at least 13 px; the Standard skin's control edges are clearer.
+
 ## 0.48.1 — 2026-11-05
 
 **Fixed: double-clicking a merchant token did nothing for players in Foundry 14.** Found in a live test (real mouse double-click on a token as a player, Foundry 14.367, the pack's merchant NPCs). No data, settings or API changes.

@@ -1,4 +1,4 @@
-/* ag-ui kit 2.4.0 */
+/* ag-ui kit 2.5.0 */
 /*
  * Ashen Gate UI kit (ag-ui.css)
  * Every Ashen Gate module ships an identical copy of this file; scripts/check.mjs fails if
@@ -20,6 +20,7 @@
  * Kit 2 is additive: every kit-1 class and token keeps working.
  * 2.1.0: tone "ink" tokens and --ag-muted-strong for 4.5:1 text on tinted fills, [hidden] guard,
  * .ag-sr-only, disabled rows, .ag-search grows only in a toolbar, choice dialogs.
+ * 2.5.0: no text below 13px in Compact (xs 13, sm 13.5, md 14, lg 15, xl 18; Comfortable 14 / 14.5 / 16 / 18 / 22); the Standard resting edge is 3:1.
  * 2.2.0: sub-tabs (.ag-tabs--sub), folds (.ag-fold), file buttons (.ag-file), link buttons (.ag-link), the danger
  * confirm dialog (.ag-dialog--danger-confirm) and the dirty footer status. Additive; no kit 2.1 rule changed.
  */
@@ -31,7 +32,7 @@
   --ag-surface-raised: #1f2227;   /* cards, panels, toolbars */
   --ag-text: #ece6dc;             /* body text */
   --ag-muted: #a7a197;            /* secondary text, hints */
-  --ag-border: #34373d;           /* hairlines, control borders */
+  --ag-border: #6e727a;           /* hairlines, control borders */
   --ag-accent: #d2a86a;           /* brand / primary action */
   --ag-accent-contrast: #1a1408;  /* text on accent fills */
   --ag-danger: #e0817a;
@@ -44,11 +45,11 @@
   --ag-font-display: "Signika", "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif;
   --ag-font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace;
   /* Size: Compact set (default). Comfortable redefines the same names below. */
-  --ag-text-xs: 11px;
-  --ag-text-sm: 11.5px;
-  --ag-text-md: 13px;
-  --ag-text-lg: 14px;
-  --ag-text-xl: 17px;
+  --ag-text-xs: 13px;
+  --ag-text-sm: 13.5px;
+  --ag-text-md: 14px;
+  --ag-text-lg: 15px;
+  --ag-text-xl: 18px;
   --ag-space-1: 3px;
   --ag-space-2: 6px;
   --ag-space-3: 8px;
@@ -58,7 +59,7 @@
   --ag-control-h: 28px;           /* buttons, inputs, selects */
   --ag-control-h-sm: 24px;        /* row actions, chips */
   --ag-icon-btn: 26px;            /* icon-only (round) button */
-  --ag-icon: 12px;                /* icon glyph */
+  --ag-icon: 13px;                /* icon glyph */
   --ag-icon-chip: 24px;           /* round chip behind an icon */
   --ag-slot: 38px;                /* hotbar / equipment slot */
   --ag-portrait: 56px;            /* portrait inside the HP ring */
@@ -89,11 +90,11 @@
 
 /* ---------- Comfortable size (per device; General Manager sets html[data-ag-size]) ---------- */
 html[data-ag-size="comfortable"] {
-  --ag-text-xs: 11px;
-  --ag-text-sm: 12.5px;
-  --ag-text-md: 14px;
-  --ag-text-lg: 17px;
-  --ag-text-xl: 21px;
+  --ag-text-xs: 14px;
+  --ag-text-sm: 14.5px;
+  --ag-text-md: 16px;
+  --ag-text-lg: 18px;
+  --ag-text-xl: 22px;
   --ag-space-1: 4px;
   --ag-space-2: 8px;
   --ag-space-3: 12px;
@@ -178,7 +179,7 @@ html[data-ag-size="comfortable"] {
 }
 :where(.ag-app) :where(p) { line-height: 1.5; }
 :where(.ag-app) :where(a) { color: var(--ag-accent); }
-:where(.ag-app) :where(code, pre, kbd) { font-family: var(--ag-font-mono); font-size: .92em; }
+:where(.ag-app) :where(code, pre, kbd) { font-family: var(--ag-font-mono); font-size: .95em; }
 :where(.ag-app) :where(hr) { border: 0; border-top: 1px solid var(--ag-border); margin: var(--ag-space-3) 0; }
 :where(.ag-app) ::selection { background: var(--ag-accent-soft); }
 :where(.ag-app) :where(*) { scrollbar-color: var(--ag-border-strong) transparent; scrollbar-width: thin; }

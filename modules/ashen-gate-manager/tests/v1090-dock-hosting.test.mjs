@@ -83,7 +83,7 @@ test('Pre-session: the line is part of the check (a failing Dock fails the run) 
 });
 
 test('version, help and docs mention the hosting', () => {
-  const m = JSON.parse(read('../module.json')); assert.equal(m.version, '0.111.3'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.111.3/ashen-gate-manager.zip')); assert.deepEqual(m.flags, {'ashen-gate': {defersDockTo: 'ag-dock/1'}});
+  const m = JSON.parse(read('../module.json')); assert.equal(m.version, '0.111.4'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.111.4/ashen-gate-manager.zip')); assert.deepEqual(m.flags, {'ashen-gate': {defersDockTo: 'ag-dock/1'}});
   assert.match(read('../CHANGELOG.md'), /^## 0\.109\.0 /m); assert.match(read('../scripts/main.js'), /<em>Modules &rarr; Player Dock<\/em> and <em>Modules &rarr; GM Dock<\/em>/);
   assert.match(read('../README.md'), /Dock settings hosted in Modules/);
 });

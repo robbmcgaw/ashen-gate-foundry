@@ -1,3 +1,18 @@
+## 0.7.1 — 2026-11-05
+
+Text is at least 13 px; the Standard skin's control edges are clearer.
+
+## 0.7.0 — 2026-11-05
+
+**A turn line for the GM from the creature's combat data.** Combat Rolls now reads three public flags of the combat data contract (`ag-combat-data/1`) that Battle Sim 0.10.0 also reads, as plain properties under `flags.ashen-gate-battle-sim` (never `getFlag`, so it works with Battle Sim off). At the start of an NPC's turn the GM gets one whispered card; a creature with no combat data gets none.
+
+- **`useHint`** (on the Item with limited uses or a recharge): the card says `Choking Cloud: ready, hold until 2+ targets`, or `uncharged (Recharge 5–6)`. When dnd5e's Auto recharge setting is off it says `Recharge 5–6 not rolled (...roll it from the sheet)`; with it on, dnd5e has already rolled and the card reads the result (it waits a moment after the turn starts). No second recharge roll of our own.
+- **`targeting`** (on the Actor): `Prefers cleric or druid, then nearest. Suggests: Mira (cleric or druid).` with a **Target it** button that sets the **GM's own** targets (it writes nothing else, and refuses anyone who is not a GM). The suggestion considers the other combatants on the opposing side that are standing and not hidden, with edge-to-edge distances. "Healer" is a class list in the creature's own flag, not a field on a player character. With `sticky`, your last Target it is kept while it stays legal.
+- **`spellPrefs`** (on the Spellcasting feat): `Open with control; prefers Hold Person (3 of 3 left); avoids Zone of Truth.` plus a note when the caster is concentrating and keeps it. A reminder only: no suggestion engine, no auto-cast.
+- **Invalid flags** are listed on the card as `Ignored: ...` with the reason, never used and never repaired.
+- **New world setting "GM turn line for NPCs"** (default on, GM only, in the Combat Rolls options). Only the coordinating GM client posts, once per turn. The validators and the pure decisions are the shared `ag-rules-contracts.mjs` (rules revision 2), identical in Battle Sim 0.10.0.
+- No panel, History, socket or saved-data change. Tests are mocked Foundry: they prove the lines, who gets the card and what the button does, not the live chat log or a real recharge roll.
+
 ## 0.6.0 — 2026-11-05
 
 **GM awareness of player rolls, no panel for utility spells, and a more readable panel.**

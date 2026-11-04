@@ -1,3 +1,7 @@
+## 0.2.8
+
+Text is at least 13 px; the Standard skin's control edges are clearer.
+
 ## 0.2.7
 
 **Fix: windows no longer end up under the Dock.** An expanded Dock (the GM dock especially) floats above Foundry's windows, so a window opened or dragged near it had its title bar and buttons hidden under the Dock.

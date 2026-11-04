@@ -1,3 +1,7 @@
+## 0.1.1 — 2026-11-05
+
+Text is at least 13 px; the Standard skin's control edges are clearer.
+
 ## 0.1.0 — 2026-11-05
 
 New module: **Ashen Gate | Party Fund**. The party's shared purse, moved out of Utilities with its behaviour unchanged.
