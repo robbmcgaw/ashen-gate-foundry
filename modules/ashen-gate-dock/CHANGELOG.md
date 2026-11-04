@@ -1,3 +1,10 @@
+## 0.2.5
+
+**Fix: the docked scene controls were still misplaced at an interface scale other than 100% (top corners, and the GM's bottom corners).** 0.2.4 corrected the right edge and the player's bottom corners only. At 125% the controls sat about 170 px below a top-corner dock (and, at the GM's bottom corners, on top of it); at 80% they overlapped it.
+
+- Cause: General Manager's older stylesheet is still loaded when the Dock is active (only its scripts stand down). It carried the pre-scale placement rules for the same element, marked `!important`, and they beat the Dock's scale-aware rules for `left`, `top` and `bottom` (the right-hand corner offsets and the player's bottom corners happened to match). The Dock's placement rules are now more specific than those, whichever stylesheet loads first, and the right corners also clear any `right` offset.
+- Result: at 80%, 100% and 125% the controls sit 6 px under the dock at the top corners and keep the bottom offset at the bottom corners, GM and players alike. Scale 100% is unchanged. Nothing is added to Foundry's own scene-controls element, so its buttons, handlers and tab order are unchanged.
+
 ## 0.2.4
 
 **Fix: the docked scene controls were misplaced when Foundry's interface scale is not 100%.** With *Settings > Configure Settings > Core > Interface scale* above or below 1, the controls under the dock drifted away from it: too low and too far right at 125%, overlapping the dock at 80%, and at a right corner (or with the sidebar collapsed) partly off screen. Scale 100% was always correct.

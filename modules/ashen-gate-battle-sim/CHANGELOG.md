@@ -1,3 +1,13 @@
+## 0.5.0 — 2026-11-04
+
+**Save ends, concentration, and two more AI rules.**
+
+- **Save ends (public contract).** `flags.ashen-gate-battle-sim.saveEnds` on the Item that carries an effect: `[{effect, ability, dc, timing: "turnEnd"}]`. At the end of each of the affected creature's turns it rolls that save (automatic failures and Legendary Resistance apply) and the effect ends on a success. Logged with a Why. `validSaveEnds` and `saveEndsProblems` are read-only validators for the content validator; invalid data is ignored and reported, never repaired.
+- **Concentration.** Damage to a concentrating creature forces dnd5e's concentration roll against DC 10 or half the damage; a failure (or 0 HP) ends it and the effects the sim applied from it.
+- **AI, Priority 5:** a concentrating enemy gets a modest extra when choosing a target (Setup switch, on).
+- **AI, Priority 2:** no action rescue into a certain re-down, when the enemies in reach are expected to deal at least twice the HP the heal restores; a bonus-action heal is always allowed (Setup switch, on).
+- Check in Forge: see the README, Save ends and Concentration.
+
 ## 0.4.1 — 2026-11-03
 
 Registers its own entry with the Ashen Gate | Dock.

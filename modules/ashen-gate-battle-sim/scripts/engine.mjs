@@ -70,7 +70,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       return reachable(me.cell, {w: me.w, h: me.h, maxFt, cellFt: grid.cellFt}, {inBounds: grid.inBounds, blocked: grid.blocked, blockedBy: c => taken.get(cellKey(c)) ?? null});
     };
     return {cellFt: grid.cellFt, creatures, grid, reachFor, lastTargets, rescueHorizon: Number(rules.rescueHorizon ?? 2), legendaryMinPct: Number(rules.legendaryMinPct ?? 50),
-      ai: {skipDying: rules.aiSkipDying !== false, finishLow: rules.aiFinishLow !== false, stabilize: rules.aiStabilize !== false, selfHealFlee: rules.aiSelfHealFlee !== false, healerSafe: rules.aiHealerSafe !== false, valueEffects: rules.aiValueEffects !== false}, friendlyFire: {avoid: rules.avoidFriendlyFire !== false, weight: Number(rules.allyWeight ?? 1), margin: Number(rules.allyMargin ?? 20)}};
+      ai: {skipDying: rules.aiSkipDying !== false, finishLow: rules.aiFinishLow !== false, stabilize: rules.aiStabilize !== false, selfHealFlee: rules.aiSelfHealFlee !== false, healerSafe: rules.aiHealerSafe !== false, valueEffects: rules.aiValueEffects !== false, breakConcentration: rules.aiBreakConcentration !== false, rescueSafe: rules.aiRescueSafe !== false}, friendlyFire: {avoid: rules.avoidFriendlyFire !== false, weight: Number(rules.allyWeight ?? 1), margin: Number(rules.allyMargin ?? 20)}};
   }
   const find = (v, id) => v.creatures.find(c => c.id === id);
   const pace = async () => { const ms = DELAYS[speed()] ?? 0; if (ms) await world.sleep(ms); };
@@ -93,6 +93,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       emit({kind: res.type, actor: who(me), target: target ? who(target) : null, option: choice.option.name, opportunity, legendary: choice.legendary ?? null, why: i === 0 ? choice.why : '', ...en.details, targetHp: en.targetHp, area: entries.length > 1});
       lastTargets.set(me.id, choice.targetId);
       if (target && target.state === 'up' && after && after.state !== 'up') emit({kind: 'downed', actor: who(after), by: who(me), state: after.state});
+      for (const c of (res.concentration ?? []).filter(x => x.targetId === en.targetId)) emit({kind: 'concentration', actor: target ? who(target) : null, ...c});
       if (i === 0) for (const r of res.riders ?? []) emit({kind: 'rider', actor: who(me), target: target ? who(target) : null, ...r});
       for (const fx of en.effects ?? []) emit({kind: 'effect', actor: who(me), target: target ? who(target) : null, option: choice.option.name, ...fx});
     });
@@ -178,7 +179,11 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     const ended = await world.expire(event, id, round);
     if (!ended.length) return;
     const snap = await snapshot();
-    for (const e of ended) emit({kind: 'effectEnd', actor: {id: e.targetId, name: e.targetName, side: snap.find(c => c.id === e.targetId)?.side}, name: e.name, statuses: e.statuses, why: e.why});
+    for (const e of ended) {
+      if (e.saveEnd) emit({kind: 'effectSave', actor: {id: e.targetId, name: e.targetName, side: snap.find(c => c.id === e.targetId)?.side}, name: e.name, ...e.saveEnd, why: `Save ends: at the end of each of its turns ${e.targetName} repeats the ${e.saveEnd.ability.toUpperCase()} save against DC ${e.saveEnd.dc} (set on the Item by saveEnds)`});
+      if (e.ended === false) continue;
+      emit({kind: 'effectEnd', actor: {id: e.targetId, name: e.targetName, side: snap.find(c => c.id === e.targetId)?.side}, name: e.name, statuses: e.statuses, why: e.why});
+    }
   }
 
   async function takeTurn(id) {

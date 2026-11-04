@@ -94,22 +94,23 @@ body.agm-hide-players { --agm-dock-bottom: var(--ag-space-3, 0.5rem); }
    with the dock by the measured --agm-dock-h / --agm-controls-h (set in dock-controls.js). The corner rules below follow
    body[data-agm-dock-corner], which is set whenever the dock shows. Change the --agm-* values on :root to nudge. */
 body.agm-controls-docked { --agm-dock-left: var(--ag-space-3, 0.5rem); }
-body.agm-controls-docked #scene-controls {
+html body.agm-controls-docked #scene-controls {
   position: fixed !important;
   z-index: 30;
   margin: 0 !important;
   inset: auto !important;
 }
-body.agm-controls-docked[data-agm-dock-corner="top-left"] #scene-controls {
+html body.agm-controls-docked[data-agm-dock-corner="top-left"] #scene-controls {
   left: calc((var(--agm-dock-left) - var(--agm-ui-x, 0px)) / var(--agm-ui-scale, 1)) !important;
   top: calc((var(--agm-dock-top) + var(--agm-dock-h, 0px) + var(--ag-space-2, 0.5rem) - var(--agm-ui-y, 0px)) / var(--agm-ui-scale, 1)) !important;
 }
-body.agm-controls-docked[data-agm-dock-corner="top-right"] #scene-controls {
+html body.agm-controls-docked[data-agm-dock-corner="top-right"] #scene-controls {
+  right: auto !important;
   left: calc((100vw - var(--agm-controls-w, 0px) - var(--sidebar-width, 18.75rem) - var(--ag-space-4, 1rem) - var(--agm-ui-x, 0px)) / var(--agm-ui-scale, 1)) !important;
   top: calc((var(--agm-dock-top) + var(--agm-dock-h, 0px) + var(--ag-space-2, 0.5rem) - var(--agm-ui-y, 0px)) / var(--agm-ui-scale, 1)) !important;
 }
-body.agm-controls-docked:has(#sidebar-content:not(.expanded))[data-agm-dock-corner="top-right"] #scene-controls { left: calc((100vw - var(--agm-controls-w, 0px) - 4rem - var(--agm-ui-x, 0px)) / var(--agm-ui-scale, 1)) !important; }
-body.agm-controls-docked[data-agm-dock-corner="bottom-left"] #scene-controls {
+html body.agm-controls-docked:has(#sidebar-content:not(.expanded))[data-agm-dock-corner="top-right"] #scene-controls { right: auto !important; left: calc((100vw - var(--agm-controls-w, 0px) - 4rem - var(--agm-ui-x, 0px)) / var(--agm-ui-scale, 1)) !important; }
+html body.agm-controls-docked[data-agm-dock-corner="bottom-left"] #scene-controls {
   left: calc((var(--agm-dock-left) - var(--agm-ui-x, 0px)) / var(--agm-ui-scale, 1)) !important;
   bottom: calc(var(--agm-ui-h, 100vh) - (100vh - var(--agm-dock-bottom) - var(--agm-ui-y, 0px)) / var(--agm-ui-scale, 1)) !important;
 }
@@ -117,6 +118,9 @@ body.agm-controls-docked .agm-dock[data-corner="bottom-left"] {
   bottom: calc(var(--agm-dock-bottom) + var(--agm-controls-h, 0px) + var(--ag-space-2, 0.5rem));
 }
 
+/* 0.2.5: every #scene-controls rule here starts with `html` on purpose. General Manager's own styles/player-dock.css is still loaded by Foundry when the Dock is active (only its
+   scripts stand down) and carries older, undivided !important left/top/bottom/right rules for the same selectors; the extra element in the selector keeps these rules
+   ahead of them whatever the load order. Right corners also set `right: auto` so a Manager `right` can never over-constrain the box. */
 /* 0.2.2: right corners are placed by `left`, never `right`. #ui-left has a transform, so it is the containing block of this position:fixed element and `right`
    would be measured from #ui-left's right edge, not the screen's. `left` is the viewport width minus the controls' measured width (--agm-controls-w, dock-controls.js)
    minus the same offset the dock uses.
@@ -133,7 +137,7 @@ body.agm-controls-docked .agm-dock[data-corner="bottom-left"] {
    rebuilt, hidden or resized, so Foundry's handlers, the active-group and active-tool states, the tool sizes and the scene tools matrix (which removes
    tools in the data) all stay as they are. Rows wrap onto extra lines when they would pass the screen edge, so no button is clipped or scrolled away.
    At a bottom corner the block is bottom-anchored (the dock sits above it) so the rows keep their order; at a right corner they are right-aligned. */
-body.agm-controls-docked #scene-controls {
+html body.agm-controls-docked #scene-controls {
   flex-direction: column !important;
   flex-wrap: nowrap !important;
   align-items: flex-start;
@@ -143,7 +147,7 @@ body.agm-controls-docked #scene-controls {
   max-width: calc((100vw - var(--agm-dock-left, 0.5rem) - var(--ag-space-3, 0.5rem)) / var(--agm-ui-scale, 1));
   overflow: visible !important;
 }
-body.agm-controls-docked #scene-controls > menu {
+html body.agm-controls-docked #scene-controls > menu {
   flex-direction: row !important;
   flex-wrap: wrap !important;
   width: auto !important;
@@ -152,16 +156,16 @@ body.agm-controls-docked #scene-controls > menu {
   max-height: none !important;
   overflow: visible !important;
 }
-body.agm-controls-docked[data-agm-dock-corner="top-right"] #scene-controls,
-body.agm-controls-docked[data-agm-dock-corner="bottom-right"] #scene-controls {
+html body.agm-controls-docked[data-agm-dock-corner="top-right"] #scene-controls,
+html body.agm-controls-docked[data-agm-dock-corner="bottom-right"] #scene-controls {
   align-items: flex-end;
   max-width: calc((100vw - var(--sidebar-width, 18.75rem) - var(--ag-space-4, 1rem) - var(--ag-space-3, 0.5rem)) / var(--agm-ui-scale, 1));
 }
-body.agm-controls-docked[data-agm-dock-corner="top-right"] #scene-controls > menu,
-body.agm-controls-docked[data-agm-dock-corner="bottom-right"] #scene-controls > menu { justify-content: flex-end; }
-body.agm-controls-docked:has(#sidebar-content:not(.expanded))[data-agm-dock-corner="top-right"] #scene-controls,
-body.agm-controls-docked:has(#sidebar-content:not(.expanded))[data-agm-dock-corner="bottom-right"] #scene-controls { max-width: calc((100vw - 4rem - var(--ag-space-3, 0.5rem)) / var(--agm-ui-scale, 1)); }
-body.agm-controls-docked[data-agm-dock-corner="custom"] #scene-controls { max-width: calc((100vw - var(--agm-dock-x, 0rem) - var(--ag-space-3, 0.5rem)) / var(--agm-ui-scale, 1)); }
+html body.agm-controls-docked[data-agm-dock-corner="top-right"] #scene-controls > menu,
+html body.agm-controls-docked[data-agm-dock-corner="bottom-right"] #scene-controls > menu { justify-content: flex-end; }
+html body.agm-controls-docked:has(#sidebar-content:not(.expanded))[data-agm-dock-corner="top-right"] #scene-controls,
+html body.agm-controls-docked:has(#sidebar-content:not(.expanded))[data-agm-dock-corner="bottom-right"] #scene-controls { max-width: calc((100vw - 4rem - var(--ag-space-3, 0.5rem)) / var(--agm-ui-scale, 1)); }
+html body.agm-controls-docked[data-agm-dock-corner="custom"] #scene-controls { max-width: calc((100vw - var(--agm-dock-x, 0rem) - var(--ag-space-3, 0.5rem)) / var(--agm-ui-scale, 1)); }
 
 /* ---- 0.85.0 ---- */
 /* Scene navigation (0.85.3): left where Foundry (or Monk's Scene Navigation) puts it. Only when the dock is top left AND the bar's own
@@ -174,11 +178,12 @@ body.agm-nav-offset #navigation { translate: var(--agm-nav-shift, 0px) 0; }
 .agm-dock[data-corner="bottom-right"] { bottom: var(--agm-dock-bottom); right: calc(var(--sidebar-width, 18.75rem) + var(--ag-space-4)); }
 body:has(#sidebar-content:not(.expanded)) .agm-dock[data-corner="bottom-right"] { right: 4rem; }
 .agm-dock[data-corner="bottom-right"] .agm-dock__menu { top: auto; bottom: 0; left: auto; right: calc(100% + var(--ag-space-3)); }
-body.agm-controls-docked[data-agm-dock-corner="bottom-right"] #scene-controls {
+html body.agm-controls-docked[data-agm-dock-corner="bottom-right"] #scene-controls {
+  right: auto !important;
   left: calc((100vw - var(--agm-controls-w, 0px) - var(--sidebar-width, 18.75rem) - var(--ag-space-4, 1rem) - var(--agm-ui-x, 0px)) / var(--agm-ui-scale, 1)) !important;
   bottom: calc(var(--agm-ui-h, 100vh) - (100vh - var(--agm-dock-bottom) - var(--agm-ui-y, 0px)) / var(--agm-ui-scale, 1)) !important;
 }
-body.agm-controls-docked:has(#sidebar-content:not(.expanded))[data-agm-dock-corner="bottom-right"] #scene-controls { left: calc((100vw - var(--agm-controls-w, 0px) - 4rem - var(--agm-ui-x, 0px)) / var(--agm-ui-scale, 1)) !important; }
+html body.agm-controls-docked:has(#sidebar-content:not(.expanded))[data-agm-dock-corner="bottom-right"] #scene-controls { right: auto !important; left: calc((100vw - var(--agm-controls-w, 0px) - 4rem - var(--agm-ui-x, 0px)) / var(--agm-ui-scale, 1)) !important; }
 body.agm-controls-docked .agm-dock[data-corner="bottom-right"] {
   bottom: calc(var(--agm-dock-bottom) + var(--agm-controls-h, 0px) + var(--ag-space-2, 0.5rem));
 }
@@ -252,7 +257,7 @@ body.agm-controls-docked #ui-left #ui-left-column-1 { width: 0 !important; min-w
 /* A dock the person placed by hand: position comes from inline left/top (dock-position.js); the menus open toward the screen's middle. */
 .agm-dock[data-corner="custom"][data-menu-side="left"] .agm-dock__menu { left: auto; right: calc(100% + var(--ag-space-3)); }
 .agm-dock[data-corner="custom"][data-menu-v="up"] .agm-dock__menu { top: auto; bottom: 0; }
-body.agm-controls-docked[data-agm-dock-corner="custom"] #scene-controls {
+html body.agm-controls-docked[data-agm-dock-corner="custom"] #scene-controls {
   left: calc((var(--agm-dock-x, 0px) - var(--agm-ui-x, 0px)) / var(--agm-ui-scale, 1)) !important;
   top: calc((var(--agm-dock-y, 0px) + var(--agm-dock-h, 0px) + var(--ag-space-2, 0.5rem) - var(--agm-ui-y, 0px)) / var(--agm-ui-scale, 1)) !important;
 }
