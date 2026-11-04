@@ -107,6 +107,54 @@ export function applyLauncherHiding({ game, doc, dockShown, state }) {
   return hide;
 }
 
+/** Variables published for the transformed containing block of #scene-controls (0.2.4); all cleared with the rest. */
+export const UI_VARS = Object.freeze(['--agm-ui-scale', '--agm-ui-x', '--agm-ui-y', '--agm-ui-h']);
+
+/**
+ * The nearest ancestor of the controls that is their containing block because of a transform (or perspective / filter), else null. In V14 this is `section#ui-left`,
+ * which carries `transform: scale(uiScale)`: a position:fixed descendant is then positioned and sized in THAT box's pixels, not the viewport's.
+ */
+export function scaledAncestor({ doc, win = globalThis.window ?? globalThis, controls }) {
+  try {
+    const view = typeof win?.getComputedStyle === 'function' ? win : doc?.defaultView;
+    for (let a = controls?.parentElement; a && a !== doc?.body && a !== doc?.documentElement; a = a.parentElement) {
+      const cs = view?.getComputedStyle?.(a);
+      if (!cs) return controls?.closest?.('#ui-left') ?? null;
+      if ([cs.transform, cs.perspective, cs.filter].some(v => v && v !== 'none')) return a;
+    }
+  } catch { /* treated as not transformed */ }
+  return null;
+}
+
+/**
+ * (0.2.4) How a viewport pixel maps into the controls' containing block: `viewport = origin + scale * local` for a pure scale, whatever its transform-origin. The scale
+ * is the box's drawn width over its layout width (the matrix `a` is the fallback); the origin is the drawn box's top-left; `height` is the layout (unscaled) height.
+ * Returns null when there is no transformed block or it is the identity (scale 1 at 0,0), so at interface scale 1 nothing is published and the stylesheet's fallbacks
+ * reproduce the 0.2.3 placement exactly. Re-parenting the controls out of #ui-left was NOT chosen: core styles and re-inserts them by id inside #ui-left
+ * (ApplicationV2 render), so moving them would fight Foundry; Foundry's element, ids and handlers are untouched.
+ */
+export function measureContainingBlock({ doc, win = globalThis.window ?? globalThis, controls }) {
+  const block = scaledAncestor({ doc, win, controls });
+  if (!block) return null;
+  let r = null, scale = NaN;
+  try { r = block.getBoundingClientRect?.() ?? null; } catch { r = null; }
+  const ow = Number(block.offsetWidth);
+  if (r && Number.isFinite(r.width) && r.width > 0 && ow > 0) scale = r.width / ow;
+  if (!(scale > 0)) {
+    try {
+      const m = /^matrix\(\s*([-\d.e]+)/.exec((win?.getComputedStyle ?? doc?.defaultView?.getComputedStyle)?.call(win?.getComputedStyle ? win : doc.defaultView, block)?.transform ?? '');
+      if (m) scale = Math.abs(Number(m[1]));
+    } catch { /* scale stays unknown */ }
+  }
+  if (!(scale > 0) || !Number.isFinite(scale)) return null;
+  scale = Math.round(scale * 10000) / 10000;
+  const x = r && Number.isFinite(r.left) ? Math.round(r.left * 100) / 100 : 0, y = r && Number.isFinite(r.top) ? Math.round(r.top * 100) / 100 : 0;
+  const height = Number(block.clientHeight) || Number(block.offsetHeight) || (r && Number.isFinite(r.height) ? r.height / scale : 0);
+  if (scale === 1 && x === 0 && y === 0) return null;
+  if (!(height > 0)) return null;
+  return { scale, x, y, height: Math.round(height * 100) / 100 };
+}
+
 /** Body attribute naming the profile ('player' | 'gm') that owns the shared docked state (class, corner, variables). */
 export const OWNER_ATTR = 'data-agm-dock-owner';
 
@@ -117,15 +165,22 @@ export const OWNER_ATTR = 'data-agm-dock-owner';
  * slides the scene navigation to its right. `owner` ('player' | 'gm') is recorded on <body>; `disable(owner)` does nothing while the other profile owns the state.
  */
 export function createControlsLayout({ doc, win = globalThis.window ?? globalThis }) {
-  let observer = null, on = false, dockEl = null, corner = 'top-left', controlsOn = false, navShift = 0, pull = false, resizeBound = false;
+  let observer = null, styleWatch = null, on = false, dockEl = null, corner = 'top-left', controlsOn = false, navShift = 0, pull = false, resizeBound = false;
   const root = () => doc?.documentElement ?? null;
-  const setVar = (name, value) => { try { root()?.style?.setProperty?.(name, value); } catch { /* the stylesheet falls back to 0 */ } };
-  const clearVars = () => { try { for (const name of ['--agm-dock-h', '--agm-controls-h', '--agm-controls-w', '--agm-dock-w', '--agm-nav-shift', '--agm-dock-x', '--agm-dock-y']) root()?.style?.removeProperty?.(name); } catch { /* nothing to clear */ } };
+  // Skips a write that changes nothing, so the style observer (watch) cannot loop on our own measurements.
+  const setVar = (name, value) => { try { const style = root()?.style; if (style?.getPropertyValue?.(name) === value) return; style?.setProperty?.(name, value); } catch { /* the stylesheet falls back to 0 */ } };
+  const clearVars = () => { try { for (const name of ['--agm-dock-h', '--agm-controls-h', '--agm-controls-w', '--agm-dock-w', '--agm-nav-shift', '--agm-dock-x', '--agm-dock-y', ...UI_VARS]) root()?.style?.removeProperty?.(name); } catch { /* nothing to clear */ } };
   const controls = () => { try { return doc?.querySelector?.(CONTROLS_SELECTOR) ?? null; } catch { return null; } };
   const rect = el => { try { return el?.getBoundingClientRect?.() ?? null; } catch { return null; } };
   const px = el => { const h = rect(el)?.height; return Number.isFinite(h) ? Math.round(h) : 0; };
   const topLeftDock = () => shouldOffsetNavigation({ corner, dockShown: on });
   const finite = n => Number.isFinite(n);
+  /** Publishes (or clears) the containing block's scale, origin and height; see measureContainingBlock. */
+  function publishBlock() {
+    const b = measureContainingBlock({ doc, win, controls: controls() });
+    if (!b) { try { for (const name of UI_VARS) root()?.style?.removeProperty?.(name); } catch { /* nothing to clear */ } return; }
+    setVar('--agm-ui-scale', String(b.scale)); setVar('--agm-ui-x', `${b.x}px`); setVar('--agm-ui-y', `${b.y}px`); setVar('--agm-ui-h', `${b.height}px`);
+  }
   // The shared body state (docked class, corner attribute, variables) belongs to one profile at a time. The GM and the player dock each have their own layout
   // object, so the owner lives on the body, where both can read it.
   const currentOwner = () => { try { return doc?.body?.getAttribute?.(OWNER_ATTR) || null; } catch { return null; } };
@@ -135,6 +190,7 @@ export function createControlsLayout({ doc, win = globalThis.window ?? globalThi
     let groupRight = null;
     if (on) {
       const d = rect(dockEl), c = controlsOn ? rect(controls()) : null;
+      if (controlsOn) publishBlock(); else { try { for (const name of UI_VARS) root()?.style?.removeProperty?.(name); } catch { /* nothing to clear */ } }
       setVar('--agm-dock-h', `${px(dockEl)}px`);
       setVar('--agm-controls-h', `${px(controls())}px`);
       // The controls' width, so right corners can place them by `left` (position:fixed inside the transformed #ui-left is positioned from #ui-left's box, never the viewport: `right` is wrong there).
@@ -200,11 +256,21 @@ export function createControlsLayout({ doc, win = globalThis.window ?? globalThi
         for (const el of [dockEl, controls(), sceneNavigationElement(doc)]) if (el) observer.observe(el);
       } catch { observer = null; }
     }
+    // A change of the interface scale (core uiScale) moves no box a ResizeObserver can see: watch the style/class of the scaled block and of <html> (where core may publish --ui-scale).
+    if (!styleWatch && typeof win?.MutationObserver === 'function') {
+      try {
+        styleWatch = new win.MutationObserver(() => { if (on) measure(); });
+        const block = scaledAncestor({ doc, win, controls: controls() });
+        for (const el of [block, root()]) if (el) styleWatch.observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
+      } catch { styleWatch = null; }
+    }
     if (!resizeBound && typeof win?.addEventListener === 'function') { try { win.addEventListener('resize', measure); resizeBound = true; } catch { /* the observer still covers it */ } }
   }
   function unwatch() {
     try { observer?.disconnect?.(); } catch { /* nothing observed */ }
     observer = null;
+    try { styleWatch?.disconnect?.(); } catch { /* nothing observed */ }
+    styleWatch = null;
     if (resizeBound) { try { win.removeEventListener?.('resize', measure); } catch { /* gone */ } resizeBound = false; }
   }
   return {

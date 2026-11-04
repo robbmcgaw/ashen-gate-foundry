@@ -1,3 +1,11 @@
+## 0.2.4
+
+**Fix: the docked scene controls were misplaced when Foundry's interface scale is not 100%.** With *Settings > Configure Settings > Core > Interface scale* above or below 1, the controls under the dock drifted away from it: too low and too far right at 125%, overlapping the dock at 80%, and at a right corner (or with the sidebar collapsed) partly off screen. Scale 100% was always correct.
+
+- Cause: Foundry scales its left interface column (`transform: scale(...)`), and the docked controls live inside it, so every offset the Dock gave them was multiplied by the scale.
+- The Dock now reads that scale (and the column's origin and height) from the page and converts each offset into the column's own pixels, so the controls stay the same distance under the dock at all four corners and for a dragged dock, for the GM and for players, at any interface scale. Changing the scale while the controls are docked re-places them.
+- Foundry's own scene-controls element is still used as it is (not moved or rebuilt), so its buttons, handlers and tab order are unchanged. At scale 100% nothing is added and the placement is identical to 0.2.3.
+
 ## 0.2.3
 
 **Fix: the docked scene controls lagged one step behind a moved dock.** After dragging the dock, nudging it with the arrow keys, picking a corner from its *Move the dock* menu or choosing *Reset position* (GM and player), the controls under the dock kept following the previous placement until the next reload (a dragged dock left them at the old corner; Top right put them 56 px past the dock's right edge; the next menu choice showed the choice before it).
