@@ -264,7 +264,7 @@ test('0.70.3 a link step that stops making progress is abandoned: the Sync finis
 test('0.70.3 every Ashen Gate module ignores agBulk writes and refreshes once on bulk finished', () => {
   const files = {
     hub: '../../ashen-gate-character-hub/scripts/main.mjs', ledger: '../../ashen-gate-profession-ledger/scripts/main.js',
-    utilities: '../../ashen-gate-utilities/scripts/main.mjs', shopBuy: '../../ashen-gate-utilities/scripts/shop-buy.mjs', shops: '../../ashen-gate-utilities/scripts/shops.mjs',
+    utilities: '../../ashen-gate-utilities/scripts/main.mjs', shopBuy: '../../ashen-gate-merchants/scripts/shop-buy.mjs', shops: '../../ashen-gate-merchants/scripts/shops.mjs',
     quest: '../../ashen-gate-quest-manager/scripts/main.mjs', locations: '../../ashen-gate-locations/scripts/main.mjs',
     renown: '../../ashen-gate-factions/scripts/module.mjs', trees: '../../ashen-gate-skill-trees/scripts/main.js'};
   for (const [name, rel] of Object.entries(files)) {
