@@ -1,3 +1,12 @@
+## 0.3.0 — 2026-11-04
+
+**Multiattack** in the same panel.
+
+- **A step to pick an option.** When a Multiattack (or Extra Attack) feature that carries the structured flag `flags.ashen-gate-battle-sim.multiattack` is used, the panel opens on the options the flag allows ("Bone Slam x2, Rattle Claw x1"). The flag is read as a plain property (never with `getFlag`, so it works without Battle Sim) and checked and expanded with the shared `validMultiattack` / `expandMultiattack` rules files, which are used as they are. An absent or invalid flag, or one that names only attacks the creature does not have, opens nothing: the feature works as before.
+- **A target for each attack**, then the sequence: progress, each attack's result (Hit · 15, Miss · 12, Skipped), and a primary button that rolls the next attack (**Roll Bone Slam (2 of 3)**). The arrow offers **Roll all remaining attacks** and **Skip this attack**.
+- **Each attack is used on the player's click** with dnd5e's `Activity#use`, once per attack, so ammunition, charges and recharge are taken once per attack by dnd5e, exactly as from the sheet (the single-attack panel still never calls it). The attack then rolls in the usual surface, linked to the run; **Next attack** returns to the sequence. **Roll all remaining attacks** rolls and carries on without stopping (a hit that needs a choice, such as a damage type, still waits for you). If dnd5e quietly refuses an attack (no ammunition), the panel says so after a moment and you can try again or skip it.
+- The run ends with a summary ("Multiattack done: 3 of 3 hit, 27 damage") that closes after about 4 seconds like any finished roll. Closing the panel ends the run; attacks already used stay used.
+
 ## 0.2.0 — 2026-11-04
 
 The Combat Rolls panel is one sleeker surface. Attack, result and damage update in place in the same window.

@@ -14,6 +14,10 @@ Attack, result and damage are one window that updates in place: header (item, ac
 
 **Client settings:** `attackPanelAutoClose` (on), `attackPanelRollChoice` (`both` or `attack`), `attackPanelRerollOffer` (on).
 
+## Multiattack (0.3.0)
+
+`multiattack-core.mjs` (pure: the options, the run, the sequence, the footer), `multiattack-view.mjs` (markup), `multiattack.mjs` (the flow). A Multiattack feature with a valid `flags.ashen-gate-battle-sim.multiattack` (contract `ag-combat-data/1`, `ag-rules-contracts.mjs` / `ag-rules-multiattack.mjs`, used unedited) opens the panel on `dnd5e.postUseActivity`; a usage config carrying `agPanel` never does. The creature's own attacks are its Items with an attack activity; the flag names them by Item name. Each attack calls `Activity#use` once on the player's click (the only call site in the module), and the attack roll that dnd5e then starts opens as the normal attack surface linked to the run.
+
 ## Public API (`game.modules.get('ashen-gate-combat-rolls').api`)
 
 `{version, contract: 'ag-combat-rolls/0.1', open, openHistory, openOptions}`. `open` and `openHistory` open the History window; `openOptions` opens the options window. The module has no Player Access contract: the panel is hook-driven and the History is each client's own, so there is no launcher window to gate.
