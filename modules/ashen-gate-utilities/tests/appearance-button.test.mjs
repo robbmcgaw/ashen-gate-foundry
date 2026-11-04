@@ -38,3 +38,17 @@ test('players see the Appearance button when Manager offers My Appearance',async
   assert.match(html,/class="ag-header agu-header"/);
   assert.match(html,/class="ag-tabs ag-tabs--scroll agu-tabs" role="tablist"/);
 });
+// 0.46.0: Utilities feature-detects the My Appearance call and never compares Manager's appearance contract string, so it works
+// with ag-appearance/0.1-beta and with ag-appearance/1, and keeps the kit defaults (no button, no throw) when the API is missing.
+for (const contract of ['ag-appearance/0.1-beta', 'ag-appearance/1']) {
+  test(`the Appearance button works with Manager's ${contract}`, async () => {
+    modules.set('ashen-gate-manager', {active: true, api: {appearance: {contract, openMyAppearance: () => {}}}});
+    assert.match(await render(), /data-open-appearance/);
+  });
+}
+test('no Appearance API at all: kit defaults, no button, nothing thrown', async () => {
+  for (const m of [{active: true}, {active: true, api: {}}, {active: true, api: {appearance: null}}, {active: true, api: {appearance: {contract: 'ag-appearance/1'}}}]) {
+    modules.set('ashen-gate-manager', m);
+    assert.doesNotMatch(await render(), /data-open-appearance/);
+  }
+});

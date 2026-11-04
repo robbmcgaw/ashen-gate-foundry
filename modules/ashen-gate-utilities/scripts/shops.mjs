@@ -665,9 +665,10 @@ export function followRecord(d,stored){
  return changed;
 }
 /** The GM's window follows saved shops, electrum and Locations changes. */
-export function shopHooks(rerender,app=()=>null){
+export function shopHooks(rerender,app=()=>null,on=(ev,fn)=>Hooks.on(ev,fn)){
+ // 0.46.0: `on` registers each hook; the Features registry passes a tracked one so it can remove them.
  const onPage=(page,...rest)=>{if(rest.some(x=>x&&typeof x==='object'&&x.agBulk===true))return;if(page?.parent?.flags?.[ID]?.store!==STORE)return;const d=app()?.shopDraft,stored=page.flags?.[ID]?.shop;if(d&&stored)followRecord(d,stored);rerender();};
- for(const ev of ['createJournalEntryPage','updateJournalEntryPage','deleteJournalEntryPage'])Hooks.on(ev,onPage);
- Hooks.on(`${ID}.electrumChanged`,()=>rerender());
- Hooks.on('ashenGate.bulkFinished',()=>rerender());
+ for(const ev of ['createJournalEntryPage','updateJournalEntryPage','deleteJournalEntryPage'])on(ev,onPage);
+ on(`${ID}.electrumChanged`,()=>rerender());
+ on('ashenGate.bulkFinished',()=>rerender());
 }

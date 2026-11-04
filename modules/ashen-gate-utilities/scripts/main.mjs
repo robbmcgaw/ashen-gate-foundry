@@ -18,8 +18,12 @@ import {executeExchange,exchange,quoteExchange,exchangeHTML,bindExchange,fundFee
 import {importApi} from './shop-import.mjs';
 import {installItemTips,uuidTipAttrs} from './item-tips.mjs';
 import {adoptDock} from './ag-dock-register.mjs';
-import {DOCK_ENTRIES} from './dock-entries.mjs';
-adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
+import {dockEntriesFor} from './dock-entries.mjs';
+import {FEATURES_CONTRACT,FEATURES_SETTING,FEATURE_DEFS,createFeatureRegistry,featureEnabled,featureStates,applyFeaturePatch,cleanFeatureMap,isFeatureId} from './features.mjs';
+// 0.46.0: the saved Features map is read fresh; a missing setting or key means each feature's default (ON for every feature that existed before).
+const savedFeatures=()=>{try{return game.settings.get(ID,FEATURES_SETTING)||{};}catch{return {};}};
+// Registers this module's Ashen Gate | Dock entries (only those of features that are on); does nothing when the Dock is absent.
+adoptDock(()=>dockEntriesFor(savedFeatures()));
 
 const {ApplicationV2}=foundry.applications.api;
 let windowInstance=null;
@@ -320,7 +324,8 @@ function helpHtml(){const gm=isGM(),sec=(title,body)=>`<h3>${title}</h3>${body}`
  const tables=gm?sec('Roll Tables','<p>Roll a table with Foundry\'s own draw and send the result to chat or selected players. Text, document and compendium results are supported; documents are linked in the message.</p>'):'';
  const cond=sec('Conditions',`<p>See the conditions on party characters. Players can apply and remove native conditions on their own character and on any monster, NPC or creature (the Character Hub's Target switch reaches tokens); another player's character is the GM's, or a condition controller's${gm?'':controlsConditions()?' (you are one)':''}. Statuses Foundry does not list (shown as Custom) are traced to the effect that grants them, and only the GM can remove them. Read-only statuses such as the Strain chip are changed where they come from (Cinders or the Character Hub Strain bar). Automatic duration, exhaustion and concentration management are not part of Utilities. The overlay has a background slider (only for you).</p><p>The condition picker shows each condition's icon beside its name, under small headers (Incapacitating, Movement restricting, Sensory and mental, Debilitating, Buffs and stances, Other). Open it with a click, Enter, Space or the Down arrow; Up, Down, Home and End move, Enter or Space choose, Escape closes, and typing the first letters jumps to a name. You can resize the open list: drag the corner handle at its bottom right, press Shift with an arrow key while it is open (Shift and Backspace resets), or use Smaller, Larger and Reset size under the list. It is never larger than the screen, and your size is remembered on this browser for next time. A condition listed twice under the same name and icon shows once. The overlay lists your own character first; its small person/group button switches between only your character and the whole party (remembered on this browser; it only changes what you see, not what you may do).</p>`);
  const setup=gm?sec('GM Setup','<p>Player Access and the other settings; nothing changes until Save Changes. Skipping a contribution, ending or cancelling a check, clearing stash history and removing a non-native condition ask you to confirm first.</p>'):'';
- return `<p><strong>Utilities</strong> holds the party tools for running a session. Requests you make (a condition, the stash, a purchase) are sent only to the GM, and the answer only to you.</p>${rolls}${inv}${shops}${tables}${cond}${setup}`;}
+ const feat=gm?sec('Features','<p>GM Setup → Features switches each part of Utilities on or off: Group rolls, Roll tables, Conditions, Party stash and fund, Shops and Item tooltips. A change is saved with Save Changes and applies after you reload the world. A feature that is off has no tab, no Dock entry and nothing in the API other modules read; what it saved (the stash, shops, condition settings) is kept untouched and returns when you switch it back on.</p>'):'';
+ return `<p><strong>Utilities</strong> holds the party tools for running a session. Requests you make (a condition, the stash, a purchase) are sent only to the GM, and the answer only to you.</p>${on('groupRolls')?rolls:''}${on('stashFund')?inv:''}${on('shops')?shops:''}${on('rollTables')?tables:''}${on('conditions')?cond:''}${setup}${feat}`;}
 /** 0.45.0: the Combat Rolls panel left for its own module. A one-line pointer, shown to the GM only while that module is not active. */
 const COMBAT_ROLLS_ID='ashen-gate-combat-rolls';
 const combatRollsActive=()=>game.modules?.get?.(COMBAT_ROLLS_ID)?.active===true;
@@ -328,16 +333,27 @@ const combatRollsPointer=()=>combatRollsActive()?'':`<p class="ag-notice ag-noti
 /** GM Setup: settings only. Nothing saves until Save Changes in the footer (D4: Player Access too); Cancel discards. */
 function setupView(){
  const box=(id,on,label,hint)=>`<div class="agu-setting"><label class="ag-field ag-field--inline"><input id="${id}" type="checkbox" data-setup-field ${on?'checked':''}>${E(label)}</label><p class="ag-field__hint agu-setting__hint">${E(hint)}</p></div>`;
- return `<section class="ag-card agu-card agu-setup"><h2>GM Setup</h2>${combatRollsPointer()}${[
-  box('agu-access',game.settings.get(ID,'playerAccessEnabled')===true,'Player Access','Shows the Utilities launcher to players. Native Actor ownership is not changed.'),
+ const fund=on('stashFund')?`${[
   box('agu-stash-enabled',stashEnabled(),'Party Stash on for players','Off: players can\'t see the stash or move items in or out. You can always manage it.'),
   box('agu-stash-vote',stashVoteRequired(),'Party must accept when a player takes an item out','On: any other player can deny, and no answer in 60 seconds cancels. Off: players take items out freely. You are never voted on. Every move is recorded in the stash History tab either way.'),
   box('agu-purse-vote',purseVoteRequired(),'Party must accept when a player takes coins out','Same rules as the item vote, but for the party purse and set separately. Until you save GM Setup it follows the item setting above.'),
   box('agu-electrum',electrumEnabled(),'Use electrum','Off: electrum (ep) is left out of the party purse, Award Gold and coin Deposit/Take/Adjust. If the purse still holds electrum it stays visible (dimmed) until you convert it to silver or gold; nothing is converted without you confirming. Character sheets are not changed.')
- ].join('')}<h3>Party Fund</h3><div class="agu-setting"><label class="ag-field">Coin exchange fee (%)<input id="agu-exchange-fee" type="number" min="0" max="${FUND_FEE_MAX}" step="1" inputmode="numeric" data-setup-field value="${E(fundFee())}"></label><p class="ag-field__hint agu-setting__hint">Party Inventory → Party Fund → Change coins. 0 (the default) means no fee; up to ${FUND_FEE_MAX} %, taken in the coin given, rounded up. Banks keep their own fee.</p></div><h3>Shopping</h3>${[
+ ].join('')}<h3>Party Fund</h3><div class="agu-setting"><label class="ag-field">Coin exchange fee (%)<input id="agu-exchange-fee" type="number" min="0" max="${FUND_FEE_MAX}" step="1" inputmode="numeric" data-setup-field value="${E(fundFee())}"></label><p class="ag-field__hint agu-setting__hint">Party Inventory → Party Fund → Change coins. 0 (the default) means no fee; up to ${FUND_FEE_MAX} %, taken in the coin given, rounded up. Banks keep their own fee.</p></div>`:'';
+ const shop=on('shops')?`<h3>Shopping</h3>${[
   box('agu-shops-enabled',shopsOn(),'Shops on for players','On (with Player Access): players get a Shops tab with the shops you present to them, and can buy. Off: players see no shops.'),
   box('agu-shop-vote',shopVoteRequired(),'Party must accept when a player spends the party purse','Same rules as the coin vote: any other player can deny, and no answer in 60 seconds cancels. You are never asked. Until you save GM Setup it follows the coin vote above.')
- ].join('')}<h3>Conditions</h3>${conditionControllersField()}</section>`;}
+ ].join('')}`:'';
+ const cond=on('conditions')?`<h3>Conditions</h3>${conditionControllersField()}`:'';
+ return `<section class="ag-card agu-card agu-setup"><h2>GM Setup</h2>${combatRollsPointer()}${box('agu-access',game.settings.get(ID,'playerAccessEnabled')===true,'Player Access','Shows the Utilities launcher to players. Native Actor ownership is not changed.')}${featuresSection()}${fund}${shop}${cond}</section>`;}
+/**
+ * GM Setup > Features (0.46.0): one switch per feature. Saved with Save Changes like the rest of GM Setup. A change applies after a
+ * reload (hooks, the api and the Dock are set up once at start), and switching a feature off never deletes its saved data.
+ */
+function featuresSection(){
+ const rows=featureStates(savedFeatures()).map(f=>{const pending=f.enabled!==on(f.id);
+  return `<div class="agu-setting"><label class="ag-field ag-field--inline"><input id="agu-feature-${E(f.id)}" type="checkbox" data-feature="${E(f.id)}" data-setup-field ${f.enabled?'checked':''}>${E(f.label)}</label>${pending?`<span class="ag-badge ag-badge--warn" data-feature-pending="${E(f.id)}">Applies after reload</span>`:''}<p class="ag-field__hint agu-setting__hint">${E(f.description)}</p></div>`;}).join('');
+ return `<h3>Features</h3><p class="ag-field__hint agu-setting__hint">Switch parts of Utilities on or off. A change applies after you reload the world. Switching a feature off hides it and removes it from the API other modules read; its saved data stays as it is.</p>${rows}`;
+}
 /** GM Setup: tick players who may apply and remove native conditions on every character (saved with Save Changes). */
 function conditionControllersField(){const players=[...game.users].filter(u=>!u.isGM),ctrl=getControllers();
  return `<div class="agu-setting"><fieldset class="ag-field agu-controller-list"><legend>Condition controllers</legend>${players.length?players.map(u=>`<label class="ag-field ag-field--inline"><input type="checkbox" name="agu-controller" value="${E(u.id)}" data-setup-field ${isController(ctrl,u.id)?'checked':''}>${E(u.name)}</label>`).join(''):'<span class="agu-source">No players in this world.</span>'}</fieldset><p class="ag-field__hint agu-setting__hint">Every player can already change conditions on their own character and on any monster or NPC. Ticked players can also change other players' characters, like you, and nothing else. They need Player Access to open Utilities. Revoke here or in the Conditions tab at any time.</p></div>`;}
@@ -349,7 +365,7 @@ function footerHTML(app){
 }
 /** The top tabs for this user. 0.26.0: roll History is a sub-tab of Rolls; Roll Tables is GM only, after the shared tabs. */
 function windowTabs(){
- return [['rolls','Rolls','fa-dice-d20'],['inventory','Party Inventory','fa-sack-dollar'],...(isGM()?[['shops','Shops','fa-store',true]]:shopsVisible()?[['shops','Shops','fa-store']]:[]),['conditions','Conditions','fa-heart-pulse'],...(isGM()?[['tables','Roll Tables','fa-table-list',true],['setup','GM Setup','fa-gears',true]]:[])];
+ return [...(on('groupRolls')?[['rolls','Rolls','fa-dice-d20']]:[]),...(on('stashFund')?[['inventory','Party Inventory','fa-sack-dollar']]:[]),...(on('shops')?(isGM()?[['shops','Shops','fa-store',true]]:shopsVisible()?[['shops','Shops','fa-store']]:[]):[]),...(on('conditions')?[['conditions','Conditions','fa-heart-pulse']]:[]),...(isGM()?[...(on('rollTables')?[['tables','Roll Tables','fa-table-list',true]]:[]),['setup','GM Setup','fa-gears',true]]:[])];
 }
 class UtilitiesApp extends ApplicationV2 {
  static DEFAULT_OPTIONS={id:'ashen-gate-utilities-window',classes:['ag-app','ag-utilities','agu-window'],window:{title:'Ashen Gate | Utilities',resizable:true,minimizable:true},position:{width:900,height:690}};
@@ -362,8 +378,8 @@ class UtilitiesApp extends ApplicationV2 {
   // 0.26.0: the old History tab is Rolls → History.
   if(this.tab==='history'){this.tab='rolls';this.rollsSub='history';}
   const tabs=windowTabs();
-  if(!tabs.some(t=>t[0]===this.tab))this.tab='rolls';
-  const body=this.tab==='rolls'?rollsView(this):this.tab==='inventory'?inventoryView(this):this.tab==='shops'?(isGM()?shopsView(this):playerShopsView(this)):this.tab==='tables'&&isGM()?tableView(this):this.tab==='conditions'?conditionsView(this):this.tab==='setup'&&isGM()?setupView():empty('Nothing to show here');
+  if(!tabs.some(t=>t[0]===this.tab))this.tab=tabs[0]?.[0]??'';
+  const body=this.tab==='rolls'?rollsView(this):this.tab==='inventory'?inventoryView(this):this.tab==='shops'?(isGM()?shopsView(this):playerShopsView(this)):this.tab==='tables'&&isGM()?tableView(this):this.tab==='conditions'?conditionsView(this):this.tab==='setup'&&isGM()?setupView():empty(tabs.length?'Nothing to show here':'No Utilities features are on',tabs.length?'':isGM()?'Switch features on in GM Setup, then reload.':'Your GM has not switched any Utilities feature on.');
   const version=game.modules.get(ID)?.version??VERSION;
   const appearance=appearanceOpener()?`<button type="button" class="ag-btn ag-btn--ghost ag-btn--sm" data-open-appearance ${tip('Choose your Ashen Gate appearance')}><i class="fa-solid fa-palette" aria-hidden="true"></i> Appearance</button>`:'';
   const tabBar=tabs.map(([id,label,icon,gm])=>`<button type="button" role="tab" id="agu-tab-${id}" data-tab="${id}" aria-controls="agu-main-panel" aria-selected="${this.tab===id}" tabindex="${this.tab===id?0:-1}" class="${[this.tab===id?'active':'',gm?'ag-tab--gm':''].filter(Boolean).join(' ')}"><i class="fa-solid ${icon}" aria-hidden="true"></i>${E(label)}</button>`).join('');
@@ -517,7 +533,7 @@ class UtilitiesApp extends ApplicationV2 {
   if(action==='toggle-lock'){await setUnlocked(b.dataset.actor,!isUnlocked(getUnlocks(),b.dataset.actor));return;}
   if(action==='toggle-overlay'){await game.settings.set(ID,'overlayOpen',game.settings.get(ID,'overlayOpen')!==true);await this.render();return;}
   if(action==='setup-cancel'){if(!isGM())throw Error('GM only.');this.setupGuard?.markClean();this.setupStatus='';await this.render();return;}
-  if(action==='save-access'){if(!isGM())throw Error('GM only.');const feeBox=root.querySelector('#agu-exchange-fee'),fee=feeBox?Number(feeBox.value===''?0:feeBox.value):null;if(fee!==null&&(!Number.isInteger(fee)||fee<0||fee>FUND_FEE_MAX))throw Error(`The exchange fee must be a whole number from 0 to ${FUND_FEE_MAX}. Nothing was saved.`);await game.settings.set(ID,'playerAccessEnabled',Boolean(root.querySelector('#agu-access')?.checked));const stashBox=root.querySelector('#agu-stash-enabled');if(stashBox&&stashBox.checked!==stashEnabled())await setStashEnabled(stashBox.checked);const voteBox=root.querySelector('#agu-stash-vote');if(voteBox&&voteBox.checked!==stashVoteRequired())await setStashVoteRequired(voteBox.checked);const coinBox=root.querySelector('#agu-purse-vote');if(coinBox)await setPurseVoteRequired(coinBox.checked);const epBox=root.querySelector('#agu-electrum');if(epBox&&epBox.checked!==electrumEnabled())await setElectrumEnabled(epBox.checked);const shopBox=root.querySelector('#agu-shops-enabled');if(shopBox&&shopBox.checked!==shopsOn())await game.settings.set(ID,'shopsEnabled',shopBox.checked);const shopVote=root.querySelector('#agu-shop-vote');if(shopVote)await game.settings.set(ID,'shopPurseVote',shopVote.checked?'on':'off');if(fee!==null&&fee!==fundFee())await game.settings.set(ID,'exchangeFeePercent',fee);const ownBox=root.querySelector('#agu-owner-conditions');if(ownBox&&ownBox.checked!==ownersManage())await setOwnersManage(ownBox.checked);const ctrlBoxes=[...(root.querySelectorAll?.('input[name="agu-controller"]')??[])];if(ctrlBoxes.length)await setControllers(ctrlBoxes.filter(x=>x.checked).map(x=>x.value));this.setupGuard?.markClean();this.setupStatus='Saved';const st=root.querySelector?.('[data-setup-status]');if(st)st.textContent=this.setupStatus;ui.notifications.info('GM Setup saved.');return;}
+  if(action==='save-access'){if(!isGM())throw Error('GM only.');const feeBox=root.querySelector('#agu-exchange-fee'),fee=feeBox?Number(feeBox.value===''?0:feeBox.value):null;if(fee!==null&&(!Number.isInteger(fee)||fee<0||fee>FUND_FEE_MAX))throw Error(`The exchange fee must be a whole number from 0 to ${FUND_FEE_MAX}. Nothing was saved.`);await game.settings.set(ID,'playerAccessEnabled',Boolean(root.querySelector('#agu-access')?.checked));const stashBox=root.querySelector('#agu-stash-enabled');if(stashBox&&stashBox.checked!==stashEnabled())await setStashEnabled(stashBox.checked);const voteBox=root.querySelector('#agu-stash-vote');if(voteBox&&voteBox.checked!==stashVoteRequired())await setStashVoteRequired(voteBox.checked);const coinBox=root.querySelector('#agu-purse-vote');if(coinBox)await setPurseVoteRequired(coinBox.checked);const epBox=root.querySelector('#agu-electrum');if(epBox&&epBox.checked!==electrumEnabled())await setElectrumEnabled(epBox.checked);const shopBox=root.querySelector('#agu-shops-enabled');if(shopBox&&shopBox.checked!==shopsOn())await game.settings.set(ID,'shopsEnabled',shopBox.checked);const shopVote=root.querySelector('#agu-shop-vote');if(shopVote)await game.settings.set(ID,'shopPurseVote',shopVote.checked?'on':'off');if(fee!==null&&fee!==fundFee())await game.settings.set(ID,'exchangeFeePercent',fee);const ownBox=root.querySelector('#agu-owner-conditions');if(ownBox&&ownBox.checked!==ownersManage())await setOwnersManage(ownBox.checked);const ctrlBoxes=[...(root.querySelectorAll?.('input[name="agu-controller"]')??[])];if(ctrlBoxes.length)await setControllers(ctrlBoxes.filter(x=>x.checked).map(x=>x.value));const featBoxes=[...(root.querySelectorAll?.('input[data-feature]')??[])],featPatch=Object.fromEntries(featBoxes.filter(x=>isFeatureId(x.dataset.feature)&&x.checked!==featureEnabled(savedFeatures(),x.dataset.feature)).map(x=>[x.dataset.feature,x.checked]));const featChanged=Object.keys(featPatch).length?(await setFeatures(featPatch)).changed:false;this.setupGuard?.markClean();this.setupStatus='Saved';const st=root.querySelector?.('[data-setup-status]');if(st)st.textContent=this.setupStatus;ui.notifications.info(featChanged?'GM Setup saved. Reload the world to apply the feature changes.':'GM Setup saved.');if(featChanged)await this.render();return;}
  }finally{b.disabled=false;refocusSoon(root,keys);}}
 }
 async function sendMessage(raw,root){if(!isGM())throw Error('GM only.');const content=String(raw).trim();if(!content||content.length>3000)throw Error('Message must be 1–3000 characters.');const selected=[...root.querySelectorAll('input[name="agu-recipient"]:checked')].map(x=>x.value),valid=selected.filter(id=>game.users.get(id)&&!game.users.get(id).isGM);if(valid.length!==selected.length)throw Error('Invalid recipients.');
@@ -545,6 +561,14 @@ async function setUnlocked(actorId,unlocked){
  if(!isGM())throw Error('GM only.');if(typeof unlocked!=='boolean')throw TypeError('Boolean required.');if(!targetActor(actorId))throw Error('Character not found.');
  await game.settings.set(ID,'conditionUnlocks',withUnlocked(getUnlocks(),actorId,unlocked));
 }
+/** 0.46.0: changes feature switches ({id: boolean}). GM only; unknown ids are ignored; nothing but the one `features` setting is written. */
+async function setFeatures(patch){
+ if(!isGM())throw Error('GM only.');
+ const before=savedFeatures(),next=applyFeaturePatch(before,patch);
+ await game.settings.set(ID,FEATURES_SETTING,next);
+ return {changed:FEATURE_DEFS.some(d=>featureEnabled(before,d.id)!==featureEnabled(next,d.id)),features:featuresList()};
+}
+const featuresList=()=>featureStates(savedFeatures()).map(f=>({...f,active:on(f.id)}));
 async function setOwnersManage(on){if(!isGM())throw Error('GM only.');if(typeof on!=='boolean')throw TypeError('Boolean required.');await game.settings.set(ID,'ownersManageConditions',on);}
 /** A condition controller must be an existing non-GM user. */
 const controllerUser=userId=>{const u=game.users.get(userId);if(!u)throw Error('Player not found.');if(u.isGM)throw Error('A GM already controls conditions.');return u;};
@@ -610,7 +634,12 @@ function requestGM(type,data,timeout=15000,{timeoutMessage='The GM client did no
   emitTo({...data,type,requestId,userId:game.user.id},activeGmIds());
  });
 }
-const gmHandlers={
+/** Live socket tables: a handler is added here only by the feature that owns it (see bindFeatures), so an OFF feature answers nothing. */
+const gmHandlers={},pollHandlers={};
+const registry=createFeatureRegistry({getRaw:savedFeatures,hooks:globalThis.Hooks,getApi:()=>game.modules?.get?.(ID)?.api??null,socketTables:{gm:gmHandlers,poll:pollHandlers}});
+/** Is the feature running now? That is what was installed at the last reload, not what is saved (a change applies after a reload). */
+const on=id=>registry.isInstalled(id);
+const GM_HANDLER_CODE={
  'remove-status':async(msg,user)=>{if(!user.isGM&&!accessFor(user))throw Error('Utilities is hidden for players.');return executeRemoval(game.actors.get(msg.actorId),String(msg.statusId??''),user);},
  'apply-status':async(msg,user)=>{if(!user.isGM&&!accessFor(user))throw Error('Utilities is hidden for players.');return executeApply(game.actors.get(msg.actorId),String(msg.statusId??''),user);},
  'stash-deposit':async(msg,user)=>executeDeposit(String(msg.itemUuid??''),user),
@@ -624,7 +653,7 @@ const gmHandlers={
  'fund-exchange':async(msg,user)=>executeExchange(msg,user)
 };
 /** Broadcasts every client handles: the consent poll itself. */
-const pollHandlers={
+const POLL_HANDLER_CODE={
  'stash-vote-request':(msg,senderId)=>{if(fromGM(senderId)&&Array.isArray(msg.voters)&&msg.voters.includes(game.user?.id))showVotePrompt(msg);},
  'stash-poll-closed':(msg,senderId)=>{if(fromGM(senderId))closeVotePrompt(msg.pollId);},
  'stash-vote':(msg,senderId)=>{if(isGM()&&coordinatorIsMe())receiveVote(msg,senderId);},
@@ -739,8 +768,8 @@ async function toggleOverlay(){if(liveOverlay()){await game.settings.set(ID,'ove
 /** 0.36.1: the access check comes first, so a refused call changes no setting and no window. */
 async function openOverlayAndRemember(){if(!permitted())throw Error('Utilities access is hidden by the GM.');await game.settings.set(ID,'overlayOpen',true);return openOverlay();}
 /** 0.36.1: 'overlayOpen && no access' counts as closed. The flag is a per-user (client) setting, so clearing a stale true here only touches the current user and stops it reopening if access returns. */
-function dropStaleOverlayFlag(){if(!permitted()&&game.settings.get(ID,'overlayOpen')===true)game.settings.set(ID,'overlayOpen',false).catch(error);}
-function syncOverlay(){if(!permitted()){closeOverlay().catch(error);dropStaleOverlayFlag();return;}(game.settings.get(ID,'overlayOpen')===true?openOverlay():closeOverlay()).catch(error);}
+function dropStaleOverlayFlag(){if(!on('conditions'))return;if(!permitted()&&game.settings.get(ID,'overlayOpen')===true)game.settings.set(ID,'overlayOpen',false).catch(error);}
+function syncOverlay(){if(!on('conditions'))return;if(!permitted()){closeOverlay().catch(error);dropStaleOverlayFlag();return;}(game.settings.get(ID,'overlayOpen')===true?openOverlay():closeOverlay()).catch(error);}
 function rerenderConditions(){if(windowInstance?.rendered&&!activeRoll)windowInstance.render().catch(error);if(overlayInstance?.rendered)overlayInstance.render().catch(error);}
 /* ---- Party stash: one Utilities-owned Actor. Players never edit it; the primary GM client moves
    items for them. Taking an item out needs every other connected player to accept. ---- */
@@ -1179,7 +1208,8 @@ function receiveVote(msg,senderId){
 }
 const votePrompts=new Map();
 /** 0.26.0: the prompt's title and buttons name what is being approved (a purchase or a take-out, stash or purse). */
-export const __socket={emitTo,activeGmIds,fromGM,requestGM,pollHandlers,onSocket:(m,s)=>onSocket(m,s)};
+export const __features=registry;
+export const __socket={emitTo,activeGmIds,fromGM,requestGM,pollHandlers,gmHandlers,onSocket:(m,s)=>onSocket(m,s)};
 export const votePromptText=r=>r?.purpose==='shop'?{title:'Party purse: approve purchase?',deny:'Deny purchase',allow:'Allow purchase'}
  :r?.purpose==='coins'?{title:'Party purse: approve take-out?',deny:'Deny take-out',allow:'Allow take-out'}
  :{title:'Party stash: approve take-out?',deny:'Deny take-out',allow:'Allow take-out'};
@@ -1524,7 +1554,7 @@ function refreshWindows(){
  refreshShopWindows();
  if(!permitted()&&!isGM()){
   refreshEmbeds();document.querySelectorAll(`[data-ag-launcher="${ID}"]`).forEach(x=>x.remove());if(windowInstance?.rendered)windowInstance.close({force:true}).catch(error);closeOverlay().catch(error);dropStaleOverlayFlag();
- } else {rerenderStash();rerenderConditions();if(game.settings.get(ID,'overlayOpen')===true&&!overlayInstance?.rendered)openOverlay().catch(error);}
+ } else {rerenderStash();rerenderConditions();if(on('conditions')&&game.settings.get(ID,'overlayOpen')===true&&!overlayInstance?.rendered)openOverlay().catch(error);}
  addLauncher(ui?.actors,ui?.actors?.element);
 }
 function incomingSession(){
@@ -1537,9 +1567,9 @@ function incomingSession(){
  windowInstance.tab='rolls';
  windowInstance.render({force:true}).catch(error);
 }
-function sessionChanged(){refreshWindows();incomingSession();}
+function sessionChanged(){refreshWindows();if(on('groupRolls'))incomingSession();}
 function addLauncher(app,html){
- mountLauncher(launcherRoot(app,html),{moduleId:ID,label:'Utilities',icon:'fa-solid fa-dice-d20',onClick:()=>open(),visible:permitted()});
+ mountLauncher(launcherRoot(app,html),{moduleId:ID,label:'Utilities',icon:'fa-solid fa-dice-d20',onClick:()=>open(),visible:permitted()&&(isGM()||registry.installedIds().length>0)});
 }
 Hooks.once('init',()=>{
  // 0.23.0: config:false, so Utilities never appears in Foundry's Configure Settings list (players had an empty entry); set in GM Setup.
@@ -1576,39 +1606,65 @@ Hooks.once('init',()=>{
  // 1 once a stash Actor still named with the old default has been renamed (see stash-rename.mjs); config:false.
  game.settings.register(ID,STASH_NAME_SETTING,{name:'Utilities: Party Stash Actor Name',scope:'world',config:false,type:String,default:''});
  game.settings.register(ID,FOLDER_SETTING,{name:'Utilities: Folder Nesting',scope:'world',config:false,type:String,default:''});
+ // 0.46.0: the Features map {featureId: boolean}. A missing key means the feature's default (ON for every feature that existed before). config:false; GM Setup > Features is the editor, and writes go through setFeatures (GM only; Foundry also keeps world settings GM-write).
+ game.settings.register(ID,FEATURES_SETTING,{name:'Utilities: Features',scope:'world',config:false,type:Object,default:{},onChange:refreshWindows});
  game.settings.register(ID,'overlayPosition',{name:'Utilities: Conditions Overlay Position',scope:'client',config:false,type:Object,default:{}});
 });
-Hooks.once('ready',()=>{
- // 0.24.0: item tooltips and click-to-open for shop, sale and stash items in every window and dialog.
- installItemTips();
- const m=game.modules.get(ID);
- m.api={version:VERSION,contract:'ag-utilities/0.2-alpha',open,playerAccess:{contract:'ag-player-access/1',getState:()=>({contract:'ag-player-access/1',moduleId:ID,audience:'player',playerAccessEnabled:game.settings.get(ID,'playerAccessEnabled'),configurable:true}),setEnabled:async enabled=>{if(!isGM())throw Error('GM only.');if(typeof enabled!=='boolean')throw TypeError('Boolean required.');await game.settings.set(ID,'playerAccessEnabled',enabled);return m.api.playerAccess.getState();}},
-  conditions:{contract:'ag-utilities-conditions/1',canChangeActor,icons:{get:()=>({...conditionIcons()}),set:setConditionIcon,reset:id=>setConditionIcon(id,'')},isPlayerCharacter:a=>isPlayerCharacter(a,[...game.users]),choices:()=>conditionChoices().map(c=>({...c})),choiceReport:()=>{if(!isGM())throw Error('GM only.');const r=analyzeConditionChoices(statusList(),conditionOpts());return {listed:r.rows,removed:r.removed,similar:r.near};},isUnlocked:actorId=>isUnlocked(getUnlocks(),actorId),setUnlocked,canRemove:(actorId,statusId)=>permitted()&&canRemove(game.actors.get(actorId),statusId),remove:removeCondition,canApply:(actorId,statusId)=>permitted()&&applyDecision({user:game.user,actor:game.actors.get(actorId),statusId:resolveStatusId(statusId,nativeIds()),...conditionRules()}).ok,apply:applyCondition,ownersManage,setOwnersManage,isController:(userId=game.user?.id)=>controlsConditions(game.users.get(userId)),controllers:()=>{if(!isGM())throw Error('GM only.');return controllerList();},setController,openOverlay:openOverlayAndRemember,closeOverlay:()=>game.settings.set(ID,'overlayOpen',false),isOverlayOpen,toggleOverlay},
-  stash:{contract:'ag-utilities-stash/1',isEnabled:stashEnabled,setEnabled:setStashEnabled,isVoteRequired:stashVoteRequired,setVoteRequired:setStashVoteRequired,history:stashHistory,clearHistory:clearStashHistory,open:openStash,deposit:depositItem,withdraw:withdrawItem,deleteItem,listItems:listStashItems},
-  rolls:{contract:'ag-utilities-rolls/1',modes:[...ROLL_OPEN_MODES],skills:[...SKILL_IDS],open:openRolls},
-  embed:{contract:'ag-utilities-embed/1',modes:[...EMBED_MODES],mount:mountEmbed},
-  purse:{contract:'ag-utilities-purse/1',coins:COINS,exchange,quoteExchange:req=>structuredClone(quoteExchange(req)),exchangeFee:fundFee,isVoteRequired:purseVoteRequired,setVoteRequired:setPurseVoteRequired,totals:purseTotals,deposit:depositCoins,take:takeCoins,adjust:adjustPurse,undo:undoPurseEntry,openAdjust:adjustPurseDialog,convertElectrum,undoConvert:undoElectrumConvert,openConvert:convertElectrumDialog},
-  currency:{contract:'ag-utilities-currency/1',electrumEnabled,setElectrumEnabled,coins:()=>coinChoices(electrumEnabled()),hook:`${ID}.electrumChanged`},
-  shops:{...shopsApi(),...tradeApi(),...importApi(),services:servicesApi(),merchants:merchantsApi()},
-  awardGold,undoGoldAward,gold:{contract:'ag-utilities-gold/1',award:awardGold,undo:undoGoldAward,defaultRecipients:()=>{if(!isGM())throw Error('GM only.');return goldDefaults();},openDialog:awardGoldDialog}};
- game.socket?.on?.(SOCKET,(msg,senderId)=>{void onSocket(msg,senderId).catch(error);});
- Hooks.on('renderActorDirectory',addLauncher);Hooks.on('createChatMessage',msg=>{void processSubmission(msg).catch(error);});
- // 0.31.1: a Manager bulk write (options.agBulk) wakes nothing; one refresh follows ashenGate.bulkFinished.
+/** Wires each feature's code to the registry. Nothing here runs for a feature that is OFF: its hooks, api group and socket handlers are never added. */
+function bindFeatures(){
+ const gmSock=(c,...types)=>types.forEach(t=>c.socket('gm',t,GM_HANDLER_CODE[t]));
+ const consent=c=>['stash-vote-request','stash-poll-closed','stash-vote'].forEach(t=>c.socket('poll',t,POLL_HANDLER_CODE[t]));
  const isBulk=(...a)=>a.some(x=>x&&typeof x==='object'&&x.agBulk===true);
- for(const ev of ['updateActor','createActiveEffect','updateActiveEffect','deleteActiveEffect'])Hooks.on(ev,(doc,...rest)=>{if(isBulk(...rest))return;rerenderConditions();});
- for(const ev of ['createItem','updateItem','deleteItem'])Hooks.on(ev,(doc,...rest)=>{if(isBulk(...rest))return;rerenderStash(doc);});
- Hooks.on('ashenGate.bulkFinished',()=>{rerenderConditions();rerenderStash(null);});
- Hooks.on('dropActorSheetData',onSheetDrop);
- shopHooks(()=>{if(windowInstance?.rendered&&windowInstance.tab==='shops'&&isGM())windowInstance.render().catch(error);},()=>windowInstance);
+ registry.bind('groupRolls',{install:c=>{
+  c.api('rolls',{contract:'ag-utilities-rolls/1',modes:[...ROLL_OPEN_MODES],skills:[...SKILL_IDS],open:openRolls});
+  c.hook('createChatMessage',msg=>{void processSubmission(msg).catch(error);});
+ }});
+ registry.bind('rollTables',{install:()=>{/* a GM-only tab: nothing to hook, no api, no data of its own */}});
+ registry.bind('conditions',{install:c=>{
+  c.api('conditions',{contract:'ag-utilities-conditions/1',canChangeActor,icons:{get:()=>({...conditionIcons()}),set:setConditionIcon,reset:id=>setConditionIcon(id,'')},isPlayerCharacter:a=>isPlayerCharacter(a,[...game.users]),choices:()=>conditionChoices().map(c=>({...c})),choiceReport:()=>{if(!isGM())throw Error('GM only.');const r=analyzeConditionChoices(statusList(),conditionOpts());return {listed:r.rows,removed:r.removed,similar:r.near};},isUnlocked:actorId=>isUnlocked(getUnlocks(),actorId),setUnlocked,canRemove:(actorId,statusId)=>permitted()&&canRemove(game.actors.get(actorId),statusId),remove:removeCondition,canApply:(actorId,statusId)=>permitted()&&applyDecision({user:game.user,actor:game.actors.get(actorId),statusId:resolveStatusId(statusId,nativeIds()),...conditionRules()}).ok,apply:applyCondition,ownersManage,setOwnersManage,isController:(userId=game.user?.id)=>controlsConditions(game.users.get(userId)),controllers:()=>{if(!isGM())throw Error('GM only.');return controllerList();},setController,openOverlay:openOverlayAndRemember,closeOverlay:()=>game.settings.set(ID,'overlayOpen',false),isOverlayOpen,toggleOverlay});
+  gmSock(c,'remove-status','apply-status');
+  // 0.31.1: a Manager bulk write (options.agBulk) wakes nothing; one refresh follows ashenGate.bulkFinished.
+  for(const ev of ['updateActor','createActiveEffect','updateActiveEffect','deleteActiveEffect'])c.hook(ev,(doc,...rest)=>{if(isBulk(...rest))return;rerenderConditions();});
+  c.hook('ashenGate.bulkFinished',()=>{rerenderConditions();});
+ }});
+ registry.bind('stashFund',{install:c=>{
+  c.api('stash',{contract:'ag-utilities-stash/1',isEnabled:stashEnabled,setEnabled:setStashEnabled,isVoteRequired:stashVoteRequired,setVoteRequired:setStashVoteRequired,history:stashHistory,clearHistory:clearStashHistory,open:openStash,deposit:depositItem,withdraw:withdrawItem,deleteItem,listItems:listStashItems});
+  c.api('embed',{contract:'ag-utilities-embed/1',modes:[...EMBED_MODES],mount:mountEmbed});
+  c.api('purse',{contract:'ag-utilities-purse/1',coins:COINS,exchange,quoteExchange:req=>structuredClone(quoteExchange(req)),exchangeFee:fundFee,isVoteRequired:purseVoteRequired,setVoteRequired:setPurseVoteRequired,totals:purseTotals,deposit:depositCoins,take:takeCoins,adjust:adjustPurse,undo:undoPurseEntry,openAdjust:adjustPurseDialog,convertElectrum,undoConvert:undoElectrumConvert,openConvert:convertElectrumDialog});
+  c.api('currency',{contract:'ag-utilities-currency/1',electrumEnabled,setElectrumEnabled,coins:()=>coinChoices(electrumEnabled()),hook:`${ID}.electrumChanged`});
+  c.api('awardGold',awardGold);c.api('undoGoldAward',undoGoldAward);
+  c.api('gold',{contract:'ag-utilities-gold/1',award:awardGold,undo:undoGoldAward,defaultRecipients:()=>{if(!isGM())throw Error('GM only.');return goldDefaults();},openDialog:awardGoldDialog});
+  gmSock(c,'stash-deposit','stash-withdraw','stash-delete','purse-deposit','purse-take','fund-exchange');consent(c);
+  for(const ev of ['createItem','updateItem','deleteItem'])c.hook(ev,(doc,...rest)=>{if(isBulk(...rest))return;rerenderStash(doc);});
+  c.hook('ashenGate.bulkFinished',()=>{rerenderStash(null);});
+  c.hook('dropActorSheetData',onSheetDrop);
+ }});
+ registry.bind('shops',{install:c=>{
+  c.api('shops',{...shopsApi(),...tradeApi(),...importApi(),services:servicesApi(),merchants:merchantsApi()});
+  gmSock(c,'shop-buy','shop-sell','service-use');consent(c);
+  for(const [type,fn] of Object.entries(tradeSocketHandlers))c.socket('poll',type,fn);
+  shopHooks(()=>{if(windowInstance?.rendered&&windowInstance.tab==='shops'&&isGM())windowInstance.render().catch(error);},()=>windowInstance,c.hook);
+  tradeHooks(()=>{if(windowInstance?.rendered&&windowInstance.tab==='shops')windowInstance.render().catch(error);},c.hook);
+ }});
+ // 0.24.0: item tooltips and click-to-open for shop, sale and stash items in every window and dialog.
+ registry.bind('itemTips',{install:()=>{installItemTips();}});
+}
+Hooks.once('ready',()=>{
+ const m=game.modules.get(ID);
+
+m.api={version:VERSION,contract:'ag-utilities/0.2-alpha',open,playerAccess:{contract:'ag-player-access/1',getState:()=>({contract:'ag-player-access/1',moduleId:ID,audience:'player',playerAccessEnabled:game.settings.get(ID,'playerAccessEnabled'),configurable:true}),setEnabled:async enabled=>{if(!isGM())throw Error('GM only.');if(typeof enabled!=='boolean')throw TypeError('Boolean required.');await game.settings.set(ID,'playerAccessEnabled',enabled);return m.api.playerAccess.getState();}},
+  features:{contract:FEATURES_CONTRACT,list:()=>{if(!isGM())throw Error('GM only.');return featuresList();},set:async(id,enabled)=>{if(!isGM())throw Error('GM only.');if(!isFeatureId(id))throw Error(`Unknown feature ${String(id)}.`);if(typeof enabled!=='boolean')throw TypeError('Boolean required.');return setFeatures({[id]:enabled});}}};
+ bindFeatures();registry.installAll();
+ game.socket?.on?.(SOCKET,(msg,senderId)=>{void onSocket(msg,senderId).catch(error);});
+ Hooks.on('renderActorDirectory',addLauncher);
  configureTrade({stashActor,stashEnabled,purseVoteRequired,runConsent,requestGM,queuePurse,coordinatorIsMe,error,
   logStash:entry=>logPurse(entry),openTab:async tab=>{if(!permitted())throw Error('Utilities access is hidden by the GM.');if(!windowInstance||!windowInstance.rendered)windowInstance=new UtilitiesApp();windowInstance.tab=tab;await windowInstance.render({force:true});return windowInstance;}});
- tradeHooks(()=>{if(windowInstance?.rendered&&windowInstance.tab==='shops')windowInstance.render().catch(error);});
  Hooks.on('updateUser',refreshWindows);addLauncher(ui?.actors,ui?.actors?.element);
  lastPromptedSession=activeSession()?.id||null;
  syncOverlay();
- // 0.25.0: merchant lists get `audience` (re-runnable; writes nothing once done). One GM writes.
- if(isGM()&&coordinatorIsMe())void migrateLists().catch(e=>console.warn(`[${ID}] Could not update merchant lists: ${e?.message??e}`));
- void migrateStashName().catch(e=>console.warn(`[${ID}] Could not rename the Party Stash character: ${e?.message??e}`));
- void migrateFolders().catch(e=>console.warn(`[${ID}] Could not file documents under Ashen Gate: ${e?.message??e}`));
- console.info(`${ID} ${VERSION} initialized.`);
+ // Merchant lists get `audience` (re-runnable; writes nothing once done). One GM writes. Only while Shops is on.
+ if(on('shops')&&isGM()&&coordinatorIsMe())void migrateLists().catch(e=>console.warn(`[${ID}] Could not update merchant lists: ${e?.message??e}`));
+ if(on('stashFund'))void migrateStashName().catch(e=>console.warn(`[${ID}] Could not rename the Party Stash character: ${e?.message??e}`));
+ if(on('stashFund')||on('shops'))void migrateFolders().catch(e=>console.warn(`[${ID}] Could not file documents under Ashen Gate: ${e?.message??e}`));
+ console.info(`${ID} ${VERSION} initialized (${registry.installedIds().length} of ${FEATURE_DEFS.length} features on).`);
 });
