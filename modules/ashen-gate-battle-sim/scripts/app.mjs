@@ -1,10 +1,12 @@
 /** The Battle Sim window (ApplicationV2): Setup, Run and Results. GM only. */
-import {MODULE_ID, VERSION, SPEEDS} from './constants.mjs';
+import {MODULE_ID, VERSION, SPEEDS, DEFAULT_SPEED, VIEWS, DEFAULT_VIEW} from './constants.mjs';
 import {assertGM, simFlag, SimRefusal, runBlockedReason} from './guards.mjs';
 import {normalizeSetup, normalizeParams, sideOf, OUT, DISPOSITION_KEYS} from './plan.mjs';
 import {normalizeObjective, withKind, objectiveProblems} from './objectives.mjs';
 import {groupOfRule, groupFoldKey} from './priorities.mjs';
-import {windowHtml, lineHtml, planHtml, statusLabel, logHtml, combatantsListHtml, scoreHtml} from './view.mjs';
+import {windowHtml, lineHtml, planHtml, logHtml} from './view.mjs';
+import {headHtml, bodyHtml} from './run-view.mjs';
+import {runModel} from './run-model.mjs';
 import {readActions, multiattackProblems} from './foundry-world.mjs';
 import {summaryText, buildReport} from './report.mjs';
 import {fullReportText} from './report-text.mjs';
@@ -28,7 +30,9 @@ export class BattleSimApp extends Base {
     this.ui = uiState(MODULE_ID, {userId: this.env.game?.user?.id});
     this.tab = 'setup';
     this.subtab = this.ui.get('subtab', 'scene', ['scene', 'sides', 'creatures', 'rules', 'appearance']);
-    this.speed = this.ui.get('speed', 'watch', SPEEDS);
+    this.speed = this.ui.get('speed', DEFAULT_SPEED, SPEEDS);
+    this.view = this.ui.get('view', DEFAULT_VIEW, VIEWS);
+    this.logOpen = this.ui.get('logOpen', true, [true, false]);
     this.drafts = new Map();
     this.selectedToken = null;
     this.run = {status: 'idle', round: 0, events: []};
@@ -36,7 +40,6 @@ export class BattleSimApp extends Base {
     this.engine = null;
     this.guard = guardDirty({status: () => this.element?.querySelector?.('.ag-footer__status'), message: 'Your Setup changes have not been saved.'});
     this.loadedFor = null;
-    this.order = this.ui.get('order', 'roster', ['roster', 'initiative']);
     this.combatants = [];
     this.activeId = null;
     this.unwatchSkin = null;
@@ -126,7 +129,7 @@ export class BattleSimApp extends Base {
     return {
       version: VERSION, tab: this.tab, subtab: this.subtab, speed: this.speed, draft, tokens, counts, dispCounts, dirty, running,
       multiRows: list(scene?.tokens).filter(t => t.actor).flatMap(t => multiattackProblems(t.actor).map(m => ({creature: t.name, ...m}))),
-      combatants: this.combatants, activeId: this.activeId, order: this.order, statusInfo: id => this.statusInfo(id), stats: this.liveStats(),
+      combatants: this.combatants, activeId: this.activeId, view: this.view, logOpen: this.logOpen, statusInfo: id => this.statusInfo(id), stats: this.liveStats(),
       skin: this.skinDecision(), useDefaultLook: readUseDefault(this.env.game), managerPresent: this.env.game.modules?.get?.('ashen-gate-manager')?.active === true,
       selectedToken: this.selectedToken, run: this.run, report: this.report,
       scene: scene ? {id: scene.id, name: scene.name, sim: flag, sourceName: source?.name ?? ''} : null,
@@ -241,8 +244,9 @@ export class BattleSimApp extends Base {
       case 'help': return infoDialog('Battle Sim help', helpHtml());
       case 'retry': return this.redraw();
       case 'select-token': this.selectedToken = data.token; return this.redraw();
-      case 'speed': this.speed = SPEEDS.includes(data.speed) ? data.speed : this.speed; this.ui.set('speed', this.speed); return this.redraw();
-      case 'combatant-order': this.order = data.order === 'initiative' ? 'initiative' : 'roster'; this.ui.set('order', this.order); return this.redraw();
+      case 'speed': return this.setSpeed(data.speed);
+      case 'view': return this.setView(data.view);
+      case 'toggle-log': return this.toggleLog();
       case 'pause': this.engine?.pause(); return;
       case 'resume': this.engine?.resume(); return;
       case 'step': this.engine?.step(); return;
@@ -371,11 +375,9 @@ export class BattleSimApp extends Base {
   onState(s) {
     const was = this.run.status;
     this.run.round = s.round;
-    if (s.status !== was && s.status !== 'finished') { this.run.status = s.status; this.redraw(); }
-    this.setText('[data-round]', s.round ? `Round ${s.round}` : '');
-    this.updateScore();
+    if (s.status !== was && s.status !== 'finished') { this.run.status = s.status; this.redraw(); return; }
+    if (this.speed !== 'instant') this.refreshLive(['head']);
   }
-  setText(sel, text) { const el = this.element?.querySelector?.(sel); if (el) el.textContent = text; }
   /** Name and icon for a condition id, from Foundry's status effects. */
   statusInfo(id) {
     const se = this.env.CONFIG?.statusEffects;
@@ -383,50 +385,92 @@ export class BattleSimApp extends Base {
     const name = e?.name ?? e?.label ?? id;
     return {name: this.env.game.i18n?.localize?.(name) ?? name, img: e?.img ?? e?.icon ?? ''};
   }
-  /** Live data for the Combatants panel: kept as the latest snapshot and drawn straight away, or once per round on Instant. */
+  /** Live data for the Run views: kept as the latest snapshot and drawn straight away, or once at the end on Instant. */
   onSnapshot({creatures, activeId}) {
     this.combatants = creatures.map(c => ({id: c.id, name: c.name, side: c.side, img: c.img, hp: c.hp, maxHp: c.maxHp, tempHp: c.tempHp, ac: c.ac, state: c.state, statuses: c.statuses, initiative: c.initiative, death: c.deathSaves ? c.death : null}));
     this.activeId = activeId;
-    if (this.speed !== 'instant') { this.updatePanel(); this.updateScore(); }
+    if (this.speed !== 'instant') this.refreshLive();
   }
-  /** Redraws the Battle Ledger score header (round, side tiles, objectives) in place. */
-  updateScore() {
-    const el = this.tab === 'run' ? this.element?.querySelector?.('[data-score]') : null;
-    const draft = this.scene() ? this.draftFor(this.scene())?.draft : null;
-    if (el && draft) el.innerHTML = scoreHtml({draft, run: this.run, combatants: this.combatants, stats: this.liveStats()});
+
+  // ---------- the Run screen's live regions ----------
+  /** What the Run views are drawn from (the same object feeds all three). */
+  runContext() {
+    const scene = this.scene();
+    return {run: this.run, draft: (scene ? this.draftFor(scene)?.draft : null) ?? normalizeSetup({}, []), combatants: this.combatants, activeId: this.activeId,
+      statusInfo: id => this.statusInfo(id), stats: this.liveStats(), speed: this.speed, view: this.view, logOpen: this.logOpen};
   }
-  updatePanel() {
-    const el = this.tab === 'run' ? this.element?.querySelector?.('[data-combatants]') : null;
-    if (el) el.innerHTML = combatantsListHtml({list: this.combatants, sides: this.draftFor(this.scene())?.draft.sides ?? [], activeId: this.activeId, order: this.order, statusInfo: id => this.statusInfo(id), stats: this.liveStats()});
+  runRoot() { return this.tab === 'run' ? this.element?.querySelector?.('.bsim-runroot') ?? null : null; }
+  /** Redraws the head and the body of the Run screen in place, keeping every scroll position and the focused control. Never touches the sim. */
+  refreshLive(regions = ['head', 'body']) {
+    const root = this.runRoot();
+    if (!root) return;
+    const c = this.runContext(), m = runModel(c);
+    const snap = capture(root);
+    for (const r of regions) {
+      const el = root.querySelector(`[data-live="${r}"]`);
+      if (el) el.innerHTML = r === 'head' ? headHtml(m) : bodyHtml(m, c);
+    }
+    restore(root, snap);
   }
-  /** Rewrites the whole running report from the event list (used by Instant, which redraws once per round). */
+  /** Moves the checked state of a segmented control in place, so the focused button keeps focus. */
+  syncSegment(action, key, value) {
+    for (const b of this.element?.querySelectorAll?.(`[data-action="${action}"]`) ?? []) {
+      const on = b.getAttribute(`data-${key}`) === value;
+      b.setAttribute('aria-checked', String(on)); b.setAttribute('tabindex', on ? '0' : '-1');
+      b.classList?.toggle?.('active', on);
+    }
+  }
+  /** Switches the layout. Nothing about the running sim changes; only the drawing. */
+  setView(v) {
+    if (!VIEWS.includes(v) || v === this.view) return;
+    this.view = v; this.ui.set('view', v);
+    this.syncSegment('view', 'view', v);
+    const root = this.runRoot();
+    if (root?.setAttribute) root.setAttribute('data-bsim-view', v);
+    this.refreshLive(['body']);
+  }
+  /** Changes the pace. It applies to the very next action; leaving Instant brings the screen up to date. */
+  setSpeed(s) {
+    if (!SPEEDS.includes(s) || s === this.speed) return;
+    const was = this.speed;
+    this.speed = s; this.ui.set('speed', s);
+    this.syncSegment('speed', 'speed', s);
+    if (was === 'instant') this.flushAll();
+  }
+  toggleLog() {
+    this.logOpen = !this.logOpen; this.ui.set('logOpen', this.logOpen);
+    const body = this.element?.querySelector?.('.bsim-logbody'), b = this.element?.querySelector?.('[data-action="toggle-log"]');
+    if (body) body.hidden = !this.logOpen;
+    if (b) { b.setAttribute('aria-expanded', String(this.logOpen)); b.textContent = this.logOpen ? 'Hide log' : 'Show log'; }
+  }
+  /** Rewrites the whole running log from the event list, newest first (Instant, and leaving Instant). */
   flushLog() {
     const log = this.tab === 'run' ? this.element?.querySelector?.('.bsim-log') : null;
     if (!log) return;
-    log.innerHTML = logHtml(this.run.events);
-    log.scrollTop = log.scrollHeight;
+    log.innerHTML = logHtml(this.run.events, {newestFirst: true});
+    log.scrollTop = 0;
   }
+  flushAll() { this.flushLog(); this.refreshLive(); }
   onEvent(ev) {
     this.run.events.push(ev);
-    const log = this.tab === 'run' ? this.element?.querySelector?.('.bsim-log') : null;
-    if (this.tab === 'run' && !log) return this.redraw();
-    if (!log) return;
-    // Instant: no per-action drawing. The report catches up at the start of each round and at the end.
-    if (this.speed === 'instant') {
-      if (ev.kind === 'round' || ev.kind === 'end') { this.flushLog(); this.updatePanel(); this.updateScore(); this.setText('[data-status]', statusLabel(this.run.status)); }
-      return;
-    }
-    const near = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
+    if (this.tab !== 'run') return;
+    const log = this.element?.querySelector?.('.bsim-log');
+    if (!log) return this.redraw();
+    // Instant: no per-action drawing. Everything is drawn once when the fight ends.
+    if (this.speed === 'instant') { if (ev.kind === 'end') this.flushAll(); return; }
     if (ev.kind === 'plan') {
-      const turns = log.querySelectorAll('[data-turn]');
-      const last = turns[turns.length - 1];
-      if (last && !last.querySelector('.bsim-why')) last.insertAdjacentHTML('beforeend', planHtml(ev.text));
+      const turn = log.querySelectorAll('[data-turn]')[0];
+      if (turn && !turn.querySelector('.bsim-why')) turn.insertAdjacentHTML('beforeend', planHtml(ev.text));
     } else {
       const html = lineHtml(ev);
-      if (html) log.insertAdjacentHTML('beforeend', html);
+      if (html) {
+        // Newest first: a line goes on top. A reader who has scrolled down keeps their place.
+        const before = log.scrollHeight, top = log.scrollTop;
+        log.insertAdjacentHTML('afterbegin', html);
+        if (top > 0) log.scrollTop = top + (log.scrollHeight - before);
+      }
     }
-    if (near) log.scrollTop = log.scrollHeight;
-    this.setText('[data-status]', statusLabel(this.run.status));
+    this.refreshLive();
   }
 
   async close(options = {}) {

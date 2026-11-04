@@ -4,7 +4,7 @@
  * unlinked tokens' synthetic actors (assertSimScene and the write guard enforce that). Foundry V14 names were checked
  * against the V14 build 367 client source; dnd5e names against release 6.0.6. Lines marked UNVERIFIED were not run live.
  */
-import {MODULE_ID, FLAG_RUN, AG_PANEL} from './constants.mjs';
+import {MODULE_ID, FLAG_RUN, AG_PANEL, normalizeSpeed} from './constants.mjs';
 import {key as cellKey, footprint, gapFt} from './grid.mjs';
 import {isolateActor, clearLeftovers} from './isolate.mjs';
 import {AREA_SHAPES} from './area.mjs';
@@ -325,7 +325,7 @@ const hpOf = actor => { const hp = actor.system.attributes.hp; return (hp.value 
 /**
  * Builds the world the engine drives. `tokens` are TokenDocuments of the participants (id -> {side, params}).
  */
-export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', chatGuard = fn => fn(), mark = () => {}, problem = () => {}, markerIds = [], env = globalThis}) {
+export function createFoundryWorld({scene, parts, rules, speed = () => '1x', chatGuard = fn => fn(), mark = () => {}, problem = () => {}, markerIds = [], env = globalThis}) {
   const tokens = new Map(parts.map(p => [p.tokenId, scene.tokens.get(p.tokenId)]));
   const meta = new Map(parts.map(p => [p.tokenId, p]));
   const grid = scene.grid;
@@ -599,7 +599,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
      */
     async move(id, cells) {
       const td = tokens.get(id);
-      const animate = speed() === 'watch';
+      const animate = normalizeSpeed(speed()) === '1x' && env.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches !== true;
       const reachedOf = list => { const at = cellOf(td); const k = list.findIndex(c => c.i === at.i && c.j === at.j); return k + 1; };
       let reached = 0, reason = '';
       for (let attempt = 0; attempt < 2; attempt++) {

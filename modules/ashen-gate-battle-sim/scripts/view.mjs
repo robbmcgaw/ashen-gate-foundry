@@ -5,19 +5,14 @@ import {TARGETS, STANCES, SPELLS, PREFER, DOWNED, DEFAULT_PARAMS, DEFAULT_RULES,
 import {OBJECTIVES, OBJECTIVE_FIELDS, MARKER_WORD, AI_SWITCH_HINT} from './objectives.mjs';
 import {skipLabel} from './skips.mjs';
 import {AI_GROUPS, groupFoldKey, groupDiffers} from './priorities.mjs';
-import {describe} from './log.mjs';
 import {MAX_SIDES, SIDE_KEYS} from './constants.mjs';
 import {skinStatusText} from './skin.mjs';
+import {icon, crestHtml, iconHtml, btn, lineHtml, planHtml, logHtml, hpBar} from './run-parts.mjs';
+import {statusLabel, hpBand, sideScores, objectiveRows} from './run-model.mjs';
+import {runHtml} from './run-view.mjs';
 
-/** Battle Ledger decoration. These render in every look but only the Battle Ledger stylesheet shows them (battle-sim.css hides them). */
-const CRESTS = {a: 'shield', b: 'sword', c: 'crown', d: 'flame'};
-export const crestHtml = key => `<span class="bsim-crest" data-crest="${CRESTS[key] ?? 'shield'}" aria-hidden="true"></span>`;
-export const iconHtml = name => `<span class="bsim-ic" data-ic="${esc(name)}" aria-hidden="true"></span>`;
-const initialsOf = name => { const w = String(name ?? '').replace(/^\[[^\]]*\]\s*/, '').split(/\s+/).filter(Boolean); return ((w.length > 1 ? w[0][0] + w[1][0] : (w[0] ?? '').slice(0, 2)) || '?').toUpperCase(); };
+export {crestHtml, iconHtml, btn, lineHtml, planHtml, logHtml, hpBar, statusLabel, hpBand, sideScores, objectiveRows, runHtml};
 
-const icon = c => (c ? `<i class="${esc(c)}" aria-hidden="true"></i> ` : '');
-export const btn = (action, label, {kind = '', ic = '', data = {}, disabled = false, tip = ''} = {}) =>
-  `<button type="button" class="ag-btn${kind ? ` ag-btn--${kind.split(' ').join(' ag-btn--')}` : ''}" data-action="${esc(action)}"${Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')}${disabled ? ' disabled' : ''}${tip ? ` data-tooltip="${esc(tip)}"` : ''}>${icon(ic)}${esc(label)}</button>`;
 const options = (map, value) => Object.entries(map).map(([k, v]) => `<option value="${esc(k)}"${k === value ? ' selected' : ''}>${esc(v)}</option>`).join('');
 const field = (label, control, hint = '') => `<label class="ag-field"><span>${esc(label)}</span>${control}${hint ? `<span class="ag-field__hint">${esc(hint)}</span>` : ''}</label>`;
 const checkbox = (bind, label, checked, hint = '') => `<label class="ag-field bsim-check"><span><input type="checkbox" data-bind="${esc(bind)}"${checked ? ' checked' : ''}> ${esc(label)}</span>${hint ? `<span class="ag-field__hint">${esc(hint)}</span>` : ''}</label>`;
@@ -170,129 +165,7 @@ export function setupHtml(c) {
     <div ${tabPanelAttrs('bsim-setup', c.subtab)} class="bsim-panel ag-scroll" data-keep="setup-panel">${c.scene?.sim || c.subtab === 'scene' || c.subtab === 'appearance' ? body(c) : sceneTab(c)}</div>`;
 }
 
-/** One log line, as HTML. */
-export function lineHtml(ev) {
-  const d = describe(ev);
-  if (d.tone === 'hidden' || !d.text) return '';
-  const tone = esc(d.tone);
-  if (d.tone === 'round') return `<li class="bsim-line bsim-line--round"><h4>${esc(d.text)}</h4></li>`;
-  const why = d.why ? `<details class="bsim-why"><summary>Why</summary><p>${esc(d.why)}</p></details>` : '';
-  return `<li class="bsim-line bsim-line--${tone}"${d.tone === 'turn' ? ' data-turn="1"' : ''}><span>${esc(d.text)}</span>${why}</li>`;
-}
-/** Plan events carry the reason for the turn; they attach to the turn line as its "Why". */
-export const planHtml = text => `<details class="bsim-why"><summary>Why</summary><p>${esc(text)}</p></details>`;
-export function logHtml(events) {
-  const out = [];
-  for (const ev of events) {
-    if (ev.kind === 'plan') { const last = out.at(-1); if (last?.turn) last.why = ev.text; continue; }
-    const html = lineHtml(ev);
-    if (html) out.push({html, turn: ev.kind === 'turn'});
-  }
-  return out.map(l => (l.why ? l.html.replace('</li>', `${planHtml(l.why)}</li>`) : l.html)).join('');
-}
-
 const MULTI_HINT = "Add the flag to the creature's Multiattack item; the format is in Help.";
-const HP_WORDS = {healthy: 'Healthy', bloodied: 'Bloodied', critical: 'Critical'};
-/** Healthy above half, Bloodied at half or less, Critical at a quarter or less. */
-export function hpBand(hp, max) { const f = max > 0 ? hp / max : 0; return f <= 0.25 ? 'critical' : f <= 0.5 ? 'bloodied' : 'healthy'; }
-const BAND_TONE = {healthy: 'ok', bloodied: 'warn', critical: 'danger'};
-const stateWord = (c, activeId) => ({dead: 'Dead', down: 'Down', stable: 'Stable', fled: 'Fled'}[c.state] ?? (c.id === activeId ? 'Acting' : 'Waiting'));
-const STATE_ICON = {Acting: 'act', Waiting: 'prog', Down: 'down', Stable: 'stable', Dead: 'dead', Fled: 'fled'};
-const statCell = (label, v) => `<span class="bsim-stat"><span class="bsim-stat__v">${v}</span><span class="bsim-stat__k">${label}</span></span>`;
-const sideIndex = (sides, key) => Math.max(0, sides.findIndex(x => x.key === key));
-
-/** One health bar: the kit meter with the numbers and a word beside it, so colour is never the only signal. */
-export function hpBar(c, {label = 'Hit points'} = {}) {
-  const max = Math.max(0, c.maxHp ?? 0), hp = Math.max(0, c.hp ?? 0);
-  const out = ['dead', 'fled', 'down', 'stable'].includes(c.state);
-  const band = out ? 'critical' : hpBand(hp, max);
-  const pct = max ? Math.min(100, Math.round(hp / max * 100)) : 0;
-  const word = c.state === 'dead' ? 'Dead' : c.state === 'down' ? 'Down' : c.state === 'stable' ? 'Stable' : c.state === 'fled' ? 'Fled' : HP_WORDS[band];
-  return `<span class="ag-meter ag-meter--${BAND_TONE[band]} bsim-hpbar"><span class="ag-meter__track" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${hp}" aria-valuetext="${hp} of ${max} hit points, ${word}" aria-label="${esc(label)} for ${esc(c.name)}" style="--ag-meter:${pct}%"><span class="ag-meter__fill"></span></span></span>
-    <span class="bsim-hptext">${hp}/${max}${c.tempHp ? ` +${c.tempHp} temp` : ''} <span class="ag-badge ag-badge--${BAND_TONE[band]}">${word}</span></span>`;
-}
-
-/** The creatures, grouped by side (winner order is not used here), in roster order or by initiative within each side. */
-export function combatantsListHtml({list = [], sides = [], activeId = null, order = 'roster', statusInfo = () => null, stats = null} = {}) {
-  if (!list.length) return '<div class="ag-empty"><p class="ag-empty__title">No combatants yet</p><p class="ag-empty__text">They appear here when the run starts.</p></div>';
-  return sides.map(side => {
-    let rows = list.filter(c => c.side === side.key);
-    if (!rows.length) return '';
-    if (order === 'initiative') rows = [...rows].sort((a, b) => (b.initiative ?? -Infinity) - (a.initiative ?? -Infinity) || a.name.localeCompare(b.name));
-    const standing = rows.filter(c => c.state === 'up').length;
-    return `<section class="bsim-group bsim-side--${side.key}" aria-label="${esc(side.name)}"><h4 class="bsim-group__head">${crestHtml(side.key)}<span class="ag-badge bsim-chip bsim-side--${side.key}">${esc(side.name)}</span> <span class="ag-field__hint">${standing} of ${rows.length} standing</span></h4>
-      <ul class="bsim-combatants">${rows.map(c => {
-        const conds = (c.statuses ?? []).filter(id => id !== 'concentrating').map(id => statusInfo(id)).filter(Boolean);
-        const conc = (c.statuses ?? []).includes('concentrating');
-        return `<li class="bsim-combatant${c.id === activeId ? ' is-active' : ''}${c.state !== 'up' ? ' is-out' : ''}">
-          ${c.img ? `<img class="bsim-thumb" src="${esc(c.img)}" alt="">` : `<span class="bsim-thumb" aria-hidden="true"><span class="bsim-skin-only">${esc(initialsOf(c.name))}</span></span>`}
-          <span class="bsim-combatant__main"><span class="bsim-combatant__name">${esc(c.name)}</span>
-            <span class="bsim-combatant__meta"><span class="ag-badge${c.id === activeId ? ' ag-badge--accent' : ''}">${iconHtml(STATE_ICON[stateWord(c, activeId)])}${stateWord(c, activeId)}</span> AC ${esc(c.ac ?? '-')}${c.initiative !== null && c.initiative !== undefined ? ` · Initiative ${esc(Math.round(c.initiative * 100) / 100)}` : ''}</span>
-            ${stats ? (s => `<span class="bsim-cstats bsim-skin-only">${statCell('Dmg', s?.dealt ?? 0)}${statCell('Taken', s?.taken ?? 0)}${statCell('KO', s?.kills ?? 0)}</span>`)(stats.get?.(c.id)) : ''}
-            <span class="bsim-hp">${hpBar(c)}</span>
-            ${c.state === 'down' && c.death ? `<span class="bsim-death">Death saves: ${c.death.success} of 3 successes, ${c.death.failure} of 3 failures</span>` : ''}
-            ${conds.length || conc ? `<span class="bsim-conds">${conc ? '<span class="ag-badge ag-badge--accent">Concentrating</span> ' : ''}${conds.map(i => `<span class="bsim-cond">${i.img ? `<img src="${esc(i.img)}" alt="" width="16" height="16">` : ''} ${esc(i.name)}</span>`).join(' ')}</span>` : ''}
-          </span></li>`;
-      }).join('')}</ul></section>`;
-  }).join('');
-}
-
-/** Standing, damage dealt and team hit points per side, from the latest snapshot and the per-creature stats. Pure. */
-export function sideScores({sides = [], combatants = [], stats = null} = {}) {
-  return sides.map(s => {
-    const mine = combatants.filter(x => x.side === s.key);
-    const get = x => stats?.get?.(x.id);
-    return {key: s.key, name: s.name, total: mine.length, standing: mine.filter(x => x.state === 'up').length,
-      hp: mine.reduce((n, x) => n + (x.state === 'up' ? Math.max(0, x.hp ?? 0) : 0), 0), max: mine.reduce((n, x) => n + Math.max(0, x.maxHp ?? 0), 0),
-      dealt: mine.reduce((n, x) => n + (get(x)?.dealt ?? 0), 0)};
-  });
-}
-
-/** What an objective row shows: the label, the latest progress text from the report events, and a state (icon and word). */
-export function objectiveRows({sides = [], events = [], finished = false} = {}) {
-  const end = events.find(e => e.kind === 'end');
-  return sides.filter(s => s.objective && s.objective.kind !== 'defeat').map(s => {
-    const mine = events.filter(e => e.kind === 'objective' && e.side === s.key);
-    const last = mine.filter(e => e.phase !== 'start').at(-1) ?? mine[0];
-    const mark = end?.objective?.side === s.key ? (end.objective.result === 'won' ? ['met', 'Achieved'] : ['failed', 'Failed']) : null;
-    const [state, word] = mark ?? (finished ? ['na', 'Not achieved'] : ['prog', 'In progress']);
-    return {key: s.key, name: s.name, label: OBJECTIVES[s.objective.kind] ?? s.objective.kind, text: last?.text ?? '', state, word};
-  });
-}
-
-/** The Run tab's score header: round shield, a tile per side and the objectives row. Shown only in the Battle Ledger look. */
-export function scoreHtml(c) {
-  const sides = c.draft?.sides ?? [], r = c.run ?? {round: 0, events: []};
-  const cap = c.draft?.rules?.roundCap ?? 30;
-  const scores = sideScores({sides, combatants: c.combatants ?? [], stats: c.stats});
-  const tiles = scores.map(s => {
-    const pct = s.max ? Math.min(100, Math.round(s.hp / s.max * 100)) : 0;
-    return `<div class="bsim-tile bsim-side--${esc(s.key)}${s.total && !s.standing ? ' is-out' : ''}"><span class="bsim-tile__name">${crestHtml(s.key)}${esc(s.name)}</span>
-      <span class="bsim-tile__stat">${s.standing} of ${s.total} standing · ${s.dealt} damage</span>
-      <span class="bsim-tile__bar" role="progressbar" aria-label="Team hit points, ${esc(s.name)}" aria-valuemin="0" aria-valuemax="${s.max}" aria-valuenow="${s.hp}" aria-valuetext="${s.hp} of ${s.max} hit points"><i style="width:${pct}%"></i></span>
-      <span class="bsim-tile__stat">Team HP ${s.hp}/${s.max}</span></div>`;
-  }).join('');
-  const rows = objectiveRows({sides, events: r.events ?? [], finished: r.status === 'finished'});
-  const obj = rows.length ? `<ul class="bsim-objrow" aria-label="Objectives">${rows.map(o => `<li class="bsim-obj bsim-side--${esc(o.key)}"><span class="bsim-obj__g">${crestHtml(o.key)}</span><span class="bsim-obj__t"><b>${esc(o.name)}</b><span>${esc(o.label)}${o.text ? `. ${esc(o.text)}` : ''}</span></span><span class="bsim-obj__state is-${o.state}">${iconHtml(o.state)}${esc(o.word)}</span></li>`).join('')}</ul>` : '';
-  return `<div class="bsim-scorebar"><div class="bsim-roundbox" role="group" aria-label="Round ${r.round ?? 0} of ${cap}"><span class="bsim-roundbox__k">Round</span><span class="bsim-roundbox__v">${String(r.round ?? 0).padStart(2, '0')}<small> / ${cap}</small></span></div><div class="bsim-tiles">${tiles}</div></div>${obj}`;
-}
-
-export function runHtml(c) {
-  const r = c.run, running = r.status === 'running' || r.status === 'paused';
-  const speeds = [['watch', 'Watch'], ['fast', 'Fast'], ['instant', 'Instant']];
-  const toolbar = `<div class="ag-toolbar"><div class="ag-segmented" role="radiogroup" aria-label="Speed">${speeds.map(([k, l]) => `<button type="button" role="radio" aria-checked="${c.speed === k}" tabindex="${c.speed === k ? 0 : -1}" data-action="speed" data-speed="${k}" class="${c.speed === k ? 'active' : ''}">${l}</button>`).join('')}</div>
-    <span class="ag-badge ag-badge--accent bsim-now">Applies now</span>
-    <span class="ag-toolbar__end">${btn(r.status === 'paused' ? 'resume' : 'pause', r.status === 'paused' ? 'Resume' : 'Pause', {ic: r.status === 'paused' ? 'fa-solid fa-play' : 'fa-solid fa-pause', disabled: !running})}${btn('step', 'Step', {ic: 'fa-solid fa-forward-step', disabled: !running, tip: 'Run one action, then pause'})}${btn('stop', 'Stop', {kind: 'danger', ic: 'fa-solid fa-stop', disabled: !running})}</span></div>`;
-  const status = `<p class="bsim-status" role="status" aria-live="polite"><span class="ag-badge" data-status>${esc(statusLabel(r.status))}</span> <span data-round>${r.round ? `Round ${r.round}` : ''}</span></p>`;
-  const log = r.events.length ? `<ol class="bsim-log" role="log" aria-label="Running report" tabindex="0" data-keep="log">${logHtml(r.events)}</ol>`
-    : `<div class="ag-empty"><p class="ag-empty__title">Nothing has run yet</p><p class="ag-empty__text">Choose Run simulation. Each move, attack and spell appears here as it happens, and the tokens act on the scene.</p></div>`;
-  const panel = `<section class="bsim-panel-combatants" aria-label="Combatants"><div class="ag-section__head"><h3 class="ag-section__title">Combatants</h3>
-    <div class="ag-segmented" role="radiogroup" aria-label="Order">${[['roster', 'Roster'], ['initiative', 'Initiative']].map(([k, l]) => `<button type="button" role="radio" aria-checked="${c.order === k}" tabindex="${c.order === k ? 0 : -1}" data-action="combatant-order" data-order="${k}" class="${c.order === k ? 'active' : ''}">${l}</button>`).join('')}</div></div>
-    <div class="bsim-combatants-list" data-keep="combatants" data-combatants>${combatantsListHtml({list: c.combatants ?? [], sides: c.draft.sides, activeId: c.activeId, order: c.order, statusInfo: c.statusInfo, stats: c.stats})}</div></section>`;
-  const note = !running ? `<p class="ag-field__hint">Other installed modules may react to the sim's combat, for example movement restrictions or targeting helpers. Results lists any writes to real actors that Battle Sim blocked or allowed.</p>` : '';
-  return `${toolbar}${status}<div class="bsim-score bsim-skin-only" data-score>${scoreHtml(c)}</div><div class="bsim-run">${panel}<div class="bsim-run__log">${log}</div></div>${note}`;
-}
-export const statusLabel = s => ({idle: 'Ready', running: 'Running', paused: 'Paused', finished: 'Finished'}[s] ?? 'Ready');
 
 const STATUS_TONE = {Winner: 'ok', Defeated: 'danger', Fled: 'warn', Draw: 'accent', Stopped: 'accent', 'Stopped by a problem': 'danger'};
 /** One banner per side, in the side's colour with its status as text; the winner first (the report already sorts them). */

@@ -6,7 +6,7 @@
 .bsim-pre{white-space:pre-line}
 .bsim-check input{margin-right:var(--ag-space-2)}
 .bsim-status{margin:0;display:flex;align-items:center;gap:var(--ag-space-2)}
-.bsim-log{list-style:none;margin:0;padding:var(--ag-space-3);flex:1 1 auto;min-height:12rem;overflow:auto;border:1px solid var(--ag-border);border-radius:var(--ag-radius);background:var(--ag-surface-sunken);font-size:var(--ag-text-md)}
+.bsim-log{list-style:none;margin:0;padding:var(--ag-space-3);overflow:auto;border:1px solid var(--ag-border);border-radius:var(--ag-radius);background:var(--ag-surface-sunken);font-size:var(--ag-text-md)}
 .bsim-line{padding:var(--ag-space-1) 0;border-bottom:1px solid var(--ag-border);line-height:1.45}
 .bsim-line--round h4{margin:var(--ag-space-3) 0 var(--ag-space-1);font-size:var(--ag-text-lg)}
 .bsim-line--turn{font-weight:650;margin-top:var(--ag-space-2)}
@@ -41,22 +41,99 @@
 .bsim-hpbar{min-width:6rem}
 .bsim-hptext{font-size:var(--ag-text-sm);font-variant-numeric:tabular-nums}
 .bsim-death{font-size:var(--ag-text-sm)}
-.bsim-run{display:grid;gap:var(--ag-space-3);grid-template-columns:minmax(0,1fr);min-height:0}
-@container (min-width: 60rem){.bsim-run{grid-template-columns:minmax(18rem,26rem) minmax(0,1fr)}}
-.bsim-panel-combatants{display:flex;flex-direction:column;gap:var(--ag-space-2);min-height:0}
-.bsim-combatants-list{overflow:auto;max-height:28rem;display:flex;flex-direction:column;gap:var(--ag-space-3);padding-right:var(--ag-space-2)}
-.bsim-group{border-left:var(--ag-space-2) solid var(--bsim-side);padding-left:var(--ag-space-3)}
-.bsim-group__head{margin:0 0 var(--ag-space-2)}
-.bsim-combatants{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--ag-space-2)}
-.bsim-combatant{display:grid;grid-template-columns:var(--ag-slot) minmax(0,1fr);gap:var(--ag-space-2);align-items:start;padding:var(--ag-space-2);border:1px solid var(--ag-border);border-radius:var(--ag-radius);background:var(--ag-surface)}
-.bsim-combatant.is-active{border-color:var(--ag-accent);background:var(--ag-surface-raised)}
-.bsim-combatant.is-out{opacity:1;color:var(--ag-muted-strong)}
-.bsim-thumb{width:var(--ag-slot);height:var(--ag-slot);object-fit:cover;border-radius:var(--ag-radius-control);background:var(--ag-surface-sunken)}
-.bsim-combatant__main{display:flex;flex-direction:column;gap:var(--ag-space-1);min-width:0}
-.bsim-combatant__name{font-weight:650}
-.bsim-combatant__meta{font-size:var(--ag-text-sm)}
-.bsim-conds{display:flex;flex-wrap:wrap;gap:var(--ag-space-1);font-size:var(--ag-text-sm)}
-.bsim-cond{display:inline-flex;align-items:center;gap:var(--ag-space-1)}
+/* Run screen: header, strip, three layouts, log. Kit tokens only; the Battle Ledger file reshapes these under its scope. */
+.bsim-runroot{display:flex;flex-direction:column;gap:var(--ag-space-3);min-width:0}
+.bsim-runtop{display:flex;flex-wrap:wrap;gap:var(--ag-space-3) var(--ag-space-4);align-items:flex-start;justify-content:space-between}
+.bsim-runtop__id{display:flex;flex-direction:column;gap:var(--ag-space-1);min-width:0}
+.bsim-roundline{margin:0;font-size:var(--ag-text-xl)}
+.bsim-roundline small{font-size:var(--ag-text-md);font-weight:400;color:var(--ag-muted-strong)}
+.bsim-turnline{margin:0;font-size:var(--ag-text-lg);overflow-wrap:anywhere}
+.bsim-turn__side,.bsim-now__side,.bsim-sub{font-size:var(--ag-text-sm);color:var(--ag-muted-strong)}
+.bsim-ctl{display:flex;flex-wrap:wrap;gap:var(--ag-space-2) var(--ag-space-3);align-items:center}
+.bsim-ctl__run{display:inline-flex;flex-wrap:wrap;gap:var(--ag-space-2)}
+.bsim-live{display:flex;flex-direction:column;gap:var(--ag-space-3);min-width:0}
+.bsim-now{display:grid;gap:var(--ag-space-1);padding:var(--ag-space-3) var(--ag-space-4);border:1px solid var(--ag-border);border-left:var(--ag-space-2) solid var(--ag-accent);border-radius:var(--ag-radius);background:var(--ag-surface-raised)}
+.bsim-now p{margin:0;overflow-wrap:anywhere}
+.bsim-now__cap,.bsim-now__k{font-size:var(--ag-text-sm);font-weight:650;color:var(--ag-accent-ink)}
+.bsim-now__who{font-size:var(--ag-text-lg)}
+.bsim-now__last{font-size:var(--ag-text-sm)}
+.bsim-objrow{display:grid;gap:var(--ag-space-2);grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));list-style:none;margin:0;padding:0}
+.bsim-obj{display:flex;align-items:center;gap:var(--ag-space-3);padding:var(--ag-space-2) var(--ag-space-3);border:1px solid var(--ag-border);border-radius:var(--ag-radius);background:var(--ag-surface-raised)}
+.bsim-obj__t{display:flex;flex-direction:column;min-width:0;font-size:var(--ag-text-sm)}
+.bsim-obj__state{margin-left:auto;font-size:var(--ag-text-sm);font-weight:650;padding:0 var(--ag-space-2);border:1px solid currentColor;border-radius:var(--ag-radius-sm)}
+.bsim-scroll{overflow:auto;min-height:0}
+.bsim-pic{display:inline-block;flex:none;width:2.4rem;height:2.4rem;border-radius:50%;object-fit:cover;background:var(--ag-surface-sunken)}
+.bsim-pic--initial{display:inline-grid;place-items:center;font-weight:650;border:1px solid var(--bsim-side,var(--ag-border));color:var(--ag-text)}
+.bsim-chips{display:flex;flex-wrap:wrap;gap:var(--ag-space-1)}
+.bsim-hpnum{font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bsim-meter{display:block;min-width:0}
+.bsim-meter--slim .ag-meter__track{height:.3rem}
+.bsim-meter--big .ag-meter__track{height:.7rem}
+.bsim-box{display:flex;flex-direction:column;gap:var(--ag-space-2);padding:var(--ag-space-3);border:1px solid var(--ag-border);border-radius:var(--ag-radius);background:var(--ag-surface-raised)}
+.bsim-box h4{margin:0}
+/* View 1: Initiative ladder */
+.bsim-ladder{display:grid;gap:var(--ag-space-4);grid-template-columns:minmax(0,1fr)}
+@container (min-width: 46rem){.bsim-ladder{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
+.bsim-ladder__side{display:flex;flex-direction:column;gap:var(--ag-space-3);min-width:0}
+.bsim-spine{list-style:none;margin:0;padding:0;position:relative;display:flex;flex-direction:column;max-height:36rem}
+.bsim-spine::before{content:"";position:absolute;inset-block:.8rem;inset-inline-start:1.1rem;border-inline-start:2px solid var(--ag-border)}
+.bsim-rung{position:relative;display:grid;grid-template-columns:2.2rem minmax(0,1fr);gap:var(--ag-space-2);align-items:start;padding:var(--ag-space-1) 0}
+.bsim-mk{position:relative;z-index:1;display:grid;place-items:center;width:2.2rem;height:2.2rem;border-radius:50%;border:2px solid var(--bsim-side,var(--ag-border));background:var(--ag-surface);font-size:var(--ag-text-sm);font-weight:650}
+.bsim-rung__row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 var(--ag-space-2);align-items:baseline;padding:var(--ag-space-1) var(--ag-space-2);min-width:0}
+.bsim-rung__row>.bsim-sub,.bsim-rung__row>.bsim-chips,.bsim-rung__row>.bsim-meter{grid-column:1/-1}
+.bsim-rung__name{font-weight:650;overflow-wrap:anywhere}
+.bsim-rung.is-played .bsim-rung__row{color:var(--ag-muted-strong)}
+.bsim-rung.is-played .bsim-mk{border-style:dashed}
+.bsim-rung.is-out .bsim-rung__name{text-decoration:line-through}
+.bsim-rung.is-acting .bsim-mk{background:var(--ag-accent);color:var(--ag-accent-contrast);border-color:var(--ag-accent)}
+.bsim-acard{display:flex;flex-direction:column;gap:var(--ag-space-2);padding:var(--ag-space-3);border:1px solid var(--ag-accent);border-radius:var(--ag-radius);background:var(--ag-surface-raised);min-width:0}
+.bsim-acard__head{display:flex;flex-wrap:wrap;gap:var(--ag-space-2) var(--ag-space-3);align-items:center}
+.bsim-acard__name{display:flex;flex-direction:column;min-width:0;font-size:var(--ag-text-lg);overflow-wrap:anywhere}
+.bsim-acard__hp{display:grid;gap:var(--ag-space-1)}
+.bsim-recent,.bsim-teams{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--ag-space-1);font-size:var(--ag-text-sm)}
+.bsim-recent li,.bsim-teams li{padding-bottom:var(--ag-space-1);border-bottom:1px solid var(--ag-border);overflow-wrap:anywhere}
+.bsim-teams li{display:flex;flex-wrap:wrap;gap:0 var(--ag-space-2);align-items:baseline}
+.bsim-teams li.is-out b{text-decoration:line-through}
+/* View 2: Two armies */
+.bsim-armies{display:grid;gap:var(--ag-space-4);grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));align-items:start}
+.bsim-army{display:flex;flex-direction:column;border:1px solid var(--ag-border);border-top:var(--ag-space-2) solid var(--bsim-side);border-radius:var(--ag-radius);background:var(--ag-surface-raised);min-width:0}
+.bsim-army__head{display:flex;flex-direction:column;align-items:center;gap:var(--ag-space-1);padding:var(--ag-space-3);text-align:center;border-bottom:1px solid var(--ag-border)}
+.bsim-army__head h4,.bsim-army__head p{margin:0}
+.bsim-army__head .bsim-meter{align-self:stretch}
+.bsim-troops{list-style:none;margin:0;padding:var(--ag-space-1) var(--ag-space-3);max-height:28rem}
+.bsim-troop{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--ag-space-1) var(--ag-space-2);align-items:baseline;padding:var(--ag-space-2) 0;border-bottom:1px solid var(--ag-border)}
+.bsim-troop:last-child{border-bottom:0}
+.bsim-troop>.bsim-meter,.bsim-troop>.bsim-sub,.bsim-troop>.bsim-chips{grid-column:1/-1}
+.bsim-troop__name{font-weight:650;overflow-wrap:anywhere}
+.bsim-troop.is-acting{border-inline-start:var(--ag-space-1) solid var(--ag-accent);padding-inline-start:var(--ag-space-2)}
+.bsim-troop.is-played{color:var(--ag-muted-strong)}
+.bsim-troop.is-out .bsim-troop__name{text-decoration:line-through}
+/* View 3: Table map. Dark slate and brass come from the kit's tokens here; the Battle Ledger file gives it its own. */
+.bsim-tablemap{display:flex;flex-direction:column;gap:var(--ag-space-4);padding:var(--ag-space-3);border:1px solid var(--ag-border-strong,var(--ag-border));border-radius:var(--ag-radius);background:var(--ag-surface-sunken)}
+.bsim-rowlab{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--ag-space-1) var(--ag-space-3);padding-bottom:var(--ag-space-1);border-bottom:1px solid var(--ag-accent)}
+.bsim-rowlab h4{margin:0}
+.bsim-toks{list-style:none;margin:0;padding:var(--ag-space-3) 0 0;display:grid;gap:var(--ag-space-3);grid-template-columns:repeat(auto-fill,minmax(6.5rem,1fr));max-height:24rem}
+.bsim-tok{display:flex;flex-direction:column;align-items:center;gap:var(--ag-space-1);text-align:center;min-width:0}
+.bsim-ring{--bsim-rc:var(--ag-ok);position:relative;display:grid;place-items:center;width:4.4rem;height:4.4rem;border-radius:50%;background:conic-gradient(var(--bsim-rc) calc(var(--p) * 1%),var(--ag-surface-raised) 0)}
+.bsim-ring--warn{--bsim-rc:var(--ag-warn)}
+.bsim-ring--danger{--bsim-rc:var(--ag-danger)}
+.bsim-face{display:grid;place-items:center;width:3.5rem;height:3.5rem;border-radius:50%;background:var(--ag-surface-raised);border:2px solid var(--bsim-side,var(--ag-border));overflow:hidden}
+.bsim-face .bsim-pic{width:100%;height:100%;border:0}
+.bsim-ini{position:absolute;inset-block-start:-.2rem;inset-inline-start:-.4rem;padding:0 var(--ag-space-2);border:1px solid var(--ag-border);border-radius:var(--ag-radius-control);background:var(--ag-surface);font-size:var(--ag-text-xs);font-weight:650;line-height:1.5}
+.bsim-tok__name{font-weight:650;overflow-wrap:anywhere;line-height:1.2}
+.bsim-tok__cap{font-size:var(--ag-text-sm);color:var(--ag-muted-strong);overflow-wrap:anywhere}
+.bsim-tok.is-acting .bsim-ring{box-shadow:0 0 0 .2rem var(--ag-surface-sunken),0 0 0 .35rem var(--ag-accent)}
+.bsim-tok.is-acting .bsim-tok__cap{color:var(--ag-accent-ink);font-weight:650}
+.bsim-tok.is-played .bsim-tok__name{color:var(--ag-muted-strong)}
+.bsim-tok.is-out .bsim-tok__name{text-decoration:line-through}
+.bsim-tok.is-out .bsim-tok__cap{color:var(--ag-danger-ink);font-weight:650}
+/* The running log: at the bottom, collapsible, newest first */
+.bsim-logbox{display:flex;flex-direction:column;gap:var(--ag-space-2)}
+.bsim-logbox__head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ag-space-2) var(--ag-space-3)}
+.bsim-logbox__title{margin:0;font-size:var(--ag-text-lg)}
+.bsim-logbox__toggle{margin-inline-start:auto}
+.bsim-logbody[hidden]{display:none}
+.bsim-log{max-height:16rem;min-height:6rem}
 @media (prefers-reduced-motion: reduce){.bsim-app *{transition:none !important;animation:none !important}}
 /* Team objective block on a side card, and the priority folds in Rules. */
 .bsim-objective{display:flex;flex-direction:column;gap:var(--ag-space-2)}

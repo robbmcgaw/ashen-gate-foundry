@@ -15,8 +15,8 @@ Battle Sim plays a fight out on a **sim scene** with real dnd5e rolls. Tokens mo
 ## Tabs
 
 - **Setup**: Scene (copy, mark, baseline, reset), Sides (the disposition-to-side table, side names, death saves, defaults), Creatures (follow the disposition, pick a side or sit out, per-creature overrides, Add creature…), Rules, Appearance (see below).
-- **Run**: speed (Watch, Fast, Instant), Pause, Step, Stop, and the running report. Open "Why" on a line to see the choice. In the Battle Ledger look the tab opens with the round counter, a tile per side (standing, damage dealt, team hit points) and an objectives row.
-- **Results**: a banner per side (winner first), the per-creature tables, Skipped actions, Writes to real actors, **Copy summary**, **Copy full report**, **Download report**, **Post summary to chat (GM only)…**. The Run tab has a live **Combatants** panel.
+- **Run**: a view switch (**Ladder**, **Armies**, **Table**) and a speed switch (**1x**, **3x**, **10x**, **Instant**), both kept per user on this device and changeable mid-fight, then Pause, Step and Stop. Every view has the round, whose turn it is, a Now acting / Last action strip, each creature's hit points, AC, initiative and conditions as text, and an objectives row. The running log is at the bottom, latest first, and collapses (**Hide log** / **Show log**); open "Why" on a line to see the choice.
+- **Results**: a banner per side (winner first), the per-creature tables, Skipped actions, Writes to real actors, **Copy summary**, **Copy full report**, **Download report**, **Post summary to chat (GM only)…**.
 
 ## The Battle Ledger look
 
@@ -163,15 +163,17 @@ Batch runs, legendary and lair actions, summons, repeat saves and other effect r
 
 ## Check it in Forge
 
+**The Run views and speeds (0.9.0).** Run a fight in each of **Ladder**, **Armies** and **Table**. Switch view in the middle of the fight: the fight does not pause and your scroll positions stay. Try 1x, 3x, 10x and Instant (Instant draws once at the end, and Stop still works), then look at Results. Hide and show the log; close and reopen the window and check the view, speed and log choice were remembered. Narrow the window to phone width: nothing scrolls sideways and the controls wrap. Tick Setup → Appearance → **Use the default look** on and off (Table is slate and brass only in the Battle Ledger look), and check Foundry's light and dark colour schemes.
+
 **Fixes in 0.8.1.** Run the same scene again and check: (1) a creature dropped to 0 HP is marked dead once, and if a status write ever fails the log shows a "Problem:" line and the run goes on; (2) a run stopped by a problem says "Stopped by a problem" in Results, never Draw; (3) a weapon attack's average damage in the roster now includes the ability modifier and magical bonus; (4) Magic Missile style spells roll one set of damage per dart (the activity's target count); (5) a Multiattack that names a Javelin used as both melee and ranged can use either; (6) a stopped move names a reason and counts the cells it really moved; (7) a hit that the target's Shield-type reaction turns into a miss reads "hit, but ... reaction turns it into a miss".
 
-**The Battle Ledger look (0.8.0).** Open Battle Sim: with General Manager on its default skin (or not installed) the window is parchment-toned with EB Garamond headings. Setup → **Appearance**: tick **Use the default look** and the window changes to the shared look at once; untick to bring it back. In General Manager pick another skin (for example Stone Tablet): Battle Sim follows it and the Appearance status line says so; set Manager back to its default skin and the Battle Ledger look returns. Run a fight: the round counter, the side tiles and the objectives row update; Results opens with the verdict and Match MVP. Switch Foundry to light and to dark (Configure Settings → Core → Color Scheme) and check both.
+**The Battle Ledger look (0.8.0).** Open Battle Sim: with General Manager on its default skin (or not installed) the window is parchment-toned with EB Garamond headings. Setup → **Appearance**: tick **Use the default look** and the window changes to the shared look at once; untick to bring it back. In General Manager pick another skin (for example Stone Tablet): Battle Sim follows it and the Appearance status line says so; set Manager back to its default skin and the Battle Ledger look returns. Run a fight: the Run views update; Results opens with the verdict and Match MVP. Switch Foundry to light and to dark (Configure Settings → Core → Color Scheme) and check both.
 
 **The fight itself.**
 
 1. Install or update **Ashen Gate | Battle Sim**, enable it in your world, and open the Scenes sidebar: a **Battle Sim** button appears for the GM only.
 2. View a live scene that has a few tokens. Open Battle Sim → Setup → Scene → **Make a test copy of this scene…**. You land on "[Sim] name"; the original is unchanged.
 3. Setup → Creatures: put tokens on Side A or Side B (or **Sort by token disposition**). Use **Add creature…** for an actor that has no token.
-4. Run → **Run simulation**. With Watch speed the tokens walk and act; the running report scrolls. Try Pause, Step, Stop and the speed switch.
+4. Run → **Run simulation**. At 1x the tokens walk and act; the log fills in. Try Pause, Step, Stop and each speed.
 5. Results: read the report, then **Post summary to chat (GM only)…** (players see nothing).
 6. Confirm the real actors are unchanged (HP, slots), and that the test copy has the damage. **Reset scene…** brings the tokens back; **Discard test scene…** deletes the copy.
