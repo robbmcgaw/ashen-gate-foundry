@@ -266,6 +266,22 @@ const hpOf = c => (c.hp ?? 0) + (c.tempHp ?? 0);
 const ESCAPE = Object.freeze({key: 'escape', name: 'Escape', kind: 'escape', slot: 'action', melee: true, reach: 5, range: 5, leveled: false, affordable: true});
 const STABILIZE = Object.freeze({key: 'stabilize', name: 'Stabilize', kind: 'stabilize', slot: 'action', melee: true, reach: 5, range: 5, leveled: false, affordable: true});
 
+/** Expected damage the enemies that can reach a creature this round would deal to it (each enemy's best option). */
+export function threatTo(t, view) {
+  let sum = 0;
+  for (const e of view.creatures.filter(c => c.side !== t.side && isUp(c))) {
+    const gap = gapFt(e, t, view.cellFt);
+    let best = 0;
+    for (const o of e.options ?? []) {
+      if (o.kind === 'heal' || o.affordable === false) continue;
+      const reach = o.kind === 'multi' ? 5 : o.melee ? (o.reach ?? 5) : (o.range ?? 5);
+      if (gap <= reach + (o.melee || o.kind === 'multi' ? (e.speedFt ?? 30) : 0)) best = Math.max(best, expectedDamage(o, t).ev);
+    }
+    sum += best;
+  }
+  return sum;
+}
+
 /** What a creature would do to the enemies in a round if it were back on its feet: its best option's expected damage. */
 export function damagePerRound(c, view) {
   const foes = view.creatures.filter(f => f.side !== c.side && isUp(f));
@@ -322,7 +338,32 @@ export function pickAttackTarget(me, view, opts, plannedTargetId = null, poolOpt
     }
   }
   const planned = pool.find(f => f.id === plannedTargetId);
-  return planned ? {target: planned, why: `${me.name} attacks ${planned.name}`} : pickTarget(me, pool, view);
+  const base = planned ? {target: planned, why: `${me.name} attacks ${planned.name}`} : pickTarget(me, pool, view);
+  return breakConcentrationPick(me, view, opts, pool, base) ?? base;
+}
+
+/** Chance that a hit of `damage` makes a concentrating target fail its Constitution save (DC 10 or half the damage). */
+export function breakChance(target, damage) {
+  const dc = Math.max(10, Math.floor(damage / 2));
+  return clamp((dc - (target.saves?.con ?? 0) - 1) / 20, 0.05, 0.95);
+}
+/**
+ * Priority 5, break concentration (Setup switch): a concentrating enemy is worth a modest extra, its chance to fail the save
+ * times half the damage of the best option, so it is chosen over the usual target only when that extra makes it the better
+ * target. Returns {target, why, concentration: true} or null.
+ */
+function breakConcentrationPick(me, view, opts, pool, base) {
+  if (!aiOn(view, 'breakConcentration')) return null;
+  const score = (t, extra) => { const b = bestOption(me, opts, t, view); if (!b) return null; const avg = b.option.kind === 'multi' ? b.ev : (b.option.avg ?? 0); return {ev: b.ev, total: b.ev + (extra ? breakChance(t, avg) * 0.5 * avg : 0), avg}; };
+  const baseScore = score(base.target, base.target.concentrating && base.target.state === 'up');
+  let best = null;
+  for (const t of pool) {
+    if (!t.concentrating || t.state !== 'up' || t.id === base.target.id) continue;
+    const s = score(t, true);
+    if (s && (!baseScore || s.total > baseScore.total) && (!best || s.total > best.s.total)) best = {t, s};
+  }
+  if (!best) return null;
+  return {target: best.t, concentration: true, why: `${me.name} goes for ${best.t.name}, who is concentrating: ${Math.round(breakChance(best.t, best.s.avg) * 100)}% to break it with a hit of about ${best.s.avg.toFixed(0)} damage, worth a modest extra over ${base.target.name}`};
 }
 
 /** A heal the creature can use on itself in this slot, for healing before it flees. */
@@ -363,13 +404,13 @@ export function chooseAction(me, view, slot, plannedTargetId = null, {noLeveled 
     if (pick) {
       const best = bestOption(me, opts, pick.target, view);
       if (best) {
-        attack = {option: best.option, targetId: pick.target.id, ev: best.ev, priority: 5, why: `Priority 5 (${PRIORITIES[4].toLowerCase()}${pick.finishing ? ', finishing blow' : ''}): ${pick.why}${isDowned(pick.target) ? ` (${pick.target.state === 'stable' ? 'stable' : 'dying'} at 0 HP)` : ''}. ${best.option.name}: ${best.why} = ${best.ev.toFixed(1)} expected`};
+        attack = {option: best.option, targetId: pick.target.id, ev: best.ev, priority: 5, why: `Priority 5 (${PRIORITIES[4].toLowerCase()}${pick.finishing ? ', finishing blow' : pick.concentration ? ', break concentration' : ''}): ${pick.why}${isDowned(pick.target) ? ` (${pick.target.state === 'stable' ? 'stable' : 'dying'} at 0 HP)` : ''}. ${best.option.name}: ${best.why} = ${best.ev.toFixed(1)} expected`};
         if (best.option.kind === 'multi') attack.variant = bestVariant(best.option, pick.target);
         if (best.placement) attack.targetIds = best.placement.targets.map(t => t.id);
       }
     }
   }
-  let rescue = null, heal = null;
+  let rescue = null, heal = null, rescueSkipped = null;
   if (me.params.healBelow > 0) {
     const heals = healing(me, slot).filter(ok);
     const horizon = Number(view.rescueHorizon ?? 2);
@@ -379,6 +420,11 @@ export function chooseAction(me, view, slot, plannedTargetId = null, {noLeveled 
       const dpr = damagePerRound(t, view);
       const best = heals.filter(o => inRange(me, o, t, view)).map(o => ({o, heal: expectedHeal(o, t)})).filter(x => x.heal > 0)
         .map(x => ({...x, value: x.heal + dpr * horizon})).sort((a, b) => b.value - a.value)[0];
+      // Priority 2, safety (Setup switch): no rescue into a certain re-down, unless it is a bonus action (the action stays free).
+      if (best && aiOn(view, 'rescueSafe') && slot !== 'bonus' && best.o.slot !== 'bonus') {
+        const threat = threatTo(t, view);
+        if (threat >= 2 * best.heal) { rescueSkipped = `Priority 2 (${PRIORITIES[1].toLowerCase()}) skipped for ${t.name}: enemies in reach are expected to deal ${threat.toFixed(1)} to them this round, at least twice the ${best.heal.toFixed(1)} HP ${best.o.name} would restore, so they would go down again`; continue; }
+      }
       if (best) {
         rescue = {option: best.o, targetId: t.id, ev: best.value, priority: 2, why: `Priority 2 (${PRIORITIES[1].toLowerCase()}): ${me.name} rescues ${t.name} (0 HP, ${t.state === 'stable' ? 'stable' : 'dying'}) with ${best.o.name} as ${slot === 'bonus' ? 'a bonus action, keeping the action free' : 'its action'}. Worth ${best.value.toFixed(1)}: restores ${best.heal.toFixed(1)} plus ${dpr.toFixed(1)} damage per round x ${horizon} rounds back in the fight`};
         break;
@@ -403,6 +449,7 @@ export function chooseAction(me, view, slot, plannedTargetId = null, {noLeveled 
   if (!attack && slot === 'action' && me.escape) {
     return {option: ESCAPE, targetId: me.id, ev: 0, priority: 5, why: `Priority 5 (${PRIORITIES[4].toLowerCase()}, escape instead): ${me.name} is held (${me.escape.names.join(', ')}) and has nothing to attack, so it uses its action to escape with a ${me.escape.skills.join(' or ')} check against DC ${me.escape.dc}`};
   }
+  if (attack && rescueSkipped) attack.why += `. ${rescueSkipped}`;
   return attack;
 }
 
