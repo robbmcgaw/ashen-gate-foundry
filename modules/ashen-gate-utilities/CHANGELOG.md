@@ -1,3 +1,13 @@
+## 0.48.1 — 2026-11-05
+
+**Fixed: double-clicking a merchant token did nothing for players in Foundry 14.** Found in a live test (real mouse double-click on a token as a player, Foundry 14.367, the pack's merchant NPCs). No data, settings or API changes.
+
+- **Cause 1: Foundry never offered the double-click.** In V14 a user may only double-click a token when `Token#_canView` allows it, which needs at least Limited permission on the Actor. The pack's merchant NPCs are not shared with players, so the double-click was dropped before it reached Utilities. `_canView` now also says yes for a token a player may open a shop from (the same test the double-click uses: not the GM, Shops and Player Access on, the Actor linked to a shop). It never says no where Foundry says yes.
+- **Cause 2: the wrapper came too late for the scene on screen.** Each token binds its click callbacks when it is drawn, and the scene open at load is drawn before Utilities' ready hook installs the wrapper, so those tokens kept the unwrapped function. Tokens already on the canvas are now re-pointed at the wrapped functions when Shops starts (and back when it is switched off). Scenes drawn later were never affected.
+- **Unchanged:** shown shop opens the player view, a shop not shown says "The shop is closed." once per 3 seconds, the GM keeps the Actor sheet and the Token HUD **Open shop** button, an unshown-while-open window shows its closed state.
+- **Check in Forge:** (1) as a player (or Test player), double-click a merchant NPC's token on the scene you were already viewing when you loaded Foundry, with the shop shown to you: the shop opens. (2) Hide the shop (Stop showing) and double-click again: "The shop is closed." (3) Double-click a token that is not a merchant: Foundry's usual behaviour (nothing, or its sheet if you have access). (4) As GM, double-click opens the Actor sheet and the Token HUD has **Open shop**.
+- Tests are mocked Foundry; they prove the wrapper, the permission rule and the re-pointing, not the live canvas. The live check was run in the 14.367 test harness.
+
 ## 0.48.0 — 2026-11-04
 
 **New: several Actors per shop, and Shops → Maintenance → Link merchant actors…** Sets up merchant tokens for the shops that already have a mapping.
