@@ -194,3 +194,25 @@
 .agp-quick .agp-mode {margin:0;padding:0;border:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--ag-space-2) var(--ag-space-3);}
 .agp-quick .agp-mode legend {float:left;padding:0;margin:0;font-weight:700;}
 .agp-quick .agp-why {flex-basis:100%;}
+
+/* ---- 0.6.0 Readable panel: no text below the kit body size, one look for labels, less dead space. Kit tokens only. ---- */
+.agp .ag-field, .agp .ag-field__hint, .agp .ag-badge, .agp .ag-gm-flag, .agp .ag-segmented > button, .agp .ag-chip, .agp .agp-label, .agp .agp-steps,
+.agp .agp-castline, .agp .agp-notice, .agp .agp-notes, .agp .agp-hints, .agp .agp-lines, .agp .agp-line, .agp .agp-summary, .agp .agp-saveline,
+.agp .agp-targets-line, .agp .agp-recap-line, .agp .agp-formula-line, .agp .agp-effect-list, .agp .agp-fxrow {font-size: var(--ag-text-md);}
+.agp legend {font-size: var(--ag-text-md); font-weight: 700; color: var(--ag-text); padding: 0;}
+.agp .ag-field__hint {margin: 0;}
+.agp .ag-field {margin-bottom: var(--ag-space-2);}
+.agp .ag-field--inline {margin-bottom: 0;}
+.agp-tile {padding: var(--ag-space-2);}
+.agp-bonus > legend {margin-bottom: var(--ag-space-1);}
+.agp-bonus .ag-field {margin-bottom: 0;}
+.agp-quick .agp-mode {display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--ag-space-1) var(--ag-space-3); justify-items: start;}
+.agp-quick .agp-mode legend {float: none; grid-column: 1; grid-row: 1; margin: 0;}
+.agp-quick .agp-mode .ag-segmented {grid-column: 2; grid-row: 1; max-width: 100%; flex-wrap: wrap;}
+.agp-quick .agp-mode .agp-why {grid-column: 1 / -1;}
+@container (max-width: 30rem) {
+  .agp-quick .agp-mode {grid-template-columns: minmax(0, 1fr);}
+  .agp-quick .agp-mode legend, .agp-quick .agp-mode .ag-segmented {grid-column: 1; grid-row: auto;}
+}
+.agp:not(.agp--surface) .agp-scroll {padding: var(--ag-space-3) var(--ag-space-4);}
+.agp:not(.agp--surface) .agp-top, .agp:not(.agp--surface) .agp-steps, .agp-castline {padding-left: var(--ag-space-4); padding-right: var(--ag-space-4);}

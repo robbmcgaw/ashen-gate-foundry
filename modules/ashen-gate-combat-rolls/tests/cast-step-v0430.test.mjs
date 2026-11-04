@@ -260,8 +260,8 @@ test('re-render in the cast step keeps the scroll position and the focused contr
 test('structure: version, docs, setting, no status words, css tokens only, the step never calls Activity#use', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.equal(JSON.parse(read('../module.json')).version, '0.5.4'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-combat-rolls-v0\.5\.4\/ashen-gate-combat-rolls\.zip$/);
-  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.5\.4'/); assert.match(read('../CHANGELOG.md'), /^## 0\.5\.4/);
+  assert.equal(JSON.parse(read('../module.json')).version, '0.6.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-combat-rolls-v0\.6\.0\/ashen-gate-combat-rolls\.zip$/);
+  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.6\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.6\.0/);
   const readme = read('../README.md'); for (const w of ['dnd5e.preUseActivity', 'attackPanelCastStep', 'scaledClone', 'CastUnsupported', 'postUseActivity']) assert.ok(readme.includes(w), w);
   const main = read('../scripts/help.mjs'); assert.match(read('../scripts/options.mjs'), /Start with the Cast step/); assert.match(main, /<em>Cast<\/em> \(or <em>Use<\/em>\)/);
   assert.match(read('../scripts/attack-panel.mjs'), /Cast, the first step|first step, <strong>Cast<\/strong>/);
@@ -330,7 +330,7 @@ test('the name is Combat Rolls everywhere the UI says it', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   for (const f of ['../scripts/attack-panel.mjs', '../scripts/main.mjs', '../scripts/options.mjs', '../scripts/help.mjs', '../scripts/action-history.mjs', '../scripts/action-history-core.mjs', '../README.md']) assert.doesNotMatch(read(f), /Attack, Damage and Healing|Attack and Damage panel/, f);
   assert.match(read('../scripts/attack-panel.mjs'), /title: 'Combat Rolls'/); assert.match(read('../scripts/action-history.mjs'), /title: 'Combat Rolls History'/);
-  assert.match(read('../scripts/options.mjs'), /Use the Combat Rolls panel/); assert.match(read('../CHANGELOG.md'), /^## 0\.5\.4/);
+  assert.match(read('../scripts/options.mjs'), /Use the Combat Rolls panel/); assert.match(read('../CHANGELOG.md'), /^## 0\.6\.0/);
 });
 
 test('a cast older than 15 minutes is not linked by a card Damage button: the roll gets its own entry', async () => {
@@ -378,8 +378,8 @@ test('template: Battle Sim and other panel-free uses never touch a window; the s
 });
 test('template: structure, 0.44.1 version, docs', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
-  assert.equal(JSON.parse(read('../module.json')).version, '0.5.4'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-combat-rolls-v0\.5\.4\/ashen-gate-combat-rolls\.zip$/);
-  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.5\.4'/); assert.match(read('../CHANGELOG.md'), /^## 0\.5\.4/);
+  assert.equal(JSON.parse(read('../module.json')).version, '0.6.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-combat-rolls-v0\.6\.0\/ashen-gate-combat-rolls\.zip$/);
+  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.6\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.6\.0/);
   assert.ok(read('../README.md').includes('dnd5e.preCreateMeasuredTemplate')); assert.match(read('../scripts/attack-panel.mjs'), /steps aside while a template is aimed|steps aside/);
   assert.match(read('../scripts/attack-panel.mjs'), /template[^<]*steps aside|steps aside for the template|Combat Rolls steps aside/);
 });
@@ -404,18 +404,35 @@ test('0.5.1 offersRows: attack, damage, heal and a save with damage offer rows; 
   assert.equal(K.offersRows({type: 'save', damage: {parts: [1]}}), true); assert.equal(K.offersRows({type: 'save', damage: {parts: []}}), false);
   assert.equal(K.offersRows({type: 'utility'}), false); assert.equal(K.offersRows(null), false);
 });
-test('0.5.1 template-only spell (Silence): no window is left; closed at the template, never minimized, cast still recorded', async () => {
-  reset(); const release = gate(); const a = mkUtility(); const run = use(a); await settle(); const w = P.__panel.window();
-  P.__panel.cast(); await settle();
-  assert.equal(w.rendered, false, 'window closed while the template is aimed'); assert.equal(P.currentSession(), null); assert.deepEqual(w.calls, []);
+test('0.6.0 template-only spell (Silence): the Cast step is skipped, dnd5e uses it normally (its own dialog), the panel never opens, nothing is left on screen', async () => {
+  reset(); const release = gate(); const a = mkUtility(); const run = use(a); await settle();
+  assert.equal(P.__panel.window(), null, 'no panel window was ever made'); assert.equal(P.currentSession(), null);
+  assert.equal(BaseDlg.calls, 1, "dnd5e's own usage dialog ran"); assert.equal(spy.consumed, 1, 'dnd5e used it once');
   release(); await run; await settle();
-  assert.equal(w.rendered, false); assert.equal(P.currentSession(), null); assert.equal(spy.consumed, 1, 'dnd5e still used it once');
-  assert.equal(hist().length, 1); assert.equal(hist()[0].cast.template, true);
+  assert.equal(P.currentSession(), null); assert.equal(P.__panel.window(), null); assert.equal(hist().length, 0, 'no cast entry: the panel took no part');
 });
-test('0.5.1 utility use without a template (Mage Hand): closes when the use finishes, not left as a bare card', async () => {
-  reset(); const a = mkUtility(); a.target = {template: {}}; const run = use(a, {create: {measuredTemplate: false}}); await settle(); const w = P.__panel.window();
+test('0.6.0 utility use without a template (Mage Hand), Detect Magic and a check activity: dnd5e uses them, no panel, no session, no timers left', async () => {
+  for (const type of ['utility', 'check', 'summon', 'enchant']) {
+    reset(); const a = mkUtility(); a.type = type; a.target = {template: {}}; const run = use(a, {create: {measuredTemplate: false}}); await run; await settle();
+    assert.equal(P.__panel.window(), null, type); assert.equal(P.currentSession(), null, type); assert.equal(BaseDlg.calls, 1, type); assert.equal(spy.consumed, 1, type);
+  }
+});
+test('0.6.0 mayTakeCast: only attack, save, damage and heal activities take the Cast step; Fireball (template + save + damage) and Hold Person (save, no damage) still do', () => {
+  const base = class {}, mk = (type, extra = {}) => ({activity: {type, item: {}, _requiresConfigurationDialog: () => true, ...extra}, usageConfig: {}, dialogConfig: {configure: true, applicationClass: base}, messageConfig: {}, base});
+  for (const t of ['attack', 'save', 'damage', 'heal']) assert.equal(K.mayTakeCast(mk(t)), true, t);
+  assert.equal(K.mayTakeCast(mk('save', {damage: {parts: []}})), true, 'Hold Person: a save with no damage keeps its Cast step');
+  assert.equal(K.mayTakeCast(mk('save', {damage: {parts: [1]}, target: {template: {type: 'sphere'}}})), true, 'Fireball');
+  for (const t of ['utility', 'check', 'summon', 'enchant', 'cast', 'forward', 'order', 'teleport', 'transform', undefined]) assert.equal(K.mayTakeCast(mk(t)), false, String(t));
+});
+test('0.6.0 Hold Person (a save with no damage) and Fireball (template + save + damage) behave as in 0.5.4: Cast step first; Hold Person leaves no window after the cast, Fireball keeps its Roll damage card', async () => {
+  reset(); const hold = mkSpell({template: false}); hold.damage = {parts: []};
+  const run = use(hold); await settle(); const w = P.__panel.window(); assert.ok(w, 'the Cast step is taken: a save is something to roll against'); assert.equal(P.currentSession().step, 'cast');
   P.__panel.cast(); await run; await settle();
-  assert.equal(w.rendered, false); assert.equal(P.currentSession(), null);
+  assert.equal(w.rendered, false, 'nothing to roll or show afterwards: closed, not left empty'); assert.equal(P.currentSession(), null); assert.equal(spy.consumed, 1);
+  assert.equal(hist().length, 1); assert.equal(hist()[0].kind, 'save'); assert.match(hist()[0].cast.concentration, /concentration/i);
+  reset(); const fb = mkSpell(); const r2 = use(fb); await settle(); const w2 = P.__panel.window(); assert.equal(P.currentSession().step, 'cast');
+  P.__panel.cast(); await r2; await settle();
+  assert.equal(w2.rendered, true); assert.equal(P.currentSession().step, 'done'); assert.match(html(), /Roll damage/);
 });
 test('0.5.1 a use that offers rows still shows its window (a save with damage keeps the finished card, an attack goes on to its roll)', async () => {
   reset(); const a = mkSpell(); const run = use(a); await settle(); const w = P.__panel.window(); P.__panel.cast(); await run; await settle();
