@@ -44,6 +44,7 @@ const rolls=[];
 const makeActor=(id,name,ownerId,items,known=[])=>{const inv=[...items];inv.get=i=>inv.find(x=>x.id===i);let n=0;
  const a={id,name,type:'character',hasPlayerOwner:true,items:inv,flags:{'ashen-gate-profession-ledger':{knownRecipes:known}},
   system:{skills:{nat:{total:3,value:1},sur:{total:1,value:0}},tools:{},abilities:{int:{mod:1},wis:{mod:2},dex:{mod:0},str:{mod:0}}},
+  update:async u=>{for(const [k,v] of Object.entries(u)){const p=k.split('.');let o=a;while(p.length>1)o=o[p.shift()]??={};o[p[0]]=v;}},
   testUserPermission:(u,role)=>u.isGM||u.id===ownerId||role==='LIMITED',
   setFlag:async(scope,key,v)=>{a.flags[scope]??={};a.flags[scope][key]=structuredClone(v);},
   updateEmbeddedDocuments:async(t,ups)=>{for(const u of ups){const it=inv.get(u._id);for(const [k,v] of Object.entries(u))if(k!=='_id'){const parts=k.split('.');let o=it;while(parts.length>1)o=o[parts.shift()];o[parts[0]]=v;}}return ups;},
@@ -51,7 +52,7 @@ const makeActor=(id,name,ownerId,items,known=[])=>{const inv=[...items];inv.get=
   createEmbeddedDocuments:async(t,docs)=>{const out=docs.map(d=>held(`${id}-new${n++}`,d.name,d.flags,d.system?.quantity??1,{img:d.img}));inv.push(...out);return out;},
   rollSkill:async(cfg)=>{rolls.push({actor:id,...cfg});return [{total:a.nextRoll??10}];},
   rollToolCheck:async(cfg)=>{rolls.push({actor:id,...cfg});return [{total:a.nextRoll??10}];}};
- return a;};
+ a.system??={};a.system.currency??={pp:0,gp:500,ep:0,sp:0,cp:0};return a;};
 const profItem=(id,name,prof)=>held(id,`${name} — Profession`,src(prof,'Profession',{definition:def(prof,'Profession',{name})}),1,{type:'feat'});
 const belwar=makeActor('belwar','[TEST] Belwar','u1',[held('bherb','[TEST] Herb',src('MAT-TG-HERB','Material'),1),
  profItem('bprof','[TEST] Herbalism','PROF-TG-HERBALISM'),profItem('balch','[TEST] Alchemy','PROF-TG-ALCHEMY'),
@@ -392,7 +393,7 @@ test('recipes: tool, workstation or the profession’s tool; warning when not ca
  belwar.system.tools??={};const savedHerb=belwar.system.tools.herb;belwar.system.tools.herb={value:1};
  await app._click('craft','REC-TG-BREW',{actor:'belwar'});
  belwar.system.tools.herb=savedHerb;if(savedHerb===undefined)delete belwar.system.tools.herb;values.checkMapping=savedMapping;
- assert.match(FakeDialog.last.content,/Alchemist’s Supplies check/);assert.match(FakeDialog.last.content,/also costs 5 gp — not deducted/i);
+ assert.match(FakeDialog.last.content,/Alchemist’s Supplies check/);assert.match(FakeDialog.last.content,/Fee: 5 gp, paid by/);
  assert.doesNotMatch(FakeDialog.last.content,/Advantage: Herbalism Kit/,'no advantage hint on a craft');
  assert.deepEqual(rolls.at(-1),{actor:'belwar',tool:'alchemist',advantage:false,disadvantage:false});
  const card=chats.at(-1);assert.match(card.content,/crafted \[TEST\] Brew/);assert.match(card.content,/Alchemist’s Supplies check:<\/strong> 14/);

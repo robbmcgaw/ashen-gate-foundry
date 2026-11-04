@@ -38,12 +38,13 @@ const held=(id,name,flags,qty=1,extra={})=>({id,name,type:'loot',system:{quantit
 let failCreate=false;
 const makeActor=(id,name,ownerId,items,known=[])=>{const inv=[...items];inv.get=i=>inv.find(x=>x.id===i);let n=0;
  const a={id,name,type:'character',hasPlayerOwner:true,items:inv,flags:{'ashen-gate-profession-ledger':{knownRecipes:known}},
+  update:async u=>{for(const [k,v] of Object.entries(u)){const p=k.split('.');let o=a;while(p.length>1)o=o[p.shift()]??={};o[p[0]]=v;}},
   testUserPermission:(u,role)=>u.isGM||u.id===ownerId||role==='LIMITED',
   setFlag:async(scope,key,v)=>{a.flags[scope]??={};a.flags[scope][key]=structuredClone(v);},
   updateEmbeddedDocuments:async(t,ups)=>{for(const u of ups){const it=inv.get(u._id);for(const [k,v] of Object.entries(u))if(k!=='_id'){const parts=k.split('.');let o=it;while(parts.length>1)o=o[parts.shift()];o[parts[0]]=v;}}return ups;},
   deleteEmbeddedDocuments:async(t,ids)=>{for(const i of ids)inv.splice(inv.findIndex(x=>x.id===i),1);return ids;},
   createEmbeddedDocuments:async(t,docs,opts={})=>{if(failCreate&&!opts.keepId)throw Error('disk full');const out=docs.map(d=>held(opts.keepId?d._id:`${id}-new${n++}`,d.name,d.flags,d.system?.quantity??1));inv.push(...out);return out;}};
- return a;};
+ a.system??={};a.system.currency??={pp:0,gp:500,ep:0,sp:0,cp:0};return a;};
 const leaf=(id,qty)=>held(id,'[TEST] Leaf',src('MAT-TEST-LEAF','Material',{status:'draft'}),qty);
 const belwar=makeActor('belwar','[TEST] Belwar','u1',[
  leaf('bleaf',1),
@@ -112,7 +113,7 @@ test('player Individual view: own materials, professions with XP, known recipes 
  assert.match(h,/<strong>\[TEST\] Alchemy<\/strong>/);assert.match(h,/Level 1/);assert.match(h,/0 XP · 5 XP to level 2/);
  assert.match(h,/XP is stored on \[TEST\] Belwar by the Profession Ledger/);
  assert.match(h,/data-agl-group="testalchemy"/,'known recipes foldered by profession');
- assert.match(h,/\[TEST\] Salve/);assert.match(h,/Also costs 20 gp \(not deducted automatically\)/);
+ assert.match(h,/\[TEST\] Salve/);assert.match(h,/Fee: 20 gp, paid by the crafter when crafted/);
  assert.match(h,/data-action="craft" data-id="REC-TEST-SALVE"/);assert.match(h,/Craft — ask the party/,'Belwar has 1 of 2 leaves; Tarra has more');
  assert.match(h,/data-action="learn-recipe" data-id="belwar:btea"/,'recipe items have a Learn button');
  assert.doesNotMatch(h,/Draft Brew/,'draft recipe items are not shown to players');
@@ -181,6 +182,8 @@ test('craft from own materials runs locally and stacks onto an existing result I
  assert.equal(belwar.items.filter(i=>i.name==='[TEST] Salve').length,1);
  assert.equal(belwar.items.find(i=>i.name==='[TEST] Salve').system.quantity,2);
  assert.match(app.notice,/crafted \[TEST\] Salve/);
+ assert.equal(belwar.system.currency.gp,460,'20 gp per craft (this is the second craft) taken from the crafter (0.48.0)');
+ assert.match(chats.at(-1).content,/Fee paid: 20 gp/);
 });
 
 test('GM awards XP with visible feedback, sheet mirror and a whisper; can open any party member',async()=>{
