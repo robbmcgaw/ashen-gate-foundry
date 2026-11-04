@@ -4,7 +4,7 @@
  * when something changed, false when the GM cancelled. Refusals from the service (DowntimeRefusal) are shown inside the form when there is
  * one and rethrown otherwise. The GM check is the service's: a non-GM is refused there whatever button was pressed.
  *
- * deps: {service, notify(kind, message)}
+ * deps: {service, notify(kind, message), openOutcome(request) -> Promise<boolean> (the result editor; without it the text-only form is used)}
  */
 import {PAY_SOURCES, PAY_LABELS} from './constants.mjs';
 import {countLabel} from './rules.mjs';
@@ -13,7 +13,7 @@ import {confirmDialog, confirmDanger, formDialog} from './ag-dialogs.mjs';
 const num = v => (v === '' || v === null || v === undefined ? null : Number(v));
 const isRefusal = err => err?.name === 'DowntimeRefusal';
 
-export function createGmActions({service, notify = () => {}}) {
+export function createGmActions({service, notify = () => {}, openOutcome = null}) {
   const find = id => { const m = service.model(); return [...m.queue, ...m.toRelease].find(r => r.id === id); };
 
   async function approve(id, adjusting = false) {
@@ -52,6 +52,7 @@ export function createGmActions({service, notify = () => {}}) {
   async function resolve(id) {
     const r = find(id);
     if (!r) return false;
+    if (openOutcome) return openOutcome(r);
     let text = typeof r.result === 'string' ? r.result : '', error = '';
     for (;;) {
       const v = await formDialog(`Result: ${r.name} for ${r.actorName}`, [{name: 'text', label: 'What happens', type: 'textarea', value: text, hint: error || 'Only you see this until you release results.'}], {ok: 'Save result'});
@@ -61,12 +62,32 @@ export function createGmActions({service, notify = () => {}}) {
     }
   }
 
+  /** Says plainly, per request and per line, what was not given. Nothing is hidden: a failed line stays outstanding until it is given or left out. */
+  function reportDelivery(report) {
+    for (const rep of report ?? []) {
+      for (const l of rep.lines.filter(x => !x.ok)) notify('warn', `${rep.actorName}: ${l.label} was not given. ${l.reason} It stays outstanding; use Give outstanding items… to try again.`);
+      for (const l of rep.lines.filter(x => x.warning)) notify('warn', `${rep.actorName}: ${l.label}. ${l.warning}`);
+    }
+  }
+
   async function release() {
-    const n = service.model().unreleased;
+    const m = service.model(), n = m.unreleased;
     if (!n) return false;
-    if (!(await confirmDialog('Each player sees their own result in a pop-up. Nothing is announced to the table.', {title: `Release ${n} ${n === 1 ? 'result' : 'results'}?`, yes: 'Release results'}))) return false;
+    const gifts = m.toRelease.filter(r => r.outcome && (r.outcome.items.some(i => i.include) || r.outcome.gold)).length;
+    const text = `Each player sees their own result in a pop-up. Nothing is announced to the table.${gifts ? ` Items and gold attached to ${gifts === 1 ? 'one result' : `${gifts} results`} are added to the characters now.` : ''}`;
+    if (!(await confirmDialog(text, {title: `Release ${n} ${n === 1 ? 'result' : 'results'}?`, yes: 'Release results'}))) return false;
     await service.release();
     notify('info', `Released ${countLabel(n, 'result')}.`);
+    reportDelivery(await service.lastDelivery());
+    return true;
+  }
+
+  /** Tries again for items and gold that did not arrive. Safe to repeat: what was given is never given twice. */
+  async function deliver() {
+    if (!service.model().outstanding) return false;
+    const report = await service.deliver();
+    reportDelivery(report);
+    if (report.every(r => r.complete)) notify('info', 'Everything outstanding was given.');
     return true;
   }
 
@@ -104,5 +125,5 @@ export function createGmActions({service, notify = () => {}}) {
     return true;
   }
 
-  return {approve, reject, resolve, release, present, closeCamp, end};
+  return {approve, reject, resolve, release, deliver, present, closeCamp, end};
 }

@@ -6,6 +6,7 @@ import {createService} from './service.mjs';
 import {createChannel} from './channel.mjs';
 import {createApi} from './api.mjs';
 import {createCampSync} from './camp-sync.mjs';
+import {createGifts} from './gifts.mjs';
 import {mountDowntimeLauncher} from './launcher.mjs';
 import {registerWithDock, DOCK_MODULE_ID} from './dock-entry.mjs';
 
@@ -26,10 +27,16 @@ const notify = (message, kind = 'info') => globalThis.ui?.notifications?.[kind]?
 
 const sharedPlan = async () => { planStore ??= (await import('./plan.mjs')).createPlanStore(); return planStore; };
 
+/** The result editor (text, items, gold). Loaded when the GM first writes a result. */
+async function openOutcome(request) {
+  const {openOutcomeEditor} = await import('./outcome-app.mjs');
+  return openOutcomeEditor({service, request, env: globalThis});
+}
+
 async function getCamp() {
   if (!camp) {
     const {CampOverlay} = await import('./camp-overlay.mjs');
-    camp = new CampOverlay({service, plan: await sharedPlan(), openWindow: open, env: globalThis});
+    camp = new CampOverlay({service, plan: await sharedPlan(), openWindow: open, openOutcome, env: globalThis});
   }
   return camp;
 }
@@ -59,7 +66,7 @@ async function open() {
   const {DowntimeApp} = await import('./app.mjs');
   if (!app || app._state === -1 || !app.rendered) {
     app = new DowntimeApp({}, {
-      service, plan: await sharedPlan(), openCamp,
+      service, plan: await sharedPlan(), openCamp, openOutcome,
       access: {get: () => game.settings.get(MODULE_ID, PLAYER_ACCESS_SETTING) !== false, set: enabled => game.modules.get(MODULE_ID).api.playerAccess.setEnabled(enabled)},
     });
   }
@@ -116,7 +123,8 @@ Hooks.once('ready', () => {
     ownerIds: actorId => [...game.users].filter(u => !u.isGM && isOwner(u.id, actorId)).map(u => u.id),
     candidates: () => [...game.actors].filter(a => a.type === 'character' && [...game.users].some(u => !u.isGM && isOwner(u.id, a.id))).map(a => ({id: a.id, name: a.name, img: a.img})).sort((a, b) => a.name.localeCompare(b.name)),
     channel,
-    postChat: (html, alias) => ChatMessage.create({content: html, speaker: {alias}}),
+    gifts: createGifts({game}),
+    postChat: (html, alias, opts = {}) => ChatMessage.create({content: html, speaker: {alias}, ...(Array.isArray(opts.whisper) && opts.whisper.length ? {whisper: opts.whisper} : {})}),
   });
   mod.api = createApi({service, open, openCamp, game});
   if (game.user.isGM) service.seedLibrary().catch(err => console.warn(`${MODULE_ID} | could not add the starter activities`, err));

@@ -8,6 +8,7 @@ import {extendedValue} from './rules.mjs';
 import {PERIOD_TYPES, INTERVAL_TYPES, PAY_SOURCES, PAY_LABELS, KINDS, KIND_LABELS} from './constants.mjs';
 import {capture, restore} from './keep-view.mjs';
 import {helpHtml} from './help.mjs';
+import {isVideoPath, videoNote} from './camp-media.mjs';
 import {createGmActions} from './gm-actions.mjs';
 
 const Base = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
@@ -22,12 +23,14 @@ const blankPeriod = cfg => ({type: 'short', extendedDays: '', label: '', maxActi
 const setupFrom = (cfg, access) => ({
   intervals: Object.fromEntries(INTERVAL_TYPES.map(t => [t, str(cfg.intervals[t])])), unit: cfg.unit, requireApproval: cfg.requireApproval, carryOver: cfg.carryOver, maxActivities: str(cfg.maxActivities),
   scribing: {slotsPerLevel: str(cfg.scribing.slotsPerLevel), goldPerLevel: str(cfg.scribing.goldPerLevel)},
-  camp: {image: cfg.camp.image, focalX: str(cfg.camp.focalX), focalY: str(cfg.camp.focalY), surface: cfg.camp.surface, autoOpen: cfg.camp.autoOpen}, playerAccess: access,
+  outcomes: {payFund: cfg.outcomes.payFund},
+  camp: {image: cfg.camp.image, poster: cfg.camp.poster, focalX: str(cfg.camp.focalX), focalY: str(cfg.camp.focalY), surface: cfg.camp.surface, autoOpen: cfg.camp.autoOpen}, playerAccess: access,
 });
 const setupPatch = d => ({
   intervals: Object.fromEntries(INTERVAL_TYPES.map(t => [t, num(d.intervals[t])])), unit: d.unit, requireApproval: d.requireApproval, carryOver: d.carryOver, maxActivities: num(d.maxActivities),
   scribing: {slotsPerLevel: num(d.scribing.slotsPerLevel), goldPerLevel: num(d.scribing.goldPerLevel)},
-  camp: {image: d.camp.image, focalX: num(d.camp.focalX), focalY: num(d.camp.focalY), surface: d.camp.surface, autoOpen: d.camp.autoOpen},
+  outcomes: {payFund: d.outcomes.payFund},
+  camp: {image: d.camp.image, poster: d.camp.poster, focalX: num(d.camp.focalX), focalY: num(d.camp.focalY), surface: d.camp.surface, autoOpen: d.camp.autoOpen},
 });
 
 export class DowntimeApp extends Base {
@@ -51,7 +54,8 @@ export class DowntimeApp extends Base {
     this.periodError = '';
     this.setupDraft = null;
     this.setupErrors = [];
-    this.gm = createGmActions({service: this.service, notify: (kind, msg) => this.notify(kind, msg)});
+    this.openOutcome = deps.openOutcome ?? null;
+    this.gm = createGmActions({service: this.service, notify: (kind, msg) => this.notify(kind, msg), openOutcome: this.openOutcome});
     this.guard = guardDirty({status: () => this.element?.querySelector?.('.ag-footer__status'), message: 'Your changes have not been saved.'});
   }
 
@@ -88,9 +92,25 @@ export class DowntimeApp extends Base {
       version: VERSION, model, tab: this.tab, subtab: this.subtab, actorId: this.actorId, form: this.planForm, drafts: this.drafts, planError: this.planError, planCost, planLevelInvalid,
       periodDraft: this.periodDraft, periodError: this.periodError, setupDraft: this.setupDraft, setupErrors: this.setupErrors, settings: this.cfg, dirty,
       library: model.activities, candidates: this.isGM ? this.service.candidates() : [], libraryProblems: this.isGM ? this.service.libraryProblems() : [],
-      unreleased: model.unreleased,
+      unreleased: model.unreleased, mediaNote: this.mediaNote(),
       fileButton: this.isGM ? fileButton({label: 'Import file…', accept: '.json,application/json', icon: 'fa-solid fa-file-import'}) : '',
     };
+  }
+
+  /** The GM Setup note about the chosen video. The size is read once per file (a HEAD request); when it cannot be, the note says so. */
+  mediaNote() {
+    const path = this.setupDraft?.camp?.image;
+    if (!this.isGM || this.tab !== 'setup' || !isVideoPath(path)) return null;
+    if (!this.videoBytes.has(path)) { this.videoBytes.set(path, null); this.probeSize(path); }
+    return videoNote({image: path, bytes: this.videoBytes.get(path)});
+  }
+  async probeSize(path) {
+    try {
+      const f = this.env.fetch ?? globalThis.fetch;
+      const res = await f?.(path, {method: 'HEAD'});
+      const n = Number(res?.headers?.get?.('content-length'));
+      if (res?.ok && Number.isFinite(n) && n > 0) { this.videoBytes.set(path, n); this.redraw(); }
+    } catch { /* the note then says the size could not be read */ }
   }
 
   // ---------- rendering ----------
@@ -216,12 +236,14 @@ export class DowntimeApp extends Base {
       case 'req-reject': await this.gm.reject(data.id); return this.redraw();
       case 'req-resolve': await this.gm.resolve(data.id); return this.redraw();
       case 'release': await this.gm.release(); return this.redraw();
+      case 'deliver': await this.gm.deliver(); return this.redraw();
       // ----- GM: activities -----
       case 'activity-new': return this.activityForm(null);
       case 'activity-edit': return this.activityForm(data.id);
       case 'activity-delete': return this.activityDelete(data.id);
       // ----- GM: setup -----
-      case 'choose-image': return this.chooseImage();
+      case 'choose-image': return this.chooseImage('imagevideo', 'image');
+      case 'choose-poster': return this.chooseImage('image', 'poster');
       case 'setup-cancel': if (await this.guard.confirm()) { this.discardDrafts(); this.redraw(); } return;
       case 'setup-save': return this.setupSave();
       default: return undefined;
@@ -325,10 +347,10 @@ export class DowntimeApp extends Base {
   }
 
   // ---------- GM: setup ----------
-  async chooseImage() {
+  async chooseImage(type = 'imagevideo', field = 'image') {
     const FP = filePickerClass();
     if (!FP) { this.notify('warn', 'The file picker is not available here. Type the path instead.'); return; }
-    const picker = new FP({type: 'image', current: this.setupDraft.camp.image, callback: path => { this.setupDraft.camp.image = path; this.guard.markDirty(); this.redraw(); }});
+    const picker = new FP({type, current: this.setupDraft.camp[field], callback: path => { this.setupDraft.camp[field] = path; this.guard.markDirty(); this.redraw(); }});
     return picker.browse?.();
   }
   async setupSave() {

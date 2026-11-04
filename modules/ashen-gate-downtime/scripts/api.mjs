@@ -52,6 +52,7 @@ export function createApi({service, open, openCamp = async () => {}, game}) {
       adjust: (id, adj) => service.adjust(id, adj),
       reject: (id, adj) => service.reject(id, adj),
       release: ids => service.release(ids),
+      deliver: ids => service.deliver(ids),
       previewImport: data => service.previewImport(data),
       importActivities: data => service.applyImport(data),
       saveActivity: rec => service.saveActivity(rec),
