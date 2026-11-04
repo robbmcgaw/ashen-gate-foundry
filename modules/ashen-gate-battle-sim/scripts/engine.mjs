@@ -70,7 +70,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       return reachable(me.cell, {w: me.w, h: me.h, maxFt, cellFt: grid.cellFt}, {inBounds: grid.inBounds, blocked: grid.blocked, blockedBy: c => taken.get(cellKey(c)) ?? null});
     };
     return {cellFt: grid.cellFt, creatures, grid, reachFor, lastTargets, rescueHorizon: Number(rules.rescueHorizon ?? 2), legendaryMinPct: Number(rules.legendaryMinPct ?? 50),
-      ai: {skipDying: rules.aiSkipDying !== false, finishLow: rules.aiFinishLow !== false, stabilize: rules.aiStabilize !== false, selfHealFlee: rules.aiSelfHealFlee !== false, healerSafe: rules.aiHealerSafe !== false}, friendlyFire: {avoid: rules.avoidFriendlyFire !== false, weight: Number(rules.allyWeight ?? 1), margin: Number(rules.allyMargin ?? 20)}};
+      ai: {skipDying: rules.aiSkipDying !== false, finishLow: rules.aiFinishLow !== false, stabilize: rules.aiStabilize !== false, selfHealFlee: rules.aiSelfHealFlee !== false, healerSafe: rules.aiHealerSafe !== false, valueEffects: rules.aiValueEffects !== false}, friendlyFire: {avoid: rules.avoidFriendlyFire !== false, weight: Number(rules.allyWeight ?? 1), margin: Number(rules.allyMargin ?? 20)}};
   }
   const find = (v, id) => v.creatures.find(c => c.id === id);
   const pace = async () => { const ms = DELAYS[speed()] ?? 0; if (ms) await world.sleep(ms); };
@@ -85,7 +85,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       emit({kind: 'skipped', actor: who(me), what: choice.option.name, reason: res?.reason ?? 'It could not be used.'});
       return;
     }
-    const entries = res.entries ?? [{targetId: choice.targetId, details: res.details, targetHp: res.targetHp}];
+    const entries = res.entries ?? [{targetId: choice.targetId, details: res.details, targetHp: res.targetHp, effects: res.effects}];
     const fresh = await view();
     onSnapshot({creatures: fresh.creatures, activeId: me.id, round});
     entries.forEach((en, i) => {
@@ -93,6 +93,8 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       emit({kind: res.type, actor: who(me), target: target ? who(target) : null, option: choice.option.name, opportunity, legendary: choice.legendary ?? null, why: i === 0 ? choice.why : '', ...en.details, targetHp: en.targetHp, area: entries.length > 1});
       lastTargets.set(me.id, choice.targetId);
       if (target && target.state === 'up' && after && after.state !== 'up') emit({kind: 'downed', actor: who(after), by: who(me), state: after.state});
+      if (i === 0) for (const r of res.riders ?? []) emit({kind: 'rider', actor: who(me), target: target ? who(target) : null, ...r});
+      for (const fx of en.effects ?? []) emit({kind: 'effect', actor: who(me), target: target ? who(target) : null, option: choice.option.name, ...fx});
     });
     await pace();
   }
@@ -170,7 +172,23 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     }
   }
 
+  /** Ends effects whose time has come and reports each. */
+  async function expireFx(event, id) {
+    if (!world.expire) return;
+    const ended = await world.expire(event, id, round);
+    if (!ended.length) return;
+    const snap = await snapshot();
+    for (const e of ended) emit({kind: 'effectEnd', actor: {id: e.targetId, name: e.targetName, side: snap.find(c => c.id === e.targetId)?.side}, name: e.name, statuses: e.statuses, why: e.why});
+  }
+
   async function takeTurn(id) {
+    await expireFx('turnStart', id);
+    const r = await takeTurnInner(id);
+    await expireFx('turnEnd', id);
+    return r;
+  }
+
+  async function takeTurnInner(id) {
     let v = await view();
     let me = find(v, id);
     if (!me || me.state === 'dead' || me.state === 'fled') return false;
@@ -211,7 +229,15 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       await pace();
       return true;
     }
-    const plan = planMovement(me, v);
+    // A prone creature with speed stands up first, which costs half its speed (2024 rules); at Speed 0 it cannot.
+    let planMe = me;
+    if (me.statuses?.includes('prone') && me.speedFt > 0 && world.standUp) {
+      await gate();
+      await world.standUp(id);
+      emit({kind: 'note', actor: who(me), text: `${me.name} stands up from prone, which costs ${Math.floor(me.speedFt / 2)} ft of its ${me.speedFt} ft of movement.`});
+      v = await view(); planMe = {...find(v, id), speedFt: Math.floor(me.speedFt / 2)};
+    }
+    const plan = planMovement(planMe, v);
     emit({kind: 'plan', actor: who(me), text: plan.why});
     let dashed = false;
     if (plan.kind === 'move' && plan.path?.length) {
@@ -253,6 +279,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
           options: c.options.map(o => ({key: o.key, name: o.name, kind: o.kind, slot: o.slot, melee: o.melee, reach: o.reach, range: o.range, avg: o.avg, toHit: o.toHit, estimated: o.estimated, saveAbility: o.saveAbility, saveDc: o.saveDc, onSave: o.onSave, area: o.area, leveled: o.leveled, affordable: o.affordable,
             variants: o.variants?.map(v => v.map(x => ({count: x.count, option: {name: x.option.name}})))})),
           skipped: c.skipped ?? [], multi: c.multi ?? []}))});
+      for (const c of v0.creatures) if (c.speedAssumed) emit({kind: 'note', actor: who(c), text: `${c.name} has no walking or flying speed set, so the sim assumes 30 ft. Set its speed on the record if that is wrong.`});
       for (const c of v0.creatures) for (const s of c.skipped ?? []) emit({kind: 'skipped', actor: who(c), what: s.name, reason: s.reason});
       await gate();
       const surprised = rules.ambush ? v0.creatures.filter(c => c.side === setup.sides[1]?.key).map(c => c.id) : [];
@@ -277,6 +304,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
           if (next.round > rules.roundCap) { ended = {winner: null, reason: `The ${rules.roundCap}-round limit was reached.`, capped: true}; break; }
           round = next.round; setState({round});
           emit({kind: 'round', round});
+          await expireFx('roundStart', null);
         }
         cur = next;
       }

@@ -14,6 +14,8 @@ export function buildReport(events) {
   const note = (round, text) => { if (!timeline.has(round)) timeline.set(round, {round, notes: [], hp: null}); timeline.get(round).notes.push(text); };
   let firstFall = null, skipped = 0;
   const writes = [];
+  const fx = new Map();
+  const tally = name => { if (!fx.has(name)) fx.set(name, {name, applied: 0, blocked: 0, ended: 0}); return fx.get(name); };
   const skippedRows = new Map();
   const needsMulti = start.creatures.filter(c => c.multi?.length).map(c => ({creature: c.name, problems: c.multi}));
   const hpDelta = ev => (ev.targetHp ? Math.max(0, ev.targetHp.before - ev.targetHp.after) : 0);
@@ -36,7 +38,9 @@ export function buildReport(events) {
     } else if (ev.kind === 'fled') {
       const v = row(ev.actor); if (v) { v.state = 'fled'; v.fellRound = ev.round; }
       note(ev.round, describe(ev).text);
-    } else if (ev.kind === 'write') writes.push(ev);
+    } else if (ev.kind === 'effect') { if (ev.applied) tally(ev.name).applied++; else tally(ev.name).blocked++; }
+    else if (ev.kind === 'effectEnd') tally(ev.name).ended++;
+    else if (ev.kind === 'write') writes.push(ev);
     else if (ev.kind === 'skipped') {
       skipped++;
       const row = skippedRows.get(ev.reason) ?? {reason: ev.reason, count: 0, creatures: new Set()};
@@ -65,7 +69,7 @@ export function buildReport(events) {
     s.status = winner === s.key ? 'Winner' : s.standing === 0 ? (s.creatures.length && s.creatures.every(c => c.state === 'fled') ? 'Fled' : 'Defeated') : (report_stopped ? 'Stopped' : 'Draw');
   }
   sides.sort((a, b) => (b.key === winner) - (a.key === winner));
-  return {winner: end?.winner ?? null, winnerName: end?.winnerName ?? null, reason: end?.reason ?? 'The run did not finish.', stopped: Boolean(end?.stopped), rounds, firstFall, skipped, needsMulti, skippedTable: [...skippedRows.values()].map(r => ({reason: r.reason, count: r.count, creatures: [...r.creatures].filter(Boolean).sort()})).sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason)), writes: writes.map(w => ({verdict: w.verdict, text: w.text, actor: w.actor, count: w.count})), sides, timeline: [...timeline.values()].sort((x, y) => x.round - y.round)};
+  return {winner: end?.winner ?? null, winnerName: end?.winnerName ?? null, reason: end?.reason ?? 'The run did not finish.', stopped: Boolean(end?.stopped), rounds, firstFall, skipped, needsMulti, effects: [...fx.values()], skippedTable: [...skippedRows.values()].map(r => ({reason: r.reason, count: r.count, creatures: [...r.creatures].filter(Boolean).sort()})).sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason)), writes: writes.map(w => ({verdict: w.verdict, text: w.text, actor: w.actor, count: w.count})), sides, timeline: [...timeline.values()].sort((x, y) => x.round - y.round)};
 }
 
 /** Short plain text for the GM-only chat summary and for copying. */
@@ -77,6 +81,7 @@ export function summaryText(report) {
     lines.push('', `${s.name} (${s.status ?? ''}): ${s.standing} of ${s.creatures.length} standing, ${s.dealt} damage dealt, ${s.taken} taken, ${s.kills ?? 0} kills, survived ${s.survived ?? 0} rounds.${s.firstFall ? ` First to fall: ${s.firstFall.name} (round ${s.firstFall.round}).` : ''}${s.mvp ? ` MVP: ${s.mvp.name} (${s.mvp.dealt} damage).` : ''}`);
     for (const c of s.creatures) lines.push(`  ${c.name}: ${c.hp ?? '?'}/${c.maxHp ?? '?'} HP, ${c.dealt} dealt, ${c.taken} taken, ${c.hits} hits, ${c.misses} misses, ${c.crits} crits, ${c.healGiven} healed, ${c.kills} kills, ${c.state === 'up' ? 'standing' : c.state}.`);
   }
+  if (report.effects?.length) lines.push('', 'Conditions and effects: ' + report.effects.map(e => `${e.name} applied ${e.applied}${e.blocked ? `, did not apply ${e.blocked}` : ''}${e.ended ? `, ended ${e.ended}` : ''}`).join('; ') + '.');
   if (report.needsMulti?.length) lines.push('', `Needs Multiattack data: ${report.needsMulti.map(n => n.creature).join(', ')}`);
   if (report.skippedTable?.length) {
     lines.push('', `Skipped actions (${report.skipped}):`);

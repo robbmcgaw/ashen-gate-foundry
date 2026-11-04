@@ -26,7 +26,7 @@ function fakeContent() {
   return c;
 }
 
-const baseCtx = (over = {}) => ({version: '0.3.3', tab: 'setup', subtab: 'scene', speed: 'watch', draft: normalizeSetup({}, []), tokens: [], counts: {}, dirty: false, running: false, selectedToken: null,
+const baseCtx = (over = {}) => ({version: '0.4.0', tab: 'setup', subtab: 'scene', speed: 'watch', draft: normalizeSetup({}, []), tokens: [], counts: {}, dirty: false, running: false, selectedToken: null,
   run: {status: 'idle', round: 0, events: []}, report: null, scene: {id: 'S', name: '[TEST] Arena', sim: null}, simScenes: [], blocked: '', runBlocked: 'View a sim scene to run.', ...over});
 
 test('scroll positions and focus survive a re-render', () => {
@@ -64,7 +64,7 @@ test('a non-GM cannot construct the window', () => {
 test('window: header, three tabs, GM wording, empty states, footer primary on the right', () => {
   const html = windowHtml(baseCtx());
   assert.match(html, /<h1><span class="ag-header__brand">Ashen Gate<\/span> \| Battle Sim<\/h1>/);
-  assert.match(html, /class="ag-version">v0\.3\.3/);
+  assert.match(html, /class="ag-version">v0\.4\.0/);
   for (const t of ['Setup', 'Run', 'Results']) assert.ok(html.includes(`</i>${t}</button>`) || html.includes(`${t}</button>`));
   assert.match(html, /Make a test copy of this scene…/);
   assert.match(html, /Mark this scene as a sim scene…/);
@@ -133,6 +133,6 @@ test('Instant redraws the running report once per round; Fast and Watch append l
 
 test('rules tab has the five AI priority switches, on by default, with the priority number in the label', () => {
   const rules = windowHtml(baseCtx({subtab: 'rules', scene: {id: 'S', name: 'x', sim: {kind: 'copy'}}}));
-  for (const k of ['aiSelfHealFlee', 'aiFinishLow', 'aiSkipDying', 'aiStabilize', 'aiHealerSafe']) assert.match(rules, new RegExp(`data-bind="rule:${k}" checked`), k);
+  for (const k of ['aiSelfHealFlee', 'aiFinishLow', 'aiSkipDying', 'aiStabilize', 'aiHealerSafe', 'aiValueEffects']) assert.match(rules, new RegExp(`data-bind="rule:${k}" checked`), k);
   assert.match(rules, /Priority 4: stabilize a dying ally/);
 });
