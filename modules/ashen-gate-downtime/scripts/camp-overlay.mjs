@@ -16,6 +16,7 @@ import {capture, restore} from './keep-view.mjs';
 import {campView} from './camp-model.mjs';
 import {campHtml} from './camp-view.mjs';
 import {checkPlanEntry, createPlanStore, submitDrafts, planCostFor, freeSlots} from './plan.mjs';
+import {createGmActions} from './gm-actions.mjs';
 import {safeArea, coverLayout, placePin, resolveMode, campLayering, escapeStep} from './camp-geometry.mjs';
 
 /** Foundry's own interface, as the rectangles to keep clear. Other modules can mark a piece of their interface with data-ag-camp-avoid. */
@@ -34,6 +35,8 @@ export class CampOverlay {
     this.service = deps.service;
     this.plan = deps.plan ?? createPlanStore();
     this.openWindow = deps.openWindow ?? (async () => {});
+    this.gm = deps.gm ?? createGmActions({service: this.service, notify: (kind, msg) => this.notify(kind, msg)});
+    this.onLeave = null; // set by the camp sync: called when the viewer leaves on their own
     this.env = deps.env ?? globalThis;
     this.ui = uiState(MODULE_ID, {userId: this.env.game?.user?.id});
     this.view = {drawer: false, cardId: null, pick: null, msg: '', msgKind: '', bandOpen: true, imageFailed: false};
@@ -104,9 +107,10 @@ export class CampOverlay {
     return this;
   }
 
-  /** Hides the camp on this screen only. Nothing is closed for anyone else. */
-  hide({restoreFocus = true} = {}) {
+  /** Hides the camp on this screen only. Nothing is closed for anyone else. byUser: false when the camp is taken down for the viewer (the GM closed it, access was turned off). */
+  hide({restoreFocus = true, byUser = true} = {}) {
     if (!this.root) return;
+    if (byUser) { try { this.onLeave?.(); } catch { /* the sync is optional */ } }
     for (const o of this.observers) { try { o.disconnect?.(); } catch { /* already gone */ } }
     this.observers = [];
     this.env.window?.removeEventListener?.('resize', this.onResize);
@@ -330,6 +334,12 @@ export class CampOverlay {
         if (!(await confirmDialog('The GM will not see this request any more.', {title: 'Cancel this request?', yes: 'Cancel request', no: 'Keep request'}))) return undefined;
         await this.service.cancel(data.id); return this.render();
       }
+      case 'req-approve': await this.gm.approve(data.id, false); return this.render();
+      case 'req-adjust': await this.gm.approve(data.id, true); return this.render();
+      case 'req-reject': await this.gm.reject(data.id); return this.render();
+      case 'req-resolve': await this.gm.resolve(data.id); return this.render();
+      case 'release': await this.gm.release(); return this.render();
+      case 'camp-close': await this.gm.closeCamp(); return this.render();
       case 'announce': await this.service.announce(data.id); this.notify('info', 'Announced to the table.'); return this.render();
       default: return undefined;
     }

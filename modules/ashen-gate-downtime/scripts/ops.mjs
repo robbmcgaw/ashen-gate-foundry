@@ -47,7 +47,7 @@ export function createPeriod(state, input, env) {
   const period = {
     id: nextId(state, 'DT-PER'), type: input.type, label, unit: env.cfg.unit, length: len.length, activities,
     participants: actors.map(actorId => ({actorId, extra: wholeIn(state.carry[actorId], 1, LIMITS.maxSlots) ? state.carry[actorId] : 0})),
-    carryOver, maxActivities: max, status: 'setup', campOpen: false, requests: {}, events: [], notes: '', created: env.now(), closed: null,
+    carryOver, maxActivities: max, status: 'setup', campOpen: false, campSeq: 0, requests: {}, events: [], notes: '', created: env.now(), closed: null,
   };
   for (const id of actors) delete state.carry[id];
   state.periods[period.id] = period;
@@ -102,6 +102,8 @@ export function setCampOpen(state, open, env) {
   if (open && (!p || p.status !== 'presented')) refuse('Present the downtime before opening the camp.');
   if (!p) return null;
   p.campOpen = open;
+  // Every opening (including the GM pressing Present again) is a new "seq", so players who left the camp on their own screen are brought back.
+  if (open) p.campSeq = (Number.isSafeInteger(p.campSeq) ? p.campSeq : 0) + 1;
   return p;
 }
 

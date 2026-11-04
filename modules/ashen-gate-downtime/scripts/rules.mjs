@@ -19,7 +19,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   carryOver: false,
   maxActivities: null,
   scribing: Object.freeze({slotsPerLevel: 1, goldPerLevel: 50}),
-  camp: Object.freeze({image: '', focalX: 50, focalY: 50, surface: 'frosted', places: Object.freeze({})}),
+  camp: Object.freeze({image: '', focalX: 50, focalY: 50, surface: 'frosted', autoOpen: true, places: Object.freeze({})}),
 });
 
 const plain = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -41,6 +41,7 @@ export function configProblems(c) {
   if (!(typeof camp?.image === 'string' && camp.image.length <= 300 && !/[<>"]/.test(camp.image))) e.push('Campsite image: choose a file from the Assets Library.');
   for (const k of ['focalX', 'focalY']) if (!(typeof camp?.[k] === 'number' && camp[k] >= 0 && camp[k] <= 100)) e.push(`Campfire ${k === 'focalX' ? 'horizontal' : 'vertical'} position: enter 0 to 100.`);
   if (!SURFACES.includes(camp?.surface)) e.push('Surface look must be frosted or fade.');
+  if (typeof camp?.autoOpen !== 'boolean') e.push('Open the camp when presenting must be on or off.');
   e.push(...placesProblems(camp?.places ?? {}));
   return e;
 }
@@ -64,6 +65,7 @@ export function normalizeConfig(raw) {
       focalX: typeof r.camp?.focalX === 'number' && r.camp.focalX >= 0 && r.camp.focalX <= 100 ? r.camp.focalX : d.camp.focalX,
       focalY: typeof r.camp?.focalY === 'number' && r.camp.focalY >= 0 && r.camp.focalY <= 100 ? r.camp.focalY : d.camp.focalY,
       surface: SURFACES.includes(r.camp?.surface) ? r.camp.surface : d.camp.surface,
+      autoOpen: typeof r.camp?.autoOpen === 'boolean' ? r.camp.autoOpen : d.camp.autoOpen,
       places: normalizePlaces(r.camp?.places),
     },
   };

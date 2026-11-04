@@ -7,7 +7,8 @@
  *   user() -> {id, isGM, name}, settings: {get(key), set(key, value) -> Promise}, now(),
  *   actorInfo(id) -> {name, img}|null, isOwner(userId, actorId), ownerIds(actorId) -> [non-GM user ids],
  *   candidates() -> [{id, name, img}] (characters a player owns), playerAccessFor(userId) -> boolean,
- *   channel: {ask(action, payload), push(kind, payload, recipients)}, postChat(html, alias) -> Promise
+ *   channel: {ask(action, payload), push(kind, payload, recipients)}, postChat(html, alias) -> Promise,
+ *   playerIds() -> [non-GM user ids] (optional: who is told when the camp opens or closes; defaults to the owners of the characters in the downtime)
  * }
  */
 import {assertGM, refuse, DowntimeRefusal} from './guards.mjs';
@@ -113,15 +114,43 @@ export function createService(deps) {
 
   const createPeriod = guard(input => mutate((s, e) => ops.createPeriod(s, input, e)).then(p => clone(p)));
   const updatePeriod = guard(patch => mutate((s, e) => ops.updatePeriod(s, patch, e)).then(p => clone(p)));
-  const presentPeriod = guard(async () => {
-    const p = await mutate((s, e) => ops.presentPeriod(s, e));
-    const owners = [...new Set(p.participants.flatMap(x => deps.ownerIds(x.actorId)))];
-    deps.channel.push('presented', {label: p.label}, owners);
+  /** Everyone who may see the camp: every player with access (not only the characters in this downtime), so a late joiner is covered too. */
+  const campAudience = () => {
+    const p = ops.activePeriod(readState());
+    const ids = typeof deps.playerIds === 'function' ? deps.playerIds() : (p?.participants ?? []).flatMap(x => deps.ownerIds(x.actorId));
+    return [...new Set(ids)].filter(id => deps.playerAccessFor(id));
+  };
+  const pushCamp = (open, p) => deps.channel.push('camp', {open, seq: Number.isSafeInteger(p?.campSeq) ? p.campSeq : 0, periodId: p?.id ?? '', label: p?.label ?? ''}, campAudience());
+  /**
+   * GM only: present the downtime (first press) and, when a campsite picture is set and the GM did not turn it off, open the camp on every
+   * screen. Pressing it again on a presented downtime brings the camp back up for players who left it. opts.openCamp overrides the GM Setup tick.
+   */
+  const presentPeriod = guard(async (opts = {}) => {
+    const cur = ops.activePeriod(readState());
+    const wantCamp = (plain(opts) && typeof opts.openCamp === 'boolean' ? opts.openCamp : config().camp.autoOpen) && Boolean(config().camp.image);
+    if (cur?.status === 'presented' && !wantCamp) refuse('This downtime has already been presented.');
+    let p = cur;
+    if (!cur || cur.status === 'setup') {
+      p = await mutate((s, e) => ops.presentPeriod(s, e));
+      const owners = [...new Set(p.participants.flatMap(x => deps.ownerIds(x.actorId)))];
+      deps.channel.push('presented', {label: p.label}, owners);
+    }
+    if (wantCamp) p = await setCampOpenNow(true);
     return clone(p);
   });
-  /** GM only: open or close the camp for the table (the flag; showing it on screens is the Camp view's job). */
-  const setCampOpen = guard(open => mutate((s, e) => ops.setCampOpen(s, open, e)).then(p => (p ? clone(p).campOpen : false)));
-  const closePeriod = guard(() => mutate((s, e) => ops.closePeriod(s, e)).then(p => clone(p)));
+  const setCampOpenNow = async open => {
+    const p = await mutate((s, e) => ops.setCampOpen(s, open, e));
+    if (p) pushCamp(open, p);
+    return p;
+  };
+  /** GM only: open or close the camp for the table. Players are told at once over the socket; the flag is what a reload or a late joiner reads. */
+  const setCampOpen = guard(open => setCampOpenNow(open).then(p => (p ? p.campOpen : false)));
+  const closePeriod = guard(async () => {
+    const was = ops.activePeriod(readState())?.campOpen === true;
+    const p = await mutate((s, e) => ops.closePeriod(s, e));
+    if (was) pushCamp(false, p);
+    return clone(p);
+  });
   const approve = guard((id, adj) => mutate((s, e) => ops.approveRequest(s, id, adj, e)).then(r => clone(r)));
   const adjust = guard((id, adj) => mutate((s, e) => ops.adjustRequest(s, id, adj, e)).then(r => clone(r)));
   const reject = guard((id, adj) => mutate((s, e) => ops.rejectRequest(s, id, adj, e)).then(r => clone(r)));

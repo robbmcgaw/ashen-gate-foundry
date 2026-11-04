@@ -68,7 +68,7 @@ export function bandHtml(c) {
     : c.ui.msg ? `<p class="agdt-camp-msg" role="${c.ui.msgKind === 'err' ? 'alert' : 'status'}">${esc(c.ui.msg)}</p>`
     : !v.gm && !v.draftCount && !v.planned.used ? `<p class="agdt-camp-msg">Pick a place in camp to plan what to do with your ${esc(v.unit)}s.</p>` : '';
   const actions = v.gm
-    ? windowBtn
+    ? `${cbtn('drawer', `Requests${v.waiting + v.toResolve ? ` (${v.waiting + v.toResolve})` : ''}`, {ic: 'clock', expanded: c.ui.drawer})}${cbtn('release', v.unreleased ? `Release results (${v.unreleased})` : 'Release results', {kind: 'primary', ic: 'send', disabled: !v.unreleased})}${windowBtn}${v.campOpen ? cbtn('camp-close', 'Close camp for everyone…', {kind: 'danger', ic: 'x'}) : ''}`
     : `${cbtn('drawer', `Your plan${v.draftCount ? ` (${v.draftCount})` : ''}`, {ic: 'clock', expanded: c.ui.drawer})}${cbtn('submit', 'Submit to GM', {kind: 'primary', ic: 'send', disabled: !v.draftCount})}`;
   return `<div class="agdt-camp-top"><h2 class="agdt-camp-title" id="agdt-camp-h" tabindex="-1">${esc(v.period.label)}</h2><span class="ag-badge">${esc(v.periodBadge)}</span>
       ${v.gm ? `<span class="ag-badge${v.period.status === 'presented' ? ' ag-badge--ok' : ''}">${esc(v.period.statusLabel)}</span><span class="agdt-camp-meta">${esc(v.waitingText)}</span>` : `<span class="agdt-camp-meta">${esc(v.plannedText)}</span>`}
@@ -140,6 +140,32 @@ export function drawerHtml(c) {
     <div class="agdt-camp-pop__foot"><span class="ag-footer__status" role="status">${drafts.length ? `${drafts.length} not sent` : ''}</span>${cbtn('submit', 'Submit to GM', {kind: 'primary', ic: 'send', disabled: !drafts.length, data: {id: 'drawer'}})}</div></section>`;
 }
 
+// ---------- GM requests drawer ----------
+/** The GM's queue inside the camp: the same requests, buttons and rules as the Requests tab (the buttons run the same GM actions). */
+export function gmDrawerHtml(c) {
+  const m = c.model;
+  const row = (r, actions) => {
+    const detail = [r.spell ? `${r.spell}, level ${r.level}` : '', r.what, r.effort ? `${EFFORT_LABELS[r.effort]} effort` : '', r.details].filter(Boolean).join(' · ');
+    const gold = r.gold === null || r.gold === undefined ? '' : ` · ${r.gold} gp`;
+    return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(r.actorName)}: ${esc(r.name)} (${esc(r.range)})</span>
+      <span class="ag-row__meta"><span class="ag-badge${TONE[r.status] ? ` ag-badge--${TONE[r.status]}` : ''}">${esc(r.statusLabel)}</span>${esc(gold)}${detail ? ` · ${esc(detail)}` : ''}</span></span>
+      <span class="ag-row__end">${actions}</span></li>`;
+  };
+  const who = r => `${r.name} for ${r.actorName}`;
+  const section = (title, list, actions) => (list.length ? `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">${esc(title)}</h3><span class="ag-badge">${list.length}</span></div><ul class="ag-rows">${list.map(r => row(r, actions(r))).join('')}</ul></div>` : '');
+  const pending = m.queue.filter(r => r.status === 'pending'), approved = m.queue.filter(r => r.status === 'approved');
+  const sm = (action, label, r) => cbtn(action, label, {kind: 'sm', data: {id: r.id}}).replace('<button ', `<button aria-label="${esc(`${label.replace('…', '')} ${who(r)}`)}" `);
+  const nothing = !pending.length && !approved.length && !m.toRelease.length;
+  return `<section class="agdt-camp-pop agdt-camp-drawer" aria-labelledby="agdt-camp-drawer-h" data-keep="drawer">
+    <div class="agdt-camp-pop__head"><h2 class="agdt-camp-pop__title" id="agdt-camp-drawer-h" tabindex="-1">Requests</h2>
+      <button type="button" class="ag-btn ag-btn--icon ag-btn--sm" data-action="drawer" data-id="close" aria-label="Close requests" data-tooltip="Close requests">${campIcon('x')}</button></div>
+    ${nothing ? '<p class="ag-field__hint">Nothing needs you. Requests from your players appear here.</p>' : ''}
+    ${section('Waiting for approval', pending, r => sm('req-approve', 'Approve…', r) + sm('req-reject', 'Decline…', r))}
+    ${section('Approved, waiting for a result', approved, r => sm('req-resolve', 'Write result…', r) + sm('req-adjust', 'Adjust…', r))}
+    ${section('Written, not released', m.toRelease, r => sm('req-resolve', 'Edit result…', r))}
+    <div class="agdt-camp-pop__foot"><span class="ag-footer__status" role="status">${m.unreleased ? `${m.unreleased} not released` : ''}</span>${cbtn('release', m.unreleased ? `Release results (${m.unreleased})` : 'Release results', {kind: 'primary', ic: 'send', disabled: !m.unreleased, data: {id: 'drawer'}})}</div></section>`;
+}
+
 // ---------- place card ----------
 function activityFacts(a, c) {
   const m = c.model, unit = m.unit, sc = m.settings.scribing, iv = m.settings.intervals;
@@ -179,6 +205,6 @@ export function campHtml(c) {
     <section class="agdt-camp-band" data-surface="${esc(v.surface)}" aria-labelledby="agdt-camp-h">${bandHtml(c)}</section>
     ${ready && !showList ? hotspotsHtml(c) + unplacedHtml(c) : ''}
     ${showList ? listHtml(c) : ''}
-    ${ready && !v.gm && c.ui.drawer ? drawerHtml(c) : ''}
+    ${ready && c.ui.drawer ? (v.gm ? gmDrawerHtml(c) : drawerHtml(c)) : ''}
     ${ready && c.ui.cardId ? cardHtml(c) : ''}`;
 }
