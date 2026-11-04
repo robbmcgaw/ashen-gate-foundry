@@ -28,7 +28,27 @@ const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const pathGet = (o, path) => path.split('.').reduce((v, k) => v == null ? undefined : v[k], o);
 const msg = e => String(e?.message ?? e);
 
-export async function bindPackageLinks({records, rows, log, plans = new Map(), world, signal = null, onStep = () => {}, chunk = BIND_CHUNK, pause = null, guard = p => p}) {
+/**
+ * 0.111.1: why a required link has no target, in words the GM can act on. The index only holds live (not archived) documents that carry
+ * the Manager source id, so "missing" alone cannot say whether the document is absent, archived, or was never written by this run.
+ * `unwritten` is the Sync plan's refusals (id -> reason, e.g. a retired id or an unmanaged document with the same name).
+ */
+export function whyNoTarget(id, {byId, recordsById, unwritten}) {
+  const held = byId.get(id) ?? [];
+  if (held.length) {
+    const archived = held.every(d => d.getFlag?.(MODULE_ID_FOR_FLAGS, 'lifecycle')?.archived);
+    return archived
+      ? `${held[0].name ?? id} exists in the world but is archived in Manager; restore it (Items > Records), then run the same Sync again.`
+      : `${held[0].name ?? id} carries this id but Foundry gave it no usable link; run the same Sync again and, if it repeats, report it.`;
+  }
+  const refused = unwritten?.get(id);
+  if (refused) return `The record is in the package but this run did not write it: ${refused}`;
+  if (recordsById.has(id)) return 'The record is in the package but no world document carries its id (it was not created, or its Manager source flag was lost). Check the Items directory for a copy with the same name and no flag, then run the same Sync again.';
+  return 'No chosen file carries this record and no world document has its id; choose the file that holds it and run the Sync again.';
+}
+const MODULE_ID_FOR_FLAGS = 'ashen-gate-manager';
+
+export async function bindPackageLinks({records, rows, log, plans = new Map(), world, signal = null, onStep = () => {}, chunk = BIND_CHUNK, pause = null, guard = p => p, unwritten = new Map()}) {
   const {moduleId: MODULE_ID, itemFlag: ITEM_FLAG} = world;
   const step = (name, stepDone, stepTotal, who) => onStep({step: name, stepDone, stepTotal, name: who});
   // ---- once per run ----
@@ -43,8 +63,21 @@ export async function bindPackageLinks({records, rows, log, plans = new Map(), w
     for (const doc of docs.slice(i, i + 200)) { const id = flagOf(doc)?.sourceId; if (id) (byId.get(id) ?? byId.set(id, []).get(id)).push(doc); }
     await pause?.();
   }
-  const uuidIndex = buildUuidIndex(docs);
+  let uuidIndex = buildUuidIndex(docs);
   const currentIds = new Set(uuidIndex.keys());
+  // 0.111.1: a required link that finds no target re-reads the world ONCE (a document created or restored since the index was built is
+  // then found); only a target that is still absent after that is reported, with the reason.
+  let rereadDone = false;
+  const reread = () => {
+    if (rereadDone) return false;
+    rereadDone = true;
+    const fresh = world.documents();
+    byId.clear();
+    for (const doc of fresh) { const id = flagOf(doc)?.sourceId; if (id) (byId.get(id) ?? byId.set(id, []).get(id)).push(doc); }
+    uuidIndex = buildUuidIndex(fresh);
+    for (const id of uuidIndex.keys()) currentIds.add(id);
+    return true;
+  };
   const moduleRecord = world.moduleRecord ?? (() => null);
   const recordsById = new Map(records.map(r => [r.id, r]));
   const writtenOk = new Set(log.results.filter(r => ['create', 'update', 'metadata', 'rebind'].includes(r.action) && r.status === 'ok').map(r => r.id));
@@ -63,8 +96,14 @@ export async function bindPackageLinks({records, rows, log, plans = new Map(), w
     if (!record || !doc) return null;
     const name = doc.name ?? record.name ?? row.id;
     const fresh = row.action === 'create' || row.action === 'rebind';
-    const {bindings, issues, moduleLinks} = resolveTypedRefs(record.refs, uuidIndex, [], moduleRecord);
-    for (const i of issues) issue(row, name, {action: 'link-sync', status: i.level === 'error' ? 'error' : i.level === 'info' ? 'note' : 'warning', message: i.message});
+    let resolved = resolveTypedRefs(record.refs, uuidIndex, [], moduleRecord);
+    if (resolved.issues.some(i => i.level === 'error') && reread()) resolved = resolveTypedRefs(record.refs, uuidIndex, [], moduleRecord);
+    const {bindings, issues, moduleLinks} = resolved;
+    for (const i of issues) {
+      const absent = i.level === 'error' && uuidIndex.get(i.id) === undefined && /: missing\.$/.test(i.message);
+      const message = absent ? `${i.message.replace(/\.$/, '')}. ${whyNoTarget(i.id, {byId, recordsById, unwritten})}` : i.message;
+      issue(row, name, {action: 'link-sync', status: i.level === 'error' ? 'error' : i.level === 'info' ? 'note' : 'warning', message});
+    }
     if (moduleLinks.length) issue(row, name, {action: 'link-sync', status: 'note', message: `Linked by permanent id to ${moduleLinks.map(l => `${l.module} record ${l.target_id}`).join(', ')}.`});
     const updates = {}, work = {row, doc, name, record, updates, items: [], pages: [], after: [], bindings};
     const missingRequired = issues.filter(i => i.level === 'error').map(i => i.id);

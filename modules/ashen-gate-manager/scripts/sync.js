@@ -759,6 +759,18 @@ export function planSync(set, world, ctx = {}) {
     }
   }
 
+  // 0.111.1: a required link to a record this Sync will not write (refused: retired id, an unmanaged document with the same name, archived by
+  // hand ...) and that no live world document carries would fail to bind after the write ("Required link X: missing"). Say so in the preview.
+  {
+    const blocked = new Map(rows.filter(r => r.group === 'untouched' && r.refused && r.id && r.reason && !(bySource.get(r.id) ?? []).some(sn => !sn.archived)).map(r => [r.id, r]));
+    const written = rows.filter(r => ['create', 'overwrite', 'rebind', 'recreate', 'rename'].includes(r.group) && r.record);
+    for (const row of written) for (const ref of row.record.refs ?? []) {
+      const target = typeof ref === 'string' ? ref : ref?.target_id ?? ref?.id, optional = ref?.mode === 'optional' || ref?.optional === true;
+      const why = !optional && target ? blocked.get(target) : null;
+      if (why) notes.push(`${row.name}: its required link ${target} (${why.name}) will not bind because this Sync does not write that record: ${why.reason}`);
+    }
+  }
+
   // 3. records other modules own: passed on in update mode, never deleted from here
   planModuleRows(set, ctx, rows, errors);
 
