@@ -32,6 +32,9 @@ import {normalizeLevel, buildTargetView, reasonChips, isRevealed} from './visibi
 import {averageFormula, toHitParts, attackTiles, effectTiles, footerModel, statusLine, AutoCloser, AUTO_CLOSE_MS, rerollBar, normalizeChoice, fmt1} from './surface-core.mjs';
 import {rawTargetFacts} from './target-facts.mjs';
 import {currentReveals, writeReveal, actionUsed, markActionUsed} from './reveal.mjs';
+import {createMultiattack} from './multiattack.mjs';
+import {footerForRun} from './multiattack-core.mjs';
+import {phaseBody, sequenceHTML} from './multiattack-view.mjs';
 import {surfaceHTML, tilesHTML, contextHTML, resultHTML, targetsHTML, damageHTML, foldHTML, rerollBarHTML, historyPopHTML} from './surface-view.mjs';
 import {activityKind, rollableConfig, saveInfo, targetNames, rollSummary, entryOutcome, effectSummary, wordsFor} from './activity-kinds-core.mjs';
 
@@ -47,7 +50,7 @@ export function warnOnce(message, err) {
   console.warn(`[${ID}] ${message} dnd5e's own roll dialogs are used instead.`, err ?? '');
   return true;
 }
-export function resetForTests() { templateHidden = null; historyWarned = false; grantWarned = false; grantBridge = null; warned = false; installed = false; session = null; panel = null; sessionSeq = 0; }
+export function resetForTests() { multi.end(); templateHidden = null; historyWarned = false; grantWarned = false; grantBridge = null; warned = false; installed = false; session = null; panel = null; sessionSeq = 0; }
 export const currentSession = () => session;
 
 /* ---------- settings ---------- */
@@ -61,6 +64,17 @@ export const rollChoice = () => safe(() => normalizeChoice(game.settings.get(ID,
 export const rerollOffer = () => safe(() => game.settings.get(ID, SETTING.REROLL_OFFER) !== false, true);
 let revealBridge = null;
 export const setRevealBridge = fn => { revealBridge = typeof fn === 'function' ? fn : null; };
+/** 0.3.0 Multiattack: the flow lives in multiattack.mjs; these are the few things it needs from the panel. */
+const multi = createMultiattack({
+  getSession: () => session, setSession: v => { session = v; }, render: () => panel?.render?.(), showPanel: () => showPanel(), closePanel: () => closePanelQuietly(), warn: (m, e) => warnOnce(m, e),
+  isOwner: a => a?.isOwner !== false,
+  targetChoices: () => targetChoices(), focusTarget: uuid => safe(() => fromUuidSync(uuid, {strict: false})?.object?.setTarget?.(true, {releaseOthers: true, groupSelection: true}), null)
+});
+function targetChoices() {
+  const list = safe(() => [...game.user.targets].map(t => { const d = t.document ?? t; return {value: d.uuid, label: d.name}; }), []);
+  if (list.length) return list;
+  return safe(() => canvas.tokens.placeables.filter(t => t.actor && t.document?.actorId !== session?.actor?.id).slice(0, 40).map(t => ({value: t.document.uuid, label: t.name})), []);
+}
 const closer = new AutoCloser({enabled: () => autoCloseOn(), onClose: () => closeFromTimer()});
 /** 0.43.0: the Cast step (per user, default on). Off: dnd5e's own usage window, the rolls still use the panel. */
 export const castStepEnabled = () => safe(() => game.settings.get(ID, SETTING.CAST) !== false, true);
@@ -256,9 +270,10 @@ async function configureWith(kind, original, config, dialog, message) {
     s.cast = cast;
     if (cast?.hist) { s.hist = cast.hist; s.origin = cast.hist.link?.origin ?? ''; }
     session = s;
-    if (kind === 'attack') { setupAttack(s); } else { setupDamage(s, config, dialog, message); }
+    if (kind === 'attack') { if (!multi.link(s, config) && multi.active()) multi.end(); setupAttack(s); } else { setupDamage(s, config, dialog, message); }
     const promise = holdConfigure(s);
     await showPanel();
+    if (s.multi && multi.isRollAll(s) && s.step === 'attack') submitAttack(s, {chain: true});
     return await promise;
   } catch (e) {
     warnOnce('The Combat Rolls panel hit an error.', e);
@@ -379,6 +394,7 @@ function restoreFromTemplate() {
 }
 export function onPostUse(activity, usageConfig, results) {
   restoreFromTemplate();
+  if (panelEnabled()) void multi.startFromUse(activity, usageConfig);
   try { if (panelEnabled() && activity?.activation?.type === 'action' && actorOf(activity)?.isOwner !== false) Promise.resolve(markActionUsed(actorOf(activity))).catch(() => {}); } catch { /* the marker is a convenience */ }
   try { recordCast(activity, results, usageConfig); } catch (e) { logHistoryOnce(e); }
   try {
@@ -562,7 +578,7 @@ function attackRolled(s, rolls) {
   recordAttack(s);
   revealHits(s);
   const next = afterAttack({overall: s.attack.hit.overall, hasDamage: hasDamage(s.activity), auto: s.chain});
-  if (next === 'damage') { s.autoDamage = true; startDamage(s); } else panel?.render();
+  if (next === 'damage') { s.autoDamage = true; startDamage(s); } else { panel?.render(); afterTerminal(s); }
 }
 /** Bardic Inspiration and similar are used up once, after dnd5e has rolled with them. */
 function consumeUsedChips(s) {
@@ -615,10 +631,10 @@ function revealHits(s) {
 function closeFromTimer() {
   const s = session;
   if (!s || !terminalState(s)) return;
-  session = null; closePanelQuietly();
+  session = null; closePanelQuietly(); multi.end();
 }
 /** Done: close the panel now. */
-function doneNow() { closer.stop(); const s = session; if (s && s.step !== 'rolling') session = null; closePanelQuietly(); }
+function doneNow() { closer.stop(); const s = session; if (s && s.step !== 'rolling') session = null; closePanelQuietly(); multi.end(); }
 /** Arms or holds the auto-close timer to match what is on screen: it runs only on a finished roll, and waits while a menu, the History or the reroll bar is open. */
 export function syncCloser() {
   const s = session;
@@ -754,7 +770,7 @@ function finishDamage(s, rolls) {
   if (session !== s) return;
   if (rolls?.length) { markUsedRiders(s); s.damageResult = rolls.map(r => ({total: r.total, type: r.options?.type ?? '', formula: r.formula, critical: r.isCritical === true})); s.step = 'rolled'; recordEffect(s); }
   else if (s.step === 'rolling' || s.step === 'damage') s.step = s.attack ? 'result' : 'closed';
-  if (s.step === 'closed') closePanelQuietly(); else panel?.render();
+  if (s.step === 'closed') closePanelQuietly(); else { panel?.render(); afterTerminal(s); }
 }
 function markUsedRiders(s) {
   const keys = s.usedRiderKeys ?? []; s.usedRiderKeys = [];
@@ -871,7 +887,7 @@ function fallbackNow() {
   closePanelQuietly();
   Promise.resolve().then(() => s.original.configure(s.config, s.dialog, s.message)).then(resolve, e => { warnOnce('dnd5e\'s dialog could not open.', e); resolve([]); });
 }
-function cancel() { const s = session; if (!s) { closePanelQuietly(); return; } cancelPending(); closePanelQuietly(); }
+function cancel() { multi.end(); const s = session; if (!s) { closePanelQuietly(); return; } cancelPending(); closePanelQuietly(); }
 function backToResult(s) { const r = s.resolveConfigure; s.step = 'result'; r?.([]); panel?.render(); }
 
 /* ---------- html ---------- */
@@ -1143,11 +1159,22 @@ function rerollSourcesFor(s) {
   const lucky = findLucky(s.actor);
   return rerollSources(toggleCtx(s, 'result')).map(x => ({id: x.id, label: x.id === 'lucky' ? 'Lucky' : 'Inspiration', left: x.id === 'lucky' ? lucky?.left ?? null : 1}));
 }
-const terminalState = s => s && (s.step === 'rolled' || (s.step === 'result' && (!hasDamage(s.activity) || s.attack?.hit.overall === 'miss')));
+/** A roll that is finished: damage rolled, or an attack that missed or has no damage. */
+const finishedRoll = s => Boolean(s) && s.kind !== 'multi' && (s.step === 'rolled' || (s.step === 'result' && (!hasDamage(s.activity) || s.attack?.hit.overall === 'miss')));
+/** What may close by itself: a finished roll outside a Multiattack, or a finished Multiattack. Inside one, Continue moves on. */
+const terminalState = s => Boolean(s) && (s.kind === 'multi' ? s.run.phase === 'done' : !s.multi && finishedRoll(s));
+/** A finished attack of a Multiattack goes back to the sequence by itself while "Roll all remaining attacks" runs. */
+function afterTerminal(s) { if (s?.multi && multi.isRollAll(s) && finishedRoll(s) && session === s) queueMicrotask(() => finishMulti(s)); }
+function finishMulti(s) {
+  if (session !== s) return false;
+  const damage = (s.damageResult ?? []).reduce((n, r) => n + (Number(r.total) || 0), 0);
+  return multi.finishAttack(s, {outcome: entryOutcome(s.attack), total: s.attack?.total ?? null, damage});
+}
 function surfaceFooter(s) {
   const a = s.attack, sources = rerollSourcesFor(s);
   const f = footerModel({step: s.step, hasDamage: s.kind === 'attack' ? hasDamage(s.activity) : true, overall: a?.hit.overall ?? 'unknown', choice: rollChoice(), mode: s.form.mode,
     canReroll: sources.length > 0 && !s.ui.ask, attack: s.kind === 'attack', damageWord: s.type === 'heal' ? 'healing' : 'damage'});
+  if (s.multi && finishedRoll(s)) { f.primary = {action: 'agp-multi-next', label: multi.left() > 1 ? 'Next attack' : 'Finish Multiattack'}; f.menu = []; }
   f.menuOpen = s.ui.menu === true && f.menu.length > 0;
   let note = '';
   if (s.step === 'attack') note = rollChoice() === 'both' && hasDamage(s.activity) ? 'Remembers your last choice: Roll attack and damage.' : '';
@@ -1167,7 +1194,7 @@ function surfaceBody(s) {
   const bar = s.ui.ask ? rerollBar({sources, chosen: s.ui.source, dontAsk: false, state: s.reroll ?? {}}) : null;
   const fold = foldBody(s);
   const heading = s.type === 'heal' ? 'Healing' : cards.length > 1 ? 'Targets' : 'Target';
-  const inner = `${tilesHTML(tiles)}${contextHTML(contextModel(s, cards))}${resultHTML(resultModel(s))}${targetsHTML(cards, heading)}${damageHTML(damageModel(s, p))}`
+  const inner = `${s.multi ? sequenceHTML(s.multi.run) : ''}${tilesHTML(tiles)}${contextHTML(contextModel(s, cards))}${resultHTML(resultModel(s))}${targetsHTML(cards, heading)}${damageHTML(damageModel(s, p))}`
     + (fold ? foldHTML({open: s.ui.fold === true, label: 'Roll options', body: fold}) : '') + rerollBarHTML(bar);
   return `<form class="agp-form" id="agp-form" data-agp-form autocomplete="off">${inner}</form>`;
 }
@@ -1200,9 +1227,21 @@ function footerHTML(s) {
     default: return `<footer class="ag-footer"><span class="ag-footer__status"></span>${P('agp-cancel', 'Close')}</footer>`;
   }
 }
+/** The Multiattack steps: pick an option, then the sequence with a target for each attack. */
+function multiHTMLFor(s) {
+  const r = s.run, f = footerForRun(r);
+  if (r.pending) f.primary = {...f.primary, disabled: true};
+  f.menuOpen = s.ui.menu === true && f.menu.length > 0;
+  const used = actionUsed(s.actor);
+  const ctx = used === null ? '' : contextHTML({facts: [{text: 'Action', dot: used ? 'used' : 'free'}], chips: []});
+  const status = s.ui.note || (r.phase === 'pick' ? 'Choose how to spend the action.' : r.phase === 'done' ? (closer.kept ? 'Stays open until you close it.' : autoCloseOn() ? `Closes in ${AUTO_CLOSE_MS / 1000} s.` : '') : r.pending ? 'Waiting for dnd5e…' : 'Each attack is used on its own: ammunition and charges are taken once per attack.');
+  return surfaceHTML({step: 'multi', head: {img: s.activity?.img || s.item?.img, title: s.item?.name ?? 'Multiattack', line: [s.actor?.name, 'Multiattack'].filter(Boolean).join(' · '), gm: isGM(), historyOpen: s.ui.hist === true},
+    body: `<form class="agp-form" id="agp-form" data-agp-form autocomplete="off">${ctx}${phaseBody(r, targetChoices())}</form>`, footer: f, status, pop: historyPop(s)});
+}
 const CAST_STEPS = new Set(['cast', 'using', 'done', 'stalled']);
 export function panelHTML(s) {
   if (!s) return '<div class="agp"><p>No roll.</p></div>';
+  if (s.kind === 'multi') return multiHTMLFor(s);
   if (!CAST_STEPS.has(s.step)) return surfaceHTMLFor(s);
   const body = s.step === 'cast' ? castBodyHTML(s.model, s.error) : s.step === 'using' ? `<p class="agp-busy" role="status" aria-busy="true">${E(castVerb(s.activity).step === 'Cast' ? 'Casting…' : 'Using…')}</p>`
     : s.step === 'done' ? castDoneHTML(s) : castStalledHTML(s);
@@ -1298,6 +1337,7 @@ function bindPanel(content) {
     for (const x of content.querySelectorAll('[data-agp-mode]')) x.setAttribute('aria-checked', String(x === b));
     updatePreview(content);
   });
+  for (const el of content.querySelectorAll('[data-agp-multi-target]')) el.addEventListener('change', () => { multi.target(el.dataset.agpMultiTarget, el.value); });
   const radios = content.querySelector('[role="radiogroup"]'); if (radios) bindRadioGroups(radios);
   for (const b of content.querySelectorAll('[data-action]')) b.addEventListener('click', () => { runAction2(s, b.dataset.action, b); });
 }
@@ -1326,6 +1366,12 @@ export function runAction2(s, a, b = null) {
     case 'agp-reroll-source': ui.source = b?.dataset?.agpSource ?? ui.source; panel?.render(); return;
     case 'agp-reroll-dontask': remember(SETTING.REROLL_OFFER, b?.checked !== true); ui.ask = false; panel?.render(); return;
     case 'agp-reroll-yes': { const src = ui.source || rerollSourcesFor(s)[0]?.id; ui.ask = false; if (src) return rerollAttack(s, src); panel?.render(); return; }
+    case 'agp-multi-pick': multi.pick(b?.dataset?.agpOption); return;
+    case 'agp-multi-start': multi.start(); return;
+    case 'agp-multi-roll': ui.menu = false; return multi.rollCurrent();
+    case 'agp-multi-all': ui.menu = false; return multi.rollAll();
+    case 'agp-multi-skip': ui.menu = false; multi.skip(); return;
+    case 'agp-multi-next': finishMulti(s); return;
     case 'agp-roll-damage': rollDamageFromCast(s); return;
     case 'agp-run': runAction(s, b?.dataset?.agpRun); return;
     default:
@@ -1356,5 +1402,5 @@ export const __panel = {
   submitAttack: () => submitAttack(session), submitDamage: () => submitDamage(session), startDamage: () => startDamage(session),
   cast: () => castNow(session), rollDamage: () => rollDamageFromCast(session), castChange: ev => castChanged(session, ev), window: () => panel,
   fallbackNow, cancel, backToResult: () => backToResult(session), html: () => panelHTML(session),
-  closer, syncCloser, action: (a, el) => runAction2(session, a, el), swapContent, doneNow, endGrants: () => endGrants(session), refresh: () => refreshAttackEffects(session), critFor: () => critFor(session), run: token => runAction(session, token), updatePreview: () => updatePreview({querySelector: () => null, querySelectorAll: () => []})
+  multi, closer, syncCloser, action: (a, el) => runAction2(session, a, el), swapContent, doneNow, endGrants: () => endGrants(session), refresh: () => refreshAttackEffects(session), critFor: () => critFor(session), run: token => runAction(session, token), updatePreview: () => updatePreview({querySelector: () => null, querySelectorAll: () => []})
 };
