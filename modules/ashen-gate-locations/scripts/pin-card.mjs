@@ -7,10 +7,13 @@
  *
  * deps: {doc, win, canvas(), isGM(), read(ref) -> player view | GM record | null, canOpenCodex(), openCodex(ref), label(), resolveSceneArt(uuid), notify?(text)}
  */
+import {createGalleryViewer} from './gallery-viewer.mjs';
 import {buildCardView, cardHtml, placeCard, cardSize, safeArea, pinBox, pinOnScreen, pointInBox, closeReturnsFocus, AVOID_SELECTORS, CARD_MARGIN} from './card-view.mjs';
 
 export function createPinCard(deps) {
   const {doc, win} = deps;
+  const viewer = deps.viewer ?? createGalleryViewer({doc});
+  let lastView = null;           // the view last drawn (its gallery feeds the viewer)
   let el = null;                 // the card element, created on first open
   let current = null;            // {ref, note, gmView}
   let raf = 0;
@@ -47,11 +50,22 @@ export function createPinCard(deps) {
     const act = e.target?.closest?.('[data-act]')?.dataset?.act;
     if (act === 'close') close('button');
     else if (act === 'gmview' && current) { current.gmView = !current.gmView; render(); el.querySelector('[data-act="gmview"]')?.focus?.({preventScroll: true}); }
+    else if (act === 'photo' && current) openPhoto(Number(e.target.closest('[data-act="photo"]').dataset.i));
     else if (act === 'codex' && current) { const ref = current.ref; close('button', {focus: false}); Promise.resolve(deps.openCodex(ref)).catch(err => console.warn('ashen-gate-locations |', err)); }
+  }
+
+  /** Opens the viewer on the card's gallery; Esc or its close button puts focus back on that thumbnail. */
+  function openPhoto(i) {
+    const items = lastView?.gallery ?? [];
+    if (!items.length) return;
+    viewer.open(items, i, {onClose: at => el?.querySelector?.(`[data-act="photo"][data-i="${at}"]`)?.focus?.({preventScroll: true})});
   }
 
   function render() {
     const view = viewFor();
+    // An image taken away while the viewer shows it (hidden, unpublished, removed) closes the viewer; unrelated updates leave it open.
+    if (viewer.isOpen && (view?.gallery ?? []).map(g => g.src).join('\n') !== (lastView?.gallery ?? []).map(g => g.src).join('\n')) viewer.close();
+    lastView = view;
     if (!view) { close('gone'); return false; }
     const scroller = el.querySelector('.agl-card__scroll'), top = scroller?.scrollTop ?? 0;
     el.setAttribute('aria-label', `Location card: ${view.name}`);
@@ -96,7 +110,8 @@ export function createPinCard(deps) {
 
   function close(reason = 'button', {focus} = {}) {
     if (!current && (!el || el.hidden)) return false;
-    current = null;
+    current = null; lastView = null;
+    viewer.close?.();
     if (el) { el.hidden = true; el.innerHTML = ''; }
     unbind();
     if (focus ?? closeReturnsFocus(reason)) focusBoard();
@@ -112,13 +127,14 @@ export function createPinCard(deps) {
   // Closing paths other than the card's own buttons.
   const isEditable = t => !!t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
   function onKey(e) {
+    if (viewer.isOpen) return;     // the viewer handles its own keys (Esc closes it, not the card)
     if (e.key !== 'Escape' || !current) return;
     if (isEditable(e.target) && !el.contains(e.target)) return;
     e.preventDefault(); e.stopPropagation();
     close('escape');
   }
   function onPointerDown(e) {
-    if (!current || el.contains(e.target)) return;
+    if (!current || el.contains(e.target) || viewer.isOpen) return;
     const box = boxOf();
     if (box && pointInBox(e.clientX, e.clientY, box, 2)) return; // a press on the open pin is the start of double-clicking it again
     close('outside');
@@ -134,7 +150,7 @@ export function createPinCard(deps) {
   return {
     toggle, open, close, follow, refresh: () => { if (current && !el.hidden) render(); },
     /** Test and hook access. */
-    get isOpen() { return !!current; }, get ref() { return current?.ref ?? null; }, get note() { return current?.note ?? null; }, get element() { return el; }, onKey, onPointerDown,
+    get isOpen() { return !!current; }, get viewer() { return viewer; }, get ref() { return current?.ref ?? null; }, get note() { return current?.note ?? null; }, get element() { return el; }, onKey, onPointerDown,
     destroy() { close('gone'); while (listeners.length) listeners.pop()(); el?.remove?.(); el = null; }
   };
 }

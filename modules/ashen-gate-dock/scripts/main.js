@@ -26,6 +26,7 @@ import { getSetupWindowClass } from './setup-window.js';
 import { createWindowTracker } from './window-tracker.js';
 import { createSetupForm } from './setup-form.js';
 import { openMaintenance } from './maintenance.js';
+import { installWindowClearance } from './window-clearance.js';
 
 const toast = (message, warn = false) => { try { globalThis.ui?.notifications?.[warn ? 'warn' : 'info']?.(message); } catch { /* nothing to show it with */ } };
 const STANDBY_BANNER = 'Update General Manager to use the Dock. Until then General Manager keeps drawing its own dock and this module stays idle.';
@@ -75,6 +76,7 @@ function installChrome() {
   sidebarIdle = keep(() => installSidebarIdleCollapse({ game, hooks: Hooks, doc, getUi, appearance: state, onCollapsed: () => sidebarTabs?.apply?.(), isDockMenuOpen: () => Boolean(doc.getElementById('agm-player-dock')?.agmIsOpen?.()) }));
   const sceneTools = keep(() => { const t = installSceneToolPolicy({ game, hooks: Hooks, getUi }); t.attach(state); return () => t.stop(); });
   keep(() => installPlayerDock({ game, hooks: Hooks, doc, getUi, appearance: state, registry, tracker, tabs: sidebarTabs, idle: sidebarIdle?.idle }));
+  keep(() => installWindowClearance({ doc, hooks: Hooks }));
   keep(() => installGmDock({ game, hooks: Hooks, doc, getUi, registry, tracker, getSetting: key => state.read(key), tabs: sidebarTabs, openCustomize: () => api.customize(), appearance: state }));
 }
 

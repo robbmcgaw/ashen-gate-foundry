@@ -1,3 +1,11 @@
+## 0.2.7
+
+**Fix: windows no longer end up under the Dock.** An expanded Dock (the GM dock especially) floats above Foundry's windows, so a window opened or dragged near it had its title bar and buttons hidden under the Dock.
+
+- Every framed window is now kept clear of the GM dock and the player dock, collapsed or expanded, wherever the dock has been moved to. A window that overlaps a dock is moved the shortest way to the nearest side of it that keeps the window fully on screen (right, left, below or above); if no side fits it is made narrower (never under 240 px), and if there is no room at all it is left alone. A window that is already clear is never touched.
+- It runs when a window opens, after a window drag or resize ends, when the Dock is expanded, minimized or moved (drag, arrow keys or its position menu), when the browser window is resized, and when a saved pop-out position is restored. Presentation only: nothing is saved or written to a document.
+- Tests are mocked (the clamp logic and the wiring); they do not prove how it looks in Forge. To check: open the GM dock expanded at the top left, open Settings or any module window and drag its title bar onto the Dock; on release it slides to the Dock's right edge. Then minimize and expand the Dock with a window open beside it.
+
 ## 0.2.6
 
 **Fix: the player dock showed only the Tokens group even when other scene control groups were available to players.**

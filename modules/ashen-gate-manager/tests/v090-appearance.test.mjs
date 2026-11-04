@@ -98,3 +98,15 @@ test('resolver bridge remains GM-only and refuses missing ambiguous references',
  assert.equal(report.unresolvedRequired[0].status,'conflict');assert.equal(report.unresolvedOptional[0].status,'not_found');
  assert.equal(renderGmReferenceMarkers({text:'[[AGREF:MAT-ONE|One]]',resolver:r,currentUser:()=>({isGM:true})}).unresolved.length,1);
 });
+test('skin fallback order: valid personal skin, else world default skin, else Standard',()=>{
+  const state=(world,user)=>{const w=world_(world,user);return w.session('player').getState();};
+  function world_(wd,u){const w=world();if(wd!==undefined)w.world.set('worldSkin',wd);if(u!==undefined)w.users.set('player',new Map([['userSkin',u]]));return w;}
+  let s=state('ag-parchment','ag-moss-plum');assert.deepEqual([s.effective,s.source],['ag-moss-plum','user']);
+  s=state('ag-parchment','retired-skin');assert.deepEqual([s.effective,s.source,s.invalidUser,s.userOverride],['ag-parchment','world',true,null]);
+  s=state('ag-moss-plum','');assert.deepEqual([s.effective,s.source],['ag-moss-plum','world']);
+  s=state('gone','retired-skin');assert.deepEqual([s.effective,s.source,s.invalidWorld],['ag-default','fallback',true]);
+  s=state('gone','ag-high-contrast');assert.equal(s.effective,'ag-high-contrast');
+  s=state('ag-parchment','retired-skin');
+  const root={style:{setProperty(){}},dataset:{}};world_('ag-parchment','retired-skin').session('player').applyTo(root);
+  assert.deepEqual([root.dataset.agSkin,root.dataset.agScheme],['ag-parchment','light']);
+});

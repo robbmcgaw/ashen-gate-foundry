@@ -6,7 +6,7 @@ import {DRAFT_RECIPE_LABEL_DEFAULTS,RECIPE_LABEL_MAX,recipeLabelsOf,resolveRecip
 import {isTestPlayer} from './ag-test-players.mjs';
 import {PLAYER_ACCESS_CONTRACT,PLAYER_ACCESS_SETTING,playerAccessAllowed,assertPlayerAccess,accessState,setPlayerAccess} from './player-access.mjs';
 import {lookupWorldDefinition,readWorldDefinition,isActiveDefinition,definitionSource} from './definition-lookup.mjs';
-import {planCraft,craftBlockers,executeCraft,executeConsume,craftResultData,materialStock,tierLabel,ConsentBroker} from './crafting.mjs';
+import {planCraft,craftBlockers,feeBlocker,executeCraft,executeConsume,craftResultData,materialStock,tierLabel,ConsentBroker} from './crafting.mjs';
 import {ENCHANT_FLAG,TABLE_RULE,isGmApplied,hasBringFilter,bringCandidates,bringBlocker,requestRecord,enchantOf} from './enchanting.mjs';
 import {tierBadge} from './tier-style.mjs';
 import {FAVORITES_FLAG,favoritesOf,planFavorite,favoritesFirst,filterFavorites} from './favorites.mjs';
@@ -42,7 +42,7 @@ import {adoptDock} from './ag-dock-register.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const ID='ashen-gate-profession-ledger';
-const VERSION='0.47.3';
+const VERSION='0.48.0';
 const MAX_PROFESSION_LEVEL=16;
 /** Called on the GM client whenever a gather or craft chat card offers an XP award. Nothing listens yet:
  * this is the seam for later automation. Payload: {kind, actorId, professionId, professionName, suggested, messageId, ...};
@@ -1574,7 +1574,7 @@ function recipeRow(recipe,lib,{actor=null,craft=null,knownBy=[],foundBy=[],showS
       <i class="fa-solid fa-arrow-right agl-recipe-arrow" aria-hidden="true"></i>
       <div class="agl-recipe-makes"><span class="agl-label">Makes</span><div>${makes}</div></div>
     </div>`}
-    ${gp?`<div><small class="agl-sub">${gmApplied?`Fee: ${esc(gp)} (the GM collects it)`:`Also costs ${esc(gp)} (not deducted automatically)`}</small></div>`:''}
+    ${gp?`<div><small class="agl-sub">${gmApplied?`Fee: ${esc(gp)} (the GM collects it)`:activity?`Also costs ${esc(gp)} (not deducted automatically)`:`Fee: ${esc(gp)}, paid by the crafter when crafted`}</small></div>`:''}
     ${craft||learnItem?'':requirementHTML(craftRequirement(recipe,null),null)}
     ${recipeTextHtml(recipe,{gmNote:Boolean(craft)&&!gmApplied})}`;
   // 0.37.2: on the Individual tab the details fold like the Party's, but the tool or station line (with any "missing" warning) stays visible beside the head.
@@ -1932,6 +1932,8 @@ async function orchestrateCraft(request,senderId){
   const opts={materialDefs:lib.materials,playerView:!requester.isGM,nameOf:ing=>ingredientName(ing,lib)};
   const plan=planCraft(recipe,crafter,contributors,opts);
   if(!plan.ready)return reply(false,`Missing ${plan.missing.map(m=>`${m.missing} × ${m.name}`).join(', ')}`);
+  const cantPay=feeBlocker(crafter,extraCost(recipe));
+  if(cantPay)return reply(false,cantPay);
   const isForeign=actor=>actor.id!==crafter.id&&(requester.isGM||!userOwns(requester,actor));
   const byActor=new Map();
   for(const a of plan.allocations){const actor=game.actors.get(a.actorId);if(!actor||!isForeign(actor))continue;
@@ -1969,8 +1971,8 @@ async function runCraft(crafter,recipe,allocations,result,allowed,check=null){
   try{
     const out=await executeCraft({crafter,recipe,allocations,resultId:recipe.resultItemId,
       resultData:(await craftResultData(result,{recipeId:recipe.id,resultId:recipe.resultItemId,awardCore:awardCoreItems(),loadCore:uuid=>fromUuid(uuid)})).data,
-      actorOf:id=>game.actors?.get?.(id),canWrite:actor=>owned(actor)&&allowed(actor)});
-    await craftChatCard(crafter,recipe,result,out.consumed,check);
+      actorOf:id=>game.actors?.get?.(id),canWrite:actor=>owned(actor)&&allowed(actor),feeGp:extraCost(recipe)??0});
+    await craftChatCard(crafter,recipe,result,out.consumed,check,out.fee);
     return out;
   }finally{craftLocks.delete(crafter.id);}
 }
@@ -1991,14 +1993,14 @@ async function postXpCard(data,xp,extra={},flagExtra={}){
   try{Hooks.callAll?.(XP_HOOK,{...structuredClone(xp),messageId:message?.id??null,...extra});}catch(err){console.warn(`[${ID}] ${XP_HOOK} listener failed`,err);}
   return message;
 }
-async function craftChatCard(crafter,recipe,result,consumed,check=null){
+async function craftChatCard(crafter,recipe,result,consumed,check=null,fee=0){
   if(typeof globalThis.ChatMessage?.create!=='function')return;
   const used=consumed.map(c=>`<li>${c.quantity} × ${esc(c.name)}${c.actorId!==crafter.id?` <em>(from ${esc(c.actorName)})</em>`:''}</li>`).join('');
   const prof=professionLabel(recipe);
   const profId=recipe.professionId??agSourceId(professionItems(crafter).find(i=>professionKey(professionDisplayName(i))===professionKey(prof)))??null;
   try{await postXpCard({speaker:ChatMessage.getSpeaker?.({actor:crafter}),content:`<div class="agl-chat-card">
     <header>${result?.img?`<img src="${esc(result.img)}" alt="" width="36" height="36">`:''}<div><strong>${esc(crafter.name)} crafted ${esc(result?.name??recipe.name)}</strong><span>${esc(prof)}${recipe.tier?` · ${esc(tierLabel(recipe.tier))}`:''}</span></div></header>
-    ${checkLine(check)}<p>Used:</p><ul>${used}</ul>${extraCost(recipe)?`<p class="agl-chat-note">The ${esc(recipeWord(recipe,{capitalize:false}))} also lists ${esc(extraCostText(recipe))} of additional cost (not deducted automatically).</p>`:''}
+    ${checkLine(check)}<p>Used:</p><ul>${used}</ul>${fee?`<p class="agl-chat-note">Fee paid: ${esc(extraCostText(recipe))}, from ${esc(crafter.name)}.</p>`:''}
     <div class="agl-xp-slot" data-agl-xp></div></div>`},xpFlag('craft',crafter,{professionId:profId,professionName:prof}),{recipeId:recipe.id,check});}
   catch(err){console.warn(`[${ID}] Craft succeeded; chat card failed`,err);}
 }
@@ -2023,6 +2025,8 @@ async function craft(actor,recipeId,{confirm=true}={}){
   const ctx=craftContext(actor,recipe,lib);
   if(ctx.blockers.length)throw Error(ctx.blockers[0]);
   if(!ctx.plan.ready)throw Error(`Missing ${ctx.plan.missing.map(m=>`${m.missing} × ${m.name}`).join(', ')}`);
+  const cantPay=feeBlocker(actor,extraCost(recipe));
+  if(cantPay)throw Error(cantPay);
   const list=ctx.plan.allocations.map(a=>`<li>${a.quantity} × ${esc(a.name)}${a.own?'':` — from <strong>${esc(a.actorName)}</strong>`}</li>`).join('');
   const foreign=[...new Set(ctx.plan.foreign.map(a=>a.actorName))];
   const req=craftRequirement(recipe,actor);
@@ -2036,7 +2040,7 @@ async function craft(actor,recipeId,{confirm=true}={}){
   if(confirm){
     const needs=[req.tool?`<li>${req.anyOf?'Tool (any one)':req.tools.length>1?'Tools (all needed)':'Tool'}: <strong>${esc(req.toolLabel)}</strong>${req.lacks?` — <strong>${esc(req.anyOf||req.tools.length>1?`${lacksText(req,actor)}.`:`${actor.name} doesn’t carry this tool.`)}</strong>`:req.anyOf?` (${esc(req.carried)}: carried)`:' (carried)'}</li>`:'',
       req.workstation?`<li>Workstation: <strong>${esc(req.workstation)}</strong> (confirm with your GM)</li>`:'',
-      extraCost(recipe)?`<li>Also costs ${esc(extraCostText(recipe))} — not deducted automatically.</li>`:''].join('');
+      extraCost(recipe)?`<li>Fee: ${esc(extraCostText(recipe))}, paid by ${esc(actor.name)} when the craft completes.</li>`:''].join('');
     const answer=await DialogV2.wait({classes:['ag-app','ag-dialog'],window:{title:`Craft ${recipe.name}?`},modal:true,rejectClose:false, // ag-lint-allow: custom dialog, has ag-dialog classes
       content:`<p>${esc(actor.name)} crafts <strong>${esc(ctx.result.name)}</strong>, using:</p><ul>${list}</ul>${needs?`<ul>${needs}</ul>`:''}
         ${checkPickHtml(actor,{cplan,picked,option,mode,preset,card:'craft card'})}
@@ -4031,7 +4035,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
     <p><strong>Skill checks:</strong> a recipe whose check is a skill shows <em>Proficient</em> (or <em>Expertise</em>) in green when your character is proficient in that skill. Half proficiency does not count.</p>
     <p><strong>Who rolls:</strong> the GM chooses which eligible characters are included in a gather; only included characters are offered a roll, and you may be added or taken out while it is open.</p>
     <p><strong>Gathering:</strong> when the GM opens a gather, every character who holds one of the chosen gathering professions can roll one check (your own skill or tool bonus, advantage preset from the sheet). Roll from the popup or from Gathering. When the GM reveals the results, a slot-machine reel lands on what each successful character found. <em>Skip animation</em> jumps to the result, and with reduced motion on you get a plain list. Nothing is given until the GM presses Give loot; the result is posted in chat. You can also pick a gathering spot at a location your party knows and press <b>Request gather</b>: it waits in the GM’s Requests list until they approve or decline (with a reason).</p>
-    <p><strong>Tools:</strong> a recipe shows the tool or workstation it needs and warns if your character doesn’t carry the tool. Crafting rolls a tool check; the result is on the craft card. Gold costs are shown, not deducted.</p>
+    <p><strong>Tools:</strong> a recipe shows the tool or workstation it needs and warns if your character doesn’t carry the tool. Crafting rolls a tool check; the result is on the craft card. A recipe’s gold fee is taken from the crafting character’s coins when the craft completes (larger coins are broken for change); if they can’t pay, nothing is used. Activities and enchantments show their gold cost but it is not deducted.</p>
     <p><strong>Skill trees:</strong> a profession card has an <em>Open skill tree…</em> button when Skill Trees is enabled; it opens that profession’s tree for the character (owner or GM).</p>
     <p><strong>Activities:</strong> some known recipes are creative activities (Artistry: a performance, a composition, a commission…). They need no ingredients and make no item: An activity that needs a tool is disabled (with the reason shown) until the character carries one; compositions at a station are not blocked. An activity card lists what it needs, the check, what a success gives (as bullets), how long it lasts, any limit and what it earns; the GM still decides the outcome. <em>Complete activity</em> rolls the check like Craft and posts a chat card, where the GM can award profession XP. The award starts at a suggested amount from the activity’s tier and effort (Apprentice and Short effort: 1 XP, up to 8 XP for Master and Extended effort), which the GM can change. An activity may have an <em>Effect</em>: what it can give, decided by the GM at the table.</p>
     <p><strong>Enchantments:</strong> some Enchanting recipes add an effect to an item you already own instead of making a new one. They show <em>Request enchanting…</em>: pick the item to bring, roll the check and the GM gets a card. The materials are used up only when the GM presses <em>Done</em>; <em>Decline…</em> uses nothing. The GM adds the effect to your item by hand and collects any gp fee; your item keeps its name.</p>

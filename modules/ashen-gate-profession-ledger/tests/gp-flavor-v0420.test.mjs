@@ -74,20 +74,21 @@ const profItem=(id,name,prof)=>held(id,`${name} — Profession`,src(prof,'Profes
 const weapon=(id,name,baseItem)=>held(id,name,{},1,{type:'weapon',system:{quantity:1,type:{value:'simpleM',baseItem},description:{value:''}}});
 const makeActor=(id,name,ownerId,items,known,system)=>{const inv=[...items];inv.get=i=>inv.find(x=>x.id===i);let n=0;
   const a={id,name,type:'character',hasPlayerOwner:true,items:inv,flags:{[ID]:{knownRecipes:known}},system,
-    testUserPermission:(u,role)=>u.isGM||u.id===ownerId||(role==='LIMITED'||role==='OBSERVER'),
+    update:async u=>{for(const [k,v] of Object.entries(u)){const p=k.split('.');let o=a;while(p.length>1)o=o[p.shift()]??={};o[p[0]]=v;}},
+  testUserPermission:(u,role)=>u.isGM||u.id===ownerId||(role==='LIMITED'||role==='OBSERVER'),
     setFlag:async(scope,key,v)=>{a.flags[scope]??={};a.flags[scope][key]=structuredClone(v);},
     updateEmbeddedDocuments:async(t,ups)=>{for(const u of ups){const it=inv.get(u._id);for(const [k,v] of Object.entries(u))if(k!=='_id'){const parts=k.split('.');let o=it;while(parts.length>1)o=o[parts.shift()];o[parts[0]]=v;}}return ups;},
     deleteEmbeddedDocuments:async(t,ids)=>{for(const i of ids)inv.splice(inv.findIndex(x=>x.id===i),1);return ids;},
     createEmbeddedDocuments:async(t,docs)=>{const out=docs.map(d=>held(`${id}-new${n++}`,d.name,d.flags,d.system?.quantity??1));inv.push(...out);return out;},
     rollSkill:async cfg=>{rolls.push({actor:id,skill:cfg.skill});return [{total:14}];},
     rollToolCheck:async cfg=>{rolls.push({actor:id,tool:cfg.tool});return [{total:15}];}};
-  return a;};
+  a.system??={};a.system.currency??={pp:0,gp:500,ep:0,sp:0,cp:0};return a;};
 const ench=makeActor('ench','[TEST] Enchanter','u1',[profItem('eprof','[TEST] Enchanting','PROF-TEST-ENCH'),held('edust','[TEST] Dust',src('MAT-TEST-DUST','Material'),12),weapon('edag','Fine Dagger','dagger'),weapon('esword','Old Sword','longsword'),held('ecloak','Traveler’s Cloak',{},1,{type:'equipment'})],
   ['REC-TEST-GLOW','REC-TEST-WARD','REC-TEST-CHALK','REC-TEST-TEA','REC-TEST-ZERO','REC-TEST-LONG','REC-TEST-MAX','REC-TEST-JEST'],{skills:{arc:{value:1,total:5}},tools:{},abilities:{int:{mod:3}}});
 const poor=makeActor('poor','[TEST] Poor','u2',[profItem('pprof','[TEST] Enchanting','PROF-TEST-ENCH'),weapon('pdag','Dagger','dagger')],['REC-TEST-GLOW'],{skills:{arc:{value:0,total:1}},tools:{},abilities:{int:{mod:1}}});
 const bare=makeActor('bare','[TEST] Bare','u2',[profItem('bprof','[TEST] Enchanting','PROF-TEST-ENCH'),held('bdust','[TEST] Dust',src('MAT-TEST-DUST','Material'),1)],['REC-TEST-GLOW'],{skills:{arc:{value:0,total:1}},tools:{},abilities:{int:{mod:1}}});
 const actors=[ench,poor,bare];
-const mod={active:true,version:'0.47.3',get api(){return api},set api(v){api=v}};
+const mod={active:true,version:'0.48.0',get api(){return api},set api(v){api=v}};
 globalThis.game={user:gm,users:{contents:users,get:id=>users.find(u=>u.id===id)},items:{contents:world,get:world.get},actors:{contents:actors,get:id=>actors.find(a=>a.id===id)},
   socket:{emit(){},on(){}},modules:{get:id=>id===ID?mod:undefined},settings:{register(){},registerMenu(){},get:(i,k)=>values[k],set:async(i,k,v)=>{values[k]=v;}}};
 await import(pathToFileURL(path.resolve(here,'../scripts/main.js')));hooks.init();hooks.ready();
@@ -110,14 +111,14 @@ const settle=()=>new Promise(r=>setTimeout(r,25));
 const htmlView=async(view,actorId='ench')=>{app.view=view;app.actorId=actorId;return (await app._prepareContext({})).html;};
 const gpLines=row=>[...row.matchAll(/<small class="agl-sub">((?:Fee|Also costs)[^<]*)<\/small>/g)].map(m=>m[1]);
 const checkCards=(h,who)=>{
-  assert.deepEqual(gpLines(cardOf(h,'[TEST] Chalk')),['Also costs 75 gp (ash and vials) (not deducted automatically)'],`${who}: with a flavor`);
+  assert.deepEqual(gpLines(cardOf(h,'[TEST] Chalk')),['Fee: 75 gp (ash and vials), paid by the crafter when crafted'],`${who}: with a flavor`);
   assert.deepEqual(gpLines(cardOf(h,'[TEST] Glow Etching')),['Fee: 30 gp (ash and vials) (the GM collects it)'],`${who}: enchantment fee with a flavor`);
-  assert.deepEqual(gpLines(cardOf(h,'[TEST] Plain Tea')),['Also costs 20 gp (not deducted automatically)'],`${who}: without a flavor, exactly as before`);
+  assert.deepEqual(gpLines(cardOf(h,'[TEST] Plain Tea')),['Fee: 20 gp, paid by the crafter when crafted'],`${who}: without a flavor, exactly as before`);
   assert.deepEqual(gpLines(cardOf(h,'[TEST] Zero Cost')),[],`${who}: amount 0 shows no cost line and no flavor`);
   assert.doesNotMatch(h,/should not show/);
-  assert.deepEqual(gpLines(cardOf(h,'[TEST] Long Flavor')),['Also costs 10 gp (not deducted automatically)'],`${who}: a flavor over 40 characters is ignored, never cut`);
+  assert.deepEqual(gpLines(cardOf(h,'[TEST] Long Flavor')),['Fee: 10 gp, paid by the crafter when crafted'],`${who}: a flavor over 40 characters is ignored, never cut`);
   assert.doesNotMatch(h,/a very long description/);
-  assert.deepEqual(gpLines(cardOf(h,'[TEST] Max Flavor')),[`Also costs 11 gp (${'x'.repeat(40)}) (not deducted automatically)`],`${who}: 40 characters is shown in full`);
+  assert.deepEqual(gpLines(cardOf(h,'[TEST] Max Flavor')),[`Fee: 11 gp (${'x'.repeat(40)}), paid by the crafter when crafted`],`${who}: 40 characters is shown in full`);
   const ward=gpLines(cardOf(h,'[TEST] Faint Ward'))[0];
   assert.equal(ward,'Fee: 15 gp (&lt;b onclick=x&gt;&quot;&amp;&lt;/b&gt;) (the GM collects it)',`${who}: markup in the flavor is escaped as text`);
   assert.doesNotMatch(h,/<b onclick/);
@@ -147,19 +148,19 @@ test('Craft dialog and craft chat card print the flavor; a recipe without one is
   FakeDialog.answer={mode:'0',check:undefined};
   const out=await _test.performAction('craft',{id:'REC-TEST-CHALK',actorId:'ench'});
   assert.equal(out?.ok,true,out?.message);
-  assert.deepEqual(gpItems(dialogs.at(-1).content),['Also costs 75 gp (ash and vials) — not deducted automatically.'],'Craft dialog');
+  assert.deepEqual(gpItems(dialogs.at(-1).content),['Fee: 75 gp (ash and vials), paid by [TEST] Enchanter when the craft completes.'],'Craft dialog');
   const card=chats.at(-1).content;
-  assert.match(card,/also lists 75 gp \(ash and vials\) of additional cost \(not deducted automatically\)\./,'crafted chat card');
+  assert.match(card,/Fee paid: 75 gp \(ash and vials\), from \[TEST\] Enchanter\./,'crafted chat card');
   dialogs.length=0;chats.length=0;
   assert.equal((await _test.performAction('craft',{id:'REC-TEST-TEA',actorId:'ench'}))?.ok,true);
-  assert.deepEqual(gpItems(dialogs.at(-1).content),['Also costs 20 gp — not deducted automatically.']);
-  assert.match(chats.at(-1).content,/also lists 20 gp of additional cost \(not deducted automatically\)\./);
+  assert.deepEqual(gpItems(dialogs.at(-1).content),['Fee: 20 gp, paid by [TEST] Enchanter when the craft completes.']);
+  assert.match(chats.at(-1).content,/Fee paid: 20 gp, from \[TEST\] Enchanter\./);
   dialogs.length=0;chats.length=0;
   assert.equal((await _test.performAction('craft',{id:'REC-TEST-ZERO',actorId:'ench'}))?.ok,true);
-  assert.deepEqual(gpItems(dialogs.at(-1).content),[],'amount 0: no line');assert.doesNotMatch(chats.at(-1).content,/additional cost|should not show/);
+  assert.deepEqual(gpItems(dialogs.at(-1).content),[],'amount 0: no line');assert.doesNotMatch(chats.at(-1).content,/Fee paid|should not show/);
   dialogs.length=0;chats.length=0;
   assert.equal((await _test.performAction('craft',{id:'REC-TEST-LONG',actorId:'ench'}))?.ok,true);
-  assert.deepEqual(gpItems(dialogs.at(-1).content),['Also costs 10 gp — not deducted automatically.'],'long flavor ignored');
+  assert.deepEqual(gpItems(dialogs.at(-1).content),['Fee: 10 gp, paid by [TEST] Enchanter when the craft completes.'],'long flavor ignored');
   FakeDialog.answer=true;
 });
 test('Complete activity dialog prints the flavor', async()=>{
