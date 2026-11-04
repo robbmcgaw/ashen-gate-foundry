@@ -67,10 +67,10 @@ test('(5) import -> link pass -> preview gives no updates; then a source edit up
   assert.equal(plan(v2, world(v2, {live: link(text + '<p>More.</p>')})).action, 'unchanged');
 });
 
-test('Sync keeps its behaviour: markerTextMatches still compares markers with links; version is 0.110.0', () => {
+test('Sync keeps its behaviour: markerTextMatches still compares markers with links; version is 0.110.1', () => {
   assert.equal(markerTextMatches('a @UUID[Item.aaa]{Iron} b', 'a [[AGREF:MAT-IRON-001|Iron]] b', UUIDS), true);
   assert.equal(markerTextMatches('a @UUID[Item.bbb]{Iron} b', 'a [[AGREF:MAT-IRON-001|Iron]] b', UUIDS), false);
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.110.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.110.0/ashen-gate-manager.zip'));
-  assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /^## 0\.110\.0/);
+  assert.equal(m.version, '0.110.1'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.110.1/ashen-gate-manager.zip'));
+  assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /^## 0\.110\.1/);
 });

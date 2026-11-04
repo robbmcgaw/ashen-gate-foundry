@@ -151,7 +151,7 @@ test('the backup writes world-backup/art.json, offers the box ticked, and leaves
 test('api and version wiring', () => {
   assert.match(read('../scripts/main.js'), /exportArt:\(\)=>buildArtExport\(game\)/);
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.110.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.110.0/ashen-gate-manager.zip'));
+  assert.equal(m.version, '0.110.1'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.110.1/ashen-gate-manager.zip'));
   assert.match(read('../CHANGELOG.md'), /^## 0\.102\.0 /m);
   assert.match(read('../../../docs/world-backup.md'), /art\.json/);
 });
