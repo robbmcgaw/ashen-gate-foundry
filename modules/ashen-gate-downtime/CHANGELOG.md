@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0
+
+- **Camp view.** A full-screen campsite you open from the Dock (Camp), from **Open camp** on the Downtime tab, or with `api.openCamp()`. The GM's campsite picture (GM Setup > Camp) fills the screen, kept centred on the campfire in the area Foundry's own interface leaves free. A panel along the top shows the period, each character's days as chips with a text status, "n of m days planned", Your plan and Submit to GM. Every activity on offer is one place on the picture: a button with its name and status that opens a card with the same planning form, rules and cost lines as the Downtime tab (including the Scribing line). A Picture/List switch shows the same places, in the same order, as a list (the list is the default on a narrow window, and when there is no picture, with a plain message). A place outside the visible area is pinned to the edge and says "further left", "further up" and so on. Esc closes the card, then the plan drawer, then hides the camp on your own screen; so does Leave camp. Nothing is closed for anyone else.
+- **Places (new setting data).** `config.camp.places`: per activity id, `{x, y}` as percent of the picture (0 to 100), an optional `label` and an optional `icon` (anvil, book, scroll, hammer, star). GM-write and validated by the same check as the rest of GM Setup. Until the GM has placed any, the places are spread evenly across the lower part of the picture. Once some are placed, an unplaced activity is listed as "Not placed" and stays reachable. Dragging places on the picture comes in a later release.
+- **Camp flag.** `campOpen` on the period (false by default, turned off when the downtime ends), GM-write through `api.gm.setCampOpen(bool)`. It can only be turned on while the downtime is presented. Nothing opens the camp on other screens yet; that comes with the GM's Present and Close buttons in a later release.
+- **Plans belong to a character.** Planned entries now remember their character, so planning for one character no longer blocks days or counts against the limit of another, and Submit sends each to the right character. The window and the Camp view share one plan on your screen. It is still never saved.
+- Requests now carry their activity (public field) in the window's model.
+- Layering (checked from the Dock's CSS, not live): canvas, then the camp, then Foundry's interface, then windows (z-index from 100) and the Dock (5000), dialogs (5001). The camp is inserted before `#interface` and given a z-index one below the lowest one found on `#interface` and its regions (20 when none is readable).
+- Saved data: nothing is migrated. A world without `camp.places` or `campOpen` reads the defaults.
+- Check in Forge: see the pull request for the click path.
+
 ## 0.1.5
 
 - **Scribing cost line.** If the Spell level is above 9 or not a whole number (10, 3.5), the line under the Scribing form reads "You tamper with secret magics." A blank level still shows "Enter the spell and its level to see the time and gold."; 0 and 1 to 9 are unchanged. Validation is unchanged: such a level is still refused when you click Add to plan.

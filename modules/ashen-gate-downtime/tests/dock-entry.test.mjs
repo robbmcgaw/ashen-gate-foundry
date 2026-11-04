@@ -40,3 +40,14 @@ test('the entry passes the Dock\'s own validator when it is checked out beside i
   const v = validateEntry(dockEntry({open() {}}));
   assert.equal(v.audience, 'both'); assert.equal(v.group, 'prep'); assert.equal(v.icon, 'fa-solid fa-campground');
 });
+
+test('the Camp entry opens the camp, for the GM and players, and is registered beside Downtime', async () => {
+  const {dockCampEntry} = await import('../scripts/dock-entry.mjs');
+  let n = 0;
+  const e = dockCampEntry({openCamp: () => { n++; }});
+  assert.equal(e.id, 'downtime-camp'); assert.equal(e.audience, 'both'); assert.equal(e.gating, 'player-access');
+  await e.open(); assert.equal(n, 1);
+  const got = [];
+  assert.equal(registerWithDock({dockApi: {contract: DOCK_CONTRACT, register: x => got.push(x.id)}, open() {}, openCamp() {}}), true);
+  assert.deepEqual(got, ['downtime', 'downtime-camp']);
+});

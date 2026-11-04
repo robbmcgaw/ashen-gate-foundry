@@ -71,7 +71,7 @@ test('roles: a player gets three tabs, the GM six with the GM ones last and mark
   assert.equal((g.match(/ag-tab--gm/g) ?? []).length, 3);
   assert.doesNotMatch(p, /GM Setup|data-tab="(period|requests|setup)"/);
   assert.match(g, /<h1><span class="ag-header__brand">Ashen Gate<\/span> \| Downtime<\/h1>/);
-  assert.match(p, /class="ag-version">v0\.1\.5/);
+  assert.match(p, /class="ag-version">v0\.2\.0/);
 });
 
 test('a player never gets a GM control, another player\'s name, or a result before release', async () => {
@@ -94,7 +94,7 @@ test('keyboard and wording rules: clickable things are buttons, buttons start wi
   const pages = [];
   for (const who of [t.p1, t.gm]) for (const tab of ['downtime', 'activities', 'log', 'period', 'requests', 'setup']) { const a = appFor(who); a.tab = tab; pages.push(await a._renderHTML()); }
   const g = appFor(t.gm); g.tab = 'setup'; for (const sub of ['periods', 'scribing', 'camp', 'access']) { g.subtab = sub; pages.push(await g._renderHTML()); }
-  const verbs = /^(Add|Remove|Cancel|Keep|Submit|Announce|Approve|Decline|Adjust|Write|Edit|Delete|Release|Present|End|Change|Set up|Save|Help|Import|New|Choose|Close|Retry)/;
+  const verbs = /^(Add|Remove|Cancel|Keep|Submit|Announce|Approve|Decline|Adjust|Write|Edit|Delete|Release|Present|End|Change|Set up|Save|Help|Import|New|Choose|Close|Retry|Open|Leave)/;
   for (const html of pages) {
     assert.doesNotMatch(html, /<(div|span|li|a)\b[^>]*data-action/, 'no data-action on a non-button');
     for (const [, label] of html.matchAll(/<button[^>]*class="ag-btn[^>]*>(?:<i[^>]*><\/i> )?([^<]+)<\/button>/g)) assert.match(label, verbs, label);
