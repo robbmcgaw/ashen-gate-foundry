@@ -32,6 +32,7 @@ import {normalizeLevel, buildTargetView, reasonChips, isRevealed} from './visibi
 import {averageFormula, toHitParts, attackTiles, effectTiles, footerModel, statusLine, AutoCloser, AUTO_CLOSE_MS, rerollBar, normalizeChoice, fmt1} from './surface-core.mjs';
 import {rawTargetFacts} from './target-facts.mjs';
 import {currentReveals, writeReveal, actionUsed, markActionUsed} from './reveal.mjs';
+import {offersFor, requestEffects} from './effects.mjs';
 import {createMultiattack} from './multiattack.mjs';
 import {footerForRun} from './multiattack-core.mjs';
 import {phaseBody, sequenceHTML} from './multiattack-view.mjs';
@@ -50,7 +51,7 @@ export function warnOnce(message, err) {
   console.warn(`[${ID}] ${message} dnd5e's own roll dialogs are used instead.`, err ?? '');
   return true;
 }
-export function resetForTests() { multi.end(); templateHidden = null; historyWarned = false; grantWarned = false; grantBridge = null; warned = false; installed = false; session = null; panel = null; sessionSeq = 0; }
+export function resetForTests() { multi.end(); templateHidden = null; historyWarned = false; grantWarned = false; grantBridge = null; warned = false; installed = false; session = null; panel = null; sessionSeq = 0; rerollSnoozed = false; }
 export const currentSession = () => session;
 
 /* ---------- settings ---------- */
@@ -61,7 +62,11 @@ export const autoReveal = () => safe(() => game.settings.get(ID, SETTING.AUTO_RE
 /** Client settings of the one surface: close a few seconds after a roll, the remembered primary button, and whether the reroll offer shows at all. */
 export const autoCloseOn = () => safe(() => game.settings.get(ID, SETTING.AUTO_CLOSE) !== false, true);
 export const rollChoice = () => safe(() => normalizeChoice(game.settings.get(ID, SETTING.ROLL_CHOICE)), 'both');
-export const rerollOffer = () => safe(() => game.settings.get(ID, SETTING.REROLL_OFFER) !== false, true);
+/** "Don't ask again" lasts until Foundry reloads: it is kept in memory only, never saved, so the Reroll… offer returns the next time Foundry loads. The permanent switch is the option. */
+let rerollSnoozed = false;
+export const snoozeReroll = on => { rerollSnoozed = on === true; };
+export const rerollSnoozedNow = () => rerollSnoozed;
+export const rerollOffer = () => !rerollSnoozed && safe(() => game.settings.get(ID, SETTING.REROLL_OFFER) !== false, true);
 let revealBridge = null;
 export const setRevealBridge = fn => { revealBridge = typeof fn === 'function' ? fn : null; };
 /** 0.3.0 Multiattack: the flow lives in multiattack.mjs; these are the few things it needs from the panel. */
@@ -1153,6 +1158,14 @@ function damageExtrasHTML(s) {
   const html = optionsHTML(s, 'damage');
   return html ? `<div class="agp-extras"><span class="agp-lbl">Damage options</span>${html}</div>` : '';
 }
+/** A player's hit that links effects: one line per effect and target with a button that asks the GM (ids only; the GM confirms). Nothing is written by showing it. */
+function effectsAskHTML(s) {
+  if (s.kind !== 'attack' || !s.attack?.message || s.attack.hit.overall === 'miss') return '';
+  const offers = offersFor(s.attack.message); if (!offers.length) return '';
+  const asked = s.ui.fx ?? {};
+  return `<section class="agp-fx" aria-label="Effects"><span class="agp-lbl">Effects on a hit</span>${offers.map(o => { const k = `${o.targetKey}`; return `<div class="agp-fxrow"><span>${E(o.effectName)} on ${E(o.targetName)} <span class="agp-hint">${E(o.duration)}</span></span>`
+    + (asked[k] ? `<span class="agp-hint" role="status">${E(asked[k])}</span>` : `<button type="button" class="ag-btn ag-btn--sm" data-action="agp-fx-ask" data-agp-fx="${E(k)}">Ask the GM to apply</button>`) + '</div>'; }).join('')}</section>`;
+}
 /** Who can reroll, as the one bar's sources. */
 function rerollSourcesFor(s) {
   if (s.step !== 'result' || !s.attack || !rerollOffer() || hiddenOptions().includes('reroll')) return [];
@@ -1194,7 +1207,7 @@ function surfaceBody(s) {
   const bar = s.ui.ask ? rerollBar({sources, chosen: s.ui.source, dontAsk: false, state: s.reroll ?? {}}) : null;
   const fold = foldBody(s);
   const heading = s.type === 'heal' ? 'Healing' : cards.length > 1 ? 'Targets' : 'Target';
-  const inner = `${s.multi ? sequenceHTML(s.multi.run) : ''}${tilesHTML(tiles)}${contextHTML(contextModel(s, cards))}${resultHTML(resultModel(s))}${targetsHTML(cards, heading)}${damageHTML(damageModel(s, p))}`
+  const inner = `${s.multi ? sequenceHTML(s.multi.run) : ''}${tilesHTML(tiles)}${contextHTML(contextModel(s, cards))}${resultHTML(resultModel(s))}${targetsHTML(cards, heading)}${effectsAskHTML(s)}${damageHTML(damageModel(s, p))}`
     + (fold ? foldHTML({open: s.ui.fold === true, label: 'Roll options', body: fold}) : '') + rerollBarHTML(bar);
   return `<form class="agp-form" id="agp-form" data-agp-form autocomplete="off">${inner}</form>`;
 }
@@ -1258,7 +1271,7 @@ export function panelHelpHtml() {
     + `<li><strong>Cover</strong> on the target (half +2, three-quarters +5) is already in its AC; the result shows it. Pick a different cover per target on the Attack step if the token is wrong. Total cover cannot be targeted. The roll itself does not change.</li>`
     + `<li><strong>Once-per-turn damage</strong> such as Sneak Attack is a tick on the Damage step. After you roll damage with it ticked it shows Used this turn until your next turn in combat, the end of combat, or Reset. Outside combat it stays until Reset or the next combat round.</li>`
     + `<li><strong>Two-handed grip</strong> switches a versatile weapon between its normal and versatile damage.</li>`
-    + `<li><strong>Reroll…</strong> opens one bar for Heroic Inspiration (you keep the replacement roll) and Lucky (you keep the higher roll); confirm there. <strong>Don't ask again</strong> hides the offer. It posts a second attack roll marked as a reroll and uses no ammunition. Halfling Lucky is already built into the roll.</li>`
+    + `<li><strong>Reroll…</strong> opens one bar for Heroic Inspiration (you keep the replacement roll) and Lucky (you keep the higher roll); confirm there. <strong>Don't ask again</strong> hides the offer until Foundry reloads. It posts a second attack roll marked as a reroll and uses no ammunition. Halfling Lucky is already built into the roll.</li>`
     + `<li><strong>Reminders</strong> are short notes about long range, a hostile creature next to you, Prone and unseen creatures, and weapon mastery. They never change a roll.</li>`
     + `<li>Hide any of these for yourself in Rolls, Combat Rolls panel, Panel options.</li>`
     + `<li>Esc closes the panel without rolling.</li></ul>`;
@@ -1364,8 +1377,14 @@ export function runAction2(s, a, b = null) {
     case 'agp-reroll-open': ui.ask = true; ui.menu = false; panel?.render(); return;
     case 'agp-reroll-no': ui.ask = false; panel?.render(); return;
     case 'agp-reroll-source': ui.source = b?.dataset?.agpSource ?? ui.source; panel?.render(); return;
-    case 'agp-reroll-dontask': remember(SETTING.REROLL_OFFER, b?.checked !== true); ui.ask = false; panel?.render(); return;
+    case 'agp-reroll-dontask': snoozeReroll(b?.checked === true); ui.ask = false; panel?.render(); return;
     case 'agp-reroll-yes': { const src = ui.source || rerollSourcesFor(s)[0]?.id; ui.ask = false; if (src) return rerollAttack(s, src); panel?.render(); return; }
+    case 'agp-fx-ask': {
+      const token = b?.dataset?.agpFx, msg = s.attack?.message; if (!token || !msg?.id) return;
+      ui.fx = {...(ui.fx ?? {}), [token]: 'Asking the GM…'}; panel?.render();
+      requestEffects({messageId: msg.id, targetToken: token}).then(t => { ui.fx[token] = t; }, err => { ui.fx[token] = err?.message ?? 'The GM could not be asked.'; }).finally(() => panel?.render());
+      return;
+    }
     case 'agp-multi-pick': multi.pick(b?.dataset?.agpOption); return;
     case 'agp-multi-start': multi.start(); return;
     case 'agp-multi-roll': ui.menu = false; return multi.rollCurrent();

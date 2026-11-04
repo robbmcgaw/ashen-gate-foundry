@@ -9,8 +9,8 @@ The GM sets aside a stretch of time between adventures. Each character gets one 
 1. **Period** (GM): choose Short, Long or Extended, the activities on offer and the characters, then **Set up downtime**. Players see nothing yet.
 2. **Present to players…** (GM). Each player now sees one slot per day. With a campsite picture set it also opens the camp on every screen (a tick turns that off; GM Setup > Camp sets the starting value). Press it again to bring the camp back for players who left it; **Close camp for everyone…** closes it everywhere, and **End downtime…** does too.
 3. **Downtime** (player): pick an activity and its first slot, **Add to plan**; an activity can span several slots. **Submit to GM** sends the plan.
-4. **Requests** (GM): only what needs you. **Approve…** or **Decline…** a waiting request; **Adjust…** or **Write result…** on an approved one. Once a result is written the request leaves the queue and lives in the **Log**.
-5. **Release results** (GM): each affected player gets a pop-up with their own result and an optional **Announce to the table** button. Nothing is announced automatically. Until released, only the GM can read a result.
+4. **Requests** (GM): only what needs you. **Approve…** or **Decline…** a waiting request; **Adjust…** or **Write result…** on an approved one. **Write result…** takes the text, optional gold (whole gp) and items (drag from the Items directory or a compendium, or search the world's items; a quantity each, untick to leave one out). A written result waits under *Written, not released* (**Edit result…**) until released, then lives in the **Log**.
+5. **Release results** (GM): each affected player gets a pop-up with their own result (and the items and gold they received) and an optional **Announce to the table** button. The ticked items are added to the owning character's inventory and the gold to their gp, with one whispered chat line. Repeating a release never gives anything twice; a line that could not be given (item gone, character deleted) is named, stays outstanding and can be retried with **Give outstanding items…**. Nothing is announced automatically. Until released, only the GM can read a result.
 6. **End downtime…** (GM). Unspent time is lost unless the period keeps it for next time.
 
 Resting is separate: this module does not touch rests.
@@ -36,7 +36,8 @@ Four generic activities are added the first time the GM opens the module: **Craf
 
 - **Periods**: slots in a Short and a Long period (starting values 1 and 2, change them freely; an Extended downtime has no setting, you type its length when you set it up), the name of one slot (day), most activities each (off), keep unspent time by default (off), **Require GM approval** (on). That setting is the default for activities that do not say; an activity can set its own flag: *always ask* or *not needed*, and the activity's own flag wins in both directions.
 - **Scribing**: slots per spell level (default 1 day) and gold per spell level (default 50 gp), editable.
-- **Camp**: campsite picture (16:9, about 1920x1080 WebP or JPG under 500 KB, calm edges and a calm strip along the top), campfire position, panel look. Saved for the Camp view.
+- **Camp**: campsite picture or video (a 16:9 picture, about 1920x1080 WebP or JPG under 500 KB, or a short WebM/MP4 loop; calm edges and a calm strip along the top), an optional poster picture, campfire position, panel look. A video plays muted and looped; the poster shows while it loads, if it fails and for reduced motion. GM Setup warns about large video files (a few MB to tens of MB is recommended) but never blocks them.
+- **Outcomes**: **Pay gold into the party fund** (shown only when *Ashen Gate | Utilities* is active; off by default). When on, a result's gold can go to the party purse through Utilities' public `purse.adjust` API instead of the character.
 - **Camp** also has **Open the camp on every screen when I present** (on).
 - **Access**: Player Access.
 
@@ -52,8 +53,8 @@ Four generic activities are added the first time the GM opens the module: **Craf
 | `request({actorId, activityId, start, span?, inputs?})` | owner or GM | Ask for an activity; resolves `{requestId, status}` |
 | `charge(actor, amount, {source, reason})` | owner or GM | Spend slots for another module's work (no approval) |
 | `onResolved(fn)` | any | Called on the GM's client when a request is resolved (public fields); returns a function that stops it |
-| `resolve(requestId, {text})` | GM only | Write a result (hidden until released) |
-| `gm.*` | GM only | `saveConfig`, `createPeriod`, `presentPeriod({openCamp?})`, `setCampOpen(bool)`, `closePeriod`, `approve`, `adjust`, `reject`, `release`, `importActivities`, … |
+| `resolve(requestId, {text, items?, gold?})` | GM only | Write a result (hidden until released). `items`: `[{uuid, itemId?, name, quantity, include?}]`; `gold`: `{amount, to: 'character' \| 'fund'}` |
+| `gm.*` | GM only | `saveConfig`, `deliver(ids?)`, `createPeriod`, `presentPeriod({openCamp?})`, `setCampOpen(bool)`, `closePeriod`, `approve`, `adjust`, `reject`, `release`, `importActivities`, … |
 | `playerAccess` | | `ag-player-access/1` |
 
 Every GM method refuses a non-GM in the data layer before reading or changing anything. A player's own actions (request, cancel, announce) go to the GM's client over the module socket, which re-checks the sender, Player Access, ownership and the rules. `api.extensions.extendedGathering` is a reserved name for a possible later feature (gathering during an Extended period); nothing registers there yet.

@@ -461,8 +461,11 @@ test('wiring: Keep roll rolls nothing; Do not ask again hides the offer and the 
   P.__panel.action('agp-reroll-open'); P.__panel.action('agp-reroll-no'); assert.equal(posted.length, 0); assert.equal(actor.updates.length, 0);
   assert.doesNotMatch(P.__panel.html(), /Reroll this attack\?/);
   P.__panel.action('agp-reroll-open'); P.__panel.action('agp-reroll-dontask', {checked: true});
-  assert.equal(store.get('attackPanelRerollOffer'), false); assert.doesNotMatch(P.__panel.html(), /data-action="agp-reroll-open"/);
-  store.set('attackPanelRerollOffer', true); assert.match(P.__panel.html(), /data-action="agp-reroll-open"/, 'the client setting brings it back');
+  assert.equal(store.get('attackPanelRerollOffer'), true, '0.4.0: Don\'t ask again is never saved'); assert.doesNotMatch(P.__panel.html(), /data-action="agp-reroll-open"/);
+  assert.equal(P.rerollSnoozedNow(), true);
+  P.snoozeReroll(false); assert.match(P.__panel.html(), /data-action="agp-reroll-open"/, 'a new Foundry load brings it back');
+  P.__panel.action('agp-reroll-open'); P.__panel.action('agp-reroll-dontask', {checked: true}); store.set('attackPanelRerollOffer', false); P.snoozeReroll(false);
+  assert.doesNotMatch(P.__panel.html(), /data-action="agp-reroll-open"/, 'the option stays the permanent switch');
   P.__panel.cancel();
 });
 test('wiring: Lucky keeps the higher roll and spends a Luck Point once; one bar offers Lucky and Inspiration together', async () => {
@@ -541,9 +544,9 @@ test('settings: two new client settings with object defaults; panel options swit
 test('structure: version strings, changelog, README contract, accessibility, no status words', () => {
   const read = f => readFileSync(new URL(f, import.meta.url), 'utf8');
   const mod = JSON.parse(read('../module.json'));
-  assert.equal(mod.version, '0.3.0'); assert.match(mod.download, /ashen-gate-combat-rolls-v0\.3\.0\/ashen-gate-combat-rolls\.zip$/);
-  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.3\.0'/);
-  assert.match(read('../CHANGELOG.md'), /^## 0\.3\.0/);
+  assert.equal(mod.version, '0.5.0'); assert.match(mod.download, /ashen-gate-combat-rolls-v0\.5\.0\/ashen-gate-combat-rolls\.zip$/);
+  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.5\.0'/);
+  assert.match(read('../CHANGELOG.md'), /^## 0\.5\.0/);
   const readme = read('../README.md');
   for (const w of ['`kind`', '`group`', '`order`', '`always`', 'variants', 'oncePerTurn', 'Spend Heroic Inspiration and reroll?', 'Used this turn', 'panel-extras-core.mjs']) assert.ok(readme.includes(w), w);
   const panel = read('../scripts/attack-panel.mjs') + read('../scripts/panel-extras-core.mjs') + read('../scripts/panel-extras.mjs');

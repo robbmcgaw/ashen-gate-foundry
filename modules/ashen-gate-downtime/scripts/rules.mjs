@@ -5,6 +5,7 @@
  */
 import {LIMITS, PERIOD_TYPES, INTERVAL_TYPES, SURFACES, LIVE_STATUSES} from './constants.mjs';
 import {placesProblems, normalizePlaces} from './camp-places.mjs';
+import {mediaProblems, cleanPath} from './camp-media.mjs';
 
 /**
  * Editable starting values for a fresh install. Short 1 and Long 2 intervals are Robb's answer (2026-11-03); a stored value, such as an older 7, is the GM's own and wins.
@@ -19,7 +20,8 @@ export const DEFAULT_CONFIG = Object.freeze({
   carryOver: false,
   maxActivities: null,
   scribing: Object.freeze({slotsPerLevel: 1, goldPerLevel: 50}),
-  camp: Object.freeze({image: '', focalX: 50, focalY: 50, surface: 'frosted', autoOpen: true, places: Object.freeze({})}),
+  outcomes: Object.freeze({payFund: false}),
+  camp: Object.freeze({image: '', poster: '', focalX: 50, focalY: 50, surface: 'frosted', autoOpen: true, places: Object.freeze({})}),
 });
 
 const plain = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -37,8 +39,9 @@ export function configProblems(c) {
   if (c.maxActivities !== null && !wholeIn(c.maxActivities, 1, LIMITS.maxActivities)) e.push(`Maximum activities: leave empty for no limit, or enter a whole number from 1 to ${LIMITS.maxActivities}.`);
   if (!wholeIn(c.scribing?.slotsPerLevel, 1, 50)) e.push('Scribing time per spell level: enter a whole number from 1 to 50.');
   if (!(typeof c.scribing?.goldPerLevel === 'number' && Number.isFinite(c.scribing.goldPerLevel) && c.scribing.goldPerLevel >= 0 && c.scribing.goldPerLevel <= 1e6)) e.push('Scribing gold per spell level: enter 0 or more.');
+  if (typeof c.outcomes?.payFund !== 'boolean') e.push('Pay gold into the party fund must be on or off.');
   const camp = c.camp;
-  if (!(typeof camp?.image === 'string' && camp.image.length <= 300 && !/[<>"]/.test(camp.image))) e.push('Campsite image: choose a file from the Assets Library.');
+  e.push(...mediaProblems(camp?.image, camp?.poster ?? ''));
   for (const k of ['focalX', 'focalY']) if (!(typeof camp?.[k] === 'number' && camp[k] >= 0 && camp[k] <= 100)) e.push(`Campfire ${k === 'focalX' ? 'horizontal' : 'vertical'} position: enter 0 to 100.`);
   if (!SURFACES.includes(camp?.surface)) e.push('Surface look must be frosted or fade.');
   if (typeof camp?.autoOpen !== 'boolean') e.push('Open the camp when presenting must be on or off.');
@@ -60,8 +63,10 @@ export function normalizeConfig(raw) {
       slotsPerLevel: num(r.scribing?.slotsPerLevel, d.scribing.slotsPerLevel, 1, 50),
       goldPerLevel: typeof r.scribing?.goldPerLevel === 'number' && r.scribing.goldPerLevel >= 0 && r.scribing.goldPerLevel <= 1e6 ? r.scribing.goldPerLevel : d.scribing.goldPerLevel,
     },
+    outcomes: {payFund: typeof r.outcomes?.payFund === 'boolean' ? r.outcomes.payFund : d.outcomes.payFund},
     camp: {
-      image: typeof r.camp?.image === 'string' && r.camp.image.length <= 300 && !/[<>"]/.test(r.camp.image) ? r.camp.image : d.camp.image,
+      image: cleanPath(r.camp?.image) ? r.camp.image : d.camp.image,
+      poster: cleanPath(r.camp?.poster) ? r.camp.poster : d.camp.poster,
       focalX: typeof r.camp?.focalX === 'number' && r.camp.focalX >= 0 && r.camp.focalX <= 100 ? r.camp.focalX : d.camp.focalX,
       focalY: typeof r.camp?.focalY === 'number' && r.camp.focalY >= 0 && r.camp.focalY <= 100 ? r.camp.focalY : d.camp.focalY,
       surface: SURFACES.includes(r.camp?.surface) ? r.camp.surface : d.camp.surface,
