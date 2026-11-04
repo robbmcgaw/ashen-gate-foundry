@@ -298,7 +298,7 @@ test('GM client keeps a received summary only with the switch on, takes the send
 test('main wires the socket: GM-only handler, recipients are the GM ids, no receipt; labels', () => {
   const main = readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8');
   const options = readFileSync(new URL('../scripts/options.mjs', import.meta.url), 'utf8');
-  assert.match(main, /msg\.type === 'history-entry'\) \{ if \(isGM\(\) && typeof senderId === 'string'\) receiveRemote\(msg, senderId\); return; \}/);
+  assert.match(main, /msg\.type === 'history-entry'\) \{\s*if \(isGM\(\) && typeof senderId === 'string'\) \{\s*receiveRemote\(msg, senderId\);/);
   assert.match(main, /emitTo\(\{type: 'history-entry', entry\}, gmIds\)/);
   assert.match(main, /registerHistorySettings\(\)/); assert.match(options, /Show everyone\\'s rolls to me/);
   assert.match(options, /'Use the Combat Rolls panel'/); assert.doesNotMatch(options, /Use the Attack and Damage panel/);
@@ -405,8 +405,8 @@ test('malformed stored history in the setting renders as an empty list', () => {
 test('structure: version strings, docs, kit classes, no status words, tokens-only css, no AC in the history', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.equal(JSON.parse(read('../module.json')).version, '0.5.4'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-combat-rolls-v0\.5\.4\/ashen-gate-combat-rolls\.zip$/);
-  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.5\.4'/); assert.match(read('../CHANGELOG.md'), /^## 0\.5\.4/);
+  assert.equal(JSON.parse(read('../module.json')).version, '0.6.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-combat-rolls-v0\.6\.0\/ashen-gate-combat-rolls\.zip$/);
+  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.6\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.6\.0/);
   const readme = read('../README.md');
   for (const w of ['Healing, save spells and damage-only activities', 'dnd5e.preRollDamageV2', 'HealActivity#rollDamage', 'actionHistory', 'actionHistoryShowAll', 'recipients', 'Petrified', '`activities`']) assert.ok(readme.includes(w), w);
   const main = read('../scripts/help.mjs'); assert.match(main, /Healing<\/em> \(a Heal activity/); assert.match(main, /History<\/em> button in the panel header/);

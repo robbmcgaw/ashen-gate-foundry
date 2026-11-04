@@ -10,6 +10,8 @@
 export const CAST_LEFT_ALONE = Object.freeze(['cast', 'forward']);
 /** Activity types whose `_triggerSubsequentActions` starts a roll straight after the use (attack, heal, damage): the panel then continues into that roll. */
 export const ROLL_FOLLOWS = Object.freeze(['attack', 'heal', 'damage']);
+/** Activity types the panel's Cast step is for: something to attack, save against, damage or heal. Utility, template-only and every other type go straight to dnd5e (0.6.0). */
+export const CAST_PANEL_TYPES = Object.freeze(['attack', 'save', 'damage', 'heal']);
 /** Does a finished use give the panel anything to show or roll (an attack, damage or healing roll, or damage for a save)? Template-only spells and utility uses do not: their result is the chat card. */
 export function offersRows(activity) {
   const t = activity?.type;
@@ -52,6 +54,7 @@ export function bypassReason({usageConfig, dialogConfig, messageConfig} = {}) {
 export function mayTakeCast({activity, usageConfig, dialogConfig, messageConfig, base} = {}) {
   if (!activity || !base || !dialogConfig) return false;
   if (bypassReason({usageConfig, dialogConfig, messageConfig})) return false;
+  if (!CAST_PANEL_TYPES.includes(activity.type)) return false; // utility, check, summon, enchant, template-only...: dnd5e's own use, no panel, no empty window
   if (CAST_LEFT_ALONE.includes(activity.type) || !activity.item || typeof activity._requiresConfigurationDialog !== 'function') return false;
   if (dialogConfig.applicationClass && dialogConfig.applicationClass !== base) return false;
   return dialogConfig.configure === true || dialogConfig.configure === undefined ? activity._requiresConfigurationDialog(usageConfig) === true : false;

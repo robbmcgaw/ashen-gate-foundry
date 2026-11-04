@@ -1,3 +1,12 @@
+## 0.111.2 — 2026-11-04
+
+**Form controls are easier to see on Parchment.** The resting border of buttons, inputs and selects was a faint hairline (about 1.5:1 against its surroundings on Parchment), so fields were hard to find.
+
+- **Changed:** the Parchment border colour is darker, so every control edge is at least 3:1 against the surface, the sunken field fill and the raised card fill. Lines and dividers that use the same colour are darker too. Standard is unchanged on purpose: its border is the shared kit default in every module, so darkening it is a kit-wide change. High Contrast and Moss Plum are unchanged.
+- **Skin fallback:** a personal skin that was removed or is unknown now falls back to the world default skin, and if that is also unknown to Standard. This was already how the controller resolved it; it is now covered by tests. Saved choices are never rewritten, so a skin that comes back is picked up again.
+- **Unchanged:** the `ag-appearance/1` contract, its state fields and the setting keys.
+- **Tests:** the skin contrast test computes the resting control edge from the skin tokens for all four skins; Parchment is held to 3:1, and Standard's recorded gap stays.
+
 ## 0.111.1 — 2026-11-04
 
 **Sync says why a required link has no target.** After a Sync, Recipes showed `Required link ITEM-ALCHEMY-HEALING-DRAUGHT: missing.` with no hint whether the Item was never written, was refused, or is archived.
