@@ -8,6 +8,7 @@
 import {gapFt, pathTo, key} from './grid.mjs';
 import {placements} from './area.mjs';
 import {attackMods, autoFailSave} from './ag-rules-conditions.mjs';
+import {useHintHold, rankTargets, spellPrefsView} from './ag-rules-contracts.mjs';
 import {buffValue, EXPECTED_HIT} from './effect-rule.mjs';
 import {focusTargets, favouredAllyId, holdingOut, freeTarget, guardPlan, exitPlan} from './objectives.mjs';
 
@@ -117,6 +118,12 @@ const threatOf = (c, me) => Math.max(0, ...c.options.filter(o => isOffence(o)).m
 /** Picks a target by the creature's priority. Returns {target, why} or null. */
 export function pickTarget(me, pool, view) {
   if (!pool.length) return null;
+  // Creature data (public flag targeting, ag-combat-data/1) decides when it is present and valid; Setup's target priority is the fallback.
+  if (me.targeting) {
+    const r = rankTargets(me.targeting, pool.map(c => ({id: c.id, name: c.name, distFt: gapFt(me, c, view.cellFt), hp: c.hp, maxHp: c.maxHp, ac: c.ac, concentrating: c.concentrating === true, classes: c.classes ?? [], restrained: (c.statuses ?? []).includes('restrained')})), {previousId: view.lastTargets?.get(me.id) ?? null});
+    const t = r.pick && pool.find(c => c.id === r.pick.id);
+    if (t) return {target: t, why: `${me.name} targets ${t.name}: ${r.reason} (its targeting data)`};
+  }
   const near = c => gapFt(me, c, view.cellFt);
   const metric = {
     nearest: c => [near(c)], 'lowest-hp': c => [c.hp + (c.tempHp ?? 0), near(c)], 'lowest-ac': c => [c.ac, near(c)],
@@ -191,14 +198,30 @@ export function evaluate(me, opt, target, view, at = me.cell) {
   return {ev: e.ev, why: e.why};
 }
 
-/** Options that can be used against the target from `at`, after the spell policy and melee/ranged preference. */
-function scored(me, options, target, view, at) {
+/**
+ * Options that can be used against the target from `at`, after the spell policy and melee/ranged preference. Creature data narrows it further
+ * when present (public flags, ag-combat-data/1): spellPrefs (avoid list, no new concentration spell while keeping one, a preferred spell
+ * that holds now wins over the rest, but never past the Setup rule "Never use leveled spells") and useHint (a "save" ability is held
+ * until its conditions hold). `held` collects a plain-words reason for each ability held back, so the report can say so.
+ */
+function scored(me, options, target, view, at, held = []) {
   let list = options.map(o => ({o, r: evaluate(me, o, target, view, at)})).filter(x => x.r);
+  const prefs = me.spellPrefs ? spellPrefsView(me.spellPrefs, {round: view.round ?? 1, hpPct: pctHp(me), concentrating: me.concentrating === true}) : null;
+  if (prefs) list = list.filter(x => !prefs.blocks({name: x.o.name, concentration: x.o.concentration === true}));
   if (me.params.spells === 'never') list = list.filter(x => !x.o.leveled);
-  if (me.params.spells === 'conserve') {
+  const preferred = prefs ? prefs.preferNow.map(n => list.filter(x => String(x.o.name).trim().toLowerCase() === n)).find(m => m.length) ?? null : null;
+  if (me.params.spells === 'conserve' && !preferred) {
     const bestFree = Math.max(0, ...list.filter(x => !x.o.leveled).map(x => x.r.ev));
     list = list.filter(x => !x.o.leveled || x.r.ev > 1.5 * bestFree);
   }
+  list = list.filter(x => {
+    if (!x.o.hint) return true;
+    const foes = x.r.placement ? x.r.placement.targets.filter(t => t.side !== me.side && t.state === 'up').length : null;
+    const why = useHintHold(x.o.hint, {hpPct: pctHp(me), round: view.round ?? 1, targets: foes});
+    if (why) held.push(`${x.o.name} (${why})`);
+    return !why;
+  });
+  if (preferred) { const keep = preferred.filter(x => list.includes(x)); if (keep.length) list = keep; }
   if (me.params.prefer !== 'any') {
     const want = list.filter(x => (me.params.prefer === 'melee') === Boolean(x.o.melee));
     if (want.length) list = want;
@@ -214,9 +237,10 @@ export function bestVariant(opt, target, ctx = null) {
   return scoreVariants(opt, target, ctx).best?.variant ?? [];
 }
 export function bestOption(me, options, target, view, at) {
-  const list = scored(me, options, target, view, at).sort((a, b) => b.r.ev - a.r.ev || a.o.name.localeCompare(b.o.name));
+  const held = [];
+  const list = scored(me, options, target, view, at, held).sort((a, b) => b.r.ev - a.r.ev || a.o.name.localeCompare(b.o.name));
   const top = list[0];
-  return top ? {option: top.o, ev: top.r.ev, why: top.r.why, placement: top.r.placement} : null;
+  return top ? {option: top.o, ev: top.r.ev, why: top.r.why, placement: top.r.placement, held} : null;
 }
 
 export const shouldFlee = (me, view) => me.params.fleeAt > 0 && pctHp(me) <= me.params.fleeAt && enemiesOf(me, view).length > 0;
@@ -558,6 +582,7 @@ export function chooseAction(me, view, slot, plannedTargetId = null, {noLeveled 
       const best = bestOption(me, opts, pick.target, view);
       if (best) {
         attack = {option: best.option, targetId: pick.target.id, ev: best.ev, priority: 5, why: `Priority 5 (${PRIORITIES[4].toLowerCase()}${pick.finishing ? ', finishing blow' : pick.concentration ? ', break concentration' : ''}): ${pick.why}${isDowned(pick.target) ? ` (${pick.target.state === 'stable' ? 'stable' : 'dying'} at 0 HP)` : ''}. ${best.option.name}: ${best.why} = ${best.ev.toFixed(1)} expected`};
+        if (best.held.length) attack.why += `. Held: ${best.held.join('; ')}`;
         if (best.option.kind === 'multi') attack.variant = bestVariant(best.option, pick.target, {me, view, at: me.cell});
         if (best.placement) attack.targetIds = best.placement.targets.map(t => t.id);
         // 0.7.2: say which area option the "never drop a nearly-dead ally" rule took out, when it would otherwise have won.
@@ -625,6 +650,20 @@ export function chooseAction(me, view, slot, plannedTargetId = null, {noLeveled 
   }
   if (attack && rescueSkipped) attack.why += `. ${rescueSkipped}`;
   return attack;
+}
+
+/**
+ * Why an ability with a "save" useHint was held back this turn, as one line, or null (nothing was held). The engine says it in the log when the
+ * creature found nothing else to do with the slot, so a held recharge is never mistaken for a forgotten one.
+ */
+export function holdNote(me, view, slot) {
+  const opts = offensive(me, slot).filter(o => o.hint);
+  if (!opts.length) return null;
+  const target = targetPool(me, view, opts)[0];
+  if (!target) return null;
+  const held = [];
+  scored(me, opts, target, view, me.cell, held);
+  return held.length ? `${me.name} holds back: ${[...new Set(held)].join('; ')}` : null;
 }
 
 /**

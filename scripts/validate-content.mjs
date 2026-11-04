@@ -28,7 +28,8 @@
 //   - Shop / Service / MerchantList records: Utilities' own import rules (shop items named by id outside the file get a note).
 //   - Actor records: a Multiattack / Multi-attack / Extra Attack feature needs a valid flags.ashen-gate-battle-sim.multiattack (error). Any Item (embedded in an
 //     Actor, or a standalone Item record) that carries flags.ashen-gate-battle-sim.saveEnds must pass Battle Sim's saveEndsProblems (error; data contract ag-combat-data/1). A record's provenance never
-//     records approval or Robb (error; status is the only marker). foundry.folder_path deeper than 4 segments or naming Sandbox/Development/Approved/Draft/Alpha/Beta is a WARNING note.
+//     records approval or Robb (error; status is the only marker). The data contract additions useHint and spellPrefs on Items and targeting on the Actor (flags.ashen-gate-battle-sim) must pass
+//     the shared rules' useHintProblems / spellPrefsProblems (spell names must be spell Items on the same Actor) / targetingProblems (error). foundry.folder_path deeper than 4 segments or naming Sandbox/Development/Approved/Draft/Alpha/Beta is a WARNING note.
 // Exit code 1 when any file does not behave as expected.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -62,7 +63,7 @@ import { professionKey } from '../modules/ashen-gate-profession-ledger/scripts/c
 import { parseBaselineFile } from '../modules/ashen-gate-profession-ledger/scripts/assign.mjs';
 import { parseNodeFile, NODE_SCHEMA } from '../modules/ashen-gate-profession-ledger/scripts/nodes.mjs';
 import { validateSource as validateDowntimeSource } from '../modules/ashen-gate-downtime/scripts/source.mjs';
-import { validMultiattack, saveEndsProblems } from '../modules/ashen-gate-battle-sim/scripts/ag-rules-contracts.mjs';
+import { validMultiattack, saveEndsProblems, useHintProblems, targetingProblems, spellPrefsProblems } from '../modules/ashen-gate-battle-sim/scripts/ag-rules-contracts.mjs';
 import { featureProblems, featureReferenceProblems } from '../modules/ashen-gate-battle-sim/scripts/combat-flags.mjs';
 import { planRevealsImport, isLinkId, REVEAL_FIELDS, LINK_PREFIXES } from '../modules/ashen-gate-manager/scripts/codex-record.js';
 
@@ -200,6 +201,27 @@ export function saveEndsErrors(rec) {
   return errors;
 }
 
+/**
+ * COMBAT_DATA_RULE_FATAL: the data contract additions (ag-combat-data/1) must be valid when present: useHint on an Item that has limited uses,
+ * spellPrefs on the Actor's Spellcasting feat naming spell Items of the same Actor, targeting on the Actor itself (foundry.data.flags). The checks
+ * are the shared pure rules (ag-rules-contracts.mjs), the same ones Battle Sim and Combat Rolls refuse with at run time. Exported for tests.
+ */
+export const COMBAT_DATA_RULE_FATAL = true;
+export function combatDataErrors(rec) {
+  const doc = rec?.foundry;
+  const isActor = doc?.document_type === 'Actor';
+  const items = isActor && Array.isArray(doc.data?.items) ? doc.data.items : doc?.document_type === 'Item' && doc.data ? [doc.data] : [];
+  const spellNames = isActor ? items.filter(i => i?.type === 'spell').map(i => i.name) : undefined;
+  const errors = [];
+  for (const it of items) {
+    for (const p of useHintProblems(it)) errors.push(`${rec.id}: item "${it?.name}": flags.${BATTLE_SIM_ID}.${p}`);
+    for (const p of spellPrefsProblems(it, {spellNames})) errors.push(`${rec.id}: item "${it?.name}": flags.${BATTLE_SIM_ID}.${p}`);
+  }
+  if (isActor) for (const p of targetingProblems(doc.data)) errors.push(`${rec.id}: actor: flags.${BATTLE_SIM_ID}.${p}`);
+  else if (doc?.document_type === 'Item' && doc.data && 'flags' in doc.data && doc.data.flags?.[BATTLE_SIM_ID]?.targeting !== undefined) errors.push(`${rec.id}: item "${doc.data.name}": flags.${BATTLE_SIM_ID}.targeting belongs on an Actor, not an Item`);
+  return errors;
+}
+
 /** Strings in a record's provenance that record approval or Robb. Exported for tests. */
 export function provenanceApprovalErrors(rec) {
   const hits = [];
@@ -251,6 +273,8 @@ function domainChecks(pkg, knownIds = new Set()) {
     (PROVENANCE_RULE_FATAL ? errors : notes).push(...pv.map(m => PROVENANCE_RULE_FATAL ? m : `WARNING ${m}`));
     const se = saveEndsErrors(rec);
     (SAVE_ENDS_RULE_FATAL ? errors : notes).push(...se.map(m => SAVE_ENDS_RULE_FATAL ? m : `WARNING ${m}`));
+    const cd = combatDataErrors(rec);
+    (COMBAT_DATA_RULE_FATAL ? errors : notes).push(...cd.map(m => COMBAT_DATA_RULE_FATAL ? m : `WARNING ${m}`));
     const cf = combatFlagErrors(rec);
     (COMBAT_FLAGS_RULE_FATAL ? errors : notes).push(...cf.map(m => COMBAT_FLAGS_RULE_FATAL ? m : `WARNING ${m}`));
     notes.push(...folderPathWarnings(rec));
