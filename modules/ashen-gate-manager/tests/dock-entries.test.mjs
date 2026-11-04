@@ -5,18 +5,20 @@ import {DOCK_ENTRIES} from '../scripts/dock-entries.mjs';
 import {validateEntry} from '../../ashen-gate-dock/scripts/registry.js';
 import {ashenFallbackEntries} from '../../ashen-gate-dock/scripts/presets/ashen-fallback.js';
 
-const IDS = ['manager'];
+const IDS = ['manager', 'appearance'];
+// Appearance is registered by Manager alone (0.111.0); the Dock's fallback table does not carry it.
+const NO_FALLBACK = ['appearance'];
 const FIELDS = ['id', 'moduleId', 'label', 'icon', 'tooltip', 'group', 'placement', 'audience', 'gating', 'order', 'gmOrder'];
 const fallback = new Map(ashenFallbackEntries(() => new Map()).map(e => [e.id, e]));
 const pick = entry => Object.fromEntries(FIELDS.map(k => [k, entry[k]]));
 
 test('registers exactly the expected ids, each one the Dock fallback also has', () => {
   assert.deepEqual(DOCK_ENTRIES.map(e => e.id), IDS);
-  for (const id of IDS) assert.ok(fallback.has(id), `${id} is missing from the Dock fallback table`);
+  for (const id of IDS.filter(i => !NO_FALLBACK.includes(i))) assert.ok(fallback.has(id), `${id} is missing from the Dock fallback table`);
 });
 
 test('parity: each registered entry equals the Dock fallback entry (id, label, icon, group, order, audience and the rest)', () => {
-  for (const entry of DOCK_ENTRIES) {
+  for (const entry of DOCK_ENTRIES.filter(e => !NO_FALLBACK.includes(e.id))) {
     const real = validateEntry(entry), fb = validateEntry(fallback.get(entry.id), 'fallback');
     assert.deepEqual(pick(real), pick(fb), entry.id);
     assert.equal(Boolean(real.toggle), Boolean(fb.toggle), `${entry.id} toggle`);
@@ -24,7 +26,7 @@ test('parity: each registered entry equals the Dock fallback entry (id, label, i
 });
 
 test('open() calls the module\'s own api.open() and says so; a missing or inactive module does nothing and never throws', async () => {
-  for (const entry of DOCK_ENTRIES.filter(e => !e.toggle)) {
+  for (const entry of DOCK_ENTRIES.filter(e => !e.toggle && !NO_FALLBACK.includes(e.id))) {
     let opened = 0;
     globalThis.game = {modules: new Map([[entry.moduleId, {active: true, api: {open: () => { opened++; }}}]])};
     assert.equal(await entry.open(), true);
@@ -35,5 +37,20 @@ test('open() calls the module\'s own api.open() and says so; a missing or inacti
     assert.equal(await entry.open(), false);
     assert.equal(opened, 1);
   }
+  delete globalThis.game;
+});
+
+test('Appearance entry: everyone sees it, ungated, in Setup; open() calls api.appearance.openMyAppearance and never throws without it', async () => {
+  const entry = DOCK_ENTRIES.find(e => e.id === 'appearance');
+  const real = validateEntry(entry);
+  assert.deepEqual([real.moduleId, real.label, real.audience, real.gating, real.group, real.placement], ['ashen-gate-manager', 'Appearance', 'both', 'none', 'setup', 'menu']);
+  let opened = 0;
+  globalThis.game = {modules: new Map([['ashen-gate-manager', {active: true, api: {appearance: {openMyAppearance: () => { opened++; }}}}]])};
+  assert.equal(await entry.open(), true); assert.equal(opened, 1);
+  globalThis.game = {modules: new Map([['ashen-gate-manager', {active: false, api: {appearance: {openMyAppearance: () => { opened++; }}}}]])};
+  assert.equal(await entry.open(), false);
+  globalThis.game = {modules: new Map([['ashen-gate-manager', {active: true, api: {}}]])};
+  assert.equal(await entry.open(), false);
+  assert.equal(opened, 1);
   delete globalThis.game;
 });

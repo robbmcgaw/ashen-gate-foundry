@@ -1,11 +1,11 @@
-// Look-book skins (Black Ink, Iron and Ember, Moss Plum): registry, tokens, contrast, fallback, CSS scoping.
+// Look-book skins (Moss Plum; Black Ink and Iron and Ember were removed in 0.111.0): registry, tokens, contrast, fallback, CSS scoping.
 // Mocked controller and CSS text only; not live Foundry rendering.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createAppearanceController,skinStylesheet,SKIN_TOKEN_NAMES,DEFAULT_SKIN_ID} from '../scripts/appearance.js';
 
-const IDS=['ag-black-ink','ag-iron-ember','ag-moss-plum'];
+const IDS=['ag-moss-plum'];
 const ctl=(world,user='')=>createAppearanceController({currentUser:()=>({id:'u',isGM:true}),getSetting:k=>k==='worldSkin'?world:user,setSetting:async()=>{},subscribeSettings:()=>()=>{}});
 const tokens=id=>{const v=new Map();ctl(id).applyTo({style:{setProperty:(k,x)=>v.set(k,x)},dataset:{}});return v;};
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
@@ -14,15 +14,14 @@ const lum=c=>{const [r,g,b]=c.map(lin);return .2126*r+.7152*g+.0722*b;};
 const ratio=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05);};
 const mix=(a,b,p)=>a.map((v,i)=>v*p+b[i]*(1-p));
 
-test('skin list: default unchanged, 19 skins, the three new ones are structural with swatches',()=>{
+test('skin list: default unchanged, four skins, Moss Plum is structural with swatches',()=>{
   const list=ctl('').listSkins();
-  assert.equal(DEFAULT_SKIN_ID,'ag-default');assert.equal(list.length,19);assert.equal(list[0].id,'ag-default');
+  assert.equal(DEFAULT_SKIN_ID,'ag-default');assert.equal(list.length,4);assert.equal(list[0].id,'ag-default');
   for(const id of IDS){const s=list.find(x=>x.id===id);assert.ok(s,id);assert.equal(s.structural,true);assert.equal(s.swatch.length,4);assert.match(s.label,/^Ashen Gate — /);}
 });
 test('look-book colour tokens are ported exactly',()=>{
   const t=tokens('ag-moss-plum');
   assert.equal(t.get('--ag-surface'),'#17201a');assert.equal(t.get('--ag-text'),'#ece8d8');assert.equal(t.get('--ag-accent'),'#d8cba4');
-  assert.equal(tokens('ag-black-ink').get('--ag-focus'),'#ffffff');assert.equal(tokens('ag-iron-ember').get('--ag-accent'),'#ff7f32');
 });
 for(const id of IDS){
   test(`${id}: all tokens present and valid hex`,()=>{
@@ -57,14 +56,13 @@ for(const id of IDS){
     for(const n of ['--ag-font-body','--ag-radius','--ag-shadow','--ag-space-3'])assert.ok(body.includes(n),n);
   });
 }
-test('Black Ink is square; Moss Plum takes Moss density and Plum corners/type',()=>{
+test('Moss Plum takes Moss density and Plum corners/type',()=>{
   const css=id=>readFileSync(new URL(`../${skinStylesheet(id)}`,import.meta.url),'utf8');
-  assert.match(css('ag-black-ink'),/--ag-radius-window: 0px/);assert.match(css('ag-black-ink'),/--ag-shadow: none/);
   const mp=css('ag-moss-plum');assert.match(mp,/"Outfit"/);assert.match(mp,/--ag-radius-window: 22px/);assert.match(mp,/--ag-space-4: 11px/);
 });
 test('unknown or removed skin ids fall back safely, including through a user override',()=>{
   const root={style:{setProperty(){}},dataset:{}};
-  assert.equal(ctl('ag-black-ink-v0').applyTo(root).effective,'ag-default');assert.equal(root.dataset.agSkin,'ag-default');
-  const s=ctl('ag-iron-ember','ag-gone').getState();assert.equal(s.effective,'ag-iron-ember');assert.equal(s.invalidUser,true);
+  assert.equal(ctl('ag-black-ink').applyTo(root).effective,'ag-default');assert.equal(root.dataset.agSkin,'ag-default');
+  const s=ctl('ag-moss-plum','ag-gone').getState();assert.equal(s.effective,'ag-moss-plum');assert.equal(s.invalidUser,true);
   assert.equal(skinStylesheet('ag-gone'),null);
 });
