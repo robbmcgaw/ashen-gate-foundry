@@ -16,12 +16,12 @@ export const SCENE_CATALOG = Object.freeze([
   { id: 'tokens', label: 'Tokens', tools: [['select', 'Select Tokens'], ['target', 'Select Targets'], ['ruler', 'Measure Distance'], ['unconstrainedMovement', 'Unconstrained Movement']], gmOnlyTools: ['unconstrainedMovement'] },
   { id: 'templates', label: 'Measurement', tools: [], note: 'Foundry no longer offers this group to anyone.' },
   { id: 'tiles', label: 'Tiles', gmOnly: true, tools: [['select', 'Select Tiles'], ['tile', 'Place Tiles'], ['browse', 'Browse Tiles'], ['snap', 'Snap to Grid'], ['togglePalette', 'Tile Palette']] },
-  { id: 'drawings', label: 'Drawings', tools: [['select', 'Select Drawings'], ['rect', 'Rectangle'], ['ellipse', 'Ellipse'], ['polygon', 'Polygon'], ['freehand', 'Freehand'], ['text', 'Text'], ['snap', 'Snap to Grid'], ['togglePalette', 'Drawing Palette'], ['clear', 'Clear Drawings']] },
+  { id: 'drawings', label: 'Drawings', permission: ['DRAWING_CREATE', 'Create Drawings'], tools: [['select', 'Select Drawings'], ['rect', 'Rectangle'], ['ellipse', 'Ellipse'], ['polygon', 'Polygon'], ['freehand', 'Freehand'], ['text', 'Text'], ['snap', 'Snap to Grid'], ['togglePalette', 'Drawing Palette'], ['clear', 'Clear Drawings']] },
   { id: 'walls', label: 'Walls', gmOnly: true, tools: [['select', 'Select Walls'], ['wall', 'Draw Walls'], ['solid', 'Standard Walls'], ['terrain', 'Terrain Walls'], ['invisible', 'Invisible Walls'], ['ethereal', 'Ethereal Walls'], ['doors', 'Doors'], ['secret', 'Secret Doors'], ['window', 'Windows'], ['snap', 'Snap to Grid'], ['togglePalette', 'Wall Palette'], ['closeDoors', 'Close Doors'], ['clear', 'Clear Walls']] },
   { id: 'lighting', label: 'Lighting', gmOnly: true, tools: [['select', 'Select Lights'], ['light', 'Draw Lights'], ['day', 'Day'], ['night', 'Night'], ['reset', 'Reset Fog'], ['togglePalette', 'Light Palette'], ['clear', 'Clear Lights']] },
   { id: 'sounds', label: 'Ambient Sounds', gmOnly: true, tools: [['select', 'Select Sounds'], ['sound', 'Place Sounds'], ['preview', 'Preview Sounds'], ['togglePalette', 'Sound Palette'], ['clear', 'Clear Sounds']] },
-  { id: 'regions', label: 'Regions', tools: [['select', 'Select Regions'], ['templateMode', 'Template Mode'], ['rectangle', 'Rectangle'], ['circle', 'Circle'], ['ellipse', 'Ellipse'], ['cone', 'Cone'], ['ring', 'Ring'], ['line', 'Line'], ['emanation', 'Emanation'], ['polygon', 'Polygon'], ['hole', 'Hole'], ['snap', 'Snap to Grid'], ['togglePalette', 'Region Palette'], ['clear', 'Clear Regions']] },
-  { id: 'notes', label: 'Journal Notes', tools: [['select', 'Select Notes'], ['journal', 'Create Notes'], ['toggle', 'Toggle Notes'], ['togglePalette', 'Note Palette'], ['clear', 'Clear Notes']] }
+  { id: 'regions', label: 'Regions', permissionNote: true, tools: [['select', 'Select Regions'], ['templateMode', 'Template Mode'], ['rectangle', 'Rectangle'], ['circle', 'Circle'], ['ellipse', 'Ellipse'], ['cone', 'Cone'], ['ring', 'Ring'], ['line', 'Line'], ['emanation', 'Emanation'], ['polygon', 'Polygon'], ['hole', 'Hole'], ['snap', 'Snap to Grid'], ['togglePalette', 'Region Palette'], ['clear', 'Clear Regions']] },
+  { id: 'notes', label: 'Journal Notes', permission: ['NOTE_CREATE', 'Create Journal Notes'], tools: [['select', 'Select Notes'], ['journal', 'Create Notes'], ['toggle', 'Toggle Notes'], ['togglePalette', 'Note Palette'], ['clear', 'Clear Notes']] }
 ]);
 export const catalogGroup = id => SCENE_CATALOG.find(g => g.id === id) ?? null;
 /** Groups whose group-level visibility is the Region / Note switch (Interface section), not this policy. */
@@ -78,9 +78,9 @@ export function hiddenCount(policy, groupId) {
 /**
  * What to hide in a controls object as the hook gives it (object keyed by group name; older cores an array of {name}):
  * `{ groups: [names], tools: {group: [ids]} }`. `switches` = {regions: bool, notes: bool} (true = hide that group). `protect` = {groups, tools:{group:[ids]}} that are
- * never hidden. `tokensOnly` hides every group but Tokens (the player view while the scene controls are docked: before 0.2.1 the dock hid the group buttons, so a docked player only ever had the Tokens group; they must not gain groups). `keepTokens` forces Select visible in the Tokens group (the docked layout needs a tool to stay).
+ * never hidden. Which groups a player may use is Foundry's decision (its own `visible` flags, applied after the hook): this plan only ever hides what the policy hides, never a group because it is not Tokens (0.2.6 removed the Token-only filter). `keepTokens` forces Select visible in the Tokens group (the docked layout needs a tool to stay).
  */
-export function planHiding(controls, policy, { switches = {}, protect = {}, keepTokens = false, tokensOnly = false } = {}) {
+export function planHiding(controls, policy, { switches = {}, protect = {}, keepTokens = false } = {}) {
   const groups = [], tools = {};
   const list = Array.isArray(controls) ? controls.map(c => [c?.name, c]) : Object.entries(controls ?? {});
   const protectedGroup = id => (protect.groups ?? []).includes(id);
@@ -88,7 +88,7 @@ export function planHiding(controls, policy, { switches = {}, protect = {}, keep
   for (const [id, group] of list) {
     if (!id || !group) continue;
     const switched = SWITCHED_GROUPS[id] ? switches[id] === true : false;
-    const hideGroup = (switched || !groupVisible(policy, id) || (tokensOnly && id !== 'tokens')) && !protectedGroup(id);
+    const hideGroup = (switched || !groupVisible(policy, id)) && !protectedGroup(id);
     if (hideGroup) { groups.push(id); continue; }
     const present = Array.isArray(group.tools) ? group.tools.map(t => t?.name) : Object.keys(group.tools ?? {});
     for (const tid of present) {

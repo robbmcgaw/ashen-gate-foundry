@@ -1,3 +1,12 @@
+## 0.2.6
+
+**Fix: the player dock showed only the Tokens group even when other scene control groups were available to players.**
+
+- Cause (found in the code and reproduced with mocked controls; not run live): while the scene controls were docked, the Dock added a built-in "players keep only Tokens" filter on top of the Scene tools list, so every other group was hidden for a docked player, whatever was ticked. It dated from 0.2.1, to keep the old look when the group buttons began to show.
+- The filter is gone. The Dock now hides only what the Scene tools list hides. Which groups a player may use is Foundry's decision (its own visibility flags, e.g. Drawings and Journal Notes follow Configure Permissions; Tiles, Walls, Lighting and Ambient Sounds are GM-only), and the Dock never overrides it. Docking only changes the layout. A GM was never affected.
+- The Player Dock tab's Scene tools list now says it plainly: a line names the groups Foundry keeps from players, and Drawings, Journal Notes and Regions say that Foundry's permission decides, with how many of the world's players currently have the Create Drawings / Create Journal Notes permission.
+- If a player still lacks a group after updating, check Game Settings > Configure Permissions (Create Drawings, Create Journal Notes) for that player's role, then have the player reload.
+
 ## 0.2.5
 
 **Fix: the docked scene controls were still misplaced at an interface scale other than 100% (top corners, and the GM's bottom corners).** 0.2.4 corrected the right edge and the player's bottom corners only. At 125% the controls sat about 170 px below a top-corner dock (and, at the GM's bottom corners, on top of it); at 80% they overlapped it.
