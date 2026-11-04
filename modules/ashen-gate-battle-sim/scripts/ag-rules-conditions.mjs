@@ -106,3 +106,30 @@ export function escapeInfo(item) {
 
 /** Statuses that need an escape action to leave. */
 export const ESCAPABLE = Object.freeze(['grappled', 'restrained']);
+
+/**
+ * Which of the sim's own effects is due to end, and why. `fx` is the effect's record (edge, rounds, round, actingId, sourceId,
+ * sourceName, statuses, saveEnds); `event` is 'turnStart' or 'turnEnd' for the creature `actorId` (round is the current round),
+ * or 'roundStart' for effects counted in rounds; `bearerId` is the creature carrying the effect and `bearerState` its state
+ * ('up' when it can act). `sourceState` is {state, incapacitated} for the creature that applied it, or null when it is gone.
+ * An effect never ends on the turn edge it was applied on. A grapple also ends when its grappler is down, dead or
+ * incapacitated. Returns {why} when the effect ends, {save: {ability, dc}} when the bearer must roll its save-ends save at the
+ * end of its turn, or null when nothing is due.
+ */
+export function effectDue({fx, event, actorId, bearerId, round, bearerState, sourceState = null}) {
+  if (!fx) return null;
+  if (event === 'turnStart' || event === 'turnEnd') {
+    const start = event === 'turnStart';
+    let why = null;
+    if (fx.edge === (start ? 'targetStart' : 'targetEnd') && bearerId === actorId) why = start ? 'the start of its turn' : 'the end of its turn';
+    else if (fx.edge === (start ? 'sourceStart' : 'sourceEnd') && fx.sourceId === actorId) why = `${start ? 'the start' : 'the end'} of ${fx.sourceName}'s turn`;
+    if (why && !start && fx.actingId === actorId && fx.round === round) why = null;
+    if (!why && !start && bearerId === actorId && fx.saveEnds && bearerState === 'up' && !(fx.actingId === actorId && fx.round === round)) return {save: {ability: fx.saveEnds.ability, dc: fx.saveEnds.dc}};
+    if (!why && start && (fx.statuses ?? []).includes('grappled')) {
+      if (sourceState && (sourceState.state !== 'up' || sourceState.incapacitated)) why = `${fx.sourceName} can no longer hold it`;
+    }
+    return why ? {why} : null;
+  }
+  if (event === 'roundStart' && fx.rounds && round - fx.round >= fx.rounds) return {why: 'its duration ran out'};
+  return null;
+}

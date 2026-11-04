@@ -10,7 +10,7 @@ import {isolateActor} from './isolate.mjs';
 import {AREA_SHAPES} from './area.mjs';
 import {validMultiattack, saveEndsFor, saveEndsProblems, validSaveEnds} from './ag-rules-contracts.mjs';
 import {expandMultiattack} from './ag-rules-multiattack.mjs';
-import {attackMods, autoFailSave, effectLinks, escapeInfo, expiryOf, applicableStatuses, conditionImmunities, ESCAPABLE, INCAPACITATING} from './ag-rules-conditions.mjs';
+import {attackMods, autoFailSave, effectLinks, escapeInfo, expiryOf, applicableStatuses, conditionImmunities, effectDue, ESCAPABLE, INCAPACITATING} from './ag-rules-conditions.mjs';
 
 const SUPPORTED = new Set(['attack', 'save', 'damage', 'heal']);
 const SKIP_REASONS = {
@@ -405,27 +405,19 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
         for (const e of asArray(td.actor.effects)) {
           const fx = fxOf(e);
           if (!fx) continue;
-          let why = null;
-          if (event === 'turnStart' || event === 'turnEnd') {
-            const start = event === 'turnStart';
-            if (fx.edge === (start ? 'targetStart' : 'targetEnd') && td.id === id) why = start ? 'the start of its turn' : 'the end of its turn';
-            else if (fx.edge === (start ? 'sourceStart' : 'sourceEnd') && fx.sourceId === id) why = `${start ? 'the start' : 'the end'} of ${fx.sourceName}'s turn`;
-            if (why && !start && fx.actingId === id && fx.round === round) why = null;
-            if (!why && !start && td.id === id && fx.saveEnds && stateOf(td) === 'up' && !(fx.actingId === id && fx.round === round)) {
-              const sv = await saveRoll(td, td, fx.saveEnds.ability, fx.saveEnds.dc, {agPanel: AG_PANEL});
-              if (sv) {
-                const saveEnd = {ability: fx.saveEnds.ability, dc: fx.saveEnds.dc, total: sv.total, success: sv.success, auto: sv.auto ?? null, legendary: sv.legendary ?? null};
-                if (!sv.success) { ended.push({targetId: td.id, targetName: td.name, name: e.name, statuses: fx.statuses ?? [], ended: false, saveEnd}); continue; }
-                await chatGuard(() => e.delete(), 'ending an effect');
-                ended.push({targetId: td.id, targetName: td.name, name: e.name, statuses: fx.statuses ?? [], why: 'it passed its saving throw', saveEnd});
-                continue;
-              }
+          const src = tokens.get(fx.sourceId);
+          const due = effectDue({fx, event, actorId: id, bearerId: td.id, round, bearerState: stateOf(td), sourceState: src ? {state: stateOf(src), incapacitated: INCAPACITATING.some(s => src.actor.statuses?.has?.(s))} : null});
+          if (due?.save) {
+            const sv = await saveRoll(td, td, due.save.ability, due.save.dc, {agPanel: AG_PANEL});
+            if (sv) {
+              const saveEnd = {ability: fx.saveEnds.ability, dc: fx.saveEnds.dc, total: sv.total, success: sv.success, auto: sv.auto ?? null, legendary: sv.legendary ?? null};
+              if (!sv.success) { ended.push({targetId: td.id, targetName: td.name, name: e.name, statuses: fx.statuses ?? [], ended: false, saveEnd}); continue; }
+              await chatGuard(() => e.delete(), 'ending an effect');
+              ended.push({targetId: td.id, targetName: td.name, name: e.name, statuses: fx.statuses ?? [], why: 'it passed its saving throw', saveEnd});
             }
-            if (!why && start && (fx.statuses ?? []).includes('grappled')) {
-              const src = tokens.get(fx.sourceId);
-              if (src && (stateOf(src) !== 'up' || INCAPACITATING.some(s => src.actor.statuses?.has?.(s)))) why = `${fx.sourceName} can no longer hold it`;
-            }
-          } else if (event === 'roundStart' && fx.rounds && round - fx.round >= fx.rounds) why = 'its duration ran out';
+            continue;
+          }
+          const why = due?.why ?? null;
           if (!why) continue;
           await chatGuard(() => e.delete(), 'ending an effect');
           ended.push({targetId: td.id, targetName: td.name, name: e.name, statuses: fx.statuses ?? [], why});
