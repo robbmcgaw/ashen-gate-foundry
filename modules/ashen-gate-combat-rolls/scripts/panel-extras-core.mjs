@@ -3,7 +3,7 @@
    what an entry needs from the world (tokens, the rider markers, spending a resource, rolling again) arrives in `ctx` (plain data and
    `ctx.env` functions the panel supplies), so each rule is tested with plain objects. Every entry reads the actor and never writes;
    the writes are `ctx.env` calls the panel makes once, after dnd5e has rolled. */
-import {ID} from './core.mjs';
+import {ownFlags} from './constants.mjs';
 import {registerOptionToggle} from './attack-panel-core.mjs';
 
 const isObj = v => v !== null && typeof v === 'object';
@@ -11,7 +11,6 @@ const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = v => (typeof v === 'string' ? v : '');
 const norm = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const safe = (fn, fallback) => { try { return fn(); } catch { return fallback; } };
-const ownFlags = doc => doc?.flags?.[ID] ?? {};
 const live = e => e && e.disabled !== true && e.isSuppressed !== true && e.active !== false;
 const liveEffects = actor => safe(() => [...(actor?.appliedEffects ?? actor?.effects ?? [])], []).filter(live);
 const entriesOf = c => (!c ? [] : typeof c.values === 'function' ? [...c.values()] : Array.isArray(c) ? c : isObj(c) ? Object.values(c) : []);
@@ -180,7 +179,7 @@ registerOptionToggle({
 });
 
 /* =================== 3. once-per-turn riders =================== */
-/** The recognised once-per-turn damage features. Small and data-driven; anything else opts in with the flag flags.ashen-gate-utilities.oncePerTurn on its item or effect. */
+/** The recognised once-per-turn damage features. Small and data-driven; anything else opts in with the flag flags.ashen-gate-combat-rolls.oncePerTurn (or the older flags.ashen-gate-utilities.oncePerTurn, still read) on its item or effect. */
 export const RIDERS = Object.freeze([
   {id: 'sneak-attack', label: 'Sneak Attack', identifiers: ['sneak-attack'], names: ['sneak attack']},
   {id: 'colossus-slayer', label: 'Colossus Slayer', identifiers: ['colossus-slayer'], names: ['colossus slayer']},

@@ -1,7 +1,7 @@
 /* ---- 0.41.0 Combat Rolls panel extras: the Foundry side. ----
    Reads tokens and the once-per-turn markers, writes the markers, spends effects, and listens to combat. Everything is fail-soft: a missing API gives
    null/false and the matching reminder or option is simply absent. The rules live in panel-extras-core.mjs. */
-import {ID} from './core.mjs';
+import {ID, LEGACY_ID} from './constants.mjs';
 import {verifyConsume} from './roll-grants-core.mjs';
 import {riderMarkers, combatEvent, tokenDistanceFeet, hostileAdjacent, COVER_BONUS} from './panel-extras-core.mjs';
 
@@ -9,11 +9,18 @@ const safe = (fn, fallback) => { try { return fn(); } catch { return fallback; }
 export const MARKER_FLAG = 'oncePerTurn';
 
 /* ---------- once-per-turn markers (an actor flag, so every client sees the same) ---------- */
-export const readMarkers = actor => safe(() => actor?.flags?.[ID]?.[MARKER_FLAG] ?? {}, {});
+const plain = v => (v && typeof v === 'object' ? v : {});
+/** The markers on an actor, from this module's namespace and the older Utilities one (read only; the Utilities ones are never migrated). */
+export const readMarkers = actor => safe(() => ({...plain(actor?.flags?.[LEGACY_ID]?.[MARKER_FLAG]), ...plain(actor?.flags?.[ID]?.[MARKER_FLAG])}), {});
+const legacyMarkers = actor => safe(() => plain(actor?.flags?.[LEGACY_ID]?.[MARKER_FLAG]), {});
 async function writeMarkers(actor, next) {
   const prev = readMarkers(actor);
   const update = {};
-  for (const k of Object.keys(prev)) if (!(k in next)) update[`flags.${ID}.${MARKER_FLAG}.-=${k}`] = null;
+  const legacy = legacyMarkers(actor);
+  for (const k of Object.keys(prev)) if (!(k in next)) {
+    update[`flags.${ID}.${MARKER_FLAG}.-=${k}`] = null;
+    if (k in legacy) update[`flags.${LEGACY_ID}.${MARKER_FLAG}.-=${k}`] = null; // a cleared marker must not come back from the older namespace
+  }
   for (const [k, v] of Object.entries(next)) update[`flags.${ID}.${MARKER_FLAG}.${k}`] = v;
   if (Object.keys(update).length) await actor.update(update);
 }

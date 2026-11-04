@@ -3,7 +3,7 @@
    target's effects and conditions, (d) the situation (long range, a hostile creature next to the attacker). The tables are in roll-grants-table.mjs.
    2024 rule: any advantage and any disadvantage cancel to a straight roll whatever the counts; otherwise the one side present wins.
    dnd5e 6.0.6 rolls ONE attack for every selected target (Activity#rollAttack), so a source that only some targets have is not applied; it is said in a note. */
-import {ID} from './core.mjs';
+import {ownFlags} from './constants.mjs';
 import {
   TARGET_EFFECT_GRANTS, TARGET_CONDITION_GRANTS, ATTACKER_CONDITION_GRANTS, SITUATION_GRANTS, GRANT_FLAG, GRANT_MODES, GRANT_SCOPES
 } from './roll-grants-table.mjs';
@@ -35,7 +35,7 @@ export function effectFacts(effects) {
 
 /** The generic grant flag of an effect, validated. Anything malformed is ignored (fix the effect's data, not here). */
 export function readGrantFlag(effect) {
-  const f = effect?.flags?.[ID]?.[GRANT_FLAG];
+  const f = ownFlags(effect)[GRANT_FLAG];
   if (!isObj(f) || !GRANT_MODES.includes(f.mode)) return null;
   const scope = f.scope === undefined ? 'all' : f.scope;
   if (!GRANT_SCOPES.includes(scope)) return null;

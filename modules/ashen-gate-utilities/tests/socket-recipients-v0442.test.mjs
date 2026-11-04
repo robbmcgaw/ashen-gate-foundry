@@ -1,10 +1,9 @@
 // 0.44.2 Every socket message Utilities emits is addressed with `recipients`, and receivers check who sent what. Mocked Foundry: this proves our addressing
-// and checks; that Foundry honours `recipients` was confirmed live for history-entry.
+// and checks; that Foundry honours `recipients` was confirmed live.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
 import {ID} from '../scripts/core.mjs';
-import * as HC from '../scripts/action-history-core.mjs';
 
 const handlers = {once: new Map(), on: new Map()};
 globalThis.HTMLElement = class {};
@@ -26,15 +25,15 @@ const warns = []; console.warn = (...a) => warns.push(a.join(' '));
 
 test('a request goes to the active GM clients only, with no one else named', async () => {
   reset(); game.user = p1; users.find(u => u.id === 'gm2').active = false;
-  const pending = S.requestGM('consume-grant', {messageId: 'm1', effectUuid: 'Scene.a.Token.b.Actor.c.ActiveEffect.d'}, 50, {timeoutMessage: 'timed out'});
+  const pending = S.requestGM('apply-status', {actorId: 'a', statusId: 'x'}, 50, {timeoutMessage: 'timed out'});
   assert.equal(emitted.length, 1); const [channel, msg, opts] = emitted[0];
-  assert.equal(channel, `module.${ID}`); assert.equal(msg.type, 'consume-grant'); assert.deepEqual(opts, {recipients: ['gm']});
+  assert.equal(channel, `module.${ID}`); assert.equal(msg.type, 'apply-status'); assert.deepEqual(opts, {recipients: ['gm']});
   await assert.rejects(pending, /timed out/); users.find(u => u.id === 'gm2').active = true;
   game.user = p1; const p = S.requestGM('apply-status', {actorId: 'a', statusId: 'x'}, 50); assert.deepEqual(emitted.at(-1)[2], {recipients: ['gm', 'gm2']}); await assert.rejects(p);
 });
 test('no GM connected: the existing refusal stays and nothing is sent', async () => {
   reset(); game.user = p1; gm.active = false; gm2.active = false;
-  await assert.rejects(S.requestGM('consume-grant', {}), /A GM must be connected/); assert.equal(emitted.length, 0);
+  await assert.rejects(S.requestGM('apply-status', {}), /A GM must be connected/); assert.equal(emitted.length, 0);
   gm.active = true; gm2.active = true;
 });
 test('the receipt goes to the requester only', async () => {
@@ -60,19 +59,11 @@ test('a forged receipt or GM-only message from a player is ignored; a player nev
   await S.onSocket({type: 'receipt', requestId, userId: 'p1', ok: true, message: 'real'}, 'gm'); await pending;
   assert.equal(settled, 'real');
   // a request type is never handled by a player client
-  emitted.length = 0; await S.onSocket({type: 'consume-grant', requestId: 'x', userId: 'p2'}, 'p2'); assert.equal(emitted.length, 0);
+  emitted.length = 0; await S.onSocket({type: 'apply-status', requestId: 'x', userId: 'p2'}, 'p2'); assert.equal(emitted.length, 0);
   // a vote request / close / presented ping from a player is ignored
   game.user = p2; assert.equal(S.fromGM('p1'), false); assert.equal(S.fromGM('gm'), true);
   const shown = []; // the prompt is built by the real handler; a forged one must not reach it
   assert.doesNotThrow(() => S.pollHandlers['stash-poll-closed']({pollId: 'x'}, 'p1'));
-});
-test('history-entry: a GM client keeps it only from a non-GM sender; a GM-sent or unsigned one is dropped', () => {
-  const entry = {id: 'e1', ts: 1, kind: 'save', item: {name: 'Fireball'}};
-  const base = {payload: entry, self: gm, isGM: true, enabled: true};
-  assert.ok(HC.acceptRemote({...base, sender: {id: 'p1', name: 'Pat', isGM: false}}));
-  assert.equal(HC.acceptRemote({...base, sender: {id: 'gm2', name: 'Co-GM', isGM: true}}), null);
-  assert.equal(HC.acceptRemote({...base, sender: null}), null); assert.equal(HC.acceptRemote({...base, sender: {id: 'gm', isGM: false}}), null);
-  assert.equal(HC.acceptRemote({...base, enabled: false, sender: {id: 'p1'}}), null);
 });
 test('audit: every game.socket emit in Utilities names its recipients, and the message types are exactly these', () => {
   const dir = new URL('../scripts/', import.meta.url); const found = [];
@@ -86,14 +77,14 @@ test('audit: every game.socket emit in Utilities names its recipients, and the m
   for (const m of all.matchAll(/emitTo\(\{(?:\.\.\.data,)?type:'([a-z-]+)'/g)) types.add(m[1]);
   for (const m of all.matchAll(/emitTo\(\{\.\.\.data,type,/g)) types.add('(requests)');
   for (const m of all.matchAll(/emit\(SOCKET,\{type:'([a-z-]+)'/g)) types.add(m[1]);
-  assert.deepEqual([...types].sort(), ['(requests)', 'history-entry', 'receipt', 'shop-presented', 'stash-poll-closed', 'stash-vote', 'stash-vote-request']);
+  assert.deepEqual([...types].sort(), ['(requests)', 'receipt', 'shop-presented', 'stash-poll-closed', 'stash-vote', 'stash-vote-request']);
 });
 test('shop ping carries no shop id or name and goes to players only', () => {
   const src = readFileSync(new URL('../scripts/shop-buy.mjs', import.meta.url), 'utf8');
   assert.match(src, /filter\(u=>!u\.isGM\)/); assert.match(src, /\{recipients:ids\}/);
 });
-test('version 0.44.2, docs', () => {
+test('version 0.45.0, docs', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
-  assert.equal(JSON.parse(read('../module.json')).version, '0.44.4'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.44\.4\/ashen-gate-utilities\.zip$/);
-  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.44\.4'/); assert.match(read('../CHANGELOG.md'), /^## 0\.44\.4/); assert.ok(read('../README.md').includes('Socket messages'));
+  assert.equal(JSON.parse(read('../module.json')).version, '0.45.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.45\.0\/ashen-gate-utilities\.zip$/);
+  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.45\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.45\.0/); assert.ok(read('../README.md').includes('Socket messages'));
 });

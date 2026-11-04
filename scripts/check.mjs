@@ -142,6 +142,13 @@ for (const shared of ['ag-launchers.mjs', 'ag-ui.css', 'ag-dialogs.mjs', 'ag-htm
   }
 }
 
+// A module that carries the shared rules carries all of them (Battle Sim and Combat Rolls today), so a half copy cannot slip in.
+for (const id of ids) {
+  const scripts = path.join(modulesDir, id, 'scripts'), tests = path.join(modulesDir, id, 'tests');
+  const have = [['ag-rules-conditions.mjs', scripts], ['ag-rules-contracts.mjs', scripts], ['ag-rules-multiattack.mjs', scripts], ['ag-rules.test.mjs', tests]].filter(([f, d]) => fs.existsSync(path.join(d, f))).map(([f]) => f);
+  if (have.length && have.length < 4) fail(id, `carries only ${have.join(', ')} of the shared rules files; ship all of ag-rules-conditions/contracts/multiattack.mjs and tests/ag-rules.test.mjs`);
+}
+
 // Purity: the shared rules files (ag-rules-*.mjs) hold pure logic only. They must not mention a Foundry global; the
 // Foundry side stays in each module's own glue.
 const FOUNDRY_GLOBALS = [/\bgame\./, /\bcanvas\b/, /\bHooks\b/, /\bfoundry\./, /\bglobalThis\b/, /\bui\./];

@@ -2,7 +2,7 @@
    Nothing here runs; roll-grants-core.mjs reads these tables. To add a source, add a row (ids are permanent, never reused).
    Matching is by lower-cased, punctuation-free effect name (exact, or the name followed by more words, so "Guiding Bolt (marked)" matches
    "guiding bolt"), by `identifier`, and by status id. A content-pack effect can also declare itself with the generic flag
-   `flags.ashen-gate-utilities.grantsAttack` (see README); that is the data way to add a source without touching this file.
+   `flags.ashen-gate-combat-rolls.grantsAttack`, or the older `flags.ashen-gate-utilities.grantsAttack`, which is still read (see README); that is the data way to add a source without touching this file.
 
    Row fields
      id        stable id of the source
