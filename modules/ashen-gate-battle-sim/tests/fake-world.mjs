@@ -40,6 +40,7 @@ export function fakeWorld(list, {rolls = [], grid = openGrid(), obstacles = [], 
         const entries = (extra.targetIds ?? [targetId]).map(tid => { const x = cs.get(tid), before = x.hp; const ok = d20() + (x.saves?.[opt.saveAbility] ?? 0) >= opt.saveDc; const dmg = ok ? Math.floor(opt.avg / 2) : opt.avg; x.hp = Math.max(0, x.hp - dmg); x.state = state(x); return {targetId: tid, details: {ability: opt.saveAbility, dc: opt.saveDc, total: 0, success: ok, damage: dmg, damageTypes: ['fire']}, targetHp: {before, after: x.hp}}; });
         return {ok: true, type: 'save', entries};
       }
+      if (opt.kind === 'surge') { me.surged = (me.surged ?? 0) + 1; return {ok: true, type: 'surge', details: {}, targetHp: {before: me.hp, after: me.hp}}; }
       if (opt.kind === 'free') { t.speedFt = t.restrainedFrom ?? 30; t.statuses = t.statuses.filter(s => s !== 'restrained'); return {ok: true, type: 'free', details: {}, targetHp: {before: t.hp, after: t.hp}}; }
       if (opt.kind === 'escape') { me.held = false; me.escape = null; me.statuses = []; return {ok: true, type: 'escape', details: {skill: 'ath', total: 17, dc: 16, success: true, freed: ['Grappled']}, targetHp: {before: me.hp, after: me.hp}}; }
       if (opt.kind === 'stabilize') { t.stabilized = true; t.state = 'stable'; return {ok: true, type: 'stabilize', details: {total: 12, dc: 10, success: true}, targetHp: {before: t.hp, after: t.hp}}; }

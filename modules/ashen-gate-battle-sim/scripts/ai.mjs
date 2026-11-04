@@ -12,7 +12,7 @@ import {buffValue, EXPECTED_HIT} from './effect-rule.mjs';
 import {focusTargets, favouredAllyId, holdingOut, freeTarget, guardPlan, exitPlan} from './objectives.mjs';
 
 /** An option that deals damage or applies conditions to an enemy (not a heal, not a buff). */
-const isOffence = o => o.kind !== 'heal' && o.kind !== 'buff';
+const isOffence = o => o.kind !== 'heal' && o.kind !== 'buff' && o.kind !== 'surge';
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export const isUp = c => c.state === 'up';
 export const enemiesOf = (me, view) => view.creatures.filter(c => c.side !== me.side && isUp(c));
@@ -60,7 +60,14 @@ export function expectedDamage(opt, target, ctx = null) {
     let hit = clamp((21 - need) / 20, 0.05, 0.95), note = '';
     const m = ctx?.me ? attackMods({attacker: ctx.me, target, distFt: gapFt({...ctx.me, cell: ctx.at ?? ctx.me.cell}, target, ctx.view?.cellFt ?? 5), ranged: !opt.melee, sees: id => { const s = ctx.view?.creatures?.find(c => c.id === id); return s ? (ctx.view.grid?.sees?.(ctx.at ?? ctx.me.cell, s.cell) ?? true) : false; }}) : null;
     if (m?.adv) { hit = 1 - (1 - hit) ** 2; note = ' with advantage'; } else if (m?.dis) { hit = hit ** 2; note = ' with disadvantage'; }
-    return withEffects({ev: hit * avg, why: `${Math.round(hit * 100)}%${note} to hit AC ${target.ac} x ${avg.toFixed(1)} damage`}, opt, target, ctx, hit);
+    let extra = 0, rider = '';
+    // Sneak Attack (Setup switch): once a turn, on a finesse or ranged weapon, with advantage or an ally next to the target.
+    if (ctx?.me?.sneak && ctx.view?.ai?.valueSneak !== false && opt.itemType === 'weapon' && (!opt.melee || opt.finesse) && !m?.dis) {
+      const at = ctx.at ?? ctx.me.cell;
+      const ally = ctx.view.creatures.some(c => c.id !== ctx.me.id && c.id !== target.id && c.side === ctx.me.side && c.state === 'up' && gapFt(c, target, ctx.view.cellFt ?? 5) <= 5);
+      if (m?.adv || ally) { extra = hit * ctx.me.sneak.avg; rider = `, plus ${extra.toFixed(1)} for Sneak Attack (${ctx.me.sneak.avg.toFixed(1)} x ${Math.round(hit * 100)}%, ${m?.adv ? 'advantage' : 'an ally is next to the target'})`; }
+    }
+    return withEffects({ev: hit * avg + extra, why: `${Math.round(hit * 100)}%${note} to hit AC ${target.ac} x ${avg.toFixed(1)} damage${rider}`}, opt, target, ctx, hit);
   }
   if (opt.kind === 'save') {
     const mod = target.saves?.[opt.saveAbility] ?? 0;
