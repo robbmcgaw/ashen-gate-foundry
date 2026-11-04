@@ -1,3 +1,13 @@
+## 0.5.2 — 2026-11-04
+
+**A Situational Bonus you can always find, and a roll you cannot lose by a stray click.**
+
+- **Situational Bonus is always in view.** It used to live only inside the collapsed *Roll options* fold, and a combined roll never showed a damage step to type it into. Now a labelled box (placeholder +1d4 or +2) sits under the damage section outside the fold: on the attack face there are two, *Attack roll* (added to the d20) and *Damage* (added to the damage that **Roll attack and damage** rolls right after the hit); after an attack-only hit the *Damage* box is on the result face for **Roll damage** (and the critical and "anyway" versions); healing, save-spell and damage-only activities show it on their damage face. Typed values are kept for that roll only (nothing is saved), survive the panel redrawing, and are added exactly as before (the same `@situational` part). The fold keeps the fields for a second and later damage part.
+- **Closing a pending roll asks first.** An attack that hit and has no damage yet, a damage or healing roll that is set up but not rolled, a save spell whose damage is not rolled, an open reroll bar and an effect offer not yet sent to the GM all count as pending. Close, Done, Cancel, Esc and the window's X then show *Close without rolling damage?* with **Keep rolling** (the default; focus goes back to where you were) and **Close without rolling**. The close timer never closes a pending roll.
+- **Reopen last roll.** The last roll you closed is kept in memory (never saved). **Reopen last roll** is in the Combat Rolls History window (button and window menu) and in the panel's window menu, and `api.reopenLast()`. A roll that was pending comes back at its step (an attack that hit, at Result with **Roll damage**; a save spell, at its **Roll damage** button; a set-up damage or healing roll, as a new damage step with your bonus kept); a finished roll shows its result and stays open until you close it.
+- **Roll history for everyone.** The Dock entry is now **Roll History** (players and GM) and the panel's window menu has **Roll history**. Each player sees their own rolls; the GM sees only their own unless *Show everyone's rolls to me* is on.
+- **Average healing and damage** are worked out when dnd5e writes a term with brackets, such as `(1)d8 + 4` or `(2+1)d6`. When an average cannot be worked out the tile says why ("Average not shown: @scale.x has no value yet") instead of a bare dash.
+
 ## 0.5.1 — 2026-11-04
 
 **No empty Combat Rolls window.** Placing a template-only spell (Silence, Fog Cloud) or using a utility spell could leave a bare "Combat Rolls" title bar on screen.

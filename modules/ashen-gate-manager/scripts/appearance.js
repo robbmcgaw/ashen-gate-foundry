@@ -1,10 +1,13 @@
 /**
  * Ashen Gate General Manager — optional appearance controller (AG-WORK-0014).
- * ag-appearance/0.1-beta is a provisional implementation-level interface,
- * NOT an approved common SDK. Only UI tokens are changed.
+ * ag-appearance/1 (0.111.0; the provisional ag-appearance/0.1-beta before). The <html> data-ag-* attributes are the contract; the API is a
+ * convenience. Only UI tokens are changed.
  */
 import { parseStoredPolicy, serializePolicy, policyFromLegacy, isEverything } from './sidebar-policy.js';
-export const APPEARANCE_CONTRACT = 'ag-appearance/0.1-beta';
+export const APPEARANCE_CONTRACT = 'ag-appearance/1';
+// The provisional string Manager used before 0.111.0. Hub 0.76.2+ and Utilities 0.46.0+ accept both strings; this alias is exposed as
+// api.appearance.legacyContract for any older or third-party consumer that still matches the old string exactly.
+export const LEGACY_APPEARANCE_CONTRACT = 'ag-appearance/0.1-beta';
 export const WORLD_SKIN_KEY = 'worldSkin';
 export const USER_SKIN_KEY = 'userSkin';
 // Kit 2 size set, per device (client scope). 'compact' is the kit default and writes no attribute.
@@ -93,69 +96,19 @@ export const SKIN_TOKEN_NAMES=Object.freeze(['--ag-surface','--ag-surface-sunken
   '--ag-border','--ag-accent','--ag-accent-contrast','--ag-danger','--ag-ok','--ag-warn','--ag-focus','--ag-bg','--ag-panel']);
 const DEFAULT_TOKENS=skinTokens({surface:'#17191d',sunken:'#111316',raised:'#1f2227',text:'#ece6dc',muted:'#a7a197',
   border:'#34373d',accent:'#d2a86a',onAccent:'#1a1408',danger:'#e0817a',ok:'#7cc19a',warn:'#e5b85c',focus:'#f0cf94'});
+// Four skins ship (0.111.0). Ids are permanent. A saved choice naming a retired skin is never rewritten or deleted: readers treat it as unknown and
+// fall back (see getState), so it comes back to life if the id is ever restored. Each skin declares its scheme ('dark' | 'light'), which is
+// written to html[data-ag-scheme] next to data-ag-skin; v540-skin-contrast.test.mjs checks the declared scheme against the tokens.
 const SKINS = Object.freeze([
-  Object.freeze({id:'ag-default',label:'Ashen Gate — Standard',description:'Warm gold on charcoal',tokens:DEFAULT_TOKENS}),
-  Object.freeze({id:'ag-slate',label:'Ashen Gate — Slate',description:'Cool, high-contrast slate',tokens:skinTokens({
-    surface:'#141a21',sunken:'#0e1318',raised:'#1c242d',text:'#eef3f6',muted:'#9fb0bc',border:'#2f3b47',
-    accent:'#8fcbe0',onAccent:'#0b1820',danger:'#f0928f',ok:'#86d3a6',warn:'#f0c46b',focus:'#c4ecf7'})}),
-  Object.freeze({id:'ag-ember',label:'Ashen Gate — Ember',description:'Deep brown with copper highlights',tokens:skinTokens({
-    surface:'#1d1512',sunken:'#150f0c',raised:'#271c18',text:'#fbeadb',muted:'#c9ab96',border:'#47342b',
-    accent:'#f0a35e',onAccent:'#231205',danger:'#f2867c',ok:'#9bcf8e',warn:'#f5c35f',focus:'#ffd59a'})}),
-  Object.freeze({id:'ag-verdigris',label:'Ashen Gate — Verdigris',description:'Dark teal with brass accents',tokens:skinTokens({
-    surface:'#121b1a',sunken:'#0c1312',raised:'#192423',text:'#e6f0ec',muted:'#97ada6',border:'#2b3b39',
-    accent:'#d6b56a',onAccent:'#191304',danger:'#ec8a80',ok:'#74d0a8',warn:'#e9c066',focus:'#b9e8d6'})}),
-  Object.freeze({id:'ag-parchment',label:'Ashen Gate — Parchment',description:'Light parchment with ink and bronze',tokens:skinTokens({
+  Object.freeze({id:'ag-default',label:'Ashen Gate — Standard',description:'Warm gold on charcoal',scheme:'dark',tokens:DEFAULT_TOKENS}),
+  Object.freeze({id:'ag-parchment',label:'Ashen Gate — Parchment',description:'Light parchment with ink and bronze',scheme:'light',tokens:skinTokens({
     surface:'#f4efe6',sunken:'#fbf8f2',raised:'#ebe3d6',text:'#2a241d',muted:'#6a5f52',border:'#cfc2ae',
     accent:'#734e21',onAccent:'#ffffff',danger:'#94352e',ok:'#25603b',warn:'#734f0c',focus:'#a5772b'})}),
-  Object.freeze({id:'ag-blightgreen',label:'Ashen Gate — Blightgreen',description:'Sickly olive-grey with a pale lime accent, like the blight creeping in',tokens:skinTokens({
-    surface:'#1b1f17',sunken:'#13160f',raised:'#252a1e',text:'#e6e9d8',muted:'#b3b99b',border:'#737c5e',
-    accent:'#c5e86c',onAccent:'#141a05',danger:'#f2a090',ok:'#8fd49a',warn:'#e6c258',focus:'#e2f79e'})}),
-  Object.freeze({id:'ag-cinderlight',label:'Ashen Gate — Cinderlight',description:'Near-black with one glowing orange-gold ember',tokens:skinTokens({
-    surface:'#0e0c0b',sunken:'#080706',raised:'#171412',text:'#ece4dc',muted:'#ab9f95',border:'#6e6155',
-    accent:'#ff9a2e',onAccent:'#1a0d00',danger:'#f39488',ok:'#86c99b',warn:'#e8c15f',focus:'#ffc266'})}),
-  Object.freeze({id:'ag-hearthfire',label:'Ashen Gate — Hearthfire',description:'Warm tavern amber on dark oak, softer and cosier than Ember',tokens:skinTokens({
-    surface:'#2a1d14',sunken:'#20150e',raised:'#35261b',text:'#f6e6cf',muted:'#d0b698',border:'#92704f',
-    accent:'#e8a93c',onAccent:'#251502',danger:'#f4a08c',ok:'#a6d08a',warn:'#f0c765',focus:'#ffd98a'})}),
-  Object.freeze({id:'ag-frostbound',label:'Ashen Gate — Frostbound',description:'Cold blue-white on deep navy',tokens:skinTokens({
-    surface:'#0f1a2b',sunken:'#0a1220',raised:'#17263c',text:'#e9f2fb',muted:'#a3b9d2',border:'#547194',
-    accent:'#9fd4f5',onAccent:'#06182a',danger:'#f6a6a6',ok:'#8fdcc0',warn:'#f0d27a',focus:'#d6f0ff'})}),
-  Object.freeze({id:'ag-high-contrast',label:'Ashen Gate — High Contrast',description:'Pure black and white with a bold yellow focus ring, for accessibility',tokens:skinTokens({
+  Object.freeze({id:'ag-high-contrast',label:'Ashen Gate — High Contrast',description:'Pure black and white with a bold yellow focus ring, for accessibility',scheme:'dark',tokens:skinTokens({
     surface:'#000000',sunken:'#000000',raised:'#141414',text:'#ffffff',muted:'#e2e2e2',border:'#a6a6a6',
     accent:'#ffffff',onAccent:'#000000',danger:'#ffb0a8',ok:'#a6ffbc',warn:'#ffd77a',focus:'#ffe600'})}),
-  Object.freeze({id:'ag-daylight',label:'Ashen Gate — Daylight',description:'Cool, low-glare paper with dark ink and a calm teal accent, for bright rooms',tokens:skinTokens({
-    surface:'#f1f4f7',sunken:'#fafbfc',raised:'#e4e9ee',text:'#1a2027',muted:'#4a5663',border:'#76828f',
-    accent:'#0b5f78',onAccent:'#ffffff',danger:'#9c2926',ok:'#1a5f35',warn:'#7a4a00',focus:'#1558b8'})}),
-  // Structural skins: tokens as above plus a stylesheet (scoped by html[data-ag-skin]) that reshapes the kit components.
-  Object.freeze({id:'ag-stone-tablet',label:'Ashen Gate — Stone Tablet',description:'Carved stone slabs, engraved headings and inset tabs',
-    stylesheet:'styles/skins/stone-tablet.css',tokens:skinTokens({
-    surface:'#2b302c',sunken:'#1d211f',raised:'#363c37',text:'#ebe8de',muted:'#c8ccbf',border:'#505850',
-    accent:'#b9cc8c',onAccent:'#18200c',danger:'#f9b3aa',ok:'#93d4a4',warn:'#f4be80',focus:'#f5c97d'})}),
-  Object.freeze({id:'ag-tome-pages',label:'Ashen Gate — Tome Pages',description:'Vellum pages, ink lettering and a ribbon bookmark',
-    stylesheet:'styles/skins/tome-pages.css',tokens:skinTokens({
-    surface:'#f1e6cc',sunken:'#f9f2e1',raised:'#e9dbbb',text:'#2c1d10',muted:'#5a4630',border:'#b49b74',
-    accent:'#8a2a22',onAccent:'#fff8ec',danger:'#8a2219',ok:'#235a2c',warn:'#6b4400',focus:'#1d4f91'})}),
-  Object.freeze({id:'ag-ledger-book',label:'Ashen Gate — Ledger Book',description:"A merchant's account book: ruled lines, column rules and stamped headings on green-cream paper",
-    stylesheet:'styles/skins/ledger-book.css',tokens:skinTokens({
-    surface:'#e9eddc',sunken:'#f4f7ea',raised:'#dde3cb',text:'#121a10',muted:'#3f4a35',border:'#6f7e63',
-    accent:'#2f5d3a',onAccent:'#f7faee',danger:'#8f2a24',ok:'#1f5f35',warn:'#6e4a05',focus:'#1b4f9a'})}),
-  Object.freeze({id:'ag-field-journal',label:'Ashen Gate — Field Journal',description:"A surveyor's notebook: leather cover, stitched edges and pasted-note cards",
-    stylesheet:'styles/skins/field-journal.css',tokens:skinTokens({
-    surface:'#2b2119',sunken:'#201812',raised:'#382c22',text:'#e8dfd0',muted:'#c0b29a',border:'#907a63',
-    accent:'#d9b26f',onAccent:'#21160a',danger:'#f2a08c',ok:'#9ccd8a',warn:'#ecc468',focus:'#f2d796'})}),
-  Object.freeze({id:'ag-frontier-map',label:'Ashen Gate — Frontier Map',description:'Sepia cartography with faint contour lines and a compass rose',
-    stylesheet:'styles/skins/frontier-map.css',tokens:skinTokens({
-    surface:'#ecdfc1',sunken:'#f6ecd5',raised:'#e8dbbb',text:'#231911',muted:'#54402a',border:'#8a714d',
-    accent:'#7a3b1d',onAccent:'#fff6e4',danger:'#80241a',ok:'#285225',warn:'#6b4300',focus:'#1d4e89'})}),
-  // Look-book skins (0.60.16, from the Studio appearance look book): structural stylesheets that also carry type, corner, depth and density tokens.
-  Object.freeze({id:'ag-black-ink',label:'Ashen Gate — Black Ink',description:'OLED black with bone-white capitals, square corners and thin outlines',
-    stylesheet:'styles/skins/black-ink.css',tokens:skinTokens({
-    surface:'#0a0a0b',sunken:'#000000',raised:'#141416',text:'#f4f4f2',muted:'#a3a3a0',border:'#6b6b70',
-    accent:'#e8e4da',onAccent:'#0a0a0b',danger:'#ff8a7d',ok:'#8fe0ae',warn:'#f2c14e',focus:'#ffffff'})}),
-  Object.freeze({id:'ag-iron-ember',label:'Ashen Gate — Iron and Ember',description:'A cold forge: iron plates, engraved capitals and an orange glow on what matters',
-    stylesheet:'styles/skins/iron-ember.css',tokens:skinTokens({
-    surface:'#1d1d20',sunken:'#131315',raised:'#2a2a2f',text:'#f1ece6',muted:'#b0a8a0',border:'#6a6a74',
-    accent:'#ff7f32',onAccent:'#1d0c00',danger:'#ff8d86',ok:'#8fd6a0',warn:'#f5c453',focus:'#ffb36b'})}),
-  Object.freeze({id:'ag-moss-plum',label:'Ashen Gate — Moss Plum',description:'Deep forest green with antler-bone text, rounded corners and soft lamplight depth',
+  // Structural skin: tokens as above plus a stylesheet (scoped by html[data-ag-skin]) that reshapes the kit components.
+  Object.freeze({id:'ag-moss-plum',label:'Ashen Gate — Moss Plum',description:'Deep forest green with antler-bone text, rounded corners and soft lamplight depth',scheme:'dark',
     stylesheet:'styles/skins/moss-plum.css',tokens:skinTokens({
     surface:'#17201a',sunken:'#0f1611',raised:'#1f2b23',text:'#ece8d8',muted:'#a9b5a2',border:'#587063',
     accent:'#d8cba4',onAccent:'#1a1d10',danger:'#f29a82',ok:'#8fd6a0',warn:'#e8bf5e',focus:'#f0e3b8'})})
@@ -163,7 +116,7 @@ const SKINS = Object.freeze([
 export const DEFAULT_SKIN_ID = 'ag-default';
 const findSkin = id => SKINS.find(s=>s.id===id);
 // swatch: four display colours for previews (surface, raised, accent, text); not the token map.
-const publicSkin = skin => ({id:skin.id,label:skin.label,description:skin.description,structural:Boolean(skin.stylesheet),
+const publicSkin = skin => ({id:skin.id,label:skin.label,description:skin.description,scheme:skin.scheme,structural:Boolean(skin.stylesheet),
   swatch:['--ag-surface','--ag-surface-raised','--ag-accent','--ag-text'].map(k=>skin.tokens[k])});
 
 /** Module-relative stylesheet path of a structural skin, or null (colour-only or unknown skin). */
@@ -224,8 +177,9 @@ export function createAppearanceController({getSetting,setSetting,currentUser,su
     const rawOverride=read(USER_SKIN_KEY);
     const worldDefault=findSkin(rawWorld)?rawWorld:DEFAULT_SKIN_ID;
     const userOverride=rawOverride && findSkin(rawOverride) ? rawOverride : null;
+    const effective=userOverride??worldDefault;
     return {contract:APPEARANCE_CONTRACT,worldDefault,userOverride,
-      effective:userOverride??worldDefault,source:userOverride?'user':(findSkin(rawWorld)?'world':'fallback'),
+      effective,skin:effective,scheme:findSkin(effective)?.scheme??findSkin(DEFAULT_SKIN_ID).scheme,source:userOverride?'user':(findSkin(rawWorld)?'world':'fallback'),
       invalidWorld:Boolean(rawWorld&&!findSkin(rawWorld)),invalidUser:Boolean(rawOverride&&!findSkin(rawOverride)),
       size:readSize(),chat:readChat(),compactPause:readPause(),playerSidebarTabs:readTabs(),playerSidebarTabsSaved:readStoredTabs()!==null,playerHandoutsOnly:readHandouts(),playersFolderOnly:readPlayersFolder(),
       ...Object.fromEntries(PLAYER_SCREEN_FLAGS.map(flag=>[flag.state,readFlag(flag)])),playerDockCorner:readDockCorner(),autoCollapseSeconds:readAutoCollapse()};
@@ -328,12 +282,22 @@ export function createAppearanceController({getSetting,setSetting,currentUser,su
     if(key===DOCK_CORNER_KEY){if(typeof value==='string')observed.set(key,value);else observed.delete(key);emit();return;}
     if([WORLD_SKIN_KEY,SIZE_KEY].includes(key)&&(value===undefined||typeof value==='string'))observed.set(key,value??'');emit();
   }
+  /**
+   * The public snapshot (api.appearance.getState and the ag-appearance.changed hook): appearance only. The player-screen settings the
+   * Dock owns (sidebar tabs, dock corner, auto-collapse, handouts filter, ...) stay in getState(), which Manager's own code uses.
+   */
+  function getAppearanceState(){
+    const {contract,skin,scheme,size,chat,compactPause,worldDefault,userOverride,effective,source,invalidWorld,invalidUser}=getState();
+    return {contract,skin,scheme,size,chat,compactPause,worldDefault,userOverride,effective,source,invalidWorld,invalidUser};
+  }
   function applyTo(root){
     if(!root?.style || typeof root.style.setProperty!=='function')throw new TypeError('Appearance target must be an application root');
     const state=getState();const skin=findSkin(state.effective)||SKINS[0];
     for(const [key,value] of Object.entries(skin.tokens))root.style.setProperty(key,value);
     if(root.dataset){
       root.dataset.agSkin=skin.id;
+      // html[data-ag-scheme="dark|light"] is the skin's declared scheme, so a module's own look can follow Manager instead of the OS.
+      root.dataset.agScheme=skin.scheme;
       // html[data-ag-size="comfortable"] switches the kit's size tokens; compact is the default, so no attribute.
       if(state.size===DEFAULT_SIZE)delete root.dataset.agSize;else root.dataset.agSize=state.size;
       // html[data-ag-chat="on"] turns on styles/chat.css (the chat sidebar and messages); absent when the user switches it off.
@@ -346,7 +310,7 @@ export function createAppearanceController({getSetting,setSetting,currentUser,su
   function subscribe(fn){if(typeof fn!=='function')throw new TypeError('Appearance subscriber must be callable');
     if(closed)throw new Error('Appearance controller disposed');listeners.add(fn);return ()=>listeners.delete(fn);}
   function dispose(){closed=true;listeners.clear();if(typeof disposeSettings==='function')disposeSettings();}
-  return Object.freeze({contract:APPEARANCE_CONTRACT,listSkins,getState,setWorldDefault,setUserOverride,
+  return Object.freeze({contract:APPEARANCE_CONTRACT,listSkins,getState,getAppearanceState,setWorldDefault,setUserOverride,
     listSizes:()=>listSizes(getState().size),setSize,setChat,setCompactPause,setPlayerSidebarTabs,migrateSidebarTabs,setPlayerHandoutsOnly,setPlayersFolderOnly,...flagSetters,setPlayerDockCorner,setAutoCollapseSeconds,applyTo,subscribe,refresh:emit,noteChange,dispose});
 }
 

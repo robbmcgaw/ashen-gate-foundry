@@ -169,8 +169,8 @@ test('stylesheet: still no `right:` offsets on the docked controls, and every le
   }
 });
 
-test('version: 0.2.5 in module.json (version and download), package.json and config', async () => {
+test('version: 0.2.6 in module.json (version and download), package.json and config', async () => {
   const mod = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')), pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(mod.version, '0.2.5'); assert.equal(pkg.version, '0.2.5'); assert.match(mod.download, /ashen-gate-dock-v0\.2\.5\/ashen-gate-dock\.zip$/);
-  assert.equal((await import('../scripts/config.js')).VERSION, '0.2.5');
+  assert.equal(mod.version, '0.2.6'); assert.equal(pkg.version, '0.2.6'); assert.match(mod.download, /ashen-gate-dock-v0\.2\.6\/ashen-gate-dock\.zip$/);
+  assert.equal((await import('../scripts/config.js')).VERSION, '0.2.6');
 });

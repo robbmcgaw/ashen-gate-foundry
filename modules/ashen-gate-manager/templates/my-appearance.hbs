@@ -21,6 +21,14 @@
       <label><input type="checkbox" data-ag-chat-style{{#if styleChat}} checked{{/if}}> Style the chat panel with this skin</label>
       <small class="ag-field__hint">Restyles chat, roll cards and item cards on this device. Messages and buttons work as before. Saved with Save My Appearance.</small>
     </div>
+    <fieldset class="ag-field" data-ag-module-looks>
+      <legend>Module looks</legend>
+      {{#each looks}}<div>
+        <label><input type="checkbox" data-ag-module-look="{{moduleId}}"{{#if checked}} checked{{/if}}{{#if disabled}} disabled{{/if}} aria-describedby="ag-look-hint-{{moduleId}}"> Use the {{label}} look</label>
+        <small id="ag-look-hint-{{moduleId}}" class="ag-field__hint">{{description}}{{#if reason}} {{reason}}{{/if}}</small>
+      </div>{{else}}<small class="ag-field__hint">No module offers its own look. A module that does will appear here.</small>{{/each}}
+      <small class="ag-field__hint">On this device only. Saved with Save My Appearance.</small>
+    </fieldset>
     <p class="agm-my-appearance-note">GM world default: <strong>{{worldDefault}}</strong> · Currently displayed: <strong>{{effective}}</strong></p>
   </div>
   <footer class="ag-footer"><button type="button" class="ag-btn ag-btn--ghost" data-ag-my-cancel>Cancel</button><span class="ag-footer__status agm-my-appearance-note" role="status" data-ag-my-appearance-status>{{status}}</span><button type="button" class="ag-btn ag-btn--primary" data-ag-my-save>Save My Appearance</button></footer>

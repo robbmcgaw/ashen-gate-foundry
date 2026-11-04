@@ -428,7 +428,7 @@ Note: the audit began on commit 3977194 (v0.44.0). Every finding was then re-che
 
 **How the appearance controller and skins affect other modules**
 - On `ready`, Manager writes the effective skin's base `--ag-*` tokens inline on `<html>` along with `data-ag-skin` / `data-ag-size` (`main.js` ready hook, `appearance.js:applyTo`). It also swaps one `<link>` for the active structural skin (`syncSkinStylesheet`). Every module's kit-styled window and launcher therefore re-themes live. Without Manager, the kit's `:root` defaults apply, which satisfies the "default theme when Manager is absent" rule.
-- Structural skins (`styles/skins/stone-tablet.css`, `tome-pages.css`) restyle **kit components only**: `.ag-tabs`, `.ag-siderail`, `.ag-segmented`, `.ag-card`, `.ag-btn`, `.ag-header`, `.ag-footer`, `.ag-table`, `.ag-notice`, launchers and tooltips. Any hand-rolled module component, including Manager's own, is not reshaped (see GM-CO-01).
+- Structural skins (at the time of this audit `styles/skins/stone-tablet.css` and `tome-pages.css`; only `moss-plum.css` remains since Manager 0.111.0) restyle **kit components only**: `.ag-tabs`, `.ag-siderail`, `.ag-segmented`, `.ag-card`, `.ag-btn`, `.ag-header`, `.ag-footer`, `.ag-table`, `.ag-notice`, launchers and tooltips. Any hand-rolled module component, including Manager's own, is not reshaped (see GM-CO-01).
 - Locations (`app.mjs:258`, `travel-app.mjs:115`) and Character Hub (`sheet.mjs:392`) also call `api.appearance.applyTo(content)` on every render. That writes a second, inline copy of the tokens on their window content (see GM-CO-04).
 - `scripts/appearance-consumer.mjs` (the `mountAshenGateAppearance` helper) is used by no module and carries a different fallback palette (see GM-CO-07).
 
