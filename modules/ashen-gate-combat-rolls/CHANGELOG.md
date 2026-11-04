@@ -1,3 +1,13 @@
+## 0.5.1 — 2026-11-04
+
+**No empty Combat Rolls window.** Placing a template-only spell (Silence, Fog Cloud) or using a utility spell could leave a bare "Combat Rolls" title bar on screen.
+
+- **Cause.** The window steps aside (minimizes) while dnd5e waits for you to place a template, and comes back only when dnd5e reports the use finished. If that report never came, or nothing was left to show, the minimized title bar stayed.
+- **Template-only and utility uses** (nothing to attack, roll, heal or save for) no longer leave a window: it closes when the template is aimed, or when the use finishes. The chat card and the History carry the result.
+- **A window that ends up with nothing to show closes itself**, and a window minimized for a template is always restored when the use stalls or is cancelled.
+- **The close timer** is cleared whenever the window closes or is reused, and an open-but-empty reroll bar no longer holds it.
+- **Effects to apply** opens only when a row needs you (applied or skipped rows no longer open it), and closes after **Clear finished** leaves nothing.
+
 ## 0.5.0 — 2026-11-04
 
 **Save-ends prompts** and **automatic-failure notices**.

@@ -58,7 +58,7 @@ export function trayClass() {
         else if (a === 'fx-override') await this.run('override', id);
         else if (a === 'fx-refuse') { await trayAction('dismiss', id); await this.render(); }
         else if (a === 'fx-all') { for (const r of queue.pending().filter(x => x.apply)) { try { await trayAction('apply', r.id); } catch { /* the row keeps its note */ } } await this.render(); }
-        else if (a === 'fx-clear') { queue.clearDone(); await this.render(); }
+        else if (a === 'fx-clear') { queue.clearDone(); if (queue.list().length) await this.render(); else await this.close(); }
         else if (a === 'fx-help') infoDialog('Combat Rolls Help', '<p>Each row is one effect on one target, proposed after a hit or a failed save. <em>Apply</em> creates the effect; <em>Refuse</em> drops it. A target that is immune is skipped; <em>Apply anyway</em> overrides that. Turn on <em>Apply effects automatically</em> in the Combat Rolls options to skip the confirmation for rows that pass every check.</p>');
       });
     }
