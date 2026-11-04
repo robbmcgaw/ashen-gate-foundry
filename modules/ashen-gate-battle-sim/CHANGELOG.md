@@ -1,3 +1,11 @@
+## 0.9.2 — 2026-11-04
+
+**The Battle Ledger look is declared to General Manager.** General Manager 0.111.0 lists each module's own look under My Appearance > Module looks; Battle Sim now appears there.
+
+- **Added:** a Module looks declaration (`flags.ashen-gate.appearance.ownLook`, id `battle-ledger`) and `api.appearanceLook` (`isOn`, `wants`, `setOn`). Ticking **Use the Battle Ledger look** in My Appearance turns the per-device **Use the default look** setting off; unticking turns it on. An open Battle Sim window redraws at once.
+- **Unchanged:** Setup > Appearance > **Use the default look** still works exactly as before, and Battle Sim still yields to any Manager skin other than Standard. Without General Manager nothing lists the look and everything works as before. No simulation logic, flags, saved setups or shared ag-rules files changed.
+- **Where it shows:** the row says "Chosen, but not showing while a skin other than Standard is active." when you want the look but Manager is on another skin.
+
 ## 0.9.1 — 2026-11-04
 
 **Fix: the shared rules no longer call getFlag.**

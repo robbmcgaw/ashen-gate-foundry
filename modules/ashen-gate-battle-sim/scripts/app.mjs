@@ -58,6 +58,11 @@ export class BattleSimApp extends Base {
     if (this.unwatchSkin) return;
     this.unwatchSkin = watchManagerSkin(this.env.document, () => { this.applySkin(); if (this.tab === 'setup' && this.subtab === 'appearance') this.redraw(); });
   }
+  /** Re-applies the look after the choice changed elsewhere (Manager's My Appearance). */
+  refreshLook() {
+    this.applySkin();
+    return this.tab === 'setup' && this.subtab === 'appearance' ? this.redraw() : undefined;
+  }
   async setUseDefault(on) {
     await this.env.game.settings.set(MODULE_ID, USE_DEFAULT_SETTING, Boolean(on));
     this.applySkin();
