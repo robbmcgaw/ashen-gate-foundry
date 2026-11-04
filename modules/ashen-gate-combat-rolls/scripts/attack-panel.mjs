@@ -5,9 +5,9 @@
    message and consumes ammunition exactly as before; we never call Activity#use, so uses and resources are consumed once, by dnd5e, in the use step.
    Fail-soft: any missing API or thrown error falls back to the dialog class dnd5e had chosen, with one console warning. */
 import {ID, VERSION, escapeHTML as E} from './constants.mjs';
-import {button, tip, focusKey, restoreFocus, guardKeys} from './ui-parts.mjs';
+import {button, tip, focusKey, restoreFocus, refocusSoon, guardKeys} from './ui-parts.mjs';
 import {bindRadioGroups} from './ag-html.mjs';
-import {infoDialog, confirmDialog} from './ag-dialogs.mjs';
+import {infoDialog, confirmDialog, confirmDanger} from './ag-dialogs.mjs';
 import {
   SETTING, PANEL_ID, ADV, PANEL_DEFAULT_WIDTH, clampPosition, positionToSave, rollModeChoices, pickRollMode, preselectMode, modeReason,
   applyAdvantageChoice, applyCriticalChoice, FormValues, buildRolls, d20Summary, evaluateHit, tokensAdjacent, critDecision, criticalRangeText,
@@ -29,19 +29,23 @@ import {CAST_WAIT, mayTakeCast, rollFollows, offersRows, sameActivity, controlPa
 import {buildCastModel, patchFacts, CastUnsupported} from './cast-dnd5e.mjs';
 import {castBodyHTML} from './cast-view.mjs';
 import {normalizeLevel, buildTargetView, reasonChips, isRevealed} from './visibility-core.mjs';
-import {averageFormula, toHitParts, attackTiles, effectTiles, footerModel, statusLine, AutoCloser, AUTO_CLOSE_MS, rerollBar, normalizeChoice, fmt1} from './surface-core.mjs';
+import {averageFormula, averageReason, toHitParts, attackTiles, effectTiles, footerModel, statusLine, AutoCloser, AUTO_CLOSE_MS, rerollBar, normalizeChoice, fmt1} from './surface-core.mjs';
 import {rawTargetFacts} from './target-facts.mjs';
 import {currentReveals, writeReveal, actionUsed, markActionUsed} from './reveal.mjs';
 import {offersFor, requestEffects} from './effects.mjs';
 import {createMultiattack} from './multiattack.mjs';
 import {footerForRun} from './multiattack-core.mjs';
 import {phaseBody, sequenceHTML} from './multiattack-view.mjs';
+import {pendingReasons, closeCopy, reopenable, PENDING} from './pending-core.mjs';
+import {setReopenProvider, notifyReopenChange, reopenInfo} from './closed-roll.mjs';
 import {surfaceHTML, tilesHTML, contextHTML, resultHTML, targetsHTML, damageHTML, foldHTML, rerollBarHTML, historyPopHTML} from './surface-view.mjs';
 import {activityKind, rollableConfig, saveInfo, targetNames, rollSummary, entryOutcome, effectSummary, wordsFor} from './activity-kinds-core.mjs';
 
 const safe = (fn, fallback) => { try { return fn(); } catch { return fallback; } };
 let grantWarned = false, grantBridge = null;
 let installed = false, warned = false, panel = null, session = null, sessionSeq = 0, positionTimer = null;
+/** 0.5.2: the last roll that was closed (memory only, never saved), the answer to a close question in progress, the damage bonus a restarted damage roll carries over, and the panel's last content element. */
+let closedRoll = null, confirming = null, carryBonus = null, lastContent = null;
 const handled = new WeakSet();
 
 /** One console warning per page load; dnd5e's own dialog runs instead. */
@@ -51,7 +55,7 @@ export function warnOnce(message, err) {
   console.warn(`[${ID}] ${message} dnd5e's own roll dialogs are used instead.`, err ?? '');
   return true;
 }
-export function resetForTests() { multi.end(); templateHidden = null; historyWarned = false; grantWarned = false; grantBridge = null; warned = false; installed = false; session = null; panel = null; sessionSeq = 0; rerollSnoozed = false; }
+export function resetForTests() { multi.end(); templateHidden = null; historyWarned = false; grantWarned = false; grantBridge = null; warned = false; installed = false; session = null; panel = null; sessionSeq = 0; rerollSnoozed = false; closedRoll = null; confirming = null; carryBonus = null; lastContent = null; }
 export const currentSession = () => session;
 
 /* ---------- settings ---------- */
@@ -272,6 +276,8 @@ async function configureWith(kind, original, config, dialog, message) {
     cancelPending();
     closer.reset();
     const s = newSession(kind, config.subject, original, config, dialog, message);
+    if (carryBonus && carryBonus.activity === config.subject) s.form.damageSituational = {...carryBonus.damageSituational};
+    carryBonus = null;
     s.cast = cast;
     if (cast?.hist) { s.hist = cast.hist; s.origin = cast.hist.link?.origin ?? ''; }
     session = s;
@@ -645,19 +651,117 @@ function revealHits(s) {
 /* ---------- closing (0.2.0) ---------- */
 function closeFromTimer() {
   const s = session;
-  if (!s || !terminalState(s)) return;
+  if (!s || !terminalState(s) || pendingOf(s).length) return; // 0.5.2: a roll with something still to do never closes by itself
+  rememberClosed(s);
   session = null; closePanelQuietly(); multi.end();
 }
-/** Done: close the panel now. */
-function doneNow() { closer.stop(); const s = session; if (s && s.step !== 'rolling') session = null; closePanelQuietly(); multi.end(); }
+/** Done: close the panel now (the unguarded step; requestClose asks first when something is pending). */
+function doneNow() { closer.stop(); const s = session; if (s && s.step !== 'rolling') { rememberClosed(s); session = null; } closePanelQuietly(); multi.end(); }
+
+/* ---------- pending rolls and the close question (0.5.2) ---------- */
+/** True while an effect offer of a hit has not been sent to the GM (a player's "Ask the GM to apply"). */
+const effectOfferOpen = s => safe(() => {
+  if (s.kind !== 'attack' || !s.attack?.message || s.attack.hit.overall === 'miss') return false;
+  const asked = s.ui.fx ?? {};
+  return offersFor(s.attack.message).some(o => !asked[`${o.targetKey}`]);
+}, false);
+/** The facts pendingReasons judges, taken from a session. */
+export function pendingFacts(s) {
+  if (!s) return null;
+  return {kind: s.kind, step: s.step, hasDamage: s.kind === 'attack' ? hasDamage(s.activity) : true, overall: s.attack?.hit.overall ?? 'unknown', hasAttack: Boolean(s.attack),
+    canRollDamage: s.kind === 'cast' && canRollDamage(s), damageRolled: Array.isArray(s.damageResult) && s.damageResult.length > 0,
+    rerollOpen: s.ui?.ask === true && rerollSourcesFor(s).length > 0 && !s.reroll?.done, effectsOpen: effectOfferOpen(s)};
+}
+/** Why closing this session would lose something (see pending-core.mjs); empty when nothing is pending. Never throws. */
+export const pendingOf = s => safe(() => pendingReasons(pendingFacts(s)), []);
+/** Keeps a roll that is being closed, in memory, so Reopen last roll can bring it back (pending, or to show its result). */
+function rememberClosed(s) {
+  try {
+    if (!s || s.kind === 'multi' || !reopenable(pendingFacts(s))) return;
+    closedRoll = {session: s, pending: pendingOf(s)};
+    notifyReopenChange();
+  } catch { /* the roll is simply not kept */ }
+}
+/** The question shown before a pending roll closes. Esc, the window X, Close and Done share one answer while it is open. 'Keep rolling' is the default button. */
+function confirmClose(s) {
+  if (confirming) return confirming;
+  const copy = closeCopy(pendingOf(s), {healing: s.type === 'heal'});
+  confirming = (async () => {
+    try { return await confirmDanger(copy.body, {title: copy.title, yes: copy.close, no: copy.keep}); } catch { return false; } finally { confirming = null; }
+  })();
+  return confirming;
+}
+function returnFocus(opener) {
+  const root = lastContent ?? panel?.element;
+  if (!root) return;
+  const key = opener && root.contains?.(opener) ? focusKey(opener) : null;
+  refocusSoon(root, [key, '[data-agp-primary]:not([disabled])', 'form input, form select'], {every: 50, tries: 10});
+}
+/**
+ * Close or Done pressed, Esc, or the window's X: when a roll is pending the player is asked first and 'Keep rolling' leaves everything as it was
+ * (focus goes back to the control that was used). Resolves true when the panel was closed.
+ */
+export async function requestClose(s = session, {via = 'close'} = {}) {
+  if (!s || s !== session) { via === 'done' ? doneNow() : cancel(); return true; }
+  if (pendingOf(s).length) {
+    const opener = globalThis.document?.activeElement ?? null;
+    if (!(await confirmClose(s))) { returnFocus(opener); return false; }
+    if (session !== s) return true;
+  }
+  if (via === 'done') doneNow(); else cancel();
+  return true;
+}
 /** Arms or holds the auto-close timer to match what is on screen: it runs only on a finished roll, and waits while a menu, the History or the reroll bar is open. */
 export function syncCloser() {
   const s = session;
   if (!s || !terminalState(s)) { closer.stop(); closer.key = ''; return; }
+  if (pendingOf(s).length) { closer.stop(); closer.key = ''; return; }
   const hold = s.ui.menu || s.ui.hist || (s.ui.ask && rerollSourcesFor(s).length > 0 && !s.reroll?.done) || s.ui.fold || s.reroll?.busy;
   if (hold) closer.pause(); else if (closer.paused) closer.resume();
   closer.start(`${s.id}:${s.step}:${s.attack?.hit.overall ?? ''}:${s.reroll?.source ?? ''}`);
 }
+
+/* ---------- reopen last roll (0.5.2) ---------- */
+/** What the History window shows about the last closed roll. */
+function closedInfo() {
+  const c = closedRoll;
+  if (!c) return {available: false, pending: false, label: ''};
+  const s = c.session, reasons = pendingOf(s), word = s.type === 'heal' ? 'healing' : 'damage';
+  const name = s.item?.name ?? (s.type === 'heal' ? 'Healing' : 'Attack');
+  const text = reasons.some(r => [PENDING.HIT, PENDING.DAMAGE, PENDING.SAVE].includes(r)) ? `${word} not rolled yet` : reasons.length ? 'still has an offer open' : 'result';
+  return {available: true, pending: reasons.length > 0, label: `${name}: ${text}`};
+}
+/**
+ * Brings the last closed roll back. A roll that was still pending comes back at its step (an attack that hit, at Result with Roll damage; a save spell, at its
+ * Roll damage button; a damage or healing roll that was set up, as a fresh damage step with the same bonus); a finished one shows its result and stays open
+ * until it is closed. Never replaces a roll that is open now. Resolves true when a panel was shown.
+ */
+export async function reopenClosedRoll() {
+  const c = closedRoll;
+  if (!c) return false;
+  try {
+    if (session) { await showPanel(); safe(() => ui.notifications.info('Finish or close the roll that is open first.'), null); return false; }
+    const s = c.session;
+    closedRoll = null; notifyReopenChange();
+    if (s.kind === 'damage' && s.step === 'damage' && typeof s.activity?.rollDamage === 'function') {
+      // dnd5e's roll was cancelled with the window; start the same roll again and carry the typed bonus over.
+      const cfg = {};
+      for (const k of ['ability', 'attackMode', 'ammunition', 'isCritical']) if (s.config?.[k] !== undefined) cfg[k] = s.config[k];
+      const origin = originOf(s.damage?.message ?? s.message);
+      carryBonus = {activity: s.activity, damageSituational: {...s.form.damageSituational}};
+      Promise.resolve(s.activity.rollDamage(cfg, {}, origin ? {data: {system: {origin}}} : {})).catch(e => { carryBonus = null; warnOnce('The damage roll could not be reopened.', e); });
+      return true;
+    }
+    if (s.kind === 'attack' && (s.step === 'damage' || s.step === 'rolling')) { s.step = 'result'; s.damageCall = null; s.posting = null; s.resolveConfigure = null; s.autoDamage = false; }
+    if (s.kind === 'cast') s.rollRequested = false;
+    s.ui.menu = s.ui.hist = s.ui.ask = false;
+    closer.reset(); closer.keep();
+    session = s;
+    await showPanel();
+    return true;
+  } catch (e) { warnOnce('The last roll could not be reopened.', e); return false; }
+}
+setReopenProvider({info: closedInfo, open: reopenClosedRoll});
 
 /* ---------- reroll ---------- */
 const rerollSentence = (id, kept, total) => (id === 'lucky' ? `Rolled again with Lucky: ${kept === 'after' ? `the new total ${total} is kept` : `the earlier roll is kept (the new total ${total} was lower)`}.` : `Rerolled with Heroic Inspiration: the new total ${total} is used.`);
@@ -747,7 +851,7 @@ function setupDamage(s, config, dialog, message) {
 }
 async function enterDamage(s, original, config, dialog, message) {
   s.original = original; s.config = config; s.dialog = dialog; s.message = message;
-  s.form.damageType = {}; s.form.damageSituational = {};
+  s.form.damageType = {}; // the situational damage bonus typed on the attack face or the result is kept: it is the one source of truth
   setupDamage(s, config, dialog, message);
   const promise = holdConfigure(s);
   await showPanel();
@@ -856,6 +960,7 @@ export function swapContent(content, html) {
   const key = active && content.contains?.(active) ? focusKey(active) : null;
   const body = content.querySelector?.('.agp-scroll');
   const scroll = body ? body.scrollTop : 0;
+  lastContent = content;
   content.innerHTML = html; content.dataset.agpStep = session?.step ?? '';
   guardKeys(content);
   bindPanel(content);
@@ -872,11 +977,13 @@ function panelClass() {
     static DEFAULT_OPTIONS = {
       id: PANEL_ID, classes: ['ag-app', 'agp-app'], tag: 'div',
       window: {title: 'Combat Rolls', resizable: false, minimizable: true, controls: [
+        {action: 'agpHistory', icon: 'fa-solid fa-clock-rotate-left', label: 'Roll history'},
+        {action: 'agpReopen', icon: 'fa-solid fa-rotate-left', label: 'Reopen last roll', visible: () => reopenInfo().available && !session},
         {action: 'agpFallback', icon: 'fa-solid fa-rotate-left', label: 'Use dnd5e\'s dialogs'},
         {action: 'agpHelp', icon: 'fa-solid fa-circle-question', label: 'Help'}
       ]},
       position: {width: PANEL_DEFAULT_WIDTH},
-      actions: {agpFallback: () => fallbackNow(), agpHelp: () => infoDialog('Combat Rolls Help', panelHelpHtml())}
+      actions: {agpHistory: () => openHistory(), agpReopen: () => reopenClosedRoll(), agpFallback: () => fallbackNow(), agpHelp: () => infoDialog('Combat Rolls Help', panelHelpHtml())}
     };
     async _renderHTML() { return panelHTML(session); }
     _replaceHTML(html, content) { if (!html) { content.innerHTML = ''; queueMicrotask(() => { if (!session || !panelHTML(session)) closePanelQuietly(); }); return; } swapContent(content, html); }
@@ -885,11 +992,19 @@ function panelClass() {
       clearTimeout(positionTimer);
       positionTimer = setTimeout(() => { try { game.settings.set(ID, SETTING.POSITION, positionToSave(position))?.catch?.(() => {}); } catch { /* not remembered */ } }, 400);
     }
+    /** The window's X (and Foundry's own Esc) come here: a pending roll is asked about first; 'Keep rolling' leaves the window open. */
+    async close(options = {}) {
+      if (!options?.force && !this.silent && session && pendingOf(session).length) {
+        const opener = globalThis.document?.activeElement ?? null;
+        if (!(await confirmClose(session))) { returnFocus(opener); return this; }
+      }
+      return super.close(options);
+    }
     _onClose(options) {
       super._onClose?.(options);
       if (panel === this) panel = null;
       closer.reset();
-      if (!this.silent) cancelPending();
+      if (!this.silent) { rememberClosed(session); cancelPending(); }
     }
   };
   return PanelClass;
@@ -903,7 +1018,8 @@ function fallbackNow() {
   closePanelQuietly();
   Promise.resolve().then(() => s.original.configure(s.config, s.dialog, s.message)).then(resolve, e => { warnOnce('dnd5e\'s dialog could not open.', e); resolve([]); });
 }
-function cancel() { multi.end(); const s = session; if (!s) { closePanelQuietly(); return; } cancelPending(); closePanelQuietly(); }
+/** Discards the panel at once (no question): the guarded paths are requestClose; this is what they end in. */
+function cancel() { multi.end(); const s = session; if (!s) { closePanelQuietly(); return; } rememberClosed(s); cancelPending(); closePanelQuietly(); }
 function backToResult(s) { const r = s.resolveConfigure; s.step = 'result'; r?.([]); panel?.render(); }
 
 /* ---------- html ---------- */
@@ -995,8 +1111,30 @@ function rollModeHTML(s) {
   return selectField('rollMode', localize('DND5E.RollMode', 'Roll Mode'), choices, s.form.rollMode);
 }
 /** The Situational Bonus field, the same markup on the attack and the damage step. `suffix` names the damage type when a roll has several parts. */
-function situationalHTML(name, value, suffix = '') {
-  return `<label class="ag-field">${E(localize('DND5E.RollSituationalBonus', 'Situational Bonus'))}${suffix ? ` (${E(suffix)})` : ''}<input type="text" name="${E(name)}" value="${E(value)}" inputmode="text"></label>`;
+function situationalHTML(name, value, suffix = '', {label = '', placeholder = false} = {}) {
+  const text = label || `${localize('DND5E.RollSituationalBonus', 'Situational Bonus')}${suffix ? ` (${suffix})` : ''}`;
+  return `<label class="ag-field">${E(text)}<input type="text" name="${E(name)}" value="${E(value)}" inputmode="text" autocomplete="off"${placeholder ? ' placeholder="+1d4 or +2"' : ''}></label>`;
+}
+/**
+ * 0.5.2: the Situational Bonus, always in view (outside the Roll options fold) on every face a player rolls from. The attack face has two boxes, one for the
+ * d20 (`situational`) and one for the damage that a combined roll makes right after the hit (`roll.0.situational`, the first damage roll); the result face (an
+ * attack-only hit, before Roll damage) and the damage face have the damage one. Both live in the session form, so a re-render keeps them and the fold keeps
+ * working from the same values; later damage parts (index 1 and up) stay in the fold.
+ */
+function bonusHTML(s) {
+  const dmgVal = s.form.damageSituational[0] ?? '';
+  const dmgLabel = () => {
+    const rows = damageRows(s.damageRolls ?? [], safe(() => foundry.utils.mergeObject(CONFIG.DND5E.damageTypes, CONFIG.DND5E.healingTypes, {inplace: false}), {}));
+    return `${localize('DND5E.RollSituationalBonus', 'Situational Bonus')}${rows.length > 1 && rows[0].typeLabel ? ` (${rows[0].typeLabel})` : ''}`;
+  };
+  if (s.step === 'attack' && s.kind === 'attack') {
+    if (!hasDamage(s.activity)) return `<div class="agp-bonus">${situationalHTML('situational', s.form.situational, '', {placeholder: true})}</div>`;
+    return `<fieldset class="agp-bonus agp-bonus--two"><legend>${E(localize('DND5E.RollSituationalBonus', 'Situational Bonus'))}</legend>`
+      + `${situationalHTML('situational', s.form.situational, '', {label: 'Attack roll', placeholder: true})}${situationalHTML('roll.0.situational', dmgVal, '', {label: 'Damage', placeholder: true})}</fieldset>`;
+  }
+  if (s.step === 'result' && s.kind === 'attack' && hasDamage(s.activity)) return `<div class="agp-bonus">${situationalHTML('roll.0.situational', dmgVal, '', {label: `${localize('DND5E.RollSituationalBonus', 'Situational Bonus')} (damage)`, placeholder: true})}</div>`;
+  if (s.step === 'damage') return `<div class="agp-bonus">${situationalHTML('roll.0.situational', dmgVal, '', {label: dmgLabel(), placeholder: true})}</div>`;
+  return '';
 }
 function bannerFor(a) {
   const o = a.hit.overall;
@@ -1043,7 +1181,7 @@ function damagePreview(s) {
 function damageAverage(rows) {
   if (!rows.length) return null;
   let avg = 0, crit = 0;
-  for (const r of rows) { const a = averageFormula(r.formula); if (a.avg === null) return {avg: null, critAvg: null}; avg += a.avg; crit += a.critAvg; }
+  for (const r of rows) { const a = averageFormula(r.formula); if (a.avg === null) return {avg: null, critAvg: null, reason: averageReason(r.formula)}; avg += a.avg; crit += a.critAvg; }
   return {avg, critAvg: crit};
 }
 const typeLabelOf = t => typeInfo(t).label;
@@ -1100,7 +1238,7 @@ function attackTileModel(s, cards, preview) {
   const formula = s.attack?.formula || safe(() => attackBuild(s)[0]?.formula, '') || '';
   const toHit = toHitParts(formula);
   return attackTiles({toHit, mode: s.attack?.roll?.options?.advantageMode ?? s.form.mode, triple: s.form.toggles.tripleAdvantage === true, critMin: safe(() => s.activity.criticalThreshold, 20),
-    damage: preview.avg === null ? null : {avg: preview.avg, critAvg: preview.critAvg}, targets: cards.map(c => c.view)});
+    damage: preview.avg === null ? (preview.reason ? {avg: null, reason: preview.reason} : null) : {avg: preview.avg, critAvg: preview.critAvg}, targets: cards.map(c => c.view)});
 }
 function saveModel(s) {
   const info = saveInfo(s.activity, a => safe(() => CONFIG.DND5E.abilities[a]?.label, '') || a);
@@ -1146,7 +1284,7 @@ function damageModel(s, preview) {
 function foldBody(s) {
   if (s.step === 'damage') {
     const rows = damageRows(s.damageRolls ?? [], safe(() => foundry.utils.mergeObject(CONFIG.DND5E.damageTypes, CONFIG.DND5E.healingTypes, {inplace: false}), {}));
-    const sit = rows.map(r => situationalHTML(`roll.${r.index}.situational`, s.form.damageSituational[r.index] ?? '', rows.length > 1 ? r.typeLabel : '')).join('');
+    const sit = rows.filter(r => r.index > 0).map(r => situationalHTML(`roll.${r.index}.situational`, s.form.damageSituational[r.index] ?? '', r.typeLabel)).join('');
     const crit = s.crit ?? {reasons: [], hints: []};
     const reason = s.form.crit ? (s.form.touched.crit ? 'Ticked by you.' : crit.reasons.join(' ')) : (s.form.touched.crit ? 'Unticked by you.' : '');
     const critHtml = s.allowCritical === false ? '' : `<div class="agp-toggle"><label class="ag-field ag-field--inline"><input type="checkbox" name="toggle:critical" data-agp-toggle="critical"${s.form.crit ? ' checked' : ''}> ${E(localize('DND5E.CriticalHit', 'Critical Hit'))}</label>`
@@ -1158,7 +1296,7 @@ function foldBody(s) {
     const abilityOpts = (o.abilityOptions ?? []).length > 1 ? o.abilityOptions : [];
     const fields = [['ability', 'Ability', abilityOpts], ['attackMode', 'Attack mode', o.attackModeOptions ?? []], ['ammunition', 'Ammunition', o.ammunitionOptions ?? []], ['mastery', 'Mastery', o.masteryOptions ?? []]]
       .filter(([, , list]) => list.length).map(([k, l, list]) => selectField(k, l, list.map(x => ({value: x.value, label: x.label})), s.form.selects[k])).join('');
-    return `<div class="agp-formula"><span class="agp-label">Attack roll</span><code data-agp-formula>${E(safe(() => attackBuild(s)[0]?.formula, '') || '')}</code></div>${fields}${situationalHTML('situational', s.form.situational)}${rollModeHTML(s)}${modeHTML(s)}${optionsHTML(s, 'attack')}${damageExtrasHTML(s)}${effectsHTML(s)}`;
+    return `<div class="agp-formula"><span class="agp-label">Attack roll</span><code data-agp-formula>${E(safe(() => attackBuild(s)[0]?.formula, '') || '')}</code></div>${fields}${rollModeHTML(s)}${modeHTML(s)}${optionsHTML(s, 'attack')}${damageExtrasHTML(s)}${effectsHTML(s)}`;
   }
   if (s.step === 'result' && hasDamage(s.activity)) return `${damageExtrasHTML(s)}${rollModeHTML(s)}`;
   return '';
@@ -1203,23 +1341,23 @@ function surfaceFooter(s) {
   let note = '';
   if (s.step === 'attack') note = rollChoice() === 'both' && hasDamage(s.activity) ? 'Remembers your last choice: Roll attack and damage.' : '';
   else if (s.step === 'result' && hasDamage(s.activity)) note = a?.hit.overall === 'miss' ? 'Damage not rolled because the attack missed.' : 'It hit: roll damage now, or close.';
-  const arm = terminalState(s) && autoCloseOn() && !closer.kept && !closer.paused;
+  const arm = terminalState(s) && !pendingOf(s).length && autoCloseOn() && !closer.kept && !closer.paused;
   const status = s.ui.note || [note, statusLine({step: 'terminal', autoCloseOn: arm, kept: closer.kept})].filter(Boolean).join(' ');
   return {f, status};
 }
 function surfaceBody(s) {
   const preview = damagePreview(s);
   const avg = damageAverage(preview);
-  const p = {rows: preview, avg: avg?.avg ?? null, critAvg: avg?.critAvg ?? null};
+  const p = {rows: preview, avg: avg?.avg ?? null, critAvg: avg?.critAvg ?? null, reason: avg?.reason ?? ''};
   const cards = targetCards(s, p);
   const views = cards.map(c => c.view);
-  const tiles = s.kind === 'attack' ? attackTileModel(s, cards, p) : effectTiles({kind: s.type, save: saveModel(s), targets: views, damage: avg ? {avg: p.avg, critAvg: p.critAvg} : null});
+  const tiles = s.kind === 'attack' ? attackTileModel(s, cards, p) : effectTiles({kind: s.type, save: saveModel(s), targets: views, damage: avg?.avg != null ? {avg: p.avg, critAvg: p.critAvg} : (p.reason ? {avg: null, reason: p.reason} : null)});
   const sources = rerollSourcesFor(s);
   const bar = s.ui.ask ? rerollBar({sources, chosen: s.ui.source, dontAsk: false, state: s.reroll ?? {}}) : null;
   const fold = foldBody(s);
   const heading = s.type === 'heal' ? 'Healing' : cards.length > 1 ? 'Targets' : 'Target';
   const inner = `${s.multi ? sequenceHTML(s.multi.run) : ''}${tilesHTML(tiles)}${contextHTML(contextModel(s, cards))}${resultHTML(resultModel(s))}${targetsHTML(cards, heading)}${effectsAskHTML(s)}${damageHTML(damageModel(s, p))}`
-    + (fold ? foldHTML({open: s.ui.fold === true, label: 'Roll options', body: fold}) : '') + rerollBarHTML(bar);
+    + bonusHTML(s) + (fold ? foldHTML({open: s.ui.fold === true, label: 'Roll options', body: fold}) : '') + rerollBarHTML(bar);
   return inner.trim() ? `<form class="agp-form" id="agp-form" data-agp-form autocomplete="off">${inner}</form>` : '';
 }
 function historyPop(s) {
@@ -1287,7 +1425,7 @@ export function panelHelpHtml() {
     + `<li><strong>Reroll…</strong> opens one bar for Heroic Inspiration (you keep the replacement roll) and Lucky (you keep the higher roll); confirm there. <strong>Don't ask again</strong> hides the offer until Foundry reloads. It posts a second attack roll marked as a reroll and uses no ammunition. Halfling Lucky is already built into the roll.</li>`
     + `<li><strong>Reminders</strong> are short notes about long range, a hostile creature next to you, Prone and unseen creatures, and weapon mastery. They never change a roll.</li>`
     + `<li>Hide any of these for yourself in Rolls, Combat Rolls panel, Panel options.</li>`
-    + `<li>Esc closes the panel without rolling.</li></ul>`;
+    + `<li><strong>Situational Bonus</strong> is under the damage: <em>Attack roll</em> goes on the d20, <em>Damage</em> on the damage (also the damage of Roll attack and damage). It is kept for that roll only.</li><li>Esc closes the panel. While a roll is pending (a hit with no damage yet, a set-up damage roll, an open offer) closing asks first; <strong>Keep rolling</strong> is the default. <strong>Reopen last roll</strong> in the History window brings back the last roll you closed.</li></ul>`;
 }
 
 /* ---------- binding ---------- */
@@ -1315,7 +1453,7 @@ function refreshTiles(content, s) {
   const tiles = content.querySelector?.('.agp-tiles'), ctx = content.querySelector?.('.agp-ctx');
   if (!tiles && !ctx) return;
   const preview = damagePreview(s), avg = damageAverage(preview), cards = targetCards(s, {rows: preview, avg: avg?.avg ?? null, critAvg: avg?.critAvg ?? null});
-  if (tiles) tiles.outerHTML = tilesHTML(attackTileModel(s, cards, {avg: avg?.avg ?? null, critAvg: avg?.critAvg ?? null}));
+  if (tiles) tiles.outerHTML = tilesHTML(attackTileModel(s, cards, {avg: avg?.avg ?? null, critAvg: avg?.critAvg ?? null, reason: avg?.reason ?? ''}));
   if (ctx) ctx.outerHTML = contextHTML(contextModel(s, cards));
 }
 function bindPanel(content) {
@@ -1328,7 +1466,7 @@ function bindPanel(content) {
   content.addEventListener('keydown', ev => {
     if (ev.key !== 'Escape' || ev.defaultPrevented) return;
     ev.preventDefault();
-    if (s.ui?.menu || s.ui?.hist || s.ui?.ask) { s.ui.menu = s.ui.hist = s.ui.ask = false; panel?.render(); } else cancel();
+    if (s.ui?.menu || s.ui?.hist || s.ui?.ask) { s.ui.menu = s.ui.hist = s.ui.ask = false; panel?.render(); } else void requestClose(s, {via: 'close'});
   });
   content.addEventListener('click', ev => { if (s.ui?.menu && !ev.target?.closest?.('.agp-split')) { s.ui.menu = false; panel?.render(); } });
   form?.addEventListener('input', ev => {
@@ -1372,8 +1510,8 @@ const remember = (key, value) => { try { game.settings.set(ID, key, value)?.catc
 export function runAction2(s, a, b = null) {
   const ui = s.ui;
   switch (a) {
-    case 'agp-cancel': case 'agp-close': cancel(); return;
-    case 'agp-done': doneNow(); return;
+    case 'agp-cancel': case 'agp-close': return requestClose(s, {via: 'close'});
+    case 'agp-done': return requestClose(s, {via: 'done'});
     case 'agp-keep': closer.keep(); ui.menu = false; panel?.render(); return;
     case 'agp-back': backToResult(s); return;
     case 'agp-submit': submitDamage(s); return;
