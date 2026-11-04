@@ -96,13 +96,16 @@ export const SKIN_TOKEN_NAMES=Object.freeze(['--ag-surface','--ag-surface-sunken
   '--ag-border','--ag-accent','--ag-accent-contrast','--ag-danger','--ag-ok','--ag-warn','--ag-focus','--ag-bg','--ag-panel']);
 const DEFAULT_TOKENS=skinTokens({surface:'#17191d',sunken:'#111316',raised:'#1f2227',text:'#ece6dc',muted:'#a7a197',
   border:'#34373d',accent:'#d2a86a',onAccent:'#1a1408',danger:'#e0817a',ok:'#7cc19a',warn:'#e5b85c',focus:'#f0cf94'});
+// --ag-border is the resting edge of every button, input and select (styles/ag-ui.css), so Parchment carries it at 3:1 or more against all three
+// surfaces (0.111.2, WCAG 1.4.11; v540-skin-contrast.test.mjs). High Contrast and Moss Plum (whose sheet paints controls with --ag-border-strong) already did.
+// Standard keeps the kit's default border (identical in every module's styles/ag-ui.css), so changing it is a kit-wide change.
 // Four skins ship (0.111.0). Ids are permanent. A saved choice naming a retired skin is never rewritten or deleted: readers treat it as unknown and
 // fall back (see getState), so it comes back to life if the id is ever restored. Each skin declares its scheme ('dark' | 'light'), which is
 // written to html[data-ag-scheme] next to data-ag-skin; v540-skin-contrast.test.mjs checks the declared scheme against the tokens.
 const SKINS = Object.freeze([
   Object.freeze({id:'ag-default',label:'Ashen Gate — Standard',description:'Warm gold on charcoal',scheme:'dark',tokens:DEFAULT_TOKENS}),
   Object.freeze({id:'ag-parchment',label:'Ashen Gate — Parchment',description:'Light parchment with ink and bronze',scheme:'light',tokens:skinTokens({
-    surface:'#f4efe6',sunken:'#fbf8f2',raised:'#ebe3d6',text:'#2a241d',muted:'#6a5f52',border:'#cfc2ae',
+    surface:'#f4efe6',sunken:'#fbf8f2',raised:'#ebe3d6',text:'#2a241d',muted:'#6a5f52',border:'#857860',
     accent:'#734e21',onAccent:'#ffffff',danger:'#94352e',ok:'#25603b',warn:'#734f0c',focus:'#a5772b'})}),
   Object.freeze({id:'ag-high-contrast',label:'Ashen Gate — High Contrast',description:'Pure black and white with a bold yellow focus ring, for accessibility',scheme:'dark',tokens:skinTokens({
     surface:'#000000',sunken:'#000000',raised:'#141414',text:'#ffffff',muted:'#e2e2e2',border:'#a6a6a6',
