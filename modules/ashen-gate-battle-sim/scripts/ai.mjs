@@ -7,7 +7,7 @@
  */
 import {gapFt, pathTo, key} from './grid.mjs';
 import {placements} from './area.mjs';
-import {attackMods, autoFailSave} from './effects.mjs';
+import {attackMods, autoFailSave} from './ag-rules-conditions.mjs';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export const isUp = c => c.state === 'up';

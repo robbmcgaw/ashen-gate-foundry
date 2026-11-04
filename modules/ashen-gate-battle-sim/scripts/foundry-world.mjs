@@ -8,8 +8,9 @@ import {MODULE_ID, FLAG_RUN, AG_PANEL} from './constants.mjs';
 import {key as cellKey, footprint, gapFt} from './grid.mjs';
 import {isolateActor} from './isolate.mjs';
 import {AREA_SHAPES} from './area.mjs';
-import {validMultiattack, expandMultiattack} from './multiattack.mjs';
-import {saveEndsFor, saveEndsProblems, validSaveEnds, attackMods, autoFailSave, effectLinks, escapeInfo, expiryOf, applicableStatuses, conditionImmunities, ESCAPABLE, INCAPACITATING} from './effects.mjs';
+import {validMultiattack, saveEndsFor, saveEndsProblems, validSaveEnds} from './ag-rules-contracts.mjs';
+import {expandMultiattack} from './ag-rules-multiattack.mjs';
+import {attackMods, autoFailSave, effectLinks, escapeInfo, expiryOf, applicableStatuses, conditionImmunities, ESCAPABLE, INCAPACITATING} from './ag-rules-conditions.mjs';
 
 const SUPPORTED = new Set(['attack', 'save', 'damage', 'heal']);
 const SKIP_REASONS = {
