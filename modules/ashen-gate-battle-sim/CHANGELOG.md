@@ -1,3 +1,18 @@
+## 0.9.0 — 2026-11-04
+
+**Run screen: Ladder, Armies and Table views, four speeds, and a collapsible log.**
+
+- **View switch** on Run (a segmented control: Ladder, Armies, Table; default Ladder; kept per user on this device). Switching redraws only the views, in place: the fight does not pause or restart, and scroll positions and focus stay put. All three are drawn from one view-model, so they show the same facts.
+  - **Ladder:** a vertical turn order from the highest initiative, the creature acting expanded, creatures that have acted this round faded and marked Acted, with recent actions and the sides beside it.
+  - **Armies:** a column per side with a crest header, standing count, damage dealt and a slim team hit-point bar; slim hit-point lines per creature.
+  - **Table:** round portraits (the token image, or the initial) in a row per side, a hit-point ring, an initiative tag and a caption under each token, with the sim's advice as one captioned strip. In the Battle Ledger look it uses slate and brass tokens of its own (`--bsim-t-*`, light and dark); otherwise it uses the kit's tokens.
+- **Common to all three:** round and whose turn it is at the top; status, view, speed, Pause/Resume, Step and Stop; a **Now acting / Last action** strip (the sim's plan for the creature acting and the last action in one line); per creature the name, side, hit points as numbers with a bar or ring and a word, AC, initiative, and conditions, concentration, Down, Dead, Acting as text chips; the objectives row.
+- **Log** moved to the bottom of Run, **latest first**, with **Hide log** / **Show log** (remembered). "Why" stays behind an expander on each line.
+- **Speeds: 1x, 3x, 10x, Instant** (replacing Watch, Fast, Instant). Pacing already existed: a wait after every action (Watch 700 ms, Fast 150 ms, Instant none). 1x is that 700 ms; 3x is 233 ms; 10x is 70 ms; animation and panning stay at 1x only, and not at all when the device asks for reduced motion. **Instant** draws nothing during the fight and draws everything once at the end (it used to redraw each round); it gives the window a turn every few actions so Pause, Step and Stop still work. Changing the speed applies to the next action; leaving Instant mid-fight brings the screen up to date. A 0.8.0 setting of Watch or Fast from the API maps to 1x or 3x; a stored 0.8.0 speed choice falls back to 1x.
+- **Replaced:** the 0.8.0 Combatants list (with its Roster/Initiative switch) and the Battle Ledger round shield and side tiles. Their facts are in the new views.
+- Results is unchanged. No flags, combat data contract, saved setups or shared ag-rules files changed; new choices are per-user client memory only, with no migration.
+- The Battle Ledger look styles the three layouts (heraldic Armies headers, brass-and-slate Table). The new Run rules in the default look use kit tokens only.
+
 ## 0.8.0 — 2026-11-04
 
 **The Battle Ledger look.**

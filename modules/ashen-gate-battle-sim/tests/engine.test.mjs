@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createEngine, outcome} from '../scripts/engine.mjs';
+import {createEngine, outcome, DELAYS} from '../scripts/engine.mjs';
 import {buildReport, summaryText} from '../scripts/report.mjs';
 import {describe} from '../scripts/log.mjs';
 import {creature, fakeWorld, setupFor, bow, sword, mend} from './fake-world.mjs';
@@ -158,20 +158,29 @@ test('a Second Wind style heal (bonus action, self) is used when the creature is
   assert.ok(!w.log.performs.some(p => p[0] === 'a2' && p[1] === 'sw'));
 });
 
-test('speeds differ: Watch pauses 700 ms and pans, Fast pauses 150 ms without panning, Instant never waits', async () => {
+test('speeds differ: 1x pauses 700 ms and pans, 3x and 10x divide the wait without panning, Instant never waits', async () => {
   const mk = () => [creature('a1', 'A', 'a', {i: 0, j: 0}, {hp: 40, maxHp: 40}), creature('b1', 'B', 'b', {i: 0, j: 1}, {hp: 6, maxHp: 6})];
   const out = {};
-  for (const speed of ['watch', 'fast', 'instant']) {
+  for (const speed of ['1x', '3x', '10x', 'instant']) {
     const w = fakeWorld(mk(), {rolls: Array(20).fill(15)});
     await createEngine({world: w, setup: setupFor(['a', 'b'], {pan: true}), speed: () => speed}).run();
     out[speed] = w.log;
   }
-  assert.ok(out.watch.sleeps.length > 0 && out.watch.sleeps.every(ms => ms === 700));
-  assert.ok(out.fast.sleeps.length === out.watch.sleeps.length && out.fast.sleeps.every(ms => ms === 150));
+  assert.ok(out['1x'].sleeps.length > 0 && out['1x'].sleeps.every(ms => ms === 700));
+  assert.ok(out['3x'].sleeps.length === out['1x'].sleeps.length && out['3x'].sleeps.every(ms => ms === 233));
+  assert.ok(out['10x'].sleeps.length === out['1x'].sleeps.length && out['10x'].sleeps.every(ms => ms === 70));
   assert.equal(out.instant.sleeps.length, 0);
-  assert.ok(out.watch.focus.length > 0, 'Watch pans');
-  assert.equal(out.fast.focus.length, 0, 'Fast does not pan');
-  assert.equal(out.instant.focus.length, 0);
+  assert.ok(out['1x'].focus.length > 0, '1x pans');
+  for (const k of ['3x', '10x', 'instant']) assert.equal(out[k].focus.length, 0, `${k} does not pan`);
+  assert.deepEqual(DELAYS, {'1x': 700, '3x': 233, '10x': 70, instant: 0});
+});
+test('speeds from 0.8.0 still work: watch is 1x and fast is 3x', async () => {
+  const mk = () => [creature('a1', 'A', 'a', {i: 0, j: 0}, {hp: 40, maxHp: 40}), creature('b1', 'B', 'b', {i: 0, j: 1}, {hp: 6, maxHp: 6})];
+  for (const [old, ms] of [['watch', 700], ['fast', 233]]) {
+    const w = fakeWorld(mk(), {rolls: Array(20).fill(15)});
+    await createEngine({world: w, setup: setupFor(['a', 'b']), speed: () => old}).run();
+    assert.ok(w.log.sleeps.length > 0 && w.log.sleeps.every(x => x === ms), old);
+  }
 });
 
 test('the chat summary includes the skipped table and the writes list', async () => {

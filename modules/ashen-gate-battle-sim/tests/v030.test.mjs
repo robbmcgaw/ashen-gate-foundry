@@ -4,7 +4,7 @@ import {createFoundryWorld} from '../scripts/foundry-world.mjs';
 import {createEngine} from '../scripts/engine.mjs';
 import {buildReport, summaryText} from '../scripts/report.mjs';
 import {fullReportText, describeOption} from '../scripts/report-text.mjs';
-import {windowHtml, combatantsListHtml, hpBand, hpBar, bannerHtml} from '../scripts/view.mjs';
+import {windowHtml, runHtml, hpBand, hpBar, bannerHtml} from '../scripts/view.mjs';
 import {normalizeSetup} from '../scripts/plan.mjs';
 import {creature, fakeWorld, setupFor, sword, bite, multi, breath} from './fake-world.mjs';
 
@@ -131,19 +131,21 @@ test('health bars say the state in words: Healthy, Bloodied, Critical, Down, Sta
   assert.match(w('up', 5), /5\/10 \+3 temp/);
   assert.match(w('up', 5), /aria-valuenow="5"/);
 });
-test('Combatants panel: grouped by side, initiative order, state words, conditions and concentration with text, no raw ids', () => {
+test('Run views: grouped by side, state words, conditions and concentration with text, no raw ids, in all three layouts', () => {
   const list = [
     {id: 'rawid1', name: '[TEST] Bran', side: 'a', img: 'bran.webp', hp: 12, maxHp: 20, tempHp: 0, ac: 16, state: 'up', statuses: ['prone', 'concentrating'], initiative: 9},
     {id: 'rawid2', name: '[TEST] Mira', side: 'a', img: '', hp: 0, maxHp: 15, tempHp: 0, ac: 12, state: 'down', statuses: [], initiative: 17, death: {success: 1, failure: 2}},
     {id: 'rawid3', name: '[TEST] Goblin', side: 'b', img: '', hp: 0, maxHp: 7, tempHp: 0, ac: 13, state: 'dead', statuses: [], initiative: 12}];
-  const sides = [{key: 'a', name: 'Party'}, {key: 'b', name: 'Ashen'}];
-  const html = combatantsListHtml({list, sides, activeId: 'rawid1', order: 'initiative', statusInfo: id => ({name: id === 'prone' ? 'Prone' : id, img: 'prone.svg'})});
-  assert.ok(html.indexOf('[TEST] Mira') < html.indexOf('[TEST] Bran'), 'sorted by initiative within the side');
-  assert.ok(html.indexOf('Party') < html.indexOf('Ashen'));
-  for (const w of ['Acting', 'Down', 'Dead', 'Concentrating', 'Prone', 'Initiative 17', 'Death saves: 1 of 3 successes, 2 of 3 failures', 'AC 16']) assert.ok(html.includes(w), w);
-  assert.doesNotMatch(html, /rawid/);
-  assert.match(combatantsListHtml({list: [], sides}), /No combatants yet/);
-  assert.ok(combatantsListHtml({list, sides, order: 'roster'}).indexOf('[TEST] Bran') < combatantsListHtml({list, sides, order: 'roster'}).indexOf('[TEST] Mira'));
+  const draft = normalizeSetup({sides: [{key: 'a', name: 'Party'}, {key: 'b', name: 'Ashen'}]}, []);
+  for (const view of ['ladder', 'armies', 'table']) {
+    const html = runHtml({run: {status: 'running', round: 2, events: []}, draft, combatants: list, activeId: 'rawid1', view, speed: '1x', statusInfo: id => ({name: id === 'prone' ? 'Prone' : id, img: 'prone.svg'})});
+    assert.ok(html.indexOf('Party') < html.indexOf('Ashen') || view === 'ladder', `${view}: sides in order`);
+    for (const w of ['Acting', 'Down', 'Dead', 'Concentrating', 'Prone', 'Death saves: 1 of 3 successes, 2 of 3 failures', 'AC 16', '[TEST] Mira']) assert.ok(html.includes(w), `${view}: ${w}`);
+    assert.match(html, view === 'table' ? /Init 17/ : /Initiative 17/);
+    assert.doesNotMatch(html, /rawid/);
+  }
+  const empty = runHtml({run: {status: 'idle', round: 0, events: []}, draft, combatants: [], view: 'ladder'});
+  assert.match(empty, /Nothing has run yet/);
 });
 test('the Sides tab has the disposition table and the death save choice; the Creatures tab can follow a disposition or sit out', () => {
   const draft = normalizeSetup({}, ['t1']);

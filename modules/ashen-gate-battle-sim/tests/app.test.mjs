@@ -111,24 +111,27 @@ test('rules tab has the flag-write toggle (off by default); run tab discloses ot
   assert.match(res, /Writes to real actors/); assert.match(res, /Blocked a flag write on the real actor Quest/);
 });
 
-test('Instant redraws the running report once per round; Fast and Watch append line by line', () => {
+test('Instant draws nothing until the end, then once; the other speeds put each line on top of the log', () => {
   const mkApp = speed => {
     const app = new BattleSimApp({}, {env: {game: {user: {isGM: true, id: 'u'}, scenes: [], combats: [], users: []}, canvas: {scene: null}}, api: () => ({lastRun: () => null, readSetup: () => ({})})});
-    const log = {innerHTML: '', scrollTop: 0, scrollHeight: 100, clientHeight: 50, inserts: 0, insertAdjacentHTML() { this.inserts++; }, querySelectorAll: () => [], };
-    Object.defineProperty(app, 'element', {value: {querySelector: sel => (sel === '.bsim-log' ? log : null)}});
+    const log = {innerHTML: '', scrollTop: 0, scrollHeight: 100, clientHeight: 50, inserts: [], insertAdjacentHTML(where, html) { this.inserts.push(where); }, querySelectorAll: () => [], };
+    Object.defineProperty(app, 'element', {value: {querySelector: sel => (sel === '.bsim-log' ? log : null), querySelectorAll: () => []}});
     app.tab = 'run'; app.speed = speed;
     return {app, log};
   };
   const turn = {kind: 'turn', actor: {id: 'a', name: '[TEST] Bran', side: 'a'}};
   const inst = mkApp('instant');
   inst.app.onEvent({kind: 'start', sides: [], creatures: []});
-  inst.app.onEvent(turn); inst.app.onEvent(turn);
-  assert.equal(inst.log.inserts, 0); assert.equal(inst.log.innerHTML, '', 'nothing drawn during the round');
-  inst.app.onEvent({kind: 'round', round: 2});
-  assert.match(inst.log.innerHTML, /\[TEST\] Bran&#39;s turn/, 'caught up at the round start');
-  const fast = mkApp('fast');
-  fast.app.onEvent(turn);
-  assert.equal(fast.log.inserts, 1);
+  inst.app.onEvent(turn); inst.app.onEvent(turn); inst.app.onEvent({kind: 'round', round: 2});
+  assert.equal(inst.log.inserts.length, 0); assert.equal(inst.log.innerHTML, '', 'nothing drawn during the fight, not even at a round start');
+  inst.app.onEvent({kind: 'end', winner: null, reason: 'x', stopped: true});
+  assert.match(inst.log.innerHTML, /\[TEST\] Bran&#39;s turn/, 'caught up at the end');
+  assert.ok(inst.log.innerHTML.indexOf('Stopped') < inst.log.innerHTML.indexOf('Bran'), 'newest first');
+  for (const speed of ['10x', '3x', '1x']) {
+    const m = mkApp(speed);
+    m.app.onEvent(turn);
+    assert.deepEqual(m.log.inserts, ['afterbegin'], speed);
+  }
 });
 
 test('rules tab: the five AI priorities are folds in priority order, each with its switches, all on by default', () => {

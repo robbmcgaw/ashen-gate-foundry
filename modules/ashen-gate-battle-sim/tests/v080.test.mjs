@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {decideSkin, skinStatusText, registerSkinSetting, readUseDefault, readManagerSkin, applySkinAttribute, watchManagerSkin, SKIN, USE_DEFAULT_SETTING, MANAGER_DEFAULT_SKIN} from '../scripts/skin.mjs';
-import {windowHtml, scoreHtml, sideScores, objectiveRows, verdictHtml, ledgersHtml, matchMvp, combatantsListHtml, setupHtml} from '../scripts/view.mjs';
+import {windowHtml, runHtml, sideScores, objectiveRows, verdictHtml, ledgersHtml, matchMvp, setupHtml} from '../scripts/view.mjs';
 import {normalizeSetup} from '../scripts/plan.mjs';
 import {MODULE_ID, VERSION} from '../scripts/constants.mjs';
 import {creature, fakeWorld, setupFor} from './fake-world.mjs';
@@ -86,7 +86,7 @@ test('the setting is per client and defaults to off, so the Battle Ledger look s
   assert.equal(ns, 'ashen-gate-battle-sim'); assert.equal(key, 'useDefaultLook');
   assert.equal(o.scope, 'client'); assert.equal(o.type, Boolean); assert.equal(o.default, false); assert.equal(o.name, 'Use the default look');
   assert.equal(readUseDefault({settings: {get: () => { throw new Error('unregistered'); }}}), false);
-  assert.equal(VERSION, '0.8.0');
+  assert.equal(VERSION, '0.9.0');
 });
 
 /* ---------- 3. The stylesheet ---------- */
@@ -128,13 +128,13 @@ test('the skin file writes colour only in --bsim-* token declarations, and loads
   assert.doesNotMatch(body, /url\((?!["']?(?:data:image\/svg|fonts\/[\w.-]+\.woff2["']?\)))/, 'nothing external is loaded: data: SVG masks and the module\'s own fonts only');
   assert.doesNotMatch(body, /@import/);
   assert.doesNotMatch(body, /animation\s*:|@keyframes/, 'no decorative animation at all; the width transition is inside prefers-reduced-motion: no-preference');
-  assert.match(css, /prefers-reduced-motion: no-preference\)\{\s*\.bsim-app\[data-bsim-skin="ledger"\] \.bsim-tile__bar>i/);
+  assert.match(css, /prefers-reduced-motion: no-preference\)\{\s*\.bsim-app\[data-bsim-skin="ledger"\] :is\(\.bsim-hpbar/);
 });
 test('tokens are defined only under the attribute, and light and dark define the same names', () => {
   const blocks = [...css.matchAll(/(^|\n)((?:@media[^{]*\{\s*)?\.bsim-app\[data-bsim-skin="ledger"\][^{]*)\{([^}]*)\}/g)];
   const names = body => new Set([...body.matchAll(/(--bsim-(?!m-)[a-z0-9-]+)\s*:/g)].map(m => m[1]));
-  const color = new Set([...css.matchAll(/--bsim-([a-z0-9-]+):#/g)].map(m => `--bsim-${m[1]}`));
-  const dark = blocks.filter(b => /theme-dark|:not\(\.theme-light\)/.test(b[2])).map(b => names(b[3]));
+  const color = new Set([...css.matchAll(/--bsim-(?!t-)([a-z0-9-]+):#/g)].map(m => `--bsim-${m[1]}`));
+  const dark = blocks.filter(b => /theme-dark|:not\(\.theme-light\)/.test(b[2]) && !/tablemap/.test(b[2])).map(b => names(b[3]));
   assert.equal(dark.length, 2, 'a .theme-dark block and a prefers-color-scheme fallback');
   for (const d of dark) for (const n of color) assert.ok(d.has(n) || n === '--bsim-r', `dark is missing ${n}`);
   assert.doesNotMatch(stripComments(css).split(SCOPE)[0], /--bsim-/, 'no token before the first scoped rule');
@@ -178,38 +178,29 @@ async function finishedFight() {
 const ctx = (over = {}) => ({version: VERSION, tab: 'run', subtab: 'scene', speed: 'watch', draft: normalizeSetup({}, []), tokens: [], counts: {}, dirty: false, running: false, selectedToken: null,
   run: {status: 'idle', round: 0, events: []}, report: null, scene: {id: 'S', name: '[TEST] Arena', sim: {kind: 'copy'}}, simScenes: [], blocked: '', runBlocked: '', combatants: [], skin: {skin: SKIN, reason: 'on'}, ...over});
 
-test('Run: round shield, a tile per side with standing, damage and team HP, and an objective row with an icon and a word', () => {
+test('Run: objectives keep an icon and a word; side scores count standing, damage and team HP', () => {
   const draft = normalizeSetup({sides: [{key: 'a', name: 'Party'}, {key: 'b', name: 'Raiders', objective: {kind: 'holdout', rounds: 3}}]}, []);
   const combatants = [{id: 'x1', name: '[TEST] Vael', side: 'a', hp: 20, maxHp: 30, state: 'up'}, {id: 'x2', name: '[TEST] Mirren', side: 'a', hp: 0, maxHp: 10, state: 'down'}, {id: 'y1', name: '[TEST] Brute', side: 'b', hp: 0, maxHp: 40, state: 'dead'}];
   const stats = new Map([['x1', {dealt: 12, taken: 4, kills: 1}], ['x2', {dealt: 3, taken: 10, kills: 0}]]);
   const events = [{kind: 'objective', phase: 'start', side: 'b', sideName: 'Raiders', text: 'Hold out for 3 rounds.'}, {kind: 'objective', phase: 'round', round: 2, side: 'b', sideName: 'Raiders', text: 'Round 2 of 3, 0 standing.'}];
-  const html = scoreHtml({draft, run: {status: 'running', round: 2, events}, combatants, stats});
-  assert.match(html, /aria-label="Round 2 of 30"/); assert.match(html, />02<small> \/ 30</);
-  assert.match(html, /1 of 2 standing · 15 damage/); assert.match(html, /Team HP 20\/40/); assert.match(html, /0 of 1 standing · 0 damage/);
-  assert.match(html, /bsim-tile bsim-side--b is-out/, 'a side with nobody standing is marked, with its text');
-  assert.match(html, /data-crest="shield"/); assert.match(html, /data-crest="sword"/);
-  assert.match(html, /Raiders<\/b><span>Hold out\. Round 2 of 3, 0 standing\./);
-  assert.match(html, /<span class="bsim-obj__state is-prog"><span class="bsim-ic" data-ic="prog" aria-hidden="true"><\/span>In progress<\/span>/);
-  assert.doesNotMatch(html, /Party<\/b>/, 'the default objective is not listed');
+  const scores = sideScores({sides: draft.sides, combatants, stats});
+  assert.deepEqual(scores.map(s => [s.standing, s.total, s.hp, s.max, s.dealt]), [[1, 2, 20, 40, 15], [0, 1, 0, 40, 0]]);
+  for (const view of ['ladder', 'armies', 'table']) {
+    const html = runHtml({run: {status: 'running', round: 2, events}, draft, combatants, stats, view});
+    assert.match(html, /Round 2<small> of 30/);
+    assert.match(html, /Raiders<\/b><span>Hold out\. Round 2 of 3, 0 standing\./);
+    assert.match(html, /<span class="bsim-obj__state is-prog"><span class="bsim-ic" data-ic="prog" aria-hidden="true"><\/span>In progress<\/span>/);
+    assert.doesNotMatch(html, /Party<\/b><span>/, 'the default objective is not listed');
+    assert.match(html, /1 of 2 standing/); assert.match(html, /0 of 1 standing/);
+    assert.match(html, /data-crest="shield"/); assert.match(html, /data-crest="sword"/);
+  }
   const done = objectiveRows({sides: draft.sides, events: [...events, {kind: 'end', objective: {side: 'b', kind: 'holdout', result: 'lost'}}], finished: true});
   assert.deepEqual(done.map(o => [o.state, o.word]), [['failed', 'Failed']]);
   assert.deepEqual(objectiveRows({sides: draft.sides, events: [{kind: 'end', objective: {side: 'a', kind: 'protect', result: 'won'}}], finished: true}).map(o => o.word), ['Not achieved']);
   assert.equal(sideScores({sides: [{key: 'a', name: 'A'}], combatants: []})[0].max, 0);
   const win = windowHtml(ctx({draft, combatants, run: {status: 'running', round: 2, events}, running: true, stats}));
-  assert.match(win, /<div class="bsim-score bsim-skin-only" data-score>/);
-  assert.match(win, /Nothing has run yet|bsim-log/, 'the default look is still drawn');
-  assert.match(win, /AC -/, 'the Combatants panel still has its AC line');
-});
-
-test('Combatants: every status keeps its word and gains an icon; stats and a round medallion are skin-only', () => {
-  const sides = [{key: 'a', name: 'Party'}];
-  const list = [{id: 'x1', name: '[TEST] Vael', side: 'a', img: '', hp: 5, maxHp: 20, state: 'up', statuses: []}, {id: 'x2', name: '[TEST] Mirren', side: 'a', hp: 0, maxHp: 10, state: 'dead', statuses: []}];
-  const html = combatantsListHtml({list, sides, activeId: 'x1', stats: new Map([['x1', {dealt: 9, taken: 2, kills: 1}]])});
-  assert.match(html, /data-ic="act" aria-hidden="true"><\/span>Acting/); assert.match(html, /data-ic="dead" aria-hidden="true"><\/span>Dead/);
-  assert.match(html, /bsim-thumb" aria-hidden="true"><span class="bsim-skin-only">VA<\/span>/, 'initials come from the name without its [TEST] tag');
-  assert.match(html, /<span class="bsim-stat__v">9<\/span><span class="bsim-stat__k">Dmg<\/span>/);
-  assert.match(html, /Bloodied|Critical/); assert.match(html, /5\/20/); assert.match(html, /bsim-combatant is-out/);
-  assert.doesNotMatch(combatantsListHtml({list, sides}), /bsim-cstats/, 'no stats when none are given');
+  assert.match(win, /bsim-runroot/, 'the default look is still drawn');
+  assert.match(win, /AC -/, 'the creature lines still have their AC');
 });
 
 test('Results: verdict with Match MVP (damage only), banners winner first, a stat table with every column, words with every glyph', async () => {
@@ -251,14 +242,16 @@ test('Setup: an Appearance sub-tab with the setting, an Applies now badge and a 
   assert.doesNotMatch(setupHtml(ctx({subtab: 'appearance'})), /Ashen Gate \| Battle Sim/, 'a pane, not a second window');
 });
 
-test('the Run score updates in place (no full redraw) and the stats are the report\'s own', async () => {
+test('the live regions update in place and the stats are the report\'s own', async () => {
   const {events} = await finishedFight();
   const w = appWith({managerSkin: undefined, useDefault: false});
-  const el = {innerHTML: ''}; w.app.tab = 'run'; w.app.element = {dataset: {}, querySelector: s => (s === '[data-score]' ? el : null)};
+  const regions = {head: {innerHTML: ''}, body: {innerHTML: ''}};
+  const root = {querySelector: s => regions[/data-live="(\w+)"/.exec(s)?.[1]] ?? null, querySelectorAll: () => [], contains: () => false};
+  w.app.tab = 'run'; w.app.element = {dataset: {}, querySelector: s => (s === '.bsim-runroot' ? root : null)};
   w.app.scene = () => ({id: 'S', tokens: []}); w.app.draftFor = () => ({draft: normalizeSetup({}, []), saved: ''});
   w.app.run = {status: 'running', round: 3, events}; w.app.combatants = [];
-  w.app.updateScore();
-  assert.match(el.innerHTML, /aria-label="Round 3 of 30"/);
+  w.app.refreshLive();
+  assert.match(regions.head.innerHTML, /Round 3<small> of 30/);
   const stats = w.app.liveStats();
   const direct = buildReport(events).sides.flatMap(s => s.creatures);
   for (const x of direct) assert.equal(stats.get(x.id).dealt, x.dealt);

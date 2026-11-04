@@ -10,13 +10,14 @@
  * }
  */
 import {chooseAction, chooseLegendary, chooseSelfHeal, pickAttackTarget, targetPool, planMovement, provokedAttacks, shouldFlee, enemiesOf, bestOption, inRange} from './ai.mjs';
+import {normalizeSpeed} from './constants.mjs';
 import {reachable, key as cellKey, footprint} from './grid.mjs';
 import {checkObjectives, progressItems, describeObjective, newMemory} from './objectives.mjs';
 
 const STOP = Symbol('stop');
 const LOSE_TURN = ['incapacitated', 'paralyzed', 'stunned', 'unconscious', 'petrified'];
-/** Pause after each action, in ms. Watch also animates and pans; Fast pauses briefly; Instant never waits. */
-export const DELAYS = Object.freeze({watch: 700, fast: 150, instant: 0});
+/** Pause after each action, in ms. 1x animates and pans; 3x and 10x divide the wait (no animation); Instant never waits. */
+export const DELAYS = Object.freeze({'1x': 700, '3x': Math.round(700 / 3), '10x': 70, instant: 0});
 
 /** Who has won? Pure. creatures carry .side and .state ('up'|'down'|'dead'|'fled'). */
 export function outcome(creatures, {fledDefeated = true} = {}) {
@@ -29,7 +30,7 @@ export function outcome(creatures, {fledDefeated = true} = {}) {
   return {winner: up[0], reason: 'Every creature on the other sides has fallen or fled.'};
 }
 
-export function createEngine({world, setup, speed = () => 'watch', onEvent = () => {}, onState = () => {}, onSnapshot = () => {}, beforeCleanup = null, meta = null}) {
+export function createEngine({world, setup, speed = () => '1x', onEvent = () => {}, onState = () => {}, onSnapshot = () => {}, beforeCleanup = null, meta = null}) {
   const events = [];
   const state = {status: 'idle', round: 0, activeId: null, result: null};
   const ctl = {paused: false, stopped: false, waiters: []};
@@ -96,12 +97,18 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     const markers = await world.markers?.() ?? [];
     for (const it of progressItems({sides: objSides, creatures: snap, markers, cellFt: world.grid.cellFt, round, memory})) emit({kind: 'objective', phase, side: it.side, sideName: it.name, text: it.text});
   }
-  const pace = async () => { const ms = DELAYS[speed()] ?? 0; if (ms) await world.sleep(ms); };
+  let quick = 0;
+  const pace = async () => {
+    const ms = DELAYS[normalizeSpeed(speed())] ?? 0;
+    if (ms) { quick = 0; await world.sleep(ms); return; }
+    // Instant never waits, but it gives the window a turn every few actions so Stop, Pause and Step still land.
+    if (++quick % 4 === 0) await new Promise(r => setTimeout(r, 0));
+  };
 
   async function act(me, choice, view0, {opportunity = false} = {}) {
     if (choice.option.kind === 'multi') return actMulti(me, choice);
     await gate();
-    if (rules.pan && speed() === 'watch') await world.focus(me.id);
+    if (rules.pan && normalizeSpeed(speed()) === '1x') await world.focus(me.id);
     const res = await world.perform(me.id, choice.option, choice.targetId, {opportunity, targetIds: choice.targetIds, enchantItemId: choice.enchantItemId, reactions});
     if (!res?.ok) {
       unusable.add(`${me.id}:${choice.option.key}`);
@@ -171,7 +178,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     }
     let cursor = 0, done = true;
     const from = me.cell;
-    if (rules.pan && speed() === 'watch') await world.focus(me.id);
+    if (rules.pan && normalizeSpeed(speed()) === '1x') await world.focus(me.id);
     for (const p of [...prov, {step: path.length}]) {
       await gate();
       const seg = path.slice(cursor, p.step);

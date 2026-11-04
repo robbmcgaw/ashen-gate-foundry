@@ -2,7 +2,7 @@
  * Keeps the reader's place when the window redraws: the scroll position of every element marked data-keep="name" and the
  * focused control. Plain DOM calls only, so it is tested with stand-in elements.
  */
-const ATTRS = ['data-bind', 'data-action', 'data-token', 'data-speed', 'data-tab', 'data-scene'];
+const ATTRS = ['data-bind', 'data-action', 'data-token', 'data-speed', 'data-view', 'data-tab', 'data-scene'];
 const esc = s => (globalThis.CSS?.escape ? globalThis.CSS.escape(s) : String(s).replace(/["\\]/g, '\\$&'));
 
 /** A selector that finds the same control after a redraw, or null. */
