@@ -47,7 +47,7 @@ export function createPeriod(state, input, env) {
   const period = {
     id: nextId(state, 'DT-PER'), type: input.type, label, unit: env.cfg.unit, length: len.length, activities,
     participants: actors.map(actorId => ({actorId, extra: wholeIn(state.carry[actorId], 1, LIMITS.maxSlots) ? state.carry[actorId] : 0})),
-    carryOver, maxActivities: max, status: 'setup', requests: {}, events: [], notes: '', created: env.now(), closed: null,
+    carryOver, maxActivities: max, status: 'setup', campOpen: false, requests: {}, events: [], notes: '', created: env.now(), closed: null,
   };
   for (const id of actors) delete state.carry[id];
   state.periods[period.id] = period;
@@ -92,6 +92,19 @@ export function presentPeriod(state, env) {
   return p;
 }
 
+/**
+ * Whether the GM has opened the camp for the table (the flag a reload or a late joiner reads). It can only be turned on while the
+ * period is presented; closing the period turns it off.
+ */
+export function setCampOpen(state, open, env) {
+  const p = activePeriod(state);
+  if (typeof open !== 'boolean') refuse('The camp is either open or closed.');
+  if (open && (!p || p.status !== 'presented')) refuse('Present the downtime before opening the camp.');
+  if (!p) return null;
+  p.campOpen = open;
+  return p;
+}
+
 /** Closes the period. Requests still waiting are cancelled; unspent slots are kept for next time only when the period's carry over is on. */
 export function closePeriod(state, env) {
   const p = open(state);
@@ -104,6 +117,7 @@ export function closePeriod(state, env) {
     if (p.carryOver && unspent > 0) state.carry[part.actorId] = unspent; else delete state.carry[part.actorId];
   }
   p.status = 'closed';
+  p.campOpen = false;
   p.closed = env.now();
   state.activeId = null;
   event(state, p, env, {type: 'period', text: `${p.label} ended.`});

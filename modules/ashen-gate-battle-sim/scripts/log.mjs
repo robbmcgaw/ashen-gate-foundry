@@ -11,7 +11,8 @@ export function describe(ev) {
 }
 function describeBase(ev) {
   const a = ev.actor?.name ?? '', t = ev.target?.name ?? '';
-  const hp = ev.targetHp ? ` ${t} ${ev.targetHp.before} -> ${ev.targetHp.after} HP.` : '';
+  // A creature already at 0 HP stays at 0: say so, rather than "0 -> 0 HP". The hit is a failed death save (two for a critical hit).
+  const hp = !ev.targetHp ? '' : ev.targetHp.before === 0 && ev.targetHp.after === 0 && ev.kind !== 'heal' ? ` ${t} was already at 0 HP.` : ` ${t} ${ev.targetHp.before} -> ${ev.targetHp.after} HP.`;
   const opp = ev.opportunity ? 'makes an opportunity attack on' : 'attacks';
   switch (ev.kind) {
     case 'start': return {text: `Fight starts: ${ev.creatures.length} creatures on ${ev.sides.length} sides.`, why: '', tone: 'info'};
@@ -35,7 +36,7 @@ function describeBase(ev) {
       : `${a} makes a Constitution save to keep concentrating: ${ev.total} vs DC ${ev.dc} (${ev.damage} damage), ${ev.broken ? `failure, concentration ends${ev.ended?.length ? `; ${ev.ended.map(x => `${x.name} on ${x.targetName}`).join(', ')} ends` : ''}` : 'success'}.`, why: '', tone: ev.broken ? 'hit' : 'miss'};
     case 'effectEnd': return {text: `${a} is no longer ${ev.name}${ev.statuses?.length ? ` (${ev.statuses.join(', ')})` : ''}: ${ev.why}.`, why: '', tone: 'info'};
     case 'escape': return {text: `${a} tries to escape (${ev.skill}): ${ev.total} vs DC ${ev.dc}, ${ev.success ? `success, no longer ${ev.freed.join(' or ')}` : 'failure'}.`, why: ev.why, tone: ev.success ? 'heal' : 'miss'};
-    case 'heal': return {text: `${a} uses ${ev.option} on ${t}: heals ${ev.amount} HP.${hp}`, why: ev.why, tone: 'heal'};
+    case 'heal': return {text: `${a} uses ${ev.option} on ${t}: ${ev.temp > 0 ? `${ev.amount > 0 ? `heals ${ev.amount} HP and gives ` : 'gives '}${ev.temp} temporary HP` : `heals ${ev.amount} HP`}.${ev.temp > 0 && !(ev.amount > 0) ? '' : hp}`, why: ev.why, tone: 'heal'};
     case 'downed': return {text: `${a} ${ev.state === 'dead' ? (ev.by ? 'is killed' : 'dies') : 'falls'}${ev.by ? ` by ${ev.by.name}` : ''}.`, why: '', tone: 'down'};
     case 'deathSave': return {text: `${a} makes a death saving throw: ${ev.total} (${{revived: 'natural 20, regains 1 HP', stable: 'stable', dead: 'dies'}[ev.outcome] ?? ev.outcome}). ${ev.successes} successes, ${ev.failures} failures.`, why: '', tone: 'info'};
     case 'fled': return {text: `${a} flees the fight.`, why: ev.why, tone: 'down'};

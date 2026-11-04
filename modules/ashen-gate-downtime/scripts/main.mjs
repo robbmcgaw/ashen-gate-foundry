@@ -8,7 +8,8 @@ import {createApi} from './api.mjs';
 import {mountDowntimeLauncher} from './launcher.mjs';
 import {registerWithDock, DOCK_MODULE_ID} from './dock-entry.mjs';
 
-let service = null, app = null;
+let service = null, app = null, camp = null;
+let planStore = null;
 const popups = new Map();
 const OWNER = 'OWNER';
 
@@ -22,12 +23,24 @@ const playerAccessFor = userId => {
 };
 const notify = (message, kind = 'info') => globalThis.ui?.notifications?.[kind]?.(message);
 
+const sharedPlan = async () => { planStore ??= (await import('./plan.mjs')).createPlanStore(); return planStore; };
+
+/** Opens the Camp view (a full-screen layer, not a window). Anyone with access can open it; the GM always can. */
+async function openCamp() {
+  assertPlayerAccess(game, MODULE_ID);
+  if (!camp) {
+    const {CampOverlay} = await import('./camp-overlay.mjs');
+    camp = new CampOverlay({service, plan: await sharedPlan(), openWindow: open, env: globalThis});
+  }
+  return camp.open();
+}
+
 async function open() {
   assertPlayerAccess(game, MODULE_ID);
   const {DowntimeApp} = await import('./app.mjs');
   if (!app || app._state === -1 || !app.rendered) {
     app = new DowntimeApp({}, {
-      service,
+      service, plan: await sharedPlan(), openCamp,
       access: {get: () => game.settings.get(MODULE_ID, PLAYER_ACCESS_SETTING) !== false, set: enabled => game.modules.get(MODULE_ID).api.playerAccess.setEnabled(enabled)},
     });
   }
@@ -45,17 +58,18 @@ async function showResult(payload) {
 }
 
 function redraw() {
+  camp?.refresh();
   if (app?.rendered) app.redraw();
 }
 
 Hooks.once('init', () => {
   game.settings.register(MODULE_ID, PLAYER_ACCESS_SETTING, {name: 'Downtime | Player Access', hint: 'Show Downtime to players. Change it in Downtime > GM Setup > Access.', scope: 'world', config: false, type: Boolean, default: true, restricted: true,
-    onChange: () => { const d = globalThis.ui?.actors; if (d?.element) mountDowntimeLauncher(d, d.element, {visible: playerAccessAllowed(game, MODULE_ID), onOpen: open}); if (!game.user?.isGM && !playerAccessAllowed(game, MODULE_ID)) app?.close?.(); } });
+    onChange: () => { const d = globalThis.ui?.actors; if (d?.element) mountDowntimeLauncher(d, d.element, {visible: playerAccessAllowed(game, MODULE_ID), onOpen: open}); if (!game.user?.isGM && !playerAccessAllowed(game, MODULE_ID)) { app?.close?.(); camp?.hide?.(); } } });
   for (const key of [SETTING_STATE, SETTING_LIBRARY, SETTING_CONFIG]) {
     game.settings.register(MODULE_ID, key, {name: `Downtime | ${key}`, scope: 'world', config: false, type: Object, default: {}, restricted: true, onChange: redraw});
   }
   Hooks.on('renderActorDirectory', (directory, html) => mountDowntimeLauncher(directory, html, {visible: playerAccessAllowed(game, MODULE_ID), onOpen: () => open().catch(err => notify(err.message, 'warn'))}));
-  Hooks.on('ag-dock.ready', dockApi => registerWithDock({dockApi, open, onError: err => notify(err?.message ?? String(err), 'warn')}));
+  Hooks.on('ag-dock.ready', dockApi => registerWithDock({dockApi, open, openCamp, onError: err => notify(err?.message ?? String(err), 'warn')}));
   Hooks.on('closeApplicationV2', closed => { if (closed === app) app = null; });
 });
 
@@ -82,12 +96,12 @@ Hooks.once('ready', () => {
     channel,
     postChat: (html, alias) => ChatMessage.create({content: html, speaker: {alias}}),
   });
-  mod.api = createApi({service, open, game});
+  mod.api = createApi({service, open, openCamp, game});
   if (game.user.isGM) service.seedLibrary().catch(err => console.warn(`${MODULE_ID} | could not add the starter activities`, err));
   const d = globalThis.ui?.actors;
   if (d?.element) mountDowntimeLauncher(d, d.element, {visible: playerAccessAllowed(game, MODULE_ID), onOpen: () => open().catch(err => notify(err.message, 'warn'))});
   // The Dock may have announced itself before this hook ran; registering twice just replaces the entry.
   const dock = game.modules.get(DOCK_MODULE_ID);
-  if (dock?.active) registerWithDock({dockApi: dock.api, open, onError: err => notify(err?.message ?? String(err), 'warn')});
+  if (dock?.active) registerWithDock({dockApi: dock.api, open, openCamp, onError: err => notify(err?.message ?? String(err), 'warn')});
   console.info(`${MODULE_ID} | ${VERSION} ready`);
 });

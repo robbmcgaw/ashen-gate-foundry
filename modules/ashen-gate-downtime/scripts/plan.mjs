@@ -2,11 +2,14 @@
  * A player's plan: activities chosen for free slots, held in the window until Submit. Pure helpers (no Foundry globals) so the
  * checks the window makes before sending are the same ones the GM's client makes (rules.mjs), and are tested without a window.
  */
-import {costOf, countLabel} from './rules.mjs';
+import {costOf, countLabel, scribingCost} from './rules.mjs';
+
+/** The planned entries that belong to this character (an entry without an actorId belongs to whoever is being planned for). */
+export const draftsOf = (character, drafts = []) => drafts.filter(d => !d.actorId || d.actorId === character.actorId);
 
 /** Slot numbers (1-based) that hold no request and no planned entry. */
 export function freeSlots(character, drafts = []) {
-  const taken = new Set(drafts.flatMap(d => Array.from({length: d.span}, (_, i) => d.start + i)));
+  const taken = new Set(draftsOf(character, drafts).flatMap(d => Array.from({length: d.span}, (_, i) => d.start + i)));
   return character.slots.filter(s => !s.request && !taken.has(s.n)).map(s => s.n);
 }
 
@@ -27,9 +30,32 @@ export function checkPlanEntry({character, offered, drafts, form, settings, max}
   if (!Number.isSafeInteger(start)) return {ok: false, error: `Choose the first ${unit}.`};
   const free = new Set(freeSlots(character, drafts));
   for (let n = start; n < start + c.span; n++) if (!free.has(n)) return {ok: false, error: n > character.total ? `It needs ${countLabel(c.span, unit)} from ${unit} ${start}, but the period ends at ${unit} ${character.total}.` : `${unit[0].toUpperCase()}${unit.slice(1)} ${n} is not free.`};
-  if (max !== null && max !== undefined && character.requests.filter(r => ['pending', 'approved', 'resolved'].includes(r.status)).length + drafts.length >= max) return {ok: false, error: `This downtime allows ${max} ${max === 1 ? 'activity' : 'activities'} each.`};
-  return {ok: true, entry: {activityId: activity.id, name: activity.name, start, span: c.span, gold: c.gold, details: form.details ?? '', ...(activity.kind === 'scribing' ? {spell: String(form.spell ?? '').trim(), level: Number(form.level)} : {}), ...(activity.kind === 'crafting' ? {what: String(form.what ?? '').trim(), effort: form.effort} : {})}};
+  if (max !== null && max !== undefined && character.requests.filter(r => ['pending', 'approved', 'resolved'].includes(r.status)).length + draftsOf(character, drafts).length >= max) return {ok: false, error: `This downtime allows ${max} ${max === 1 ? 'activity' : 'activities'} each.`};
+  return {ok: true, entry: {activityId: activity.id, actorId: character.actorId, name: activity.name, start, span: c.span, gold: c.gold, details: form.details ?? '', ...(activity.kind === 'scribing' ? {spell: String(form.spell ?? '').trim(), level: Number(form.level)} : {}), ...(activity.kind === 'crafting' ? {what: String(form.what ?? '').trim(), effort: form.effort} : {})}};
+}
+
+/** Time and gold for the Scribing form, as the plan form shows them: {planCost, planLevelInvalid}. Other kinds have none. */
+export function planCostFor(activity, form, cfg) {
+  if (activity?.kind !== 'scribing' || form.level === '') return {planCost: null, planLevelInvalid: false};
+  const s = scribingCost(Number(form.level), cfg);
+  return s.error ? {planCost: null, planLevelInvalid: true} : {planCost: s, planLevelInvalid: false};
 }
 
 /** What Submit sends for one planned entry (only the fields the request takes). */
 export const toRequest = (actorId, d) => ({actorId, activityId: d.activityId, start: d.start, span: d.span, details: d.details, spell: d.spell, level: d.level, what: d.what, effort: d.effort});
+
+/** The plan a player is building on this client. The Downtime window and the Camp view share one, so a plan made in either shows in both. Never saved. */
+export const createPlanStore = () => ({drafts: [], actorId: null});
+
+/**
+ * Sends each planned entry for one character through the service. Entries that were sent leave `drafts`; the ones the GM's client
+ * refused stay, with the reason. Returns {failed: ['<name>: <reason>', ...]}.
+ */
+export async function submitDrafts(service, actorId, drafts) {
+  const failed = [];
+  for (const d of [...drafts]) {
+    try { await service.request(toRequest(d.actorId ?? actorId, d)); drafts.splice(drafts.indexOf(d), 1); }
+    catch (err) { failed.push(`${d.name}: ${err.message}`); }
+  }
+  return {failed};
+}
