@@ -1,3 +1,16 @@
+## 0.46.0 — 2026-11-04
+
+**New: GM Setup → Features. Each part of Utilities can be switched on or off.** Utilities is a bundle of small optional functions; larger ones will become their own modules later.
+
+- **Features:** Group rolls, Roll tables, Conditions, Party stash and fund (with Award Gold), Shops and Item tooltips. Every one is ON until you change it, so nothing disappears on update. One switch per feature in GM Setup, saved with Save Changes like the rest of that tab.
+- **Applies after a reload.** Switching a feature off removes its tab, its Dock entry, its hooks, its socket handlers and its `module.api` group at the next reload. The Features list marks a pending change "Applies after reload". With every feature off the window opens with an empty state and GM Setup.
+- **Your data is never touched.** The stash, the purse, shop journals, condition settings, the Rolls history and every Actor flag stay exactly as they are and are there again when you switch the feature back on. Nothing is migrated.
+- **Partners see it as absent.** Another module that checks `game.modules.get('ashen-gate-utilities').api.<group>` finds the group missing, exactly as if Utilities were not installed (Character Hub, Locations, General Manager and the Dock already handle that). GM Setup also hides the settings of an off feature.
+- **Saved as one world setting, `features`**: `{ <featureId>: true|false }`. A missing key means the feature's default (ON for every feature above; a feature added later starts OFF), unknown keys are ignored.
+- **API:** `module.api.features` (`ag-utilities-features/1`): `list()` and `set(id, enabled)`, both GM only. General Manager may read it; this GM Setup page stays the owner.
+- **Appearance:** Utilities only feature-detects General Manager's My Appearance call and never compares its appearance contract string, so it already works with both `ag-appearance/0.1-beta` and the coming `ag-appearance/1`; with no appearance API it keeps the kit defaults and shows no button. No code change; tests now cover both strings and absence.
+- Tests are mocked Foundry and prove the logic, not the live window.
+
 ## 0.45.0 — 2026-11-04
 
 **Removed: the Combat Rolls panel is now its own module, Ashen Gate | Combat Rolls.** Utilities goes back to small table tools.

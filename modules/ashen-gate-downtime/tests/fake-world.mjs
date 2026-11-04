@@ -30,6 +30,7 @@ export function makeTable({access = true, testPlayers = []} = {}) {
       settings: {get: key => settings[key], set: async (key, value) => { settings[key] = structuredClone(value); }},
       actorInfo: id => (ACTORS[id] ? {name: ACTORS[id].name, img: ACTORS[id].img} : null),
       isOwner: (userId, actorId) => userId === 'gm1' || (ACTORS[actorId]?.owners ?? []).includes(userId),
+      playerIds: () => ['p1', 'p2'],
       ownerIds: actorId => ACTORS[actorId]?.owners ?? [],
       candidates: () => Object.values(ACTORS).map(a => ({id: a.id, name: a.name, img: a.img})),
       playerAccessFor: userId => (userId === 'gm1' ? true : access || testPlayers.includes(userId)),

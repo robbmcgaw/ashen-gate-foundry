@@ -6,6 +6,19 @@ Module ID `ashen-gate-utilities` · Foundry V14 · dnd5e. Table utilities for th
 
 Open it from **Actors sidebar → Utilities**. The GM always sees it; players see it once **GM Setup → Player Access** is on.
 
+## Features (GM Setup → Features)
+
+Utilities is a bundle of small optional functions. **GM Setup → Features** has one switch per feature, saved with Save Changes, applied after you reload the world:
+
+- **Group rolls:** the Rolls tab (Group Checks, Roll Requests, Roll Now). API group `rolls`.
+- **Roll tables:** the GM-only Roll Tables tab.
+- **Conditions:** the Conditions tab and overlay, icons, removal locks and controllers, and the Dock entry. API group `conditions`.
+- **Party stash and fund:** the Party Inventory tab, Party Fund, coin exchange and Award Gold. API groups `stash`, `purse`, `currency`, `embed`, `gold` (and `awardGold`, `undoGoldAward`).
+- **Shops:** the Shops tab, merchant lists, buy and sell, shop import. API group `shops`.
+- **Item tooltips:** hover tips and click-to-open for items in the stash and shop windows.
+
+Every feature is on until you switch it off. A missing saved value means the feature's default, so updating changes nothing. A feature that is off has no tab, no Dock entry, no hooks, no socket handlers and no API group (a partner module sees it as if Utilities did not provide it), and its settings are hidden in GM Setup. Saved data (the stash Actor, shop journals, condition settings, history) is never changed or deleted; switch the feature back on and it is all there. With every feature off the window shows an empty state and the GM keeps GM Setup. The saved shape is one world setting `features` = `{ featureId: boolean }`; `module.api.features` (`ag-utilities-features/1`, GM only: `list()`, `set(id, enabled)`) reads and writes it.
+
 ## Tabs
 
 - **Rolls:** the GM picks characters (the dnd5e Primary Party is ticked by default), skills and an optional DC, and chooses how the result works:
