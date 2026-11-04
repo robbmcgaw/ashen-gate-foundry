@@ -391,6 +391,9 @@ function domainChecks(pkg, knownIds = new Set()) {
     for (const rec of shopRecs.filter(x => x.entity_type === 'Shop')) {
       const lines = Array.isArray(rec.shop?.lines) ? rec.shop.lines : [];
       if (!lines.length) errors.push(`${rec.id}: shop.lines needs at least one line.`);
+      // 0.48.0: a Shop's `related` ref names the NPC who runs it (Utilities keeps every one as merchantNpcIds and links the world Actors from them; a shop may have several).
+      const related = (Array.isArray(rec.refs) ? rec.refs : []).filter(x => x?.relation === 'related');
+      for (const x of related) if (typeof x.target_id !== 'string' || !/^NPC(-[A-Z0-9]+)+$/.test(x.target_id)) errors.push(`${rec.id}: a Shop's related ref must be an NPC-* id (got ${JSON.stringify(x.target_id)}).`);
       for (const [i, l] of lines.entries()) {
         if (typeof l?.item_id === 'string' && !ids.has(l.item_id)) notes.push(`${rec.id}: line ${i + 1} item ${l.item_id} is not in this file; it must already be in the world (imported earlier).`);
         if (typeof l?.item_uuid === 'string' && /^(Item|Actor)\./.test(l.item_uuid)) notes.push(`${rec.id}: line ${i + 1} item_uuid ${l.item_uuid} is a world UUID; it only works in the world it came from (use item_id).`);
