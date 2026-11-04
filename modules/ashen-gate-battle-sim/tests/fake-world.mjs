@@ -13,17 +13,18 @@ export function creature(id, name, side, cell, over = {}) {
   return {id, name, side, cell, w: 1, h: 1, hp: 10, maxHp: 10, tempHp: 0, ac: 12, speedFt: 30, state: 'up', statuses: [], saves: {}, options: [sword], params: {target: 'nearest', stance: 'aggressive', spells: 'conserve', healBelow: 35, fleeAt: 0, prefer: 'any'}, skipped: [], deathSaves: false, ...over};
 }
 
-export function fakeWorld(list, {rolls = [], grid = openGrid(), obstacles = []} = {}) {
+export function fakeWorld(list, {rolls = [], grid = openGrid(), obstacles = [], markers = null} = {}) {
   const cs = new Map(list.map(c => [c.id, c]));
   let queue = [...rolls], turnIdx = 0, round = 1, order = [];
   const d20 = () => queue.length ? queue.shift() : 12;
-  const log = {moves: [], performs: [], sleeps: [], focus: []};
+  const log = {moves: [], performs: [], sleeps: [], focus: [], starts: []};
   const state = c => (c.hp > 0 ? 'up' : c.deathSaves ? 'down' : 'dead');
   return {
     log, grid: {cellFt: 5, inBounds: grid.inBounds, blocked: grid.blocked, sees: grid.sees},
     async creatures() { return [...cs.values()].map(c => ({...structuredClone({...c, options: undefined}), options: c.options.map(o => ({...o}))})); },
     async obstacles() { return obstacles; },
-    async start() { order = [...cs.values()].sort((a, b) => a.id.localeCompare(b.id)).map(c => c.id); turnIdx = 0; round = 1; return {round, id: order[0]}; },
+    ...(markers ? {async markers() { return markers.map(m => ({w: 1, h: 1, ...m})); }} : {}),
+    async start(arg = {}) { log.starts.push(arg); for (const id of arg.restrainedIds ?? []) { const c = cs.get(id); c.restrainedFrom = c.speedFt; c.speedFt = 0; c.statuses = [...c.statuses, 'restrained']; } order = [...cs.values()].sort((a, b) => a.id.localeCompare(b.id)).map(c => c.id); turnIdx = 0; round = 1; return {round, id: order[0]}; },
     async nextTurn() { turnIdx++; if (turnIdx >= order.length) { turnIdx = 0; round++; } return {round, id: order[turnIdx]}; },
     isLastTurn() { return turnIdx === order.length - 1; },
     async refillLegendary(id) { const c = cs.get(id); if (c.legendary) c.legendary.value = c.legendary.max; },
@@ -39,6 +40,7 @@ export function fakeWorld(list, {rolls = [], grid = openGrid(), obstacles = []} 
         const entries = (extra.targetIds ?? [targetId]).map(tid => { const x = cs.get(tid), before = x.hp; const ok = d20() + (x.saves?.[opt.saveAbility] ?? 0) >= opt.saveDc; const dmg = ok ? Math.floor(opt.avg / 2) : opt.avg; x.hp = Math.max(0, x.hp - dmg); x.state = state(x); return {targetId: tid, details: {ability: opt.saveAbility, dc: opt.saveDc, total: 0, success: ok, damage: dmg, damageTypes: ['fire']}, targetHp: {before, after: x.hp}}; });
         return {ok: true, type: 'save', entries};
       }
+      if (opt.kind === 'free') { t.speedFt = t.restrainedFrom ?? 30; t.statuses = t.statuses.filter(s => s !== 'restrained'); return {ok: true, type: 'free', details: {}, targetHp: {before: t.hp, after: t.hp}}; }
       if (opt.kind === 'escape') { me.held = false; me.escape = null; me.statuses = []; return {ok: true, type: 'escape', details: {skill: 'ath', total: 17, dc: 16, success: true, freed: ['Grappled']}, targetHp: {before: me.hp, after: me.hp}}; }
       if (opt.kind === 'stabilize') { t.stabilized = true; t.state = 'stable'; return {ok: true, type: 'stabilize', details: {total: 12, dc: 10, success: true}, targetHp: {before: t.hp, after: t.hp}}; }
       if (opt.kind === 'heal') { const before = t.hp; t.hp = Math.min(t.maxHp, t.hp + opt.avg); t.state = state(t); return {ok: true, type: 'heal', details: {amount: t.hp - before}, targetHp: {before, after: t.hp}}; }
@@ -50,4 +52,4 @@ export function fakeWorld(list, {rolls = [], grid = openGrid(), obstacles = []} 
     }
   };
 }
-export const setupFor = (sides = ['a', 'b'], rules = {}) => ({sides: sides.map(k => ({key: k, name: `Side ${k.toUpperCase()}`, params: {}})), assignments: {}, rules: {fullStart: true, ambush: false, fledDefeated: true, roundCap: 30, chatCards: false, pan: false, ...rules}});
+export const setupFor = (sides = ['a', 'b'], rules = {}, {surprised = [], objectives = {}} = {}) => ({sides: sides.map(k => ({key: k, name: `Side ${k.toUpperCase()}`, params: {}, surprised: surprised.includes(k), ...(objectives[k] ? {objective: objectives[k]} : {})})), assignments: {}, rules: {fullStart: true, fledDefeated: true, roundCap: 30, chatCards: false, pan: false, ...rules}});

@@ -1,7 +1,9 @@
 /** HTML for the Battle Sim window. Pure: context in, string out. Uses the shared kit's classes. */
 import {esc} from './ag-dialogs.mjs';
-import {subTabs, tabPanelAttrs} from './ag-html.mjs';
-import {TARGETS, STANCES, SPELLS, PREFER, DOWNED, DEFAULT_PARAMS, effectiveParams, DISPOSITION_LABELS, DEATH_LABELS, OUT} from './plan.mjs';
+import {subTabs, tabPanelAttrs, fold} from './ag-html.mjs';
+import {TARGETS, STANCES, SPELLS, PREFER, DOWNED, DEFAULT_PARAMS, DEFAULT_RULES, effectiveParams, DISPOSITION_LABELS, DEATH_LABELS, OUT} from './plan.mjs';
+import {OBJECTIVES, OBJECTIVE_FIELDS, MARKER_WORD, AI_SWITCH_HINT} from './objectives.mjs';
+import {AI_GROUPS, groupFoldKey, groupDiffers} from './priorities.mjs';
 import {describe} from './log.mjs';
 import {MAX_SIDES, SIDE_KEYS} from './constants.mjs';
 
@@ -46,6 +48,33 @@ function sceneTab(c) {
 const sideOptions = (sides, value, {first = ''} = {}) => `${first}${sides.map(s => `<option value="${s.key}"${value === s.key ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}<option value="${OUT}"${value === OUT || value === '' && !first ? ' selected' : ''}>Sits out</option>`;
 const DISP_ORDER = [['hostile', '-1'], ['neutral', '0'], ['friendly', '1'], ['secret', '-2']];
 
+/** Options for a token picker: the tokens wanted, plus the current choice when it no longer fits (so a stale pick is visible). */
+function tokenOptions(rows, wanted, current) {
+  const list = rows.filter(wanted);
+  const stale = current && !list.some(r => r.id === current) ? rows.find(r => r.id === current) : null;
+  return `<option value="">Choose…</option>${list.map(r => `<option value="${esc(r.id)}"${r.id === current ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}${stale ? `<option value="${esc(stale.id)}" selected>${esc(stale.name)} (does not fit)</option>` : ''}`;
+}
+
+/** The objective of one side: its kind and the inputs that kind uses. */
+function objectiveBlock(c, s) {
+  const o = s.objective, F = OBJECTIVE_FIELDS[o.kind], bind = f => `sideObj:${s.key}:${f}`;
+  const problems = (c.objectiveProblems ?? []).filter(p => p.side === s.key);
+  const num = (f, label, hint, min, max, step = 1) => field(label, `<input type="number" min="${min}" max="${max}" step="${step}" data-bind="${bind(f)}" value="${esc(o[f])}">`, hint);
+  const own = r => r.side === s.key, other = r => r.side && r.side !== s.key, sitting = r => !r.side;
+  const fields = [
+    F.includes('target') ? field(o.kind === 'protect' ? 'Creature to protect' : o.kind === 'rescue' ? 'Captive' : 'Target', `<select data-bind="${bind('targetId')}">${tokenOptions(c.tokens, o.kind === 'assassinate' ? other : own, o.targetId)}</select>`,
+      o.kind === 'assassinate' ? 'A creature on another side.' : o.kind === 'rescue' ? 'Starts restrained until a rescuer frees it with an action.' : 'A creature on this side.') : '',
+    F.includes('marker') ? field(`Marker token for the ${MARKER_WORD[o.kind]}`, `<select data-bind="${bind('markerId')}">${tokenOptions(c.tokens, sitting, o.markerId)}</select>`, 'A token on the scene set to Sits out on the Creatures tab. It marks the place and never blocks movement.') : '',
+    F.includes('radius') ? num('radius', `${MARKER_WORD[o.kind] === 'point' ? 'Point' : 'Exit'} radius (ft)`, 'A creature this close to the marker counts, measured the way the sim measures distance.', 0, 120, 5) : '',
+    F.includes('rounds') ? num('rounds', o.kind === 'protect' ? 'Rounds to survive' : o.kind === 'holdpoint' ? 'Rounds to hold, in a row' : 'Rounds to hold out', 'The round limit in Rules must be at least this.', 1, 200) : '',
+    F.includes('count') ? num('count', o.kind === 'rescue' ? 'Other creatures that must reach the exit' : 'Creatures that must reach the exit', o.kind === 'rescue' ? 'Besides the captive.' : '', o.kind === 'rescue' ? 0 : 1, 50) : ''
+  ].filter(Boolean).join('');
+  return `<div class="bsim-objective">${field('Objective', `<select data-bind="${bind('kind')}">${options(OBJECTIVES, o.kind)}</select>`, o.kind === 'defeat' ? 'The fight ends when one side is left standing, as it always has.' : '')}
+    ${fields ? `<div class="ag-form-grid">${fields}</div>` : ''}
+    ${o.kind !== 'defeat' ? checkbox(bind('ai'), 'Weight the AI toward this objective', o.ai, AI_SWITCH_HINT[o.kind]) : ''}
+    ${problems.length ? `<div class="ag-notice ag-notice--warn" role="alert"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><ul class="bsim-needs">${problems.map(p => `<li>${esc(p.text)}</li>`).join('')}</ul></div>` : ''}</div>`;
+}
+
 function sidesTab(c) {
   const d = c.draft;
   const table = `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Token dispositions</h3></div>
@@ -54,6 +83,8 @@ function sidesTab(c) {
     ${DISP_ORDER.map(([k, n]) => `<tr><th scope="row">${esc(DISPOSITION_LABELS[k])}</th><td>${c.dispCounts?.[n] ?? 0}</td><td><select data-bind="disp:${k}" aria-label="Side for ${esc(DISPOSITION_LABELS[k])} tokens">${sideOptions(d.sides, d.dispositions[k] || OUT)}</select></td></tr>`).join('')}</tbody></table></div></div>`;
   return `<div class="ag-stack">${table}${d.sides.map((s, i) => `<div class="ag-card bsim-side--${s.key}"><div class="ag-card__head"><h3 class="ag-card__title">${esc(s.name)}</h3><span class="ag-badge">${c.counts[s.key] ?? 0} ${(c.counts[s.key] ?? 0) === 1 ? 'creature' : 'creatures'}</span></div>
       ${field('Side name', `<input type="text" maxlength="40" data-bind="sideName:${s.key}" value="${esc(s.name)}">`, 'For example Party or Ashen. Used in the running report and the results.')}
+      ${checkbox(`sideSurprised:${s.key}`, `${s.name} is surprised`, s.surprised === true, "Uses dnd5e's own Surprised condition, which gives disadvantage on the initiative roll. It is removed once initiative is rolled, and nobody loses a turn. Tick any number of sides, or none.")}
+      ${objectiveBlock(c, s)}
       ${field('This side makes death saves', `<select data-bind="sideDeath:${s.key}">${options(DEATH_LABELS, s.deathSaves ?? 'auto')}</select>`, 'At 0 HP a creature that makes death saves falls unconscious and rolls one each turn; one that does not is dead.')}
       <p class="ag-field__hint">Defaults for every creature on this side. A single creature can override them on the Creatures tab.</p>
       ${paramFields(`sideParam:${s.key}`, s.params)}</div>`).join('')}
@@ -85,31 +116,35 @@ function creaturesTab(c) {
     <div class="ag-split"><div class="ag-split__list" data-keep="creature-list">${list}</div><div class="ag-split__detail" data-keep="creature-detail">${detail}</div></div>`;
 }
 
+/** One priority number as a collapsible group. Open when any of its switches is off its default, unless the GM has opened or closed it. */
+export function priorityGroupsHtml(rules) {
+  return AI_GROUPS.map(g => {
+    const switches = g.items.filter(i => !i.number), on = switches.filter(i => rules[i.rule] !== false).length;
+    const body = g.items.map(i => i.number
+      ? field(i.label, `<input type="number" min="${i.number.min}" max="${i.number.max}" step="${i.number.step}" data-bind="rule:${i.rule}" value="${esc(rules[i.rule])}">`, i.hint)
+      : checkbox(`rule:${i.rule}`, i.label, rules[i.rule], i.hint)).join('');
+    return fold({key: groupFoldKey(g), title: `Priority ${g.n}: ${g.title}`, count: `${on} of ${switches.length} on`, open: groupDiffers(g, rules, DEFAULT_RULES), body});
+  }).join('');
+}
+
 function rulesTab(c) {
-  const r = c.draft.rules, b = c.draft.sides[1]?.name ?? 'Side B';
+  const r = c.draft.rules;
   return `<div class="ag-card">
     ${checkbox('rule:fullStart', 'Start at full HP and resources', r.fullStart, 'Every creature begins with full hit points, spell slots and uses. Only the sim copies change; real actors never do.')}
-    ${checkbox('rule:ambush', `Ambush: ${b} is surprised`, r.ambush, "Uses dnd5e's own Surprised condition, which gives disadvantage on the initiative roll. It is removed once initiative is rolled.")}
     ${checkbox('rule:fledDefeated', 'Fled creatures count as defeated', r.fledDefeated, 'When off, a fight where the other side only has fled creatures left is called a draw.')}
     ${field('Round limit', `<input type="number" min="1" max="200" step="1" data-bind="rule:roundCap" value="${esc(r.roundCap)}">`, 'The fight ends in a draw after this many rounds.')}
     ${checkbox('rule:chatCards', 'Post sim chat cards (GM only)', r.chatCards, 'Off by default: the running report in this window shows every action instead.')}
     ${checkbox('rule:avoidFriendlyFire', 'Avoid hitting allies with area effects', r.avoidFriendlyFire, 'On: an area that also catches allies is chosen only when its score, enemy damage minus ally damage times the weight below, beats the best area that catches none by the margin below. Off: allies are ignored when choosing, but still affected.')}
     ${field('Ally damage weight', `<input type="number" min="0" max="5" step="0.25" data-bind="rule:allyWeight" value="${esc(r.allyWeight)}">`, '1 counts a point of damage to an ally the same as a point to an enemy.')}
     ${field('Margin over the best area with no allies (%)', `<input type="number" min="0" max="500" step="5" data-bind="rule:allyMargin" value="${esc(r.allyMargin)}">`, 'How much better an area that catches allies must be.')}
-    ${field('Rescue look-ahead (rounds)', `<input type="number" min="0" max="6" step="1" data-bind="rule:rescueHorizon" value="${esc(r.rescueHorizon)}">`, "Reviving a downed ally is worth what the heal restores plus the ally's own damage per round times this.")}
     ${field('Legendary actions: use when worth at least (% of a normal action)', `<input type="number" min="0" max="100" step="5" data-bind="rule:legendaryMinPct" value="${esc(r.legendaryMinPct)}">`, 'Used after an enemy turn when worth at least this much; leftover points are used at the end of the round.')}
     ${checkbox('rule:legendaryResistance', 'Spend Legendary Resistance on failed saves', r.legendaryResistance, "A creature with Legendary Resistance left turns a failed saving throw into a success, as dnd5e's rule does.")}
-    ${checkbox('rule:aiSelfHealFlee', 'Priority 1: heal itself before fleeing', r.aiSelfHealFlee, 'A creature at or below its flee threshold uses a heal on itself first, then flees only if still low.')}
-    ${checkbox('rule:aiFinishLow', 'Priority 5: finish a low enemy first, no overkill', r.aiFinishLow, 'Picks the enemy it can probably drop, and sends extra attacks of a Multiattack elsewhere once it is down.')}
-    ${checkbox('rule:aiSkipDying', 'Priority 5: do not spend a Multiattack on dying targets', r.aiSkipDying, 'Remaining attacks go to standing enemies; a downed enemy gets at most one attack.')}
-    ${checkbox('rule:aiStabilize', 'Priority 4: stabilize a dying ally when no heal is available', r.aiStabilize, 'Uses the action for a Wisdom (Medicine) check against DC 10, the core Stabilize rule.')}
-    ${checkbox('rule:aiRescueSafe', 'Priority 2: do not rescue into a certain re-down', r.aiRescueSafe, 'Skips an action heal on a downed ally when the enemies in reach are expected to deal at least twice the HP it would restore this round. A bonus-action heal is always allowed.')}
-    ${checkbox('rule:aiBreakConcentration', 'Priority 5: go for a concentrating enemy', r.aiBreakConcentration, 'A concentrating enemy is worth a modest extra (its chance to fail the Constitution save times half the damage), so it is chosen over the usual target when that makes it the better one.')}
-    ${checkbox('rule:aiValueEffects', 'Count conditions an attack applies when choosing', r.aiValueEffects, 'A knockdown, grapple or blinding effect adds a modest amount to an option, chance-weighted and capped at half its damage. Never counted for a target that is immune or already has it.')}
-    ${checkbox('rule:aiHealerSafe', 'Healers stay out of melee when a ranged heal is enough', r.aiHealerSafe, 'A healer does not end its move next to an enemy if it can heal from range.')}
     ${checkbox('rule:allowFlagWrites', "Allow other modules' flag writes on real actors during a run", r.allowFlagWrites, 'Off: a flag write by another installed module on a real actor is cancelled and listed in Results. On: only flag writes from modules other than Ashen Gate, dnd5e and core are let through and listed. System data, items and effects on real actors are always blocked.')}
     ${checkbox('rule:showBars', "Show health bars on the test copy's tokens", r.showBars, 'Only on a test copy, which is thrown away later. Real scenes and actors are never changed.')}
-    ${checkbox('rule:pan', 'Pan to the active creature while watching', r.pan)}</div>`;
+    ${checkbox('rule:pan', 'Pan to the active creature while watching', r.pan)}</div>
+    <div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">AI priorities</h3></div>
+    <p class="ag-field__hint">Each turn the AI works down these five priorities in order. A group opens by itself when one of its switches is changed from the default; open or close any group and the window remembers it for you.</p>
+    <div class="bsim-prio">${priorityGroupsHtml(r)}</div></div>`;
 }
 
 export function setupHtml(c) {
@@ -207,7 +242,8 @@ export function bannerHtml(s, rep) {
   return `<section class="bsim-banner bsim-side--${esc(s.key)}" aria-label="${esc(s.name)}, ${esc(status)}">
     <header class="bsim-banner__head"><h3 class="bsim-banner__name">${esc(s.name)}</h3><span class="ag-badge ag-badge--${STATUS_TONE[status] ?? 'accent'}">${esc(status)}</span></header>
     <dl class="ag-kv"><dt>Standing</dt><dd>${s.standing} of ${s.creatures.length}</dd><dt>Damage dealt</dt><dd>${s.dealt}</dd><dt>Damage taken</dt><dd>${s.taken}</dd><dt>Kills</dt><dd>${s.kills ?? 0}</dd>
-      <dt>Rounds survived</dt><dd>${s.survived ?? 0} of ${rep.rounds}</dd><dt>First to fall</dt><dd>${s.firstFall ? `${esc(s.firstFall.name)} (round ${s.firstFall.round})` : 'Nobody'}</dd><dt>Most damage</dt><dd>${s.mvp ? `${esc(s.mvp.name)} (${s.mvp.dealt})` : 'Nobody dealt damage'}</dd></dl>
+      <dt>Rounds survived</dt><dd>${s.survived ?? 0} of ${rep.rounds}</dd><dt>First to fall</dt><dd>${s.firstFall ? `${esc(s.firstFall.name)} (round ${s.firstFall.round})` : 'Nobody'}</dd><dt>Most damage</dt><dd>${s.mvp ? `${esc(s.mvp.name)} (${s.mvp.dealt})` : 'Nobody dealt damage'}</dd>
+      ${s.objective ? `<dt>Objective</dt><dd>${esc(s.objective.label)}: <strong>${esc(s.objective.result)}</strong>. ${esc(s.objective.text)}</dd>` : ''}</dl>
     <ul class="bsim-minibars">${s.creatures.map(x => `<li class="bsim-minibar"><span class="bsim-minibar__name">${esc(x.name)}</span>${hpBar({...x, tempHp: 0}, {label: 'Final hit points'})}</li>`).join('')}</ul></section>`;
 }
 
@@ -225,7 +261,8 @@ export function resultsHtml(c) {
   const skippedTable = rep.skippedTable?.length ? `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">Skipped actions</h3><span class="ag-badge">${rep.skipped}</span></div><div class="ag-table-wrap"><table class="ag-table"><thead><tr><th scope="col">Reason</th><th scope="col">Count</th><th scope="col">Creatures</th></tr></thead><tbody>${rep.skippedTable.map(r => `<tr><th scope="row">${esc(r.reason)}</th><td>${r.count}</td><td>${r.creatures.map(esc).join(', ')}</td></tr>`).join('')}</tbody></table></div></div>` : '';
   const timeline = `<details class="ag-fold"><summary class="ag-fold__summary"><span class="ag-fold__title">Round timeline</span><span class="ag-fold__count">${rep.timeline.length}</span></summary><div class="ag-fold__body">${rep.timeline.map(t => `<div class="bsim-round"><h4>Round ${t.round}</h4>${t.notes.length ? `<ul>${t.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '<p class="ag-field__hint">Nobody fell or fled.</p>'}${t.hp ? `<p class="ag-field__hint">HP at the end: ${t.hp.map(h => `${esc(h.name)} ${h.hp}`).join(', ')}.</p>` : ''}</div>`).join('')}</div></details>`;
   const effectsTable = rep.effects?.length ? `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">Conditions and effects</h3></div><div class="ag-table-wrap"><table class="ag-table"><thead><tr><th scope="col">Effect</th><th scope="col">Applied</th><th scope="col">Did not apply</th><th scope="col">Ended</th></tr></thead><tbody>${rep.effects.map(e => `<tr><th scope="row">${esc(e.name)}</th><td>${e.applied}</td><td>${e.blocked}</td><td>${e.ended}</td></tr>`).join('')}</tbody></table></div></div>` : '';
-  return `${head}${needs}${banners}${writes}${tables}${effectsTable}${skippedTable}${timeline}`;
+  const progress = rep.objectiveRounds?.length ? `<details class="ag-fold"><summary class="ag-fold__summary"><span class="ag-fold__title">Objective progress</span><span class="ag-fold__count">${rep.objectiveRounds.length}</span></summary><div class="ag-fold__body">${rep.objectiveRounds.map(r => `<div class="bsim-round"><h4>${r.final ? `When the fight ended (round ${r.round})` : `End of round ${r.round}`}</h4><ul>${r.items.map(i => `<li><strong>${esc(i.name)}:</strong> ${esc(i.text)}</li>`).join('')}</ul></div>`).join('')}</div></details>` : '';
+  return `${head}${needs}${banners}${writes}${tables}${effectsTable}${skippedTable}${progress}${timeline}`;
 }
 
 export function footerHtml(c) {

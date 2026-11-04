@@ -2,11 +2,13 @@
 import {MODULE_ID, VERSION, SPEEDS} from './constants.mjs';
 import {assertGM, simFlag, SimRefusal, runBlockedReason} from './guards.mjs';
 import {normalizeSetup, normalizeParams, sideOf, OUT, DISPOSITION_KEYS} from './plan.mjs';
+import {normalizeObjective, withKind, objectiveProblems} from './objectives.mjs';
+import {groupOfRule, groupFoldKey} from './priorities.mjs';
 import {windowHtml, lineHtml, planHtml, statusLabel, logHtml, combatantsListHtml} from './view.mjs';
 import {readActions, multiattackProblems} from './foundry-world.mjs';
 import {summaryText} from './report.mjs';
 import {fullReportText} from './report-text.mjs';
-import {windowSize, uiState, bindTablist, bindRadioGroups} from './ag-html.mjs';
+import {windowSize, uiState, bindTablist, bindRadioGroups, bindFolds} from './ag-html.mjs';
 import {confirmDialog, confirmDanger, choiceDialog, formDialog, infoDialog, guardDirty, esc} from './ag-dialogs.mjs';
 import {capture, restore} from './keep-view.mjs';
 import {helpHtml} from './help.mjs';
@@ -98,6 +100,7 @@ export class BattleSimApp extends Base {
       selectedToken: this.selectedToken, run: this.run, report: this.report,
       scene: scene ? {id: scene.id, name: scene.name, sim: flag, sourceName: source?.name ?? ''} : null,
       simScenes: list(this.env.game.scenes).filter(s => simFlag(s)).map(s => ({id: s.id, name: s.name, kind: simFlag(s).kind, viewed: s.id === scene?.id})),
+      objectiveProblems: objectiveProblems(draft, tokens.map(r => ({id: r.id, name: r.name, side: r.side}))),
       blocked: scene && flag ? runBlockedReason(scene, {game: this.env.game}) : '',
       runBlocked: scene ? (flag ? runBlockedReason(scene, {game: this.env.game}) : 'View a sim scene to run.') : 'View a sim scene to run.'
     };
@@ -119,6 +122,7 @@ export class BattleSimApp extends Base {
   afterRender(content) {
     bindTablist(content);
     bindRadioGroups(content);
+    bindFolds(content, this.ui);
     if (!content.dataset) return;
     if (content.dataset.bsimBound) return;
     content.dataset.bsimBound = '1';
@@ -167,6 +171,16 @@ export class BattleSimApp extends Base {
     } else if (kind === 'disp') { if (kind && rest[0] in d.dispositions) d.dispositions[rest[0]] = val === OUT ? '' : val; }
     else if (kind === 'sideName') { const s = d.sides.find(x => x.key === rest[0]); if (s) s.name = String(val).trim().slice(0, 40) || s.name; }
     else if (kind === 'sideDeath') { const s = d.sides.find(x => x.key === rest[0]); if (s) s.deathSaves = val; }
+    else if (kind === 'sideSurprised') { const s = d.sides.find(x => x.key === rest[0]); if (s) s.surprised = Boolean(val); }
+    else if (kind === 'sideObj') {
+      const s = d.sides.find(x => x.key === rest[0]), f = rest[1];
+      if (s) {
+        if (f === 'kind') s.objective = withKind(s.objective, val);
+        else if (f === 'ai') s.objective = {...s.objective, ai: Boolean(val)};
+        else if (['radius', 'rounds', 'count'].includes(f)) { if (val !== '') s.objective = normalizeObjective({...s.objective, [f]: val}); }
+        else s.objective = normalizeObjective({...s.objective, [f]: val});
+      }
+    }
     else if (kind === 'sideParam') { const s = d.sides.find(x => x.key === rest[0]); if (s) s.params = normalizeParams({...s.params, [rest[1]]: val}); }
     else if (kind === 'override') {
       const a = (d.assignments[rest[0]] ??= {side: '', override: null});
@@ -177,6 +191,9 @@ export class BattleSimApp extends Base {
       if (!a.override && !a.side) delete d.assignments[rest[0]];
     } else if (kind === 'rule') {
       const name = rest[0];
+      // Changing a switch inside a priority group keeps that group open, even if it is back on its defaults.
+      const group = groupOfRule(name);
+      if (group) this.ui.set(`fold:${groupFoldKey(group)}`, true);
       d.rules[name] = name === 'roundCap' ? Math.max(1, Math.min(200, Math.round(Number(val)) || d.rules.roundCap)) : ['allyWeight', 'allyMargin', 'rescueHorizon', 'legendaryMinPct'].includes(name) ? (val === '' ? d.rules[name] : Number(val)) : el.type === 'checkbox' ? Boolean(val) : val;
     }
     this.touch();
@@ -313,7 +330,7 @@ export class BattleSimApp extends Base {
       done.then(res => { this.report = res.report; this.run.status = 'finished'; this.engine = null; this.tab = 'results'; this.redraw(); }).catch(err => this.fail(err));
     } catch (err) {
       this.run.status = 'idle';
-      this.tab = 'setup'; this.subtab = 'scene';
+      this.tab = 'setup'; this.subtab = err?.code === 'setup' ? 'sides' : 'scene';
       this.fail(err);
     }
   }

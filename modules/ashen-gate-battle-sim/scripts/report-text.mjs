@@ -4,6 +4,7 @@
  */
 import {describe} from './log.mjs';
 import {summaryText} from './report.mjs';
+import {OBJECTIVES} from './objectives.mjs';
 import {DISPOSITION_LABELS, DEATH_LABELS, TARGETS, STANCES, SPELLS, PREFER, DOWNED} from './plan.mjs';
 
 const yn = v => (v ? 'on' : 'off');
@@ -36,7 +37,7 @@ function setupSnapshot(start) {
   const r = s.rules ?? {};
   const out = ['SETUP', '', `Speed: ${start.speed ?? 'unknown'}`];
   out.push('Rules:');
-  out.push(`  Start at full HP and resources: ${yn(r.fullStart)}`, `  Ambush, ${s.sides?.[1]?.name ?? 'the second side'} is surprised: ${yn(r.ambush)}`, `  Fled creatures count as defeated: ${yn(r.fledDefeated)}`, `  Round limit: ${r.roundCap}`);
+  out.push(`  Start at full HP and resources: ${yn(r.fullStart)}`, `  Fled creatures count as defeated: ${yn(r.fledDefeated)}`, `  Round limit: ${r.roundCap}`);
   out.push(`  Sim chat cards: ${yn(r.chatCards)}`, `  Pan to the active creature: ${yn(r.pan)}`, `  Health bars on the test copy: ${yn(r.showBars)}`, `  Spend Legendary Resistance on failed saves: ${yn(r.legendaryResistance)}`);
   out.push(`  Legendary actions: use when worth at least ${r.legendaryMinPct}% of a normal action`, `  Rescue look-ahead: ${r.rescueHorizon} rounds`);
   const on = x => (x === false ? 'off' : 'on');
@@ -47,7 +48,7 @@ function setupSnapshot(start) {
   out.push('Sides:');
   for (const side of s.sides ?? []) {
     const p = side.params ?? {};
-    out.push(`  ${side.name}: death saves - ${DEATH_LABELS[side.deathSaves ?? 'auto']}`);
+    out.push(`  ${side.name}: death saves - ${DEATH_LABELS[side.deathSaves ?? 'auto']}; surprised: ${yn(side.surprised)}; objective: ${OBJECTIVES[side.objective?.kind ?? 'defeat']}${side.objective?.kind && side.objective.kind !== 'defeat' ? ` (AI weighting ${side.objective.ai === false ? 'off' : 'on'})` : ''}`);
     out.push(`    targets: ${TARGETS[p.target] ?? p.target}; stance: ${STANCES[p.stance] ?? p.stance}; ${PREFER[p.prefer] ?? p.prefer}; spells: ${SPELLS[p.spells] ?? p.spells}; heal below ${p.healBelow}%; flee at ${p.fleeAt}%; downed enemies: ${DOWNED[p.attackDowned] ?? p.attackDowned}`);
   }
   const overrides = Object.entries(s.assignments ?? {});

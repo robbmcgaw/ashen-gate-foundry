@@ -199,7 +199,7 @@ const hpOf = actor => { const hp = actor.system.attributes.hp; return (hp.value 
 /**
  * Builds the world the engine drives. `tokens` are TokenDocuments of the participants (id -> {side, params}).
  */
-export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', chatGuard = fn => fn(), mark = () => {}, env = globalThis}) {
+export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', chatGuard = fn => fn(), mark = () => {}, markerIds = [], env = globalThis}) {
   const tokens = new Map(parts.map(p => [p.tokenId, scene.tokens.get(p.tokenId)]));
   const meta = new Map(parts.map(p => [p.tokenId, p]));
   const grid = scene.grid;
@@ -314,10 +314,15 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
     },
     async obstacles() {
       const cells = [];
-      for (const td of asArray(scene.tokens)) if (!tokens.has(td.id)) cells.push(...footprint(cellOf(td), unitW(td), unitH(td)));
+      // Marker tokens (an objective's exit or point) are places, not obstacles: creatures may stand on them.
+      for (const td of asArray(scene.tokens)) if (!tokens.has(td.id) && !markerIds.includes(td.id)) cells.push(...footprint(cellOf(td), unitW(td), unitH(td)));
       return cells;
     },
-    async start({surprisedIds = [], fullStart = true}) {
+    /** The exit and point tokens of the objectives: [{id, name, cell, w, h}]. */
+    async markers() {
+      return markerIds.map(id => scene.tokens.get(id)).filter(Boolean).map(td => ({id: td.id, name: td.name, cell: cellOf(td), w: unitW(td), h: unitH(td)}));
+    },
+    async start({surprisedIds = [], restrainedIds = [], fullStart = true}) {
       const notes = [];
       await chatGuard(async () => {
         try {
@@ -339,6 +344,8 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
         mark('rolling initiative');
         await combat.rollInitiative(combat.combatants.map(c => c.id));
         for (const id of surprisedIds) await tokens.get(id)?.actor?.toggleStatusEffect('surprised', {active: false});
+        // A rescue captive starts restrained (the condition is removed only when a rescuer frees it).
+        for (const id of restrainedIds) await tokens.get(id)?.actor?.toggleStatusEffect('restrained', {active: true});
         mark('starting the combat');
         await combat.startCombat();
       });
@@ -439,6 +446,15 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
           const hp = tt.actor.system.attributes.hp.value;
           return {ok: true, type: 'stabilize', details: {total, dc: 10, success}, targetHp: {before: hp, after: hp}};
         }, 'stabilizing');
+      }
+      if (option.kind === 'free') {
+        if (!tt) return {ok: false, reason: 'The captive is no longer there.'};
+        mark('freeing the captive');
+        return chatGuard(async () => {
+          await tt.actor.toggleStatusEffect('restrained', {active: false});
+          const hp = tt.actor.system.attributes.hp.value;
+          return {ok: true, type: 'free', details: {}, targetHp: {before: hp, after: hp}};
+        }, 'freeing the captive');
       }
       if (option.kind === 'escape') {
         const info = escapeOf(td.actor);

@@ -4,13 +4,14 @@
  *
  * world: {
  *   creatures() -> Creature[] (fresh snapshots, with .side .params .options .skipped), obstacles() -> cell[],
- *   grid {cellFt,inBounds,blocked,sees}, start({surprisedIds, fullStart}) -> {round,id}, nextTurn() -> {round,id}, end(),
+ *   grid {cellFt,inBounds,blocked,sees}, start({surprisedIds, restrainedIds, fullStart}) -> {round,id}, nextTurn() -> {round,id}, end(),
  *   move(id, cells) -> {completed}, perform(id, option, targetId, {opportunity}) -> result, deathSave(id) -> result,
- *   markOut(id, why), focus(id), sleep(ms)
+ *   markOut(id, why), focus(id), sleep(ms), markers?() -> [{id,name,cell,w,h}] (optional: the exit and point tokens of objectives)
  * }
  */
 import {chooseAction, chooseLegendary, chooseSelfHeal, pickAttackTarget, targetPool, planMovement, provokedAttacks, shouldFlee, enemiesOf, bestOption, inRange} from './ai.mjs';
 import {reachable, key as cellKey, footprint} from './grid.mjs';
+import {checkObjectives, progressItems, describeObjective, newMemory} from './objectives.mjs';
 
 const STOP = Symbol('stop');
 const LOSE_TURN = ['incapacitated', 'paralyzed', 'stunned', 'unconscious', 'petrified'];
@@ -36,6 +37,9 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
   const rules = setup.rules;
   let round = 0, names = new Map(), sideNames = new Map(setup.sides.map(s => [s.key, s.name]));
   const unusable = new Set(), lastTargets = new Map(), reactions = new Set();
+  const memory = newMemory();
+  const objSides = setup.sides.map(s => ({...s, objective: s.objective ?? {kind: 'defeat'}}));
+  const hasObjectives = objSides.some(s => s.objective.kind !== 'defeat');
 
   const emit = ev => { const e = {n: events.length + 1, round, ...ev}; events.push(e); onEvent(e); return e; };
   const setState = patch => { Object.assign(state, patch); onState({...state}); };
@@ -69,10 +73,29 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       for (const o of obstacles) taken.set(cellKey(o), 'enemy');
       return reachable(me.cell, {w: me.w, h: me.h, maxFt, cellFt: grid.cellFt}, {inBounds: grid.inBounds, blocked: grid.blocked, blockedBy: c => taken.get(cellKey(c)) ?? null});
     };
-    return {cellFt: grid.cellFt, creatures, grid, reachFor, lastTargets, rescueHorizon: Number(rules.rescueHorizon ?? 2), legendaryMinPct: Number(rules.legendaryMinPct ?? 50),
+    const markers = hasObjectives ? (await world.markers?.() ?? []) : [];
+    return {cellFt: grid.cellFt, creatures, grid, reachFor, lastTargets, objectives: {sides: Object.fromEntries(objSides.map(s => [s.key, s.objective])), markers, freed: memory.freed}, rescueHorizon: Number(rules.rescueHorizon ?? 2), legendaryMinPct: Number(rules.legendaryMinPct ?? 50),
       ai: {skipDying: rules.aiSkipDying !== false, finishLow: rules.aiFinishLow !== false, stabilize: rules.aiStabilize !== false, selfHealFlee: rules.aiSelfHealFlee !== false, healerSafe: rules.aiHealerSafe !== false, valueEffects: rules.aiValueEffects !== false, breakConcentration: rules.aiBreakConcentration !== false, rescueSafe: rules.aiRescueSafe !== false}, friendlyFire: {avoid: rules.avoidFriendlyFire !== false, weight: Number(rules.allyWeight ?? 1), margin: Number(rules.allyMargin ?? 20)}};
   }
   const find = (v, id) => v.creatures.find(c => c.id === id);
+  const nameMap = (creatures, markers) => new Map([...creatures, ...markers].map(x => [x.id, x.name]));
+  /** Has an objective settled the fight just now (a creature down, the exit reached)? Null when none has, or when no side has one. */
+  async function objectiveNow(snap, roundEnd = false) {
+    if (!hasObjectives) return null;
+    const markers = await world.markers?.() ?? [];
+    return checkObjectives({sides: objSides, creatures: snap, markers, cellFt: world.grid.cellFt, round, roundEnd, memory});
+  }
+  /** The fight is over when an objective is settled or one side is left standing. */
+  async function over() {
+    const snap = await snapshot();
+    return (await objectiveNow(snap)) ?? outcome(snap, rules);
+  }
+  /** Where each objective stands, as one 'objective' event per side. */
+  async function reportProgress(snap, phase) {
+    if (!hasObjectives) return;
+    const markers = await world.markers?.() ?? [];
+    for (const it of progressItems({sides: objSides, creatures: snap, markers, cellFt: world.grid.cellFt, round, memory})) emit({kind: 'objective', phase, side: it.side, sideName: it.name, text: it.text});
+  }
   const pace = async () => { const ms = DELAYS[speed()] ?? 0; if (ms) await world.sleep(ms); };
 
   async function act(me, choice, view0, {opportunity = false} = {}) {
@@ -85,6 +108,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       emit({kind: 'skipped', actor: who(me), what: choice.option.name, reason: res?.reason ?? 'It could not be used.'});
       return;
     }
+    if (choice.option.kind === 'free') memory.freed.add(choice.targetId);
     const entries = res.entries ?? [{targetId: choice.targetId, details: res.details, targetHp: res.targetHp, effects: res.effects}];
     const fresh = await view();
     onSnapshot({creatures: fresh.creatures, activeId: me.id, round});
@@ -125,7 +149,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
         }
         if (pick.target.state !== 'up') downedHits++;
         await act(m, {option, targetId: pick.target.id, ev: 0, why: `Multiattack ${n} of ${total}. ${pick.why}`}, v);
-        if (outcome((await snapshot()).filter(c => c.side), rules)) return;
+        if (await over()) return;
       }
     }
   }
@@ -266,7 +290,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       if (!me || me.state !== 'up') return true;
       const choice = chooseAction(me, v, slot, plan.target?.id, {noLeveled: leveledCast});
       if (choice) { await act(me, choice, v); if (choice.option.leveled) leveledCast = true; }
-      if (outcome((await snapshot()).filter(c => c.side), rules)) return true;
+      if (await over()) return true;
     }
     return true;
   }
@@ -287,18 +311,27 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       for (const c of v0.creatures) if (c.speedAssumed) emit({kind: 'note', actor: who(c), text: `${c.name} has no walking or flying speed set, so the sim assumes 30 ft. Set its speed on the record if that is wrong.`});
       for (const c of v0.creatures) for (const s of c.skipped ?? []) emit({kind: 'skipped', actor: who(c), what: s.name, reason: s.reason});
       await gate();
-      const surprised = rules.ambush ? v0.creatures.filter(c => c.side === setup.sides[1]?.key).map(c => c.id) : [];
-      let cur = await world.start({surprisedIds: surprised, fullStart: rules.fullStart});
+      // Surprised is chosen per side (none, one or several). dnd5e's Surprised condition gives disadvantage on the initiative roll
+      // and is removed once initiative is rolled; nobody's turn is skipped.
+      const surprisedSides = new Set(setup.sides.filter(s => s.surprised === true).map(s => s.key));
+      const surprised = v0.creatures.filter(c => surprisedSides.has(c.side)).map(c => c.id);
+      // A rescue captive starts restrained; the condition is removed only when a rescuer frees it.
+      const restrained = objSides.filter(s => s.objective.kind === 'rescue' && s.objective.targetId).map(s => s.objective.targetId).filter(id => v0.creatures.some(c => c.id === id));
+      let cur = await world.start({surprisedIds: surprised, restrainedIds: restrained, fullStart: rules.fullStart});
       round = cur.round; setState({round});
       for (const text of cur.notes ?? []) emit({kind: 'note', text});
       emit({kind: 'round', round});
-      ended = outcome(await snapshot(), rules);
+      if (hasObjectives) {
+        const names = nameMap(v0.creatures, v0.objectives.markers);
+        for (const s of objSides) if (s.objective.kind !== 'defeat') emit({kind: 'objective', phase: 'start', side: s.key, sideName: s.name, text: describeObjective(s.objective, names)});
+      }
+      ended = await over();
       while (!ended) {
         await takeTurn(cur.id);
-        ended = outcome(await snapshot(), rules);
+        ended = await over();
         if (ended) break;
         await legendaryWindow(cur.id, Boolean(world.isLastTurn?.()));
-        ended = outcome(await snapshot(), rules);
+        ended = await over();
         if (ended) break;
         const next = await world.nextTurn();
         if (next.round !== round) {
@@ -306,6 +339,9 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
           onSnapshot({creatures: snap, activeId: null, round});
           emit({kind: 'roundEnd', round, hp: snap.map(c => ({id: c.id, hp: c.hp, state: c.state}))});
           reactions.clear();
+          ended = await objectiveNow(snap, true);
+          await reportProgress(snap, 'round');
+          if (ended) break;
           if (next.round > rules.roundCap) { ended = {winner: null, reason: `The ${rules.roundCap}-round limit was reached.`, capped: true}; break; }
           round = next.round; setState({round});
           emit({kind: 'round', round});
@@ -322,7 +358,8 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       onSnapshot({creatures: final, activeId: null, round});
       const roundEnd = {kind: 'roundEnd', round, hp: final.map(c => ({id: c.id, hp: c.hp, state: c.state}))};
       if (!events.some(e => e.kind === 'roundEnd' && e.round === round)) emit(roundEnd);
-      emit({kind: 'end', winner: ended.winner, winnerName: ended.winner ? sideNames.get(ended.winner) : null, reason: ended.reason, stopped: Boolean(ended.stopped), error: Boolean(ended.error), capped: Boolean(ended.capped)});
+      if (hasObjectives && !events.some(e => e.kind === 'objective' && e.phase === 'round' && e.round === round)) await reportProgress(final, 'final');
+      emit({kind: 'end', winner: ended.winner, winnerName: ended.winner ? sideNames.get(ended.winner) : null, reason: ended.reason, stopped: Boolean(ended.stopped), error: Boolean(ended.error), capped: Boolean(ended.capped), objective: ended.objective ?? null});
     } catch (err) { console.error('ashen-gate-battle-sim | final events failed', err); }
     // The report is saved before any cleanup that could fail or hang; cleanup errors never stop the run from finishing.
     try { await beforeCleanup?.(events); } catch (err) { console.error('ashen-gate-battle-sim | could not save the report', err); }

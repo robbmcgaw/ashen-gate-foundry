@@ -105,7 +105,7 @@ export async function startRun({scene, setup, speed, onEvent, onState, onSnapsho
   assertGM(env.game);
   if (runtime.active) throw new SimRefusal('A simulation is already running. Stop it first.', 'busy');
   assertSimScene(scene, {game: env.game});
-  const infos = [...(scene.tokens.values?.() ?? scene.tokens)].map(t => ({id: t.id, disposition: t.disposition}));
+  const infos = [...(scene.tokens.values?.() ?? scene.tokens)].map(t => ({id: t.id, name: t.name, disposition: t.disposition}));
   const problems = setupProblems(setup, infos);
   if (problems.length) throw new SimRefusal(problems.join('\n'), 'setup');
   const parts = participants(setup, infos);
@@ -120,7 +120,8 @@ export async function startRun({scene, setup, speed, onEvent, onState, onSnapsho
   runtime.active = {sceneId: scene.id, chatCards: setup.rules.chatCards === true, allowFlags: setup.rules.allowFlagWrites === true, who: '', step: '', blocked: new Map()};
   let before = null;
   try { before = snapshotActors(env.game.actors); } catch (err) { console.warn(`${MODULE_ID} | could not snapshot real actors`, err); }
-  const world = createFoundryWorld({scene, parts, rules: setup.rules, speed, chatGuard: working, mark: step => { if (runtime.active) runtime.active.step = step; }, env});
+  const markerIds = [...new Set(setup.sides.map(s => s.objective).filter(o => o && ['rescue', 'holdpoint', 'breakthrough'].includes(o.kind) && o.markerId).map(o => o.markerId))];
+  const world = createFoundryWorld({scene, parts, rules: setup.rules, markerIds, speed, chatGuard: working, mark: step => { if (runtime.active) runtime.active.step = step; }, env});
   const engine = createEngine({world, setup, speed, meta: runMeta(scene, env),
     onEvent: ev => { if (ev.actor?.name && runtime.active) runtime.active.who = ev.actor.name; onEvent?.(ev); }, onState, onSnapshot,
     beforeCleanup: async events => {

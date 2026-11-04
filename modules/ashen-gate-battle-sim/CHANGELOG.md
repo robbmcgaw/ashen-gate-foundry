@@ -1,3 +1,13 @@
+## 0.6.0 — 2026-11-04
+
+**Team objectives, AI priority groups, and Surprised for any side.**
+
+- **Team objectives.** Each side picks an objective in Setup → Sides: Defeat the other side (the default, unchanged), Protect a creature, Rescue and escape, Assassinate a target, Hold out, Hold the point, or Break through and escape. Exits and points are marker tokens chosen in Setup (tokens set to Sits out), with a radius in feet per objective (default 10 ft for an exit, 15 ft for a point), measured the way the sim measures distance. Each objective has an AI switch (default on). Missing or impossible choices are refused in Setup with a plain message. The end banner says why the side won or lost, and Results lists each objective's progress for every round.
+- **AI priorities in groups.** Setup → Rules lists the AI switches under Priority 1 Survive, 2 Rescue, 3 Heal, 4 Stabilize and 5 Attack. Each is a collapsible group, remembered per user, and opens by itself only when one of its switches differs from the default.
+- **Surprised for any side.** The Ambush rule (which always made the second side surprised) is now a Surprised setting on each side card: none, one or several sides. Saved setups keep the same side surprised. The effect is unchanged: dnd5e's Surprised condition, disadvantage on the initiative roll, removed after initiative, no turn skipped.
+- The shared pure rules files are unchanged.
+- Check in Forge: Setup → Sides, pick Protect a creature for Side A and run; open Rules and change one Priority switch; tick Side A is surprised and run.
+
 ## 0.5.1 — 2026-11-04
 
 **Behaviour unchanged. The pure rules now live in shared files.**

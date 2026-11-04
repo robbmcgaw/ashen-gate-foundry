@@ -44,7 +44,7 @@ test('the AI uses a legendary option only within its points and only when worth 
   assert.equal(chooseAction(me, v, 'action').option.key, 'big', 'legendary options never leak into the normal action');
 });
 
-const run = async (list, rules = {}, opts = {}) => { const w = fakeWorld(list, {rolls: Array(200).fill(15), ...opts}); const r = await createEngine({world: w, setup: setupFor(['a', 'b'], {roundCap: 2, ...rules}), speed: () => 'instant'}).run(); return {...r, w}; };
+const run = async (list, rules = {}, opts = {}) => { const w = fakeWorld(list, {rolls: Array(200).fill(15), ...opts}); const r = await createEngine({world: w, setup: setupFor(['a', 'b'], {roundCap: 2, ...rules}, {surprised: opts.surprised ?? []}), speed: () => 'instant'}).run(); return {...r, w}; };
 const legendaryUses = (w, id = 'boss') => w.log.performs.filter(p => p[0] === id && ['glaive', 'sweep'].includes(p[1]));
 
 test('legendary actions come after an enemy turn: not after the creature\'s own turn, one option per window, points refill at its own turn', async () => {
@@ -73,10 +73,10 @@ test('no legendary action when the creature is incapacitated or down; surprise d
   assert.equal(legendaryUses((await run([stunned, hero({id: 'h1'})], {legendaryMinPct: 0})).w).length, 0);
   const downed = boss({hp: 0, state: 'down'});
   assert.equal(legendaryUses((await run([downed, hero({id: 'h1'}), creature('x', 'X', 'b', {i: 5, j: 5}, {hp: 100, maxHp: 100})], {legendaryMinPct: 0})).w).length, 0);
-  // Surprise (the Ambush rule) only affects initiative: a legendary creature may still act after an enemy's turn.
+  // Surprise (the per-side Surprised setting) only affects initiative: a legendary creature may still act after an enemy's turn.
   const first = creature('a0', 'Scout', 'a', {i: 0, j: 0}, {hp: 100, maxHp: 100, ac: 12});
   const b = boss({cell: {i: 0, j: 1}});
-  const { events } = await run([first, b], {ambush: true, legendaryMinPct: 0, roundCap: 1});
+  const { events } = await run([first, b], {legendaryMinPct: 0, roundCap: 1}, {surprised: ['b']});
   assert.ok(events.some(e => e.legendary), 'a surprised legendary creature still uses legendary actions');
 });
 
