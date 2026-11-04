@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 import * as C from '../scripts/attack-panel-core.mjs';
 import * as X from '../scripts/panel-extras-core.mjs';
 
-const ID = 'ashen-gate-utilities';
+const ID = 'ashen-gate-combat-rolls';
 const eff = (name, extra = {}) => ({id: `e-${name}`, name, changes: [], ...extra});
 const actorWith = (o = {}) => ({id: 'a1', uuid: 'Actor.a1', statuses: new Set(), appliedEffects: [], items: [], flags: {}, system: {attributes: {}}, ...o});
 
@@ -492,7 +492,7 @@ test('wiring: versatile toggle changes the damage formula and the damage extras 
   assert.equal(s.step, 'rolled');
   assert.deepEqual(cfg.map(r => r.formula), ['1d10 + 3d6', '1d6'].map(f => f), 'versatile damage plus the rider, and the Hex die as its own roll');
   assert.deepEqual(cfg.map(r => r.type), ['slashing', 'necrotic']);
-  assert.deepEqual(marked['flags.ashen-gate-utilities.oncePerTurn.sneak-attack'] && Object.keys(marked), ['flags.ashen-gate-utilities.oncePerTurn.sneak-attack']);
+  assert.deepEqual(marked['flags.ashen-gate-combat-rolls.oncePerTurn.sneak-attack'] && Object.keys(marked), ['flags.ashen-gate-combat-rolls.oncePerTurn.sneak-attack']);
 });
 test('wiring: reminders show as short lines on the attack step; the hidden switch removes them', async () => {
   reset(); P.installAttackPanel();
@@ -524,7 +524,7 @@ test('wiring: combat hooks clear the marker on the actor\'s next turn and when c
 test('settings: two new client settings with object defaults; panel options switch group in the Rolls card', () => {
   reset();
   assert.deepEqual(store.get('attackPanelHiddenOptions'), {}); assert.deepEqual(store.get('attackPanelBonusDice'), {});
-  const main = readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8');
+  const main = readFileSync(new URL('../scripts/options.mjs', import.meta.url), 'utf8');
   assert.match(main, /Panel options/); assert.match(main, /data-agp-option/); assert.match(main, /OPTION_GROUPS/);
   assert.equal(X.OPTION_GROUPS.length, 6);
   assert.deepEqual(P.hiddenOptions(), []); store.set('attackPanelHiddenOptions', {cover: true}); assert.deepEqual(P.hiddenOptions(), ['cover']);
@@ -532,16 +532,16 @@ test('settings: two new client settings with object defaults; panel options swit
 test('structure: version strings, changelog, README contract, accessibility, no status words', () => {
   const read = f => readFileSync(new URL(f, import.meta.url), 'utf8');
   const mod = JSON.parse(read('../module.json'));
-  assert.equal(mod.version, '0.44.4'); assert.match(mod.download, /ashen-gate-utilities-v0\.44\.4\/ashen-gate-utilities\.zip$/);
-  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.44\.4'/);
-  assert.match(read('../CHANGELOG.md'), /^## 0\.44\.4/);
+  assert.equal(mod.version, '0.1.0'); assert.match(mod.download, /ashen-gate-combat-rolls-v0\.1\.0\/ashen-gate-combat-rolls\.zip$/);
+  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.1\.0'/);
+  assert.match(read('../CHANGELOG.md'), /^## 0\.1\.0/);
   const readme = read('../README.md');
   for (const w of ['`kind`', '`group`', '`order`', '`always`', 'variants', 'oncePerTurn', 'Spend Heroic Inspiration and reroll?', 'Used this turn', 'panel-extras-core.mjs']) assert.ok(readme.includes(w), w);
   const panel = read('../scripts/attack-panel.mjs') + read('../scripts/panel-extras-core.mjs') + read('../scripts/panel-extras.mjs');
   assert.doesNotMatch(panel.replace(/\/\*[\s\S]*?\*\//g, ''), /\b(Alpha|Beta|Preview)\b/);
   assert.match(panel, /aria-live="polite"/); assert.match(panel, /type="checkbox"/); assert.match(panel, /<button|button\('agp-run'/);
   assert.doesNotMatch(panel.replace(/\/\*[\s\S]*?\*\//g, ''), /\.use\(|(?<![A-Za-z])rollAttack\(/, 'a reroll never calls Activity#use or rollAttack, so ammunition is used once');
-  const css = read('../styles/utilities.css').split('0.41.0 Combat Rolls panel extras')[1];
+  const css = read('../styles/combat-rolls.css').split('0.41.0 Combat Rolls panel extras')[1];
   assert.doesNotMatch(css, /#[0-9a-f]{3,6}\b|\d+px/i);
 });
 

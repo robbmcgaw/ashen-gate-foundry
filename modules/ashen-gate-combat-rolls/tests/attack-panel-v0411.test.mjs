@@ -9,7 +9,7 @@ import * as X from '../scripts/panel-extras-core.mjs';
 import * as G from '../scripts/roll-grants-core.mjs';
 import * as T from '../scripts/roll-grants-table.mjs';
 
-const ID = 'ashen-gate-utilities';
+const ID = 'ashen-gate-combat-rolls';
 const eff = (name, extra = {}) => ({id: `e-${name}`, name, changes: [], ...extra});
 const actorWith = (o = {}) => ({id: 'a1', uuid: 'Actor.a1', statuses: new Set(), appliedEffects: [], items: [], flags: {}, system: {attributes: {}}, ...o});
 const tg = (name, {statuses = [], effects = []} = {}) => ({key: `Token.${name}`, name, actor: `Actor.${name}`, statuses: new Set(statuses), effects});
@@ -404,12 +404,12 @@ test('the Situational Bonus field is the same markup on the attack and the damag
   assert.ok(label(P.__panel.html()), 'attack step');
   P.__panel.submitAttack(); await ctl.promise; await settle();
   assert.ok(label(P.__panel.html()), 'damage step'); assert.match(P.__panel.html(), /<div class="agp-formula"><code>1d8/);
-  const css = readFileSync(new URL('../styles/utilities.css', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../styles/combat-rolls.css', import.meta.url), 'utf8');
   assert.match(css, /\.agp-formula code \{font-size:calc\(var\(--ag-text-xl\) \* 1\.2\)/); assert.doesNotMatch(css.split('0.41.1 Why list')[1], /#[0-9a-f]{3,6}\b|\d+px/i);
 });
 test('structure: version strings, README documents the flag and the tables, CHANGELOG, no status words', () => {
   const read = f => readFileSync(new URL(f, import.meta.url), 'utf8');
-  assert.match(read('../CHANGELOG.md'), /^## 0\.44\.4/); assert.equal(JSON.parse(read('../module.json')).version, '0.44.4');
+  assert.match(read('../CHANGELOG.md'), /^## 0\.1\.0/); assert.equal(JSON.parse(read('../module.json')).version, '0.1.0');
   const readme = read('../README.md');
   for (const w of ['grantsAttack', 'roll-grants-table.mjs', 'attackPanelAutoMode', 'consume-grant', 'TARGET_EFFECT_GRANTS']) assert.ok(readme.includes(w), w);
   const src = ['roll-grants-core.mjs', 'roll-grants-table.mjs', 'attack-panel.mjs'].map(f => read(`../scripts/${f}`).replace(/\/\*[\s\S]*?\*\//g, '')).join('');
