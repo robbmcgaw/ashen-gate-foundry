@@ -70,7 +70,7 @@ export function buildModel(deps) {
     id: visible.id, label: visible.label, type: visible.type, typeLabel: TYPE_LABELS[visible.type], status: visible.status,
     statusLabel: visible.status === 'setup' ? 'Not yet presented' : 'Presented', length: visible.length, unit: visible.unit,
     lengthLabel: countLabel(visible.length, visible.unit), carryOver: visible.carryOver, maxActivities: visible.maxActivities,
-    activityIds: visible.activities, campOpen: visible.campOpen === true,
+    activityIds: visible.activities, campOpen: visible.campOpen === true, campSeq: Number.isSafeInteger(visible.campSeq) ? visible.campSeq : 0,
   };
   const activities = Object.values(deps.library).filter(a => gm || a.visibility === 'players').map(a => activityView(a, cfg)).sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
   const characters = visible ? own.map(x => characterView(visible, x.actorId, deps)) : [];
@@ -78,12 +78,14 @@ export function buildModel(deps) {
   // downtime). Once a request is resolved it leaves the queue and lives in the Log.
   const queue = gm ? Object.values(state.periods).flatMap(per => requestList(per).filter(r => r.status === 'pending' || r.status === 'approved'))
     .sort((a, b) => a.created - b.created || a.id.localeCompare(b.id)).map(r => requestView(r, deps)) : [];
-  const unreleased = gm ? Object.values(state.periods).reduce((n, per) => n + requestList(per).filter(r => r.status === 'resolved' && !r.result.released).length, 0) : 0;
+  const toRelease = gm ? Object.values(state.periods).flatMap(per => requestList(per).filter(r => r.status === 'resolved' && !r.result.released))
+    .sort((a, b) => a.created - b.created || a.id.localeCompare(b.id)).map(r => requestView(r, deps)) : [];
+  const unreleased = toRelease.length;
   // A player's released results, from this downtime and from ended ones (their own characters only).
   const results = !gm ? Object.values(state.periods).flatMap(per => requestList(per).filter(r => deps.isOwner(user.id, r.actorId) && r.status === 'resolved' && r.result.released))
     .sort((a, b) => b.created - a.created || b.id.localeCompare(a.id)).map(r => requestView(r, deps)) : [];
   return {
-    role: gm ? 'gm' : 'player', unit: cfg.unit, settings: {unit: cfg.unit, requireApproval: cfg.requireApproval, scribing: cfg.scribing, intervals: cfg.intervals}, period, characters, activities, queue, unreleased, results,
+    role: gm ? 'gm' : 'player', unit: cfg.unit, settings: {unit: cfg.unit, requireApproval: cfg.requireApproval, scribing: cfg.scribing, intervals: cfg.intervals}, period, characters, activities, queue, toRelease, unreleased, results,
     offered: visible ? visible.activities.map(id => deps.library[id]).filter(a => a && (gm || a.visibility === 'players')).map(a => activityView(a, cfg)) : [],
     log: logEntries(deps),
   };

@@ -7,7 +7,7 @@ The GM sets aside a stretch of time between adventures. Each character gets one 
 ## The flow
 
 1. **Period** (GM): choose Short, Long or Extended, the activities on offer and the characters, then **Set up downtime**. Players see nothing yet.
-2. **Present to players…** (GM). Each player now sees one slot per day.
+2. **Present to players…** (GM). Each player now sees one slot per day. With a campsite picture set it also opens the camp on every screen (a tick turns that off; GM Setup > Camp sets the starting value). Press it again to bring the camp back for players who left it; **Close camp for everyone…** closes it everywhere, and **End downtime…** does too.
 3. **Downtime** (player): pick an activity and its first slot, **Add to plan**; an activity can span several slots. **Submit to GM** sends the plan.
 4. **Requests** (GM): only what needs you. **Approve…** or **Decline…** a waiting request; **Adjust…** or **Write result…** on an approved one. Once a result is written the request leaves the queue and lives in the **Log**.
 5. **Release results** (GM): each affected player gets a pop-up with their own result and an optional **Announce to the table** button. Nothing is announced automatically. Until released, only the GM can read a result.
@@ -17,7 +17,7 @@ Resting is separate: this module does not touch rests.
 
 ## Camp view
 
-A full-screen campsite over the canvas and under Foundry's interface. Open it from the Dock (**Camp**), **Open camp** on the Downtime tab, or `api.openCamp()`. Players plan, review and submit from it; the GM sees the same places with what is waiting. **Picture / List** switches how places are shown (same places, same order). **Leave camp** and Esc hide it on your own screen only. The picture is the one chosen in GM Setup > Camp; `camp.places` (per activity id: `x`, `y` in percent, optional `label`, optional `icon` of anvil, book, scroll, hammer or star) says where each place sits, and defaults to an even spread until the GM places them.
+A full-screen campsite over the canvas and under Foundry's interface. Open it from the Dock (**Camp**), **Open camp** on the Downtime tab, or `api.openCamp()`. Players plan, review and submit from it; the GM sees the same places with what is waiting. **Picture / List** switches how places are shown (same places, same order). **Leave camp** and Esc hide it on your own screen only (a reload or a late joiner sees a camp the GM left open). The GM's top panel has **Requests** (the same approve, decline, adjust and write-result actions as the Requests tab) and **Release results**; hotspots show "n waiting" and players see "Result ready". The picture is the one chosen in GM Setup > Camp; `camp.places` (per activity id: `x`, `y` in percent, optional `label`, optional `icon` of anvil, book, scroll, hammer or star) says where each place sits, and defaults to an even spread until the GM places them.
 
 ## Tabs
 
@@ -37,6 +37,7 @@ Four generic activities are added the first time the GM opens the module: **Craf
 - **Periods**: slots in a Short and a Long period (starting values 1 and 2, change them freely; an Extended downtime has no setting, you type its length when you set it up), the name of one slot (day), most activities each (off), keep unspent time by default (off), **Require GM approval** (on). That setting is the default for activities that do not say; an activity can set its own flag: *always ask* or *not needed*, and the activity's own flag wins in both directions.
 - **Scribing**: slots per spell level (default 1 day) and gold per spell level (default 50 gp), editable.
 - **Camp**: campsite picture (16:9, about 1920x1080 WebP or JPG under 500 KB, calm edges and a calm strip along the top), campfire position, panel look. Saved for the Camp view.
+- **Camp** also has **Open the camp on every screen when I present** (on).
 - **Access**: Player Access.
 
 ## Public API (`ag-downtime/1`)
@@ -52,7 +53,7 @@ Four generic activities are added the first time the GM opens the module: **Craf
 | `charge(actor, amount, {source, reason})` | owner or GM | Spend slots for another module's work (no approval) |
 | `onResolved(fn)` | any | Called on the GM's client when a request is resolved (public fields); returns a function that stops it |
 | `resolve(requestId, {text})` | GM only | Write a result (hidden until released) |
-| `gm.*` | GM only | `saveConfig`, `createPeriod`, `presentPeriod`, `closePeriod`, `approve`, `adjust`, `reject`, `release`, `importActivities`, … |
+| `gm.*` | GM only | `saveConfig`, `createPeriod`, `presentPeriod({openCamp?})`, `setCampOpen(bool)`, `closePeriod`, `approve`, `adjust`, `reject`, `release`, `importActivities`, … |
 | `playerAccess` | | `ag-player-access/1` |
 
 Every GM method refuses a non-GM in the data layer before reading or changing anything. A player's own actions (request, cancel, announce) go to the GM's client over the module socket, which re-checks the sender, Player Access, ownership and the rules. `api.extensions.extendedGathering` is a reserved name for a possible later feature (gathering during an Extended period); nothing registers there yet.
