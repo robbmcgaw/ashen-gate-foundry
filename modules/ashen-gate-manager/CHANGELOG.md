@@ -1,3 +1,12 @@
+## 0.110.3 — 2026-11-04
+
+**Sync files existing documents into the cleaned-up folders.** The 2026-11-03 content cleanup renamed pack folders (no Sandbox, Development, Hunting-Skinning or Approved Creatures folders). Sync never re-filed documents already in your world, so they would have stayed in the old folders.
+
+- **Added:** Sync's preview has a **Folder moves** section and a count badge listing each old folder, its new folder and how many documents move. Running the Sync moves them first. A run that has nothing else to do shows "Only folder moves" and needs no typed phrase.
+- **Moves:** Sandbox/Vendor Finds, Sandbox/Fluff Items and Sandbox/Resister Keepsakes to Items/Vendor Finds, Items/Fluff Items and Items/Resister Keepsakes; Development/Professions to Professions/Tier N - Apprentice or Journeyman/<Profession> - Recipes, Items or Field Materials (by record id); Professions/Hunting-Skinning/Perks to Professions/Hunting/Perks; Professions/Artistry/Professions to Professions/Definitions; Bestiary/Approved Creatures to Bestiary/Ashen Creatures.
+- **Safe:** only documents Manager imported (by record id) that still sit in the exact old folder move; anything you filed elsewhere, anything Manager did not import and the old folders themselves are left alone. Nothing is deleted. The destination folder is created when missing and reused when it exists. These moves keep no done marker, so a second preview says nothing to do.
+- **Unchanged:** the creature moves from Draft Frontier Creatures and Draft Ashen Additions still run on their own when the world opens.
+
 ## 0.110.2 — 2026-11-03
 
 Registers its own entry with the Ashen Gate | Dock.
