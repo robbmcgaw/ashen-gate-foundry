@@ -188,11 +188,15 @@ export function legendaryResistance(actor) {
   return null;
 }
 
+/**
+ * The rolls as dnd5e's DamageDescription list. Values stay positive for damage AND healing: dnd5e's own calculateDamage
+ * turns a "healing" type into a heal (it negates it itself), and a "temphp" type becomes temporary hit points. Negating a
+ * healing roll here as well made dnd5e negate it twice, so a heal was applied as damage (Battle Sim 0.6.0 bug).
+ */
 const damageList = (rolls, E = globalThis) => {
   const agg = E.dnd5e?.dice?.aggregateDamageRolls;
   const list = agg ? agg(rolls, {respectProperties: true}) : rolls;
-  const healing = E.CONFIG?.DND5E?.healingTypes ?? {};
-  return list.map(r => ({value: Math.max(0, r.total) * (r.options?.type in healing ? -1 : 1), type: r.options?.type, properties: new Set(r.options?.properties ?? [])}));
+  return list.map(r => ({value: Math.max(0, r.total), type: r.options?.type, properties: new Set(r.options?.properties ?? [])}));
 };
 const hpOf = actor => { const hp = actor.system.attributes.hp; return (hp.value ?? 0) + (hp.temp ?? 0); };
 
@@ -489,7 +493,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
         if (!used) return {ok: false, reason: 'It could not be used (out of uses, slots or ammunition?).'};
         const before = hpOf(tt.actor), hpBefore = tt.actor.system.attributes.hp.value;
         const types = rolls => [...new Set(rolls.map(r => r.options?.type).filter(Boolean))];
-        const apply = (rolls, multiplier, crit = false) => deal(tt, rolls, multiplier, crit);
+        const apply = (rolls, multiplier, crit = false, opts = {}) => deal(tt, rolls, multiplier, crit, opts);
         const finish = async (type, details) => {
           await afterDamage(tt);
           const after = tt.actor.system.attributes.hp.value;
@@ -498,9 +502,12 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
         if (option.kind === 'heal') {
           const rolls = await activity.rollDamage({...roll}, noDialog, msg);
           if (!rolls?.length) return {ok: false, reason: 'The healing roll returned nothing.'};
-          await apply(rolls, 1);
+          const temp0 = tt.actor.system.attributes.hp.temp ?? 0;
+          // `only: 'healing'` is dnd5e's own switch for treating the rolls as healing (it also lets a "maximum" part raise max HP).
+          await apply(rolls, 1, false, {only: 'healing'});
           const r = await finish('heal', {});
           r.details.amount = Math.max(0, r.targetHp.after - r.targetHp.before);
+          r.details.temp = Math.max(0, (tt.actor.system.attributes.hp.temp ?? 0) - temp0);
           return r;
         }
         if (option.kind === 'attack') {
@@ -584,14 +591,14 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
   }
 
   /** Applies damage, then the 2024 rules for a creature at 0 HP (see deathRules). */
-  async function deal(t, rolls, multiplier, crit = false) {
+  async function deal(t, rolls, multiplier, crit = false, applyOpts = {}) {
     if (!(multiplier > 0)) return;
     const list = damageList(rolls, env);
     const hp0 = t.actor.system.attributes.hp.value, temp0 = t.actor.system.attributes.hp.temp ?? 0;
     let amount = null;
-    try { amount = t.actor.calculateDamage?.(list, {multiplier})?.amount ?? null; } catch { amount = null; }
+    try { amount = t.actor.calculateDamage?.(list, {multiplier, ...applyOpts})?.amount ?? null; } catch { amount = null; }
     if (amount === null) amount = list.reduce((n, d) => n + Math.max(0, d.value), 0) * multiplier;
-    await t.actor.applyDamage(list, {multiplier, isDelta: true});
+    await t.actor.applyDamage(list, {multiplier, isDelta: true, ...applyOpts});
     await deathRules(t, {amount, hp0, temp0, crit});
     await concentrationCheck(t, amount);
   }

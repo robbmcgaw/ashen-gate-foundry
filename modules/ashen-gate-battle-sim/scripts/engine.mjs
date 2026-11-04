@@ -233,7 +233,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
         emit({kind: 'deathSave', actor: who(me), ...r});
         if (r.outcome === 'dead') emit({kind: 'downed', actor: who(me), by: null, state: 'dead'});
         await pace();
-      }
+      } else emit({kind: 'note', actor: who(me), text: `${me.name} is unconscious${me.state === 'stable' ? ' and stable' : ''}, so no turn.`});
       return true;
     }
     if (me.statuses?.some(s => LOSE_TURN.includes(s))) { emit({kind: 'note', actor: who(me), text: `${me.name} is ${me.statuses.find(s => LOSE_TURN.includes(s))} and loses the turn.`}); return true; }
