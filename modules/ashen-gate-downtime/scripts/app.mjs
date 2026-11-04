@@ -75,12 +75,12 @@ export class DowntimeApp extends Base {
     const ch = model.characters.find(x => x.actorId === this.actorId) ?? model.characters[0] ?? null;
     if (ch) this.actorId = ch.actorId;
     const act = model.offered.find(a => a.id === this.planForm.activityId);
-    let planCost = null;
-    if (act?.kind === 'scribing' && this.planForm.level !== '') { const s = scribingCost(Number(this.planForm.level), this.cfg); if (!s.error) planCost = s; }
+    let planCost = null, planLevelInvalid = false;
+    if (act?.kind === 'scribing' && this.planForm.level !== '') { const s = scribingCost(Number(this.planForm.level), this.cfg); if (s.error) planLevelInvalid = true; else planCost = s; }
     const dirty = this.isDirty();
     dirty ? this.guard.markDirty() : this.guard.markClean();
     return {
-      version: VERSION, model, tab: this.tab, subtab: this.subtab, actorId: this.actorId, form: this.planForm, drafts: this.drafts, planError: this.planError, planCost,
+      version: VERSION, model, tab: this.tab, subtab: this.subtab, actorId: this.actorId, form: this.planForm, drafts: this.drafts, planError: this.planError, planCost, planLevelInvalid,
       periodDraft: this.periodDraft, periodError: this.periodError, setupDraft: this.setupDraft, setupErrors: this.setupErrors, settings: this.cfg, dirty,
       library: model.activities, candidates: this.isGM ? this.service.candidates() : [], libraryProblems: this.isGM ? this.service.libraryProblems() : [],
       unreleased: model.unreleased,

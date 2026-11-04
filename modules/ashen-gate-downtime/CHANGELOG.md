@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5
+
+- **Scribing cost line.** If the Spell level is above 9 or not a whole number (10, 3.5), the line under the Scribing form reads "You tamper with secret magics." A blank level still shows "Enter the spell and its level to see the time and gold."; 0 and 1 to 9 are unchanged. Validation is unchanged: such a level is still refused when you click Add to plan.
+- Saved data: none touched.
+- Check in Forge: Downtime > Add an activity > Scribing, type 10, then 3.5 in Spell level: the line reads "You tamper with secret magics." Type 2: it reads "Takes 2 days and 100 gp."
+
 ## 0.1.4
 
 - **Scribing cost line.** The "Takes N days and X gp." line under the Scribing form now updates as you type the spell level, not only after you click out of the field. The cost itself is unchanged (50 gp and 1 day per spell level; a cantrip stays "propose the time, GM sets time and gold").

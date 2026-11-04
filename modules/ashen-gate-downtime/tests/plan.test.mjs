@@ -40,3 +40,10 @@ test('crafting and cantrip entries carry their effort, text and proposed time', 
   assert.equal(cantrip.ok, true); assert.deepEqual([cantrip.entry.span, cantrip.entry.gold, cantrip.entry.level], [1, null, 0]);
   assert.match(checkPlanEntry({character, offered, drafts: [], form: {activityId: 'DT-ACT-SCRIBING', start: '3', spell: 'x', level: '0'}, settings, max: null}).error, /cantrip has no set time/);
 });
+
+test('an out-of-range or fractional Scribing level is still refused, so it cannot be added to the plan', () => {
+  for (const level of ['10', '3.5', '-1']) {
+    const r = checkPlanEntry({character, offered, drafts: [], form: {activityId: 'DT-ACT-SCRIBING', start: '3', spell: '[TEST] Spark', level}, settings, max: null});
+    assert.notEqual(r.ok, true, level); assert.match(r.error, /Spell level must be a whole number from 0/, level);
+  }
+});
