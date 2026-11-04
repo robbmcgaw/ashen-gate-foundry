@@ -219,6 +219,21 @@ export function createControlsLayout({ doc, win = globalThis.window ?? globalThi
       measure();
       return true;
     },
+    /**
+     * (0.2.3) The dock was moved (drag, arrows, menu, Reset): record the NEW corner on <body> first, then measure, in the same tick, so the docked controls follow
+     * the new placement at once instead of the previous one. A no-op unless this layout is on and `owner` (when given) still owns the shared state.
+     */
+    update({ corner: where, owner = null }) {
+      if (!on || !where) return false;
+      const current = currentOwner();
+      if (owner && current && current !== owner) return false;
+      corner = where;
+      try { doc.body?.setAttribute?.('data-agm-dock-corner', corner); } catch { /* the default corner rules apply */ }
+      if (owner) setOwner(owner);
+      if (corner !== 'custom') { try { for (const name of ['--agm-dock-x', '--agm-dock-y']) root()?.style?.removeProperty?.(name); } catch { /* nothing to clear */ } }
+      measure();
+      return true;
+    },
     /** No dock, but "Pull the scene navigation to the left" is on: the bar goes beside core's scene controls. */
     enableNavOnly(owner = null) {
       const was = on;
