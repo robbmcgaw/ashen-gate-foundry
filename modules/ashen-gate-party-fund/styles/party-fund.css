@@ -1,0 +1,106 @@
+/* Party Fund layout. Colours, type, buttons, fields, badges and empty states come from the shared kit (ag-ui.css);
+   this file only lays out the Party Fund's own parts, with kit tokens for every size. */
+
+/* Utilities layout. Colours, type, buttons, fields, badges and empty states come from the shared kit (ag-ui.css);
+   this file only lays out Utilities' own parts, with kit tokens for every size. */
+
+/* ---------- Window shell ---------- */
+/* ApplicationV2 position is sealed (no minWidth/minHeight), so the main window's minimum size lives here. */
+.application.agpf-window {min-width:22.5rem;min-height:30rem;}
+.ag-party-fund .window-content {padding:0;}
+.ag-party-fund .agpf-root {display:flex;flex-direction:column;min-width:0;height:100%;min-height:30rem;container:agpf-window/inline-size;}
+.ag-party-fund h2 {font-size:var(--ag-text-lg);margin:0 0 var(--ag-space-2);}
+.ag-party-fund h3 {font-size:var(--ag-text-md);margin:var(--ag-space-2) 0;}
+.ag-party-fund .agpf-main {flex:1;overflow-y:auto;padding:var(--ag-space-4);min-height:0;container-type:inline-size;}
+@container agpf-window (max-width:38rem) {.ag-party-fund .agpf-main {padding:var(--ag-space-2);}.ag-party-fund .agpf-card {padding:var(--ag-space-3);}}
+
+/* ---------- Shared bits ---------- */
+.ag-party-fund .agpf-line {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--ag-space-3);margin:var(--ag-space-3) 0;}
+.ag-party-fund .agpf-line h2 {margin:0;}
+.ag-party-fund .agpf-note {color:var(--ag-muted);font-size:var(--ag-text-sm);line-height:1.5;margin:var(--ag-space-2) 0 var(--ag-space-3);}
+.ag-party-fund .agpf-actions {display:flex;justify-content:flex-end;gap:var(--ag-space-2);flex-wrap:wrap;margin-top:var(--ag-space-4);}
+.ag-party-fund textarea {min-height:calc(var(--ag-control-h) * 2.5);}
+/* 0.26.0: a sub-tab's panel sits a little below its tab row; kit rows used by Rolls, History, Conditions and the logs. */
+.ag-party-fund .agpf-subpanel {margin-top:var(--ag-space-3);}
+.ag-party-fund .agpf-subpanel:focus-visible {outline-offset:calc(var(--ag-space-1) * -1);}
+.ag-party-fund .agpf-log-row {align-items:flex-start;}
+.ag-party-fund .agpf-log-line {display:block;}
+.ag-party-fund .agpf-log-line--note {font-style:italic;}
+
+/* ---------- Party Inventory: stash, purse, history ---------- */
+.ag-party-fund .agpf-purse {margin:0 0 var(--ag-space-3);padding:var(--ag-space-3);border:1px solid var(--ag-border);border-radius:var(--ag-radius);}
+.ag-party-fund .agpf-purse h3 {margin:0;}
+/* ---------- 0.24.0 Coins: one look everywhere (purses, the Bank, prices, previews, chat cards) ----------
+   Shared by core.coinBoxHTML / coinStripHTML / coinChipHTML. Not scoped to .ag-party-fund, so dialogs, chat cards and
+   the stash embedded in another module look the same. Each coin sets --agpf-metal; the icon and the glow follow it. */
+.agpf-coin--cp {--agpf-metal:#b87333;} /* ag-lint-allow: copper metal colour is fixed */
+.agpf-coin--sp {--agpf-metal:#c3cbd3;} /* ag-lint-allow: silver metal colour is fixed */
+.agpf-coin--ep {--agpf-metal:#cdbb6e;} /* ag-lint-allow: electrum metal colour is fixed */
+.agpf-coin--gp {--agpf-metal:#e0b23c;} /* ag-lint-allow: gold metal colour is fixed */
+.agpf-coin--pp {--agpf-metal:#d9e4ec;} /* ag-lint-allow: platinum metal colour is fixed */
+/* 0.28.0: one line per coin ("[icon] Copper 124"), the entries in one row that wraps. */
+.agpf-coins {display:flex;flex-wrap:wrap;gap:var(--ag-space-2);margin:var(--ag-space-2) 0;}
+.agpf-coin {display:inline-flex;flex-direction:row;align-items:center;gap:var(--ag-space-2);min-width:0;padding:var(--ag-space-1) var(--ag-space-3) var(--ag-space-1) var(--ag-space-2);white-space:nowrap;border:1px solid color-mix(in srgb,var(--agpf-metal,var(--ag-border)) 55%,var(--ag-border));border-radius:var(--ag-radius-sm);background:color-mix(in srgb,var(--agpf-metal,var(--ag-surface)) 8%,var(--ag-surface));box-shadow:0 0 var(--ag-space-3) color-mix(in srgb,var(--agpf-metal,transparent) 40%,transparent),inset 0 0 var(--ag-space-2) color-mix(in srgb,var(--agpf-metal,transparent) 18%,transparent);}
+.agpf-coin__icon {display:inline-grid;place-items:center;flex:none;width:calc(var(--ag-icon) * 1.6);height:calc(var(--ag-icon) * 1.6);border-radius:50%;border:1px solid color-mix(in srgb,var(--agpf-metal) 60%,var(--ag-text));background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--agpf-metal) 35%,white),var(--agpf-metal) 55%,color-mix(in srgb,var(--agpf-metal) 70%,black));color:color-mix(in srgb,var(--agpf-metal) 25%,black);font-size:var(--ag-text-xs);font-weight:800;line-height:1;box-shadow:0 0 var(--ag-space-2) color-mix(in srgb,var(--agpf-metal) 55%,transparent);text-shadow:none;}
+.agpf-coin__label {color:var(--ag-muted);font-size:var(--ag-text-sm);}
+.agpf-coin__value {font-variant-numeric:tabular-nums;font-size:var(--ag-text-md);}
+/* Electrum is off but the purse still holds some: keep the line, dimmed, never hidden. */
+.agpf-coin.agpf-coin--off {opacity:.6;border-style:dashed;box-shadow:none;}
+/* Inline amounts ("1 gp 5 sp"): one chip per coin, same icon and glow. */
+.agpf-coin-chips {display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--ag-space-1);vertical-align:middle;}
+.agpf-coin-chip {display:inline-flex;align-items:center;justify-content:center;gap:var(--ag-space-1);padding:0 var(--ag-space-2) 0 var(--ag-space-1);border:1px solid color-mix(in srgb,var(--agpf-metal) 55%,var(--ag-border));border-radius:999px;background:color-mix(in srgb,var(--agpf-metal) 10%,var(--ag-surface));box-shadow:0 0 var(--ag-space-2) color-mix(in srgb,var(--agpf-metal) 35%,transparent);font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.6;vertical-align:middle;}
+.agpf-coin-chip .agpf-coin__icon {width:calc(var(--ag-icon) * 1.2);height:calc(var(--ag-icon) * 1.2);box-shadow:none;}
+.ag-party-fund-trade .agpf-coin-chip {color:inherit;}
+.ag-party-fund .agpf-ep-note {margin:var(--ag-space-2) 0;}
+/* 0.28.1: the purse is one card. Line 1: the title, with the GM's tools at the right (they drop under the title,
+   left-aligned, only when both can't fit). Then the coins and the Deposit/Take form, each centred as a group, and a
+   centred caption. The form follows the card's own width (container queries, not the viewport: the Hub and the
+   Utilities window are resizable panes). Wide: one line. Medium: Character on its own line, then Coin, Amount,
+   Deposit, Take. Narrow: Character, then Coin + Amount, then Deposit + Take as two equal buttons. */
+.ag-party-fund .agpf-purse {display:flex;flex-wrap:wrap;align-items:center;gap:var(--ag-space-2) var(--ag-space-3);container:agpf-purse/inline-size;}
+.ag-party-fund .agpf-purse > * {flex:1 1 100%;min-width:0;margin:0;}
+.ag-party-fund .agpf-purse > .agpf-purse__title {order:1;flex:1 0 auto;white-space:nowrap;}
+.ag-party-fund .agpf-purse > .agpf-purse-tools {order:2;flex:0 1 auto;display:flex;flex-wrap:wrap;justify-content:flex-start;gap:var(--ag-space-2);}
+.ag-party-fund .agpf-purse > .agpf-coins {order:3;justify-content:center;}
+.ag-party-fund .agpf-purse > .agpf-ep-note {order:4;}
+.ag-party-fund .agpf-purse > .agpf-purse-move {order:5;}
+.ag-party-fund .agpf-purse > .agpf-purse-caption {order:6;text-align:center;font-size:var(--ag-text-xs);text-wrap:balance;}
+.ag-party-fund .agpf-purse-move {display:grid;grid-template-columns:repeat(3,max-content);justify-content:center;align-items:end;gap:var(--ag-space-2);}
+.ag-party-fund .agpf-purse-move > .agpf-purse-who {grid-column:1 / -1;}
+.ag-party-fund .agpf-purse-move > .ag-field {margin:0;min-width:0;white-space:nowrap;}
+/* Select, number box and buttons: one height (the kit lets a select size to its text, so it is pinned here). */
+.ag-party-fund .agpf-purse-move :is(select,input,.ag-btn) {box-sizing:border-box;height:var(--ag-control-h) !important;min-height:var(--ag-control-h);padding-block:0;margin:0;}
+.ag-party-fund .agpf-purse-move select {width:100%;min-width:0;}
+.ag-party-fund .agpf-purse-move #agpf-purse-amount {width:calc(9ch + 2 * var(--ag-space-3));} /* 6 digits and the spin buttons */
+.ag-party-fund .agpf-purse-move .agpf-purse-buttons {display:grid;grid-template-columns:1fr 1fr;gap:var(--ag-space-2);margin:0;}
+.ag-party-fund .agpf-purse-move .agpf-purse-buttons > .ag-btn {justify-content:center;min-width:0;}
+@container agpf-purse (min-width:33rem) {
+ .ag-party-fund .agpf-purse-move {grid-template-columns:minmax(8.5rem,16rem) repeat(3,max-content);}
+ .ag-party-fund .agpf-purse-move > .agpf-purse-who {grid-column:auto;}
+}
+@container agpf-purse (max-width:24.99rem) {
+ .ag-party-fund .agpf-purse-move {grid-template-columns:repeat(2,minmax(0,1fr));justify-content:stretch;}
+ .ag-party-fund .agpf-purse-move > .agpf-purse-buttons {grid-column:1 / -1;}
+ .ag-party-fund .agpf-purse-move #agpf-purse-amount {width:100%;}
+}
+/* Party stash embedded in a partner module (api.embed.mount). The host element carries .ag-party-fund.agpf-embed. */
+.agpf-embed {display:block;min-width:0;container-type:inline-size;}
+
+/* ---------- Take-out vote prompt ---------- */
+.agpf-vote-app .window-content {padding:var(--ag-space-4);}
+.agpf-vote-app .agpf-vote p {margin:0 0 var(--ag-space-2);}
+.agpf-vote-app .agpf-vote-actions {display:flex;justify-content:space-between;gap:var(--ag-space-2);margin-top:var(--ag-space-3);}
+
+/* ---------- GM Setup ---------- */
+.ag-party-fund .agpf-setting + .agpf-setting {margin-top:var(--ag-space-4);}
+.ag-party-fund .agpf-setting > .ag-field {margin:0;font-weight:600;}
+.ag-party-fund .agpf-setting__hint {margin:var(--ag-space-1) 0 0;padding-left:var(--ag-space-6);font-size:var(--ag-text-sm);line-height:1.5;}
+.ag-party-fund .agpf-setup > h3 {margin-top:var(--ag-space-4);}
+/* 0.25.0: Party Fund (Change coins, log), the Items purse line, merchant list sharing and Open switches. */
+.ag-party-fund .agpf-fund-who {margin:0 0 var(--ag-space-3);}
+.ag-party-fund .agpf-fund-who > select {width:auto;max-width:16rem;}
+.ag-party-fund .agpf-fund-panel {margin:0 0 var(--ag-space-3);padding:var(--ag-space-3);border:1px solid var(--ag-border);border-radius:var(--ag-radius);}
+.ag-party-fund .agpf-fund-actions {margin:0 0 var(--ag-space-3);}
+.ag-party-fund .agpf-fund-exchange h3 {margin:0 0 var(--ag-space-2);}
+.ag-party-fund .agpf-fund-log {margin:var(--ag-space-3) 0;}
+.ag-party-fund .agpf-purse-line {flex-wrap:wrap;gap:var(--ag-space-2);margin:0 0 var(--ag-space-3);}
