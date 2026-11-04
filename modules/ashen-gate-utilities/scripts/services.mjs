@@ -7,7 +7,7 @@
    (D13); the fee is per bank, 0 by default (D14). 0.25.0: the Bank is deprecated (exchange only); party-fund.mjs
    changes coins without a service, with the same rules. ---- */
 import {ID,escapeHTML as E,COIN_LABELS,coinChoices,readCoins,normalizeService,shopIdFromName,validId,SERVICE_TYPES,SHOP_REFUSALS,
- presentedTo,bankQuote,bankExchangeEntry,bankText,listShops,initials,coinStripHTML,coinChipsHTML,coinChipHTML} from './core.mjs';
+ presentedTo,bankQuote,bankExchangeEntry,bankText,listShops,initials,coinStripHTML,coinChipsHTML,coinChipHTML,assertMerchantLinkFree} from './core.mjs';
 import {readAll,readServices,writeService,deleteServicePage,readMeta,writeMeta,queueShops,randomId,locationMap,icon,button,serviceLogOf,appendServiceLog} from './shops.mjs';
 import {tradeCtx,playerGate,viewOf,readablePurse,owns,queueBuy,whisper,gmIds,warn,receivers,empty,postTradeCard} from './shop-buy.mjs';
 
@@ -131,6 +131,7 @@ async function create(data={}){
   const type=String(data.service?.type||'bank'),t=serviceType(type);
   const id=data.id||shopIdFromName(data.name,taken,'SVC',meta.retiredIds),now=Date.now();
   const record=normSvc({...data,id,kind:'service',service:{type,settings:{...(t?.defaults()??{}),...(data.service?.settings??{})}},presented:null,rev:0,createdAt:now,...stamp()});
+  assertMerchantLinkFree([...readAll(),...readServices()],record);
   await writeService(record);return clone({...record,known:true});
  });
 }
@@ -143,6 +144,7 @@ async function save(record={}){
   const t=serviceType(record.service?.type);
   const next=normSvc({...record,id:old.id,kind:'service',service:{type:record.service?.type,settings:{...(t?.defaults()??{}),...(record.service?.settings??{})}},
    presented:old.presented??null,createdAt:old.createdAt,rev:(Number(old.rev)||0)+1,...stamp()});
+  assertMerchantLinkFree([...readAll(),...readServices()],next);
   await writeService(next);return clone({...next,known:true});
  });
 }
@@ -151,7 +153,8 @@ async function duplicate(id){
  return queueShops(async()=>{
   const old=mustGetService(id);if(!old.known)throw Error(`${UNKNOWN_TYPE}: ${old.service?.type}. Update Utilities to change it.`);
   const meta=readMeta(),name=`${old.name} (copy)`.slice(0,120),now=Date.now();
-  const copy=normSvc({...strip(old),id:shopIdFromName(name,takenIds(),'SVC',meta.retiredIds),name,presented:null,rev:0,createdAt:now,...stamp()});
+  const {merchantActorUuid,...plain}=strip(old);// one Actor, one shop: a copy starts unlinked
+  const copy=normSvc({...plain,id:shopIdFromName(name,takenIds(),'SVC',meta.retiredIds),name,presented:null,rev:0,createdAt:now,...stamp()});
   await writeService(copy);return clone({...copy,known:true});
  });
 }

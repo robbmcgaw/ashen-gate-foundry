@@ -62,7 +62,7 @@ test('viewDiagnostics: collection identity, pack, parent and canvas flags', () =
 
 test('resolveScene in main.mjs prefers the Scenes collection over fromUuidSync', () => {
   const src = fs.readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8');
-  const body = src.slice(src.indexOf('resolveScene: uuid'), src.indexOf('sceneState:'));
+  const body = src.slice(src.indexOf('function resolveScene('), src.indexOf('function sceneBannerArt('));
   assert.ok(body.indexOf('game.scenes?.get') > -1 && body.indexOf('game.scenes?.get') < body.indexOf('fromUuidSync'));
   const app = fs.readFileSync(new URL('../scripts/app.mjs', import.meta.url), 'utf8');
   const open = app.slice(app.indexOf("case 'open-scene'"), app.indexOf("case 'browse-pin'"));
