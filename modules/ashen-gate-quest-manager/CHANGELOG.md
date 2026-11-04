@@ -1,3 +1,10 @@
+## 0.33.3 — 2026-11-03
+
+Registers its own entry with the Ashen Gate | Dock.
+
+- **Added:** when the Dock module is on, this module now registers Quest Log and the quest tracker with it through `ag-dock/1` (label, icon, group, order and who sees it are the same as the Dock's built-in table, so the docks look exactly as before). It registers when the Dock starts and, if the Dock is already running, at ready.
+- **Unchanged:** with the Dock missing, off, or on another contract, nothing happens and nothing can throw; the module opens from its own launcher as always. No settings, saved data or windows change.
+
 ## 0.33.2 — 2026-11-03
 
 **Game Journal socket messages are addressed.** No data, settings, API or window changes.

@@ -27,9 +27,12 @@ import {createBoardApi,acceptedState} from './board-api.mjs';
 import {moveId,planBoardBulk,runBoardBulk,isPinned,matchesCard} from './board.mjs';
 import {postedCards} from './board-store.mjs';
 import {gmBoard,playerBoard,gmList as boardRows,cardGroups,filterPostings} from './board-ui.mjs';
+import {adoptDock} from './ag-dock-register.mjs';
+import {DOCK_ENTRIES} from './dock-entries.mjs';
+adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const cardsMatching=(cards,search)=>cards.filter(c=>matchesCard(c,search)).length;
 
-const VERSION='0.33.2';
+const VERSION='0.33.3';
 let instance=null;
 let objectiveConsumer=null;
 let questDefinitionReader=null;

@@ -1,3 +1,10 @@
+## 0.110.2 — 2026-11-03
+
+Registers its own entry with the Ashen Gate | Dock.
+
+- **Added:** when the Dock module is on, this module now registers Manager with it through `ag-dock/1` (label, icon, group, order and who sees it are the same as the Dock's built-in table, so the docks look exactly as before). It registers when the Dock starts and, if the Dock is already running, at ready.
+- **Unchanged:** with the Dock missing, off, or on another contract, nothing happens and nothing can throw; the module opens from its own launcher as always. No settings, saved data or windows change.
+
 ## 0.110.1 — 2026-11-04
 
 **Pre-session check: Battle Sim Multiattack data.** When Ashen Gate | Battle Sim is on, one line lists the creatures in the world that have a Multiattack or Extra Attack feature without valid Battle Sim data (WARN with their names; PASS when there are none). Nothing is shown when Battle Sim is off or too old to offer `api.checkRoster`. Read-only: it asks Battle Sim's own check and writes nothing. To fix a creature, correct its record's `flags.ashen-gate-battle-sim.multiattack` in the content pack and re-import. No setting, data or dependency change. Tests are mocked Foundry; they prove the logic, not the live V14 UI.

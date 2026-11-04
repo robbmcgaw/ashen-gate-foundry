@@ -1,3 +1,10 @@
+## 0.44.4 — 2026-11-03
+
+Registers its own entry with the Ashen Gate | Dock.
+
+- **Added:** when the Dock module is on, this module now registers Utilities and Conditions with it through `ag-dock/1` (label, icon, group, order and who sees it are the same as the Dock's built-in table, so the docks look exactly as before). It registers when the Dock starts and, if the Dock is already running, at ready.
+- **Unchanged:** with the Dock missing, off, or on another contract, nothing happens and nothing can throw; the module opens from its own launcher as always. No settings, saved data or windows change.
+
 ## 0.44.3 — 2026-11-03
 
 **Fixed: a cast that begins concentration now says so in the History.** Casting Bless with nothing else concentrated on left the concentration line out; it now reads "Began concentration on Bless" (and still "Ended concentration on X" when casting ends another). It follows dnd5e's own usage settings for the cast. No saved data to migrate; entries made before this keep what they had. Tests are mocked Foundry.

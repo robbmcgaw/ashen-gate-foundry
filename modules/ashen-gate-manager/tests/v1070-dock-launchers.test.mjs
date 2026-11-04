@@ -244,5 +244,5 @@ test('copy: Help, README and changelog name the new place and the behaviour; no 
   assert.match(main, /A minimized dock still counts as showing/); assert.match(main, /<em>GM Setup &rarr; GM dock<\/em> has/);
   assert.match(readme, /Player dock sub-tab and Actors-sidebar launchers\*\* \(0\.107\.0\)/); assert.match(log, /^## 0\.107\.0 — /m);
   assert.doesNotMatch(panel('screen'), /\b(Alpha|Beta|Preview)\b|\bNew\b/);
-  const man = JSON.parse(read('../module.json')); assert.equal(man.version, '0.110.1'); assert.ok(man.download.endsWith('/ashen-gate-manager-v0.110.1/ashen-gate-manager.zip')); assert.match(man.version, /^0\./);
+  const man = JSON.parse(read('../module.json')); assert.equal(man.version, '0.110.2'); assert.ok(man.download.endsWith('/ashen-gate-manager-v0.110.2/ashen-gate-manager.zip')); assert.match(man.version, /^0\./);
 });
