@@ -9,7 +9,7 @@
  *   markOut(id, why), focus(id), sleep(ms), markers?() -> [{id,name,cell,w,h}] (optional: the exit and point tokens of objectives)
  * }
  */
-import {chooseAction, chooseLegendary, chooseSelfHeal, pickAttackTarget, targetPool, planMovement, provokedAttacks, shouldFlee, enemiesOf, bestOption, inRange} from './ai.mjs';
+import {chooseAction, chooseLegendary, chooseSelfHeal, pickAttackTarget, targetPool, planMovement, provokedAttacks, shouldFlee, enemiesOf, bestOption, inRange, holdNote} from './ai.mjs';
 import {normalizeSpeed} from './constants.mjs';
 import {reachable, key as cellKey, footprint} from './grid.mjs';
 import {checkObjectives, progressItems, describeObjective, newMemory} from './objectives.mjs';
@@ -75,7 +75,7 @@ export function createEngine({world, setup, speed = () => '1x', onEvent = () => 
       return reachable(me.cell, {w: me.w, h: me.h, maxFt, cellFt: grid.cellFt}, {inBounds: grid.inBounds, blocked: grid.blocked, blockedBy: c => taken.get(cellKey(c)) ?? null});
     };
     const markers = hasObjectives ? (await world.markers?.() ?? []) : [];
-    return {cellFt: grid.cellFt, creatures, grid, reachFor, lastTargets, objectives: {sides: Object.fromEntries(objSides.map(s => [s.key, s.objective])), markers, freed: memory.freed}, rescueHorizon: Number(rules.rescueHorizon ?? 2), legendaryMinPct: Number(rules.legendaryMinPct ?? 50),
+    return {cellFt: grid.cellFt, creatures, grid, reachFor, lastTargets, round, objectives: {sides: Object.fromEntries(objSides.map(s => [s.key, s.objective])), markers, freed: memory.freed}, rescueHorizon: Number(rules.rescueHorizon ?? 2), legendaryMinPct: Number(rules.legendaryMinPct ?? 50),
       ai: {skipDying: rules.aiSkipDying !== false, finishLow: rules.aiFinishLow !== false, stabilize: rules.aiStabilize !== false, selfHealFlee: rules.aiSelfHealFlee !== false, healerSafe: rules.aiHealerSafe !== false, valueEffects: rules.aiValueEffects !== false, breakConcentration: rules.aiBreakConcentration !== false, rescueSafe: rules.aiRescueSafe !== false, useEffects: rules.aiUseEffects !== false, valueSneak: rules.aiValueSneak !== false, extraAction: rules.aiUseExtraAction !== false, bonusMove: rules.aiUseBonusMove !== false}, friendlyFire: {avoid: rules.avoidFriendlyFire !== false, weight: Number(rules.allyWeight ?? 1), margin: Number(rules.allyMargin ?? 20), neverDrop: rules.neverDropAlly !== false, allowDowned: rules.allowDownedAllyHits === true}};
   }
   const find = (v, id) => v.creatures.find(c => c.id === id);
@@ -314,6 +314,7 @@ export function createEngine({world, setup, speed = () => '1x', onEvent = () => 
       if (!me || me.state !== 'up') return true;
       const choice = chooseAction(me, v, slot, plan.target?.id, {noLeveled: leveledCast});
       if (choice) { await act(me, choice, v); if (choice.option.leveled) leveledCast = true; if (slot === 'action') tookAttack = choice.option.kind !== 'buff' && choice.option.kind !== 'heal'; }
+      else { const held = holdNote(me, v, slot); if (held) emit({kind: 'plan', actor: who(me), text: held}); }
       if (await over()) return true;
     }
     // Action Surge style extra action (Setup switch): after an attack action, spend the feature's use for one more action, only when

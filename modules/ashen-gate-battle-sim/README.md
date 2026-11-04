@@ -130,6 +130,34 @@ dnd5e does not apply an activity's effects when it is used (the chat card's Appl
 - **2024 consequences on rolls:** Advantage is passed to the attack roll against blinded, restrained, paralyzed, stunned, unconscious and petrified targets, prone targets within 5 ft, and from invisible attackers; Disadvantage on blinded, poisoned, restrained and prone attackers, frightened attackers who can see the source, grappled attackers aimed at anyone but their grappler, ranged or distant attacks on prone targets, and invisible targets. They cancel when both apply. A hit within 5 ft on a paralyzed or unconscious target is a critical hit. Paralyzed, stunned, unconscious and petrified creatures fail Strength and Dexterity saves with no roll. A prone creature stands up first (half its speed). Speed comes from dnd5e's prepared speeds, so a grappled or restrained creature has 0 and does not move; 30 ft is assumed only when no speed is set at all, and the report notes it.
 - **AI:** conditions an option applies add a modest, chance-weighted amount (capped at half the option's damage) behind **Count conditions an attack applies when choosing** in Setup → Rules (on by default). Odds include Advantage, Disadvantage and automatic failures.
 
+### Creature data (ag-combat-data/1): `useHint`, `targeting`, `spellPrefs`
+
+All three sit under `flags.ashen-gate-battle-sim`, are read as plain properties (never `getFlag`, which throws when this module is off), and are closed shapes: an unknown key, a bad value or a name that does not exist on the same creature makes the flag invalid. An invalid flag is ignored, listed under **Needs data** with the reason, and never repaired. Combat Rolls reads the same flags for the GM's turn line.
+
+**`useHint`, on the Item that has limited uses or a recharge** (the Item must have `system.uses.max`; dnd5e still decides whether it is available):
+
+```json
+{"priority": "save", "minTargets": 2, "hpBelowPct": 50, "roundAtLeast": 2, "note": "Hold for a cluster"}
+```
+
+`priority` is `"spend"` (default behaviour, no conditions allowed) or `"save"` (hold until **every** condition given holds). `minTargets` 1 to 6 counts the enemies the ability would hit (ignored for a single-target ability), `hpBelowPct` 1 to 100 is the creature's own HP percentage, `roundAtLeast` 1 to 20, `note` up to 80 characters. A held ability shows `Held: ...` in the Why.
+
+**`targeting`, on the Actor** (the Actor's own flags, `foundry.data.flags` in a content record):
+
+```json
+{"order": [{"by": "class", "any": ["cleric", "druid"]}, {"by": "lowestHpPct"}, {"by": "nearest"}], "sticky": false, "avoidDowned": true}
+```
+
+`order` has 1 to 4 selectors and must end with `nearest`, `lowestHp`, `lowestHpPct`, `lowestAc` or `highestAc`. Others: `concentrating`, `class` (needs `any`, a list of dnd5e class identifiers such as `cleric`), `notRestrained`, `marked`, `lastAttacker`. A selector that matches some of the legal targets narrows to those; one that matches none is skipped. `sticky` (default false) keeps the previous target while it is legal; `avoidDowned` (default true) skips creatures at 0 HP while anyone else is legal. There is no "healer" field on a player character: the healer rule is the class list above, chosen per creature.
+
+**`spellPrefs`, on the caster's Spellcasting feat:**
+
+```json
+{"opener": "control", "prefer": [{"spell": "Hold Person", "when": "opener"}], "avoid": ["Zone of Truth"], "keepConcentration": true}
+```
+
+Spells are named by the exact name of a spell Item on the same creature. `prefer` has up to 8 entries in order, `when` is `opener` (the first round), `anytime`, `belowHalf` or `afterRound1`. `keepConcentration` (default true) stops a new concentration spell while the caster concentrates. In the sim the first preferred spell that holds now and can be used wins, even past the "Conserve" spell policy; "Never use leveled spells" still wins. `opener` is validated and not simulated yet.
+
 ### Save ends: `flags.ashen-gate-battle-sim.saveEnds` on the Item that carries the effect (public contract)
 
 ```json
@@ -164,6 +192,8 @@ The sim creates a real Foundry combat on the sim scene, so other installed modul
 Batch runs, legendary and lair actions, summons, repeat saves and other effect rules dnd5e cannot express, concentration checks, Second Wind and other utility features, reactions other than opportunity attacks, Disengage, kiting, fleeing to a map edge, difficult terrain, cover, hex and gridless grids. Skipped features are listed in the running report and counted by reason in Results → Skipped actions.
 
 ## Check it in Forge
+
+**Creature data (0.10.0).** On a **test copy** of a scene, with synthetic creatures only: (1) give a creature with a recharge breath (for example a [TEST] Spitter) the `useHint` `{"priority": "save", "roundAtLeast": 2}` on that Item (set it with the content pack, or with a macro: `item.update({"flags.ashen-gate-battle-sim.useHint": {...}})`) and run: in round 1 the log says the creature held the breath back, from round 2 it uses it. (2) Put `targeting` `{"order": [{"by": "class", "any": ["cleric", "druid"]}, {"by": "nearest"}]}` on an enemy Actor (`actor.update({"flags.ashen-gate-battle-sim.targeting": {...}})`) with a Cleric among the player characters in reach: the Why reads "targets <Cleric>: cleric or druid (its targeting data)". (3) Put `spellPrefs` on a caster's Spellcasting feat and run: an avoided spell is never cast and a preferred spell opens the fight. (4) Break one flag on purpose (a class `healer`): it shows under Needs data with the reason and the creature behaves as before.
 
 **The Run views and speeds (0.9.0).** Run a fight in each of **Ladder**, **Armies** and **Table**. Switch view in the middle of the fight: the fight does not pause and your scroll positions stay. Try 1x, 3x, 10x and Instant (Instant draws once at the end, and Stop still works), then look at Results. Hide and show the log; close and reopen the window and check the view, speed and log choice were remembered. Narrow the window to phone width: nothing scrolls sideways and the controls wrap. Tick Setup → Appearance → **Use the default look** on and off (Table is slate and brass only in the Battle Ledger look), and check Foundry's light and dark colour schemes.
 
