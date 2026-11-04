@@ -1,0 +1,12 @@
+## 0.1.0 — 2026-11-05
+
+New module: **Ashen Gate | Party Fund**. The party's shared purse, moved out of Utilities with its behaviour unchanged.
+
+- **Moved, not changed.** The purse (the coins of the party stash character), **Deposit**, **Take** (with the party vote), **Change coins** at the standard rates with the GM's fee, the GM's **Adjust** and **Undo**, the electrum conversion, the coin log, the whispered cards, and the embed that the Character Hub shows under Inventory → Party stash.
+- **The stash stays in Utilities.** The purse is the `system.currency` of the party stash Actor, which Ashen Gate | Utilities creates and owns (items, Award Gold, the stash History). The Party Fund finds that Actor by Utilities' own marker (`flags.ashen-gate-utilities.partyStash`, read as a plain property, so it works whether or not Utilities is active) and writes only its five coin fields. Without a stash the tab says to create one in Utilities.
+- **Own namespace.** Settings, the fund log, the module socket (`module.ashen-gate-party-fund`, addressed with `recipients` and sender-checked as in Utilities 0.44.2) and the public api (`api.purse`, contract `ag-party-fund-purse/1`; `api.embed`, `ag-party-fund-embed/1`) belong to the Party Fund.
+- **Nothing is lost.** The coin log (purse moves, exchanges, and the shop and bank entries paid from or into the purse) and the settings (Player Access, *Party Fund on for players* from the stash switch, the coin vote, the exchange fee, electrum) are read from Utilities and copied once when Utilities has been updated to 0.49.0; Utilities' data is never changed. An unsaved coin vote keeps following the stash item vote. The Log's **Utilities data** copies again on request (adds only what is missing, never overwrites). While Utilities 0.48.x still runs the Party Fund, this module waits and says so.
+- **Shops.** Ashen Gate | Merchants lets a shop pay from, or into, the purse through `api.purse.trade` (`ag-party-fund-trade/1`); the Party Fund works without Merchants.
+- **Downtime** and **Character Hub** read `ashen-gate-party-fund` first and Utilities' older `api.purse` second.
+- **Dock.** Registers a Party Fund entry (Run group, Player Access applies) through `ag-dock/1`; nothing happens without the Dock. There is no Actors-sidebar button.
+- Tests are mocked Foundry; they prove the logic and the markup, not the live Forge.
