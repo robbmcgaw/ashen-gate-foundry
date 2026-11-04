@@ -758,7 +758,7 @@ export function createHubSheetClass(Base) {
       // <html> carries General Manager's skin to every window in Foundry's own page, so the Hub no longer copies the skin
       // onto its content on each render (0.33.0, GM-CO-04: the copy went stale on a skin change). A popped-out Hub sits
       // in another browser window's <html>, so there it is still applied.
-      if (isPoppedOut(this)) try { const a = globalThis.game?.modules?.get('ashen-gate-manager')?.api?.appearance; if (a?.contract === 'ag-appearance/0.1-beta') a.applyTo?.(content); } catch {}
+      if (isPoppedOut(this)) try { const a = globalThis.game?.modules?.get('ashen-gate-manager')?.api?.appearance; if (look.isAppearanceContract(a?.contract)) a.applyTo?.(content); } catch {}
       look.applyLook(this.element);   // 0.31.0: the built-in per-user look while Manager's appearance is absent
     }
 

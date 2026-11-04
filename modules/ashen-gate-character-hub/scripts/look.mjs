@@ -1,7 +1,7 @@
 /**
  * Appearance of the Hub, per user (0.31.0). The header's Appearance menu changes only how the Hub looks for the user who
  * opens it; nothing on the character changes.
- *   - With General Manager's appearance API (api.appearance, contract ag-appearance/0.1-beta, feature-detected) the menu
+ *   - With General Manager's appearance API (api.appearance, contract ag-appearance/1, or the older ag-appearance/0.1-beta, feature-detected) the menu
  *     sets this user's own skin through setUserOverride ('' = the GM's world default) and this device's size through
  *     setSize. Manager stores both and keeps the world default; the Hub stores nothing.
  *   - Without Manager a small built-in choice: Dark / Light and Compact / Comfortable, stored per user in the user-scope
@@ -14,7 +14,10 @@ import {compactOpacityHtml} from './compact-opacity.mjs';
 
 export const LOOK_SETTING = 'look';
 export const LOOK_DEFAULT_SETTING = 'lookDefault';
-export const APPEARANCE_CONTRACT = 'ag-appearance/0.1-beta';
+/** Manager's appearance contract strings the Hub accepts: the current one and the provisional one (Stage 1a of the Appearance plan). */
+export const APPEARANCE_CONTRACTS = ['ag-appearance/1', 'ag-appearance/0.1-beta'];
+export const APPEARANCE_CONTRACT = APPEARANCE_CONTRACTS[1];
+export const isAppearanceContract = value => typeof value === 'string' && APPEARANCE_CONTRACTS.includes(value);
 export const THEMES = [['dark', 'Dark'], ['light', 'Light']];
 export const DENSITIES = [['compact', 'Compact'], ['comfortable', 'Comfortable']];
 const FIELDS = {theme: THEMES, density: DENSITIES};
@@ -32,7 +35,7 @@ export function registerLookSettings(settings, onChange = () => {}) {
 /** Manager's appearance API when it is active and offers the contract and the calls the menu uses, else null. */
 export function managerAppearance() {
   const m = globalThis.game?.modules?.get?.('ashen-gate-manager'), a = m?.active ? m.api?.appearance : null;
-  return a?.contract === APPEARANCE_CONTRACT && typeof a.getState === 'function' && typeof a.listSkins === 'function' && typeof a.setUserOverride === 'function' ? a : null;
+  return isAppearanceContract(a?.contract) && typeof a.getState === 'function' && typeof a.listSkins === 'function' && typeof a.setUserOverride === 'function' ? a : null;
 }
 
 /** The GM's world default for the built-in look: {theme, density} (Dark, Compact when unset). */
