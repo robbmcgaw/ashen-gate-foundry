@@ -15,6 +15,10 @@ The GM sets aside a stretch of time between adventures. Each character gets one 
 
 Resting is separate: this module does not touch rests.
 
+## Camp view
+
+A full-screen campsite over the canvas and under Foundry's interface. Open it from the Dock (**Camp**), **Open camp** on the Downtime tab, or `api.openCamp()`. Players plan, review and submit from it; the GM sees the same places with what is waiting. **Picture / List** switches how places are shown (same places, same order). **Leave camp** and Esc hide it on your own screen only. The picture is the one chosen in GM Setup > Camp; `camp.places` (per activity id: `x`, `y` in percent, optional `label`, optional `icon` of anvil, book, scroll, hammer or star) says where each place sits, and defaults to an even spread until the GM places them.
+
 ## Tabs
 
 Downtime · Activities · Log (everyone) · Period · Requests · GM Setup (GM only, marked, last).

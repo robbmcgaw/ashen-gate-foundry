@@ -1,6 +1,6 @@
 # Ashen Gate — Foundry VTT modules
 
-Thirteen Foundry VTT (V14, dnd5e) modules for the Ashen Gate D&D 2024 supplement. Each module installs on its own and keeps its own id, settings and public API (`game.modules.get(id)?.api`). **General Manager** is the optional GM hub: it owns source-definition import and shared appearance. Every other module opens and works without it and feature-detects its partners. Each module's own state (Actor progression, Renown, Headquarters, Codex, Quests, Cinders) belongs to that module.
+Fourteen Foundry VTT (V14, dnd5e) modules for the Ashen Gate D&D 2024 supplement. Each module installs on its own and keeps its own id, settings and public API (`game.modules.get(id)?.api`). **General Manager** is the optional GM hub: it owns source-definition import and shared appearance. Every other module opens and works without it and feature-detects its partners. Each module's own state (Actor progression, Renown, Headquarters, Codex, Quests, Cinders) belongs to that module.
 
 | Module | What it does | Where it opens |
 |---|---|---|
@@ -13,6 +13,7 @@ Thirteen Foundry VTT (V14, dnd5e) modules for the Ashen Gate D&D 2024 supplement
 | Quest Manager | Quests, orders and contracts with Party and Individual logs | Actors sidebar → Quests |
 | Skill Trees | Perk-based progression trees | Actors sidebar → Skill Trees |
 | Utilities | Group checks, roll requests, conditions, party stash, shops and a Bank, RollTable sharing | Actors sidebar → Utilities |
+| Combat Rolls | The Combat Rolls panel: casting or using an item, the attack and its damage, healing and save-spell damage in one window in place of dnd5e's roll windows, with a History of your recent actions | Opens by itself when you roll; History from the Dock, options in Configure Settings → Ashen Gate \| Combat Rolls |
 | Cinders | Cinder instances with their own powers and points, sockets, Push and Backfire, and the shared Strain resource (with a Strain chip on tokens) | Actors sidebar → Cinders; also a tab in the Character Hub |
 | Battle Sim | GM-only fight simulator: plays a fight out on a test copy or sim scene with real dnd5e rolls, a running report and a results report | GM: Scenes sidebar → Battle Sim |
 | Downtime | Downtime periods with one slot per day for each character: the GM sets a period and presents it, players fill their slots with activities, the GM approves and resolves, and released results reach each player in a pop-up | Actors sidebar → Downtime |
@@ -36,6 +37,7 @@ After that, updates show up through Foundry's normal **Check for Updates** / For
 | Quest Manager | `ashen-gate-quest-manager` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-quest-manager/module.json` |
 | Skill Trees | `ashen-gate-skill-trees` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-skill-trees/module.json` |
 | Utilities | `ashen-gate-utilities` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-utilities/module.json` |
+| Combat Rolls | `ashen-gate-combat-rolls` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-combat-rolls/module.json` |
 | Cinders | `ashen-gate-cinders` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-cinders/module.json` |
 | Battle Sim | `ashen-gate-battle-sim` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-battle-sim/module.json` |
 | Downtime | `ashen-gate-downtime` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-downtime/module.json` |

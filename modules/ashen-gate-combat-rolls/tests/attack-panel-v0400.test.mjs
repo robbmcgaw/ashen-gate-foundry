@@ -193,7 +193,7 @@ test('option registry contract: shipped entries, validation, step both, detect m
 });
 
 /* ================= wiring against a mocked dnd5e pipeline ================= */
-const ID = 'ashen-gate-utilities';
+const ID = 'ashen-gate-combat-rolls';
 const deep = (a, b) => { for (const [k, v] of Object.entries(b ?? {})) a[k] = (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype && a[k] && typeof a[k] === 'object') ? deep(a[k], v) : v; return a; };
 const clone = v => Array.isArray(v) ? v.map(clone) : (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clone(x)])) : v;
 const hooks = new Map();
@@ -396,12 +396,13 @@ test('structure: settings, hooks, help, README contract, no status words, kit cl
   const panel = readFileSync(new URL('../scripts/attack-panel.mjs', import.meta.url), 'utf8');
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   assert.match(main, /registerAttackPanelSettings\(\)/); assert.match(main, /installAttackPanel\(\)/);
-  assert.match(main, /data-agp-setting/); assert.match(main, /Applies now/);
+  const options = readFileSync(new URL('../scripts/options.mjs', import.meta.url), 'utf8');
+  assert.match(options, /data-agp-setting/); assert.match(options, /Applies now/);
   for (const w of ['detect(ctx)', 'apply(ctx, process, on)', '`remember`', 'bonus-die chips', 'dnd5e.preRollAttackV2']) assert.ok(readme.includes(w), w);
   assert.doesNotMatch(panel.replace(/\/\*[\s\S]*?\*\//g, ''), /\b(Alpha|Beta|Preview)\b/);
   assert.match(panel, /aria-pressed/); assert.match(panel, /role="status"/); assert.match(panel, /aria-live="polite"/); assert.match(panel, /role="radiogroup"/);
   assert.match(panel, /'Escape'/); assert.doesNotMatch(panel, /\.use\(/);
-  assert.doesNotMatch(readFileSync(new URL('../styles/utilities.css', import.meta.url), 'utf8').split('0.40.0 Combat Rolls panel')[1], /#[0-9a-f]{3,6}\b|\d+px/i);
+  assert.doesNotMatch(readFileSync(new URL('../styles/combat-rolls.css', import.meta.url), 'utf8').split('0.40.0 Combat Rolls panel')[1], /#[0-9a-f]{3,6}\b|\d+px/i);
 });
 test('html escapes names', async () => {
   reset(); P.installAttackPanel();

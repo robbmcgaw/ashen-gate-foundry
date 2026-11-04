@@ -5,7 +5,7 @@
    Everything below rebuilds rolls the way dnd5e 6.0.6's RollConfigurationDialog does (module/applications/dice/
    roll-configuration-dialog.mjs `#buildRolls`, `#buildConfig`, `_finalizeRolls`), so a roll made through the panel is the
    same roll dnd5e would have made. */
-import {ID, escapeHTML as E} from './core.mjs';
+import {ID, escapeHTML as E} from './constants.mjs';
 
 export const SETTING = Object.freeze({ENABLED: 'attackPanelEnabled', AUTO: 'attackPanelAutoAdvance', MODE: 'attackPanelRollMode', POSITION: 'attackPanelPosition',
   HIDDEN: 'attackPanelHiddenOptions', DICE: 'attackPanelBonusDice', SHOW_AC_MISS: 'attackPanelShowAcOnMiss', AUTO_MODE: 'attackPanelAutoMode', CAST: 'attackPanelCastStep'});

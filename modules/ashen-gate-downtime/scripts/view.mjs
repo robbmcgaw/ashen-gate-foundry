@@ -4,7 +4,7 @@
  */
 import {esc} from './ag-dialogs.mjs';
 import {subTabs, tabPanelAttrs} from './ag-html.mjs';
-import {freeSlots} from './plan.mjs';
+import {freeSlots, draftsOf} from './plan.mjs';
 import {countLabel, extendedValue} from './rules.mjs';
 import {TYPE_LABELS, PERIOD_TYPES, INTERVAL_TYPES, PAY_SOURCES, PAY_LABELS} from './constants.mjs';
 
@@ -33,22 +33,26 @@ export const TABS = [
 export const tabsFor = role => TABS.filter(t => role === 'gm' || !t.gm);
 
 // ---------- Downtime (player view; the GM sees the table) ----------
-function segments(character, drafts) {
-  const out = [];
+function segments(character, allDrafts) {
+  const drafts = draftsOf(character, allDrafts), out = [];
   for (const s of character.slots) {
     const draft = drafts.find(d => s.n >= d.start && s.n < d.start + d.span);
-    const key = s.request ? `r:${s.request.id}` : draft ? `d:${drafts.indexOf(draft)}` : 'free';
+    const key = s.request ? `r:${s.request.id}` : draft ? `d:${allDrafts.indexOf(draft)}` : 'free';
     const last = out.at(-1);
     if (last && last.key === key && key !== 'free' || last && key === 'free' && last.key === 'free') last.to = s.n;
-    else out.push({key, from: s.n, to: s.n, request: s.request, draft: draft ?? null, index: draft ? drafts.indexOf(draft) : -1});
+    else out.push({key, from: s.n, to: s.n, request: s.request, draft: draft ?? null, index: draft ? allDrafts.indexOf(draft) : -1});
   }
   return out;
 }
 
-const EFFORT_LABELS = {short: 'Short', long: 'Long', extended: 'Extended'};
-function planForm(c, character) {
+export const EFFORT_LABELS = {short: 'Short', long: 'Long', extended: 'Extended'};
+/**
+ * The planning fields: activity (only when `pick`), first slot, the fields that kind of activity needs, and the details with its
+ * cost hint. Shared by the Downtime tab and the Camp view's place card, so both follow the same rules and say the same things.
+ * `act` is the offered activity the form is set to (null until chosen). c needs: form, model, drafts, planCost, planLevelInvalid.
+ */
+export function planInputs(c, character, act, {pick = true} = {}) {
   const f = c.form, unit = c.model.unit, offered = c.model.offered, iv = c.model.settings.intervals;
-  const act = offered.find(a => a.id === f.activityId);
   const free = freeSlots(character, c.drafts);
   const scribing = act?.kind === 'scribing', crafting = act?.kind === 'crafting';
   const cantrip = scribing && String(f.level).trim() === '0';
@@ -60,18 +64,23 @@ function planForm(c, character) {
   else if (crafting) hint = `Short takes ${countLabel(iv.short, unit)}, Long ${countLabel(iv.long, unit)}. For Extended, propose the ${unit}s and the GM sets them when approving. ${goldText(act.gold, act.payLabel)}.`;
   else if (act) hint = `${act.slots === null ? `You choose how many ${unit}s it takes; the GM can change it.` : `Takes ${countLabel(act.slots, unit)}.`} ${goldText(act.gold, act.payLabel)}.`;
   const spanLabel = crafting || cantrip ? `${cap(unit)}s you propose` : `${cap(unit)}s it takes`;
-  return `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Add an activity</h3></div>
-    ${free.length ? `<div class="ag-form-grid">
-      ${field('Activity', `<select data-bind="activityId"><option value="">Choose an activity</option>${options(offered.map(a => [a.id, a.name]), f.activityId)}</select>`)}
+  return `<div class="ag-form-grid">
+      ${pick ? field('Activity', `<select data-bind="activityId"><option value="">Choose an activity</option>${options(offered.map(a => [a.id, a.name]), f.activityId)}</select>`) : ''}
       ${field(`First ${unit}`, `<select data-bind="start">${options(free.map(n => [n, `${cap(unit)} ${n}`]), f.start || free[0])}</select>`)}
       ${crafting ? field('What are you making?', `<input type="text" maxlength="80" data-bind="what" value="${esc(f.what)}">`) + field('Effort', `<select data-bind="effort"><option value="">Choose the effort</option>${options(Object.entries(EFFORT_LABELS), f.effort)}</select>`) : ''}
       ${scribing ? field('Spell', `<input type="text" maxlength="80" data-bind="spell" value="${esc(f.spell)}">`) + field('Spell level (0 for a cantrip)', `<input type="number" min="0" max="9" step="1" data-bind="level" value="${esc(f.level)}">`) : ''}
       ${needsSpan ? field(spanLabel, `<input type="number" min="1" step="1" data-bind="span" value="${esc(fixed ? act.slots : f.span)}"${fixed ? ' readonly' : ''}>`) : ''}
     </div>
-    ${field(crafting ? 'Notes for the GM (optional)' : 'Details for the GM', `<textarea rows="2" maxlength="500" data-bind="details">${esc(f.details)}</textarea>`, hint)}
+    ${field(crafting ? 'Notes for the GM (optional)' : 'Details for the GM', `<textarea rows="2" maxlength="500" data-bind="details">${esc(f.details)}</textarea>`, hint)}`;
+}
+function planForm(c, character) {
+  const act = c.model.offered.find(a => a.id === c.form.activityId);
+  const free = freeSlots(character, c.drafts);
+  return `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Add an activity</h3></div>
+    ${free.length ? `${planInputs(c, character, act)}
     ${c.planError ? notice('danger', c.planError, 'fa-triangle-exclamation') : ''}
     <div class="ag-card__actions">${btn('plan-add', 'Add to plan', {ic: 'fa-solid fa-plus'})}</div>`
-    : notice('info', `Every ${unit} already has an activity.`)}</div>`;
+    : notice('info', `Every ${c.model.unit} already has an activity.`)}</div>`;
 }
 
 function slotRows(c, character) {
@@ -102,7 +111,7 @@ function playerDowntime(c) {
   const ch = m.characters.find(x => x.actorId === c.actorId) ?? m.characters[0];
   const picker = m.characters.length > 1 ? field('Character', `<select data-bind="actorId">${options(m.characters.map(x => [x.actorId, x.name]), ch.actorId)}</select>`) : '';
   const pct = ch.total ? Math.round((ch.remaining / ch.total) * 100) : 0;
-  return `<div class="ag-section__head"><h2 class="ag-section__title">${esc(m.period.label)}</h2><span class="ag-badge">${esc(m.period.typeLabel)} · ${esc(m.period.lengthLabel)}</span></div>
+  return `<div class="ag-section__head"><h2 class="ag-section__title">${esc(m.period.label)}</h2><span class="ag-badge">${esc(m.period.typeLabel)} · ${esc(m.period.lengthLabel)}</span>${btn('open-camp', 'Open camp', {kind: 'sm', ic: 'fa-solid fa-campground'})}</div>
     ${picker}
     <div class="ag-meter"><span class="ag-meter__label">${esc(ch.name)}</span><span class="ag-meter__value">${esc(countLabel(ch.remaining, m.unit))} left of ${ch.total}</span><span class="ag-meter__track" role="progressbar" aria-label="${esc(`${m.unit}s left`)}" aria-valuemin="0" aria-valuemax="${ch.total}" aria-valuenow="${ch.remaining}" aria-valuetext="${esc(`${countLabel(ch.remaining, m.unit)} left of ${ch.total}`)}" style="--ag-meter:${pct}%"><span class="ag-meter__fill"></span></span></div>
     <div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">Your ${esc(m.unit)}s</h3></div>${slotRows(c, ch)}</div>
@@ -115,7 +124,7 @@ const partyTable = m => `<div class="ag-table-wrap"><table class="ag-table"><the
 function gmDowntime(c) {
   const m = c.model;
   if (!m.period) return empty('No downtime period', 'Open the Period tab to set one up and present it to the players.');
-  return `<div class="ag-section__head"><h2 class="ag-section__title">${esc(m.period.label)}</h2><span class="ag-badge">${esc(m.period.typeLabel)} · ${esc(m.period.lengthLabel)}</span><span class="ag-badge ${m.period.status === 'presented' ? 'ag-badge--ok' : ''}">${esc(m.period.statusLabel)}</span></div>${partyTable(m)}`;
+  return `<div class="ag-section__head"><h2 class="ag-section__title">${esc(m.period.label)}</h2><span class="ag-badge">${esc(m.period.typeLabel)} · ${esc(m.period.lengthLabel)}</span><span class="ag-badge ${m.period.status === 'presented' ? 'ag-badge--ok' : ''}">${esc(m.period.statusLabel)}</span>${btn('open-camp', 'Open camp', {kind: 'sm', ic: 'fa-solid fa-campground'})}</div>${partyTable(m)}`;
 }
 
 /** The first tab. Replace this entry for the Camp view. */

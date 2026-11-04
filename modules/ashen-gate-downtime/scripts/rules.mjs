@@ -4,6 +4,7 @@
  * in GM Setup, not rules), and Robb's Scribing decision (see DEFAULT_CONFIG).
  */
 import {LIMITS, PERIOD_TYPES, INTERVAL_TYPES, SURFACES, LIVE_STATUSES} from './constants.mjs';
+import {placesProblems, normalizePlaces} from './camp-places.mjs';
 
 /**
  * Editable starting values for a fresh install. Short 1 and Long 2 intervals are Robb's answer (2026-11-03); a stored value, such as an older 7, is the GM's own and wins.
@@ -18,7 +19,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   carryOver: false,
   maxActivities: null,
   scribing: Object.freeze({slotsPerLevel: 1, goldPerLevel: 50}),
-  camp: Object.freeze({image: '', focalX: 50, focalY: 50, surface: 'frosted'}),
+  camp: Object.freeze({image: '', focalX: 50, focalY: 50, surface: 'frosted', places: Object.freeze({})}),
 });
 
 const plain = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -40,6 +41,7 @@ export function configProblems(c) {
   if (!(typeof camp?.image === 'string' && camp.image.length <= 300 && !/[<>"]/.test(camp.image))) e.push('Campsite image: choose a file from the Assets Library.');
   for (const k of ['focalX', 'focalY']) if (!(typeof camp?.[k] === 'number' && camp[k] >= 0 && camp[k] <= 100)) e.push(`Campfire ${k === 'focalX' ? 'horizontal' : 'vertical'} position: enter 0 to 100.`);
   if (!SURFACES.includes(camp?.surface)) e.push('Surface look must be frosted or fade.');
+  e.push(...placesProblems(camp?.places ?? {}));
   return e;
 }
 
@@ -62,6 +64,7 @@ export function normalizeConfig(raw) {
       focalX: typeof r.camp?.focalX === 'number' && r.camp.focalX >= 0 && r.camp.focalX <= 100 ? r.camp.focalX : d.camp.focalX,
       focalY: typeof r.camp?.focalY === 'number' && r.camp.focalY >= 0 && r.camp.focalY <= 100 ? r.camp.focalY : d.camp.focalY,
       surface: SURFACES.includes(r.camp?.surface) ? r.camp.surface : d.camp.surface,
+      places: normalizePlaces(r.camp?.places),
     },
   };
 }

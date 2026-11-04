@@ -24,7 +24,7 @@ export function requestView(r, deps, library = deps.library) {
   const unit = period?.unit ?? deps.cfg.unit;
   const activity = r.activityId ? library[r.activityId] : null;
   const out = {
-    id: r.id, actorId: r.actorId, actorName: deps.actorInfo(r.actorId)?.name ?? 'Unknown character',
+    id: r.id, actorId: r.actorId, activityId: r.activityId ?? null, actorName: deps.actorInfo(r.actorId)?.name ?? 'Unknown character',
     name: activity?.name ?? (r.external ? r.external.source : 'Activity'), kind: activity ? KIND_LABELS[activity.kind] ?? '' : '',
     start: r.start, span: r.span, range: rangeLabel(r, unit), status: gm ? r.status : (r.status === 'resolved' && !r.result.released ? 'approved' : r.status),
     statusLabel: statusLabel(r, gm), gold: r.gold, pay: r.pay_source, payLabel: PAY_LABELS[r.pay_source] ?? '', reply: r.reply,
@@ -70,7 +70,7 @@ export function buildModel(deps) {
     id: visible.id, label: visible.label, type: visible.type, typeLabel: TYPE_LABELS[visible.type], status: visible.status,
     statusLabel: visible.status === 'setup' ? 'Not yet presented' : 'Presented', length: visible.length, unit: visible.unit,
     lengthLabel: countLabel(visible.length, visible.unit), carryOver: visible.carryOver, maxActivities: visible.maxActivities,
-    activityIds: visible.activities,
+    activityIds: visible.activities, campOpen: visible.campOpen === true,
   };
   const activities = Object.values(deps.library).filter(a => gm || a.visibility === 'players').map(a => activityView(a, cfg)).sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
   const characters = visible ? own.map(x => characterView(visible, x.actorId, deps)) : [];

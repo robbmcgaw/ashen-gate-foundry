@@ -1,3 +1,12 @@
+## 0.45.0 — 2026-11-04
+
+**Removed: the Combat Rolls panel is now its own module, Ashen Gate | Combat Rolls.** Utilities goes back to small table tools.
+
+- **Moved out.** The Cast step, the attack, damage and healing panel, the History of your last 25 actions, the roll-mode and advantage reading, the panel extras and the Combat Rolls card in the Rolls tab are gone from Utilities, with the 11 client settings that went with them and the socket messages `consume-grant` and `history-entry`. Install **Ashen Gate | Combat Rolls** (manifest URL in the README) and enable it to keep the panel. Until then dnd5e's own roll windows apply, as with the panel switched off.
+- **Nothing is carried over.** Your Combat Rolls choices and History were stored on this browser under Utilities and start at their defaults in the new module. No Actor, Item or world data is changed or migrated.
+- **GM Setup** shows a one-line pointer, "Combat Rolls is now its own module: Ashen Gate | Combat Rolls", while that module is not active.
+- **Everything else is unchanged:** Rolls (Group Checks and Roll Requests), RollTable sharing, Conditions and the overlay, the Party Stash and Party Fund, Shops and services, Award Gold, item tips, Player Access, the Dock entries and every api group. The content flags `grantsAttack` and `oncePerTurn` under `flags.ashen-gate-utilities` are still honoured: the new module reads both namespaces.
+
 ## 0.44.4 — 2026-11-03
 
 Registers its own entry with the Ashen Gate | Dock.
