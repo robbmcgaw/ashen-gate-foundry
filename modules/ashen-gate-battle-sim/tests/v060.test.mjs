@@ -299,7 +299,7 @@ test('the default objective changes nothing: no objective events, ordinary end',
 });
 
 // ---------- Setup UI ----------
-const ctx = (over = {}) => ({version: '0.7.1', tab: 'setup', subtab: 'sides', speed: 'watch', draft: normalizeSetup({}, []), tokens: [], counts: {}, dispCounts: {}, dirty: false, running: false, selectedToken: null, run: {status: 'idle', round: 0, events: []}, report: null, scene: {id: 'S', name: '[TEST] Arena', sim: {kind: 'copy'}}, simScenes: [], blocked: '', runBlocked: '', ...over});
+const ctx = (over = {}) => ({version: '0.8.0', tab: 'setup', subtab: 'sides', speed: 'watch', draft: normalizeSetup({}, []), tokens: [], counts: {}, dispCounts: {}, dirty: false, running: false, selectedToken: null, run: {status: 'idle', round: 0, events: []}, report: null, scene: {id: 'S', name: '[TEST] Arena', sim: {kind: 'copy'}}, simScenes: [], blocked: '', runBlocked: '', ...over});
 test('Setup → Sides: an objective picker and a Surprised checkbox for every side; problems appear on the side card', () => {
   const draft = normalizeSetup({sides: [{objective: {kind: 'rescue', targetId: 't1', markerId: ''}}, {surprised: true}]}, ['t1']);
   const tokens = [{id: 't1', name: 'Captive', side: 'a', hp: '5/5', ac: 10, disposition: 1, usable: [], skipped: []}, {id: 't2', name: 'Torch', side: '', hp: '1/1', ac: 10, disposition: 0, usable: [], skipped: []}];

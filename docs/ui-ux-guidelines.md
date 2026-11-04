@@ -348,6 +348,13 @@ device to Comfortable.
 3. **General Manager owns appearance.** Modules don't ship their own skin, palette or theme picker; they follow `<html>`.
    They don't copy skin tokens onto their own content on every render either: `<html>` already reaches every window, and a
    copy goes stale when the skin changes. [Apple Dark mode] (CLAUDE.md "Ownership")
+   **Exception (Robb, 2026-11-04), Battle Sim only:** an optional look, Battle Ledger, in one file
+   (`styles/battle-sim-skin.css`). Its conditions: every rule starts with `.bsim-app[data-bsim-skin="ledger"]`; colours are
+   written only as `--bsim-*` tokens (light and dark, text 4.5:1, borders and focus 3:1, checked by the module's tests); the
+   kit CSS stays untouched and is the fallback; the attribute is set only when `<html data-ag-skin>` is absent or
+   `ag-default` AND the per-device setting "Use the default look" is off, so any other Manager skin wins; colour is never
+   the only signal; nothing animates under reduced motion; fonts ship in the module with their OFL texts. ui-lint
+   (`SKIN_FILE_EXCEPTIONS`) allows px sizes and token colours in that one file and nothing else.
 4. Structural skins reshape **kit classes only**, so a hand-rolled copy of a kit component won't follow Stone Tablet, Tome
    Pages, Ledger Book, Field Journal or Frontier Map. That's one more reason to use the kit (section 14). **Ours**
 5. Test new UI in one dark and one light skin and at both sizes before release. [Apple Dark mode]

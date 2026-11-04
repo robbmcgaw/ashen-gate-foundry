@@ -6,6 +6,7 @@ import {mountBattleSimLauncher} from './launcher.mjs';
 import {checkWrite, checkChat} from './runner.mjs';
 import {adoptDock} from './ag-dock-register.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
+import {registerSkinSetting} from './skin.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 
 let app = null;
@@ -16,6 +17,10 @@ async function open() {
   await app.render({force: true});
   return app;
 }
+
+Hooks.once('init', () => {
+  try { registerSkinSetting(game); } catch (err) { console.warn(`${MODULE_ID} | could not register the look setting`, err); }
+});
 
 Hooks.once('ready', () => {
   const mod = game.modules.get(MODULE_ID);
