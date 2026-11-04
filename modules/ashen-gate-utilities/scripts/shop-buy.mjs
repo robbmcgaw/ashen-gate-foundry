@@ -572,11 +572,12 @@ export function tradeApi(){
  return {present,stopShowing,presented,open:openShop,forMe:()=>clone(forMe()),browse:()=>clone(browse()),quote:req=>clone(quote(req)),buy,quoteSell:req=>clone(quoteSell(req)),sell};
 }
 /** Hooks: GM rebuilds the player view on shop, electrum and Locations changes; everyone re-renders on view changes. */
-export function tradeHooks(rerender){
+export function tradeHooks(rerender,on=(ev,fn)=>Hooks.on(ev,fn)){
+ // 0.46.0: `on` registers each hook; the Features registry passes a tracked one so it can remove them.
  // Shops already open at login don't pop up again; only newly presented ones do.
  if(!isGM()&&shopsVisible())try{for(const v of forMe())announced.add(v.id);}catch{/* not visible yet */}
  const isBulk=(...a)=>a.some(x=>x&&typeof x==='object'&&x.agBulk===true);
- Hooks.on('ashenGate.bulkFinished',()=>{scheduleSync();refreshShopWindows();rerender();});
+ on('ashenGate.bulkFinished',()=>{scheduleSync();refreshShopWindows();rerender();});
  const onPage=(page,...rest)=>{
   if(isBulk(...rest))return;
   const store=page?.parent?.flags?.[ID]?.store;
@@ -585,9 +586,9 @@ export function tradeHooks(rerender){
   if(store==='shops-gm')scheduleSync();
   if(store===VIEW_STORE){refreshShopWindows();rerender();if(!isGM())openNewShops();}
  };
- for(const ev of ['createJournalEntryPage','updateJournalEntryPage','deleteJournalEntryPage'])Hooks.on(ev,onPage);
+ for(const ev of ['createJournalEntryPage','updateJournalEntryPage','deleteJournalEntryPage'])on(ev,onPage);
  const onLocations=(doc,...rest)=>{if(isBulk(...rest))return;if(doc?.flags?.['ashen-gate-locations']||doc?.parent?.flags?.['ashen-gate-locations'])scheduleSync();};
- for(const ev of ['updateJournalEntry','updateJournalEntryPage'])Hooks.on(ev,onLocations);
- Hooks.on(`${ID}.electrumChanged`,()=>{scheduleSync();refreshShopWindows();});
- Hooks.on('renderChatMessageHTML',bindChatCard);
+ for(const ev of ['updateJournalEntry','updateJournalEntryPage'])on(ev,onLocations);
+ on(`${ID}.electrumChanged`,()=>{scheduleSync();refreshShopWindows();});
+ on('renderChatMessageHTML',bindChatCard);
 }
