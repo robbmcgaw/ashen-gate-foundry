@@ -14,6 +14,8 @@ const FILES = {
   'ashen-gate-headquarters': 'js', 'ashen-gate-cinders': 'scripts', 'ashen-gate-battle-sim': 'scripts', 'ashen-gate-manager': 'scripts',
   'ashen-gate-utilities': 'scripts', 'ashen-gate-quest-manager': 'scripts',
 };
+// Entries a module registers that the Dock's fallback table deliberately does not carry (Manager 0.111.0 Appearance: it appears only when Manager registers it).
+const REGISTERED_ONLY = ['appearance'];
 const FIELDS = ['id', 'moduleId', 'label', 'icon', 'tooltip', 'group', 'placement', 'audience', 'gating', 'order', 'gmOrder'];
 const pick = e => Object.fromEntries(FIELDS.map(k => [k, e[k]]));
 
@@ -29,7 +31,7 @@ test('every registered module id matches a fallback id, and every fallback id ha
   const fallback = ashenFallbackEntries(() => new Map());
   const registered = await allRegistered();
   const fbIds = fallback.map(e => e.id).sort();
-  assert.deepEqual(registered.map(e => e.id).sort(), fbIds);
+  assert.deepEqual(registered.map(e => e.id).filter(id => !REGISTERED_ONLY.includes(id)).sort(), fbIds);
   assert.equal(new Set(registered.map(e => e.id)).size, registered.length, 'no id is registered twice');
 });
 
@@ -39,10 +41,11 @@ test('each registered entry equals its fallback entry, so the dock looks the sam
   const before = new Map([...reg.resolved()].map(([id, e]) => [id, pick(e)]));
   for (const entry of await allRegistered()) reg.register(entry);
   for (const [id, e] of reg.resolved()) {
+    if (REGISTERED_ONLY.includes(id)) { assert.equal(e.source, 'registered', id); continue; }
     assert.deepEqual(pick(e), before.get(id), id);
     assert.equal(e.source, 'registered', id);
   }
-  assert.deepEqual(reg.entries('gm').map(e => e.id).sort(), [...before].filter(([, e]) => e.audience !== 'players').map(([id]) => id).sort());
+  assert.deepEqual(reg.entries('gm').map(e => e.id).filter(id => !REGISTERED_ONLY.includes(id)).sort(), [...before].filter(([, e]) => e.audience !== 'players').map(([id]) => id).sort());
 });
 
 test('the shared helper copies are identical in every adopting module', async () => {

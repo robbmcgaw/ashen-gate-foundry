@@ -80,6 +80,14 @@ test('auto-apply is off by default, and only rows that pass every check skip the
   addTarget('Scene.s.Token.g'); const [row] = E.deriveRows(attackMsg());
   assert.equal(X.decide(row, false), 'ask'); assert.equal(X.decide(row, true), 'apply'); assert.equal(X.decide({...row, applied: true}, true), 'skip');
 });
+test('0.5.1 the tray opens only when a row waits for the GM: an applied row or no row opens nothing', async () => {
+  E.queue.clear(); created.length = 0; game.user = gm; let opened = 0; E.setEffectsBridge({openTray: async () => { opened++; }});
+  const msg = put(attackMsg({author: gm})); addTarget('Scene.s.Token.g', [], true); const rows = E.deriveRows(msg);
+  await E.propose([]); assert.equal(opened, 0, 'no rows, no window');
+  settings.set(`${ID}.${X.AUTO_APPLY}`, true); await E.propose(rows); assert.equal(opened, 0, 'applied at once: nothing to ask');
+  E.queue.clear(); settings.set(`${ID}.${X.AUTO_APPLY}`, false); await E.propose(rows); assert.equal(opened, 1, 'a pending row opens it');
+  E.queue.clear();
+});
 test('propose: confirmation by default writes nothing; auto-apply writes once; only a GM client lists', async () => {
   E.queue.clear(); created.length = 0; game.user = gm; E.setEffectsBridge({openTray: async () => {}});
   const msg = put(attackMsg({author: gm})); const actor = addTarget('Scene.s.Token.g', [], true);

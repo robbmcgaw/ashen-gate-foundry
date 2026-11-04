@@ -10,6 +10,12 @@
 export const CAST_LEFT_ALONE = Object.freeze(['cast', 'forward']);
 /** Activity types whose `_triggerSubsequentActions` starts a roll straight after the use (attack, heal, damage): the panel then continues into that roll. */
 export const ROLL_FOLLOWS = Object.freeze(['attack', 'heal', 'damage']);
+/** Does a finished use give the panel anything to show or roll (an attack, damage or healing roll, or damage for a save)? Template-only spells and utility uses do not: their result is the chat card. */
+export function offersRows(activity) {
+  const t = activity?.type;
+  if (ROLL_FOLLOWS.includes(t)) return true;
+  return t === 'save' && Boolean(activity?.damage?.parts?.length);
+}
 /** How long the panel waits (ms): for dnd5e to take the cost after Cast is pressed, and for the roll that follows a finished use. */
 export const CAST_WAIT = Object.freeze({stall: 6000, roll: 2500});
 

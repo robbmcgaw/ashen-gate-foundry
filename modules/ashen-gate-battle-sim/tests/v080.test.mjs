@@ -27,7 +27,7 @@ test('the skin shows only when Manager is absent or on its default skin AND the 
     {managerSkin: MANAGER_DEFAULT_SKIN, useDefault: true, skin: null, reason: 'setting'}
   ];
   for (const c of cases) assert.deepEqual(decideSkin(c), {skin: c.skin, reason: c.reason}, JSON.stringify(c));
-  for (const m of ['ag-stone-tablet', 'ag-daylight', 'ag-high-contrast', 'anything-else']) {
+  for (const m of ['ag-moss-plum', 'ag-parchment', 'ag-high-contrast', 'anything-else']) {
     assert.deepEqual(decideSkin({managerSkin: m, useDefault: false}), {skin: null, reason: 'manager'}, 'the skin yields to Manager\'s own skin');
     assert.deepEqual(decideSkin({managerSkin: m, useDefault: true}), {skin: null, reason: 'manager'});
   }
@@ -48,7 +48,7 @@ test('the window sets and removes data-bsim-skin by those rules', async () => {
   assert.equal(dflt.app.element.dataset.bsimSkin, 'ledger');
   const off = appWith({managerSkin: undefined, useDefault: true}); off.app.element.dataset.bsimSkin = 'ledger'; off.app.applySkin();
   assert.equal('bsimSkin' in off.app.element.dataset, false, 'the attribute is removed, not left empty');
-  const other = appWith({managerSkin: 'ag-iron-ember', useDefault: false}); other.app.applySkin();
+  const other = appWith({managerSkin: 'ag-moss-plum', useDefault: false}); other.app.applySkin();
   assert.equal('bsimSkin' in other.app.element.dataset, false);
   // Checking the box applies now and is kept by the client setting.
   const w = appWith({managerSkin: 'ag-default', useDefault: false}); w.app.redraw = async () => {}; w.app.applySkin();
@@ -69,10 +69,10 @@ test('a change of Manager\'s skin re-evaluates the look (the attribute is the co
   const seen = [];
   const stop = watchManagerSkin(doc, v => seen.push(v), FakeObserver);
   fire(); assert.deepEqual(seen, [], 'no change, no call');
-  doc.documentElement.dataset.agSkin = 'ag-stone-tablet'; fire();
-  doc.documentElement.dataset.agSkin = 'ag-stone-tablet'; fire();
+  doc.documentElement.dataset.agSkin = 'ag-moss-plum'; fire();
+  doc.documentElement.dataset.agSkin = 'ag-moss-plum'; fire();
   delete doc.documentElement.dataset.agSkin; fire();
-  assert.deepEqual(seen, ['ag-stone-tablet', '']);
+  assert.deepEqual(seen, ['ag-moss-plum', '']);
   stop(); assert.equal(stopped, true);
   assert.equal(typeof watchManagerSkin(null, () => {}), 'function', 'without a DOM it does nothing');
 });
