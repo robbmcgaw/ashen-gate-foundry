@@ -79,6 +79,16 @@ button.agdt-camp-chip:hover{background:var(--ag-surface-hover)}
 .agdt-camp-rowbtn__text{display:grid;flex:1}
 .agdt-camp-rowbtn small{color:var(--ag-muted-strong);font-size:var(--ag-text-xs)}
 .agdt-camp-form{display:grid;gap:var(--ag-space-3)}
+.agdt-camp-arrange{width:26rem;max-width:calc(100% - var(--ag-space-5));z-index:5}
+.agdt-camp-hs[data-arrange-pin]{cursor:grab;touch-action:none}
+.agdt-camp-hs[data-arrange-pin]:active{cursor:grabbing}
+.agdt-camp-hs[data-arrange-pin] .agdt-camp-hs__mark{border-style:dashed}
+.agdt-arr-rows{list-style:none;margin:0;padding:0;display:grid;gap:var(--ag-space-3)}
+.agdt-arr-row{display:grid;gap:var(--ag-space-2);padding:var(--ag-space-3);border:1px solid var(--ag-border-strong);border-radius:var(--ag-radius);background:var(--ag-surface-raised)}
+.agdt-arr-row[data-on="0"]{border-style:dotted}
+.agdt-arr-head{display:flex;gap:var(--ag-space-2);align-items:center;flex-wrap:wrap}
+.agdt-arr-nums{display:grid;grid-template-columns:1fr 1fr;gap:var(--ag-space-3)}
+.agdt-arr-row .ag-btn{justify-self:start}
 @container (max-width: 640px){
   .agdt-camp-cname{min-width:0;width:100%}
   .agdt-camp-end{margin-left:0;width:100%}
