@@ -247,13 +247,13 @@ export function applyPlayerDock({ game, doc, appearance, registry, tracker = nul
       // 0.85.0: the corner always applies, with or without docked controls. (The removed 0.83.0 stack used to override it.)
       const controls = Boolean(dock) && shouldDockControls({ isGM, setting: state.dockSceneControls === true, dockShown: true });
       const pullNav = !isGM && state.pullSceneNavigationLeft === true;
-      if (dock) layout?.enable({ dock, corner: where, controls, pullNav });
-      else { layout?.disable(); if (pullNav) layout?.enableNavOnly?.(); }
+      if (dock) layout?.enable({ dock, corner: where, controls, pullNav, owner: 'player' });
+      else { layout?.disable('player'); if (pullNav) layout?.enableNavOnly?.('player'); }
     } catch (error) { console.warn('[ashen-gate-dock] Scene controls not moved', error); }
   };
   // 0.107.0: the Actors-sidebar launchers hide while the dock shows (a minimized dock still shows), when Setup says so.
   const launchers = dockShown => applyLauncherHiding({ game, doc, dockShown, state });
-  if (!show) { try { existing?.agmPositioner?.destroy?.(); } catch { /* none */ } existing?.remove(); place(null); launchers(false); return null; }
+  if (!show) { try { existing?.agmPositioner?.destroy?.(); } catch { /* none */ } existing?.remove(); if (!isGM) place(null); launchers(false); return null; }   // a GM never touches the shared body state (the GM dock owns it)
   if (existing) {
     existing.agmRefresh?.();
     place(existing);
@@ -306,5 +306,5 @@ export function installPlayerDock({ game, hooks, registry, tracker = null, stora
   const offRegistry = registry?.onChange?.(refresh);
   const offTracker = tracker?.onChange?.(refresh);
   const off = () => { offRegistry?.(); offTracker?.(); };
-  return installDockHooks({ hooks, doc, dockId: DOCK_ID, apply, refresh, positions, appearance, cleanup: () => { off?.(); layout?.disable(); applyLauncherHiding({ game, doc, dockShown: false, state: {} }); } });
+  return installDockHooks({ hooks, doc, dockId: DOCK_ID, apply, refresh, positions, appearance, cleanup: () => { off?.(); layout?.disable('player'); applyLauncherHiding({ game, doc, dockShown: false, state: {} }); } });
 }

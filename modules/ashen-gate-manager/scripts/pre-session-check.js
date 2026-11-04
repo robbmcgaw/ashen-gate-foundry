@@ -124,7 +124,7 @@ export function checkDock(game) {
   return [row(C, STATUS.fail, `The Dock module is active but not running${status?.reason ? ` (${status.reason})` : ''}. Players see Foundry without a dock. Turn it off to bring the General Manager docks back.`)];
 }
 
-// ---------- 1c. Battle Sim Multiattack data (0.109.1) ----------
+// ---------- 1c. Battle Sim Multiattack data (0.110.1) ----------
 /**
  * When Battle Sim is on and offers its read-only `api.checkRoster(actors)` (rows {creature, feature, problem, hint}), lists the creatures
  * that have a Multiattack / Extra Attack feature without valid Battle Sim data: WARN naming them, PASS when none. No row when Battle Sim is

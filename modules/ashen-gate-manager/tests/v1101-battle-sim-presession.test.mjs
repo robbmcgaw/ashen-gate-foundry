@@ -1,4 +1,4 @@
-// 0.109.1: Pre-session check "Battle Sim: Multiattack data". Mocked Foundry; proves the logic and wiring, not the live V14 UI.
+// 0.110.1: Pre-session check "Battle Sim: Multiattack data". Mocked Foundry; proves the logic and wiring, not the live V14 UI.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -46,5 +46,5 @@ test('Manager imports nothing from Battle Sim and does not depend on it', () => 
   assert.doesNotMatch(src, /from ['"][^'"]*battle-sim/);
   const mod = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
   assert.ok(!JSON.stringify(mod.relationships ?? {}).includes(ID));
-  assert.equal(mod.version, '0.109.1'); assert.ok(mod.download.endsWith('/ashen-gate-manager-v0.109.1/ashen-gate-manager.zip'));
+  assert.equal(mod.version, '0.110.1'); assert.ok(mod.download.endsWith('/ashen-gate-manager-v0.110.1/ashen-gate-manager.zip'));
 });

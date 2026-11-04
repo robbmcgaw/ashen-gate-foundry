@@ -1,3 +1,10 @@
+## 0.76.1 — 2026-11-03
+
+A profession written "Alchemy: Profession" now reads "Alchemy" in the Features list.
+
+- **Fixed:** the Features rows and headings drop a trailing "Profession" after an em dash, en dash, hyphen **or colon** (any case, spaces optional). The content packs now name profession Items "Alchemy: Profession"; before this the colon form showed in full. Display only: the Item keeps its name and search still matches the full name.
+- Saved data: unchanged; no migration. Tests are mocked Foundry. Check in Forge: after Manager Sync, open the Hub on a character with a profession: Features shows "Alchemy", not "Alchemy: Profession".
+
 ## 0.76.0 — 2026-11-03
 
 The NPC sheet's quick condition buttons are now your favourites, set by the GM.

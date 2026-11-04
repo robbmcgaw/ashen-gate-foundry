@@ -4,13 +4,15 @@ import {canonicalDefinition, replacingSourceFlag} from './source-projection.mjs'
 import {isArtPath, artDecision, artLabel, artSentence} from './art-fields.js';
 import {keptEdit, keptSentence} from './kept-edits.js';
 import {planItemFlags, itemFlagPath, addedFlagsNote} from './item-flags.js';
+import {planEmbeddedEffects, effectKeptEdit, effectsWords, addedEffectsNote, applyEmbeddedEffects} from './actor-item-effects.js';
 export {ITEM_FLAG_NAMESPACES, itemFlagLeaves, itemFlagPath, parseItemFlagPath, planItemFlags, addedFlagsNote} from './item-flags.js';
+export {planEmbeddedEffects, effectPath, effectLeaves, effectKeptEdit, applyEmbeddedEffects} from './actor-item-effects.js';
 /**
  * Opt-in update of existing Actors on re-import (0.19.0).
  * An Actor is matched only by the canonical id in Manager's source flag, never by name.
  * Only definition fields the package owns are written: name, img (if the package gives one),
  * the prototypeToken values the package defines, and embedded Items the package put there.
- * system data (HP, XP, level, …), effects/conditions, player-added Items, folder, ownership and
+ * system data (HP, XP, level, …), Actor-level effects/conditions (0.110.0: the package's own effects on its embedded Items are carried), player-added Items, folder, ownership and
  * every other module's flags are never touched.
  */
 export const ITEM_FLAG = 'packageItem';      // on embedded Items Manager owns: the package item key
@@ -88,7 +90,8 @@ export function planActor(record, raws, {updateExisting = false, includeDrafts =
   const marked = new Map(liveItems.filter(keyOf).map(item => [keyOf(item), item]));
   const unmarked = (type, name) => liveItems.filter(item => !keyOf(item) && item?.type === type && item.name === name);
   const legacy = !raw.flags?.[MODULE_ID]?.[ACTOR_ITEMS_FLAG];
-  const items = {create: [], update: [], adopt: []}, touched = [], flagsAdded = [];
+  const items = {create: [], update: [], adopt: [], effects: []}, touched = [], flagsAdded = [];
+  let effectsAdded = 0;
   defs.forEach((def, i) => {
     const key = keys[i], baseDef = baseByKey.get(key);
     let live = marked.get(key);
@@ -119,12 +122,21 @@ export function planActor(record, raws, {updateExisting = false, includeDrafts =
       if (own(baseLeaves, path) && equal(baseLeaves[path], incoming)) continue; // edited in Foundry; package unchanged
       patch[path] = incoming;
     }
-    if (Object.keys(patch).length) {
-      items.update.push({_id: live._id, ...patch}); touched.push(key);
-      changes.push(`update item "${def.name}": ${Object.keys(patch).join(', ')}`);
+    // 0.110.0: package-owned ActiveEffects on the embedded Item, matched by the package's effect _id (never deleted, never created for an Item the package did not put there).
+    const fx = planEmbeddedEffects(def, live, baseDef, key); // no opt-in on Import: a kept edit is reported (Sync can replace it)
+    effectsAdded += fx.added;
+    for (const name of fx.skipped) notes.push(`item "${def.name}": effect "${name}" has no usable _id in the package; not carried`);
+    for (const k of fx.kept) keptEdits.push(effectKeptEdit(key, k, show, false));
+    if (fx.create.length || fx.update.length) items.effects.push({_id: live._id, key, create: fx.create, update: fx.update});
+    const fxWords = effectsWords(fx.create.length, fx.update.length);
+    if (Object.keys(patch).length || fxWords) {
+      if (Object.keys(patch).length) items.update.push({_id: live._id, ...patch});
+      touched.push(key);
+      changes.push(`update item "${def.name}": ${[...Object.keys(patch), fxWords].filter(Boolean).join(', ')}`);
     }
   });
   if (flagsAdded.length) notes.push(addedFlagsNote(flagsAdded));
+  if (effectsAdded) notes.push(addedEffectsNote(effectsAdded));
   const kept = [...marked.keys()].filter(key => !keys.includes(key));
   if (kept.length) notes.push(`${kept.length} item(s) no longer in the package kept on the Actor`);
 
@@ -149,6 +161,8 @@ export async function applyActorUpdate(doc, plan, {user, source}) {
   if (!user?.isGM) throw new Error('Only a GM can update Actors.');
   if (plan?.action !== 'update') throw new Error('Nothing to update.');
   const {fields, items} = plan.patch;
+  // Effects first, so an activity link written below points at an effect that exists. A created effect keeps its package _id.
+  if (items.effects?.length) await applyEmbeddedEffects(doc, items.effects);
   const updates = [...items.adopt.map(a => ({_id: a._id, [`flags.${MODULE_ID}.${ITEM_FLAG}`]: a.key})), ...items.update];
   if (updates.length) await doc.updateEmbeddedDocuments('Item', updates);
   if (items.create.length) await doc.createEmbeddedDocuments('Item', items.create.map(withSourceLabel));

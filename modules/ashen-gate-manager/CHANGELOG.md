@@ -1,6 +1,14 @@
-## 0.109.1 — 2026-11-04
+## 0.110.1 — 2026-11-04
 
 **Pre-session check: Battle Sim Multiattack data.** When Ashen Gate | Battle Sim is on, one line lists the creatures in the world that have a Multiattack or Extra Attack feature without valid Battle Sim data (WARN with their names; PASS when there are none). Nothing is shown when Battle Sim is off or too old to offer `api.checkRoster`. Read-only: it asks Battle Sim's own check and writes nothing. To fix a creature, correct its record's `flags.ashen-gate-battle-sim.multiattack` in the content pack and re-import. No setting, data or dependency change. Tests are mocked Foundry; they prove the logic, not the live V14 UI.
+## 0.110.0 — 2026-11-04
+
+**Existing Actors now receive the Active Effects the pack puts on their features.** The pack is gaining structured effects on the embedded Items of creatures (a feature that applies a condition, linked from its activity). New Actors got them when created, but updating an existing Actor skipped every Item `effects` array, so your world's creatures never received one.
+
+- With *Also update Actors from the package* (Sync) or *Update existing actors* (Import), the update now carries the package's effects on the Items it put on the Actor. An effect is matched by its package `_id` (the same `_id` the activities link to). One the live Item lacks is added, even when the last import already had it (row says "Added effects"); an equal one is left alone; one the package changed since the last import is updated field by field; one you edited by hand, with the package unchanged, is kept and listed under **Kept: your Actor edits** as "<Effect> effect on <Item>" with the 0.108.1 *Use the package value* choice (Sync).
+- The activity links (`system.activities.<id>.effects`) and any new activities travel with the Item's other package-owned values as before; effects are written first so a link points at an effect that exists. Created effects keep their package `_id`.
+- Never deleted, never created, never touched: a live effect the package does not have, effects on the Actor itself, effects on Items you added, no Item is created or deleted for an effect. Art, biography, HP, XP and ownership rules are unchanged. A second run says nothing to do. Creating an Actor is unchanged.
+- An effect with no usable `_id` in the package is reported in the row and not carried (fix it in the pack). Saved data: no migration. Tests are mocked Foundry; they prove the logic, not the live V14 embedded-document writes.
 
 ## 0.109.0 — 2026-11-04
 
