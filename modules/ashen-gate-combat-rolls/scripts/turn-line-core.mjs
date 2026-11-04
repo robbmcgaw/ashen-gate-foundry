@@ -3,7 +3,7 @@
    plain properties by the shared rules): which recharge or limited-use abilities are ready and when to hold them (useHint), who it would rather target
    (targeting, with the healer rule), and which spells it opens with or avoids (spellPrefs). It is a reminder: nothing is rolled, targeted or written
    until the GM clicks "Target it", and that only sets the GM's own targets. Invalid data is listed as "Ignored: ..." and never repaired. */
-import {useHintFor, useHintHold, useHintText, useHintProblems, targetingFor, targetingProblems, rankTargets, spellPrefsFor, spellPrefsProblems, spellPrefsView, isSpellcastingFeat} from './ag-rules-contracts.mjs';
+import {useHintFor, useHintHold, useHintText, useHintProblems, targetingFor, targetingProblems, rankTargets, spellPrefsFor, spellPrefsProblems, spellPrefsView, isSpellcastingFeat, spellOpenerCategory} from './ag-rules-contracts.mjs';
 
 /** World setting key: post the GM turn line at the start of an NPC's turn (default on). */
 export const TURN_LINES = 'turnLines';
@@ -50,6 +50,55 @@ export function targetLine({actor, candidates, previousId = null}) {
   return {kind: 'target', text: `${prefers} Suggests: ${r.pick.name} (${r.reason}).`, tokenId: r.pick.id};
 }
 
+/**
+ * The caster's spells that belong to an opener category (shared rule: control = a save whose linked effect applies a condition, attack = attack/damage, buff =
+ * utility/enchant/heal, summon = summon), in item order, leaving out the avoided ones. Read from each spell's dnd5e activities; never throws on odd data.
+ */
+export function openerSpells(spells, category, avoid = []) {
+  const skip = new Set(avoid.map(n => String(n).trim().toLowerCase()));
+  const out = [];
+  for (const sp of spells ?? []) {
+    try {
+      if (skip.has(String(sp.name).trim().toLowerCase())) continue;
+      const effects = arr(sp.effects);
+      const hit = arr(sp.system?.activities).some(a => spellOpenerCategory({
+        type: a?.type,
+        appliesCondition: arr(a?.effects).some(l => arr(effects.find(e => e?.id === (l?._id ?? l?.id))?.statuses).length > 0),
+        hasDamage: arr(a?.damage?.parts).length > 0,
+        affects: a?.target?.affects?.type ?? ''
+      }) === category);
+      if (hit) out.push(sp.name);
+    } catch { /* odd data names nothing */ }
+  }
+  return out;
+}
+
+/**
+ * The creature that last damaged this one, from the chat log: the newest dnd5e damage message (message type "damage") created since `since` (a timestamp, the
+ * combat's creation) whose recorded targets (system.targets) include this creature and which was not rolled by this creature itself. dnd5e records those
+ * targets from the roller's targets when the damage is rolled, so this is who the damage was aimed at, not proof it was applied. A message of healing rolls
+ * does not count. Returns {token, actor} (the speaker's ids) or null when no such message is known: never a guess.
+ * `me`: {tokens: [token id or uuid], actors: [actor id or uuid]}.
+ */
+export function lastAttackerOf(messages, {me, since}) {
+  if (!Number.isFinite(since)) return null;
+  const mine = new Set([...(me?.tokens ?? []), ...(me?.actors ?? [])].filter(Boolean));
+  if (!mine.size) return null;
+  const healing = new Set(['healing', 'temphp']);
+  const isHealing = rolls => rolls.length > 0 && rolls.every(r => { const t = r?.options?.types ?? (r?.options?.type ? [r.options.type] : []); const l = arr(t); return l.length > 0 && l.every(x => healing.has(x)); });
+  const list = [...arr(messages)].filter(m => m && m.type === 'damage' && Number.isFinite(Number(m.timestamp)) && Number(m.timestamp) >= since).sort((a, b) => Number(b.timestamp) - Number(a.timestamp));
+  for (const m of list) {
+    const rolls = arr(m.rolls);
+    if (!rolls.length || isHealing(rolls)) continue;
+    if (!arr(m.system?.targets).some(d => mine.has(d?.token) || mine.has(d?.actor))) continue;
+    const sp = m.speaker ?? {};
+    if (mine.has(sp.token) || mine.has(sp.actor)) continue;
+    if (!sp.token && !sp.actor) continue;
+    return {token: sp.token ?? null, actor: sp.actor ?? null};
+  }
+  return null;
+}
+
 /** The spell line from a valid spellPrefs on the Spellcasting feat. */
 export function spellLine({items, hpPct = 100, round = 1, concentrating = false}) {
   const list = arr(items), spells = list.filter(i => i?.type === 'spell'), names = spells.map(s => s.name);
@@ -58,7 +107,10 @@ export function spellLine({items, hpPct = 100, round = 1, concentrating = false}
   const prefs = spellPrefsFor(feat, {spellNames: names}), view = spellPrefsView(prefs, {round, hpPct, concentrating});
   const byName = new Map(spells.map(s => [String(s.name).trim().toLowerCase(), s]));
   const parts = [];
-  if (view.opener && round <= 1) parts.push(`open with ${view.opener}`);
+  if (view.openerNow) {
+    const names = openerSpells(spells, view.openerNow, prefs.avoid ?? []);
+    parts.push(`open with ${view.openerNow}${names.length ? ` (${names.join(', ')})` : ''}`);
+  }
   const now = view.preferNow.map(n => byName.get(n)).filter(Boolean).map(s => { const u = usesOf(s); return `${s.name}${u ? (u.value > 0 ? ` (${u.value} of ${u.max} left)` : ' (none left)') : ''}`; });
   if (now.length) parts.push(`prefers ${now.join(', ')}`);
   if (prefs.avoid?.length) parts.push(`avoids ${prefs.avoid.join(', ')}`);

@@ -2,7 +2,8 @@
    Runs on the coordinating GM client only (main.mjs decides). At the start of an NPC's turn it reads the creature's combat data as plain properties (the shared
    rules; never getFlag) and whispers one card to the GMs. Reading writes nothing; the card's "Target it" button sets this GM's own targets, and that is all. */
 import {ID, escapeHTML} from './constants.mjs';
-import {TURN_LINES, buildTurnLines, turnCardHTML} from './turn-line-core.mjs';
+import {TURN_LINES, buildTurnLines, turnCardHTML, lastAttackerOf} from './turn-line-core.mjs';
+import {markedBy} from './ag-rules-contracts.mjs';
 import {tokenDistanceFeet} from './panel-extras-core.mjs';
 
 const safe = (fn, fallback) => { try { return fn(); } catch { return fallback; } };
@@ -19,9 +20,22 @@ export const resetTurnLinesForTests = () => { picks.clear(); posted.clear(); };
 const gridOf = () => safe(() => ({size: canvas.grid.size, distance: canvas.scene.grid.distance, units: canvas.scene.grid.units, square: canvas.grid.type === CONST.GRID_TYPES.SQUARE}), null);
 const rectOf = (t, size) => ({x: t.x, y: t.y, width: t.width * size, height: t.height * size});
 const hpPctOf = actor => safe(() => { const hp = actor.system.attributes.hp; return hp.max > 0 ? (hp.value / hp.max) * 100 : 100; }, 100);
+/**
+ * Who last damaged this NPC in this combat, read from the chat log (dnd5e damage messages created since the combat was; see lastAttackerOf). Returns
+ * {token, actor} or null when it is not known, and then the "lastAttacker" selector is skipped.
+ */
+export function lastAttackerFor(combat, combatant) {
+  return safe(() => {
+    const since = Number(combat?._stats?.createdTime);
+    const t = combatant.token, a = combatant.actor;
+    const me = {tokens: [t?.id, t?.uuid], actors: [a?.id, a?.uuid]};
+    return lastAttackerOf([...(game.messages ?? [])].slice(-400), {me, since});
+  }, null);
+}
 /** The creatures this NPC could target: the other combatants on the opposing side that are standing and not hidden. */
 export function candidatesFor(combat, combatant) {
   const grid = gridOf(), me = combatant.token, out = [];
+  const last = lastAttackerFor(combat, combatant);
   const mine = safe(() => me?.disposition, 0);
   for (const c of combat.combatants ?? []) {
     if (c.id === combatant.id || c.isDefeated || !c.token || c.token.hidden || !c.actor) continue;
@@ -30,7 +44,8 @@ export function candidatesFor(combat, combatant) {
     out.push({
       id: c.token.id, name: c.token.name ?? c.name, distFt: grid && me ? tokenDistanceFeet(rectOf(me, grid.size), rectOf(c.token, grid.size), grid) : null,
       hp: Number(hp.value), maxHp: Number(hp.max), ac: safe(() => Number(a.system.attributes.ac.value), null),
-      concentrating: st.has?.('concentrating') === true, restrained: st.has?.('restrained') === true, classes: safe(() => Object.keys(a.classes ?? {}).map(k => k.toLowerCase()), [])
+      concentrating: st.has?.('concentrating') === true, restrained: st.has?.('restrained') === true,
+      marked: markedBy(combatant.actor, a), lastAttacker: Boolean(last) && (last.token ? last.token === c.token.id : last.actor === a.id), classes: safe(() => Object.keys(a.classes ?? {}).map(k => k.toLowerCase()), [])
     });
   }
   return out;
