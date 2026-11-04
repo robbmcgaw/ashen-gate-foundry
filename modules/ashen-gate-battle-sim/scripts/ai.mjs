@@ -8,6 +8,7 @@
 import {gapFt, pathTo, key} from './grid.mjs';
 import {placements} from './area.mjs';
 import {attackMods, autoFailSave} from './ag-rules-conditions.mjs';
+import {focusTargets, favouredAllyId, holdingOut, freeTarget, guardPlan, exitPlan} from './objectives.mjs';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export const isUp = c => c.state === 'up';
@@ -185,7 +186,8 @@ export function healerPosition(me, view) {
   const heal = me.options.filter(o => o.kind === 'heal' && !o.melee && (o.range ?? 5) > 5 && o.affordable !== false).sort((a, b) => (b.avg ?? 0) - (a.avg ?? 0))[0];
   if (!heal) return null;
   const allies = alliesOf(me, view);
-  const need = allies.filter(isDowned)[0] ?? allies.filter(c => c.state === 'up' && pctHp(c) <= me.params.healBelow).sort((a, b) => pctHp(a) - pctHp(b))[0];
+  const fav = favouredAllyId(me, view), favFirst = (a, b) => (b.id === fav) - (a.id === fav);
+  const need = [...allies.filter(isDowned)].sort(favFirst)[0] ?? allies.filter(c => c.state === 'up' && pctHp(c) <= me.params.healBelow).sort((a, b) => favFirst(a, b) || pctHp(a) - pctHp(b))[0];
   if (!need) return null;
   const rank = isDowned(need) ? 2 : 3;
   const foes = enemiesOf(me, view);
@@ -216,15 +218,37 @@ export function planMovement(me, view) {
   const rooted = !(me.speedFt > 0);
   const healer = rooted ? null : healerPosition(me, view);
   if (healer) return healer;
-  const picked = pickTarget(me, foes, view);
+  const opts = offensive(me, 'action');
+  // Team objectives (each behind its Setup switch): freeing a captive, heading for the exit or point, screening a protected creature.
+  if (!rooted) {
+    const cap = freeTarget(me, view);
+    if (cap) {
+      const label = 'Objective (rescue and escape)';
+      if (gapFt(me, cap, view.cellFt) <= 5) return {kind: 'stay', target: cap, why: `${label}: ${me.name} is next to ${cap.name} and will free them`};
+      const map = view.reachFor(me, me.speedFt);
+      const next = [...map.values()].filter(n => !n.passOnly && n.prev && gapFt({...me, cell: n.cell}, cap, view.cellFt) <= 5).sort((a, b) => a.cost - b.cost)[0];
+      if (next) return {kind: 'move', target: cap, path: pathTo(map, next.cell), dash: false, ft: next.cost, why: `${label}: ${me.name} moves ${next.cost} ft to ${cap.name} to free them`};
+    }
+    const exit = exitPlan(me, view);
+    if (exit) return exit;
+    if (!foes.some(f => bestOption(me, opts, f, view))) { const guard = guardPlan(me, view); if (guard) return guard; }
+  }
+  // Favoured targets (an assassination target, a protected enemy) are chosen when in reach, or when nothing else is.
+  let pool = foes, favoured = false;
+  const focus = focusTargets(me, view);
+  if (focus.length && opts.length) {
+    const reach = f => Boolean(bestOption(me, opts, f, view));
+    if (focus.some(reach) || !foes.some(reach)) { pool = focus; favoured = true; }
+  }
+  const picked = pickTarget(me, pool, view);
+  if (favoured) picked.why += ' (objective: favoured target)';
   const target = picked.target;
   if (rooted && !bestOption(me, offensive(me, 'action'), target, view)) return {kind: 'stay', target, why: `${me.name} cannot move (Speed 0${me.statuses?.length ? `: ${me.statuses.join(', ')}` : ''}), and nothing is in reach`};
-  const opts = offensive(me, 'action');
   if (!opts.length) return {kind: 'stay', target, why: `${me.name} has no supported attack, so it takes the Dodge action`};
   if (bestOption(me, opts, target, view)) return {kind: 'stay', target, why: `${picked.why}; already in range`};
   if (rooted) return {kind: 'stay', target, why: `${me.name} cannot move (Speed 0), and nothing is in reach`};
-  if (me.params.stance === 'hold') {
-    return {kind: 'stay', target, why: `${me.name} holds position`};
+  if (me.params.stance === 'hold' || holdingOut(me, view)) {
+    return {kind: 'stay', target, why: me.params.stance === 'hold' ? `${me.name} holds position` : `Objective (hold out): ${me.name} holds position and lets the enemy come`};
   }
   const tryReach = (maxFt, dash) => {
     const map = view.reachFor(me, maxFt);
@@ -264,6 +288,7 @@ const isDowned = c => c.state === 'down' || c.state === 'stable';
 const aiOn = (view, key) => view.ai?.[key] !== false;
 const hpOf = c => (c.hp ?? 0) + (c.tempHp ?? 0);
 const ESCAPE = Object.freeze({key: 'escape', name: 'Escape', kind: 'escape', slot: 'action', melee: true, reach: 5, range: 5, leveled: false, affordable: true});
+const FREE = Object.freeze({key: 'free', name: 'Free the captive', kind: 'free', slot: 'action', melee: true, reach: 5, range: 5, leveled: false, affordable: true});
 const STABILIZE = Object.freeze({key: 'stabilize', name: 'Stabilize', kind: 'stabilize', slot: 'action', melee: true, reach: 5, range: 5, leveled: false, affordable: true});
 
 /** Expected damage the enemies that can reach a creature this round would deal to it (each enemy's best option). */
@@ -326,8 +351,15 @@ export function targetPool(me, view, opts, {excludeDowned = false} = {}) {
  * Otherwise the planned target if in reach, else the creature's own target priority. Returns {target, why, finishing}.
  */
 export function pickAttackTarget(me, view, opts, plannedTargetId = null, poolOpts = {}) {
-  const pool = targetPool(me, view, opts, poolOpts);
-  if (!pool.length) return null;
+  const all = targetPool(me, view, opts, poolOpts);
+  if (!all.length) return null;
+  // Objective weighting: favoured targets in reach (an assassination target, a protected enemy) come first.
+  const focus = focusTargets(me, view), fav = all.filter(f => focus.some(x => x.id === f.id));
+  const pick = pickFrom(me, view, opts, plannedTargetId, fav.length ? fav : all);
+  if (pick && fav.length) pick.why += ' (objective: favoured target)';
+  return pick;
+}
+function pickFrom(me, view, opts, plannedTargetId, pool) {
   if (aiOn(view, 'finishLow') && pool.length > 1) {
     const fin = pool.map(f => ({f, k: (() => { const b = bestOption(me, opts, f, view); return b ? killChance(b.option, f) : 0; })()})).filter(x => x.k >= 0.5 && x.f.state === 'up');
     if (fin.length) {
@@ -414,8 +446,9 @@ export function chooseAction(me, view, slot, plannedTargetId = null, {noLeveled 
   if (me.params.healBelow > 0) {
     const heals = healing(me, slot).filter(ok);
     const horizon = Number(view.rescueHorizon ?? 2);
+    const fav = favouredAllyId(me, view);
     const downed = alliesOf(me, view).filter(isDowned)
-      .sort((a, b) => (a.state === 'down' ? 0 : 1) - (b.state === 'down' ? 0 : 1) || damagePerRound(b, view) - damagePerRound(a, view) || String(a.id).localeCompare(String(b.id)));
+      .sort((a, b) => (b.id === fav) - (a.id === fav) || (a.state === 'down' ? 0 : 1) - (b.state === 'down' ? 0 : 1) || damagePerRound(b, view) - damagePerRound(a, view) || String(a.id).localeCompare(String(b.id)));
     for (const t of downed) {
       const dpr = damagePerRound(t, view);
       const best = heals.filter(o => inRange(me, o, t, view)).map(o => ({o, heal: expectedHeal(o, t)})).filter(x => x.heal > 0)
@@ -431,7 +464,7 @@ export function chooseAction(me, view, slot, plannedTargetId = null, {noLeveled 
       }
     }
     const hurt = [me, ...alliesOf(me, view)].filter(c => c.state === 'up' && pctHp(c) <= me.params.healBelow)
-      .sort((a, b) => pctHp(a) - pctHp(b) || String(a.id).localeCompare(String(b.id)));
+      .sort((a, b) => (b.id === fav) - (a.id === fav) || pctHp(a) - pctHp(b) || String(a.id).localeCompare(String(b.id)));
     for (const t of hurt) {
       const cands = heals.filter(o => inRange(me, o, t, view) || (t.id === me.id));
       const best = cands.map(o => ({o, ev: expectedHeal(o, t)})).sort((a, b) => b.ev - a.ev)[0];
@@ -440,6 +473,12 @@ export function chooseAction(me, view, slot, plannedTargetId = null, {noLeveled 
   }
   if (rescue && (slot === 'bonus' || !attack || rescue.ev >= attack.ev)) return rescue;
   if (heal && (!attack || heal.ev >= attack.ev)) return heal;
+  if (slot === 'action') {
+    const cap = freeTarget(me, view);
+    if (cap && gapFt(me, cap, view.cellFt) <= 5) {
+      return {option: FREE, targetId: cap.id, ev: 0, priority: 2, why: `Objective (rescue and escape): ${me.name} uses its action to free ${cap.name}, who is held, so that the side can head for the exit`};
+    }
+  }
   if (slot === 'action') {
     const t = stabilizeTarget(me, view);
     if (t && gapFt(me, t, view.cellFt) <= 5) {

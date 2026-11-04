@@ -1,5 +1,6 @@
 /** Setup data: sides, per-creature parameters, rules toggles, and the reset plan. Pure functions. */
 import {SIDE_KEYS, MAX_SIDES, DEFAULT_ROUND_CAP} from './constants.mjs';
+import {normalizeObjective, objectiveProblems} from './objectives.mjs';
 
 export const TARGETS = Object.freeze({nearest: 'Nearest enemy', 'lowest-hp': 'Lowest HP', 'lowest-ac': 'Lowest AC', 'highest-threat': 'Most dangerous', 'focus-fire': 'Keep the same target'});
 export const STANCES = Object.freeze({aggressive: 'Aggressive: move to attack', hold: 'Hold: stay put, act on what comes close'});
@@ -23,7 +24,7 @@ export function normalizeParams(raw = {}, base = DEFAULT_PARAMS) {
 /** Side defaults overlaid with the token's own overrides (only keys it sets). */
 export const effectiveParams = (sideParams, override) => normalizeParams(override ?? {}, normalizeParams(sideParams ?? {}));
 
-export const DEFAULT_RULES = Object.freeze({fullStart: true, ambush: false, fledDefeated: true, roundCap: DEFAULT_ROUND_CAP, chatCards: false, pan: true, allowFlagWrites: false, avoidFriendlyFire: true, allyWeight: 1, allyMargin: 20, legendaryResistance: true, showBars: true, rescueHorizon: 2, legendaryMinPct: 50, aiSkipDying: true, aiFinishLow: true, aiStabilize: true, aiSelfHealFlee: true, aiHealerSafe: true, aiValueEffects: true, aiBreakConcentration: true, aiRescueSafe: true});
+export const DEFAULT_RULES = Object.freeze({fullStart: true, fledDefeated: true, roundCap: DEFAULT_ROUND_CAP, chatCards: false, pan: true, allowFlagWrites: false, avoidFriendlyFire: true, allyWeight: 1, allyMargin: 20, legendaryResistance: true, showBars: true, rescueHorizon: 2, legendaryMinPct: 50, aiSkipDying: true, aiFinishLow: true, aiStabilize: true, aiSelfHealFlee: true, aiHealerSafe: true, aiValueEffects: true, aiBreakConcentration: true, aiRescueSafe: true});
 
 export const OUT = 'out';
 /** Death saves at 0 HP per side: automatic (characters and important NPCs do), always, or never. */
@@ -38,7 +39,11 @@ export function normalizeSetup(raw = {}, tokenIds = []) {
   const n = Math.min(MAX_SIDES, Math.max(2, Array.isArray(raw.sides) ? raw.sides.length : 2));
   const sides = Array.from({length: n}, (_, i) => {
     const s = raw.sides?.[i] ?? {};
-    return {key: SIDE_KEYS[i], name: String(s.name || sideName(i)).slice(0, 40), params: normalizeParams(s.params ?? {}), deathSaves: DEATH_MODES.includes(s.deathSaves) ? s.deathSaves : 'auto'};
+    // Surprised is per side. Setups saved before that had one switch, Rules -> Ambush, which made the second side surprised:
+    // it maps to the same side. A saved per-side value always wins, so running this again changes nothing.
+    const surprised = typeof s.surprised === 'boolean' ? s.surprised : (raw.rules?.ambush === true && i === 1);
+    return {key: SIDE_KEYS[i], name: String(s.name || sideName(i)).slice(0, 40), params: normalizeParams(s.params ?? {}), deathSaves: DEATH_MODES.includes(s.deathSaves) ? s.deathSaves : 'auto', surprised,
+      objective: normalizeObjective(s.objective ?? {}, tokenIds.length ? tokenIds : null)};
   });
   const ids = new Set(tokenIds);
   const assignments = {};
@@ -59,7 +64,7 @@ export function normalizeSetup(raw = {}, tokenIds = []) {
   const r = raw.rules ?? {};
   const cap = Math.round(Number(r.roundCap));
   const rules = {
-    fullStart: r.fullStart !== false, ambush: r.ambush === true, fledDefeated: r.fledDefeated !== false,
+    fullStart: r.fullStart !== false, fledDefeated: r.fledDefeated !== false,
     roundCap: Number.isFinite(cap) && cap >= 1 ? Math.min(200, cap) : DEFAULT_ROUND_CAP, chatCards: r.chatCards === true, pan: r.pan !== false, allowFlagWrites: r.allowFlagWrites === true, avoidFriendlyFire: r.avoidFriendlyFire !== false,
     allyWeight: clampNum(r.allyWeight, 0, 5, 1), allyMargin: clampNum(r.allyMargin, 0, 500, 20), legendaryResistance: r.legendaryResistance !== false, showBars: r.showBars !== false, rescueHorizon: clampNum(r.rescueHorizon, 0, 6, 2), legendaryMinPct: clampNum(r.legendaryMinPct, 0, 100, 50),
     aiSkipDying: r.aiSkipDying !== false, aiFinishLow: r.aiFinishLow !== false, aiStabilize: r.aiStabilize !== false, aiSelfHealFlee: r.aiSelfHealFlee !== false, aiHealerSafe: r.aiHealerSafe !== false, aiValueEffects: r.aiValueEffects !== false, aiBreakConcentration: r.aiBreakConcentration !== false, aiRescueSafe: r.aiRescueSafe !== false
@@ -88,10 +93,11 @@ export function participants(setup, tokens = []) {
   return out;
 }
 
-/** Problems with a setup before a run: needs at least two sides with a creature each. */
+/** Problems with a setup before a run: needs at least two sides with a creature each, and every objective filled in. tokens: [{id, name?, disposition}]. */
 export function setupProblems(setup, tokens = []) {
   const used = new Set(tokens.map(t => sideOf(setup, t)).filter(Boolean));
-  return used.size < 2 ? ['Put at least one creature on each of two sides in Setup. Check the disposition table in Setup → Sides and the Side choice on the Creatures tab.'] : [];
+  const own = used.size < 2 ? ['Put at least one creature on each of two sides in Setup. Check the disposition table in Setup → Sides and the Side choice on the Creatures tab.'] : [];
+  return [...own, ...objectiveProblems(setup, tokens.map(t => ({id: t.id, name: t.name ?? 'A token', side: sideOf(setup, t)}))).map(p => p.text)];
 }
 
 /** Which tokens to delete and recreate to bring a sim scene back to its baseline. */

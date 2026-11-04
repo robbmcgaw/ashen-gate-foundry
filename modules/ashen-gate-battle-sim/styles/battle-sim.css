@@ -58,3 +58,6 @@
 .bsim-conds{display:flex;flex-wrap:wrap;gap:var(--ag-space-1);font-size:var(--ag-text-sm)}
 .bsim-cond{display:inline-flex;align-items:center;gap:var(--ag-space-1)}
 @media (prefers-reduced-motion: reduce){.bsim-app *{transition:none !important;animation:none !important}}
+/* Team objective block on a side card, and the priority folds in Rules. */
+.bsim-objective{display:flex;flex-direction:column;gap:var(--ag-space-2)}
+.bsim-prio{display:flex;flex-direction:column;gap:var(--ag-space-2)}
