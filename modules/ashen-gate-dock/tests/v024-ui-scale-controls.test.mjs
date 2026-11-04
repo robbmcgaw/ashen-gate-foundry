@@ -9,7 +9,7 @@ import {createControlsLayout, measureContainingBlock, UI_VARS} from '../scripts/
 
 const VW = 1600, VH = 900, DW = 174, DH = 200, CW0 = 312, CH0 = 70, SIDEBAR = 300, SP2 = 6, SP3 = 8, SP4 = 12, BOTTOM = 8;
 const css = fs.readFileSync(new URL('../styles/player-dock.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({sels: m[1].split(',').map(x => x.trim()), props: Object.fromEntries(m[2].split(';').map(d => d.trim()).filter(Boolean).map(d => { const i = d.indexOf(':'); return [d.slice(0, i).trim(), d.slice(i + 1).replace(/!important/, '').trim()]; }))}));
+const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({sels: m[1].split(',').map(x => x.trim().replace(/^html /, '')), props: Object.fromEntries(m[2].split(';').map(d => d.trim()).filter(Boolean).map(d => { const i = d.indexOf(':'); return [d.slice(0, i).trim(), d.slice(i + 1).replace(/!important/, '').trim()]; }))}));
 
 // ---- a tiny calc() evaluator over the stylesheet text
 function evaluate(expr, vars) {
@@ -164,13 +164,13 @@ test('no transformed ancestor, no computed style available, or unreadable boxes:
 test('stylesheet: still no `right:` offsets on the docked controls, and every left/top/bottom/max-width is converted by the published scale', () => {
   const docked = blocks.filter(b => b.sels.some(s => /agm-controls-docked/.test(s) && /#scene-controls$/.test(s)));
   for (const b of docked) {
-    assert.equal('right' in b.props, false, b.sels.join());
+    assert.ok(!('right' in b.props) || b.props.right === 'auto', b.sels.join());   // 0.2.5: `right: auto` only
     for (const k of ['left', 'top', 'bottom', 'max-width']) if (k in b.props && !/^auto|^0/.test(b.props[k])) assert.match(b.props[k], /--agm-ui-scale/, `${b.sels[0]} ${k}`);
   }
 });
 
-test('version: 0.2.4 in module.json (version and download), package.json and config', async () => {
+test('version: 0.2.5 in module.json (version and download), package.json and config', async () => {
   const mod = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')), pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(mod.version, '0.2.4'); assert.equal(pkg.version, '0.2.4'); assert.match(mod.download, /ashen-gate-dock-v0\.2\.4\/ashen-gate-dock\.zip$/);
-  assert.equal((await import('../scripts/config.js')).VERSION, '0.2.4');
+  assert.equal(mod.version, '0.2.5'); assert.equal(pkg.version, '0.2.5'); assert.match(mod.download, /ashen-gate-dock-v0\.2\.5\/ashen-gate-dock\.zip$/);
+  assert.equal((await import('../scripts/config.js')).VERSION, '0.2.5');
 });

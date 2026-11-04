@@ -9,7 +9,7 @@ import * as controlsModule from '../scripts/dock-controls.js';
 
 const css = fs.readFileSync(new URL('../styles/player-dock.css', import.meta.url), 'utf8');
 const code = fs.readFileSync(new URL('../scripts/dock-controls.js', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const blocks = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({sel: m[1].trim(), body: m[2]}));
+const blocks = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({sel: m[1].trim().replace(/(^|,\s*)html\s+/g, '$1'), body: m[2]}));
 const rules = pattern => blocks.filter(b => pattern.test(b.sel));
 
 function env() {

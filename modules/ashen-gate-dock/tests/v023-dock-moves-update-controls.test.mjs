@@ -129,8 +129,8 @@ test('ownership: a move by one profile never rewrites the body state the other p
   assert.equal(doc.body.getAttribute(OWNER_ATTR), 'gm');
 });
 
-test('version: module.json, package.json and config agree on 0.2.4', async () => {
+test('version: module.json, package.json and config agree on 0.2.5', async () => {
   const mod = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(mod.version, '0.2.4'); assert.match(mod.download, /ashen-gate-dock-v0\.2\.4\/ashen-gate-dock\.zip$/);
-  assert.equal((await import('../scripts/config.js')).VERSION, '0.2.4');
+  assert.equal(mod.version, '0.2.5'); assert.match(mod.download, /ashen-gate-dock-v0\.2\.5\/ashen-gate-dock\.zip$/);
+  assert.equal((await import('../scripts/config.js')).VERSION, '0.2.5');
 });
