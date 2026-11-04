@@ -1,3 +1,33 @@
+## 0.5.1 — 2026-11-04
+
+**No empty Combat Rolls window.** Placing a template-only spell (Silence, Fog Cloud) or using a utility spell could leave a bare "Combat Rolls" title bar on screen.
+
+- **Cause.** The window steps aside (minimizes) while dnd5e waits for you to place a template, and comes back only when dnd5e reports the use finished. If that report never came, or nothing was left to show, the minimized title bar stayed.
+- **Template-only and utility uses** (nothing to attack, roll, heal or save for) no longer leave a window: it closes when the template is aimed, or when the use finishes. The chat card and the History carry the result.
+- **A window that ends up with nothing to show closes itself**, and a window minimized for a template is always restored when the use stalls or is cancelled.
+- **The close timer** is cleared whenever the window closes or is reused, and an open-but-empty reroll bar no longer holds it.
+- **Effects to apply** opens only when a row needs you (applied or skipped rows no longer open it), and closes after **Clear finished** leaves nothing.
+
+## 0.5.0 — 2026-11-04
+
+**Save-ends prompts** and **automatic-failure notices**.
+
+- **End-of-turn save prompt.** At the end of an affected creature's own turn, its owner (the GM for a creature no active player owns) sees "Roll Constitution save DC 13 to end Frightened?" with **Roll** and **Skip**. It never appears on the turn the effect was applied. The ability and DC come from the structured `flags.ashen-gate-battle-sim.saveEnds` on the Item the effect came from, read as a plain property (never `getFlag`, so it works without Battle Sim). Invalid data is ignored and logged as needing data, never repaired. Nothing is rolled without your click.
+- **Success ends the effect after a confirmation.** The GM is asked "Remove Frightened?" (Remove / Keep), or the effect is removed at once when **Apply effects automatically from Combat Rolls** is on. A player's success is sent to the GM client as a request naming a chat message and an effect; the GM client re-reads the save, the effect and the Item (the DC and ability are the Item's, not the request's) and removes the effect only if the roll made the DC. No GM connected: the player is told and nothing changes. Failure leaves the effect.
+- **Automatic failure.** When a paralyzed, stunned, unconscious or petrified creature rolls a Strength or Dexterity save (not a death save), the roll step says "Automatically fails (Paralyzed)" with **Fail automatically** and **Roll anyway**. Failing posts a chat line, and the Effects to apply tray treats it as a failed save once the GM client has checked the creature really has the condition. New GM world setting **Fail automatically without asking** (default off) skips the question; the chat line is still posted.
+
+## 0.4.0 — 2026-11-04
+
+**Effects to apply**, and a shorter-lived "Don't ask again".
+
+- **A tray of proposed effects.** After an attack hits, or a target fails a saving throw, the effects the activity links to are listed in a GM-only **Effects to apply** window: one row per target and effect with the duration, the immunity result and Why. **Apply** creates the effect, **Refuse** drops it. A target immune to every status of an effect is skipped ("Immune to Frightened"); only a GM can **Apply anyway**. Partly immune targets get only the statuses they are not immune to, and wait for your confirmation.
+- **Save activities.** An effect linked with *only on a failed save* (dnd5e's `onSave` off) is proposed when the target fails; one linked to apply on a save too is proposed either way. Rider save activities work the same.
+- **Confirmation is the default.** New GM world setting **Apply effects automatically from Combat Rolls** (Open options…, default off) applies only the rows that pass every check. Nothing is written without a click or that setting.
+- **Players ask, the GM applies.** When a player's Combat Rolls attack hits and links effects, the result lists them with **Ask the GM to apply**. The request names a chat message and a target token only; the GM client re-reads the message and the Item, re-derives the plan and lists it. Only a GM client writes an effect onto a creature the user does not own, and the check is inside the apply function. With no GM connected it says so and does nothing. If the tray cannot open, a whispered card with Apply and Dismiss is posted instead.
+- **dnd5e's own apply path** (the chat card tray's `_applyEffectToActor`: origin, concentration link, scaling, re-enabling an existing copy) is used when it exists and no status has to be left out; otherwise the effect is created from the same data.
+- **Don't ask again** on the reroll bar now lasts only until Foundry reloads (kept in memory, not saved). The **Offer a reroll with Lucky or Heroic Inspiration** option is the permanent switch.
+- API: `requestEffects({messageId, targetToken})`, `openEffects()`.
+
 ## 0.3.0 — 2026-11-04
 
 **Multiattack** in the same panel.

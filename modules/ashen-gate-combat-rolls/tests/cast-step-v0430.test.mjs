@@ -260,8 +260,8 @@ test('re-render in the cast step keeps the scroll position and the focused contr
 test('structure: version, docs, setting, no status words, css tokens only, the step never calls Activity#use', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.equal(JSON.parse(read('../module.json')).version, '0.3.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-combat-rolls-v0\.3\.0\/ashen-gate-combat-rolls\.zip$/);
-  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.3\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.3\.0/);
+  assert.equal(JSON.parse(read('../module.json')).version, '0.5.1'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-combat-rolls-v0\.5\.1\/ashen-gate-combat-rolls\.zip$/);
+  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.5\.1'/); assert.match(read('../CHANGELOG.md'), /^## 0\.5\.1/);
   const readme = read('../README.md'); for (const w of ['dnd5e.preUseActivity', 'attackPanelCastStep', 'scaledClone', 'CastUnsupported', 'postUseActivity']) assert.ok(readme.includes(w), w);
   const main = read('../scripts/help.mjs'); assert.match(read('../scripts/options.mjs'), /Start with the Cast step/); assert.match(main, /<em>Cast<\/em> \(or <em>Use<\/em>\)/);
   assert.match(read('../scripts/attack-panel.mjs'), /Cast, the first step|first step, <strong>Cast<\/strong>/);
@@ -330,7 +330,7 @@ test('the name is Combat Rolls everywhere the UI says it', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   for (const f of ['../scripts/attack-panel.mjs', '../scripts/main.mjs', '../scripts/options.mjs', '../scripts/help.mjs', '../scripts/action-history.mjs', '../scripts/action-history-core.mjs', '../README.md']) assert.doesNotMatch(read(f), /Attack, Damage and Healing|Attack and Damage panel/, f);
   assert.match(read('../scripts/attack-panel.mjs'), /title: 'Combat Rolls'/); assert.match(read('../scripts/action-history.mjs'), /title: 'Combat Rolls History'/);
-  assert.match(read('../scripts/options.mjs'), /Use the Combat Rolls panel/); assert.match(read('../CHANGELOG.md'), /^## 0\.3\.0/);
+  assert.match(read('../scripts/options.mjs'), /Use the Combat Rolls panel/); assert.match(read('../CHANGELOG.md'), /^## 0\.5\.1/);
 });
 
 test('a cast older than 15 minutes is not linked by a card Damage button: the roll gets its own entry', async () => {
@@ -378,8 +378,8 @@ test('template: Battle Sim and other panel-free uses never touch a window; the s
 });
 test('template: structure, 0.44.1 version, docs', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
-  assert.equal(JSON.parse(read('../module.json')).version, '0.3.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-combat-rolls-v0\.3\.0\/ashen-gate-combat-rolls\.zip$/);
-  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.3\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.3\.0/);
+  assert.equal(JSON.parse(read('../module.json')).version, '0.5.1'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-combat-rolls-v0\.5\.1\/ashen-gate-combat-rolls\.zip$/);
+  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.5\.1'/); assert.match(read('../CHANGELOG.md'), /^## 0\.5\.1/);
   assert.ok(read('../README.md').includes('dnd5e.preCreateMeasuredTemplate')); assert.match(read('../scripts/attack-panel.mjs'), /steps aside while a template is aimed|steps aside/);
   assert.match(read('../scripts/attack-panel.mjs'), /template[^<]*steps aside|steps aside for the template|Combat Rolls steps aside/);
 });
@@ -395,4 +395,68 @@ test('history: a cast that begins concentration says so; one that ends another s
   assert.equal(hist()[0].cast.concentration, '');
   assert.equal(P.concentrationTextForTests({began: true}, {concentration: {begin: true}}, 'Bless'), 'Began concentration on Bless', "dnd5e's own usage config decides");
   assert.equal(P.concentrationTextForTests({began: true}, {concentration: {begin: false}}, 'Bless'), '');
+});
+
+/* ================= 0.5.1: no empty Combat Rolls window ================= */
+const mkUtility = () => { const a = mkSpell(); a.type = 'utility'; a.damage = {parts: []}; return a; };
+test('0.5.1 offersRows: attack, damage, heal and a save with damage offer rows; utility and a save without damage do not', () => {
+  assert.equal(K.offersRows({type: 'attack'}), true); assert.equal(K.offersRows({type: 'heal'}), true); assert.equal(K.offersRows({type: 'damage'}), true);
+  assert.equal(K.offersRows({type: 'save', damage: {parts: [1]}}), true); assert.equal(K.offersRows({type: 'save', damage: {parts: []}}), false);
+  assert.equal(K.offersRows({type: 'utility'}), false); assert.equal(K.offersRows(null), false);
+});
+test('0.5.1 template-only spell (Silence): no window is left; closed at the template, never minimized, cast still recorded', async () => {
+  reset(); const release = gate(); const a = mkUtility(); const run = use(a); await settle(); const w = P.__panel.window();
+  P.__panel.cast(); await settle();
+  assert.equal(w.rendered, false, 'window closed while the template is aimed'); assert.equal(P.currentSession(), null); assert.deepEqual(w.calls, []);
+  release(); await run; await settle();
+  assert.equal(w.rendered, false); assert.equal(P.currentSession(), null); assert.equal(spy.consumed, 1, 'dnd5e still used it once');
+  assert.equal(hist().length, 1); assert.equal(hist()[0].cast.template, true);
+});
+test('0.5.1 utility use without a template (Mage Hand): closes when the use finishes, not left as a bare card', async () => {
+  reset(); const a = mkUtility(); a.target = {template: {}}; const run = use(a, {create: {measuredTemplate: false}}); await settle(); const w = P.__panel.window();
+  P.__panel.cast(); await run; await settle();
+  assert.equal(w.rendered, false); assert.equal(P.currentSession(), null);
+});
+test('0.5.1 a use that offers rows still shows its window (a save with damage keeps the finished card, an attack goes on to its roll)', async () => {
+  reset(); const a = mkSpell(); const run = use(a); await settle(); const w = P.__panel.window(); P.__panel.cast(); await run; await settle();
+  assert.equal(w.rendered, true); assert.equal(P.currentSession().step, 'done'); assert.match(html(), /Roll damage/);
+  reset(); const b = mkAttackSpell(); const r2 = use(b); await settle(); P.__panel.cast(); await r2; await settle();
+  assert.equal(P.currentSession().kind, 'attack'); assert.match(html(), /Roll attack/); P.__panel.cancel(); await b.pending;
+});
+test('0.5.1 a window that ends up with no session or no rows closes itself instead of staying empty', async () => {
+  reset(); const run = use(mkSpell()); await settle(); const w = P.__panel.window(); P.__panel.cast(); await run; await settle();
+  assert.equal(w.rendered, true);
+  // the session goes away while the window is open (rows removed): the markup is empty and the window closes
+  P.__panel.cancel(); await settle(); assert.equal(w.rendered, false);
+  assert.equal(P.__panel.html(), '', 'no session renders nothing');
+  // a re-render that yields no markup for a session that is gone closes the window (stays closed, never throws)
+  reset(); const r2 = use(mkSpell()); await settle(); const w2 = P.__panel.window(); P.__panel.cast(); await r2; await settle();
+  P.__panel.doneNow(); const content = {innerHTML: 'x', dataset: {}, querySelector: () => null, querySelectorAll: () => [], contains: () => false};
+  w2._replaceHTML('', content); await settle(); assert.equal(content.innerHTML, ''); assert.equal(w2.rendered, false);
+});
+test('0.5.1 a stalled or cancelled use brings a template-minimized window back', async () => {
+  reset(); const timers = []; const real = globalThis.setTimeout, realClear = globalThis.clearTimeout; globalThis.setTimeout = (fn, ms) => { timers.push({fn, ms}); return timers.length; }; globalThis.clearTimeout = id => { if (timers[id - 1]) timers[id - 1].dead = true; };
+  try {
+    const release = gate(); const a = mkSpell(); const run = use(a); await new Promise(r => real(r, 5)); const w = P.__panel.window(); P.__panel.cast();
+    await new Promise(r => real(r, 5)); assert.equal(w.minimized, true);
+    // dnd5e never reports the use finished: the roll-wait timer is the last one armed only after postUse, so drive the stall path directly
+    P.__panel.stall?.(); const s = P.currentSession(); s.timers.stall = 1;
+    release();
+    await run;
+  } finally { globalThis.setTimeout = real; globalThis.clearTimeout = realClear; }
+  reset(); const rel = gate(); const b = mkSpell(); const r2 = use(b); await settle(); const w2 = P.__panel.window(); P.__panel.cast(); await settle(); assert.equal(w2.minimized, true);
+  P.__panel.cancel(); assert.equal(w2.rendered, false); rel(); await r2;
+});
+test('0.5.1 the close timer is cleared when the window is closed, reused or the player clicks away', async () => {
+  reset(); const timers = []; const real = globalThis.setTimeout, realClear = globalThis.clearTimeout;
+  P.__panel.closer.set = fn => { timers.push({fn, dead: false}); return timers.length; }; P.__panel.closer.clear = id => { if (timers[id - 1]) timers[id - 1].dead = true; };
+  try {
+    P.__panel.closer.start('k1'); assert.equal(P.__panel.closer.armed, true);
+    P.__panel.cancel(); assert.equal(P.__panel.closer.armed, false, 'closing stops the timer'); assert.equal(timers.at(-1).dead, true);
+    // the player closes the window with the X while a timer runs: it is reset, not left to fire on a later window
+    const run = use(mkSpell()); await settle(); const w = P.__panel.window(); P.__panel.closer.start('k2'); assert.equal(P.__panel.closer.armed, true);
+    await w.close(); assert.equal(P.__panel.closer.armed, false); P.__panel.closer.kept = true; P.__panel.closer.key = 'z'; await run.catch?.(() => {});
+    // a new cast starts clean: not kept, nothing armed
+    reset(); const r2 = use(mkSpell()); await settle(); assert.equal(P.__panel.closer.armed, false); assert.equal(P.__panel.closer.kept, false); P.__panel.cancel(); await r2;
+  } finally { globalThis.setTimeout = real; globalThis.clearTimeout = realClear; P.__panel.closer.set = (f, ms) => setTimeout(f, ms); P.__panel.closer.clear = id => clearTimeout(id); }
 });

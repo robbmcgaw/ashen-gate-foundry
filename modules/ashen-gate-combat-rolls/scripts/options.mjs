@@ -14,6 +14,8 @@ import {button, tip, focusKey, restoreFocus, guardKeys} from './ui-parts.mjs';
 import {windowSize} from './ag-html.mjs';
 import {infoDialog} from './ag-dialogs.mjs';
 import {helpHtml} from './help.mjs';
+import {AUTO_APPLY} from './effects-core.mjs';
+import {FAIL_AUTO} from './save-ends-core.mjs';
 
 const get = key => globalThis.game.settings.get(ID, key);
 const isGM = () => globalThis.game?.user?.isGM === true;
@@ -41,10 +43,11 @@ export function optionsHTML() {
     + box(SETTING.ENABLED, get(SETTING.ENABLED) !== false, 'Use the Combat Rolls panel', 'One window for casting or using, an attack and then its damage, for healing, and for the damage of save spells, instead of dnd5e\'s roll windows. Off: dnd5e\'s own windows, as before.')
     + box(SETTING.CAST, get(SETTING.CAST) !== false, 'Start with the Cast step', 'On: when you cast a spell or use an item that has something to choose (spell slot level, concentration, costs, a template), the panel\'s first step shows it before the attack, damage or healing. Off: dnd5e\'s own usage window for that, as before.')
     + box(SETTING.AUTO_CLOSE, get(SETTING.AUTO_CLOSE) !== false, 'Close the panel a few seconds after a roll', 'On: when a roll is finished the panel closes by itself after about 4 seconds. The Keep open button stops that for that roll. Off: it stays until you press Done.')
-    + box(SETTING.REROLL_OFFER, get(SETTING.REROLL_OFFER) !== false, 'Offer a reroll with Lucky or Heroic Inspiration', 'On: after an attack, a Reroll… button appears when you have a way to reroll. Its bar has a Don\'t ask again box; turn this back on here.')
+    + box(SETTING.REROLL_OFFER, get(SETTING.REROLL_OFFER) !== false, 'Offer a reroll with Lucky or Heroic Inspiration', 'On: after an attack, a Reroll… button appears when you have a way to reroll. This is the permanent switch. The bar\'s Don\'t ask again box only hides the offer until Foundry reloads.')
     + box(SETTING.AUTO_MODE, get(SETTING.AUTO_MODE) !== false, 'Auto-detect advantage and disadvantage', 'On: the panel pre-selects Advantage, Normal or Disadvantage from the target (Guiding Bolt, Faerie Fire, conditions), your own conditions, long range and a hostile creature next to you, and says why. You can always change it. Off: only dnd5e\'s own choice is used. Guiding Bolt\'s effect is also ended after your attack.')
     + (gm ? box(HISTORY_SHOW_ALL, get(HISTORY_SHOW_ALL) === true, 'Show everyone\'s rolls to me', 'On: your history also lists the attacks, healing and damage your players roll in the panel (each player\'s client sends the finished summary to GM clients only, never an AC, and only while this is on). Off: your history has your own rolls only.') : '')
     + (gm ? targetVisibilityHTML() : '')
+    + (gm ? `<fieldset class="agcr-panel-options"><legend>Effects to apply <span class="ag-gm-flag">GM</span></legend>${box(AUTO_APPLY, get(AUTO_APPLY) === true, 'Apply effects automatically from Combat Rolls', 'Off (default): after a hit or a failed save you confirm each effect in the Effects to apply tray. On: effects that pass every check (no immunity, valid data) are applied without asking. Immune and doubtful rows still wait for you. This is a world setting for the whole table.').replace('data-agp-setting', 'data-agp-world-box')}${box(FAIL_AUTO, get(FAIL_AUTO) === true, 'Fail automatically without asking', 'Off (default): when a paralyzed, stunned, unconscious or petrified creature rolls a Strength or Dexterity save, the roll step says it automatically fails and asks. On: it fails at once with a chat line. A roll is never dropped without one.').replace('data-agp-setting', 'data-agp-world-box')}</fieldset>` : '')
     + group
     + `</section></div><footer class="ag-footer">${button('agp-history', 'Open history…', {kind: 'ghost', ic: 'fa-clock-rotate-left'})}<span class="ag-footer__status"></span>${button('close', 'Close')}</footer></div>`;
 }
