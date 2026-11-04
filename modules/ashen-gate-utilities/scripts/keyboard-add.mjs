@@ -102,9 +102,9 @@ export async function pickShopItems({actors=[],folders=[],worldItems=[],notify=g
  return uuid?{type:'Item',uuid}:null;
 }
 /** Choose Actor…: the merchant's name and portrait from an Actor in the Actors sidebar. Resolves {type:'Actor', uuid}, or null. */
-export async function pickMerchantActor({actors=[],notify=globalThis.ui?.notifications}={}){
+export async function pickMerchantActor({actors=[],notify=globalThis.ui?.notifications,title='Choose the merchant',ok='Use this Actor',hint='Its name and portrait become the merchant\'s. You can still change both by hand.'}={}){
  const options=listOf(actors).filter(a=>a?.uuid&&!isLevelBackup(a)).sort(byName).map(a=>({value:a.uuid,label:a.type==='npc'?`${a.name} (NPC)`:a.name}));
  if(!options.length){notify?.info?.('There are no Actors in the Actors sidebar.');return null;}
- const uuid=await pickOne('Choose the merchant','Actor',options,{ok:'Use this Actor',hint:'Its name and portrait become the merchant\'s. You can still change both by hand.'});
+ const uuid=await pickOne(title,'Actor',options,{ok,hint});
  return uuid?{type:'Actor',uuid}:null;
 }

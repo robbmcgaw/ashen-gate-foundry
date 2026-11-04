@@ -92,6 +92,10 @@ export function syncPlayerView(){
    flags:{[ID]:{shopId:rec.id,shopView:JSON.stringify(view)}}}]));
   // 0.20.0: a shown merchant list is one page (read only; it never lets anyone buy). 0.25.0: readable by the whole
   // party or only by the chosen players.
+  // 0.47.0: which Actors run a shop or service (uuids only; no shop id, name or state), so a player's double-click on that merchant's
+  // token can say "The shop is closed." Readable by every player; a shop that is not shown stays invisible.
+  const linked=merchantLinkedUuids();
+  if(linked.length)want.set(MERCHANT_INDEX_ID,{name:'Merchant tokens',type:'text',text:{content:VIEW_TEXT},ownership:presentedOwnership({mode:'all',userIds:[]},ids,levels()),flags:{[ID]:{shopId:MERCHANT_INDEX_ID,merchantIndex:JSON.stringify(linked)}}});
   for(const {view:v,audience} of sharedLists())want.set(v.id,{name:v.name,type:'text',text:{content:VIEW_TEXT},ownership:presentedOwnership(audiencePresented(audience),ids,levels()),flags:{[ID]:{listId:v.id,listView:JSON.stringify(v)}}});
   let j=viewJournal();if(!j&&!want.size)return;j??=await ensureViewJournal();
   const have=new Map(),remove=[];
@@ -101,7 +105,7 @@ export function syncPlayerView(){
    const p=have.get(id);
    if(!p)create.push(data);
    // shopView is a JSON string, so an update always replaces it whole (nothing the GM just hid can linger).
-   else{const key=data.flags[ID].listId?'listView':'shopView';
+   else{const key=['listView','merchantIndex','shopView'].find(k=>k in data.flags[ID]);
     if(p.flags?.[ID]?.[key]!==data.flags[ID][key]||p.name!==data.name||!sameOwnership(p.ownership,data.ownership))update.push({_id:p.id,name:data.name,ownership:data.ownership,[`flags.${ID}.${key}`]:data.flags[ID][key]});}
   }
   if(create.length)await j.createEmbeddedDocuments('JournalEntryPage',create);
@@ -119,6 +123,19 @@ export function scheduleSync(){
 
 /* ---------- Reading (player or GM) ---------- */
 const parseView=(p,key='shopView')=>{try{return JSON.parse(p.flags?.[ID]?.[key]||'null');}catch{return null;}};
+/** 0.47.0: the Actors linked to a shop or service ('Actor.<id>', sorted, no repeats), from the GM's records. */
+export const merchantLinkedUuids=()=>[...new Set([...readAll(),...servicesAll().filter(s=>s.known)].map(r=>r.merchantActorUuid).filter(u=>typeof u==='string'&&u))].sort();
+export const MERCHANT_INDEX_ID='MERCHANT-TOKENS';
+/** 0.47.0: the Actor uuids that have a merchant token, as this user may know them: the GM's own records, or the index page the GM shares. Never throws. */
+export function merchantIndex(){
+ try{
+  if(isGM())return new Set(merchantLinkedUuids());
+  playerGate();
+  const p=pagesOf(viewJournal()).find(x=>x.flags?.[ID]?.merchantIndex&&x.testUserPermission?.(game.user,'OBSERVER'));
+  const list=JSON.parse(p?.flags?.[ID]?.merchantIndex||'[]');
+  return new Set(Array.isArray(list)?list.filter(u=>typeof u==='string'):[]);
+ }catch{return new Set();}
+}
 /** Projections of the shops and services presented to this user. A player reads only the pages Foundry lets them observe. */
 export function forMe(){
  if(isGM())return presentedRecords().map(x=>x.view);
@@ -515,11 +532,12 @@ function shopWindowClass(){
 export function buyFlow(shopId,lineId,opts){
  return buyDialog(shopId,lineId,opts).then(msg=>{if(msg)ui.notifications?.info(msg);},e=>{const m=e?.message??String(e);ui.notifications?.[m===GM_SLOW?'warn':'error'](m===GM_SLOW?m:nothingCharged(m));});
 }
-/** api.shops.open(id?): the shop's own window, or the Shops tab with no id. */
-export async function openShop(id){
+/** api.shops.open(id?): the shop's own window, or the Shops tab with no id. A player gets it only for a shop shown to them (or a read-only look from a shared list). */
+export async function openShop(id,{presentedOnly=false}={}){
  if(!isGM())playerGate();
  if(!id)return ctx.openTab?.('shops');
- if(!viewOf(id)&&!browseViewOf(id))throw Error(SHOP_REFUSALS.notOpen);
+ // 0.47.0: presentedOnly (a merchant token) never falls back to the read-only look inside a shared merchant list.
+ if(!viewOf(id)&&(presentedOnly===true||!browseViewOf(id)))throw Error(SHOP_REFUSALS.notOpen);
  let w=windows.get(id);if(!w){w=new (shopWindowClass())(id);windows.set(id,w);}
  await w.render({force:true});return w;
 }
