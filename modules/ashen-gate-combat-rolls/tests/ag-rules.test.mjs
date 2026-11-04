@@ -145,3 +145,26 @@ test('deathDamageOutcome: a creature still standing, or damage that does nothing
   assert.deepEqual(dd({amount: 0, failures: 1}), {failures: 1, changed: false});
   assert.deepEqual(dd({failures: 3}), {failures: 3, changed: false});
 });
+
+// ---------- flags are read as plain data (Battle Sim may be inactive, where Foundry's getFlag throws) ----------
+test('flags are read as a plain property: an Item whose getFlag throws plans and validates the same as before', () => {
+  const NS = 'ashen-gate-battle-sim';
+  const good = [{effect: 'e1', ability: 'wis', dc: 14, timing: 'turnEnd'}];
+  const bad = [{...good[0], timing: 'turnStart'}];
+  const throwing = flags => ({name: 'Web', flags, getFlag() { throw new Error(`Flag scope "${NS}" is not valid or not currently active`); }, effects: [{_id: 'e1'}], system: {activities: new Map()}});
+  const run = it => plan([link()], {item: it})[0];
+  // flagged, valid: identical to the plain-data result
+  assert.deepEqual(run(throwing({[NS]: {saveEnds: good}})), run(item({flags: {[NS]: {saveEnds: good}}})));
+  assert.deepEqual(run(throwing({[NS]: {saveEnds: good}})).saveEnds, good[0]);
+  // flagged, invalid: ignored with the first problem
+  const b = run(throwing({[NS]: {saveEnds: bad}}));
+  assert.equal(b.saveEnds, null); assert.match(b.saveEndsProblem, /timing/);
+  assert.deepEqual(contracts.saveEndsProblems(throwing({[NS]: {saveEnds: bad}})), contracts.saveEndsProblems(item({flags: {[NS]: {saveEnds: bad}}})));
+  assert.deepEqual(contracts.saveEndsProblems(throwing({[NS]: {saveEnds: good}})), []);
+  // no flags at all, or no flag scope: never throws, nothing carried
+  for (const it of [throwing(undefined), throwing({}), throwing({other: {}})]) {
+    const r = run(it); assert.equal(r.saveEnds, null); assert.equal(r.saveEndsProblem, null);
+    assert.deepEqual(contracts.saveEndsProblems(it), []);
+  }
+  assert.deepEqual(contracts.saveEndsProblems(undefined), []);
+});

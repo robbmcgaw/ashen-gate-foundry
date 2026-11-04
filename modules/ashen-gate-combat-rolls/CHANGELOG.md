@@ -1,3 +1,9 @@
+## 0.5.3 — 2026-11-04
+
+**Fix: the effects tray plans without Battle Sim.**
+
+- The shared rules (identical to Battle Sim 0.9.1) read an Item's `saveEnds` flag as a plain property, as the combat data contract says, instead of `getFlag`, which Foundry throws from when Battle Sim is not active. The effects tray, save-ends tracking and the save-ends problem text now work the same with Battle Sim off or on. The tray no longer works out the save-ends problem itself; it uses the planner's. No flags, settings or saved data changed.
+
 ## 0.5.2 — 2026-11-04
 
 **A Situational Bonus you can always find, and a roll you cannot lose by a stray click.**
