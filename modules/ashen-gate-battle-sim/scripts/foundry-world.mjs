@@ -6,9 +6,9 @@
  */
 import {MODULE_ID, FLAG_RUN, AG_PANEL} from './constants.mjs';
 import {key as cellKey, footprint, gapFt} from './grid.mjs';
-import {isolateActor} from './isolate.mjs';
+import {isolateActor, clearLeftovers} from './isolate.mjs';
 import {AREA_SHAPES} from './area.mjs';
-import {validMultiattack, saveEndsProblems, validSaveEnds} from './ag-rules-contracts.mjs';
+import {validMultiattack, saveEndsProblems, validSaveEnds, MAX_VARIANTS} from './ag-rules-contracts.mjs';
 import {expandMultiattack} from './ag-rules-multiattack.mjs';
 import {readFeatures, activitiesOf, decideReaction, surviveApplies, sneakApplies} from './combat-flags.mjs';
 import {notCombat, activationSkip} from './skips.mjs';
@@ -39,11 +39,42 @@ function partFormula(part) {
   const dice = part?.number && part?.denomination ? `${part.number}d${part.denomination}` : '';
   return [dice, part?.bonus].filter(Boolean).join(' + ');
 }
+/**
+ * The damage rolls dnd5e itself will make for this activity, as [{formula, data}]. getDamageConfig is dnd5e's own resolver: it
+ * adds the weapon's ability modifier (@mod) and magical bonus, the scaling at the cast level and any applied-rule bonus, none of
+ * which are in the stored damage part. Returns null when the activity cannot say (older data or a test stand-in).
+ */
+function resolvedRolls(activity, data) {
+  if (typeof activity.getDamageConfig !== 'function') return null;
+  try {
+    const rolls = activity.getDamageConfig({}, {rollData: data})?.rolls;
+    if (!Array.isArray(rolls)) return null;
+    return rolls.filter(r => r?.parts?.length).map(r => ({formula: r.parts.join(' + '), data: r.data ?? data}));
+  } catch { return null; }
+}
 function averageDamage(activity, data) {
+  const resolved = activity.type === 'heal' ? null : resolvedRolls(activity, data);
+  if (resolved) {
+    let total = 0;
+    for (const r of resolved) { const a = averageOf(r.formula, r.data); if (a === null) return null; total += a; }
+    return total;
+  }
   const parts = activity.type === 'heal' ? [activity.healing].filter(Boolean) : asArray(activity.damage?.parts);
   let total = 0;
   for (const p of parts) { const f = partFormula(p); const a = averageOf(f, data); if (a === null) return null; total += a; }
   return total;
+}
+/**
+ * How many times a damage activity with no roll to hit and no save lands on its target: Magic Missile's darts. Read from the
+ * activity's own target count (a deterministic formula such as "3" or "@item.level + 2", resolved with the roll data at the
+ * cast level). 1 for everything else.
+ */
+export function dartsOf(item, activity, data) {
+  if (activity.type !== 'damage' || item.type !== 'spell' || activity.target?.template?.type) return 1;
+  const raw = activity.target?.affects?.count;
+  if (raw === undefined || raw === null || String(raw).trim() === '') return 1;
+  const n = Number.isFinite(Number(raw)) ? Number(raw) : averageOf(String(raw), data);
+  return Number.isFinite(n) && n > 1 ? Math.min(20, Math.floor(n)) : 1;
 }
 /**
  * Speed in feet from dnd5e's prepared data (system.attributes.movement.speeds, which already includes conditions and
@@ -72,8 +103,10 @@ export function buildOption(actor, item, activity) {
   if (!SUPPORTED.has(type)) return {skip: SKIP_REASONS[type] ?? `${type} activities are not supported in this version.`, kind: 'unsupported'};
   if (!slot) { const s = activationSkip(act); return {skip: s.reason, kind: s.kind}; }
   const data = activity.getRollData?.({deterministic: true}) ?? actor.getRollData?.() ?? {};
-  const avg = averageDamage(activity, data);
-  if (avg === null) return {skip: 'Its damage formula could not be read.', kind: 'needs-data'};
+  const each = averageDamage(activity, data);
+  if (each === null) return {skip: 'Its damage formula could not be read.', kind: 'needs-data'};
+  const darts = dartsOf(item, activity, data);
+  const avg = each * darts;
   const r = activity.range ?? {}, ir = item.system?.range ?? {};
   const units = r.units || ir.units || 'ft';
   const reach = Math.max(5, num(r.reach) ?? num(ir.reach) ?? 5);
@@ -97,7 +130,7 @@ export function buildOption(actor, item, activity) {
   const option = {
     key: `${item.id}.${activity.id}`, itemId: item.id, activityId: activity.id, name: item.name, kind: type, itemType: item.type, finesse: Boolean(item.system?.properties?.has?.('fin')), slot, cost: slot === 'legendary' ? Math.max(1, num(activity.activation?.value) ?? 1) : undefined, melee, reach: melee ? reach : undefined,
     range, selfOnly: units === 'self', leveled: item.type === 'spell' && (item.system?.level ?? 0) > 0,
-    toHit: toHit ?? 4, estimated: type === 'attack' && toHit === null, avg,
+    toHit: toHit ?? 4, estimated: type === 'attack' && toHit === null, avg, ...(darts > 1 ? {darts} : {}),
     saveDc: num(activity.save?.dc?.value) ?? 10, saveAbility: ability ?? 'dex', onSave: activity.damage?.onSave ?? 'none',
     area,
     applies: effectLinks(activity).map(l => ({statuses: [...(item.effects?.get?.(l.id)?.statuses ?? [])], onSave: l.onSave})).filter(a => a.statuses.length)
@@ -195,6 +228,36 @@ export function multiattackProblems(actor) {
 }
 export const multiattackHint = HINT;
 
+
+/**
+ * expandMultiattack matches an attack by name and takes the first option with that name. A creature with two activities of one
+ * name (a Javelin that is both a melee and a ranged attack) would then only ever Multiattack with the first of them, which is
+ * out of range at distance. So the shared expander is run once for each way of choosing one option per repeated name, and the
+ * variants are pooled (same attacks and counts listed once). The shared file is not changed.
+ */
+export function expandWithModes(flag, singles) {
+  const byName = new Map();
+  for (const o of singles) { const k = String(o.name).trim().toLowerCase(); byName.set(k, [...(byName.get(k) ?? []), o]); }
+  const repeated = [...byName.values()].filter(list => list.length > 1).slice(0, 3);
+  if (!repeated.length) return expandMultiattack(flag, singles);
+  let picks = [[]];
+  for (const list of repeated) picks = picks.flatMap(p => list.map(o => [...p, o]));
+  const variants = [], seen = new Set();
+  let missing = null;
+  for (const pick of picks) {
+    const chosen = new Set(pick);
+    const pool = singles.filter(o => !repeated.some(list => list.includes(o)) || chosen.has(o));
+    const r = expandMultiattack(flag, pool);
+    missing ??= r.missing;
+    for (const v of r.variants) {
+      const sig = v.map(c => `${c.option.key}x${c.count}`).join('+');
+      if (seen.has(sig) || variants.length >= MAX_VARIANTS) continue;
+      seen.add(sig); variants.push(v);
+    }
+  }
+  return {variants, missing: missing ?? []};
+}
+
 /** Options and skipped notes for an actor's items. */
 export function readActions(actor) {
   const options = [], skipped = [], multi = [];
@@ -226,7 +289,7 @@ export function readActions(actor) {
     const flag = flagOf(item);
     const problem = multiattackProblems(actor).find(p => p.feature === item.name);
     if (problem && !(flag && validMultiattack(flag) && /does not have/.test(problem.problem))) { skipped.push({name: item.name, reason: `Needs Multiattack data: ${problem.problem}. ${HINT}`, kind: 'needs-data'}); continue; }
-    const {variants, missing} = expandMultiattack(flag, singles);
+    const {variants, missing} = expandWithModes(flag, singles);
     if (!variants.length) { skipped.push({name: item.name, reason: `Needs Multiattack data: the data names attacks this creature cannot use: ${missing.join(', ') || 'none'}. ${HINT}`, kind: 'needs-data'}); continue; }
     if (missing.length) skipped.push({name: item.name, reason: `Needs Multiattack data: part of it was dropped, ${missing.join(', ')} is not a usable attack on this creature. ${HINT}`, kind: 'needs-data'});
     const usable = variants.filter(v => v.every(c => c.option.affordable !== false));
@@ -262,7 +325,7 @@ const hpOf = actor => { const hp = actor.system.attributes.hp; return (hp.value 
 /**
  * Builds the world the engine drives. `tokens` are TokenDocuments of the participants (id -> {side, params}).
  */
-export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', chatGuard = fn => fn(), mark = () => {}, markerIds = [], env = globalThis}) {
+export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', chatGuard = fn => fn(), mark = () => {}, problem = () => {}, markerIds = [], env = globalThis}) {
   const tokens = new Map(parts.map(p => [p.tokenId, scene.tokens.get(p.tokenId)]));
   const meta = new Map(parts.map(p => [p.tokenId, p]));
   const grid = scene.grid;
@@ -310,6 +373,43 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
   };
   const actingId = () => combat?.combatant?.tokenId ?? null;
 
+  const errText = err => String(err?.message ?? err ?? 'unknown error');
+  /** The fixed _id dnd5e and Foundry give a status effect (dnd5edead0000000 for Dead), or null. */
+  const fixedIdOf = status => { try { return env.CONFIG?.statusEffects?.find?.(e => e.id === status)?._id ?? null; } catch { return null; } };
+  const hasStatus = (actor, status) => {
+    if (actor.statuses?.has?.(status)) return true;
+    const fixed = fixedIdOf(status);
+    return Boolean(fixed && actor.effects?.get?.(fixed));
+  };
+  /** Deletes one effect of a sim copy; one that is already gone, or a failed write, is a problem line and never stops the run. */
+  async function dropEffect(e) {
+    try { await e.delete(); } catch (err) {
+      if (/does not exist|not found/i.test(errText(err))) return;
+      problem(`Could not remove ${e?.name ?? 'an effect'}: ${errText(err)}. The run goes on.`);
+    }
+  }
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+  /**
+   * Makes a status (dead, unconscious, prone...) present or absent on a sim copy, safely to repeat. Three writers can add the
+   * same status effect with the same fixed _id at once: dnd5e (at 0 HP in combat), Foundry (when the combatant is marked
+   * defeated) and the sim. So: look first, give a write already in flight a moment to land, and treat "already exists" as
+   * done. Any other failure is a problem line in the log; it never stops the run. Returns true when the status is as asked.
+   */
+  async function setStatus(actor, status, active, opts = {}) {
+    if (!actor) return false;
+    try {
+      if (active && hasStatus(actor, status)) return true;
+      if (active) { for (let i = 0; i < 6 && !hasStatus(actor, status); i++) await pause(25); if (hasStatus(actor, status)) return true; }
+      await actor.toggleStatusEffect(status, {active, ...opts});
+      return true;
+    } catch (err) {
+      if (active && (/already exists/i.test(errText(err)) || hasStatus(actor, status))) return true;
+      console.warn(`${MODULE_ID} | could not ${active ? 'set' : 'clear'} ${status} on ${actor.name}`, err);
+      problem(`Could not ${active ? 'set' : 'clear'} the ${status} status on ${actor.name}: ${errText(err)}. The run goes on.`);
+      return false;
+    }
+  }
+
   /**
    * Creates the activity's linked effects on the target's sim copy. dnd5e does not apply effects when an activity is used (the
    * chat card's Apply button does), so the sim does it: the Item's effect is copied, the target's condition immunities are
@@ -349,8 +449,15 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
       data.duration = {value: null, units: 'seconds', expiry: null};
       const old = asArray(tt.actor.effects).find(e => fxOf(e)?.key === key);
       data.flags = {...(data.flags ?? {}), [MODULE_ID]: {...(data.flags?.[MODULE_ID] ?? {}), fx: {key, sourceId: td.id, sourceName: td.name, statuses: applies, edge: end?.edge ?? null, rounds: end?.rounds ?? null, round: combat?.round ?? 0, actingId: actingId(), escape, saveEnds: saveEnds ? {ability: saveEnds.ability, dc: saveEnds.dc} : null, concentration: Boolean(activity.duration?.concentration)}}};
-      if (old) await old.delete();
-      await tt.actor.createEmbeddedDocuments('ActiveEffect', [data]);
+      try {
+        if (old) await old.delete();
+        await tt.actor.createEmbeddedDocuments('ActiveEffect', [data]);
+      } catch (err) {
+        console.warn(`${MODULE_ID} | could not apply ${name} to ${tt.name}`, err);
+        problem(`Could not apply ${name} to ${tt.name}: ${errText(err)}. The run goes on without it.`);
+        results.push({targetId: tt.id, name, statuses: applies, applied: false, reason: `the effect could not be written (${errText(err)})`});
+        continue;
+      }
       results.push({targetId: tt.id, name, statuses: applies, applied: true, refreshed: Boolean(old), blocked, edge: end?.edge ?? null, rounds: end?.rounds ?? null,
         escapeMissing: p.escapeMissing, saveEnds: saveEnds ? {ability: saveEnds.ability, dc: saveEnds.dc} : null, saveEndsProblem, concentration: Boolean(activity.duration?.concentration)});
     }
@@ -444,15 +551,16 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
             catch (err) { const hp = td.actor.system.attributes.hp; await td.actor.update({'system.attributes.hp.value': hp.max, 'system.attributes.hp.temp': 0}); console.warn(`${MODULE_ID} | long rest failed for ${td.name}; restored HP only`, err); }
           }
         }
+        for (const td of tokens.values()) notes.push(...await clearLeftovers(td.actor, td.name));
         mark('creating the combat');
         combat = await env.Combat.create({scene: scene.id, active: true, flags: {[MODULE_ID]: {[FLAG_RUN]: scene.id}}});
         await combat.createEmbeddedDocuments('Combatant', [...tokens.values()].map(td => ({tokenId: td.id, sceneId: scene.id, actorId: td.actorId})));
-        for (const id of surprisedIds) await tokens.get(id)?.actor?.toggleStatusEffect('surprised', {active: true});
+        for (const id of surprisedIds) await setStatus(tokens.get(id)?.actor, 'surprised', true);
         mark('rolling initiative');
         await combat.rollInitiative(combat.combatants.map(c => c.id));
-        for (const id of surprisedIds) await tokens.get(id)?.actor?.toggleStatusEffect('surprised', {active: false});
+        for (const id of surprisedIds) await setStatus(tokens.get(id)?.actor, 'surprised', false);
         // A rescue captive starts restrained (the condition is removed only when a rescuer frees it).
-        for (const id of restrainedIds) await tokens.get(id)?.actor?.toggleStatusEffect('restrained', {active: true});
+        for (const id of restrainedIds) await setStatus(tokens.get(id)?.actor, 'restrained', true);
         mark('starting the combat');
         await combat.startCombat();
       });
@@ -479,19 +587,35 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
       out.set(id, why);
       const td = tokens.get(id), c = combat?.combatants.find(x => x.tokenId === id);
       await chatGuard(async () => {
-        if (c) await c.update({defeated: true});
-        if (why === 'dead') await td.actor.toggleStatusEffect('dead', {active: true, overlay: true});
+        try { if (c && !c.defeated) await c.update({defeated: true}); } catch (err) { problem(`Could not mark ${td.name} defeated in the combat: ${errText(err)}. The run goes on.`); }
+        if (why === 'dead') await setStatus(td.actor, 'dead', true, {overlay: true});
       });
     },
+    /**
+     * Moves a token along cells. Returns {completed, reached, reason?}: `reached` is how many of the cells it really got through
+     * (read from where the token ended up), so a movement Foundry stopped part-way is reported truthfully. Foundry's
+     * TokenDocument#move resolves false when the movement was stopped (a wall, door, region or another movement still running);
+     * a stopped movement is tried once more after the token's animation has finished, then reported with that reason.
+     */
     async move(id, cells) {
       const td = tokens.get(id);
-      const waypoints = cells.map(c => { const p = topLeft(c); return {x: p.x, y: p.y}; });
       const animate = speed() === 'watch';
-      try {
-        mark('moving');
-        const done = await chatGuard(() => td.move(waypoints, {method: 'api', animate, showRuler: false, pan: false}));
-        return {completed: done !== false};
-      } catch (err) { console.warn(`${MODULE_ID} | move failed`, err); return {completed: false}; }
+      const reachedOf = list => { const at = cellOf(td); const k = list.findIndex(c => c.i === at.i && c.j === at.j); return k + 1; };
+      let reached = 0, reason = '';
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const left = cells.slice(reached);
+        if (!left.length) return {completed: true, reached: cells.length};
+        const waypoints = left.map(c => { const p = topLeft(c); return {x: p.x, y: p.y}; });
+        try {
+          if (attempt > 0) { try { await td.object?.movementAnimationPromise; } catch { /* nothing was animating */ } }
+          mark('moving');
+          const done = await chatGuard(() => td.move(waypoints, {method: 'api', animate, showRuler: false, pan: false}));
+          if (done !== false) return {completed: true, reached: cells.length};
+          reason = 'Foundry stopped the movement (a wall, door, region or another token in the way, or an earlier movement still running)';
+        } catch (err) { console.warn(`${MODULE_ID} | move failed`, err); reason = `the movement failed: ${errText(err)}`; }
+        reached += Math.max(0, reachedOf(left));
+      }
+      return {completed: false, reached, reason};
     },
     async deathSave(id) {
       const td = tokens.get(id), a = td.actor;
@@ -502,7 +626,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
       const revived = a.system.attributes.hp.value > 0;
       const outcome = revived ? 'revived' : death.failure >= 3 ? 'dead' : death.success >= 3 ? 'stable' : r?.total >= 10 ? 'success' : 'failure';
       await chatGuard(async () => {
-        if (revived) await a.toggleStatusEffect('unconscious', {active: false});
+        if (revived) await setStatus(a, 'unconscious', false);
         if (outcome === 'dead') await markDead(td);
       });
       return {total: r?.total ?? 0, outcome, successes: death.success ?? 0, failures: death.failure ?? 0};
@@ -526,21 +650,21 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
             if (sv) {
               const saveEnd = {ability: fx.saveEnds.ability, dc: fx.saveEnds.dc, total: sv.total, success: sv.success, auto: sv.auto ?? null, legendary: sv.legendary ?? null};
               if (!sv.success) { ended.push({targetId: td.id, targetName: td.name, name: e.name, statuses: fx.statuses ?? [], ended: false, saveEnd}); continue; }
-              await chatGuard(() => e.delete(), 'ending an effect');
+              await chatGuard(() => dropEffect(e), 'ending an effect');
               ended.push({targetId: td.id, targetName: td.name, name: e.name, statuses: fx.statuses ?? [], why: 'it passed its saving throw', saveEnd});
             }
             continue;
           }
           const why = due?.why ?? null;
           if (!why) continue;
-          await chatGuard(() => e.delete(), 'ending an effect');
+          await chatGuard(() => dropEffect(e), 'ending an effect');
           ended.push({targetId: td.id, targetName: td.name, name: e.name, statuses: fx.statuses ?? [], why});
         }
       }
       return ended;
     },
     /** Stands a prone creature up (the sim copy's Prone condition is removed). */
-    async standUp(id) { const td = tokens.get(id); await chatGuard(() => td.actor.toggleStatusEffect('prone', {active: false}), 'standing up'); },
+    async standUp(id) { const td = tokens.get(id); await chatGuard(() => setStatus(td.actor, 'prone', false), 'standing up'); },
     async perform(id, option, targetId, extra = {}) {
       const td = tokens.get(id), tt = tokens.get(targetId);
       if (option.kind === 'stabilize') {
@@ -560,7 +684,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
         if (!tt) return {ok: false, reason: 'The captive is no longer there.'};
         mark('freeing the captive');
         return chatGuard(async () => {
-          await tt.actor.toggleStatusEffect('restrained', {active: false});
+          await setStatus(tt.actor, 'restrained', false);
           const hp = tt.actor.system.attributes.hp.value;
           return {ok: true, type: 'free', details: {}, targetHp: {before: hp, after: hp}};
         }, 'freeing the captive');
@@ -577,7 +701,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
           if (total === undefined) return {ok: false, reason: 'The escape check returned nothing.'};
           const success = total >= info.dc;
           const freed = [];
-          if (success) for (const e of asArray(td.actor.effects)) { const fx = fxOf(e); if (fx?.escape && (fx.statuses ?? []).some(s => ESCAPABLE.includes(s))) { freed.push(e.name); await e.delete(); } }
+          if (success) for (const e of asArray(td.actor.effects)) { const fx = fxOf(e); if (fx?.escape && (fx.statuses ?? []).some(s => ESCAPABLE.includes(s))) { freed.push(e.name); await dropEffect(e); } }
           const hp = td.actor.system.attributes.hp.value;
           return {ok: true, type: 'escape', details: {skill, total, dc: info.dc, success, freed}, targetHp: {before: hp, after: hp}};
         }, 'escaping');
@@ -670,7 +794,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
               }
             }
           }
-          const r = await finish('attack', {total: a.total, ac, hit, crit, fumble, damage: 0, damageTypes: dt, roll: mods.adv ? 'advantage' : mods.dis ? 'disadvantage' : mods.flat ? 'normal' : 'normal', reasons: [...mods.advantage, ...mods.disadvantage], autoCrit: Boolean(mods.autoCrit && !nat && hit), ...(sneak ? {sneak} : {})});
+          const r = await finish('attack', {total: a.total, ac, hit, crit, fumble, damage: 0, damageTypes: dt, roll: mods.adv ? 'advantage' : mods.dis ? 'disadvantage' : mods.flat ? 'normal' : 'normal', reasons: [...mods.advantage, ...mods.disadvantage], autoCrit: Boolean(mods.autoCrit && !nat && hit), ...(sneak ? {sneak} : {}), ...(reactions.find(x => x.missed) ? {turnedMissBy: {name: reactions.find(x => x.missed).name, by: tt.name}} : {})});
           r.reactions = reactions;
           dmg = Math.max(0, r.hpTotalBefore - hpOf(tt.actor));
           r.details.damage = dmg;
@@ -692,7 +816,9 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
         }
         if (option.kind === 'save' || option.kind === 'damage') {
           const ids = [...new Set(extra.targetIds?.length ? extra.targetIds : [targetId])].filter(i => tokens.has(i));
-          const rolls = (option.avg || activity.damage?.parts?.length) ? await activity.rollDamage({...roll}, noDialog, msg) : null;
+          let rolls = (option.avg || activity.damage?.parts?.length) ? await activity.rollDamage({...roll}, noDialog, msg) : null;
+          // Darts (Magic Missile): the activity's damage is rolled once per dart, all landing on the same target.
+          if (rolls?.length && option.darts > 1) for (let i = 1; i < option.darts; i++) { const more = await activity.rollDamage({...roll}, noDialog, msg); if (more?.length) rolls = [...rolls, ...more]; }
           if (option.kind === 'damage' && !rolls?.length) return {ok: false, reason: 'The damage roll returned nothing.'};
           const dt = rolls?.length ? types(rolls) : [];
           const entries = [];
@@ -732,9 +858,10 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
   }
 
   async function markDead(td) {
-    if (!td.actor.statuses?.has?.('dead')) await td.actor.toggleStatusEffect('dead', {active: true, overlay: true});
     const c = combat?.combatants.find(x => x.tokenId === td.id);
-    if (c && !c.defeated) await c.update({defeated: true});
+    // Marking the combatant defeated makes Foundry add the Dead overlay itself, and dnd5e adds it at 0 HP, so the sim goes last.
+    try { if (c && !c.defeated) await c.update({defeated: true}); } catch (err) { problem(`Could not mark ${td.name} defeated in the combat: ${errText(err)}. The run goes on.`); }
+    await setStatus(td.actor, 'dead', true, {overlay: true});
   }
 
   /** Applies damage, then the 2024 rules for a creature at 0 HP (see deathRules). */
@@ -777,7 +904,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
     const gone = [];
     for (const o of tokens.values()) for (const e of asArray(o.actor.effects)) {
       const fx = fxOf(e);
-      if (fx?.concentration && fx.sourceId === t.id) { gone.push({targetName: o.name, name: e.name}); await e.delete(); }
+      if (fx?.concentration && fx.sourceId === t.id) { gone.push({targetName: o.name, name: e.name}); await dropEffect(e); }
     }
     return gone;
   }
@@ -822,7 +949,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
     if (a.system.attributes.hp.value > 0) return;
     if (!makesDeathSaves(td)) { await markDead(td); return; }
     if ((a.system.attributes.death?.failure ?? 0) >= 3) await markDead(td);
-    else if (!a.statuses?.has?.('unconscious')) await a.toggleStatusEffect('unconscious', {active: true});
+    else await setStatus(a, 'unconscious', true);
   }
   const performInner = api.perform;
   api.perform = async (...args) => {

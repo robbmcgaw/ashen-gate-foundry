@@ -163,6 +163,8 @@ Batch runs, legendary and lair actions, summons, repeat saves and other effect r
 
 ## Check it in Forge
 
+**Fixes in 0.8.1.** Run the same scene again and check: (1) a creature dropped to 0 HP is marked dead once, and if a status write ever fails the log shows a "Problem:" line and the run goes on; (2) a run stopped by a problem says "Stopped by a problem" in Results, never Draw; (3) a weapon attack's average damage in the roster now includes the ability modifier and magical bonus; (4) Magic Missile style spells roll one set of damage per dart (the activity's target count); (5) a Multiattack that names a Javelin used as both melee and ranged can use either; (6) a stopped move names a reason and counts the cells it really moved; (7) a hit that the target's Shield-type reaction turns into a miss reads "hit, but ... reaction turns it into a miss".
+
 **The Battle Ledger look (0.8.0).** Open Battle Sim: with General Manager on its default skin (or not installed) the window is parchment-toned with EB Garamond headings. Setup → **Appearance**: tick **Use the default look** and the window changes to the shared look at once; untick to bring it back. In General Manager pick another skin (for example Stone Tablet): Battle Sim follows it and the Appearance status line says so; set Manager back to its default skin and the Battle Ledger look returns. Run a fight: the round counter, the side tiles and the objectives row update; Results opens with the verdict and Match MVP. Switch Foundry to light and to dark (Configure Settings → Core → Color Scheme) and check both.
 
 **The fight itself.**

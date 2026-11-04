@@ -121,7 +121,7 @@ export async function startRun({scene, setup, speed, onEvent, onState, onSnapsho
   let before = null;
   try { before = snapshotActors(env.game.actors); } catch (err) { console.warn(`${MODULE_ID} | could not snapshot real actors`, err); }
   const markerIds = [...new Set(setup.sides.map(s => s.objective).filter(o => o && ['rescue', 'holdpoint', 'breakthrough'].includes(o.kind) && o.markerId).map(o => o.markerId))];
-  const world = createFoundryWorld({scene, parts, rules: setup.rules, markerIds, speed, chatGuard: working, mark: step => { if (runtime.active) runtime.active.step = step; }, env});
+  const world = createFoundryWorld({scene, parts, rules: setup.rules, markerIds, speed, chatGuard: working, mark: step => { if (runtime.active) runtime.active.step = step; }, problem: text => engine?.problem(text), env});
   const engine = createEngine({world, setup, speed, meta: runMeta(scene, env),
     onEvent: ev => { if (ev.actor?.name && runtime.active) runtime.active.who = ev.actor.name; onEvent?.(ev); }, onState, onSnapshot,
     beforeCleanup: async events => {

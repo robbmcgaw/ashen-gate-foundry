@@ -1,3 +1,16 @@
+## 0.8.1 — 2026-11-04
+
+**Fixes from a full test fight.**
+
+- **A status write can no longer stop a run.** Dead, Unconscious and the other status effects are now set only when missing and treated as done when dnd5e or Foundry added the same fixed-id effect first ("The _id dnd5edead0000000 already exists"). Any other failed effect write becomes a "Problem:" line in the log and the run goes on. A run starts by clearing the Dead and Unconscious effects and the sim's own condition effects left on the copies, and Reset no longer brings them back from a baseline saved after a fight.
+- **Stopped by a problem is not a draw.** The Results headline, every side's status, the text report and the export say "Stopped by a problem"; no winner, no draw and no Match MVP are declared.
+- **Damage averages include what dnd5e adds when it rolls**: the ability modifier, a weapon's magical bonus and the scaling at the cast level (read from the activity's own resolved damage). This raises weapon averages in the roster and the AI's estimates.
+- **Magic Missile style spells** (a damage activity with no attack roll or save and a target count) roll once per dart, and the average counts every dart.
+- **Multiattack with a repeated name**: a creature with a melee and a ranged Javelin can now Multiattack with either; variants are built for each.
+- **Stopped moves** log a reason and the cells really moved (a stopped movement is retried once after the token's animation ends).
+- **Log order**: a hit that Shield or a similar reaction turns into a miss reads "hit, but X's Shield reaction turns it into a miss".
+- Check in Forge: see the README, Check it in Forge.
+
 ## 0.8.0 — 2026-11-04
 
 **The Battle Ledger look.**

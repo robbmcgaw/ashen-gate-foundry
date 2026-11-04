@@ -9,6 +9,7 @@ export function buildReport(events) {
   const start = events.find(e => e.kind === 'start');
   const end = events.find(e => e.kind === 'end');
   const report_stopped = Boolean(end?.stopped);
+  const errored = Boolean(end?.error) && !end?.winner;
   if (!start) return null;
   const by = new Map(start.creatures.map(c => [c.id, {...blank(c), maxHp: c.maxHp, hp: c.hp}]));
   const row = p => p && by.get(p.id);
@@ -76,20 +77,20 @@ export function buildReport(events) {
     const ob = start.setup?.sides?.find(x => x.key === s.key)?.objective;
     s.objective = ob && ob.kind !== 'defeat' ? {label: OBJECTIVES[ob.kind] ?? ob.kind, text: objText.get(s.key) ?? '', result: end?.objective?.side === s.key ? (end.objective.result === 'won' ? 'Achieved' : 'Failed') : 'Not achieved'} : null;
     // A text status for the banner (never colour alone).
-    s.status = winner === s.key ? 'Winner' : s.standing === 0 ? (s.creatures.length && s.creatures.every(c => c.state === 'fled') ? 'Fled' : 'Defeated') : (report_stopped ? 'Stopped' : 'Draw');
+    s.status = errored ? 'Stopped by a problem' : winner === s.key ? 'Winner' : s.standing === 0 ? (s.creatures.length && s.creatures.every(c => c.state === 'fled') ? 'Fled' : 'Defeated') : (report_stopped ? 'Stopped' : 'Draw');
   }
   sides.sort((a, b) => (b.key === winner) - (a.key === winner));
   const objectiveRounds = [...objRounds.values()].sort((x, y) => x.round - y.round);
-  return {objectiveRounds, winner: end?.winner ?? null, winnerName: end?.winnerName ?? null, reason: end?.reason ?? 'The run did not finish.', stopped: Boolean(end?.stopped), rounds, firstFall, skipped, needsMulti, effects: [...fx.values()], skippedTable: [...skippedRows.values()].map(r => ({reason: r.reason, kind: r.kind, label: skipLabel(r.kind), count: r.count, creatures: [...r.creatures].filter(Boolean).sort()})).sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason)), writes: writes.map(w => ({verdict: w.verdict, text: w.text, actor: w.actor, count: w.count})), sides, timeline: [...timeline.values()].sort((x, y) => x.round - y.round)};
+  return {objectiveRounds, winner: end?.winner ?? null, winnerName: end?.winnerName ?? null, reason: end?.reason ?? 'The run did not finish.', stopped: Boolean(end?.stopped), errored, rounds, firstFall, skipped, needsMulti, effects: [...fx.values()], skippedTable: [...skippedRows.values()].map(r => ({reason: r.reason, kind: r.kind, label: skipLabel(r.kind), count: r.count, creatures: [...r.creatures].filter(Boolean).sort()})).sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason)), writes: writes.map(w => ({verdict: w.verdict, text: w.text, actor: w.actor, count: w.count})), sides, timeline: [...timeline.values()].sort((x, y) => x.round - y.round)};
 }
 
 /** Short plain text for the GM-only chat summary and for copying. */
 export function summaryText(report) {
   if (!report) return 'No report yet.';
-  const lines = [`${report.winnerName ? `${report.winnerName} wins` : report.stopped ? 'Stopped' : 'Draw'} after ${report.rounds} round${report.rounds === 1 ? '' : 's'}. ${report.reason}`];
+  const lines = [`${report.winnerName ? `${report.winnerName} wins` : report.errored ? 'Stopped by a problem' : report.stopped ? 'Stopped' : 'Draw'} after ${report.rounds} round${report.rounds === 1 ? '' : 's'}. ${report.reason}`];
   if (report.firstFall) lines.push(`First to fall: ${report.firstFall.name} (round ${report.firstFall.round}).`);
   for (const s of report.sides) {
-    lines.push('', `${s.name} (${s.status ?? ''}): ${s.standing} of ${s.creatures.length} standing, ${s.dealt} damage dealt, ${s.taken} taken, ${s.kills ?? 0} kills, survived ${s.survived ?? 0} rounds.${s.firstFall ? ` First to fall: ${s.firstFall.name} (round ${s.firstFall.round}).` : ''}${s.mvp ? ` MVP: ${s.mvp.name} (${s.mvp.dealt} damage).` : ''}`);
+    lines.push('', `${s.name} (${s.status ?? ''}): ${s.standing} of ${s.creatures.length} standing, ${s.dealt} damage dealt, ${s.taken} taken, ${s.kills ?? 0} kills, survived ${s.survived ?? 0} rounds.${s.firstFall ? ` First to fall: ${s.firstFall.name} (round ${s.firstFall.round}).` : ''}${s.mvp ? (report.errored ? ` Most damage before the run stopped: ${s.mvp.name} (${s.mvp.dealt}); no MVP was decided.` : ` MVP: ${s.mvp.name} (${s.mvp.dealt} damage).`) : ''}`);
     for (const c of s.creatures) lines.push(`  ${c.name}: ${c.hp ?? '?'}/${c.maxHp ?? '?'} HP, ${c.dealt} dealt, ${c.taken} taken, ${c.hits} hits, ${c.misses} misses, ${c.crits} crits, ${c.healGiven} healed, ${c.kills} kills, ${c.state === 'up' ? 'standing' : c.state}.`);
   }
   for (const s of report.sides) if (s.objective) lines.push('', `Objective, ${s.name}: ${s.objective.label}. ${s.objective.text} ${s.objective.result}.`);
