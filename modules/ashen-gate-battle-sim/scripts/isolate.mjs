@@ -5,6 +5,7 @@
  * isolateActor() removes such effects on the token's synthetic actor only (its ActorDelta), after clearing their links so
  * deleting them cannot cascade. The real actor is never written. Effects that are purely local are kept.
  */
+import {MODULE_ID} from './constants.mjs';
 const CONC = 'concentrating';
 const links = e => (Array.isArray(e.flags?.dnd5e?.dependents) ? e.flags.dnd5e.dependents : []);
 
@@ -70,4 +71,31 @@ export function changedActors(before, after) {
   }
   for (const [id, a] of after) if (!before.has(id)) out.push(`${a.name}: the actor was created`);
   return out.slice(0, 20);
+}
+
+const DOWNED = ['dead', 'unconscious'];
+const hasAny = (e, list) => list.some(st => e.statuses?.has?.(st) || (Array.isArray(e.statuses) && e.statuses.includes(st)));
+const isSimFx = e => Boolean(e.flags?.[MODULE_ID]?.fx ?? e.getFlag?.(MODULE_ID, 'fx'));
+
+/**
+ * Effects a previous run (or dnd5e, or a baseline saved after a fight) left on a sim copy: the sim's own condition effects,
+ * and the Dead and Unconscious effects when the creature has HP again. Without this a new run could try to add the Dead effect
+ * (a fixed _id) a second time. [{id, name}], pure reading.
+ */
+export function leftoverEffects(actor, {hp = actor?.system?.attributes?.hp?.value} = {}) {
+  const out = [];
+  for (const e of [...(actor?.effects?.values?.() ?? actor?.effects ?? [])]) {
+    if (isSimFx(e) || ((hp ?? 0) > 0 && hasAny(e, DOWNED))) out.push({id: e.id, name: e.name});
+  }
+  return out;
+}
+
+/** Removes them on the sim copy only. Returns plain-words notes. A failed delete is reported in a note, never thrown. */
+export async function clearLeftovers(actor, creatureName = actor?.name) {
+  if (!actor || !(actor.isToken ?? actor.token)) return [];
+  const gone = leftoverEffects(actor);
+  if (!gone.length) return [];
+  try { await actor.deleteEmbeddedDocuments('ActiveEffect', gone.map(e => e.id)); }
+  catch (err) { return [`Could not clear leftover effects on ${creatureName} (${gone.map(e => e.name).join(', ')}): ${err?.message ?? err}.`]; }
+  return [`Cleared leftover effects on ${creatureName} from an earlier run: ${gone.map(e => e.name).join(', ')}.`];
 }
