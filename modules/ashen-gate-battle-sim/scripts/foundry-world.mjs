@@ -8,9 +8,9 @@ import {MODULE_ID, FLAG_RUN, AG_PANEL} from './constants.mjs';
 import {key as cellKey, footprint, gapFt} from './grid.mjs';
 import {isolateActor} from './isolate.mjs';
 import {AREA_SHAPES} from './area.mjs';
-import {validMultiattack, saveEndsFor, saveEndsProblems, validSaveEnds} from './ag-rules-contracts.mjs';
+import {validMultiattack, saveEndsProblems, validSaveEnds} from './ag-rules-contracts.mjs';
 import {expandMultiattack} from './ag-rules-multiattack.mjs';
-import {attackMods, autoFailSave, effectLinks, escapeInfo, expiryOf, applicableStatuses, conditionImmunities, effectDue, ESCAPABLE, INCAPACITATING} from './ag-rules-conditions.mjs';
+import {attackMods, autoFailSave, effectLinks, escapeInfo, expiryOf, conditionImmunities, effectDue, planEffectApplication, ESCAPABLE, INCAPACITATING} from './ag-rules-conditions.mjs';
 
 const SUPPORTED = new Set(['attack', 'save', 'damage', 'heal']);
 const SKIP_REASONS = {
@@ -262,16 +262,18 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
 
   async function applyEffects(td, tt, item, activity, failed) {
     const results = [];
+    const bases = new Map(), links = [];
     for (const l of effectLinks(activity)) {
-      if (l.onSave === false && failed === false) continue;
       let base = null;
       try { base = (await l.link?.getEffect?.()) ?? item.effects?.get?.(l.id) ?? null; } catch { base = null; }
-      if (!base) { results.push({targetId: tt.id, name: 'Linked effect', applied: false, reason: `${item.name} links an effect it does not have, so nothing was applied.`}); continue; }
-      const data = base.toObject();
-      const name = data.name ?? base.name ?? 'Effect';
-      const statuses = [...(data.statuses ?? [])];
-      const {applies, blocked} = applicableStatuses(statuses, conditionImmunities(tt.actor));
-      if (statuses.length && !applies.length) { results.push({targetId: tt.id, name, statuses, applied: false, reason: `${tt.name} is immune to ${blocked.join(' and ')}`}); continue; }
+      const data = base ? base.toObject() : null;
+      if (data) bases.set(l.id, {base, data});
+      links.push({id: l.id, onSave: l.onSave, found: Boolean(base), name: data ? data.name ?? base.name ?? 'Effect' : null, statuses: data ? [...(data.statuses ?? [])] : []});
+    }
+    for (const p of planEffectApplication({links, failed, immune: conditionImmunities(tt.actor), sourceId: td.id, targetName: tt.name, item})) {
+      if (!p.apply) { results.push({targetId: tt.id, name: p.name, ...(p.statuses ? {statuses: p.statuses} : {}), applied: false, reason: p.reason}); continue; }
+      const {base, data} = bases.get(p.effectId);
+      const {name, applies, blocked, key, escape, saveEnds, saveEndsProblem} = p;
       delete data._id;
       data.statuses = applies; data.transfer = false; data.disabled = false; data.origin = activity.uuid ?? item.uuid ?? data.origin;
       let extra = {};
@@ -280,16 +282,12 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
       try { if (data.system?.changes?.length) data.system.changes = await env.CONFIG?.ActiveEffect?.documentClass?.forApplication?.(data.system.changes, activity, tt.actor) ?? data.system.changes; } catch { /* the changes stay as written */ }
       const end = expiryOf(data.duration);
       data.duration = {value: null, units: 'seconds', expiry: null};
-      const key = `${td.id}|${(applies.length ? applies : [name]).join(',')}`;
       const old = asArray(tt.actor.effects).find(e => fxOf(e)?.key === key);
-      const escape = applies.some(s => ESCAPABLE.includes(s)) ? escapeInfo(item) : null;
-      const saveEnds = saveEndsFor(item, l.id);
-      const saveEndsProblem = !saveEnds && item.getFlag?.(MODULE_ID, 'saveEnds') !== undefined && saveEndsProblems(item).length ? saveEndsProblems(item)[0] : null;
       data.flags = {...(data.flags ?? {}), [MODULE_ID]: {...(data.flags?.[MODULE_ID] ?? {}), fx: {key, sourceId: td.id, sourceName: td.name, statuses: applies, edge: end?.edge ?? null, rounds: end?.rounds ?? null, round: combat?.round ?? 0, actingId: actingId(), escape, saveEnds: saveEnds ? {ability: saveEnds.ability, dc: saveEnds.dc} : null, concentration: Boolean(activity.duration?.concentration)}}};
       if (old) await old.delete();
       await tt.actor.createEmbeddedDocuments('ActiveEffect', [data]);
       results.push({targetId: tt.id, name, statuses: applies, applied: true, refreshed: Boolean(old), blocked, edge: end?.edge ?? null, rounds: end?.rounds ?? null,
-        escapeMissing: applies.some(s => ESCAPABLE.includes(s)) && !escape, saveEnds: saveEnds ? {ability: saveEnds.ability, dc: saveEnds.dc} : null, saveEndsProblem, concentration: Boolean(activity.duration?.concentration)});
+        escapeMissing: p.escapeMissing, saveEnds: saveEnds ? {ability: saveEnds.ability, dc: saveEnds.dc} : null, saveEndsProblem, concentration: Boolean(activity.duration?.concentration)});
     }
     return results;
   }

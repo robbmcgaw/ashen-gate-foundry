@@ -8,6 +8,8 @@
  * creature's Dexterity saves and speed 0 for some conditions, nothing else), so the sim passes advantage and disadvantage to
  * the rolls itself. Both sources set together cancel, as in the rules, so a rule dnd5e also applies is never counted twice.
  */
+import {CONTRACT_NAMESPACE, saveEndsFor, saveEndsProblems} from './ag-rules-contracts.mjs';
+
 export const RULES_REVISION = 1;
 
 export const INCAPACITATING = Object.freeze(['incapacitated', 'paralyzed', 'stunned', 'unconscious', 'petrified']);
@@ -132,4 +134,33 @@ export function effectDue({fx, event, actorId, bearerId, round, bearerState, sou
   }
   if (event === 'roundStart' && fx.rounds && round - fx.round >= fx.rounds) return {why: 'its duration ran out'};
   return null;
+}
+
+/**
+ * Which of an activity's linked effects apply to a target, and what each needs. `links` are the activity's effect links with the
+ * Item's effect already looked up by the caller: [{id, onSave, found, name, statuses}] (found false when the Item has no such
+ * effect). `failed` is true or false for a saving throw, null for an attack: a link with onSave false applies only when failed
+ * is not false, so it leaves no entry at all otherwise. `immune` are the target's condition immunities, `sourceId` the creature
+ * applying the effect (one stack per source and status set: the returned `key`), `targetName` the target's name for reasons,
+ * and `item` the Item carrying the effects, read for its name, its escape check and its save-ends data.
+ * Returns one entry per remaining link, in order:
+ *   not applied: {effectId, apply: false, name, reason} (plus `statuses` when the target is immune to all of them)
+ *   applied:     {effectId, apply: true, name, statuses, applies, blocked, key, escape, escapeMissing, saveEnds, saveEndsProblem}
+ * where `saveEnds` is the valid save-ends entry for the effect or null and `saveEndsProblem` says why present data was ignored.
+ */
+export function planEffectApplication({links, failed, immune, sourceId, targetName, item}) {
+  const plan = [];
+  for (const l of links ?? []) {
+    if (l.onSave === false && failed === false) continue;
+    if (!l.found) { plan.push({effectId: l.id, apply: false, name: 'Linked effect', reason: `${item.name} links an effect it does not have, so nothing was applied.`}); continue; }
+    const name = l.name, statuses = [...(l.statuses ?? [])];
+    const {applies, blocked} = applicableStatuses(statuses, immune);
+    if (statuses.length && !applies.length) { plan.push({effectId: l.id, apply: false, name, statuses, reason: `${targetName} is immune to ${blocked.join(' and ')}`}); continue; }
+    const key = `${sourceId}|${(applies.length ? applies : [name]).join(',')}`;
+    const escape = applies.some(s => ESCAPABLE.includes(s)) ? escapeInfo(item) : null;
+    const saveEnds = saveEndsFor(item, l.id);
+    const saveEndsProblem = !saveEnds && item.getFlag?.(CONTRACT_NAMESPACE, 'saveEnds') !== undefined && saveEndsProblems(item).length ? saveEndsProblems(item)[0] : null;
+    plan.push({effectId: l.id, apply: true, name, statuses, applies, blocked, key, escape, escapeMissing: applies.some(s => ESCAPABLE.includes(s)) && !escape, saveEnds, saveEndsProblem});
+  }
+  return plan;
 }

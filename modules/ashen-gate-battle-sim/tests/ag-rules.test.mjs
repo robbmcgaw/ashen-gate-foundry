@@ -5,7 +5,7 @@ import * as conditions from '../scripts/ag-rules-conditions.mjs';
 import * as contracts from '../scripts/ag-rules-contracts.mjs';
 import * as multiattack from '../scripts/ag-rules-multiattack.mjs';
 
-const {effectDue} = conditions;
+const {effectDue, planEffectApplication} = conditions;
 
 test('each shared rules file exports a RULES_REVISION number', () => {
   for (const m of [conditions, contracts, multiattack]) assert.ok(Number.isInteger(m.RULES_REVISION) && m.RULES_REVISION >= 1);
@@ -56,4 +56,50 @@ test('effectDue: a grapple ends at the start of any turn once its grappler is do
   assert.deepEqual(at({state: 'up', incapacitated: true}), {why: 'Wolf can no longer hold it'});
   assert.equal(due(g, {sourceState: {state: 'down'}}), null);
   assert.equal(effectDue({fx: null, event: 'turnEnd'}), null);
+});
+
+// ---------- planEffectApplication ----------
+const item = (over = {}) => ({name: 'Web', flags: {}, getFlag(ns, k) { return this.flags[ns]?.[k]; }, effects: [{_id: 'e1'}], system: {activities: new Map()}, ...over});
+const link = (over = {}) => ({id: 'e1', onSave: undefined, found: true, name: 'Restrained', statuses: ['restrained'], ...over});
+const plan = (links, o = {}) => planEffectApplication({links, failed: null, immune: [], sourceId: 'att', targetName: 'Goblin', item: item(), ...o});
+
+test('planEffectApplication: an onSave:false link applies only unless the save succeeded', () => {
+  assert.equal(plan([link({onSave: false})], {failed: false}).length, 0);
+  assert.equal(plan([link({onSave: false})], {failed: true})[0].apply, true);
+  assert.equal(plan([link({onSave: false})], {failed: null})[0].apply, true);
+  assert.equal(plan([link({onSave: true})], {failed: false})[0].apply, true);
+});
+test('planEffectApplication: a link whose effect is missing is reported, not applied', () => {
+  assert.deepEqual(plan([link({found: false, name: null, statuses: []})]), [{effectId: 'e1', apply: false, name: 'Linked effect', reason: 'Web links an effect it does not have, so nothing was applied.'}]);
+});
+test('planEffectApplication: condition immunity blocks some or all of the statuses', () => {
+  const all = plan([link({name: 'Poisoned', statuses: ['poisoned']})], {immune: ['poisoned']});
+  assert.deepEqual(all, [{effectId: 'e1', apply: false, name: 'Poisoned', statuses: ['poisoned'], reason: 'Goblin is immune to poisoned'}]);
+  const some = plan([link({name: 'Both', statuses: ['poisoned', 'blinded']})], {immune: ['poisoned']})[0];
+  assert.equal(some.apply, true); assert.deepEqual(some.applies, ['blinded']); assert.deepEqual(some.blocked, ['poisoned']);
+  assert.equal(some.key, 'att|blinded');
+});
+test('planEffectApplication: one stack per source and status set; an effect with no status keys on its name', () => {
+  assert.equal(plan([link({statuses: ['grappled', 'restrained']})])[0].key, 'att|grappled,restrained');
+  assert.equal(plan([link({name: 'Hex', statuses: []})])[0].key, 'att|Hex');
+  assert.equal(plan([link()], {sourceId: 'other'})[0].key, 'other|restrained');
+});
+test('planEffectApplication: grapple and restraint carry the escape check, or say it is missing', () => {
+  const check = {type: 'check', activation: {}, check: {dc: {formula: '13'}, ability: 'str', associated: ['ath']}};
+  const withEscape = item({system: {activities: new Map([['a', check]])}});
+  const p = plan([link()], {item: withEscape})[0];
+  assert.deepEqual(p.escape, {dc: 13, ability: 'str', skills: ['ath']}); assert.equal(p.escapeMissing, false);
+  const none = plan([link()])[0];
+  assert.equal(none.escape, null); assert.equal(none.escapeMissing, true);
+  const other = plan([link({name: 'Blinded', statuses: ['blinded']})])[0];
+  assert.equal(other.escape, null); assert.equal(other.escapeMissing, false);
+});
+test('planEffectApplication: valid save-ends data is carried, invalid data is ignored with the first problem', () => {
+  const good = [{effect: 'e1', ability: 'wis', dc: 14, timing: 'turnEnd'}];
+  const ok = plan([link()], {item: item({flags: {'ashen-gate-battle-sim': {saveEnds: good}}})})[0];
+  assert.deepEqual(ok.saveEnds, good[0]); assert.equal(ok.saveEndsProblem, null);
+  const bad = plan([link()], {item: item({flags: {'ashen-gate-battle-sim': {saveEnds: [{...good[0], timing: 'turnStart'}]}}})})[0];
+  assert.equal(bad.saveEnds, null); assert.match(bad.saveEndsProblem, /timing/);
+  const absent = plan([link()])[0];
+  assert.equal(absent.saveEnds, null); assert.equal(absent.saveEndsProblem, null);
 });
