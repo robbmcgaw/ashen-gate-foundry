@@ -12,6 +12,7 @@ import {openTray} from './effects-tray.mjs';
 import {registerSaveEndsSettings, setSaveEndsBridge, installSaveEndsHooks, executeEndRequest} from './save-ends.mjs';
 import {END_REQUEST} from './save-ends-core.mjs';
 import {REQUEST as APPLY_EFFECTS} from './effects-core.mjs';
+import {reopenLast} from './closed-roll.mjs';
 import {registerHistorySettings, setHistoryPublisher, receiveRemote, openHistory} from './action-history.mjs';
 import {openOptions, optionsClass} from './options.mjs';
 import {adoptDock} from './ag-dock-register.mjs';
@@ -93,7 +94,7 @@ Hooks.once('ready', () => {
   catch (e) { console.warn(`[${ID}] Could not set up Effects to apply.`, e); }
   const m = game.modules.get(ID);
   // No Player Access contract: the panel has no launcher window to gate. It is hook-driven and History is each client's own.
-  m.api = {version: VERSION, contract: 'ag-combat-rolls/0.1', open: openHistory, openHistory, openOptions, requestEffects, openEffects: openTray};
+  m.api = {version: VERSION, contract: 'ag-combat-rolls/0.1', open: openHistory, openHistory, reopenLast, openOptions, requestEffects, openEffects: openTray};
   game.socket?.on?.(SOCKET, (msg, senderId) => { void onSocket(msg, senderId).catch(error); });
   console.info(`${ID} ${VERSION} initialized.`);
 });

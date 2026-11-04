@@ -10,8 +10,41 @@ const TERM = /([+-]?)\s*(\d*)d(\d+)(?:[a-z]+\d*)?|([+-]?)\s*(\d+(?:\.\d+)?)(?![\
  * The average of a dice formula such as "2d8 + 4" and of the same formula on a critical hit (the dice doubled, the flat parts once, as the 2024 rules and
  * dnd5e's critical option do). Terms it cannot read (a deterministic term, a function) make both null, so a tile shows a dash instead of a wrong number.
  */
+/** Whole-number sums and products such as "2+1" or "2*3" (no brackets); null for anything else, a negative or a fraction. */
+function evalInts(expr) {
+  const sums = String(expr).split('+').map(part => part.split('*').map(x => Number(x.trim())));
+  if (sums.some(p => p.some(x => !Number.isInteger(x)))) return null;
+  const total = sums.reduce((n, p) => n + p.reduce((a, b) => a * b, 1), 0);
+  return Number.isInteger(total) && total >= 0 ? total : null;
+}
+/**
+ * dnd5e writes some terms with brackets: a scale value that was filled in leaves "(1)d8", a count may be "(2+1)d6", and a bonus can be a bracketed group.
+ * Brackets that hold only whole numbers are worked out, and a bracketed group of dice terms with a plus (or nothing) in front loses its brackets. Anything
+ * else is left as it is and the average is not shown.
+ */
+export function normalizeFormula(formula) {
+  let t = String(formula ?? '').replace(/\s+/g, ' ').trim(), prev;
+  do {
+    prev = t;
+    t = t.replace(/\(\s*(\d+(?:\s*[+*]\s*\d+)*)\s*\)/g, (m, expr) => { const v = evalInts(expr); return v === null ? m : String(v); });
+    t = t.replace(/(^|\+\s*)\(\s*([^()]*\d*d\d[^()]*?)\s*\)(?![\dd(*\/a-z])/gi, (m, lead, inner) => `${lead}${inner}`);
+  } while (t !== prev);
+  return t;
+}
+/** Why an average cannot be worked out, in a few plain words ('' when it can). The tile says "Average not shown: <reason>". */
+export function averageReason(formula) {
+  const text = normalizeFormula(formula);
+  if (!text) return 'there is no formula';
+  if (averageFormula(text).avg !== null) return '';
+  const at = /@[\w.]+/.exec(text);
+  if (at) return `${at[0]} has no value yet`;
+  if (/[a-z]+\s*\(/i.test(text.replace(/\d*d\d+[a-z]*\d*/gi, ''))) return 'the formula uses a function';
+  if (/[*\/]/.test(text)) return 'the formula multiplies or divides';
+  if (/[(){}]/.test(text)) return 'the formula has a bracket it cannot read';
+  return 'the formula has a term it cannot read';
+}
 export function averageFormula(formula) {
-  const text = String(formula ?? '').replace(/\s+/g, ' ').trim();
+  const text = normalizeFormula(formula);
   if (!text || /[@a-ce-z(){}\[\],*\/]/i.test(text.replace(/\d*d\d+[a-z]*\d*/gi, ''))) return {avg: null, critAvg: null};
   let avg = 0, dice = 0, matched = 0;
   const rest = text.replace(TERM, (m, s1, n, die, s2, flat) => {
@@ -25,7 +58,7 @@ export function averageFormula(formula) {
 }
 /** The roll's formula after the leading d20 term: the modifier shown on the To hit tile and its flat part used for the hit chance. */
 export function toHitParts(formula) {
-  const text = String(formula ?? '').replace(/\s+/g, ' ').trim();
+  const text = normalizeFormula(formula);
   const m = /^\d*d20[a-z]*\d*(?:\s*(.*))?$/i.exec(text);
   const rest = (m ? m[1] ?? '' : text).trim();
   if (!rest) return {flat: 0, extra: 0, text: '+0'};
@@ -87,7 +120,7 @@ export function attackTiles({toHit, mode, triple, critMin, damage, targets = []}
   if (damage && damage.avg !== null) tiles.push(exp !== null
     ? {id: 'damage', label: 'Expected damage', value: fmt1(exp), sub: `avg ${fmt1(damage.avg)} on a hit`}
     : {id: 'damage', label: 'Average damage', value: fmt1(damage.avg), sub: `crit ${fmt1(damage.critAvg ?? damage.avg)}`});
-  else tiles.push({id: 'damage', label: 'Average damage', value: '-', sub: 'not worked out', hidden: true});
+  else tiles.push({id: 'damage', label: 'Average damage', value: '-', sub: damage?.reason ? `Average not shown: ${damage.reason}` : 'not worked out', hidden: true});
   return tiles;
 }
 /** Tiles for healing, save and damage-only activities. */
@@ -96,7 +129,7 @@ export function effectTiles({kind, save, targets = [], damage}) {
   if (save?.dc !== null && save?.dc !== undefined) tiles.push({id: 'dc', label: 'Save DC', value: String(save.dc), sub: [save.ability, save.onSave === 'half' ? 'half on save' : save.onSave === 'none' ? 'none on save' : ''].filter(Boolean).join(' · ')});
   tiles.push({id: 'targets', label: 'Targets', value: String(targets.length), sub: targets.length ? '' : 'none selected'});
   const word = kind === 'heal' ? 'Average healing' : 'Average damage';
-  tiles.push(damage && damage.avg !== null ? {id: 'damage', label: word, value: fmt1(damage.avg), sub: kind === 'heal' ? '' : `crit ${fmt1(damage.critAvg ?? damage.avg)}`} : {id: 'damage', label: word, value: '-', sub: 'not worked out', hidden: true});
+  tiles.push(damage && damage.avg !== null ? {id: 'damage', label: word, value: fmt1(damage.avg), sub: kind === 'heal' ? '' : `crit ${fmt1(damage.critAvg ?? damage.avg)}`} : {id: 'damage', label: word, value: '-', sub: damage?.reason ? `Average not shown: ${damage.reason}` : 'not worked out', hidden: true});
   return tiles;
 }
 

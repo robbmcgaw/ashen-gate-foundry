@@ -183,3 +183,10 @@
 
 .agp-fx {display:flex;flex-direction:column;gap:var(--ag-space-1);margin-top:var(--ag-space-2);}
 .agp-fxrow {display:flex;align-items:center;justify-content:space-between;gap:var(--ag-space-2);flex-wrap:wrap;}
+
+/* 0.5.2: the Situational Bonus boxes, always in view */
+.agp-bonus { margin: var(--ag-space-2) 0; padding: 0; border: 0; min-width: 0; }
+.agp-bonus--two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ag-space-1) var(--ag-space-2); }
+.agp-bonus--two > legend { grid-column: 1 / -1; padding: 0; font-size: var(--ag-text-sm); }
+.agp-bonus .ag-field input { width: 100%; box-sizing: border-box; }
+.agh-bar { display: flex; align-items: center; gap: var(--ag-space-2); padding: var(--ag-space-2) var(--ag-space-3); flex-wrap: wrap; }
