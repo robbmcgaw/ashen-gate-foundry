@@ -411,6 +411,17 @@ test('Location beasts (Locations 0.32.0, GM only) are accepted with an NPC-* sou
   assert.deepEqual(badId, ['LOC-TEST-FIELD: beasts[0].sourceId "bear" is not an NPC-* or CRE-* id.']);
 });
 
+test('Location gallery (Locations 0.57.0, optional) takes safe image paths and flags what Locations would drop', async () => {
+  const withG = (gallery, show) => ({...location(node()), location: {...location(node()).location, gallery, ...(show ? {show} : {})}});
+  assert.deepEqual((await checkContent(pack([withG(['assets/a.webp', 'assets/b.png'], {gallery: true})]))).errors, []);
+  assert.deepEqual((await checkContent(pack([withG([])]))).errors, []);
+  const bad = (await checkContent(pack([withG(['assets/a.webp', 'assets/a.webp', 'data:image/png;base64,AAAA', 'notes.txt'])]))).errors;
+  assert.equal(bad.length, 3, JSON.stringify(bad));
+  assert.match(bad.join(' '), /gallery\[1\].*duplicate/); assert.match(bad.join(' '), /gallery\[2\].*safe path/); assert.match(bad.join(' '), /gallery\[3\].*not an image file/);
+  assert.match((await checkContent(pack([withG('a.webp')]))).errors.join(' '), /gallery must be a list/);
+  assert.match((await checkContent(pack([withG(['a.webp'], {gallery: 'yes'})]))).errors.join(' '), /show\.gallery must be true or false/);
+});
+
 test('Location overlandConditions (Locations 0.40.0, GM only, optional) takes only the six ids with whole numbers 0 to 3', async () => {
   const withOc = oc => ({...location(node()), location: {...location(node()).location, overlandConditions: oc}});
   assert.deepEqual((await checkContent(pack([withOc({'harsh-weather': 2, 'hard-ground': 0, 'ashen-menace': 3})]))).errors, []);
