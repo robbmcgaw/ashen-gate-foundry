@@ -8,8 +8,11 @@
 import {gapFt, pathTo, key} from './grid.mjs';
 import {placements} from './area.mjs';
 import {attackMods, autoFailSave} from './ag-rules-conditions.mjs';
+import {buffValue, EXPECTED_HIT} from './effect-rule.mjs';
 import {focusTargets, favouredAllyId, holdingOut, freeTarget, guardPlan, exitPlan} from './objectives.mjs';
 
+/** An option that deals damage or applies conditions to an enemy (not a heal, not a buff). */
+const isOffence = o => o.kind !== 'heal' && o.kind !== 'buff' && o.kind !== 'surge';
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export const isUp = c => c.state === 'up';
 export const enemiesOf = (me, view) => view.creatures.filter(c => c.side !== me.side && isUp(c));
@@ -57,7 +60,14 @@ export function expectedDamage(opt, target, ctx = null) {
     let hit = clamp((21 - need) / 20, 0.05, 0.95), note = '';
     const m = ctx?.me ? attackMods({attacker: ctx.me, target, distFt: gapFt({...ctx.me, cell: ctx.at ?? ctx.me.cell}, target, ctx.view?.cellFt ?? 5), ranged: !opt.melee, sees: id => { const s = ctx.view?.creatures?.find(c => c.id === id); return s ? (ctx.view.grid?.sees?.(ctx.at ?? ctx.me.cell, s.cell) ?? true) : false; }}) : null;
     if (m?.adv) { hit = 1 - (1 - hit) ** 2; note = ' with advantage'; } else if (m?.dis) { hit = hit ** 2; note = ' with disadvantage'; }
-    return withEffects({ev: hit * avg, why: `${Math.round(hit * 100)}%${note} to hit AC ${target.ac} x ${avg.toFixed(1)} damage`}, opt, target, ctx, hit);
+    let extra = 0, rider = '';
+    // Sneak Attack (Setup switch): once a turn, on a finesse or ranged weapon, with advantage or an ally next to the target.
+    if (ctx?.me?.sneak && ctx.view?.ai?.valueSneak !== false && opt.itemType === 'weapon' && (!opt.melee || opt.finesse) && !m?.dis) {
+      const at = ctx.at ?? ctx.me.cell;
+      const ally = ctx.view.creatures.some(c => c.id !== ctx.me.id && c.id !== target.id && c.side === ctx.me.side && c.state === 'up' && gapFt(c, target, ctx.view.cellFt ?? 5) <= 5);
+      if (m?.adv || ally) { extra = hit * ctx.me.sneak.avg; rider = `, plus ${extra.toFixed(1)} for Sneak Attack (${ctx.me.sneak.avg.toFixed(1)} x ${Math.round(hit * 100)}%, ${m?.adv ? 'advantage' : 'an ally is next to the target'})`; }
+    }
+    return withEffects({ev: hit * avg + extra, why: `${Math.round(hit * 100)}%${note} to hit AC ${target.ac} x ${avg.toFixed(1)} damage${rider}`}, opt, target, ctx, hit);
   }
   if (opt.kind === 'save') {
     const mod = target.saves?.[opt.saveAbility] ?? 0;
@@ -82,8 +92,8 @@ function withEffects(r, opt, target, ctx, chance) {
     for (const s of a.statuses) {
       if (gone.has(s)) continue;
       let v = 0;
-      if (GIVES_ADVANTAGE.includes(s)) v += 0.25 * allies.reduce((n, c) => n + Math.max(0, ...c.options.filter(o => o.kind !== 'heal' && (s !== 'prone' || o.melee)).map(o => expectedDamage(o, target).ev), 0), 0);
-      if (WEAKENS_ATTACKS.includes(s)) v += 0.2 * Math.max(0, ...target.options.filter(o => o.kind !== 'heal').map(o => expectedDamage(o, ctx.me).ev), 0);
+      if (GIVES_ADVANTAGE.includes(s)) v += 0.25 * allies.reduce((n, c) => n + Math.max(0, ...c.options.filter(o => isOffence(o) && (s !== 'prone' || o.melee)).map(o => expectedDamage(o, target).ev), 0), 0);
+      if (WEAKENS_ATTACKS.includes(s)) v += 0.2 * Math.max(0, ...target.options.filter(o => isOffence(o)).map(o => expectedDamage(o, ctx.me).ev), 0);
       if (v > 0) { bonus += v * own; parts.push(s); }
     }
   }
@@ -102,7 +112,7 @@ export function inRange(me, opt, target, view, at = me.cell) {
   return opt.melee || view.grid.sees(at, target.cell);
 }
 
-const threatOf = (c, me) => Math.max(0, ...c.options.filter(o => o.kind !== 'heal').map(o => expectedDamage(o, me).ev));
+const threatOf = (c, me) => Math.max(0, ...c.options.filter(o => isOffence(o)).map(o => expectedDamage(o, me).ev));
 
 /** Picks a target by the creature's priority. Returns {target, why} or null. */
 export function pickTarget(me, pool, view) {
@@ -128,7 +138,7 @@ export function pickTarget(me, pool, view) {
   return {target: t, why: `${me.name} targets ${t.name}: ${label}${detail}`};
 }
 
-const offensive = (me, slot) => me.options.filter(o => o.kind !== 'heal' && o.slot === slot && o.affordable !== false);
+const offensive = (me, slot) => me.options.filter(o => isOffence(o) && o.slot === slot && o.affordable !== false);
 const healing = (me, slot) => me.options.filter(o => o.kind === 'heal' && o.slot === slot && o.affordable !== false);
 
 /**
@@ -345,7 +355,7 @@ export function threatTo(t, view) {
     const gap = gapFt(e, t, view.cellFt);
     let best = 0;
     for (const o of e.options ?? []) {
-      if (o.kind === 'heal' || o.affordable === false) continue;
+      if (!isOffence(o) || o.affordable === false) continue;
       const reach = o.kind === 'multi' ? 5 : o.melee ? (o.reach ?? 5) : (o.range ?? 5);
       if (gap <= reach + (o.melee || o.kind === 'multi' ? (e.speedFt ?? 30) : 0)) best = Math.max(best, expectedDamage(o, t).ev);
     }
@@ -359,7 +369,7 @@ export function damagePerRound(c, view) {
   const foes = view.creatures.filter(f => f.side !== c.side && isUp(f));
   let best = 0;
   for (const o of c.options ?? []) {
-    if (o.kind === 'heal' || o.affordable === false) continue;
+    if (!isOffence(o) || o.affordable === false) continue;
     for (const f of foes) best = Math.max(best, expectedDamage(o, f).ev);
   }
   return best;
@@ -449,6 +459,48 @@ function breakConcentrationPick(me, view, opts, pool, base) {
   return {target: best.t, concentration: true, why: `${me.name} goes for ${best.t.name}, who is concentrating: ${Math.round(breakChance(best.t, best.s.avg) * 100)}% to break it with a hit of about ${best.s.avg.toFixed(0)} damage, worth a modest extra over ${base.target.name}`};
 }
 
+
+/**
+ * The generic effect rule (Setup switch, on): a Utility or Enchant option whose effects help a creature, valued from the data of
+ * its effects (see effect-rule.mjs). Candidates are the creature itself and allies in range (an enchantment goes on the target's
+ * best weapon). The best is returned when it is worth at least the best attack in the same slot, or, for a bonus action, at least 1.
+ * Returns {option, targetId, ev, priority: 5, why} or null.
+ */
+export function chooseBuff(me, view, slot, attack, {noLeveled = false} = {}) {
+  if (!aiOn(view, 'useEffects')) return null;
+  const foes = enemiesOf(me, view);
+  if (!foes.length) return null;
+  const avgAc = foes.reduce((n, f) => n + (f.ac ?? 10), 0) / foes.length;
+  const offOf = c => {
+    let best = null;
+    for (const o of (c.options ?? []).filter(x => isOffence(x) && x.slot === 'action' && x.affordable !== false)) {
+      let avg, n = 1, hit = EXPECTED_HIT;
+      if (o.kind === 'multi') { const v = bestVariant(o, foes[0]); n = v.reduce((k, x) => k + x.count, 0) || 1; const u = v[0]?.option ?? o; avg = u.avg ?? 0; hit = u.kind === 'attack' ? clamp((21 - (avgAc - (u.toHit ?? 0))) / 20, 0.05, 0.95) : EXPECTED_HIT; }
+      else if (o.kind === 'attack') { avg = o.avg ?? 0; hit = clamp((21 - (avgAc - (o.toHit ?? 0))) / 20, 0.05, 0.95); }
+      else continue;
+      if (!best || avg * hit * n > best.avg * best.hit * best.attacks) best = {avg, hit, attacks: n, melee: Boolean(o.melee), itemId: o.itemId, itemType: o.itemType};
+    }
+    return best ?? {avg: 0, hit: EXPECTED_HIT, attacks: 0};
+  };
+  let best = null;
+  for (const o of (me.options ?? []).filter(x => x.kind === 'buff' && x.slot === slot && x.affordable !== false && (!noLeveled || !x.leveled))) {
+    if (o.buff.concentration && me.concentrating) continue;
+    const cands = [me, ...(o.selfOnly ? [] : alliesOf(me, view).filter(a => a.state === 'up' && inRange(me, o, a, view)))];
+    for (const t of cands) {
+      if ((t.fx ?? []).some(f => f.sourceId === me.id && o.buff.effectNames.includes(f.name))) continue;
+      const off = offOf(t);
+      if (o.buff.mode === 'enchant' && !(off.itemType === 'weapon' && off.itemId)) continue;
+      const bv = buffValue(o.buff.parts, {off, threat: threatTo(t, view), rounds: o.buff.rounds});
+      const who = t.id === me.id ? 'itself' : t.name;
+      if (!(bv.value > 0)) continue;
+      if (!best || bv.value > best.ev + 1e-9) best = {option: o, targetId: t.id, ev: bv.value, priority: 5, enchantItemId: o.buff.mode === 'enchant' ? off.itemId : undefined, why: `Priority 5 (${PRIORITIES[4].toLowerCase()}, use a helpful effect): ${me.name} uses ${o.name} on ${who}. ${o.buff.understood.join(', ')}: ${bv.why}. Worth ${bv.value.toFixed(1)} expected${attack ? `, against ${attack.ev.toFixed(1)} for ${attack.option.name}` : ''}${o.buff.ignored.length ? `. Not counted: ${o.buff.ignored.join(', ')}` : ''}`};
+    }
+  }
+  if (!best) return null;
+  if (attack ? best.ev < attack.ev : best.ev < (slot === 'bonus' ? 1 : 0.01)) return null;
+  return best;
+}
+
 /** A heal the creature can use on itself in this slot, for healing before it flees. */
 export function chooseSelfHeal(me, view, slot, {noLeveled = false} = {}) {
   const best = me.options.filter(o => o.kind === 'heal' && o.slot === slot && o.affordable !== false && (!noLeveled || !o.leveled))
@@ -493,6 +545,8 @@ export function chooseAction(me, view, slot, plannedTargetId = null, {noLeveled 
       }
     }
   }
+  const buff = chooseBuff(me, view, slot, attack, {noLeveled});
+  if (buff) attack = buff;
   let rescue = null, heal = null, rescueSkipped = null;
   if (me.params.healBelow > 0) {
     const heals = healing(me, slot).filter(ok);

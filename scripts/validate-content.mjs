@@ -63,6 +63,7 @@ import { parseBaselineFile } from '../modules/ashen-gate-profession-ledger/scrip
 import { parseNodeFile, NODE_SCHEMA } from '../modules/ashen-gate-profession-ledger/scripts/nodes.mjs';
 import { validateSource as validateDowntimeSource } from '../modules/ashen-gate-downtime/scripts/source.mjs';
 import { validMultiattack, saveEndsProblems } from '../modules/ashen-gate-battle-sim/scripts/ag-rules-contracts.mjs';
+import { featureProblems, featureReferenceProblems } from '../modules/ashen-gate-battle-sim/scripts/combat-flags.mjs';
 import { planRevealsImport, isLinkId, REVEAL_FIELDS, LINK_PREFIXES } from '../modules/ashen-gate-manager/scripts/codex-record.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -225,6 +226,20 @@ export function folderPathWarnings(rec) {
   return out;
 }
 
+/**
+ * COMBAT_FLAGS_RULE_FATAL: the Battle Sim combat flags (reaction, onDefeat, sneakAttack, extraAction, bonusMove under
+ * flags.ashen-gate-battle-sim) must have a valid shape when present. Mirrors Battle Sim's combat-flags.mjs, which refuses the same cases at run time.
+ */
+export const COMBAT_FLAGS_RULE_FATAL = true;
+export function combatFlagErrors(rec) {
+  const doc = rec?.foundry;
+  const items = doc?.document_type === 'Actor' && Array.isArray(doc.data?.items) ? doc.data.items : doc?.document_type === 'Item' && doc.data ? [doc.data] : [];
+  const errors = [];
+  for (const it of items) {
+    for (const p of [...featureProblems(it), ...featureReferenceProblems(it)]) errors.push(`${rec.id}: item "${it?.name}": flags.${BATTLE_SIM_ID}.${p}`);
+  }
+  return errors;
+}
 function domainChecks(pkg, knownIds = new Set()) {
   const errors = [], notes = [];
   const ids = new Set(pkg.records.map(r => r.id));
@@ -236,6 +251,8 @@ function domainChecks(pkg, knownIds = new Set()) {
     (PROVENANCE_RULE_FATAL ? errors : notes).push(...pv.map(m => PROVENANCE_RULE_FATAL ? m : `WARNING ${m}`));
     const se = saveEndsErrors(rec);
     (SAVE_ENDS_RULE_FATAL ? errors : notes).push(...se.map(m => SAVE_ENDS_RULE_FATAL ? m : `WARNING ${m}`));
+    const cf = combatFlagErrors(rec);
+    (COMBAT_FLAGS_RULE_FATAL ? errors : notes).push(...cf.map(m => COMBAT_FLAGS_RULE_FATAL ? m : `WARNING ${m}`));
     notes.push(...folderPathWarnings(rec));
     // Apply refuses a marker whose target is neither in the package nor already in the world.
     for (const id of markerTargets(rec)) if (!ids.has(id)) notes.push(`${rec.id}: AGREF ${id} must already exist in the world (not in this package).`);

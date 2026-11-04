@@ -2,6 +2,7 @@
  * The full report as plain text for pasting or saving: header, Setup snapshot, roster (what the engine read and skipped),
  * results, and the whole running log with every "Why". One string, nothing truncated. Pure.
  */
+import {skipLabel} from './skips.mjs';
 import {describe} from './log.mjs';
 import {summaryText} from './report.mjs';
 import {OBJECTIVES} from './objectives.mjs';
@@ -41,7 +42,7 @@ function setupSnapshot(start) {
   out.push(`  Sim chat cards: ${yn(r.chatCards)}`, `  Pan to the active creature: ${yn(r.pan)}`, `  Health bars on the test copy: ${yn(r.showBars)}`, `  Spend Legendary Resistance on failed saves: ${yn(r.legendaryResistance)}`);
   out.push(`  Legendary actions: use when worth at least ${r.legendaryMinPct}% of a normal action`, `  Rescue look-ahead: ${r.rescueHorizon} rounds`);
   const on = x => (x === false ? 'off' : 'on');
-  out.push(`  AI priorities: self-heal before fleeing ${on(r.aiSelfHealFlee)}, finish low enemy ${on(r.aiFinishLow)}, skip dying targets ${on(r.aiSkipDying)}, stabilize ${on(r.aiStabilize)}, healer stays safe ${on(r.aiHealerSafe)}, count applied conditions ${on(r.aiValueEffects)}, no rescue into a certain re-down ${on(r.aiRescueSafe)}, go for concentrating enemies ${on(r.aiBreakConcentration)}`);
+  out.push(`  AI priorities: self-heal before fleeing ${on(r.aiSelfHealFlee)}, finish low enemy ${on(r.aiFinishLow)}, skip dying targets ${on(r.aiSkipDying)}, stabilize ${on(r.aiStabilize)}, healer stays safe ${on(r.aiHealerSafe)}, count applied conditions ${on(r.aiValueEffects)}, no rescue into a certain re-down ${on(r.aiRescueSafe)}, go for concentrating enemies ${on(r.aiBreakConcentration)}, use helpful effects ${on(r.aiUseEffects)}, defensive reactions ${on(r.aiUseReactions)}, count Sneak Attack ${on(r.aiValueSneak)}, extra action ${on(r.aiUseExtraAction)}, bonus Dash and Disengage ${on(r.aiUseBonusMove)}`);
   out.push(`  Avoid hitting allies with area effects: ${yn(r.avoidFriendlyFire)} (ally weight ${r.allyWeight}, margin ${r.allyMargin}%)`, `  Allow other modules' flag writes on real actors: ${yn(r.allowFlagWrites)}`);
   out.push('Token dispositions:');
   for (const [k, label] of Object.entries(DISPOSITION_LABELS)) out.push(`  ${label}: ${s.sides?.find(x => x.key === s.dispositions?.[k])?.name ?? 'Sits out'}`);
@@ -71,7 +72,7 @@ function roster(start) {
     out.push(c.options.length ? '  Usable:' : '  Usable: none');
     for (const o of c.options) out.push(`    ${describeOption(o)}`);
     if (c.multi?.length) { out.push('  NEEDS MULTIATTACK DATA:'); for (const m of c.multi) out.push(`    ${m.feature}: ${m.problem}`); }
-    if (c.skipped?.length) { out.push('  Skipped:'); for (const k of c.skipped) out.push(`    ${k.name}: ${k.reason}`); }
+    if (c.skipped?.length) { out.push('  Skipped:'); for (const k of c.skipped) out.push(`    ${k.name} [${skipLabel(k.kind)}]: ${k.reason}`); }
   }
   return out;
 }

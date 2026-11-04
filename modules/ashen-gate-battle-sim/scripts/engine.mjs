@@ -75,7 +75,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     };
     const markers = hasObjectives ? (await world.markers?.() ?? []) : [];
     return {cellFt: grid.cellFt, creatures, grid, reachFor, lastTargets, objectives: {sides: Object.fromEntries(objSides.map(s => [s.key, s.objective])), markers, freed: memory.freed}, rescueHorizon: Number(rules.rescueHorizon ?? 2), legendaryMinPct: Number(rules.legendaryMinPct ?? 50),
-      ai: {skipDying: rules.aiSkipDying !== false, finishLow: rules.aiFinishLow !== false, stabilize: rules.aiStabilize !== false, selfHealFlee: rules.aiSelfHealFlee !== false, healerSafe: rules.aiHealerSafe !== false, valueEffects: rules.aiValueEffects !== false, breakConcentration: rules.aiBreakConcentration !== false, rescueSafe: rules.aiRescueSafe !== false}, friendlyFire: {avoid: rules.avoidFriendlyFire !== false, weight: Number(rules.allyWeight ?? 1), margin: Number(rules.allyMargin ?? 20)}};
+      ai: {skipDying: rules.aiSkipDying !== false, finishLow: rules.aiFinishLow !== false, stabilize: rules.aiStabilize !== false, selfHealFlee: rules.aiSelfHealFlee !== false, healerSafe: rules.aiHealerSafe !== false, valueEffects: rules.aiValueEffects !== false, breakConcentration: rules.aiBreakConcentration !== false, rescueSafe: rules.aiRescueSafe !== false, useEffects: rules.aiUseEffects !== false, valueSneak: rules.aiValueSneak !== false, extraAction: rules.aiUseExtraAction !== false, bonusMove: rules.aiUseBonusMove !== false}, friendlyFire: {avoid: rules.avoidFriendlyFire !== false, weight: Number(rules.allyWeight ?? 1), margin: Number(rules.allyMargin ?? 20)}};
   }
   const find = (v, id) => v.creatures.find(c => c.id === id);
   const nameMap = (creatures, markers) => new Map([...creatures, ...markers].map(x => [x.id, x.name]));
@@ -102,10 +102,10 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     if (choice.option.kind === 'multi') return actMulti(me, choice);
     await gate();
     if (rules.pan && speed() === 'watch') await world.focus(me.id);
-    const res = await world.perform(me.id, choice.option, choice.targetId, {opportunity, targetIds: choice.targetIds});
+    const res = await world.perform(me.id, choice.option, choice.targetId, {opportunity, targetIds: choice.targetIds, enchantItemId: choice.enchantItemId, reactions});
     if (!res?.ok) {
       unusable.add(`${me.id}:${choice.option.key}`);
-      emit({kind: 'skipped', actor: who(me), what: choice.option.name, reason: res?.reason ?? 'It could not be used.'});
+      emit({kind: 'skipped', actor: who(me), what: choice.option.name, reason: res?.reason ?? 'It could not be used.', skipKind: 'unsupported'});
       return;
     }
     if (choice.option.kind === 'free') memory.freed.add(choice.targetId);
@@ -121,6 +121,12 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
       if (i === 0) for (const r of res.riders ?? []) emit({kind: 'rider', actor: who(me), target: target ? who(target) : null, ...r});
       for (const fx of en.effects ?? []) emit({kind: 'effect', actor: who(me), target: target ? who(target) : null, option: choice.option.name, ...fx});
     });
+    for (const rx of res.reactions ?? []) {
+      const who1 = find(fresh, rx.actorId);
+      emit({kind: 'reaction', actor: who1 ? who(who1) : null, attacker: who(me), option: rx.name, effectKind: rx.kind, why: rx.why});
+      for (const fx of rx.effects ?? []) emit({kind: 'effect', actor: who1 ? who(who1) : null, target: who1 ? who(who1) : null, option: rx.name, ...fx});
+    }
+    for (const sv of res.survives ?? []) { const t1 = find(fresh, sv.targetId); emit({kind: 'survive', actor: t1 ? who(t1) : null, option: sv.name, used: sv.used, why: sv.why}); }
     await pace();
   }
 
@@ -154,9 +160,15 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     }
   }
 
-  async function doMove(me, plan, v) {
+  async function doMove(me, plan, v, used = new Set()) {
     const path = plan.path;
-    const prov = provokedAttacks(me, path, v, reactions);
+    let prov = provokedAttacks(me, path, v, reactions);
+    // Cunning Action style Disengage (Setup switch): a bonus action so that leaving reach provokes nothing.
+    if (prov.length && v.ai.bonusMove && me.bonusMove?.disengage && !used.has('bonus') && me.speedFt > 0) {
+      used.add('bonus');
+      emit({kind: 'note', actor: who(me), text: `Bonus action: ${me.name} Disengages (Cunning Action style), so leaving reach provokes ${prov.length === 1 ? 'one opportunity attack' : `${prov.length} opportunity attacks`} no more. Why: moving away from ${[...new Set(prov.map(p => find(v, p.attackerId)?.name))].join(', ')} would have provoked.`});
+      prov = [];
+    }
     let cursor = 0, done = true;
     const from = me.cell;
     if (rules.pan && speed() === 'watch') await world.focus(me.id);
@@ -238,6 +250,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     }
     if (me.statuses?.some(s => LOSE_TURN.includes(s))) { emit({kind: 'note', actor: who(me), text: `${me.name} is ${me.statuses.find(s => LOSE_TURN.includes(s))} and loses the turn.`}); return true; }
     reactions.delete(id);
+    world.beginTurn?.(id);
     // Priority 1, survive: a creature at or below its flee threshold first uses any heal on itself, then decides whether to flee.
     const used = new Set();
     let leveledCast = false;
@@ -270,9 +283,12 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     emit({kind: 'plan', actor: who(me), text: plan.why});
     let dashed = false;
     if (plan.kind === 'move' && plan.path?.length) {
-      const r = await doMove(me, plan, v);
+      // Cunning Action style Dash (Setup switch): the Dash costs the bonus action, so the action stays free.
+      const bonusDash = Boolean(plan.dash) && v.ai.bonusMove && me.bonusMove?.dash;
+      if (bonusDash) { used.add('bonus'); emit({kind: 'note', actor: who(me), text: `Bonus action: ${me.name} Dashes (Cunning Action style) to get into range, keeping its action for an attack. Why: the target cannot be reached with normal movement.`}); }
+      const r = await doMove(me, plan, v, used);
       if (r.fell) return true;
-      dashed = Boolean(plan.dash);
+      dashed = Boolean(plan.dash) && !bonusDash;
     }
     // A rescue with a bonus action (a Healing Word style heal on a downed ally) goes first, keeping the action free.
     let order = ['action', 'bonus'];
@@ -283,14 +299,30 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     }
     // 2024 rule: a spell of level 1 or higher cast with one of the action or the bonus action leaves only cantrips (and
     // non-spell options) for the other.
+    let tookAttack = false;
     for (const slot of order) {
       if (slot === 'action' && dashed) continue;
       if (used.has(slot)) continue;
       v = await view(); me = find(v, id);
       if (!me || me.state !== 'up') return true;
       const choice = chooseAction(me, v, slot, plan.target?.id, {noLeveled: leveledCast});
-      if (choice) { await act(me, choice, v); if (choice.option.leveled) leveledCast = true; }
+      if (choice) { await act(me, choice, v); if (choice.option.leveled) leveledCast = true; if (slot === 'action') tookAttack = choice.option.kind !== 'buff' && choice.option.kind !== 'heal'; }
       if (await over()) return true;
+    }
+    // Action Surge style extra action (Setup switch): after an attack action, spend the feature's use for one more action, only when
+    // that action has something worth doing.
+    v = await view(); me = find(v, id);
+    const surge = me && me.state === 'up' && v.ai.extraAction && tookAttack && !dashed ? me.options.find(o => o.kind === 'surge' && o.affordable !== false) : null;
+    if (surge) {
+      const extra = chooseAction(me, v, 'action', plan.target?.id, {noLeveled: leveledCast});
+      if (extra && extra.ev > 0 && extra.option.kind !== 'buff' && extra.option.kind !== 'heal') {
+        await act(me, {option: surge, targetId: me.id, ev: 0, why: `${me.name} spends ${surge.name} for a second action: its best use is ${extra.option.name} on ${find(v, extra.targetId)?.name ?? 'a target'}, worth ${extra.ev.toFixed(1)} expected. Why now: it attacked this turn and the feature recovers on a rest`}, v);
+        if (!unusable.has(`${me.id}:${surge.key}`)) {
+          v = await view(); me = find(v, id);
+          if (me && me.state === 'up') { const again = chooseAction(me, v, 'action', plan.target?.id, {noLeveled: leveledCast}); if (again) await act(me, again, v); }
+          if (await over()) return true;
+        }
+      }
     }
     return true;
   }
@@ -309,7 +341,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
             variants: o.variants?.map(v => v.map(x => ({count: x.count, option: {name: x.option.name}})))})),
           skipped: c.skipped ?? [], multi: c.multi ?? []}))});
       for (const c of v0.creatures) if (c.speedAssumed) emit({kind: 'note', actor: who(c), text: `${c.name} has no walking or flying speed set, so the sim assumes 30 ft. Set its speed on the record if that is wrong.`});
-      for (const c of v0.creatures) for (const s of c.skipped ?? []) emit({kind: 'skipped', actor: who(c), what: s.name, reason: s.reason});
+      for (const c of v0.creatures) for (const s of c.skipped ?? []) emit({kind: 'skipped', actor: who(c), what: s.name, reason: s.reason, skipKind: s.kind ?? 'unsupported'});
       await gate();
       // Surprised is chosen per side (none, one or several). dnd5e's Surprised condition gives disadvantage on the initiative roll
       // and is removed once initiative is rolled; nobody's turn is skipped.

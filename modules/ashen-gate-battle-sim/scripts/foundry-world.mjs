@@ -10,6 +10,9 @@ import {isolateActor} from './isolate.mjs';
 import {AREA_SHAPES} from './area.mjs';
 import {validMultiattack, saveEndsProblems, validSaveEnds} from './ag-rules-contracts.mjs';
 import {expandMultiattack} from './ag-rules-multiattack.mjs';
+import {readFeatures, activitiesOf, decideReaction, surviveApplies, sneakApplies} from './combat-flags.mjs';
+import {notCombat, activationSkip} from './skips.mjs';
+import {readEffects, hasValue} from './effect-rule.mjs';
 import {attackMods, autoFailSave, effectLinks, escapeInfo, expiryOf, conditionImmunities, effectDue, planEffectApplication, saveOutcome, deathDamageOutcome, ESCAPABLE, INCAPACITATING} from './ag-rules-conditions.mjs';
 
 const SUPPORTED = new Set(['attack', 'save', 'damage', 'heal']);
@@ -17,7 +20,7 @@ const SKIP_REASONS = {
   cast: 'Cast activities are not supported in this version.', check: 'Ability check activities are not supported in this version (an escape DC is read only from a check activity with a numeric DC and no activation).',
   enchant: 'Enchant activities are not supported in this version.', forward: 'Forward activities are not supported in this version.',
   summon: 'Summoning is not supported in this version.', teleport: 'Teleport activities are not supported in this version.',
-  transform: 'Transform activities are not supported in this version.', utility: 'Utility activities are not supported in this version.'
+  transform: 'Transform activities are not supported in this version.'
 };
 const asArray = c => (c?.values ? [...c.values()] : Array.isArray(c) ? c : []);
 
@@ -58,14 +61,19 @@ const num = v => (Number.isFinite(Number(v)) ? Number(v) : null);
  */
 export function buildOption(actor, item, activity) {
   const type = activity.type;
-  if (!SUPPORTED.has(type)) return {skip: SKIP_REASONS[type] ?? `${type} activities are not supported in this version.`};
+  const nc = notCombat(item, activity);
+  if (nc) return {skip: nc.reason, kind: nc.kind};
   const act = activity.activation?.type;
   const slot = act === 'action' ? 'action' : act === 'bonus' ? 'bonus' : act === 'legendary' ? 'legendary' : null;
-  if (!slot) return {skip: act === 'reaction' ? 'Reactions other than opportunity attacks are not used in this version.' : act === 'lair' ? 'Lair actions are not used in this version.' : 'Only Action and Bonus Action features are used in this version.'};
-  if (type === 'utility') return {skip: 'Utility activities have no structured effect. If this heals, make it a Heal activity with the healing formula (see the module README).'};
+  if (type === 'utility' || type === 'enchant') {
+    if (!slot) { const s = activationSkip(act); return {skip: s.reason, kind: s.kind}; }
+    return buildBuff(actor, item, activity, slot);
+  }
+  if (!SUPPORTED.has(type)) return {skip: SKIP_REASONS[type] ?? `${type} activities are not supported in this version.`, kind: 'unsupported'};
+  if (!slot) { const s = activationSkip(act); return {skip: s.reason, kind: s.kind}; }
   const data = activity.getRollData?.({deterministic: true}) ?? actor.getRollData?.() ?? {};
   const avg = averageDamage(activity, data);
-  if (avg === null) return {skip: 'Its damage formula could not be read.'};
+  if (avg === null) return {skip: 'Its damage formula could not be read.', kind: 'needs-data'};
   const r = activity.range ?? {}, ir = item.system?.range ?? {};
   const units = r.units || ir.units || 'ft';
   const reach = Math.max(5, num(r.reach) ?? num(ir.reach) ?? 5);
@@ -80,14 +88,14 @@ export function buildOption(actor, item, activity) {
   const tpl = activity.target?.template ?? {};
   let area = null;
   if (tpl.type && (type === 'save' || type === 'damage')) {
-    if (!AREA_SHAPES.includes(tpl.type)) return {skip: `The ${tpl.type} area shape is not supported in this version.`};
+    if (!AREA_SHAPES.includes(tpl.type)) return {skip: `The ${tpl.type} area shape is not supported in this version.`, kind: 'unsupported'};
     const size = num(tpl.size);
-    if (!size) return {skip: 'Its area has no size.'};
+    if (!size) return {skip: 'Its area has no size.', kind: 'needs-data'};
     const selfOrigin = ['cone', 'line'].includes(tpl.type) || units === 'self' || !value;
     area = {shape: tpl.type, size, width: num(tpl.width) ?? 5, origin: selfOrigin ? 'self' : 'point'};
   }
   const option = {
-    key: `${item.id}.${activity.id}`, itemId: item.id, activityId: activity.id, name: item.name, kind: type, slot, cost: slot === 'legendary' ? Math.max(1, num(activity.activation?.value) ?? 1) : undefined, melee, reach: melee ? reach : undefined,
+    key: `${item.id}.${activity.id}`, itemId: item.id, activityId: activity.id, name: item.name, kind: type, itemType: item.type, finesse: Boolean(item.system?.properties?.has?.('fin')), slot, cost: slot === 'legendary' ? Math.max(1, num(activity.activation?.value) ?? 1) : undefined, melee, reach: melee ? reach : undefined,
     range, selfOnly: units === 'self', leveled: item.type === 'spell' && (item.system?.level ?? 0) > 0,
     toHit: toHit ?? 4, estimated: type === 'attack' && toHit === null, avg,
     saveDc: num(activity.save?.dc?.value) ?? 10, saveAbility: ability ?? 'dex', onSave: activity.damage?.onSave ?? 'none',
@@ -95,6 +103,49 @@ export function buildOption(actor, item, activity) {
     applies: effectLinks(activity).map(l => ({statuses: [...(item.effects?.get?.(l.id)?.statuses ?? [])], onSave: l.onSave})).filter(a => a.statuses.length)
   };
   return {option};
+}
+
+/** Average of an effect-change formula against the actor's roll data, or null. */
+const changeAvg = (actor, activity) => { const data = activity.getRollData?.({deterministic: true}) ?? actor.getRollData?.() ?? {}; return f => { const n = Number(f); return Number.isFinite(n) && String(f).trim() !== '' ? n : averageOf(String(f ?? ''), data); }; };
+const changesOf = e => { const c = e?.system?.changes ?? e?.changes ?? []; return (c?.values ? [...c.values()] : Array.isArray(c) ? c : []).map(x => ({key: x.key, type: x.type, mode: x.mode, value: x.value})); };
+
+/**
+ * A Utility or Enchant activity whose linked ActiveEffects help someone (the generic effect rule). The changes the sim can read
+ * (attack and damage bonuses, advantage on attacks, AC, a weapon's magical bonus) give the option a value; an effect with no
+ * readable change is skipped with the reason. Effects on an enemy and transform-style effects are not valued.
+ */
+function buildBuff(actor, item, activity, slot) {
+  const links = effectLinks(activity);
+  if (!links.length) return {skip: 'This Utility activity has no linked effect, so there is nothing the sim can apply. If it heals, make it a Heal activity with the healing formula (see the module README).', kind: 'no-effect'};
+  const effs = links.map(l => item.effects?.get?.(l.id));
+  if (effs.some(e => !e)) return {skip: `${item.name} links an effect it does not have.`, kind: 'needs-data'};
+  const affects = activity.target?.affects?.type ?? '';
+  if (affects === 'enemy') return {skip: 'Its effect lands on an enemy; the sim values only conditions that attacks and saves apply.', kind: 'cannot-value'};
+  const r = activity.range ?? {}, ir = item.system?.range ?? {};
+  const units = r.units || ir.units || (affects === 'self' ? 'self' : 'ft');
+  const value = num(r.value) ?? num(ir.value);
+  const selfOnly = affects === 'self' || units === 'self';
+  const range = selfOnly ? 0 : units === 'touch' || !value ? 5 : units === 'mi' ? 5280 * value : value;
+  const read = readEffects(effs.map(e => ({name: e.name, changes: changesOf(e), statuses: [...(e.statuses ?? [])], duration: e.duration})), changeAvg(actor, activity), {expiryOf});
+  if (type_isEnchant(activity) && !(read.parts.magical > 0)) return {skip: `Its enchantment changes (${read.ignored.join(', ') || 'none'}) are not something the sim can value, so it is not used.`, kind: 'cannot-value'};
+  if (!hasValue(read.parts)) return {skip: `Its effect changes (${read.ignored.join(', ') || 'none'}) are not something the sim can value, so it is not used.`, kind: 'cannot-value'};
+  const concentration = Boolean(activity.duration?.concentration) || Boolean(item.system?.properties?.has?.('concentration'));
+  return {option: {
+    key: `${item.id}.${activity.id}`, itemId: item.id, activityId: activity.id, name: item.name, kind: 'buff', slot, melee: false, range: range || 5, selfOnly,
+    leveled: item.type === 'spell' && (item.system?.level ?? 0) > 0, avg: 0, affordable: affordable(actor, item, activity),
+    buff: {mode: type_isEnchant(activity) ? 'enchant' : 'effect', parts: read.parts, rounds: read.rounds, understood: read.understood, ignored: read.ignored, concentration, effectNames: effs.map(e => e.name), profileId: links[0].id}
+  }};
+}
+const type_isEnchant = a => a.type === 'enchant';
+
+
+/** The Sneak Attack damage the AI may count: {avg} from the damage activity's own formula, or null. */
+function sneakInfo(actor, feat) {
+  if (!feat.sneak) return null;
+  const act = asArray(feat.sneak.item.system?.activities).find(x => (x._id ?? x.id) === feat.sneak.activity);
+  if (!act) return null;
+  const avg = averageDamage(act, act.getRollData?.({deterministic: true}) ?? actor.getRollData?.() ?? {});
+  return avg > 0 ? {avg} : null;
 }
 
 /** Can this activity be paid for right now (slot, uses)? Never throws. */
@@ -147,7 +198,15 @@ export const multiattackHint = HINT;
 /** Options and skipped notes for an actor's items. */
 export function readActions(actor) {
   const options = [], skipped = [], multi = [];
+  const feat = readFeatures(asArray(actor.items));
+  const handled = new Set([...feat.reactions.map(r => r.item), feat.survive?.item, feat.sneak?.item, feat.surge?.item, feat.bonusMove?.item].filter(Boolean));
+  for (const p of feat.problems) skipped.push({name: p.feature, reason: `Ignored: ${p.problem}. Fix the flag on the item (format in the module README).`, kind: 'needs-data'});
+  if (feat.surge) {
+    const act = asArray(feat.surge.item.system?.activities).find(x => (x._id ?? x.id) === feat.surge.activityId) ?? asArray(feat.surge.item.system?.activities)[0];
+    if (act) options.push({key: `${feat.surge.item.id}.surge`, itemId: feat.surge.item.id, activityId: act.id, name: feat.surge.item.name, kind: 'surge', slot: 'surge', melee: false, range: 0, leveled: false, avg: 0, affordable: affordable(actor, feat.surge.item, act)});
+  }
   for (const item of asArray(actor.items)) {
+    if (handled.has(item)) continue;
     if (!['weapon', 'spell', 'feat'].includes(item.type)) continue;
     if (item.type === 'weapon' && item.system?.equipped === false) continue;
     if (item.type === 'spell' && item.system?.method === 'spell' && (item.system.level ?? 0) > 0 && item.system.prepared === 0) continue;
@@ -157,7 +216,7 @@ export function readActions(actor) {
       // Riders belong to another activity of the same item: a save with effects, or a check with a numeric DC (the escape), and no activation.
       if (!activity.activation?.type && ((activity.type === 'save' && effectLinks(activity).length) || (activity.type === 'check' && escapeInfo(item)))) continue;
       const built = buildOption(actor, item, activity);
-      if (built.skip) { if (item.type !== 'feat' || acts.length) skipped.push({name: item.name, reason: built.skip}); continue; }
+      if (built.skip) { if (item.type !== 'feat' || acts.length) skipped.push({name: item.name, reason: built.skip, kind: built.kind ?? 'unsupported'}); continue; }
       built.option.affordable = affordable(actor, item, activity);
       options.push(built.option);
     }
@@ -166,10 +225,10 @@ export function readActions(actor) {
   for (const item of multi) {
     const flag = flagOf(item);
     const problem = multiattackProblems(actor).find(p => p.feature === item.name);
-    if (problem && !(flag && validMultiattack(flag) && /does not have/.test(problem.problem))) { skipped.push({name: item.name, reason: `Needs Multiattack data: ${problem.problem}. ${HINT}`}); continue; }
+    if (problem && !(flag && validMultiattack(flag) && /does not have/.test(problem.problem))) { skipped.push({name: item.name, reason: `Needs Multiattack data: ${problem.problem}. ${HINT}`, kind: 'needs-data'}); continue; }
     const {variants, missing} = expandMultiattack(flag, singles);
-    if (!variants.length) { skipped.push({name: item.name, reason: `Needs Multiattack data: the data names attacks this creature cannot use: ${missing.join(', ') || 'none'}. ${HINT}`}); continue; }
-    if (missing.length) skipped.push({name: item.name, reason: `Needs Multiattack data: part of it was dropped, ${missing.join(', ')} is not a usable attack on this creature. ${HINT}`});
+    if (!variants.length) { skipped.push({name: item.name, reason: `Needs Multiattack data: the data names attacks this creature cannot use: ${missing.join(', ') || 'none'}. ${HINT}`, kind: 'needs-data'}); continue; }
+    if (missing.length) skipped.push({name: item.name, reason: `Needs Multiattack data: part of it was dropped, ${missing.join(', ')} is not a usable attack on this creature. ${HINT}`, kind: 'needs-data'});
     const usable = variants.filter(v => v.every(c => c.option.affordable !== false));
     options.push({key: `multi.${item.id}`, itemId: item.id, name: 'Multiattack', kind: 'multi', slot: 'action', variants: usable.length ? usable : variants, melee: variants.flat().every(c => c.option.melee), leveled: false, affordable: usable.length > 0});
   }
@@ -211,6 +270,8 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
   const rect = scene.dimensions?.sceneRect;
   const out = new Map();
   let combat = null;
+  const sneakUsed = new Set(), survivedOnce = new Set(), reactLog = [], surviveLog = [];
+  const featsOf = actor => readFeatures(asArray(actor.items));
   const cellOf = td => grid.getOffset({x: td.x + 1, y: td.y + 1});
   const topLeft = cell => grid.getTopLeftPoint(cell);
   const center = cell => grid.getCenterPoint(cell);
@@ -296,15 +357,57 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
     return results;
   }
 
+  /** An ally of td (same side, standing, not incapacitated) within 5 ft of tt. */
+  function allyNear(td, tt) {
+    const box = x => ({cell: cellOf(x), w: unitW(x), h: unitH(x)});
+    for (const o of tokens.values()) {
+      if (o.id === td.id || o.id === tt.id || meta.get(o.id)?.side !== meta.get(td.id)?.side || stateOf(o) !== 'up') continue;
+      if (INCAPACITATING.some(st => o.actor.statuses?.has?.(st))) continue;
+      if (gapFt(box(o), box(tt), cellFt) <= 5) return true;
+    }
+    return false;
+  }
+  /**
+   * The target's reaction against an attack that hit (Shield, Absorb Elements, Parry style), once a round (the engine's reaction pool).
+   * `kind` 'acBonus' is judged on the attack roll; 'damage' on the damage about to be applied (halveDamage, reduceDamage).
+   * Returns {name, why, missed?, multiplier?, effects} or null. Uses and spell slots are spent through dnd5e's own activity use.
+   */
+  async function reactionAgainst(td, tt, c) {
+    if (!c.spent || c.spent.has(tt.id) || stateOf(tt) !== 'up' || INCAPACITATING.some(st => tt.actor.statuses?.has?.(st))) return null;
+    for (const rx of featsOf(tt.actor).reactions) {
+      const kind = rx.effect.kind;
+      if ((c.kind === 'acBonus') !== (kind === 'acBonus')) continue;
+      if (rx.attackKind === 'melee' && !c.melee || rx.attackKind === 'ranged' && c.melee) continue;
+      const ritem = tt.actor.items.get(rx.item.id);
+      const ract = ritem?.system?.activities?.get?.(rx.activityId) ?? asArray(ritem?.system?.activities).find(x => (x._id ?? x.id) === rx.activityId);
+      if (!ritem || !affordable(tt.actor, ritem, ract ?? {})) continue;
+      const hp = hpOf(tt.actor);
+      let reduction = 0;
+      if (kind === 'reduceDamage') { try { reduction = (await new env.Roll(rx.effect.formula, tt.actor.getRollData?.() ?? {}).evaluate()).total; } catch { reduction = 0; } }
+      const covered = kind !== 'halveDamage' || !rx.effect.types?.length || (c.dmgTypes ?? []).some(t => rx.effect.types.includes(t));
+      const d = decideReaction({effect: rx.effect, total: c.total, ac: c.ac, nat20: c.nat20, damage: c.amount, hp, reduction, typeCovered: covered});
+      if (!d.use) continue;
+      if (ract) { const used = await ract.use({subsequentActions: false, create: {measuredTemplate: false}, ...c.roll}, {configure: false}, {create: false}); if (!used) continue; }
+      c.spent.add(tt.id);
+      const effects = ract && effectLinks(ract).length ? await applyEffects(tt, tt, ritem, ract, null) : [];
+      const out = {actorId: tt.id, name: ritem.name, kind, why: d.why, effects};
+      if (kind === 'acBonus') out.missed = true;
+      else out.multiplier = kind === 'halveDamage' ? 0.5 : Math.max(0, (c.amount - Math.min(c.amount, reduction)) / c.amount);
+      return out;
+    }
+    return null;
+  }
+
   function snapshot(td) {
     const a = td.actor, sys = a.system, m = meta.get(td.id);
     const acts = readActions(a);
+    const feat = readFeatures(asArray(a.items));
     const saves = Object.fromEntries(Object.entries(sys.abilities ?? {}).map(([k, v]) => [k, Number(v?.save?.value ?? v?.mod ?? 0)]));
     return {
       id: td.id, name: td.name, img: td.texture?.src ?? '', initiative: combat?.combatants?.find?.(c => c.tokenId === td.id)?.initiative ?? null, side: m.side, params: m.params, cell: cellOf(td), w: unitW(td), h: unitH(td),
       hp: sys.attributes.hp.value, maxHp: sys.attributes.hp.max, tempHp: sys.attributes.hp.temp ?? 0, ac: sys.attributes.ac?.value ?? 10,
-      speedFt: speedOf(sys.attributes.movement).ft, speedAssumed: speedOf(sys.attributes.movement).assumed, state: stateOf(td), statuses: [...(a.statuses ?? [])], concentrating: Boolean(a.statuses?.has?.('concentrating')), conds: condsOf(a), escape: escapeOf(a), immune: conditionImmunities(a), saves,
-      options: acts.options, skipped: acts.skipped, multi: multiattackProblems(a), legendary: sys.resources?.legact?.max > 0 ? {max: sys.resources.legact.max, value: sys.resources.legact.value ?? Math.max(0, sys.resources.legact.max - (sys.resources.legact.spent ?? 0))} : null, deathSaves: makesDeathSaves(td), death: {success: sys.attributes.death?.success ?? 0, failure: sys.attributes.death?.failure ?? 0}
+      speedFt: speedOf(sys.attributes.movement).ft, speedAssumed: speedOf(sys.attributes.movement).assumed, state: stateOf(td), statuses: [...(a.statuses ?? [])], concentrating: Boolean(a.statuses?.has?.('concentrating')), conds: condsOf(a), fx: asArray(a.effects).map(e => ({fx: fxOf(e), e})).filter(x => x.fx).map(x => ({name: x.e.name, sourceId: x.fx.sourceId})), escape: escapeOf(a), immune: conditionImmunities(a), saves,
+      options: acts.options, skipped: acts.skipped, sneak: sneakInfo(a, feat), bonusMove: feat.bonusMove ? {dash: feat.bonusMove.dash, disengage: feat.bonusMove.disengage} : null, multi: multiattackProblems(a), legendary: sys.resources?.legact?.max > 0 ? {max: sys.resources.legact.max, value: sys.resources.legact.value ?? Math.max(0, sys.resources.legact.max - (sys.resources.legact.spent ?? 0))} : null, deathSaves: makesDeathSaves(td), death: {success: sys.attributes.death?.success ?? 0, failure: sys.attributes.death?.failure ?? 0}
     };
   }
 
@@ -358,6 +461,8 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
     async nextTurn() { mark('the next turn'); await chatGuard(() => combat.nextTurn()); return {round: combat.round, id: combat.combatant?.tokenId}; },
     /** Deletes the sim's combat. Never Combat#endCombat: in V14 that opens an "End Combat?" dialog and waits for an answer. */
     async end() { mark('ending the combat'); if (combat) { const c = combat; combat = null; try { await chatGuard(() => c.delete()); } catch (err) { console.warn(`${MODULE_ID} | could not delete the sim combat (Reset scene… removes it)`, err); } } },
+    /** A new turn for a creature: its once-a-turn riders (Sneak Attack) are available again. */
+    beginTurn(id) { sneakUsed.delete(id); },
     sleep: ms => new Promise(r => setTimeout(r, ms)),
     async focus(id) {
       const td = tokens.get(id);
@@ -499,6 +604,21 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
           const after = tt.actor.system.attributes.hp.value;
           return {ok: true, type, details, targetHp: {before: hpBefore, after}, hpTotalBefore: before};
         };
+        if (option.kind === 'surge') { const hp = tt.actor.system.attributes.hp.value; return {ok: true, type: 'surge', details: {}, targetHp: {before: hp, after: hp}}; }
+        if (option.kind === 'buff') {
+          const hp = tt.actor.system.attributes.hp.value;
+          if (option.buff?.mode === 'enchant') {
+            const weapon = tt.actor.items.get(extra.enchantItemId);
+            if (!weapon) return {ok: false, reason: 'The weapon to enchant is no longer there.'};
+            const ok = activity.canEnchant?.(weapon);
+            if (ok !== undefined && ok !== true && !(Array.isArray(ok) && !ok.length)) return {ok: false, reason: 'The weapon cannot take this enchantment.'};
+            const conc = asArray(td.actor.effects).find(e => e.statuses?.has?.('concentrating'));
+            const made = await activity.applyEnchantment?.(option.buff.profileId, weapon, {concentration: conc, strict: false});
+            return {ok: true, type: 'buff', details: {enchanted: weapon.name}, targetHp: {before: hp, after: hp}, effects: [{targetId: tt.id, name: made?.name ?? option.buff.effectNames?.[0] ?? option.name, statuses: [], applied: Boolean(made), ...(made ? {} : {reason: 'the enchantment could not be applied'}), rounds: null}]};
+          }
+          const effects = await applyEffects(td, tt, item, activity, null);
+          return {ok: true, type: 'buff', details: {}, targetHp: {before: hp, after: hp}, effects};
+        }
         if (option.kind === 'heal') {
           const rolls = await activity.rollDamage({...roll}, noDialog, msg);
           if (!rolls?.length) return {ok: false, reason: 'The healing roll returned nothing.'};
@@ -517,14 +637,41 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
           const a = attack?.[0];
           if (!a) return {ok: false, reason: 'The attack roll returned nothing.'};
           const ac = tt.actor.system.attributes.ac?.value ?? 10;
-          const nat = Boolean(a.isCritical), fumble = Boolean(a.isFumble), hit = nat || (!fumble && a.total >= ac);
+          const nat = Boolean(a.isCritical), fumble = Boolean(a.isFumble);
+          let hit = nat || (!fumble && a.total >= ac);
           const crit = nat || (hit && mods.autoCrit);
           let dmg = 0, dt = [];
+          const reactions = [];
+          // Reaction against the hit (Shield style): used only when it turns the hit into a miss, once a round.
+          if (hit && !nat && rules.aiUseReactions !== false) {
+            const rx = await reactionAgainst(td, tt, {kind: 'acBonus', total: a.total, ac, nat20: nat, melee: option.melee, spent: extra.reactions, roll});
+            if (rx) { reactions.push(rx); if (rx.missed) hit = false; }
+          }
+          let sneak = null;
           if (hit) {
             const rolls = await activity.rollDamage({isCritical: crit, ...roll}, noDialog, msg);
-            if (rolls?.length) { await apply(rolls, 1, crit); dt = types(rolls); }
+            if (rolls?.length) {
+              dt = types(rolls);
+              let mult = 1;
+              if (!reactions.length && rules.aiUseReactions !== false) {
+                const amount = Math.max(0, tt.actor.calculateDamage?.(damageList(rolls, env), {multiplier: 1})?.amount ?? 0);
+                const rx = await reactionAgainst(td, tt, {kind: 'damage', amount, dmgTypes: dt, melee: option.melee, spent: extra.reactions, roll});
+                if (rx) { reactions.push(rx); mult = rx.multiplier; }
+              }
+              await apply(rolls, mult, crit);
+            }
+            const fs = featsOf(td.actor).sneak;
+            if (fs && item.type === 'weapon' && tt.actor.system.attributes.hp.value >= 0) {
+              const verdict = sneakApplies({advantage: mods.adv, disadvantage: mods.dis, allyAdjacent: allyNear(td, tt), weaponOk: item.system?.properties?.has?.('fin') || !option.melee, used: sneakUsed.has(td.id)});
+              if (verdict.applies) {
+                const sact = fs.item.system?.activities?.get?.(fs.activity) ?? asArray(fs.item.system?.activities).find(x => (x._id ?? x.id) === fs.activity);
+                const srolls = sact ? await sact.rollDamage({isCritical: crit, ...roll}, noDialog, msg) : null;
+                if (srolls?.length) { sneakUsed.add(td.id); await apply(srolls, 1, crit); sneak = {name: fs.item.name, why: verdict.why, types: types(srolls)}; }
+              }
+            }
           }
-          const r = await finish('attack', {total: a.total, ac, hit, crit, fumble, damage: 0, damageTypes: dt, roll: mods.adv ? 'advantage' : mods.dis ? 'disadvantage' : mods.flat ? 'normal' : 'normal', reasons: [...mods.advantage, ...mods.disadvantage], autoCrit: Boolean(mods.autoCrit && !nat && hit)});
+          const r = await finish('attack', {total: a.total, ac, hit, crit, fumble, damage: 0, damageTypes: dt, roll: mods.adv ? 'advantage' : mods.dis ? 'disadvantage' : mods.flat ? 'normal' : 'normal', reasons: [...mods.advantage, ...mods.disadvantage], autoCrit: Boolean(mods.autoCrit && !nat && hit), ...(sneak ? {sneak} : {})});
+          r.reactions = reactions;
           dmg = Math.max(0, r.hpTotalBefore - hpOf(tt.actor));
           r.details.damage = dmg;
           r.effects = [];
@@ -599,8 +746,28 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
     try { amount = t.actor.calculateDamage?.(list, {multiplier, ...applyOpts})?.amount ?? null; } catch { amount = null; }
     if (amount === null) amount = list.reduce((n, d) => n + Math.max(0, d.value), 0) * multiplier;
     await t.actor.applyDamage(list, {multiplier, isDelta: true, ...applyOpts});
+    await surviveCheck(t, {amount, hp0, temp0});
     await deathRules(t, {amount, hp0, temp0, crit});
     await concentrationCheck(t, amount);
+  }
+
+
+  /**
+   * Survive-at-1-HP (Relentless Endurance style): damage that would take a creature to 0 HP leaves it at 1 HP instead, once (the
+   * item's own uses; an item without uses once per run), unless the damage is over its limit or kills outright (2024 rules).
+   */
+  async function surviveCheck(t, {amount, hp0, temp0}) {
+    const a = t.actor;
+    if (!(amount > 0) || a.system.attributes.hp.value > 0) return;
+    const sv = featsOf(a).survive;
+    if (!sv) return;
+    const u = sv.item.system?.uses, limited = Number(u?.max) > 0;
+    if (limited ? !(u.value > 0) : survivedOnce.has(t.id)) return;
+    const verdict = surviveApplies({amount: Math.max(0, amount - temp0), hp: hp0, max: a.system.attributes.hp.max, maxDamage: sv.maxDamage});
+    if (!verdict.applies) { surviveLog.push({targetId: t.id, name: sv.item.name, used: false, why: verdict.why}); return; }
+    await a.update({'system.attributes.hp.value': 1});
+    if (limited) await sv.item.update({'system.uses.spent': (u.spent ?? 0) + 1}); else survivedOnce.add(t.id);
+    surviveLog.push({targetId: t.id, name: sv.item.name, used: true, why: verdict.why});
   }
 
   const concLog = [];
@@ -659,9 +826,9 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
   }
   const performInner = api.perform;
   api.perform = async (...args) => {
-    concLog.length = 0;
+    concLog.length = 0; surviveLog.length = 0;
     const res = await performInner(...args);
-    if (res?.ok) res.concentration = concLog.splice(0);
+    if (res?.ok) { res.concentration = concLog.splice(0); res.survives = surviveLog.splice(0); }
     return res;
   };
   api.combat = () => combat;

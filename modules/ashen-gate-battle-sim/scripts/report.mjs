@@ -1,4 +1,5 @@
 /** Builds the post-combat report from the event log (so it is the same at every speed). Pure. */
+import {skipLabel} from './skips.mjs';
 import {describe} from './log.mjs';
 import {OBJECTIVES} from './objectives.mjs';
 
@@ -49,7 +50,7 @@ export function buildReport(events) {
     else if (ev.kind === 'write') writes.push(ev);
     else if (ev.kind === 'skipped') {
       skipped++;
-      const row = skippedRows.get(ev.reason) ?? {reason: ev.reason, count: 0, creatures: new Set()};
+      const row = skippedRows.get(ev.reason) ?? {reason: ev.reason, kind: ev.skipKind ?? 'unsupported', count: 0, creatures: new Set()};
       row.count++; row.creatures.add(ev.actor?.name ?? ''); skippedRows.set(ev.reason, row);
     }
     else if (ev.kind === 'roundEnd') {
@@ -79,7 +80,7 @@ export function buildReport(events) {
   }
   sides.sort((a, b) => (b.key === winner) - (a.key === winner));
   const objectiveRounds = [...objRounds.values()].sort((x, y) => x.round - y.round);
-  return {objectiveRounds, winner: end?.winner ?? null, winnerName: end?.winnerName ?? null, reason: end?.reason ?? 'The run did not finish.', stopped: Boolean(end?.stopped), rounds, firstFall, skipped, needsMulti, effects: [...fx.values()], skippedTable: [...skippedRows.values()].map(r => ({reason: r.reason, count: r.count, creatures: [...r.creatures].filter(Boolean).sort()})).sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason)), writes: writes.map(w => ({verdict: w.verdict, text: w.text, actor: w.actor, count: w.count})), sides, timeline: [...timeline.values()].sort((x, y) => x.round - y.round)};
+  return {objectiveRounds, winner: end?.winner ?? null, winnerName: end?.winnerName ?? null, reason: end?.reason ?? 'The run did not finish.', stopped: Boolean(end?.stopped), rounds, firstFall, skipped, needsMulti, effects: [...fx.values()], skippedTable: [...skippedRows.values()].map(r => ({reason: r.reason, kind: r.kind, label: skipLabel(r.kind), count: r.count, creatures: [...r.creatures].filter(Boolean).sort()})).sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason)), writes: writes.map(w => ({verdict: w.verdict, text: w.text, actor: w.actor, count: w.count})), sides, timeline: [...timeline.values()].sort((x, y) => x.round - y.round)};
 }
 
 /** Short plain text for the GM-only chat summary and for copying. */
@@ -100,7 +101,7 @@ export function summaryText(report) {
   if (report.needsMulti?.length) lines.push('', `Needs Multiattack data: ${report.needsMulti.map(n => n.creature).join(', ')}`);
   if (report.skippedTable?.length) {
     lines.push('', `Skipped actions (${report.skipped}):`);
-    for (const r of report.skippedTable) lines.push(`  ${r.reason} ${r.count} time${r.count === 1 ? '' : 's'}: ${r.creatures.join(', ')}`);
+    for (const r of report.skippedTable) lines.push(`  [${r.label}] ${r.reason} ${r.count} time${r.count === 1 ? '' : 's'}: ${r.creatures.join(', ')}`);
   } else if (report.skipped) lines.push(`${report.skipped} action${report.skipped === 1 ? ' was' : 's were'} skipped (see the running report).`);
   if (report.writes?.length) {
     lines.push('', `Writes to real actors (${report.writes.length}):`);

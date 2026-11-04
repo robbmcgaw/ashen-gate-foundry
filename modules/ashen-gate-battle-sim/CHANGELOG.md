@@ -1,3 +1,23 @@
+## 0.7.1 — 2026-11-04
+
+**Reactions, survive at 1 HP, Sneak Attack, Action Surge and Cunning Action.**
+
+- **Flags** `reaction`, `onDefeat` (surviveAt), `sneakAttack`, `extraAction` and `bonusMove` under `flags.ashen-gate-battle-sim` on the feature Item, with closed shapes. An invalid flag is ignored and listed as Needs data; the content validator (`scripts/validate-content.mjs`) fails on it. `reaction` and `onDefeat` follow the draft combat data contract; `halveDamage`, an optional `maxDamage` and the other three flags are additions (see the PR).
+- **From dnd5e data first.** Imported player characters carry no flags, so each feature is also read from dnd5e's structure (activity type and activation, linked effects, uses, the item's identifier together with that structure). A name alone never counts; a feature the data does not explain needs the flag.
+- **Reactions** against an attack that hits, once a round (the pool opportunity attacks use): an AC bonus when it turns the hit into a miss, halve or reduce damage when it saves a quarter of the creature's HP or keeps it up. **Relentless:** 1 HP instead of 0, once, unless over its limit or killed outright. **Sneak Attack:** extra damage once a turn with advantage or an adjacent ally; the AI counts it. **Action Surge:** a second action after an attack. **Cunning Action:** Dash and Disengage as bonus actions.
+- Setup switches (on): defensive reactions, count Sneak Attack, extra action, bonus Dash and Disengage.
+- The shared ag-rules files are unchanged; the new logic is in `combat-flags.mjs` (not shared).
+- Check in Forge: see the README, Combat features.
+
+## 0.7.0 — 2026-11-04
+
+**Skipped actions are labelled, and Utility and Enchant features with effects are used.**
+
+- **Labels.** A skipped action now says why: Not a combat action (Light, Mending, Prestidigitation, Detect Magic, Identify, Alarm, Guidance, Mage Hand, Minor Illusion, Purify Food and Drink, Stonecunning, Nystul's Magic Aura, Elementalism, See Invisibility, Disguise Self, and anything with an activation time of a minute or longer), Nothing to apply, Effect cannot be valued, Not supported in this version, or Needs data. The running report shows "[not a combat action]"; the Results table has a Kind column. Spare the Dying is labelled as covered by the Stabilize action.
+- **Generic effect rule.** A Utility or Enchant activity (action or bonus action) with linked effects is used on itself or an ally in range when its value, worked out only from the effect data (attack and damage bonuses, advantage on attacks, Armor Class, invisible, a weapon's magical bonus), over at most three rounds, is at least the best attack in the same slot. The effect is created on the sim copy by the same engine as conditions; uses, slots and the action are spent by dnd5e. Not while concentrating on something else, not twice on the same target. Changes the sim cannot read are named, never guessed. Setup switch: Rules, Priority 5, "Use helpful effects" (on).
+- The shared ag-rules files are unchanged.
+- Check in Forge: see the README, Helpful effects.
+
 ## 0.6.1 — 2026-11-04
 
 **Bug fixes: heals, Multiattack choice and movement, and three log fixes.**

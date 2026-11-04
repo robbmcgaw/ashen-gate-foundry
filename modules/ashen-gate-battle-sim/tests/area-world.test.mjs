@@ -64,5 +64,5 @@ test('the report counts skipped actions by reason with the creatures they belong
   const r = buildReport(ev);
   assert.deepEqual(r.skippedTable.map(x => [x.count, x.creatures]), [[2, ['Brood', 'Dorran']], [1, ['Dorran']]]);
   const html = windowHtml({version: '0.2.0', tab: 'results', subtab: 'scene', speed: 'watch', draft: normalizeSetup({}, []), tokens: [], counts: {}, dirty: false, running: false, run: {status: 'finished', round: 1, events: []}, report: {...r, sides: [], timeline: [], writes: []}, scene: null, simScenes: [], blocked: '', runBlocked: ''});
-  assert.match(html, /Skipped actions/); assert.match(html, /<th scope="row">Reactions other than opportunity attacks/);
+  assert.match(html, /Skipped actions/); assert.match(html, /<td>Reactions other than opportunity attacks/);
 });
