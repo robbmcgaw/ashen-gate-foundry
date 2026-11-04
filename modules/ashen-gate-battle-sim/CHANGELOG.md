@@ -1,3 +1,12 @@
+## 0.7.0 — 2026-11-04
+
+**Skipped actions are labelled, and Utility and Enchant features with effects are used.**
+
+- **Labels.** A skipped action now says why: Not a combat action (Light, Mending, Prestidigitation, Detect Magic, Identify, Alarm, Guidance, Mage Hand, Minor Illusion, Purify Food and Drink, Stonecunning, Nystul's Magic Aura, Elementalism, See Invisibility, Disguise Self, and anything with an activation time of a minute or longer), Nothing to apply, Effect cannot be valued, Not supported in this version, or Needs data. The running report shows "[not a combat action]"; the Results table has a Kind column. Spare the Dying is labelled as covered by the Stabilize action.
+- **Generic effect rule.** A Utility or Enchant activity (action or bonus action) with linked effects is used on itself or an ally in range when its value, worked out only from the effect data (attack and damage bonuses, advantage on attacks, Armor Class, invisible, a weapon's magical bonus), over at most three rounds, is at least the best attack in the same slot. The effect is created on the sim copy by the same engine as conditions; uses, slots and the action are spent by dnd5e. Not while concentrating on something else, not twice on the same target. Changes the sim cannot read are named, never guessed. Setup switch: Rules, Priority 5, "Use helpful effects" (on).
+- The shared ag-rules files are unchanged.
+- Check in Forge: see the README, Helpful effects.
+
 ## 0.6.1 — 2026-11-04
 
 **Bug fixes: heals, Multiattack choice and movement, and three log fixes.**

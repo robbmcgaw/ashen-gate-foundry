@@ -75,7 +75,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     };
     const markers = hasObjectives ? (await world.markers?.() ?? []) : [];
     return {cellFt: grid.cellFt, creatures, grid, reachFor, lastTargets, objectives: {sides: Object.fromEntries(objSides.map(s => [s.key, s.objective])), markers, freed: memory.freed}, rescueHorizon: Number(rules.rescueHorizon ?? 2), legendaryMinPct: Number(rules.legendaryMinPct ?? 50),
-      ai: {skipDying: rules.aiSkipDying !== false, finishLow: rules.aiFinishLow !== false, stabilize: rules.aiStabilize !== false, selfHealFlee: rules.aiSelfHealFlee !== false, healerSafe: rules.aiHealerSafe !== false, valueEffects: rules.aiValueEffects !== false, breakConcentration: rules.aiBreakConcentration !== false, rescueSafe: rules.aiRescueSafe !== false}, friendlyFire: {avoid: rules.avoidFriendlyFire !== false, weight: Number(rules.allyWeight ?? 1), margin: Number(rules.allyMargin ?? 20)}};
+      ai: {skipDying: rules.aiSkipDying !== false, finishLow: rules.aiFinishLow !== false, stabilize: rules.aiStabilize !== false, selfHealFlee: rules.aiSelfHealFlee !== false, healerSafe: rules.aiHealerSafe !== false, valueEffects: rules.aiValueEffects !== false, breakConcentration: rules.aiBreakConcentration !== false, rescueSafe: rules.aiRescueSafe !== false, useEffects: rules.aiUseEffects !== false}, friendlyFire: {avoid: rules.avoidFriendlyFire !== false, weight: Number(rules.allyWeight ?? 1), margin: Number(rules.allyMargin ?? 20)}};
   }
   const find = (v, id) => v.creatures.find(c => c.id === id);
   const nameMap = (creatures, markers) => new Map([...creatures, ...markers].map(x => [x.id, x.name]));
@@ -102,10 +102,10 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
     if (choice.option.kind === 'multi') return actMulti(me, choice);
     await gate();
     if (rules.pan && speed() === 'watch') await world.focus(me.id);
-    const res = await world.perform(me.id, choice.option, choice.targetId, {opportunity, targetIds: choice.targetIds});
+    const res = await world.perform(me.id, choice.option, choice.targetId, {opportunity, targetIds: choice.targetIds, enchantItemId: choice.enchantItemId});
     if (!res?.ok) {
       unusable.add(`${me.id}:${choice.option.key}`);
-      emit({kind: 'skipped', actor: who(me), what: choice.option.name, reason: res?.reason ?? 'It could not be used.'});
+      emit({kind: 'skipped', actor: who(me), what: choice.option.name, reason: res?.reason ?? 'It could not be used.', skipKind: 'unsupported'});
       return;
     }
     if (choice.option.kind === 'free') memory.freed.add(choice.targetId);
@@ -309,7 +309,7 @@ export function createEngine({world, setup, speed = () => 'watch', onEvent = () 
             variants: o.variants?.map(v => v.map(x => ({count: x.count, option: {name: x.option.name}})))})),
           skipped: c.skipped ?? [], multi: c.multi ?? []}))});
       for (const c of v0.creatures) if (c.speedAssumed) emit({kind: 'note', actor: who(c), text: `${c.name} has no walking or flying speed set, so the sim assumes 30 ft. Set its speed on the record if that is wrong.`});
-      for (const c of v0.creatures) for (const s of c.skipped ?? []) emit({kind: 'skipped', actor: who(c), what: s.name, reason: s.reason});
+      for (const c of v0.creatures) for (const s of c.skipped ?? []) emit({kind: 'skipped', actor: who(c), what: s.name, reason: s.reason, skipKind: s.kind ?? 'unsupported'});
       await gate();
       // Surprised is chosen per side (none, one or several). dnd5e's Surprised condition gives disadvantage on the initiative roll
       // and is removed once initiative is rolled; nobody's turn is skipped.

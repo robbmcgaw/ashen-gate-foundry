@@ -23,7 +23,7 @@ test('data: a structured legendary activity becomes a legendary option with its 
   const o = buildOption({getRollData: () => ({})}, item, act('attack', 2)).option;
   assert.equal(o.slot, 'legendary'); assert.equal(o.cost, 2);
   assert.equal(buildOption({getRollData: () => ({})}, item, act('attack', undefined)).option.cost, 1);
-  assert.match(buildOption({getRollData: () => ({})}, item, act('utility', 1)).skip, /Utility activities/);
+  assert.match(buildOption({getRollData: () => ({})}, item, act('utility', 1)).skip, /no linked effect/);
   assert.match(describeOption(o), /legendary action, cost 2/);
 });
 

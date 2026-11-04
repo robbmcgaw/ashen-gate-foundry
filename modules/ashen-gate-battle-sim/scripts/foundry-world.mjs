@@ -10,6 +10,8 @@ import {isolateActor} from './isolate.mjs';
 import {AREA_SHAPES} from './area.mjs';
 import {validMultiattack, saveEndsProblems, validSaveEnds} from './ag-rules-contracts.mjs';
 import {expandMultiattack} from './ag-rules-multiattack.mjs';
+import {notCombat, activationSkip} from './skips.mjs';
+import {readEffects, hasValue} from './effect-rule.mjs';
 import {attackMods, autoFailSave, effectLinks, escapeInfo, expiryOf, conditionImmunities, effectDue, planEffectApplication, saveOutcome, deathDamageOutcome, ESCAPABLE, INCAPACITATING} from './ag-rules-conditions.mjs';
 
 const SUPPORTED = new Set(['attack', 'save', 'damage', 'heal']);
@@ -17,7 +19,7 @@ const SKIP_REASONS = {
   cast: 'Cast activities are not supported in this version.', check: 'Ability check activities are not supported in this version (an escape DC is read only from a check activity with a numeric DC and no activation).',
   enchant: 'Enchant activities are not supported in this version.', forward: 'Forward activities are not supported in this version.',
   summon: 'Summoning is not supported in this version.', teleport: 'Teleport activities are not supported in this version.',
-  transform: 'Transform activities are not supported in this version.', utility: 'Utility activities are not supported in this version.'
+  transform: 'Transform activities are not supported in this version.'
 };
 const asArray = c => (c?.values ? [...c.values()] : Array.isArray(c) ? c : []);
 
@@ -58,14 +60,19 @@ const num = v => (Number.isFinite(Number(v)) ? Number(v) : null);
  */
 export function buildOption(actor, item, activity) {
   const type = activity.type;
-  if (!SUPPORTED.has(type)) return {skip: SKIP_REASONS[type] ?? `${type} activities are not supported in this version.`};
+  const nc = notCombat(item, activity);
+  if (nc) return {skip: nc.reason, kind: nc.kind};
   const act = activity.activation?.type;
   const slot = act === 'action' ? 'action' : act === 'bonus' ? 'bonus' : act === 'legendary' ? 'legendary' : null;
-  if (!slot) return {skip: act === 'reaction' ? 'Reactions other than opportunity attacks are not used in this version.' : act === 'lair' ? 'Lair actions are not used in this version.' : 'Only Action and Bonus Action features are used in this version.'};
-  if (type === 'utility') return {skip: 'Utility activities have no structured effect. If this heals, make it a Heal activity with the healing formula (see the module README).'};
+  if (type === 'utility' || type === 'enchant') {
+    if (!slot) { const s = activationSkip(act); return {skip: s.reason, kind: s.kind}; }
+    return buildBuff(actor, item, activity, slot);
+  }
+  if (!SUPPORTED.has(type)) return {skip: SKIP_REASONS[type] ?? `${type} activities are not supported in this version.`, kind: 'unsupported'};
+  if (!slot) { const s = activationSkip(act); return {skip: s.reason, kind: s.kind}; }
   const data = activity.getRollData?.({deterministic: true}) ?? actor.getRollData?.() ?? {};
   const avg = averageDamage(activity, data);
-  if (avg === null) return {skip: 'Its damage formula could not be read.'};
+  if (avg === null) return {skip: 'Its damage formula could not be read.', kind: 'needs-data'};
   const r = activity.range ?? {}, ir = item.system?.range ?? {};
   const units = r.units || ir.units || 'ft';
   const reach = Math.max(5, num(r.reach) ?? num(ir.reach) ?? 5);
@@ -80,14 +87,14 @@ export function buildOption(actor, item, activity) {
   const tpl = activity.target?.template ?? {};
   let area = null;
   if (tpl.type && (type === 'save' || type === 'damage')) {
-    if (!AREA_SHAPES.includes(tpl.type)) return {skip: `The ${tpl.type} area shape is not supported in this version.`};
+    if (!AREA_SHAPES.includes(tpl.type)) return {skip: `The ${tpl.type} area shape is not supported in this version.`, kind: 'unsupported'};
     const size = num(tpl.size);
-    if (!size) return {skip: 'Its area has no size.'};
+    if (!size) return {skip: 'Its area has no size.', kind: 'needs-data'};
     const selfOrigin = ['cone', 'line'].includes(tpl.type) || units === 'self' || !value;
     area = {shape: tpl.type, size, width: num(tpl.width) ?? 5, origin: selfOrigin ? 'self' : 'point'};
   }
   const option = {
-    key: `${item.id}.${activity.id}`, itemId: item.id, activityId: activity.id, name: item.name, kind: type, slot, cost: slot === 'legendary' ? Math.max(1, num(activity.activation?.value) ?? 1) : undefined, melee, reach: melee ? reach : undefined,
+    key: `${item.id}.${activity.id}`, itemId: item.id, activityId: activity.id, name: item.name, kind: type, itemType: item.type, slot, cost: slot === 'legendary' ? Math.max(1, num(activity.activation?.value) ?? 1) : undefined, melee, reach: melee ? reach : undefined,
     range, selfOnly: units === 'self', leveled: item.type === 'spell' && (item.system?.level ?? 0) > 0,
     toHit: toHit ?? 4, estimated: type === 'attack' && toHit === null, avg,
     saveDc: num(activity.save?.dc?.value) ?? 10, saveAbility: ability ?? 'dex', onSave: activity.damage?.onSave ?? 'none',
@@ -96,6 +103,39 @@ export function buildOption(actor, item, activity) {
   };
   return {option};
 }
+
+/** Average of an effect-change formula against the actor's roll data, or null. */
+const changeAvg = (actor, activity) => { const data = activity.getRollData?.({deterministic: true}) ?? actor.getRollData?.() ?? {}; return f => { const n = Number(f); return Number.isFinite(n) && String(f).trim() !== '' ? n : averageOf(String(f ?? ''), data); }; };
+const changesOf = e => { const c = e?.system?.changes ?? e?.changes ?? []; return (c?.values ? [...c.values()] : Array.isArray(c) ? c : []).map(x => ({key: x.key, type: x.type, mode: x.mode, value: x.value})); };
+
+/**
+ * A Utility or Enchant activity whose linked ActiveEffects help someone (the generic effect rule). The changes the sim can read
+ * (attack and damage bonuses, advantage on attacks, AC, a weapon's magical bonus) give the option a value; an effect with no
+ * readable change is skipped with the reason. Effects on an enemy and transform-style effects are not valued.
+ */
+function buildBuff(actor, item, activity, slot) {
+  const links = effectLinks(activity);
+  if (!links.length) return {skip: 'This Utility activity has no linked effect, so there is nothing the sim can apply. If it heals, make it a Heal activity with the healing formula (see the module README).', kind: 'no-effect'};
+  const effs = links.map(l => item.effects?.get?.(l.id));
+  if (effs.some(e => !e)) return {skip: `${item.name} links an effect it does not have.`, kind: 'needs-data'};
+  const affects = activity.target?.affects?.type ?? '';
+  if (affects === 'enemy') return {skip: 'Its effect lands on an enemy; the sim values only conditions that attacks and saves apply.', kind: 'cannot-value'};
+  const r = activity.range ?? {}, ir = item.system?.range ?? {};
+  const units = r.units || ir.units || (affects === 'self' ? 'self' : 'ft');
+  const value = num(r.value) ?? num(ir.value);
+  const selfOnly = affects === 'self' || units === 'self';
+  const range = selfOnly ? 0 : units === 'touch' || !value ? 5 : units === 'mi' ? 5280 * value : value;
+  const read = readEffects(effs.map(e => ({name: e.name, changes: changesOf(e), statuses: [...(e.statuses ?? [])], duration: e.duration})), changeAvg(actor, activity), {expiryOf});
+  if (type_isEnchant(activity) && !(read.parts.magical > 0)) return {skip: `Its enchantment changes (${read.ignored.join(', ') || 'none'}) are not something the sim can value, so it is not used.`, kind: 'cannot-value'};
+  if (!hasValue(read.parts)) return {skip: `Its effect changes (${read.ignored.join(', ') || 'none'}) are not something the sim can value, so it is not used.`, kind: 'cannot-value'};
+  const concentration = Boolean(activity.duration?.concentration) || Boolean(item.system?.properties?.has?.('concentration'));
+  return {option: {
+    key: `${item.id}.${activity.id}`, itemId: item.id, activityId: activity.id, name: item.name, kind: 'buff', slot, melee: false, range: range || 5, selfOnly,
+    leveled: item.type === 'spell' && (item.system?.level ?? 0) > 0, avg: 0, affordable: affordable(actor, item, activity),
+    buff: {mode: type_isEnchant(activity) ? 'enchant' : 'effect', parts: read.parts, rounds: read.rounds, understood: read.understood, ignored: read.ignored, concentration, effectNames: effs.map(e => e.name), profileId: links[0].id}
+  }};
+}
+const type_isEnchant = a => a.type === 'enchant';
 
 /** Can this activity be paid for right now (slot, uses)? Never throws. */
 export function affordable(actor, item, activity) {
@@ -157,7 +197,7 @@ export function readActions(actor) {
       // Riders belong to another activity of the same item: a save with effects, or a check with a numeric DC (the escape), and no activation.
       if (!activity.activation?.type && ((activity.type === 'save' && effectLinks(activity).length) || (activity.type === 'check' && escapeInfo(item)))) continue;
       const built = buildOption(actor, item, activity);
-      if (built.skip) { if (item.type !== 'feat' || acts.length) skipped.push({name: item.name, reason: built.skip}); continue; }
+      if (built.skip) { if (item.type !== 'feat' || acts.length) skipped.push({name: item.name, reason: built.skip, kind: built.kind ?? 'unsupported'}); continue; }
       built.option.affordable = affordable(actor, item, activity);
       options.push(built.option);
     }
@@ -166,10 +206,10 @@ export function readActions(actor) {
   for (const item of multi) {
     const flag = flagOf(item);
     const problem = multiattackProblems(actor).find(p => p.feature === item.name);
-    if (problem && !(flag && validMultiattack(flag) && /does not have/.test(problem.problem))) { skipped.push({name: item.name, reason: `Needs Multiattack data: ${problem.problem}. ${HINT}`}); continue; }
+    if (problem && !(flag && validMultiattack(flag) && /does not have/.test(problem.problem))) { skipped.push({name: item.name, reason: `Needs Multiattack data: ${problem.problem}. ${HINT}`, kind: 'needs-data'}); continue; }
     const {variants, missing} = expandMultiattack(flag, singles);
-    if (!variants.length) { skipped.push({name: item.name, reason: `Needs Multiattack data: the data names attacks this creature cannot use: ${missing.join(', ') || 'none'}. ${HINT}`}); continue; }
-    if (missing.length) skipped.push({name: item.name, reason: `Needs Multiattack data: part of it was dropped, ${missing.join(', ')} is not a usable attack on this creature. ${HINT}`});
+    if (!variants.length) { skipped.push({name: item.name, reason: `Needs Multiattack data: the data names attacks this creature cannot use: ${missing.join(', ') || 'none'}. ${HINT}`, kind: 'needs-data'}); continue; }
+    if (missing.length) skipped.push({name: item.name, reason: `Needs Multiattack data: part of it was dropped, ${missing.join(', ')} is not a usable attack on this creature. ${HINT}`, kind: 'needs-data'});
     const usable = variants.filter(v => v.every(c => c.option.affordable !== false));
     options.push({key: `multi.${item.id}`, itemId: item.id, name: 'Multiattack', kind: 'multi', slot: 'action', variants: usable.length ? usable : variants, melee: variants.flat().every(c => c.option.melee), leveled: false, affordable: usable.length > 0});
   }
@@ -303,7 +343,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
     return {
       id: td.id, name: td.name, img: td.texture?.src ?? '', initiative: combat?.combatants?.find?.(c => c.tokenId === td.id)?.initiative ?? null, side: m.side, params: m.params, cell: cellOf(td), w: unitW(td), h: unitH(td),
       hp: sys.attributes.hp.value, maxHp: sys.attributes.hp.max, tempHp: sys.attributes.hp.temp ?? 0, ac: sys.attributes.ac?.value ?? 10,
-      speedFt: speedOf(sys.attributes.movement).ft, speedAssumed: speedOf(sys.attributes.movement).assumed, state: stateOf(td), statuses: [...(a.statuses ?? [])], concentrating: Boolean(a.statuses?.has?.('concentrating')), conds: condsOf(a), escape: escapeOf(a), immune: conditionImmunities(a), saves,
+      speedFt: speedOf(sys.attributes.movement).ft, speedAssumed: speedOf(sys.attributes.movement).assumed, state: stateOf(td), statuses: [...(a.statuses ?? [])], concentrating: Boolean(a.statuses?.has?.('concentrating')), conds: condsOf(a), fx: asArray(a.effects).map(e => ({fx: fxOf(e), e})).filter(x => x.fx).map(x => ({name: x.e.name, sourceId: x.fx.sourceId})), escape: escapeOf(a), immune: conditionImmunities(a), saves,
       options: acts.options, skipped: acts.skipped, multi: multiattackProblems(a), legendary: sys.resources?.legact?.max > 0 ? {max: sys.resources.legact.max, value: sys.resources.legact.value ?? Math.max(0, sys.resources.legact.max - (sys.resources.legact.spent ?? 0))} : null, deathSaves: makesDeathSaves(td), death: {success: sys.attributes.death?.success ?? 0, failure: sys.attributes.death?.failure ?? 0}
     };
   }
@@ -499,6 +539,20 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
           const after = tt.actor.system.attributes.hp.value;
           return {ok: true, type, details, targetHp: {before: hpBefore, after}, hpTotalBefore: before};
         };
+        if (option.kind === 'buff') {
+          const hp = tt.actor.system.attributes.hp.value;
+          if (option.buff?.mode === 'enchant') {
+            const weapon = tt.actor.items.get(extra.enchantItemId);
+            if (!weapon) return {ok: false, reason: 'The weapon to enchant is no longer there.'};
+            const ok = activity.canEnchant?.(weapon);
+            if (ok !== undefined && ok !== true && !(Array.isArray(ok) && !ok.length)) return {ok: false, reason: 'The weapon cannot take this enchantment.'};
+            const conc = asArray(td.actor.effects).find(e => e.statuses?.has?.('concentrating'));
+            const made = await activity.applyEnchantment?.(option.buff.profileId, weapon, {concentration: conc, strict: false});
+            return {ok: true, type: 'buff', details: {enchanted: weapon.name}, targetHp: {before: hp, after: hp}, effects: [{targetId: tt.id, name: made?.name ?? option.buff.effectNames?.[0] ?? option.name, statuses: [], applied: Boolean(made), ...(made ? {} : {reason: 'the enchantment could not be applied'}), rounds: null}]};
+          }
+          const effects = await applyEffects(td, tt, item, activity, null);
+          return {ok: true, type: 'buff', details: {}, targetHp: {before: hp, after: hp}, effects};
+        }
         if (option.kind === 'heal') {
           const rolls = await activity.rollDamage({...roll}, noDialog, msg);
           if (!rolls?.length) return {ok: false, reason: 'The healing roll returned nothing.'};
