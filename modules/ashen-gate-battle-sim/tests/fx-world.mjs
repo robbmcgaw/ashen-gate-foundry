@@ -33,7 +33,7 @@ export function mkScene({worldRules = {}, immune = [], ac = 12, attackTotal = 18
   const checkAct = escapeDc ? {id: 'c1', type: 'check', activation: {type: ''}, check: {ability: 'str', associated: new Set(['ath', 'acr']), dc: {formula: String(escapeDc)}}} : null;
   const saveAct = {id: 's1', type: 'save', activation: {type: 'action'}, effects: [link('blind', linkOnSave)], save: {ability: new Set(['dex']), dc: {value: 13}}, damage: {parts: [1], onSave: 'half'}, duration: {concentration: spellConcentration}, uuid: 'Item.i2.Activity.s1',
     async use() { return {ok: true}; }, async rollDamage() { return roll(6); }, getAppliedEffectChanges: () => ({})};
-  const mkItem = (id, acts, flags = {}) => ({getFlag: (m, k) => flags[k], id, name: `[TEST] ${id}`, type: 'feat', uuid: `Item.${id}`, system: {activities: new Map(acts.map(a => [a.id, a]))}, effects: { get: k => effects[k] }});
+  const mkItem = (id, acts, flags = {}) => ({flags: {'ashen-gate-battle-sim': flags}, getFlag: (m, k) => flags[k], id, name: `[TEST] ${id}`, type: 'feat', uuid: `Item.${id}`, system: {activities: new Map(acts.map(a => [a.id, a]))}, effects: { get: k => effects[k] }});
   attacker.items.set('i1', mkItem('i1', [attackAct, ...(escapeDc ? [checkAct] : [])]));
   attacker.items.set('i2', mkItem('i2', [saveAct], saveEndsFlag === undefined ? {} : {saveEnds: saveEndsFlag}));
   attacker.items.set('i3', mkItem('i3', [{...attackAct, id: 'a3', effects: [link('grapple')]}, ...(checkAct ? [checkAct] : []), riderAct]));

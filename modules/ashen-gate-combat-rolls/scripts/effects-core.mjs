@@ -26,7 +26,8 @@ export function parseRowId(id) {
 /* ---------- reading ---------- */
 /**
  * A plain snapshot of an Item for the shared planner: its name, its flags and the ids of its effects, and its activities (the escape check). It deliberately has
- * no `getFlag`: Foundry's getFlag throws when Battle Sim is not active, so the shared rules fall back to the plain `flags` property (the contract's read rule).
+ * no `getFlag` (the shared rules read the flags as a plain property, so it makes no difference; the snapshot stays so the planner gets plain data whatever Foundry
+ * collection the Item's effects are in).
  */
 export function itemSnapshot(item) {
   const effs = item?.effects;
@@ -101,9 +102,7 @@ export function buildRows({kind, messageId, item, links, sourceId, targets, outc
       // The planner names the blocked statuses for an applied row only; for a fully immune row they are the ones the target is immune to.
       const blocked = p.blocked ?? (immune ? p.statuses.filter(x => (t.immune ?? []).includes(x)) : []);
       const saveEnds = p.saveEnds ?? null;
-      // The shared planner reads the flag through getFlag when the Item has it; the snapshot has none, so the "ignored and reported" text is worked out here.
-      const flag = item?.flags?.[CONTRACT_NAMESPACE]?.saveEnds;
-      const saveEndsProblem = p.apply && !saveEnds && flag !== undefined ? (saveEndsProblems(item)[0] ?? null) : null;
+      const saveEndsProblem = p.saveEndsProblem ?? null;
       rows.push({
         id, messageId, kind, targetKey: t.key, targetName: t.name, effectId: p.effectId, effectName: p.name, statuses: p.statuses ?? [], applies: p.applies ?? [], blocked,
         apply: p.apply, immune, partial: p.apply && blocked.length > 0,

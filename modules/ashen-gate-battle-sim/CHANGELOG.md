@@ -1,3 +1,9 @@
+## 0.9.1 — 2026-11-04
+
+**Fix: the shared rules no longer call getFlag.**
+
+- The shared rules files (`ag-rules-conditions.mjs`, `ag-rules-contracts.mjs`) read the Item's `saveEnds` flag as a plain property (`item.flags['ashen-gate-battle-sim'].saveEnds`), as the combat data contract says, instead of `getFlag`, which Foundry throws from when this module is not active. Results are the same when it is active. Combat Rolls carries the identical files (0.5.3), so its effects tray no longer depends on Battle Sim being on. A regression test uses an Item whose `getFlag` throws. No flags, settings or saved data changed.
+
 ## 0.9.0 — 2026-11-04
 
 **Run screen: Ladder, Armies and Table views, four speeds, and a collapsible log.**
