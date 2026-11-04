@@ -202,9 +202,9 @@ test('CH-12: Change portrait… / Change token art… for owners; observers get 
   assert.equal(await ACTIONS['art-change'](obs, {dataset: {art: 'portrait'}}), null);
 });
 
-test('GM-CO-04: Manager\'s skin is no longer copied onto the content on each render, except in a popped-out Hub', () => {
+for (const contract of ['ag-appearance/0.1-beta', 'ag-appearance/1']) test(`GM-CO-04 (${contract}): Manager\'s skin is no longer copied onto the content on each render, except in a popped-out Hub`, () => {
   const calls = [];
-  const appearance = {contract: 'ag-appearance/0.1-beta', applyTo: () => calls.push('applyTo')};
+  const appearance = {contract, applyTo: () => calls.push('applyTo')};
   const {sheet, content} = openHub({a: () => [], b: () => []}, {modules: {'ashen-gate-manager': {active: true, api: {appearance}}}});
   globalThis.document = {};
   sheet.element.ownerDocument = globalThis.document;
