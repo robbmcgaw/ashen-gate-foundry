@@ -25,7 +25,7 @@ import {APPLIED_STATUSES} from './roll-grants-table.mjs';
 import {saveText, findCastEntry} from './action-history-core.mjs';
 import {recordAction, openHistory, allEntries, entries, showAllEnabled} from './action-history.mjs';
 import {listHTML} from './action-history-core.mjs';
-import {CAST_WAIT, mayTakeCast, rollFollows, sameActivity, controlPatch, assignInto, copyPlain, castVerb, castSummaryLines, bypassReason} from './cast-core.mjs';
+import {CAST_WAIT, mayTakeCast, rollFollows, offersRows, sameActivity, controlPatch, assignInto, copyPlain, castVerb, castSummaryLines, bypassReason} from './cast-core.mjs';
 import {buildCastModel, patchFacts, CastUnsupported} from './cast-dnd5e.mjs';
 import {castBodyHTML} from './cast-view.mjs';
 import {normalizeLevel, buildTargetView, reasonChips, isRevealed} from './visibility-core.mjs';
@@ -294,6 +294,7 @@ function cancelPending() {
   if (s?.castReject) { const r = s.castReject; s.castResolve = s.castReject = null; r(); }
   clearCastTimers(s);
   session = null;
+  restoreFromTemplate();
 }
 
 /* ---------- cast step (0.43.0) ---------- */
@@ -334,6 +335,7 @@ async function castWith(base, activity, config, options) {
     if (s.model.empty) return config;
     promise = new Promise((resolve, reject) => { s.castResolve = resolve; s.castReject = reject; });
     cancelPending();
+    closer.reset();
     session = s;
     await showPanel();
   } catch (e) {
@@ -386,6 +388,7 @@ export function onPreTemplate(activity) {
   try {
     const s = session, p = panel;
     if (!panelEnabled() || !s || s.kind !== 'cast' || s.step !== 'using' || !sameActivity(s.activity, activity) || !p?.rendered || typeof p.minimize !== 'function') return;
+    if (!offersRows(s.activity)) { endCast(s); return; } // template-only or utility: nothing will be shown afterwards, so no window waits for it
     if (p.minimized === true) return; // the player's own choice stays
     templateHidden = {panel: p, session: s};
     Promise.resolve(p.minimize()).catch(() => { templateHidden = null; });
@@ -441,8 +444,15 @@ async function rollDamageFromCast(s) {
   } catch (e) { warnOnce('The damage roll could not start.', e); if (session === s) { s.rollRequested = false; s.error = 'The damage roll could not start. Use the Damage button on the chat card.'; panel?.render(); } return; }
   if (session === s && s.step === 'done') { s.rollRequested = false; panel?.render(); }
 }
-function finishCast(s) { if (session !== s || s.step !== 'using') return; clearCastTimers(s); s.step = 'done'; panel?.render(); }
-function castStalled(s) { if (session !== s || s.step !== 'using') return; s.step = 'stalled'; panel?.render(); }
+function finishCast(s) {
+  if (session !== s || s.step !== 'using') return;
+  clearCastTimers(s);
+  if (!offersRows(s.usedActivity ?? s.activity)) { endCast(s); return; } // nothing to roll or show: the chat card is the result
+  s.step = 'done'; panel?.render();
+}
+/** Ends a cast that has nothing more to offer: no timers, no minimized window left behind, the window closed. */
+function endCast(s) { clearCastTimers(s); if (session === s) session = null; s.step = 'closed'; restoreFromTemplate(); closer.reset(); closePanelQuietly(); }
+function castStalled(s) { if (session !== s || s.step !== 'using') return; restoreFromTemplate(); s.step = 'stalled'; panel?.render(); }
 /** The roll that follows a cast takes this window over; returns the cast summary it carries, or null when no cast of this activity is waiting. */
 function adoptCast(activity) {
   const s = session;
@@ -644,7 +654,7 @@ function doneNow() { closer.stop(); const s = session; if (s && s.step !== 'roll
 export function syncCloser() {
   const s = session;
   if (!s || !terminalState(s)) { closer.stop(); closer.key = ''; return; }
-  const hold = s.ui.menu || s.ui.hist || s.ui.ask || s.ui.fold || s.reroll?.busy;
+  const hold = s.ui.menu || s.ui.hist || (s.ui.ask && rerollSourcesFor(s).length > 0 && !s.reroll?.done) || s.ui.fold || s.reroll?.busy;
   if (hold) closer.pause(); else if (closer.paused) closer.resume();
   closer.start(`${s.id}:${s.step}:${s.attack?.hit.overall ?? ''}:${s.reroll?.source ?? ''}`);
 }
@@ -830,7 +840,7 @@ async function showPanel() {
   if (!panel || panel._destroyed) panel = new Cls({position: initialPosition()});
   await panel.render({force: true});
 }
-function closePanelQuietly() { try { const p = panel; if (p) { p.silent = true; p.close({force: true}).catch?.(() => {}); } } catch { /* nothing to close */ } }
+function closePanelQuietly() { closer.stop(); try { const p = panel; if (p) { p.silent = true; p.close({force: true}).catch?.(() => {}); } } catch { /* nothing to close */ } }
 function initialPosition() {
   const saved = safe(() => game.settings.get(ID, SETTING.POSITION), {});
   const vp = {width: globalThis.innerWidth ?? 1280, height: globalThis.innerHeight ?? 720};
@@ -869,7 +879,7 @@ function panelClass() {
       actions: {agpFallback: () => fallbackNow(), agpHelp: () => infoDialog('Combat Rolls Help', panelHelpHtml())}
     };
     async _renderHTML() { return panelHTML(session); }
-    _replaceHTML(html, content) { swapContent(content, html); }
+    _replaceHTML(html, content) { if (!html) { content.innerHTML = ''; queueMicrotask(() => { if (!session || !panelHTML(session)) closePanelQuietly(); }); return; } swapContent(content, html); }
     _onPosition(position) {
       super._onPosition?.(position);
       clearTimeout(positionTimer);
@@ -878,6 +888,7 @@ function panelClass() {
     _onClose(options) {
       super._onClose?.(options);
       if (panel === this) panel = null;
+      closer.reset();
       if (!this.silent) cancelPending();
     }
   };
@@ -1209,16 +1220,18 @@ function surfaceBody(s) {
   const heading = s.type === 'heal' ? 'Healing' : cards.length > 1 ? 'Targets' : 'Target';
   const inner = `${s.multi ? sequenceHTML(s.multi.run) : ''}${tilesHTML(tiles)}${contextHTML(contextModel(s, cards))}${resultHTML(resultModel(s))}${targetsHTML(cards, heading)}${effectsAskHTML(s)}${damageHTML(damageModel(s, p))}`
     + (fold ? foldHTML({open: s.ui.fold === true, label: 'Roll options', body: fold}) : '') + rerollBarHTML(bar);
-  return `<form class="agp-form" id="agp-form" data-agp-form autocomplete="off">${inner}</form>`;
+  return inner.trim() ? `<form class="agp-form" id="agp-form" data-agp-form autocomplete="off">${inner}</form>` : '';
 }
 function historyPop(s) {
   if (!s.ui.hist) return '';
   return historyPopHTML(listHTML(entries().slice(0, 5), {showWho: showAllEnabled()}), 'Open full history…');
 }
 function surfaceHTMLFor(s) {
+  const body = surfaceBody(s);
+  if (!body) return ''; // no rows to show: never an empty window
   const { f, status } = surfaceFooter(s);
   return surfaceHTML({step: s.step, head: {img: s.activity?.img || s.item?.img, title: s.item?.name ?? (s.type === 'heal' ? 'Healing' : 'Attack'), line: kindLine(s), gm: isGM(), historyOpen: s.ui.hist === true},
-    body: surfaceBody(s), footer: f, status, pop: historyPop(s)});
+    body, footer: f, status, pop: historyPop(s)});
 }
 
 function castDoneHTML(s) {
@@ -1253,7 +1266,7 @@ function multiHTMLFor(s) {
 }
 const CAST_STEPS = new Set(['cast', 'using', 'done', 'stalled']);
 export function panelHTML(s) {
-  if (!s) return '<div class="agp"><p>No roll.</p></div>';
+  if (!s) return ''; // no session: nothing to show, and the window closes instead of staying empty
   if (s.kind === 'multi') return multiHTMLFor(s);
   if (!CAST_STEPS.has(s.step)) return surfaceHTMLFor(s);
   const body = s.step === 'cast' ? castBodyHTML(s.model, s.error) : s.step === 'using' ? `<p class="agp-busy" role="status" aria-busy="true">${E(castVerb(s.activity).step === 'Cast' ? 'Casting…' : 'Using…')}</p>`

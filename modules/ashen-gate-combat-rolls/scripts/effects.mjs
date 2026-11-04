@@ -147,7 +147,7 @@ export async function propose(rows) {
       try { queue.mark(row.id, 'applied', await applyRow(row.id)); out.applied++; } catch (e) { queue.mark(row.id, 'pending', e?.message ?? String(e)); out.asked++; }
     } else out.asked++;
   }
-  if (queue.pending().length || out.added) await showTray();
+  if (queue.pending().length) await showTray(); // rows that are applied or skipped need no window
   return out;
 }
 async function showTray() {
