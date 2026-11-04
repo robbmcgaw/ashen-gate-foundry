@@ -10,7 +10,7 @@ import {isolateActor} from './isolate.mjs';
 import {AREA_SHAPES} from './area.mjs';
 import {validMultiattack, saveEndsProblems, validSaveEnds} from './ag-rules-contracts.mjs';
 import {expandMultiattack} from './ag-rules-multiattack.mjs';
-import {attackMods, autoFailSave, effectLinks, escapeInfo, expiryOf, conditionImmunities, effectDue, planEffectApplication, saveOutcome, ESCAPABLE, INCAPACITATING} from './ag-rules-conditions.mjs';
+import {attackMods, autoFailSave, effectLinks, escapeInfo, expiryOf, conditionImmunities, effectDue, planEffectApplication, saveOutcome, deathDamageOutcome, ESCAPABLE, INCAPACITATING} from './ag-rules-conditions.mjs';
 
 const SUPPORTED = new Set(['attack', 'save', 'damage', 'heal']);
 const SKIP_REASONS = {
@@ -622,12 +622,8 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
   async function deathRules(t, {amount, hp0, temp0, crit}) {
     const a = t.actor;
     if (!(amount > 0) || !makesDeathSaves(t)) return;
-    const max = a.system.attributes.hp.max, now = a.system.attributes.hp.value;
-    const had = a.system.attributes.death?.failure ?? 0;
-    let failure = had;
-    if (hp0 > 0 && now === 0) { if (amount - temp0 - hp0 >= max) failure = 3; }
-    else if (hp0 === 0 && now === 0) failure = amount >= max ? 3 : Math.min(3, had + (crit ? 2 : 1));
-    if (failure !== had) await a.update({'system.attributes.death.failure': failure});
+    const {failures, changed} = deathDamageOutcome({amount, hp0, temp0, now: a.system.attributes.hp.value, max: a.system.attributes.hp.max, failures: a.system.attributes.death?.failure ?? 0, crit});
+    if (changed) await a.update({'system.attributes.death.failure': failures});
   }
 
   /** At 0 HP a creature that makes death saves is unconscious (or dead after three failures); any other is dead. */

@@ -176,3 +176,18 @@ export function saveOutcome({total, dc, auto = null, lrLeft = null, lrAllowed = 
   if (!success && lrAllowed !== false && lrLeft > 0) { spendLegendary = true; success = true; legendary = {left: lrLeft - 1}; }
   return {success, spendLegendary, legendary};
 }
+
+/**
+ * The 2024 death-save consequences of damage, for a creature that makes death saves. `amount` is the damage actually dealt,
+ * `hp0` and `temp0` its hit points and temporary hit points before, `now` its hit points after, `max` its hit point maximum,
+ * `failures` its death save failures so far and `crit` whether the hit was a critical hit. Damage that drops a creature to 0 HP
+ * and leaves at least its maximum over kills it outright; damage at 0 HP is one failed death save (two for a critical hit),
+ * and damage of at least the maximum kills. Returns {failures, changed}; failures never pass 3.
+ */
+export function deathDamageOutcome({amount, hp0, temp0 = 0, now, max, failures = 0, crit = false}) {
+  if (!(amount > 0)) return {failures, changed: false};
+  let next = failures;
+  if (hp0 > 0 && now === 0) { if (amount - temp0 - hp0 >= max) next = 3; }
+  else if (hp0 === 0 && now === 0) next = amount >= max ? 3 : Math.min(3, failures + (crit ? 2 : 1));
+  return {failures: next, changed: next !== failures};
+}

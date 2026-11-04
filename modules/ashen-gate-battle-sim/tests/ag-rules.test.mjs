@@ -5,7 +5,7 @@ import * as conditions from '../scripts/ag-rules-conditions.mjs';
 import * as contracts from '../scripts/ag-rules-contracts.mjs';
 import * as multiattack from '../scripts/ag-rules-multiattack.mjs';
 
-const {effectDue, planEffectApplication, saveOutcome} = conditions;
+const {effectDue, planEffectApplication, saveOutcome, deathDamageOutcome} = conditions;
 
 test('each shared rules file exports a RULES_REVISION number', () => {
   for (const m of [conditions, contracts, multiattack]) assert.ok(Number.isInteger(m.RULES_REVISION) && m.RULES_REVISION >= 1);
@@ -120,4 +120,28 @@ test('saveOutcome: a failed save spends one Legendary Resistance and succeeds, r
 });
 test('saveOutcome: no uses left, none at all, or the rule switched off means the failure stands', () => {
   for (const o of [{lrLeft: 0}, {lrLeft: null}, {}, {lrLeft: 2, lrAllowed: false}]) assert.deepEqual(saveOutcome({total: 3, dc: 14, ...o}), {success: false, spendLegendary: false, legendary: null});
+});
+
+// ---------- deathDamageOutcome (cases from v030.test.mjs) ----------
+const dd = o => deathDamageOutcome({amount: 3, hp0: 0, temp0: 0, now: 0, max: 10, failures: 0, crit: false, ...o});
+test('deathDamageOutcome: damage at 0 HP is one failed death save, two for a critical hit, and the third is the last', () => {
+  assert.deepEqual(dd({}), {failures: 1, changed: true});
+  assert.deepEqual(dd({crit: true}), {failures: 2, changed: true});
+  assert.deepEqual(dd({failures: 2, amount: 1}), {failures: 3, changed: true});
+  assert.deepEqual(dd({failures: 2, crit: true}), {failures: 3, changed: true});
+});
+test('deathDamageOutcome: damage of at least the maximum at 0 HP kills', () => {
+  assert.deepEqual(dd({amount: 10}), {failures: 3, changed: true});
+  assert.deepEqual(dd({amount: 9}), {failures: 1, changed: true});
+});
+test('deathDamageOutcome: massive damage that drops a creature to 0 HP kills when the leftover reaches the maximum', () => {
+  assert.deepEqual(dd({hp0: 4, amount: 14}), {failures: 3, changed: true});
+  assert.deepEqual(dd({hp0: 4, amount: 13}), {failures: 0, changed: false});
+  assert.deepEqual(dd({hp0: 4, temp0: 5, amount: 19}), {failures: 3, changed: true});
+  assert.deepEqual(dd({hp0: 4, temp0: 5, amount: 18}), {failures: 0, changed: false});
+});
+test('deathDamageOutcome: a creature still standing, or damage that does nothing, changes nothing', () => {
+  assert.deepEqual(dd({hp0: 8, now: 4, amount: 4}), {failures: 0, changed: false});
+  assert.deepEqual(dd({amount: 0, failures: 1}), {failures: 1, changed: false});
+  assert.deepEqual(dd({failures: 3}), {failures: 3, changed: false});
 });
