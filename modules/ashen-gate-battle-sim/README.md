@@ -14,9 +14,17 @@ Battle Sim plays a fight out on a **sim scene** with real dnd5e rolls. Tokens mo
 
 ## Tabs
 
-- **Setup**: Scene (copy, mark, baseline, reset), Sides (the disposition-to-side table, side names, death saves, defaults), Creatures (follow the disposition, pick a side or sit out, per-creature overrides, Add creature…), Rules.
-- **Run**: speed (Watch, Fast, Instant), Pause, Step, Stop, and the running report. Open "Why" on a line to see the choice.
+- **Setup**: Scene (copy, mark, baseline, reset), Sides (the disposition-to-side table, side names, death saves, defaults), Creatures (follow the disposition, pick a side or sit out, per-creature overrides, Add creature…), Rules, Appearance (see below).
+- **Run**: speed (Watch, Fast, Instant), Pause, Step, Stop, and the running report. Open "Why" on a line to see the choice. In the Battle Ledger look the tab opens with the round counter, a tile per side (standing, damage dealt, team hit points) and an objectives row.
 - **Results**: a banner per side (winner first), the per-creature tables, Skipped actions, Writes to real actors, **Copy summary**, **Copy full report**, **Download report**, **Post summary to chat (GM only)…**. The Run tab has a live **Combatants** panel.
+
+## The Battle Ledger look
+
+Battle Sim has its own optional look: warm parchment (light) or leather and slate (dark), EB Garamond headings and Lato body text, heraldic side colours with a crest for each side, a pennant tile per side on the Run tab, and a Results page that opens with a verdict and the **Match MVP** (the creature that dealt the most damage), then one banner and stat table per side, winner first. Every status, side, objective and result carries a word next to its icon, so colour is never the only signal. It changes how things look only; nothing about a run changes.
+
+It shows when **both** are true: General Manager is not installed or is on its default skin (Manager writes `data-ag-skin` on `<html>`; any other Manager skin wins, and Battle Sim follows the change at once), and **Setup → Appearance → Use the default look** is off. That setting is per device and applies immediately. The status line under it says what is showing and why. Without General Manager the window simply shows the look (or the shared Ashen Gate look when the setting is on).
+
+Files: `styles/battle-sim-skin.css` (every rule scoped to the attribute `data-bsim-skin="ledger"`), `styles/fonts/` (three Latin subsets, SIL Open Font License texts beside them). This is the one documented exception to "modules ship no skin" (CLAUDE.md, docs/ui-ux-guidelines.md section 13).
 
 ## Legendary actions
 
@@ -154,6 +162,10 @@ The sim creates a real Foundry combat on the sim scene, so other installed modul
 Batch runs, legendary and lair actions, summons, repeat saves and other effect rules dnd5e cannot express, concentration checks, Second Wind and other utility features, reactions other than opportunity attacks, Disengage, kiting, fleeing to a map edge, difficult terrain, cover, hex and gridless grids. Skipped features are listed in the running report and counted by reason in Results → Skipped actions.
 
 ## Check it in Forge
+
+**The Battle Ledger look (0.8.0).** Open Battle Sim: with General Manager on its default skin (or not installed) the window is parchment-toned with EB Garamond headings. Setup → **Appearance**: tick **Use the default look** and the window changes to the shared look at once; untick to bring it back. In General Manager pick another skin (for example Stone Tablet): Battle Sim follows it and the Appearance status line says so; set Manager back to its default skin and the Battle Ledger look returns. Run a fight: the round counter, the side tiles and the objectives row update; Results opens with the verdict and Match MVP. Switch Foundry to light and to dark (Configure Settings → Core → Color Scheme) and check both.
+
+**The fight itself.**
 
 1. Install or update **Ashen Gate | Battle Sim**, enable it in your world, and open the Scenes sidebar: a **Battle Sim** button appears for the GM only.
 2. View a live scene that has a few tokens. Open Battle Sim → Setup → Scene → **Make a test copy of this scene…**. You land on "[Sim] name"; the original is unchanged.

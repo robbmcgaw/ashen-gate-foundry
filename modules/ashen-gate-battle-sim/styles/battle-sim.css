@@ -61,3 +61,6 @@
 /* Team objective block on a side card, and the priority folds in Rules. */
 .bsim-objective{display:flex;flex-direction:column;gap:var(--ag-space-2)}
 .bsim-prio{display:flex;flex-direction:column;gap:var(--ag-space-2)}
+/* Battle Ledger additions render in every look; only the Battle Ledger stylesheet (battle-sim-skin.css) shows them. */
+.bsim-skin-only,.bsim-crest,.bsim-ic{display:none}
+.bsim-hp{display:contents}

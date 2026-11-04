@@ -155,6 +155,21 @@ export function checkExceptions(moduleIds, exceptions = STRICT_EXCEPTIONS) {
   return problems;
 }
 
+/**
+ * The one narrow exception to "modules ship no theme or skin of their own" (CLAUDE.md, docs/ui-ux-guidelines.md section 12):
+ * Battle Sim's optional Battle Ledger look lives in one file. In that file only, pixel font sizes and px boxes are allowed,
+ * and colour literals are allowed only in --bsim-* token declarations (the tokens are the one place colour is written).
+ * Every other file, and every other rule, stays strict. The file's rules must all start with its scope attribute
+ * (checked by Battle Sim's own tests).
+ */
+export const SKIN_FILE_EXCEPTIONS = {'ashen-gate-battle-sim': {file: 'styles/battle-sim-skin.css', rules: ['css-raw-font-size', 'css-raw-px-box']}};
+export function skinExempt(moduleId, file, rule, line, exceptions = SKIN_FILE_EXCEPTIONS) {
+  const ex = exceptions[moduleId];
+  if (!ex || ex.file !== file) return false;
+  if (ex.rules.includes(rule)) return true;
+  return rule === 'css-colour-literal' && /^\s*--bsim-[\w-]+\s*:/.test(line);
+}
+
 /** Module CSS files (not the kit, not Manager's structural skins) and runtime scripts/templates (not tests). */
 function moduleFiles(dir) {
   const files = walk(dir).map(f => ({f, r: rel(dir, f)})).filter(({r}) => !isTest(r));
@@ -174,6 +189,7 @@ export function lintModule(dir, kit) {
     clean.forEach((line, i) => {
       for (const [k, rule] of Object.entries(RULES)) {
         if (!rule.css || (rule.allow && allowed(lines[i]))) continue;
+        if (skinExempt(path.basename(dir), r, k, line)) continue;
         const n = rule.css(rule.raw ? lines[i] : line);
         if (n) { counts[k] += n; where[k].push(`${r}:${i + 1}`); }
       }
@@ -336,6 +352,9 @@ export async function runUiLint(ids = []) {
   const kitCss = fs.readFileSync(kitPath, 'utf8');
   const kit = kitBlocks(kitCss);
   const failures = checkExceptions(all), notes = [], counts = {};
+  for (const [id, ex] of Object.entries(SKIN_FILE_EXCEPTIONS)) {
+    if (!all.includes(id) || !fs.existsSync(path.join(modulesDir, id, ex.file))) failures.push(`SKIN_FILE_EXCEPTIONS lists ${id} ${ex.file}, which does not exist; remove it`);
+  }
   for (const id of wanted) {
     const result = lintModule(path.join(modulesDir, id), kit);
     counts[id] = result.counts;
