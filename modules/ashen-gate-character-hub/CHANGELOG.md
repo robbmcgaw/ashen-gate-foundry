@@ -1,3 +1,11 @@
+## 0.76.2 — 2026-11-04
+
+The Hub now accepts General Manager's new appearance contract as well as the old one. No change in what you see.
+
+- **Changed:** the Hub's Appearance menu and the popped-out Hub's skin copy recognise Manager's appearance API under either `ag-appearance/1` or `ag-appearance/0.1-beta` (feature-detected, never required). This lets Manager move to `ag-appearance/1` without cutting the Hub off.
+- Without Manager (or with any other contract string) the Hub keeps its own Dark/Light and Compact/Comfortable look, as before.
+- Saved data: unchanged; no migration. Tests are mocked Foundry. Check in Forge: open the Hub, then the header Appearance menu: it still lists skins and sizes with General Manager on, and shows Dark/Light with it off.
+
 ## 0.76.1 — 2026-11-03
 
 A profession written "Alchemy: Profession" now reads "Alchemy" in the Features list.

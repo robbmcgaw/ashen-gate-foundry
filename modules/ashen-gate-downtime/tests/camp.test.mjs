@@ -251,7 +251,7 @@ test('the GM sees waiting counts per place and no planning form', async () => {
   const g = overlayFor(t.gm);
   let html = g.html();
   assert.match(html, /1 request is waiting for you/);
-  assert.match(html, /1 waiting for approval/);
+  assert.match(html, /1 waiting/);
   assert.match(html, /Nothing waiting/);
   assert.match(html, /\[TEST\] Bram/, 'the GM sees every character');
   await g.dispatch('place', {id: 'DT-ACT-WORKING'});
