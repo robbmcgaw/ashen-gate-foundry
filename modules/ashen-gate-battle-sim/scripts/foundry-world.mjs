@@ -8,7 +8,7 @@ import {MODULE_ID, FLAG_RUN, AG_PANEL, normalizeSpeed} from './constants.mjs';
 import {key as cellKey, footprint, gapFt} from './grid.mjs';
 import {isolateActor, clearLeftovers} from './isolate.mjs';
 import {AREA_SHAPES} from './area.mjs';
-import {validMultiattack, saveEndsProblems, validSaveEnds, MAX_VARIANTS} from './ag-rules-contracts.mjs';
+import {validMultiattack, saveEndsProblems, validSaveEnds, MAX_VARIANTS, useHintProblems, useHintFor, targetingProblems, targetingFor, spellPrefsProblems, spellPrefsFor, isSpellcastingFeat} from './ag-rules-contracts.mjs';
 import {expandMultiattack} from './ag-rules-multiattack.mjs';
 import {readFeatures, activitiesOf, decideReaction, surviveApplies, sneakApplies} from './combat-flags.mjs';
 import {notCombat, activationSkip} from './skips.mjs';
@@ -258,10 +258,32 @@ export function expandWithModes(flag, singles) {
   return {variants, missing: missing ?? []};
 }
 
+/**
+ * The creature data of ag-combat-data/1 beyond attacks, read as plain properties (never getFlag): the Actor's targeting, the Spellcasting
+ * feat's spellPrefs and, per Item, useHint. Valid data is returned; invalid data is ignored and listed in `problems` as {name, problem}
+ * (the sim shows "Ignored: ..." and never repairs it).
+ */
+export function readCreatureData(actor) {
+  const items = asArray(actor?.items), problems = [];
+  const spellNames = items.filter(i => i.type === 'spell').map(i => i.name);
+  const targeting = targetingFor(actor);
+  for (const p of targetingProblems(actor)) problems.push({name: actor?.name ?? 'Creature', problem: p});
+  let spellPrefs = null;
+  for (const item of items) {
+    for (const p of [...useHintProblems(item), ...spellPrefsProblems(item, {spellNames})]) problems.push({name: item.name, problem: p});
+    if (!spellPrefs && isSpellcastingFeat(item)) spellPrefs = spellPrefsFor(item, {spellNames});
+  }
+  const hints = new Map(items.map(i => [i, useHintFor(i)]).filter(([, h]) => h));
+  const classes = items.filter(i => i.type === 'class').map(i => String(i.system?.identifier ?? '').toLowerCase()).filter(Boolean);
+  return {targeting, spellPrefs, hints, classes, problems};
+}
+
 /** Options and skipped notes for an actor's items. */
 export function readActions(actor) {
   const options = [], skipped = [], multi = [];
   const feat = readFeatures(asArray(actor.items));
+  const data = readCreatureData(actor);
+  for (const p of data.problems) skipped.push({name: p.name, reason: `Ignored: ${p.problem}. Fix the flag on the creature (format in the module README).`, kind: 'needs-data'});
   const handled = new Set([...feat.reactions.map(r => r.item), feat.survive?.item, feat.sneak?.item, feat.surge?.item, feat.bonusMove?.item].filter(Boolean));
   for (const p of feat.problems) skipped.push({name: p.feature, reason: `Ignored: ${p.problem}. Fix the flag on the item (format in the module README).`, kind: 'needs-data'});
   if (feat.surge) {
@@ -281,6 +303,8 @@ export function readActions(actor) {
       const built = buildOption(actor, item, activity);
       if (built.skip) { if (item.type !== 'feat' || acts.length) skipped.push({name: item.name, reason: built.skip, kind: built.kind ?? 'unsupported'}); continue; }
       built.option.affordable = affordable(actor, item, activity);
+      if (data.hints.has(item)) built.option.hint = data.hints.get(item);
+      if (item.type === 'spell' && item.system?.properties?.has?.('concentration')) built.option.concentration = true;
       options.push(built.option);
     }
   }
@@ -509,12 +533,13 @@ export function createFoundryWorld({scene, parts, rules, speed = () => '1x', cha
     const a = td.actor, sys = a.system, m = meta.get(td.id);
     const acts = readActions(a);
     const feat = readFeatures(asArray(a.items));
+    const creature = readCreatureData(a);
     const saves = Object.fromEntries(Object.entries(sys.abilities ?? {}).map(([k, v]) => [k, Number(v?.save?.value ?? v?.mod ?? 0)]));
     return {
       id: td.id, name: td.name, img: td.texture?.src ?? '', initiative: combat?.combatants?.find?.(c => c.tokenId === td.id)?.initiative ?? null, side: m.side, params: m.params, cell: cellOf(td), w: unitW(td), h: unitH(td),
       hp: sys.attributes.hp.value, maxHp: sys.attributes.hp.max, tempHp: sys.attributes.hp.temp ?? 0, ac: sys.attributes.ac?.value ?? 10,
       speedFt: speedOf(sys.attributes.movement).ft, speedAssumed: speedOf(sys.attributes.movement).assumed, state: stateOf(td), statuses: [...(a.statuses ?? [])], concentrating: Boolean(a.statuses?.has?.('concentrating')), conds: condsOf(a), fx: asArray(a.effects).map(e => ({fx: fxOf(e), e})).filter(x => x.fx).map(x => ({name: x.e.name, sourceId: x.fx.sourceId})), escape: escapeOf(a), immune: conditionImmunities(a), saves,
-      options: acts.options, skipped: acts.skipped, sneak: sneakInfo(a, feat), bonusMove: feat.bonusMove ? {dash: feat.bonusMove.dash, disengage: feat.bonusMove.disengage} : null, multi: multiattackProblems(a), legendary: sys.resources?.legact?.max > 0 ? {max: sys.resources.legact.max, value: sys.resources.legact.value ?? Math.max(0, sys.resources.legact.max - (sys.resources.legact.spent ?? 0))} : null, deathSaves: makesDeathSaves(td), death: {success: sys.attributes.death?.success ?? 0, failure: sys.attributes.death?.failure ?? 0}
+      options: acts.options, skipped: acts.skipped, targeting: creature.targeting, spellPrefs: creature.spellPrefs, classes: creature.classes, sneak: sneakInfo(a, feat), bonusMove: feat.bonusMove ? {dash: feat.bonusMove.dash, disengage: feat.bonusMove.disengage} : null, multi: multiattackProblems(a), legendary: sys.resources?.legact?.max > 0 ? {max: sys.resources.legact.max, value: sys.resources.legact.value ?? Math.max(0, sys.resources.legact.max - (sys.resources.legact.spent ?? 0))} : null, deathSaves: makesDeathSaves(td), death: {success: sys.attributes.death?.success ?? 0, failure: sys.attributes.death?.failure ?? 0}
     };
   }
 

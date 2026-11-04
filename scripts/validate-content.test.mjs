@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkContent, validateTargets, actorMultiattackErrors, saveEndsErrors, combatFlagErrors, COMBAT_FLAGS_RULE_FATAL, SAVE_ENDS_RULE_FATAL, provenanceApprovalErrors, folderPathWarnings, MULTIATTACK_RULE_FATAL, PROVENANCE_RULE_FATAL } from './validate-content.mjs';
+import { checkContent, validateTargets, actorMultiattackErrors, saveEndsErrors, combatDataErrors, COMBAT_DATA_RULE_FATAL, combatFlagErrors, COMBAT_FLAGS_RULE_FATAL, SAVE_ENDS_RULE_FATAL, provenanceApprovalErrors, folderPathWarnings, MULTIATTACK_RULE_FATAL, PROVENANCE_RULE_FATAL } from './validate-content.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const playtest = path.join(root, 'test-fixtures/playtest');
@@ -516,6 +516,35 @@ test('the saveEnds rule is fatal and reaches checkContent', async () => {
   assert.equal(SAVE_ENDS_RULE_FATAL, true);
   const r = await checkContent(pack([actor([withSave([{...goodSave, timing: 'turnStart'}])])]));
   assert.ok(r.errors.some(e => /CRE-TEST-BEAST: item "Dread Gaze": flags\.ashen-gate-battle-sim\.saveEnds\[0\]\.timing/.test(e)), JSON.stringify(r));
+});
+
+const NSP = 'ashen-gate-battle-sim';
+const withFlags = (flags, items) => ({...actor(items), foundry: {...actor(items).foundry, data: {...(actor(items).foundry.data ?? {}), items, flags}}});
+const chargedFeat = (name, hint) => feat(name, {flags: {[NSP]: {useHint: hint}}, system: {uses: {max: 1, recovery: [{period: 'recharge', formula: '5'}]}}});
+
+test('useHint, spellPrefs and targeting flags must pass the shared rules, and the rule reaches checkContent', async () => {
+  const errs = rec => combatDataErrors(rec).join('\n');
+  assert.equal(COMBAT_DATA_RULE_FATAL, true);
+  // useHint
+  assert.deepEqual(combatDataErrors(actor([chargedFeat('Choking Cloud', {priority: 'save', minTargets: 2})])), []);
+  assert.deepEqual(combatDataErrors(actor([feat('Bite')])), []);
+  assert.match(errs(actor([chargedFeat('Choking Cloud', {priority: 'save', minTargets: 9})])), /CRE-TEST-BEAST: item "Choking Cloud": flags\.ashen-gate-battle-sim\.useHint\.minTargets/);
+  assert.match(errs(actor([feat('Roar', {flags: {[NSP]: {useHint: {priority: 'spend'}}}})])), /no limited uses/);
+  // spellPrefs: on the Spellcasting feat, naming spell Items on the same Actor
+  const caster = flag => actor([feat('Spellcasting', {flags: {[NSP]: {spellPrefs: flag}}}), {name: 'Hold Person', type: 'spell', system: {}}, {name: 'Zone of Truth', type: 'spell', system: {}}]);
+  assert.deepEqual(combatDataErrors(caster({opener: 'control', prefer: [{spell: 'Hold Person', when: 'opener'}], avoid: ['Zone of Truth']})), []);
+  assert.match(errs(caster({prefer: [{spell: 'Fireball', when: 'anytime'}]})), /"Fireball", which is not a spell Item on this Actor/);
+  assert.match(errs(caster({avoid: ['Hold Person'], prefer: [{spell: 'Hold Person', when: 'anytime'}]})), /both prefer and avoid/);
+  assert.match(errs(actor([feat('Arcane Study', {flags: {[NSP]: {spellPrefs: {opener: 'control'}}}})])), /Spellcasting feat/);
+  // targeting: on the Actor's own flags
+  assert.deepEqual(combatDataErrors(withFlags({[NSP]: {targeting: {order: [{by: 'class', any: ['cleric', 'druid']}, {by: 'nearest'}]}}}, [feat('Bite')])), []);
+  assert.deepEqual(combatDataErrors(withFlags({}, [])), []);
+  assert.match(errs(withFlags({[NSP]: {targeting: {order: [{by: 'class', any: ['healer']}, {by: 'nearest'}]}}}, [])), /CRE-TEST-BEAST: actor: flags\.ashen-gate-battle-sim\.targeting\.order\[0\]\.any names "healer"/);
+  assert.match(errs(withFlags({[NSP]: {targeting: {order: [{by: 'concentrating'}]}}}, [])), /must end with one of/);
+  const itemRec = {...actor([]), foundry: {document_type: 'Item', data: {name: '[TEST] Charm', type: 'feat', flags: {[NSP]: {targeting: {order: [{by: 'nearest'}]}}}}}};
+  assert.match(errs(itemRec), /targeting belongs on an Actor/);
+  const r = await checkContent(pack([actor([chargedFeat('Choking Cloud', {priority: 'bogus'})])]));
+  assert.ok(r.errors.some(e => /CRE-TEST-BEAST: item "Choking Cloud": flags\.ashen-gate-battle-sim\.useHint\.priority/.test(e)), JSON.stringify(r));
 });
 
 test('provenance never records approval or Robb; status is the only marker', async () => {
