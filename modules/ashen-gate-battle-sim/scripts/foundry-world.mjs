@@ -8,8 +8,9 @@ import {MODULE_ID, FLAG_RUN, AG_PANEL} from './constants.mjs';
 import {key as cellKey, footprint, gapFt} from './grid.mjs';
 import {isolateActor} from './isolate.mjs';
 import {AREA_SHAPES} from './area.mjs';
-import {validMultiattack, expandMultiattack} from './multiattack.mjs';
-import {saveEndsFor, saveEndsProblems, validSaveEnds, attackMods, autoFailSave, effectLinks, escapeInfo, expiryOf, applicableStatuses, conditionImmunities, ESCAPABLE, INCAPACITATING} from './effects.mjs';
+import {validMultiattack, saveEndsProblems, validSaveEnds} from './ag-rules-contracts.mjs';
+import {expandMultiattack} from './ag-rules-multiattack.mjs';
+import {attackMods, autoFailSave, effectLinks, escapeInfo, expiryOf, conditionImmunities, effectDue, planEffectApplication, saveOutcome, deathDamageOutcome, ESCAPABLE, INCAPACITATING} from './ag-rules-conditions.mjs';
 
 const SUPPORTED = new Set(['attack', 'save', 'damage', 'heal']);
 const SKIP_REASONS = {
@@ -261,16 +262,18 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
 
   async function applyEffects(td, tt, item, activity, failed) {
     const results = [];
+    const bases = new Map(), links = [];
     for (const l of effectLinks(activity)) {
-      if (l.onSave === false && failed === false) continue;
       let base = null;
       try { base = (await l.link?.getEffect?.()) ?? item.effects?.get?.(l.id) ?? null; } catch { base = null; }
-      if (!base) { results.push({targetId: tt.id, name: 'Linked effect', applied: false, reason: `${item.name} links an effect it does not have, so nothing was applied.`}); continue; }
-      const data = base.toObject();
-      const name = data.name ?? base.name ?? 'Effect';
-      const statuses = [...(data.statuses ?? [])];
-      const {applies, blocked} = applicableStatuses(statuses, conditionImmunities(tt.actor));
-      if (statuses.length && !applies.length) { results.push({targetId: tt.id, name, statuses, applied: false, reason: `${tt.name} is immune to ${blocked.join(' and ')}`}); continue; }
+      const data = base ? base.toObject() : null;
+      if (data) bases.set(l.id, {base, data});
+      links.push({id: l.id, onSave: l.onSave, found: Boolean(base), name: data ? data.name ?? base.name ?? 'Effect' : null, statuses: data ? [...(data.statuses ?? [])] : []});
+    }
+    for (const p of planEffectApplication({links, failed, immune: conditionImmunities(tt.actor), sourceId: td.id, targetName: tt.name, item})) {
+      if (!p.apply) { results.push({targetId: tt.id, name: p.name, ...(p.statuses ? {statuses: p.statuses} : {}), applied: false, reason: p.reason}); continue; }
+      const {base, data} = bases.get(p.effectId);
+      const {name, applies, blocked, key, escape, saveEnds, saveEndsProblem} = p;
       delete data._id;
       data.statuses = applies; data.transfer = false; data.disabled = false; data.origin = activity.uuid ?? item.uuid ?? data.origin;
       let extra = {};
@@ -279,16 +282,12 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
       try { if (data.system?.changes?.length) data.system.changes = await env.CONFIG?.ActiveEffect?.documentClass?.forApplication?.(data.system.changes, activity, tt.actor) ?? data.system.changes; } catch { /* the changes stay as written */ }
       const end = expiryOf(data.duration);
       data.duration = {value: null, units: 'seconds', expiry: null};
-      const key = `${td.id}|${(applies.length ? applies : [name]).join(',')}`;
       const old = asArray(tt.actor.effects).find(e => fxOf(e)?.key === key);
-      const escape = applies.some(s => ESCAPABLE.includes(s)) ? escapeInfo(item) : null;
-      const saveEnds = saveEndsFor(item, l.id);
-      const saveEndsProblem = !saveEnds && item.getFlag?.(MODULE_ID, 'saveEnds') !== undefined && saveEndsProblems(item).length ? saveEndsProblems(item)[0] : null;
       data.flags = {...(data.flags ?? {}), [MODULE_ID]: {...(data.flags?.[MODULE_ID] ?? {}), fx: {key, sourceId: td.id, sourceName: td.name, statuses: applies, edge: end?.edge ?? null, rounds: end?.rounds ?? null, round: combat?.round ?? 0, actingId: actingId(), escape, saveEnds: saveEnds ? {ability: saveEnds.ability, dc: saveEnds.dc} : null, concentration: Boolean(activity.duration?.concentration)}}};
       if (old) await old.delete();
       await tt.actor.createEmbeddedDocuments('ActiveEffect', [data]);
       results.push({targetId: tt.id, name, statuses: applies, applied: true, refreshed: Boolean(old), blocked, edge: end?.edge ?? null, rounds: end?.rounds ?? null,
-        escapeMissing: applies.some(s => ESCAPABLE.includes(s)) && !escape, saveEnds: saveEnds ? {ability: saveEnds.ability, dc: saveEnds.dc} : null, saveEndsProblem, concentration: Boolean(activity.duration?.concentration)});
+        escapeMissing: p.escapeMissing, saveEnds: saveEnds ? {ability: saveEnds.ability, dc: saveEnds.dc} : null, saveEndsProblem, concentration: Boolean(activity.duration?.concentration)});
     }
     return results;
   }
@@ -404,27 +403,19 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
         for (const e of asArray(td.actor.effects)) {
           const fx = fxOf(e);
           if (!fx) continue;
-          let why = null;
-          if (event === 'turnStart' || event === 'turnEnd') {
-            const start = event === 'turnStart';
-            if (fx.edge === (start ? 'targetStart' : 'targetEnd') && td.id === id) why = start ? 'the start of its turn' : 'the end of its turn';
-            else if (fx.edge === (start ? 'sourceStart' : 'sourceEnd') && fx.sourceId === id) why = `${start ? 'the start' : 'the end'} of ${fx.sourceName}'s turn`;
-            if (why && !start && fx.actingId === id && fx.round === round) why = null;
-            if (!why && !start && td.id === id && fx.saveEnds && stateOf(td) === 'up' && !(fx.actingId === id && fx.round === round)) {
-              const sv = await saveRoll(td, td, fx.saveEnds.ability, fx.saveEnds.dc, {agPanel: AG_PANEL});
-              if (sv) {
-                const saveEnd = {ability: fx.saveEnds.ability, dc: fx.saveEnds.dc, total: sv.total, success: sv.success, auto: sv.auto ?? null, legendary: sv.legendary ?? null};
-                if (!sv.success) { ended.push({targetId: td.id, targetName: td.name, name: e.name, statuses: fx.statuses ?? [], ended: false, saveEnd}); continue; }
-                await chatGuard(() => e.delete(), 'ending an effect');
-                ended.push({targetId: td.id, targetName: td.name, name: e.name, statuses: fx.statuses ?? [], why: 'it passed its saving throw', saveEnd});
-                continue;
-              }
+          const src = tokens.get(fx.sourceId);
+          const due = effectDue({fx, event, actorId: id, bearerId: td.id, round, bearerState: stateOf(td), sourceState: src ? {state: stateOf(src), incapacitated: INCAPACITATING.some(s => src.actor.statuses?.has?.(s))} : null});
+          if (due?.save) {
+            const sv = await saveRoll(td, td, due.save.ability, due.save.dc, {agPanel: AG_PANEL});
+            if (sv) {
+              const saveEnd = {ability: fx.saveEnds.ability, dc: fx.saveEnds.dc, total: sv.total, success: sv.success, auto: sv.auto ?? null, legendary: sv.legendary ?? null};
+              if (!sv.success) { ended.push({targetId: td.id, targetName: td.name, name: e.name, statuses: fx.statuses ?? [], ended: false, saveEnd}); continue; }
+              await chatGuard(() => e.delete(), 'ending an effect');
+              ended.push({targetId: td.id, targetName: td.name, name: e.name, statuses: fx.statuses ?? [], why: 'it passed its saving throw', saveEnd});
             }
-            if (!why && start && (fx.statuses ?? []).includes('grappled')) {
-              const src = tokens.get(fx.sourceId);
-              if (src && (stateOf(src) !== 'up' || INCAPACITATING.some(s => src.actor.statuses?.has?.(s)))) why = `${fx.sourceName} can no longer hold it`;
-            }
-          } else if (event === 'roundStart' && fx.rounds && round - fx.round >= fx.rounds) why = 'its duration ran out';
+            continue;
+          }
+          const why = due?.why ?? null;
           if (!why) continue;
           await chatGuard(() => e.delete(), 'ending an effect');
           ended.push({targetId: td.id, targetName: td.name, name: e.name, statuses: fx.statuses ?? [], why});
@@ -564,11 +555,9 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
     const saves = auto ? [{total: 0}] : await t.actor.rollSavingThrow({ability, target: dc, ...roll}, {configure: false}, {create: false});
     const sv = saves?.[0];
     if (!sv) return null;
-    let success = !auto && sv.total >= dc, legendary = null;
-    if (!success && rules.legendaryResistance !== false) {
-      const lr = legendaryResistance(t.actor);
-      if (lr && lr.left > 0) { await lr.spend(); success = true; legendary = {left: lr.left - 1}; }
-    }
+    const lr = rules.legendaryResistance !== false ? legendaryResistance(t.actor) : null;
+    const {success, spendLegendary, legendary} = saveOutcome({total: sv.total, dc, auto, lrLeft: lr?.left ?? null, lrAllowed: rules.legendaryResistance});
+    if (spendLegendary) await lr.spend();
     return {total: sv.total, success, legendary, auto};
   }
 
@@ -633,12 +622,8 @@ export function createFoundryWorld({scene, parts, rules, speed = () => 'watch', 
   async function deathRules(t, {amount, hp0, temp0, crit}) {
     const a = t.actor;
     if (!(amount > 0) || !makesDeathSaves(t)) return;
-    const max = a.system.attributes.hp.max, now = a.system.attributes.hp.value;
-    const had = a.system.attributes.death?.failure ?? 0;
-    let failure = had;
-    if (hp0 > 0 && now === 0) { if (amount - temp0 - hp0 >= max) failure = 3; }
-    else if (hp0 === 0 && now === 0) failure = amount >= max ? 3 : Math.min(3, had + (crit ? 2 : 1));
-    if (failure !== had) await a.update({'system.attributes.death.failure': failure});
+    const {failures, changed} = deathDamageOutcome({amount, hp0, temp0, now: a.system.attributes.hp.value, max: a.system.attributes.hp.max, failures: a.system.attributes.death?.failure ?? 0, crit});
+    if (changed) await a.update({'system.attributes.death.failure': failures});
   }
 
   /** At 0 HP a creature that makes death saves is unconscious (or dead after three failures); any other is dead. */

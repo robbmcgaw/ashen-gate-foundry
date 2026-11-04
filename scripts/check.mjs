@@ -3,7 +3,8 @@
 //   - CHANGELOG.md starts with this version, and any hard-coded VERSION/BUILD_VERSION constant matches it
 //   - every runtime script parses
 //   - styles/ag-ui.css is listed first and identical in every module; shared helpers (ag-launchers.mjs,
-//     ag-dialogs.mjs, ag-html.mjs, ag-item-drop.mjs) are identical wherever they ship
+//     ag-dialogs.mjs, ag-html.mjs, ag-item-drop.mjs) are identical wherever they ship; so are the shared pure rules
+//     (ag-rules-conditions/contracts/multiattack.mjs and tests/ag-rules.test.mjs), which must also mention no Foundry global
 //   - the UI drift lint (scripts/ui-lint.mjs): every rule at zero, except the STRICT_EXCEPTIONS it lists
 //   - the module's automated tests pass
 //   - the shared kit helper tests (scripts/kit-tests, mocked DOM) pass
@@ -132,11 +133,26 @@ if (!wanted.length) {
 // Shared files are copied into modules and must not drift: the Actors launcher helper
 // (player-facing modules), the UI kit stylesheet (every module), the dialog helper, the HTML helper and the
 // item-drop helper (modules that accept item drops) and the folder helper (modules that create world documents).
-for (const shared of ['ag-launchers.mjs', 'ag-ui.css', 'ag-dialogs.mjs', 'ag-html.mjs', 'ag-item-drop.mjs', 'ag-folders.mjs', 'ag-test-players.mjs', 'ag-dock-register.mjs']) {
+for (const shared of ['ag-launchers.mjs', 'ag-ui.css', 'ag-dialogs.mjs', 'ag-html.mjs', 'ag-item-drop.mjs', 'ag-folders.mjs', 'ag-test-players.mjs', 'ag-dock-register.mjs',
+  'ag-rules-conditions.mjs', 'ag-rules-contracts.mjs', 'ag-rules-multiattack.mjs', 'ag-rules.test.mjs']) {
   const copies = fs.readdirSync(modulesDir).sort()
     .flatMap(id => walk(path.join(modulesDir, id)).filter(f => path.basename(f) === shared));
   if (new Set(copies.map(f => fs.readFileSync(f, 'utf8'))).size > 1) {
     fail(shared, `copies differ; keep them identical:\n  ${copies.map(f => path.relative(root, f)).join('\n  ')}`);
+  }
+}
+
+// Purity: the shared rules files (ag-rules-*.mjs) hold pure logic only. They must not mention a Foundry global; the
+// Foundry side stays in each module's own glue.
+const FOUNDRY_GLOBALS = [/\bgame\./, /\bcanvas\b/, /\bHooks\b/, /\bfoundry\./, /\bglobalThis\b/, /\bui\./];
+for (const id of ids) {
+  const scripts = path.join(modulesDir, id, 'scripts');
+  if (!fs.existsSync(scripts)) continue;
+  for (const f of fs.readdirSync(scripts).filter(n => /^ag-rules-.*\.mjs$/.test(n))) {
+    fs.readFileSync(path.join(scripts, f), 'utf8').split('\n').forEach((line, i) => {
+      const hit = FOUNDRY_GLOBALS.find(re => re.test(line));
+      if (hit) fail(`${id}/${f}`, `line ${i + 1} mentions a Foundry global (${hit.source}); shared rules files must stay pure`);
+    });
   }
 }
 

@@ -1,3 +1,12 @@
+## 0.5.1 — 2026-11-04
+
+**Behaviour unchanged. The pure rules now live in shared files.**
+
+- The pure rules moved out of `effects.mjs`, `multiattack.mjs` and `foundry-world.mjs` into `ag-rules-conditions.mjs`, `ag-rules-contracts.mjs` and `ag-rules-multiattack.mjs` (plain data in, plain data out, no Foundry globals), each with a `RULES_REVISION`. `effects.mjs` and `multiattack.mjs` re-export them.
+- Four rules that were inline in the Foundry glue are now pure functions with unit tests: `effectDue` (when an effect ends), `planEffectApplication` (which linked effects apply), `saveOutcome` (save success and Legendary Resistance), `deathDamageOutcome` (death saves from damage). The Foundry side still rolls, creates and deletes.
+- `scripts/check.mjs` now keeps copies of these files identical across modules and fails if one mentions a Foundry global. The content validator imports the contract from `ag-rules-contracts.mjs`.
+- Check in Forge: rerun a sim with a Multiattack creature, an applied condition and a save-ends, and compare the report with an earlier run; they should match.
+
 ## 0.5.0 — 2026-11-04
 
 **Save ends, concentration, and two more AI rules.**

@@ -62,8 +62,7 @@ import { professionKey } from '../modules/ashen-gate-profession-ledger/scripts/c
 import { parseBaselineFile } from '../modules/ashen-gate-profession-ledger/scripts/assign.mjs';
 import { parseNodeFile, NODE_SCHEMA } from '../modules/ashen-gate-profession-ledger/scripts/nodes.mjs';
 import { validateSource as validateDowntimeSource } from '../modules/ashen-gate-downtime/scripts/source.mjs';
-import { validMultiattack } from '../modules/ashen-gate-battle-sim/scripts/multiattack.mjs';
-import { saveEndsProblems } from '../modules/ashen-gate-battle-sim/scripts/effects.mjs';
+import { validMultiattack, saveEndsProblems } from '../modules/ashen-gate-battle-sim/scripts/ag-rules-contracts.mjs';
 import { planRevealsImport, isLinkId, REVEAL_FIELDS, LINK_PREFIXES } from '../modules/ashen-gate-manager/scripts/codex-record.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
