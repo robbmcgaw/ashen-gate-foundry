@@ -71,7 +71,7 @@ test('roles: a player gets three tabs, the GM six with the GM ones last and mark
   assert.equal((g.match(/ag-tab--gm/g) ?? []).length, 3);
   assert.doesNotMatch(p, /GM Setup|data-tab="(period|requests|setup)"/);
   assert.match(g, /<h1><span class="ag-header__brand">Ashen Gate<\/span> \| Downtime<\/h1>/);
-  assert.match(p, /class="ag-version">v0\.3\.0/);
+  assert.match(p, /class="ag-version">v0\.3\.1/);
 });
 
 test('a player never gets a GM control, another player\'s name, or a result before release', async () => {
@@ -221,5 +221,6 @@ test('crafting form asks for text and an effort; a cantrip asks for a time; the 
   await t.gm.service.approve(r.id, {}); await t.gm.service.resolve(r.id, {text: 'x'});
   const g = appFor(t.gm); g.tab = 'requests';
   html = await g._renderHTML();
-  assert.match(html, /Nothing needs you/); assert.match(html, /1 result is written but not released/);
+  assert.doesNotMatch(html, /data-action="req-approve"|Write result/); assert.match(html, /1 result is written but not released/);
+  assert.match(html, /Written, not released/, 'a written result can still be edited (items can be unticked) until it is released'); assert.match(html, /Edit result/);
 });
