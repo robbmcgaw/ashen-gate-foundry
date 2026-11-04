@@ -63,12 +63,16 @@ export function bandHtml(c) {
     return `<div class="agdt-camp-top"><h2 class="agdt-camp-title" id="agdt-camp-h" tabindex="-1">${esc(v.period.label)}</h2><span class="ag-badge">${esc(v.periodBadge)}</span>
       <span class="agdt-camp-meta">No character of yours is in this downtime. Ask your GM to add your character.</span><span class="agdt-camp-end">${leave}</span></div>${note}`;
   }
+  if (c.ui.arrange) {
+    return `<div class="agdt-camp-top"><h2 class="agdt-camp-title" id="agdt-camp-h" tabindex="-1">${esc(v.period.label)}</h2><span class="ag-badge">Arranging places</span>
+      <span class="agdt-camp-meta">Drag the places on the picture, or use the panel.</span><span class="agdt-camp-end">${leave}</span></div>${note}`;
+  }
   const pickName = c.ui.pick ? v.characters.find(x => x.actorId === c.ui.pick.actorId)?.name : '';
   const msg = c.ui.pick ? `<p class="agdt-camp-msg" role="status">Choose a place for ${esc(v.unit)} ${c.ui.pick.n}${v.characters.length > 1 ? ` of ${esc(pickName)}` : ''}.</p>`
     : c.ui.msg ? `<p class="agdt-camp-msg" role="${c.ui.msgKind === 'err' ? 'alert' : 'status'}">${esc(c.ui.msg)}</p>`
     : !v.gm && !v.draftCount && !v.planned.used ? `<p class="agdt-camp-msg">Pick a place in camp to plan what to do with your ${esc(v.unit)}s.</p>` : '';
   const actions = v.gm
-    ? `${cbtn('drawer', `Requests${v.waiting + v.toResolve ? ` (${v.waiting + v.toResolve})` : ''}`, {ic: 'clock', expanded: c.ui.drawer})}${cbtn('release', v.unreleased ? `Release results (${v.unreleased})` : 'Release results', {kind: 'primary', ic: 'send', disabled: !v.unreleased})}${windowBtn}${v.campOpen ? cbtn('camp-close', 'Close camp for everyone…', {kind: 'danger', ic: 'x'}) : ''}`
+    ? `${cbtn('drawer', `Requests${v.waiting + v.toResolve ? ` (${v.waiting + v.toResolve})` : ''}`, {ic: 'clock', expanded: c.ui.drawer})}${cbtn('release', v.unreleased ? `Release results (${v.unreleased})` : 'Release results', {kind: 'primary', ic: 'send', disabled: !v.unreleased})}${c.ui.hasPicture ? cbtn('arrange', 'Arrange places…', {ic: 'map'}) : ''}${windowBtn}${v.campOpen ? cbtn('camp-close', 'Close camp for everyone…', {kind: 'danger', ic: 'x'}) : ''}`
     : `${cbtn('drawer', `Your plan${v.draftCount ? ` (${v.draftCount})` : ''}`, {ic: 'clock', expanded: c.ui.drawer})}${cbtn('submit', 'Submit to GM', {kind: 'primary', ic: 'send', disabled: !v.draftCount})}`;
   return `<div class="agdt-camp-top"><h2 class="agdt-camp-title" id="agdt-camp-h" tabindex="-1">${esc(v.period.label)}</h2><span class="ag-badge">${esc(v.periodBadge)}</span>
       ${v.gm ? `<span class="ag-badge${v.period.status === 'presented' ? ' ag-badge--ok' : ''}">${esc(v.period.statusLabel)}</span><span class="agdt-camp-meta">${esc(v.waitingText)}</span>` : `<span class="agdt-camp-meta">${esc(v.plannedText)}</span>`}
@@ -80,14 +84,41 @@ export function bandHtml(c) {
 const statusLine = (p, pin) => [p.placed ? p.status : `Not placed. ${p.status}`, pin?.pinned ? edgeText(pin.edge) : ''].filter(Boolean).join(' · ');
 
 export function hotspotsHtml(c) {
-  const placed = c.v.places.filter(p => p.placed);
+  const arranging = Boolean(c.ui.arrange);
+  const placed = c.v.places.filter(p => p.placed && (!arranging || c.ui.arrange.draft[p.id]));
   if (!placed.length) return '';
   return `<div class="agdt-camp-places" id="agdt-camp-places" role="group" aria-label="Places in camp">${placed.map(p => {
     const pin = c.pins?.[p.id];
+    if (arranging) {
+      const at = `${p.x} percent from the left, ${p.y} percent from the top`;
+      return `<button type="button" class="agdt-camp-hs" data-action="arrange-pin" data-arrange-pin data-id="${esc(p.id)}" data-pinned="${pin?.pinned ? 1 : 0}" aria-label="${esc(`Move ${p.label}. Now ${at}. Arrow keys move it 1 point, Shift and an arrow key 5.`)}">
+      <span class="agdt-camp-hs__mark">${campIcon(p.icon)}</span>
+      <span class="agdt-camp-hs__label"><b>${esc(p.label)}</b><small>${esc(`${p.x}%, ${p.y}%${pin?.pinned ? ` · ${edgeText(pin.edge)}` : ''}`)}</small></span></button>`;
+    }
     return `<button type="button" class="agdt-camp-hs" data-action="place" data-id="${esc(p.id)}" data-pinned="${pin?.pinned ? 1 : 0}">
       <span class="agdt-camp-hs__mark">${campIcon(p.icon)}</span>
       <span class="agdt-camp-hs__label"><b>${esc(p.label)}</b><small>${esc(statusLine(p, pin))}</small></span></button>`;
   }).join('')}</div>`;
+}
+
+/** The GM's place editor panel: the numeric fallback for every activity on offer, and the pinned Cancel / Save footer. */
+export function arrangeHtml(c) {
+  const a = c.ui.arrange;
+  if (!a) return '';
+  const row = p => {
+    const on = Boolean(a.draft[p.id]), id = esc(p.id);
+    const num = (axis, label) => `<label class="ag-field agdt-arr-num"><span>${label} (%)</span><input type="number" min="0" max="100" step="0.5" inputmode="decimal" id="agdt-arr-${axis}-${id}" data-arrange="${axis}" data-id="${id}" aria-label="${esc(`${p.label}: ${label.toLowerCase()} (%)`)}" value="${on ? esc(a.draft[p.id][axis]) : ''}"${on ? '' : ' disabled'}></label>`;
+    return `<li class="agdt-arr-row" data-on="${on ? 1 : 0}"><div class="agdt-arr-head"><b>${esc(p.label)}</b>${on ? '' : '<span class="ag-badge">Not on the picture</span>'}</div>
+      <div class="agdt-arr-nums">${num('x', 'Left to right')}${num('y', 'Top to bottom')}</div>
+      ${cbtn(on ? 'arrange-remove' : 'arrange-add', on ? 'Remove from picture' : 'Put on picture', {kind: 'sm', data: {id: p.id}})}</li>`;
+  };
+  const rows = c.v.places.map(row).join('') || '<li class="ag-field__hint">Nothing is on offer.</li>';
+  return `<section class="agdt-camp-pop agdt-camp-arrange" role="group" aria-labelledby="agdt-camp-arrange-h" data-keep="arrange">
+    <div class="agdt-camp-pop__head"><h2 class="agdt-camp-pop__title" id="agdt-camp-arrange-h" tabindex="-1">Arrange places</h2></div>
+    <p class="ag-field__hint">Drag a place on the picture, or focus it and use the arrow keys (Shift for bigger steps). You can also type the numbers here: 0 is the left or top edge of the picture, 100 the right or bottom edge. Nothing is saved until you choose Save places.</p>
+    <div id="agdt-arr-error" role="alert">${a.error ? notice('danger', a.error) : ''}</div>
+    <ul class="agdt-arr-rows">${rows}</ul>
+    <div class="agdt-camp-pop__foot">${cbtn('arrange-cancel', 'Cancel')}<span class="ag-footer__status" id="agdt-arr-status" role="status">${a.dirty ? 'Unsaved changes' : ''}</span>${cbtn('arrange-save', 'Save places', {kind: 'primary', disabled: !a.dirty})}</div></section>`;
 }
 
 /** Activities the GM has not put on the picture: still reachable, in list order, so every activity keeps exactly one place to open. */
@@ -201,12 +232,13 @@ export function cardHtml(c) {
 
 /** Everything on top of the picture. */
 export function campHtml(c) {
-  const v = c.v, ready = v.state === 'ready';
-  const showList = ready && c.ui.mode === 'list';
+  const v = c.v, ready = v.state === 'ready', arranging = ready && Boolean(c.ui.arrange);
+  const showList = ready && c.ui.mode === 'list' && !arranging;
   return `<button type="button" class="ag-btn agdt-camp-skip" data-action="skip">Skip to places</button>
     <section class="agdt-camp-band" data-surface="${esc(v.surface)}" aria-labelledby="agdt-camp-h">${bandHtml(c)}</section>
-    ${ready && !showList ? hotspotsHtml(c) + unplacedHtml(c) : ''}
+    ${ready && !showList ? hotspotsHtml(c) + (arranging ? '' : unplacedHtml(c)) : ''}
     ${showList ? listHtml(c) : ''}
-    ${ready && c.ui.drawer ? (v.gm ? gmDrawerHtml(c) : drawerHtml(c)) : ''}
-    ${ready && c.ui.cardId ? cardHtml(c) : ''}`;
+    ${arranging ? arrangeHtml(c) : ''}
+    ${ready && !arranging && c.ui.drawer ? (v.gm ? gmDrawerHtml(c) : drawerHtml(c)) : ''}
+    ${ready && !arranging && c.ui.cardId ? cardHtml(c) : ''}`;
 }

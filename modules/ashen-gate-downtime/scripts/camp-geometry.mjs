@@ -97,9 +97,10 @@ export function campLayering({interfaceZs = [], canvasZ = 0, fallback = 20} = {}
   return {z: top - 1 > floor ? top - 1 : Math.max(floor, top), beforeInterface: true};
 }
 
-/** Which layer Esc closes: the place card, then the drawer, otherwise the camp is hidden on this screen. */
-export function escapeStep({card, drawer}) {
+/** Which layer Esc closes: the place card, then the drawer, then the GM's place editor, otherwise the camp is hidden on this screen. */
+export function escapeStep({card, drawer, arrange = false}) {
   if (card) return 'card';
   if (drawer) return 'drawer';
+  if (arrange) return 'arrange';
   return 'hide';
 }

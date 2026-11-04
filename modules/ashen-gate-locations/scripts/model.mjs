@@ -14,7 +14,7 @@ export const THREATS = Object.freeze([
 /** Single-value fields with their own player-visibility toggle. Name is always shown once revealed. */
 export const FIELDS = Object.freeze(['type', 'region', 'description', 'img', 'threat']);
 /**
- * 0.57.0: the optional image gallery on a location (data only; the Codex shows it from 0.58.0). A list of safe image paths, copied at Publish, with its own
+ * 0.57.0: the optional image gallery on a location (0.58.1: shown on the location card and managed in the editor). A list of safe image paths, copied at Publish, with its own
  * player-visibility toggle `show.gallery` like `img`. It is not in FIELDS (FIELDS are single values); GALLERY_MAX caps the list.
  */
 export const GALLERY_MAX = 24;
@@ -154,6 +154,22 @@ export const safeUuid = value => {
   return /^[A-Za-z0-9._-]+$/.test(s) ? s : '';
 };
 export const threatLabel = value => THREATS.find(t => t.value === value)?.label ?? 'Normal';
+/**
+ * 0.58.1: the gallery list. Accepts plain path strings (0.57.0 data) or {path, caption, visible}; returns [{path, caption, visible}] with safe, unique
+ * paths (the first of a duplicate wins), at most GALLERY_MAX. Anything malformed is dropped; never throws.
+ */
+export function normalizeGallery(list) {
+  const seen = new Set(), out = [];
+  for (const g of Array.isArray(list) ? list : []) {
+    const o = typeof g === 'string' ? {path: g} : g && typeof g === 'object' ? g : null;
+    const path = o ? safePath(o.path) : '';
+    if (!path || seen.has(path)) continue;
+    seen.add(path);
+    out.push({path, caption: line(o.caption, 200), visible: bool(o.visible, true)});
+    if (out.length >= GALLERY_MAX) break;
+  }
+  return out;
+}
 export const newKey = () => Math.random().toString(36).slice(2, 10);
 export const newPinKey = () => [...globalThis.crypto.getRandomValues(new Uint8Array(16))].map(b => (b % 36).toString(36)).join('');
 
@@ -283,8 +299,9 @@ function normalizeBody(r, id) {
     type: line(r.type), region: line(r.region), description: text(r.description),
     img: safePath(r.img),
     threat: THREATS.some(t => t.value === r.threat) ? r.threat : 'normal',
-    // 0.57.0: safe image paths, no duplicates, at most GALLERY_MAX; [] when missing. Copied at Publish; shown to players only while show.gallery is on.
-    gallery: [...new Set((Array.isArray(r.gallery) ? r.gallery : []).map(g => (typeof g === 'string' ? safePath(g) : '')).filter(Boolean))].slice(0, GALLERY_MAX),
+    // 0.57.0: safe image paths, no duplicates, at most GALLERY_MAX; [] when missing. 0.58.1: each entry is {path, caption, visible} (a plain path string from
+    // 0.57.0 reads as visible with no caption). Publish copies only the visible entries; players see them only while show.gallery is on.
+    gallery: normalizeGallery(r.gallery),
     // 0.57.0: the first linked scene's uuid, DERIVED at Publish (publishable) for the location card's banner when the place has no image of its own.
     // A draft never holds one; only a published copy does. Scene uuid only, never a name or art path.
     bannerSceneUuid: safeUuid(r.bannerSceneUuid),
@@ -337,6 +354,8 @@ export const publishable = loc => {
   body.travelSceneUuids = body.travelSceneUuids.filter(u => (loc.sceneUuids ?? []).includes(u)); // 0.33.0: only scenes that are still linked
   // 0.57.0: the card's fallback banner is the first related scene (sceneUuids is GM only and never published; only this one uuid is).
   body.bannerSceneUuid = (loc.sceneUuids ?? [])[0] ?? '';
+  // 0.58.1: a GM-only gallery image never reaches the published copy; only the entries marked visible are copied.
+  body.gallery = body.gallery.filter(g => g.visible);
   return body;
 };
 /**
@@ -634,8 +653,9 @@ export function playerView(raw, all = [], {label = '', normalized = null, nodeVi
   // 0.32.0: a revealed Region says so, so the list can nest places under it. Only on a place the player already sees by name.
   if (pub.isRegion) view.isRegion = true;
   for (const f of FIELDS) if (pub.show[f] && pub[f]) view[f] = pub[f];
-  // 0.57.0: the gallery, only while its own toggle is on and it has images (data only until 0.58.0).
-  if (pub.show.gallery && pub.gallery.length) view.gallery = [...pub.gallery];
+  // 0.57.0: the gallery, only while its own toggle is on. 0.58.1: only entries marked visible, as {path, caption}; none means no key.
+  const shownGallery = pub.show.gallery ? pub.gallery.filter(g => g.visible).map(g => ({path: g.path, caption: g.caption})) : [];
+  if (shownGallery.length) view.gallery = shownGallery;
   // 0.57.0: no image of its own, the Image toggle on, a related scene at Publish: the card may use that scene's art as its banner (the one scene uuid; see card-view.mjs).
   if (!pub.img && pub.show.img && pub.bannerSceneUuid) view.bannerSceneUuid = pub.bannerSceneUuid;
   const on = key => pub.sections[key] ? pub[key].filter(e => e.visible) : [];

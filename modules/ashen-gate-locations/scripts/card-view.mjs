@@ -10,7 +10,7 @@
  * the Publish step copied into the player view, only while the Image toggle is on), else a plain header. The scene's art is read on the viewer's own
  * client through `options.resolveSceneArt(uuid)`, which must never throw; a scene the client cannot resolve gives the plain header.
  */
-import {normalizeLocation, playerView, safePath, threatLabel, line, text, DEFAULT_UNIDENTIFIED_LABEL, esc} from './model.mjs';
+import {normalizeLocation, playerView, safePath, GALLERY_MAX, threatLabel, line, text, DEFAULT_UNIDENTIFIED_LABEL, esc} from './model.mjs';
 
 /** Client setting: what double-clicking a pin opens. */
 export const PIN_OPENS_SETTING = 'pinOpens';
@@ -36,13 +36,40 @@ function bannerFor({img, sceneUuid, name, resolveSceneArt}) {
   return {...NO_BANNER};
 }
 
+/**
+ * 0.58.1: the gallery of a player view: [{src, caption, gm: false}]. Only objects with a safe path and not marked hidden are read (a stray string or an
+ * entry with visible:false is dropped), so a GM-only image cannot reach the card even if it were in the data. Never throws.
+ */
+export function galleryItems(list, {includeHidden = false} = {}) {
+  const out = [], seen = new Set();
+  for (const g of Array.isArray(list) ? list : []) {
+    if (!g || typeof g !== 'object' || (g.visible === false && !includeHidden)) continue;
+    const src = safePath(g.path);
+    if (!src || seen.has(src)) continue;
+    seen.add(src);
+    out.push({src, caption: line(g.caption, 200), gm: false});
+    if (out.length >= GALLERY_MAX) break;
+  }
+  return out;
+}
+
+/**
+ * 0.58.1: may this viewer's client use a scene's art for the banner? The GM always. A player only for a scene their own client can observe (Foundry's
+ * document permission check); a scene without that check, or one that throws, is skipped (the card then shows the plain header). Never throws.
+ */
+export function mayReadSceneArt(scene, user) {
+  if (!scene) return false;
+  if (user?.isGM === true) return true;
+  try { return typeof scene.testUserPermission === 'function' && scene.testUserPermission(user, 'OBSERVER') === true; } catch { return false; }
+}
+
 /** The player-visible card from a player view (or a GM's playerView of a record). Reads a fixed list of fields; null when there is nothing to show. */
 function fromPlayerView(v, options) {
   if (!v || typeof v !== 'object') return null;
   const ref = line(v.key, 40);
   if (v.state === 'unidentified') {
     const name = line(v.name, 80) || line(options.label, 80) || DEFAULT_UNIDENTIFIED_LABEL;
-    return {ref, state: 'unidentified', kicker: 'Unidentified', name, teaser: text(v.teaser, 2000), chips: [], paragraphs: [], empty: false, banner: {...NO_BANNER}};
+    return {ref, state: 'unidentified', kicker: 'Unidentified', name, teaser: text(v.teaser, 2000), chips: [], paragraphs: [], empty: false, banner: {...NO_BANNER}, gallery: []};
   }
   if (v.state !== 'revealed') return null;
   const name = line(v.name, 200) || 'Place';
@@ -53,7 +80,7 @@ function fromPlayerView(v, options) {
   const body = paragraphs(v.description);
   // The image toggle was applied at Publish: an `img` or `bannerSceneUuid` is only ever in a view whose Image toggle is on.
   const banner = bannerFor({img: v.img, sceneUuid: v.img ? '' : line(v.bannerSceneUuid, 300), name, resolveSceneArt: options.resolveSceneArt});
-  return {ref, state: 'revealed', kicker: v.type ? line(v.type) : 'Place', name, teaser: '', chips, paragraphs: body, empty: !body.length && !chips.length, banner};
+  return {ref, state: 'revealed', kicker: v.type ? line(v.type) : 'Place', name, teaser: '', chips, paragraphs: body, empty: !body.length && !chips.length, banner, gallery: galleryItems(v.gallery)};
 }
 
 /**
@@ -74,11 +101,11 @@ export function buildCardView(viewer, loc, options = {}) {
   const base = fromPlayerView(pv, options);
   const gmView = options.gmView === true;
   const seen = f => pv?.state === 'revealed' && !!pv[f];            // does a player get this field?
-  const view = base ? {...base} : {ref: rec.pinKey, state: 'hidden', kicker: 'Hidden', name: rec.name, teaser: '', chips: [], paragraphs: [], empty: false, banner: {...NO_BANNER}};
+  const view = base ? {...base} : {ref: rec.pinKey, state: 'hidden', kicker: 'Hidden', name: rec.name, teaser: '', chips: [], paragraphs: [], empty: false, banner: {...NO_BANNER}, gallery: []};
   view.ref = rec.pinKey;
   view.codex = codex;
   const note = rec.archived ? 'Archived. Players do not see this place.' : rec.state === 'hidden' ? 'Players do not see this place.' : '';
-  view.gm = {on: gmView, stateLabel: rec.archived ? 'Archived' : STATE_NAMES[rec.state] ?? '', note: gmView ? '' : note, descGm: false, beasts: [], hiddenNotes: [], bannerGm: false};
+  view.gm = {on: gmView, stateLabel: rec.archived ? 'Archived' : STATE_NAMES[rec.state] ?? '', note: gmView ? '' : note, descGm: false, beasts: [], hiddenNotes: [], bannerGm: false, galleryNote: ''};
   if (!gmView) return view;
   // GM view: the real name and every authored field, each one the players do not get marked GM.
   view.name = rec.name;
@@ -91,6 +118,13 @@ export function buildCardView(viewer, loc, options = {}) {
   view.empty = !view.paragraphs.length && !view.chips.length;
   view.banner = bannerFor({img: rec.img, sceneUuid: (rec.sceneUuids ?? [])[0], name: rec.name, resolveSceneArt: options.resolveSceneArt});
   view.gm.bannerGm = view.banner.source !== 'none' && !(pv?.state === 'revealed' && (pv.img || pv.bannerSceneUuid));
+  // 0.58.1: the GM view lists every gallery image; the ones players do not get (hidden entry, eye off, not published yet) are marked GM.
+  {
+    const seenByPlayers = new Set(view.gallery.map(g => g.src));
+    view.gallery = galleryItems(rec.gallery, {includeHidden: true}).map(g => ({...g, gm: !seenByPlayers.has(g.src)}));
+    if (!view.gallery.length) view.gm.galleryNote = 'No gallery images yet.';
+    else if (!rec.show?.gallery) view.gm.galleryNote = 'Players do not see the gallery (its eye is off).';
+  }
   view.gm.beasts = (rec.beasts ?? []).map(b => line(b.label || b.sourceId, 80)).filter(Boolean);
   const hiddenNotes = [];
   for (const n of rec.notes ?? []) if (!(rec.sections?.notes && n.visible)) hiddenNotes.push({title: line(n.title, 80), text: text(n.text, 600)});
@@ -118,6 +152,11 @@ export function cardHtml(view) {
     ? `<div class="agl-card__desc">${view.paragraphs.map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}</div>${gm?.descGm ? '<p class="agl-card__empty"><span class="agl-card__gm">GM</span> Players do not see the description.</p>' : ''}`
     : view.teaser ? `<div class="agl-card__desc"><p>${esc(view.teaser)}</p></div>`
     : view.state === 'revealed' && view.empty ? '<p class="agl-card__empty">Nothing more is known about this place yet.</p>' : '';
+  const items = Array.isArray(view.gallery) ? view.gallery : [];
+  const gallery = items.length
+    ? `<div class="agl-card__gallery"><p class="agl-card__label">Gallery</p><ul class="agl-card__thumbs" aria-label="Gallery, ${items.length} ${items.length === 1 ? 'image' : 'images'}">${items.map((g, i) =>
+      `<li><button type="button" class="agl-card__thumb${g.gm ? ' agl-card__thumb--gm' : ''}" data-act="photo" data-i="${i}" aria-label="${esc(`View image ${i + 1} of ${items.length}${g.caption ? `: ${g.caption}` : ''}${g.gm ? ' (GM only)' : ''}`)}"><img src="${esc(g.src)}" alt="" loading="lazy" decoding="async" draggable="false">${g.gm ? '<span class="agl-card__tag agl-card__tag--gm">GM</span>' : ''}</button></li>`).join('')}</ul>${gm?.galleryNote ? `<p class="agl-card__empty"><span class="agl-card__gm">GM</span> ${esc(gm.galleryNote)}</p>` : ''}</div>`
+    : gm?.on && gm.galleryNote ? `<div class="agl-card__gallery"><p class="agl-card__label">Gallery</p><p class="agl-card__empty">${esc(gm.galleryNote)}</p></div>` : '';
   const gmBlocks = gm?.on
     ? [gm.beasts.length ? `<div class="agl-card__gmbox"><strong>Beasts <span class="agl-card__gm">GM</span></strong>${esc(gm.beasts.join(', '))}</div>` : '',
       ...gm.hiddenNotes.map(n => `<div class="agl-card__gmbox"><strong>${esc(n.title || 'Note')} <span class="agl-card__gm">GM</span></strong>${esc(n.text)}</div>`)].join('')
@@ -131,7 +170,7 @@ export function cardHtml(view) {
       <div class="agl-card__body">
         <p class="agl-card__kicker">${esc(view.kicker)}</p>
         <h2 class="agl-card__title">${esc(view.name)}</h2>
-        ${chips}${chips || desc ? '<hr class="agl-card__rule">' : ''}${desc}${gmBlocks}
+        ${chips}${chips || desc ? '<hr class="agl-card__rule">' : ''}${desc}${gallery}${gmBlocks}
       </div>
     </div>${gmRow}${open ? `<div class="agl-card__foot">${open}</div>` : ''}`;
 }

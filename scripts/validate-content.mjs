@@ -360,12 +360,19 @@ function domainChecks(pkg, knownIds = new Set()) {
         }
       }
       // Locations 0.57.0: optional gallery, a list of safe image paths (at most GALLERY_MAX, no duplicates); show.gallery is its player toggle. Anything Locations would drop is an error.
+      // 0.58.0: an entry is a path string or {path, caption?, visible?}; visible:false keeps an image GM only (Publish never copies it); caption is a line of text.
       if (src.gallery !== undefined) {
-        if (!Array.isArray(src.gallery)) errors.push(`${loc.id}: location.gallery must be a list of image paths.`);
+        if (!Array.isArray(src.gallery)) errors.push(`${loc.id}: location.gallery must be a list of image paths or {path, caption, visible} entries.`);
         else {
+          const paths = src.gallery.map(g => (typeof g === 'string' ? g : g && typeof g === 'object' ? g.path : undefined));
           for (const [i, g] of src.gallery.entries()) {
-            if (typeof g !== 'string' || !loc.gallery.includes(g) || src.gallery.indexOf(g) !== i) errors.push(`${loc.id}: gallery[${i}] ${JSON.stringify(g)} is not a safe path (no markup, quotes or data:/javascript: schemes) or is a duplicate, or is past the ${LOCATION_GALLERY_MAX} image limit; Locations drops it.`);
-            else if (!/\.(?:webp|png|jpe?g|avif|gif|svg)(?:\?[\w=&.%-]*)?$/i.test(g)) errors.push(`${loc.id}: gallery[${i}] ${JSON.stringify(g)} is not an image file (.webp, .png, .jpg, .avif, .gif or .svg).`);
+            const path = paths[i];
+            if (typeof path !== 'string' || !loc.gallery.some(x => x.path === path) || paths.indexOf(path) !== i) errors.push(`${loc.id}: gallery[${i}] ${JSON.stringify(path ?? g)} is not a safe path (no markup, quotes or data:/javascript: schemes) or is a duplicate, or is past the ${LOCATION_GALLERY_MAX} image limit; Locations drops it.`);
+            else if (!/\.(?:webp|png|jpe?g|avif|gif|svg)(?:\?[\w=&.%-]*)?$/i.test(path)) errors.push(`${loc.id}: gallery[${i}] ${JSON.stringify(path)} is not an image file (.webp, .png, .jpg, .avif, .gif or .svg).`);
+            if (g && typeof g === 'object') {
+              if (g.visible !== undefined && typeof g.visible !== 'boolean') errors.push(`${loc.id}: gallery[${i}].visible must be true or false.`);
+              if (g.caption !== undefined && (typeof g.caption !== 'string' || g.caption.length > 200 || /[\r\n]/.test(g.caption))) errors.push(`${loc.id}: gallery[${i}].caption must be one line of text, up to 200 characters.`);
+            }
           }
         }
       }

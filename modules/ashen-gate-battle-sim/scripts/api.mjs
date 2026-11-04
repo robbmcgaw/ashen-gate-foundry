@@ -37,9 +37,11 @@ export function checkRoster(subject) {
   return rows;
 }
 
-export function createApi({open}) {
+export function createApi({open, appearanceLook}) {
   return {
     version: VERSION,
+    // Not GM-gated: it reads and writes only this device's "Use the default look" setting (General Manager's Module looks, ag-appearance/1).
+    appearanceLook,
     checkRoster: gm(subject => checkRoster(subject)),
     open: gm(open),
     isRunning: () => Boolean(runtime.active),

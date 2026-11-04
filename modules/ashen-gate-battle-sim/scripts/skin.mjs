@@ -63,3 +63,26 @@ export function watchManagerSkin(doc, onChange, Observer = globalThis.MutationOb
   mo.observe(doc.documentElement, {attributes: true, attributeFilter: ['data-ag-skin']});
   return () => mo.disconnect();
 }
+
+/** The contract id of the handle General Manager's My Appearance > Module looks reads from game.modules.get(id).api.appearanceLook. */
+export const LOOK_CONTRACT = 'ag-appearance-look/1';
+
+/**
+ * The Battle Ledger look as a Module looks handle (ag-appearance/1; declared in module.json flags.ashen-gate.appearance.ownLook).
+ * It only reads and writes this module's own per-device setting "Use the default look" and never touches General Manager, so it
+ * works the same when Manager is absent (nothing lists it then, and the Setup checkbox keeps working).
+ *   wants()  the person chose the Battle Ledger look (Use the default look is off)
+ *   isOn()   the look is actually showing (wanted, and Manager is absent or on its default skin)
+ *   setOn(b) turns the choice on or off for this device; onChange() then lets an open window redraw
+ */
+export function createAppearanceLook({game, document: doc = globalThis.document, onChange} = {}) {
+  return Object.freeze({
+    contract: LOOK_CONTRACT,
+    isOn: () => decideSkin({managerSkin: readManagerSkin(doc), useDefault: readUseDefault(game)}).skin === SKIN,
+    wants: () => !readUseDefault(game),
+    async setOn(on) {
+      await game.settings.set(MODULE_ID, USE_DEFAULT_SETTING, !on);
+      try { await onChange?.(); } catch (err) { console.warn(`${MODULE_ID} | could not refresh the open window`, err); }
+    }
+  });
+}

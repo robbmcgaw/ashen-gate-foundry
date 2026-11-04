@@ -29,20 +29,21 @@ import {adoptDock} from './ag-dock-register.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
 import {PIN_OPENS, PIN_OPENS_SETTING, PIN_OPENS_DEFAULT, pinOpensMode} from './card-view.mjs';
 import {createPinCard} from './pin-card.mjs';
+import {mayReadSceneArt} from './card-view.mjs';
 import {optionsClass as codexOptionsClass} from './card-options.mjs';
 import {describeScene, safeImageSrc} from './scene-match.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 
-const VERSION = '0.57.1';
+const VERSION = '0.58.1';
 /** The Scenes collection's own document first (the one Foundry's Scenes bar views), then fromUuidSync (which can return an index entry or miss a world Scene this client holds). */
 function resolveScene(uuid) {
   try { const m = /^Scene\.([A-Za-z0-9]+)$/.exec(String(uuid)); const s = m ? game.scenes?.get(m[1]) : null; if (s?.documentName === 'Scene') return s; } catch { /* try the uuid */ }
   try { const d = fromUuidSync(uuid); return d?.documentName === 'Scene' && typeof d.view === 'function' ? d : null; } catch { return null; }
 }
-/** 0.57.0: the art of a scene for the location card's banner, read through describeScene (levels first, then the old field). '' when this client cannot read it. */
+/** 0.57.0: the art of a scene for the location card's banner, read through describeScene (levels first, then the old field). '' when this client cannot read it, or (0.58.1) a player cannot observe it. */
 function sceneBannerArt(uuid) {
   const scene = resolveScene(uuid);
-  if (!scene) return '';
+  if (!scene || !mayReadSceneArt(scene, game.user)) return '';   // 0.58.1: a player's card never uses a scene their own client cannot observe
   const row = describeScene(scene);
   return safeImageSrc(row.art) ?? row.thumb ?? '';
 }
@@ -406,9 +407,7 @@ for (const hook of ['createJournalEntry', 'updateJournalEntry', 'createJournalEn
   Hooks.on(hook, (doc, ...rest) => { if (isBulk(...rest)) return; if ((doc.parent ?? doc).getFlag?.(MODULE_ID, 'role')) refresh(); });
 }
 Hooks.on('ashenGate.bulkFinished', () => { refresh(); listChanged(); });
-// 0.28.0: the shops module says a shop's presentation may have changed; redraw the Shops cards (the hooks never fire without it).
-// Merchants fires its own; Utilities fired the other up to 0.48.1.
-Hooks.on('ashen-gate-merchants.shopsChanged', refresh);
+// 0.28.0: Utilities says a shop's presentation may have changed; redraw the Shops cards (the hook never fires without Utilities).
 Hooks.on('ashen-gate-utilities.shopsChanged', refresh);
 
 // 0.52.0: GM-only "Add to Codex" in an item sheet's header menu (V13+/V14 ApplicationV2 header controls). Feature-detected: if the hook never fires or the

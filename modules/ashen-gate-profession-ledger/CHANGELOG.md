@@ -1,3 +1,12 @@
+## 0.48.0 — 2026-11-04
+
+**Crafting now takes the recipe's gold fee.** Before, the fee (`additional_gp`) was only shown ("not deducted automatically").
+
+- **Paid with the materials, one transaction:** when a craft completes, the fee in gp is taken from the crafting character's own coins (gp first, then ep, sp, cp, then pp; a larger coin is broken and the change returned in smaller coins, using dnd5e's own currency conversion when available). It is checked before anything is used: if the character cannot pay, the craft is refused with a plain message and no materials, coins or items change. If any later step fails, the materials and the coins are put back. A failed craft can be retried and is charged once.
+- **Shown before and after:** the craft dialog and the recipe card show "Fee: N gp"; the craft chat card says "Fee paid".
+- **Unchanged:** a recipe with no fee (or 0) behaves exactly as before and says nothing about gold. Activities and GM-applied enchantments still only show their gold cost (the GM collects it). The crafter pays, even when party members supply materials. No party fund and no other module is involved. No saved data changes.
+- Tests are mocked Foundry. Check in Forge: give a character a fee recipe (for example 20 gp) and its materials, press Craft: the dialog lists the fee, the sheet's gold drops by that amount and the chat card says "Fee paid"; with too little gold you get a message and keep your materials.
+
 ## 0.47.3 — 2026-11-03
 
 Registers its own entry with the Ashen Gate | Dock.

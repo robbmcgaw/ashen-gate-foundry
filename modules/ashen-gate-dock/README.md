@@ -7,6 +7,9 @@ Module ID `ashen-gate-dock` · Foundry V14 · dnd5e 6. Works on its own; no othe
 - **GM dock** (GMs only): Combat, Conditions and the Ashen Gate windows under headings, your own entries, Foundry Settings, User Settings.
 - **Player-screen chrome**: which sidebar tabs players keep, start with the sidebar collapsed, auto-collapse of chat and Settings, hide the players list, hide Region Controls and Journal Notes, scene controls under the dock (two rows: groups on top, the open group's tools below; a docked player gets every group Foundry allows them, and the Scene tools list says which ones Foundry keeps from them), scene navigation pulled left, Actors sidebar launchers hidden while the dock shows. Visual only; nothing is locked, removed or re-permissioned.
 
+## Windows stay clear of the Dock
+A Foundry window that opens or is dragged onto a dock (GM or player, collapsed or expanded) is moved to the nearest side of it that fits on screen, so title bars and buttons are never hidden under the Dock. A window that is already clear is not touched.
+
 ## Every window button is a toggle
 A dock button that opens a window closes it on the second click, and is pressed while the window is open. This works for any module without changes on its side: the Dock notices the windows an entry's `open()` brings up (new application instances, and windows that re-render during the call) and closes them on the next click. A window you close with its own X un-presses the button. A window that was already open when you first click (opened from the Actors sidebar) is closed by that click; the Dock remembers what kind of window it was (kept in this browser only), so later it also shows as pressed when opened from elsewhere. A minimized window is closed by the click, not restored. A module may register its own `toggle: {isOpen, close}` and the Dock uses that instead.
 
