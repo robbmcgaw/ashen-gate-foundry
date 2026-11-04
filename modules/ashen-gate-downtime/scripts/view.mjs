@@ -180,10 +180,10 @@ function periodSetup(c) {
 }
 function periodActive(c) {
   const p = c.model.period, m = c.model;
-  return `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">${esc(p.label)}</h3><span class="ag-badge">${esc(p.typeLabel)} · ${esc(p.lengthLabel)}</span><span class="ag-badge ${p.status === 'presented' ? 'ag-badge--ok' : ''}">${esc(p.statusLabel)}</span></div>
+  return `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">${esc(p.label)}</h3><span class="ag-badge">${esc(p.typeLabel)} · ${esc(p.lengthLabel)}</span><span class="ag-badge ${p.status === 'presented' ? 'ag-badge--ok' : ''}">${esc(p.statusLabel)}</span>${p.campOpen ? '<span class="ag-badge ag-badge--ok">Camp open</span>' : ''}</div>
     <dl class="ag-kv"><dt>Unspent time</dt><dd>${p.carryOver ? 'Kept for next time' : 'Lost'}</dd><dt>Most activities each</dt><dd>${p.maxActivities === null ? 'No limit' : esc(p.maxActivities)}</dd>
     <dt>On offer</dt><dd>${m.offered.map(a => esc(a.name)).join(', ') || 'Nothing'}</dd></dl>
-    <div class="ag-card__actions">${btn('period-activities', 'Change activities…')}${btn('period-limits', 'Change limits…')}${p.status === 'setup' ? btn('period-present', 'Present to players…', {kind: 'primary', ic: 'fa-solid fa-bullhorn'}) : ''}${btn('period-close', 'End downtime…', {kind: 'danger', ic: 'fa-solid fa-flag-checkered'})}</div></div>
+    <div class="ag-card__actions">${btn('period-activities', 'Change activities…')}${btn('period-limits', 'Change limits…')}${btn('period-present', 'Present to players…', {kind: p.status === 'setup' ? 'primary' : '', ic: 'fa-solid fa-bullhorn', tip: p.status === 'setup' ? '' : 'Opens the camp again for players who left it'})}${p.campOpen ? btn('camp-close', 'Close camp for everyone…', {kind: 'danger', ic: 'fa-solid fa-door-closed'}) : ''}${btn('period-close', 'End downtime…', {kind: 'danger', ic: 'fa-solid fa-flag-checkered'})}</div></div>
     ${partyTable(m)}`;
 }
 export const periodHtml = c => (c.model.period ? periodActive(c) : periodSetup(c));
@@ -228,7 +228,8 @@ export function setupHtml(c) {
       <div class="ag-card__actions">${btn('choose-image', 'Choose image…', {ic: 'fa-solid fa-image'})}</div>
       <div class="ag-form-grid">${field('Campfire, left to right (%)', `<input type="number" min="0" max="100" step="1" data-bind="camp:focalX" value="${esc(d.camp.focalX)}">`, '50 is the middle.')}
       ${field('Campfire, top to bottom (%)', `<input type="number" min="0" max="100" step="1" data-bind="camp:focalY" value="${esc(d.camp.focalY)}">`, '50 is the middle.')}
-      ${field('Panel look', `<select data-bind="camp:surface">${options([['frosted', 'Frosted glass'], ['fade', 'Fade']], d.camp.surface)}</select>`)}</div></div>`,
+      ${field('Panel look', `<select data-bind="camp:surface">${options([['frosted', 'Frosted glass'], ['fade', 'Fade']], d.camp.surface)}</select>`)}</div>
+      ${checkbox('camp:autoOpen', 'Open the camp on every screen when I present', d.camp.autoOpen, 'Only when a campsite picture is chosen. You can change it each time you present. Present to players… again brings the camp back for players who left it.')}</div>`,
     access: `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Player access</h3></div>
       ${checkbox('playerAccess', 'Show Downtime to players', d.playerAccess, 'Off hides the launcher and the window from players. Nothing is deleted.')}</div>`,
   };
