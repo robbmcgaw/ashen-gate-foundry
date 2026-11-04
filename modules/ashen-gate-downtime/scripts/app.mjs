@@ -177,7 +177,7 @@ export class DowntimeApp extends Base {
     if (bind === 'actorId') { this.actorId = value; this.planForm = blankForm(); this.planError = ''; return this.redraw(); }
     this.planForm[bind] = value;
     this.planError = '';
-    if (!typing && ['activityId', 'level', 'spell', 'effort'].includes(bind)) this.redraw();
+    if (typing ? bind === 'level' : ['activityId', 'level', 'spell', 'effort'].includes(bind)) this.redraw(); // typing a level refreshes the time and gold line at once (focus and caret are kept by keep-view)
   }
 
   async dispatch(action, data) {

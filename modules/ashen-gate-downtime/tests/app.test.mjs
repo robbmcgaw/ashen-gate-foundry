@@ -71,7 +71,7 @@ test('roles: a player gets three tabs, the GM six with the GM ones last and mark
   assert.equal((g.match(/ag-tab--gm/g) ?? []).length, 3);
   assert.doesNotMatch(p, /GM Setup|data-tab="(period|requests|setup)"/);
   assert.match(g, /<h1><span class="ag-header__brand">Ashen Gate<\/span> \| Downtime<\/h1>/);
-  assert.match(p, /class="ag-version">v0\.1\.3/);
+  assert.match(p, /class="ag-version">v0\.1\.4/);
 });
 
 test('a player never gets a GM control, another player\'s name, or a result before release', async () => {
@@ -174,6 +174,19 @@ test('a new activity gets a permanent id that passes the validator, unique among
   assert.equal(newActivityId('[TEST] Tinkering & Fun!', [id]), `${id}-2`);
   assert.match(newActivityId('', []), ACTIVITY_ID);
   assert.match(newActivityId('!!!', []), ACTIVITY_ID);
+});
+
+test('typing a Scribing level refreshes the cost line without waiting for blur', async () => {
+  const t = await presented(makeTable());
+  const app = appFor(t.p1);
+  await app._renderHTML();
+  let redraws = 0; app.redraw = () => { redraws++; };
+  const typeInto = (bind, value) => app.onBind({target: {closest: () => ({dataset: {bind}, value, type: 'text'})}}, true);
+  app.planForm = {...app.planForm, activityId: 'DT-ACT-SCRIBING'};
+  typeInto('level', '2');
+  assert.equal(redraws, 1); assert.equal(app.planForm.level, '2');
+  typeInto('spell', '[TEST] Shield'); assert.equal(redraws, 1, 'typing the spell name does not redraw');
+  assert.match(await app._renderHTML(), /Takes 2 days and 100 gp\./);
 });
 
 test('crafting form asks for text and an effort; a cantrip asks for a time; the queue shows only what needs the GM', async () => {

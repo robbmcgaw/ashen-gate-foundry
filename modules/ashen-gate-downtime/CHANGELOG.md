@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4
+
+- **Scribing cost line.** The "Takes N days and X gp." line under the Scribing form now updates as you type the spell level, not only after you click out of the field. The cost itself is unchanged (50 gp and 1 day per spell level; a cantrip stays "propose the time, GM sets time and gold").
+- Saved data: none touched.
+- Check in Forge: as a player, Downtime > Add an activity > Scribing, click the Spell level field and type 2: the line reads "Takes 2 days and 100 gp." immediately and the cursor stays in the field. Type 0: it switches to the cantrip text and asks for a time.
+
 ## 0.1.3
 
 - **Scribing defaults.** Robb's decision: copying a spell into a spellbook costs 50 gp and 1 downtime day per spell level (a level 3 spell takes 3 days and 150 gp). These are the defaults in GM Setup > Scribing, still editable. Cantrips stay open: the player proposes the time and the GM sets time and gold when approving.
