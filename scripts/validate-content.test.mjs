@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkContent, validateTargets, actorMultiattackErrors, saveEndsErrors, SAVE_ENDS_RULE_FATAL, provenanceApprovalErrors, folderPathWarnings, MULTIATTACK_RULE_FATAL, PROVENANCE_RULE_FATAL } from './validate-content.mjs';
+import { checkContent, validateTargets, actorMultiattackErrors, saveEndsErrors, combatFlagErrors, COMBAT_FLAGS_RULE_FATAL, SAVE_ENDS_RULE_FATAL, provenanceApprovalErrors, folderPathWarnings, MULTIATTACK_RULE_FATAL, PROVENANCE_RULE_FATAL } from './validate-content.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const playtest = path.join(root, 'test-fixtures/playtest');
@@ -510,4 +510,25 @@ test('foundry.folder_path that is deep or names a working state is a warning, ne
   const r = await checkContent(pack([item({foundry: {document_type: 'Item', folder_path: 'Ashen Gate/Sandbox', data: {name: '[TEST] x', type: 'loot'}}})]));
   assert.deepEqual(r.errors, []);
   assert.ok(r.notes.some(n => /^WARNING ITEM-TEST-LANTERN/.test(n)));
+});
+
+test('combat flags (reaction, onDefeat, sneakAttack, extraAction, bonusMove) must have a valid closed shape, and are fatal', async () => {
+  const withFlag = (k, v, extra = {}) => feat('Guard', {flags: {'ashen-gate-battle-sim': {[k]: v}}, ...extra});
+  const errs = rec => combatFlagErrors(rec).join('\n');
+  assert.deepEqual(combatFlagErrors(actor([withFlag('reaction', {trigger: 'attackHitSelf', effect: {kind: 'acBonus', value: 5}})])), []);
+  assert.deepEqual(combatFlagErrors(actor([withFlag('onDefeat', {trigger: 'wouldReachZero', kind: 'surviveAt', setHp: 1})])), []);
+  assert.deepEqual(combatFlagErrors(actor([withFlag('bonusMove', {dash: true, disengage: true})])), []);
+  assert.deepEqual(combatFlagErrors(actor([withFlag('extraAction', {count: 1})])), []);
+  assert.match(errs(actor([withFlag('reaction', {trigger: 'attackHitSelf', effect: {kind: 'acBonus', value: 50}})])), /flags\.ashen-gate-battle-sim\.reaction\.effect\.value/);
+  assert.match(errs(actor([withFlag('reaction', {trigger: 'oops', effect: {kind: 'acBonus', value: 2}})])), /trigger/);
+  assert.match(errs(actor([withFlag('reaction', {trigger: 'attackHitSelf', effect: {kind: 'halveDamage'}, typo: 1})])), /unknown key "typo"/);
+  assert.match(errs(actor([withFlag('onDefeat', {trigger: 'reachesZero', kind: 'surviveAt', setHp: 1})])), /wouldReachZero/);
+  assert.match(errs(actor([withFlag('onDefeat', {trigger: 'wouldReachZero', kind: 'surviveAt', setHp: 2})])), /setHp must be 1/);
+  assert.match(errs(actor([withFlag('extraAction', {count: 2})])), /count must be 1/);
+  assert.match(errs(actor([withFlag('bonusMove', {})])), /at least one/);
+  assert.match(errs(actor([withFlag('sneakAttack', {activity: 'nope'})])), /not a damage activity/);
+  assert.deepEqual(combatFlagErrors(actor([withFlag('sneakAttack', {activity: 'dmg1'}, {system: {activities: {dmg1: {type: 'damage'}}}})])), []);
+  assert.equal(COMBAT_FLAGS_RULE_FATAL, true);
+  const r = await checkContent(pack([actor([withFlag('extraAction', {count: 9})])]));
+  assert.ok(r.errors.some(e => /CRE-TEST-BEAST: item "Guard": flags\.ashen-gate-battle-sim\.extraAction\.count/.test(e)), JSON.stringify(r));
 });

@@ -1,3 +1,14 @@
+## 0.7.1 — 2026-11-04
+
+**Reactions, survive at 1 HP, Sneak Attack, Action Surge and Cunning Action.**
+
+- **Flags** `reaction`, `onDefeat` (surviveAt), `sneakAttack`, `extraAction` and `bonusMove` under `flags.ashen-gate-battle-sim` on the feature Item, with closed shapes. An invalid flag is ignored and listed as Needs data; the content validator (`scripts/validate-content.mjs`) fails on it. `reaction` and `onDefeat` follow the draft combat data contract; `halveDamage`, an optional `maxDamage` and the other three flags are additions (see the PR).
+- **From dnd5e data first.** Imported player characters carry no flags, so each feature is also read from dnd5e's structure (activity type and activation, linked effects, uses, the item's identifier together with that structure). A name alone never counts; a feature the data does not explain needs the flag.
+- **Reactions** against an attack that hits, once a round (the pool opportunity attacks use): an AC bonus when it turns the hit into a miss, halve or reduce damage when it saves a quarter of the creature's HP or keeps it up. **Relentless:** 1 HP instead of 0, once, unless over its limit or killed outright. **Sneak Attack:** extra damage once a turn with advantage or an adjacent ally; the AI counts it. **Action Surge:** a second action after an attack. **Cunning Action:** Dash and Disengage as bonus actions.
+- Setup switches (on): defensive reactions, count Sneak Attack, extra action, bonus Dash and Disengage.
+- The shared ag-rules files are unchanged; the new logic is in `combat-flags.mjs` (not shared).
+- Check in Forge: see the README, Combat features.
+
 ## 0.7.0 — 2026-11-04
 
 **Skipped actions are labelled, and Utility and Enchant features with effects are used.**

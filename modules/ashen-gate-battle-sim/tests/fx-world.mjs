@@ -6,7 +6,7 @@ export function mkEffect(over = {}) {
   return {...data, toObject: () => structuredClone(data)};
 }
 
-export function mkScene({immune = [], ac = 12, attackTotal = 18, saveTotal = 5, extraEffects = {}, linkOnSave, riderSaveTotal = 5, escapeDc = null, targetStatuses = [], attackerStatuses = [], gapCells = 1, targetEffects = [], saveEndsFlag, concentrating = null, spellConcentration = false} = {}) {
+export function mkScene({worldRules = {}, immune = [], ac = 12, attackTotal = 18, saveTotal = 5, extraEffects = {}, linkOnSave, riderSaveTotal = 5, escapeDc = null, targetStatuses = [], attackerStatuses = [], gapCells = 1, targetEffects = [], saveEndsFlag, concentrating = null, spellConcentration = false} = {}) {
   const calls = [];
   const effectDocs = new Map();
   const mkActor = (id, hp, extra = {}) => {
@@ -39,7 +39,7 @@ export function mkScene({immune = [], ac = 12, attackTotal = 18, saveTotal = 5, 
   attacker.items.set('i3', mkItem('i3', [{...attackAct, id: 'a3', effects: [link('grapple')]}, ...(checkAct ? [checkAct] : []), riderAct]));
   const tokens = new Map([['att', {id: 'att', name: 'att', actor: attacker, x: 0, y: 0, width: 1, height: 1}], ['vic', {id: 'vic', name: 'vic', actor: victim, x: 100 * gapCells, y: 0, width: 1, height: 1}]]);
   const scene = {id: 'S', tokens: Object.assign(new Map(tokens), {}), grid: {distance: 5, getOffset: p => ({i: Math.floor(p.y / 100), j: Math.floor(p.x / 100)}), getTopLeftPoint: c => ({x: c.j * 100, y: c.i * 100}), getCenterPoint: c => ({x: c.j * 100 + 50, y: c.i * 100 + 50})}};
-  const world = createFoundryWorld({scene, parts: [{tokenId: 'att', side: 'a', params: {}}, {tokenId: 'vic', side: 'b', params: {}}], rules: {}, env: {CONFIG: {DND5E: {healingTypes: {healing: 1}}}}});
+  const world = createFoundryWorld({scene, parts: [{tokenId: 'att', side: 'a', params: {}}, {tokenId: 'vic', side: 'b', params: {}}], rules: worldRules, env: {CONFIG: {DND5E: {healingTypes: {healing: 1}}}}});
   for (const c of targetEffects) victim.effects.push({...c, getFlag: undefined});
   return {world, calls, attacker, victim, effects};
 }

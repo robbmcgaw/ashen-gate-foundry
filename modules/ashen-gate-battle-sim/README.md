@@ -75,6 +75,27 @@ A Utility activity with no linked effect has nothing to apply. A feature such as
 
 A Utility or Enchant activity (action or bonus action) that links ActiveEffects is used on the creature itself or an ally in range when it is worth it. The sim reads only what the effect data says: a formula added to attack rolls or damage rolls (`system.rolls.attack.<kind>.bonus`, `system.rolls.damage.<kind>.bonus`, and the older `system.bonuses.<kind>.attack` or `.damage`), advantage on attack rolls (`system.rolls.attack.<kind>.mode` = 1), an Armor Class bonus (`system.attributes.ac.bonus`), the invisible status, and for an Enchant activity a weapon's `system.magicalBonus`. Its value is the expected damage gained over up to three rounds, and it is used when that is at least the best attack in the same slot (a bonus action needs only a small value). The effect is created on the sim copy by the same engine as conditions, and uses, spell slots and the action or bonus action are spent through dnd5e. It is not used while the creature is concentrating on something else, and not again on a target that already has it from the same creature. Changes the sim cannot read are listed as not counted; an activity with no readable change is skipped with the reason "effect cannot be valued". The Setup switch is Rules, Priority 5, "Use helpful effects".
 
+### Combat features: reactions, survive at 1 HP, Sneak Attack, Action Surge, Cunning Action
+
+Each feature is read in this order: the flag under `flags.ashen-gate-battle-sim` (plain property read; an invalid flag is ignored, listed as "Needs data" and fatal in the content validator), then dnd5e's own structure on the item (for imported player characters that carry no flags). A name is never enough, and a feature whose structure does not say what it does is not read: it needs the flag.
+
+| Feature | Flag (on the feature Item) | Read from dnd5e data when there is no flag |
+|---|---|---|
+| Shield style reaction | `reaction`: `{"trigger": "attackHitSelf", "attackKind": "any", "effect": {"kind": "acBonus", "value": 5}}` | a reaction activity whose linked effect adds `system.attributes.ac.bonus` |
+| Absorb Elements style | `reaction` with `"effect": {"kind": "halveDamage"}` | a reaction activity whose linked effect adds `system.traits.dr.value` (the listed types are the ones halved) |
+| Parry style | `reaction` with `"effect": {"kind": "reduceDamage", "formula": "1d8 + 3"}` | not readable from data: flag needed |
+| Relentless Endurance | `onDefeat`: `{"trigger": "wouldReachZero", "kind": "surviveAt", "setHp": 1}` (optional `maxDamage` 1 to 100) | dnd5e identifier `relentless-endurance` and limited `uses` |
+| Sneak Attack | `sneakAttack`: `{}` or `{"activity": "<damage activity id>"}` | identifier `sneak-attack` and a damage activity (its formula is the extra damage) |
+| Action Surge | `extraAction`: `{"count": 1}` | identifier `action-surge`, limited `uses` and an activity |
+| Cunning Action | `bonusMove`: `{"dash": true, "disengage": true}` (`hide` is accepted and not simulated) | identifier `cunning-action` and an activity that takes a bonus action |
+
+- **Reactions** (attack hits only): once a round, the pool the opportunity attacks use. An AC bonus is used only when it turns the hit into a miss (never against a natural 20). Halving or reducing damage is used when it saves a quarter of the creature's current hit points or keeps it from dropping to 0. Spell slots and uses are spent through dnd5e; linked effects are created by the effects engine. Draft kinds `redirectAttack`, `moveSelf` and `text` validate and are not simulated.
+- **Survive at 1 HP**: damage that would take the creature to 0 HP leaves it at 1 HP, once (the item's uses; an item without uses once per run), unless the damage is over `maxDamage` or, with no `maxDamage`, kills outright (what is left after 0 HP is at least the hit point maximum).
+- **Sneak Attack**: once a turn, on a hit with a finesse or ranged weapon, with advantage or an ally of the attacker within 5 ft of the target, and without disadvantage. The AI counts it when choosing targets and cells.
+- **Action Surge**: after an attack action, one more action when it has something worth doing.
+- **Cunning Action**: Dash with the bonus action when the target can only be reached by Dashing (the action stays free); Disengage with the bonus action when leaving reach would provoke opportunity attacks.
+- Setup switches (all on): Priority 1 "Use a defensive reaction", Priority 5 "Count Sneak Attack", "Use an extra action", "Use Dash and Disengage as bonus actions".
+
 ### Skipped actions and non-combat features
 
 Every skipped action is labelled in the running report and in Results: **Not a combat action** (cantrips such as Light, Mending, Prestidigitation, Guidance, Mage Hand, Minor Illusion; detection and disguise spells; and anything with an activation time of a minute or longer), **Nothing to apply** (a Utility activity with no linked effect), **Effect cannot be valued**, **Not supported in this version**, and **Needs data**.
