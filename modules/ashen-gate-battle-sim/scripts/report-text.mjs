@@ -43,7 +43,7 @@ function setupSnapshot(start) {
   out.push(`  Legendary actions: use when worth at least ${r.legendaryMinPct}% of a normal action`, `  Rescue look-ahead: ${r.rescueHorizon} rounds`);
   const on = x => (x === false ? 'off' : 'on');
   out.push(`  AI priorities: self-heal before fleeing ${on(r.aiSelfHealFlee)}, finish low enemy ${on(r.aiFinishLow)}, skip dying targets ${on(r.aiSkipDying)}, stabilize ${on(r.aiStabilize)}, healer stays safe ${on(r.aiHealerSafe)}, count applied conditions ${on(r.aiValueEffects)}, no rescue into a certain re-down ${on(r.aiRescueSafe)}, go for concentrating enemies ${on(r.aiBreakConcentration)}, use helpful effects ${on(r.aiUseEffects)}, defensive reactions ${on(r.aiUseReactions)}, count Sneak Attack ${on(r.aiValueSneak)}, extra action ${on(r.aiUseExtraAction)}, bonus Dash and Disengage ${on(r.aiUseBonusMove)}`);
-  out.push(`  Avoid hitting allies with area effects: ${yn(r.avoidFriendlyFire)} (ally weight ${r.allyWeight}, margin ${r.allyMargin}%)`, `  Allow other modules' flag writes on real actors: ${yn(r.allowFlagWrites)}`);
+  out.push(`  Avoid hitting allies with area effects: ${yn(r.avoidFriendlyFire)} (ally weight ${r.allyWeight}, margin ${r.allyMargin}%), never use an area that could drop a nearly-dead ally: ${yn(r.neverDropAlly)}, allow areas to hit downed allies: ${yn(r.allowDownedAllyHits)}`, `  Allow other modules' flag writes on real actors: ${yn(r.allowFlagWrites)}`);
   out.push('Token dispositions:');
   for (const [k, label] of Object.entries(DISPOSITION_LABELS)) out.push(`  ${label}: ${s.sides?.find(x => x.key === s.dispositions?.[k])?.name ?? 'Sits out'}`);
   out.push('Sides:');
