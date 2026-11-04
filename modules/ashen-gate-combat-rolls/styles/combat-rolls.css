@@ -170,3 +170,13 @@
 @media (prefers-reduced-motion: reduce) {
   .agp--surface * {transition:none !important;animation:none !important;}
 }
+
+/* ---- 0.3.0 Multiattack: the sequence, its progress and the option picker. ---- */
+.agp-seqlist {display:flex;gap:var(--ag-space-2);flex-wrap:wrap;list-style:none;margin:0;padding:0;}
+.agp-seqlist li {display:inline-flex;align-items:center;gap:var(--ag-space-2);padding:0 var(--ag-space-3);min-height:var(--ag-control-h);border:thin solid var(--ag-border);border-radius:var(--ag-radius-control);font-size:var(--ag-text-sm);background:var(--ag-surface-sunken);}
+.agp-seqlist li[aria-current="step"] {border-color:var(--ag-accent);background:var(--ag-accent-soft);font-weight:700;}
+.agp-seqlist li.is-done {color:var(--ag-muted-strong);}
+.agp-prog {height:var(--ag-space-2);border-radius:var(--ag-radius-control);background:var(--ag-surface-sunken);border:thin solid var(--ag-border);overflow:hidden;}
+.agp-prog span {display:block;height:100%;background:var(--ag-accent);}
+.agp-multi-opts {display:flex;flex-wrap:wrap;border-radius:var(--ag-radius);}
+.agp-multi-target {grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;}

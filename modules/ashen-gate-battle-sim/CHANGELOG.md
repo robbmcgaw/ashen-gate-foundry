@@ -11,6 +11,15 @@
 - **Files:** `styles/battle-sim-skin.css` (every rule scoped to `.bsim-app[data-bsim-skin="ledger"]`), `styles/fonts/` (EB Garamond 500, Lato 400 and 700, Latin subsets, OFL texts). The repo rules gain a narrow written exception for this one file (CLAUDE.md, docs/ui-ux-guidelines.md section 13), and `scripts/ui-lint.mjs` allows px sizes and token colours in that file only.
 - Check in Forge: see the README, Check it in Forge.
 
+## 0.7.2 — 2026-11-04
+
+**Areas never drop a nearly-dead ally.**
+
+- **New rule (Setup → Rules, next to "Avoid hitting allies with area effects", on by default):** "Never use an area that could drop a nearly-dead ally". An area option (save or damage with an area) is excluded for a placement when an ally in it has HP at or below the option's average damage, judged on a failed save (no save: the average damage). Resistance, half damage on a success and temporary HP are not counted. If every placement is excluded the creature uses its best non-area option as usual. The Why says "skips Thunderwave: it could drop Belwar Pickshine (4 HP)". The ally weight and margin are unchanged and apply to the placements that remain.
+- **"Allow areas to hit downed allies" (default off):** an ally at 0 HP and dying is not dropped further, but a hit adds a death-save failure, so an area that would reach one is excluded too unless this is on. A stable ally is not counted.
+- Docs: `onDefeat` kind `burst` (trigger `reachesZero`) is valid data but is not simulated; only `surviveAt` acts. The README now says so plainly.
+- The shared ag-rules files are unchanged.
+
 ## 0.7.1 — 2026-11-04
 
 **Reactions, survive at 1 HP, Sneak Attack, Action Surge and Cunning Action.**
