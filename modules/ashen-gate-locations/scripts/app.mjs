@@ -3,7 +3,8 @@ import {MODULE_ID, THREATS, FIELDS, SECTIONS, BLOCKS, GM_ONLY_BLOCKS, DETAIL_PRE
   DEFAULT_UNIDENTIFIED_LABEL, PIN_DEFAULTS, inheritedPin, esc, clone, threatLabel, normalizeLocation, normalizeLayout, reorder, effectiveConditions, mergeChildren, layoutWithChildren, newKey, newNode, nodeName, materialIdOf,
   hasUnpublishedChanges, parentMap, PARTY_NOTES, isPlaceable, passesConditions, EXOTIC_MODES, EXOTIC_CONDITIONS, normalizeExotics, isTierDefaultDc,
   isNodeRef, activityLabel, ACTIVITY_LABELS, TYPE_SUGGESTIONS, ROUTES_RETIRED} from './model.mjs';
-import {BANNER_WIDTH, BEAST_ID} from './model.mjs';
+import {BANNER_WIDTH, BEAST_ID, GALLERY_MAX} from './model.mjs';
+import {galleryAdd, galleryRemove, galleryMove, galleryUpdate, GALLERY_ADD_MESSAGES} from './gallery-edit.mjs';
 import {drawnSize} from './pin-proportions.mjs';
 import {PIN_LOOKS, NAME_MODES, NAME_SIZE, WRAP, OFFSET, offsetOf, nameModeOf, pinLookOf, nameSizeOf, wrapOf, readPinLook, normalizeStateLooks, PIN_STATES} from './pin-look.mjs';
 import {nodeTemplates, openNodesTab} from './ledger-nodes.mjs';
@@ -1104,6 +1105,7 @@ export class LocationsApp extends Base {
           ${fld('threat', `<select id="agl-threat" data-bind="threat">${THREATS.map(t => `<option value="${t.value}" ${d.threat === t.value ? 'selected' : ''}>${t.label}</option>`).join('')}</select>${threatBadge(d.threat)}`)}
           ${fld('img', `${d.img ? `<img class="agl-thumb" src="${esc(d.img)}" alt="">` : ''}<input id="agl-img" type="text" data-bind="img" value="${esc(d.img)}" placeholder="path/to/image.webp">${btn('browse-img', '', {icon: 'fa-solid fa-folder-open', title: 'Browse for an image'})}`)}
         </div>
+        ${this.galleryHtml(d)}
         ${order.filter(k => k !== 'scenes').map(k => blocks[k] ?? '').join('')}
         ${this.shopsHereHtml(d)}
         ${this.overlandConditionsHtml(d, all)}
@@ -1140,6 +1142,30 @@ export class LocationsApp extends Base {
         <span class="ag-footer__status" role="status">${this.dirty ? 'Unsaved changes' : ''}</span>
         ${btn('save', this.dirty ? 'Save Changes •' : 'Save Changes', {kind: 'primary', icon: 'fa-solid fa-floppy-disk'})}
       </footer></form>`;
+  }
+
+  /**
+   * 0.58.0: the Gallery block in the Content tab. Edits go into the draft (Save Changes, Publish); nothing here applies at once. Each image has a caption,
+   * its own eye (an image with the eye closed is GM only and never published), up / down buttons (the keyboard way to reorder; Alt+Up / Alt+Down in the
+   * caption box does the same) and a Remove that asks first. The header eye is the whole gallery's player toggle.
+   */
+  galleryHtml(d) {
+    const list = d.gallery ?? [];
+    const fileLabel = p => String(p).split(/[\\/]/).pop() || p;
+    const rows = list.map((e, i) => {
+      const n = e.caption || fileLabel(e.path), at = `${i + 1} of ${list.length}`;
+      return `<li class="agl-gal__row${e.visible ? '' : ' agl-hidden'}" data-gal="${esc(e.path)}">
+        <img class="agl-thumb" src="${esc(e.path)}" alt="">
+        <span class="agl-gal__fields"><input type="text" data-gal-caption="${esc(e.path)}" value="${esc(e.caption)}" maxlength="200" placeholder="Caption (optional)" aria-label="Caption for image ${at}: ${esc(fileLabel(e.path))}">
+          <span class="agl-gal__path">${esc(e.path)}${e.visible ? '' : ' · GM only'}</span></span>
+        <span class="agl-tools">${btn('gallery-move', '', {kind: 'ghost sm', icon: 'fa-solid fa-arrow-up', data: {path: e.path, dir: -1}, title: `Move ${n} up`})}${btn('gallery-move', '', {kind: 'ghost sm', icon: 'fa-solid fa-arrow-down', data: {path: e.path, dir: 1}, title: `Move ${n} down`})}
+          <label class="agl-eye"${tip(`${e.visible ? 'Visible' : 'Hidden'} to players: ${n}`)}><input type="checkbox" data-gal-visible="${esc(e.path)}" ${e.visible ? 'checked' : ''}><i class="fa-solid ${e.visible ? 'fa-eye' : 'fa-eye-slash'}" aria-hidden="true"></i><span class="ag-sr-only">Show ${esc(n)} to players</span></label>
+          ${btn('gallery-remove', '', {kind: 'ghost sm', icon: 'fa-solid fa-trash', data: {path: e.path}, title: `Remove ${n}`})}</span></li>`;
+    }).join('');
+    const body = list.length ? `<ul class="agl-gal__list" aria-label="Gallery images">${rows}</ul>`
+      : '<div class="ag-empty"><p class="ag-empty__title">No gallery images yet</p><p class="ag-empty__text">Add images to show small thumbnails on the location card. Players see only the images whose eye is open, once you publish.</p></div>';
+    return `<section class="ag-card agl-section" data-block="gallery"><header class="ag-card__head"><h3>Gallery</h3><span class="agl-head-tools"><span class="agl-hint">${list.length} of ${GALLERY_MAX}</span>${eye('show.gallery', d.show.gallery, 'the gallery')}</span></header>
+      ${body}<div class="agl-add">${btn('gallery-add', 'Add images…', {kind: 'sm', icon: 'fa-solid fa-folder-open', title: 'Pick an image file to add to the gallery'})}</div></section>`;
   }
 
   /** 0.20.0: suggested values for the free-text Type field: Route and the usual kinds, then the types already in use. */
@@ -1864,6 +1890,18 @@ export class LocationsApp extends Base {
       else if (el.dataset.bind === 'pin.size') this.showDrawnSize(root);
       if (['threat', 'img', 'parentLocationId'].includes(el.dataset.bind) || /\.(?:tier|finite|dcVisible)$/.test(el.dataset.bind)) this.render();
     });
+    // 0.58.0: gallery captions and per-image eyes edit the draft (identified by path); Alt+Up / Alt+Down in a caption box moves that image.
+    for (const el of root.querySelectorAll('[data-gal-caption]')) {
+      el.addEventListener('input', () => { this.draft.gallery = galleryUpdate(this.draft.gallery, el.dataset.galCaption, {caption: el.value}); this.touch(); });
+      el.addEventListener('keydown', ev => {
+        if (!ev.altKey || (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown')) return;
+        ev.preventDefault();
+        this.moveGallery(el.dataset.galCaption, ev.key === 'ArrowUp' ? -1 : 1, `[data-gal-caption="${CSS.escape(el.dataset.galCaption)}"]`);
+      });
+    }
+    for (const el of root.querySelectorAll('[data-gal-visible]')) el.addEventListener('change', () => {
+      this.draft.gallery = galleryUpdate(this.draft.gallery, el.dataset.galVisible, {visible: el.checked}); this.touch(); this.render();
+    });
     for (const el of root.querySelectorAll('[data-toggle]')) el.addEventListener('change', () => { this.setPath(el.dataset.toggle, el.checked); this.render(); });
     // Exotic candidate fields: "<node key>|<MAT id>|mode|chance|condition".
     for (const el of root.querySelectorAll('[data-exotic]')) el.addEventListener('change', () => { this.setExotic(...el.dataset.exotic.split('|'), el.value); this.render(); });
@@ -1945,6 +1983,13 @@ export class LocationsApp extends Base {
   moveBlock(key, opts) {
     this.draft.layout = reorder(normalizeLayout(this.draft.layout, this.draft.details), k => k, key, opts);
     this.touch(); return this.render();
+  }
+  /** 0.58.0: moves one gallery image up or down in the draft and puts focus back where it was. */
+  moveGallery(path, by, focus) {
+    const next = galleryMove(this.draft.gallery, path, by);
+    if (next.map(g => g.path).join('\n') === this.draft.gallery.map(g => g.path).join('\n')) return Promise.resolve();
+    this.draft.gallery = next; this.touch();
+    return this.render().then(() => this.focusBack(focus));
   }
   /** Order only: moves an entry within its list. Keys and refs are untouched. */
   moveEntry(section, key, opts) {
@@ -2407,6 +2452,24 @@ export class LocationsApp extends Base {
       }
       case 'roll-table': return api().rollTable(el.dataset.uuid);
       case 'convert-routes': return this.convertRoutesDialog();
+      case 'gallery-add': {
+        const FP = foundry.applications?.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
+        return new FP({type: 'image', current: this.draft.gallery?.at?.(-1)?.path ?? this.draft.img, callback: path => {
+          const r = galleryAdd(this.draft.gallery, path);
+          if (!r.added) return ui.notifications.warn(GALLERY_ADD_MESSAGES[r.reason]);
+          this.draft.gallery = r.list; this.dirty = true;
+          this.render().then(() => this.focusBack(`[data-gal-caption="${CSS.escape(path)}"]`));
+        }}).render(true);
+      }
+      case 'gallery-move': return this.moveGallery(el.dataset.path, Number(el.dataset.dir), `[data-action="gallery-move"][data-path="${CSS.escape(el.dataset.path)}"][data-dir="${el.dataset.dir}"]`);
+      case 'gallery-remove': {
+        const entry = this.draft.gallery.find(g => g.path === el.dataset.path);
+        if (!entry) return;
+        const n = entry.caption || String(entry.path).split(/[\\/]/).pop();
+        if (!(await confirmDanger(`Remove ${n} from the gallery? The image file is not deleted. The change applies when you save.`, {title: 'Remove this image?', yes: 'Remove image'}))) return;
+        this.draft.gallery = galleryRemove(this.draft.gallery, entry.path); this.dirty = true;
+        return this.render().then(() => this.focusBack('[data-action="gallery-add"]'));
+      }
       case 'browse-img': {
         const FP = foundry.applications?.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
         return new FP({type: 'image', current: this.draft.img, callback: path => { this.setPath('img', path); this.render(); }}).render(true);

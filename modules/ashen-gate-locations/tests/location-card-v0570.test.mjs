@@ -20,11 +20,11 @@ const opts = (o = {}) => ({canOpenCodex: true, resolveSceneArt: art, ...o});
 test('gallery: normalised to [] when missing, safe paths only, no duplicates, capped; own show toggle; copied at Publish', () => {
   assert.deepEqual(base('LOC-A').gallery, []);
   const l = base('LOC-B', {gallery: ['a.webp', 'a.webp', 'javascript:alert(1)', 'x"y.png', 7, 'b.webp'], show: {gallery: false}});
-  assert.deepEqual(l.gallery, ['a.webp', 'b.webp']);
+  assert.deepEqual(l.gallery.map(g => g.path), ['a.webp', 'b.webp']);
   assert.equal(l.show.gallery, false); assert.equal(base('LOC-A').show.gallery, true);
   assert.equal(base('LOC-C', {gallery: Array.from({length: 40}, (_, i) => `g${i}.webp`)}).gallery.length, GALLERY_MAX);
-  assert.deepEqual(publishable(l).gallery, ['a.webp', 'b.webp']);
-  assert.equal(view(base('LOC-B', {gallery: ['a.webp']})).gallery[0], 'a.webp');
+  assert.deepEqual(publishable(l).gallery.map(g => g.path), ['a.webp', 'b.webp']);
+  assert.equal(view(base('LOC-B', {gallery: ['a.webp']})).gallery[0].path, 'a.webp');
   assert.equal(view(l).gallery, undefined, 'toggle off: players get no gallery');
   assert.equal(view(base('LOC-D')).gallery, undefined, 'empty gallery is not sent');
 });

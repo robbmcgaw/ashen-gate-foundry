@@ -29,20 +29,21 @@ import {adoptDock} from './ag-dock-register.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
 import {PIN_OPENS, PIN_OPENS_SETTING, PIN_OPENS_DEFAULT, pinOpensMode} from './card-view.mjs';
 import {createPinCard} from './pin-card.mjs';
+import {mayReadSceneArt} from './card-view.mjs';
 import {optionsClass as codexOptionsClass} from './card-options.mjs';
 import {describeScene, safeImageSrc} from './scene-match.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 
-const VERSION = '0.57.0';
+const VERSION = '0.58.0';
 /** The Scenes collection's own document first (the one Foundry's Scenes bar views), then fromUuidSync (which can return an index entry or miss a world Scene this client holds). */
 function resolveScene(uuid) {
   try { const m = /^Scene\.([A-Za-z0-9]+)$/.exec(String(uuid)); const s = m ? game.scenes?.get(m[1]) : null; if (s?.documentName === 'Scene') return s; } catch { /* try the uuid */ }
   try { const d = fromUuidSync(uuid); return d?.documentName === 'Scene' && typeof d.view === 'function' ? d : null; } catch { return null; }
 }
-/** 0.57.0: the art of a scene for the location card's banner, read through describeScene (levels first, then the old field). '' when this client cannot read it. */
+/** 0.57.0: the art of a scene for the location card's banner, read through describeScene (levels first, then the old field). '' when this client cannot read it, or (0.58.0) a player cannot observe it. */
 function sceneBannerArt(uuid) {
   const scene = resolveScene(uuid);
-  if (!scene) return '';
+  if (!scene || !mayReadSceneArt(scene, game.user)) return '';   // 0.58.0: a player's card never uses a scene their own client cannot observe
   const row = describeScene(scene);
   return safeImageSrc(row.art) ?? row.thumb ?? '';
 }
