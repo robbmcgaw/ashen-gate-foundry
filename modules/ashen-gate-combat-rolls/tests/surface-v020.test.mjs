@@ -443,3 +443,17 @@ test('everything clickable is a real button; icon buttons are labelled; no statu
   P.__panel.cancel(); await ctl.promise;
 });
 function await_read(f) { return globalThis.process.getBuiltinModule('node:fs').readFileSync(new URL(`../scripts/${f}.mjs`, import.meta.url), 'utf8'); }
+
+test('0.5.3: Advantage / Normal / Disadvantage is on the attack face outside the fold, once, and clicking it changes the mode', async () => {
+  reset(); P.installAttackPanel();
+  game.user.targets = new Set([{document: {name: '[TEST] Ash Goblin', uuid: 'Scene.s.Token.t1'}, actor: gobActor}]);
+  const ctl = await rollAttack(mkActivity()); const s = P.currentSession();
+  const face = html();
+  assert.match(face, /class="agp-quick"/, 'a quick mode row on the attack face');
+  assert.equal((face.match(/data-agp-mode=/g) ?? []).length, 3, 'three choices, once (the closed fold does not repeat them)');
+  const beforeFold = face.indexOf('agp-quick'), foldAt = face.indexOf('agp-fold');
+  assert.ok(beforeFold > -1 && foldAt > beforeFold, 'the row comes before the Roll options fold');
+  s.ui.fold = true;
+  assert.equal((html().match(/data-agp-mode=/g) ?? []).length, 3, 'an open fold does not repeat the mode choices');
+  P.__panel.cancel(); await ctl.promise;
+});

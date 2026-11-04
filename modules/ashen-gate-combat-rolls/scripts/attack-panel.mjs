@@ -28,7 +28,7 @@ import {listHTML} from './action-history-core.mjs';
 import {CAST_WAIT, mayTakeCast, rollFollows, offersRows, sameActivity, controlPatch, assignInto, copyPlain, castVerb, castSummaryLines, bypassReason} from './cast-core.mjs';
 import {buildCastModel, patchFacts, CastUnsupported} from './cast-dnd5e.mjs';
 import {castBodyHTML} from './cast-view.mjs';
-import {normalizeLevel, buildTargetView, reasonChips, isRevealed} from './visibility-core.mjs';
+import {normalizeLevel, buildTargetView, reasonChips, isRevealed, rights} from './visibility-core.mjs';
 import {averageFormula, averageReason, toHitParts, attackTiles, effectTiles, footerModel, statusLine, AutoCloser, AUTO_CLOSE_MS, rerollBar, normalizeChoice, fmt1} from './surface-core.mjs';
 import {rawTargetFacts} from './target-facts.mjs';
 import {currentReveals, writeReveal, actionUsed, markActionUsed} from './reveal.mjs';
@@ -1060,6 +1060,10 @@ function effectsHTML(s) {
     `<li class="agp-effect agp-effect--${E(e.source)}"><span class="agp-effect-name">${E(e.name)}</span> <span class="ag-badge">${E(EFFECT_SOURCE_LABEL[e.source] ?? 'Effect')}</span> <span class="agp-effect-what">${E(e.what)}</span></li>`).join('')}</ul>`
     + `<p class="ag-field__hint">Best effort. It does not list everything that can change a roll.</p></section>`;
 }
+/** 0.5.3: advantage and disadvantage sit in view on the attack face (they used to be inside the collapsed Roll options fold), under the situational bonus boxes. */
+function quickModeHTML(s) {
+  return s.step === 'attack' && s.kind === 'attack' ? `<div class="agp-quick">${modeHTML(s)}</div>` : '';
+}
 function modeHTML(s) {
   const f = s.form, label = localize;
   const opts = [[ADV.ADVANTAGE, label('DND5E.Advantage', 'Advantage')], [ADV.NORMAL, label('DND5E.Normal', 'Normal')], [ADV.DISADVANTAGE, label('DND5E.Disadvantage', 'Disadvantage')]];
@@ -1068,8 +1072,14 @@ function modeHTML(s) {
     + `<div class="agp-why" data-agp-why role="status" aria-live="polite">${whyHTML(s)}</div></fieldset>`;
 }
 /** Why the mode is what it is: one text line per side present, then the result; a mode chosen by hand says so. */
+/** 0.5.3: the same rule the chips follow: a player below the "health" level reads "a target condition", never which one. */
+function maskedGrants(g) {
+  if (!g || isGM() || safe(() => rights({gm: false, level: visibilityLevel()}).cond, false)) return g;
+  const mask = x => (x.who === 'target' ? {...x, label: 'a target condition'} : x);
+  return {...g, advantage: g.advantage.map(mask), disadvantage: g.disadvantage.map(mask)};
+}
 function whyHTML(s) {
-  const lines = s.grants ? whyLines(s.grants) : [];
+  const lines = s.grants ? whyLines(maskedGrants(s.grants)) : [];
   if (!lines.length) { const r = modeReason(s.effects, s.form.mode, ADV); if (r) lines.push(r); }
   if (s.form.touched.mode && s.grants && s.form.mode !== s.grants.mode) lines.push(`You chose ${MODE_TEXT[s.form.mode]}; the panel suggested ${MODE_TEXT[s.grants.mode]}.`);
   return lines.map(l => `<p class="ag-field__hint agp-why-line">${E(l)}</p>`).join('');
@@ -1296,7 +1306,7 @@ function foldBody(s) {
     const abilityOpts = (o.abilityOptions ?? []).length > 1 ? o.abilityOptions : [];
     const fields = [['ability', 'Ability', abilityOpts], ['attackMode', 'Attack mode', o.attackModeOptions ?? []], ['ammunition', 'Ammunition', o.ammunitionOptions ?? []], ['mastery', 'Mastery', o.masteryOptions ?? []]]
       .filter(([, , list]) => list.length).map(([k, l, list]) => selectField(k, l, list.map(x => ({value: x.value, label: x.label})), s.form.selects[k])).join('');
-    return `<div class="agp-formula"><span class="agp-label">Attack roll</span><code data-agp-formula>${E(safe(() => attackBuild(s)[0]?.formula, '') || '')}</code></div>${fields}${rollModeHTML(s)}${modeHTML(s)}${optionsHTML(s, 'attack')}${damageExtrasHTML(s)}${effectsHTML(s)}`;
+    return `<div class="agp-formula"><span class="agp-label">Attack roll</span><code data-agp-formula>${E(safe(() => attackBuild(s)[0]?.formula, '') || '')}</code></div>${fields}${rollModeHTML(s)}${optionsHTML(s, 'attack')}${damageExtrasHTML(s)}${effectsHTML(s)}`;
   }
   if (s.step === 'result' && hasDamage(s.activity)) return `${damageExtrasHTML(s)}${rollModeHTML(s)}`;
   return '';
@@ -1357,7 +1367,7 @@ function surfaceBody(s) {
   const fold = foldBody(s);
   const heading = s.type === 'heal' ? 'Healing' : cards.length > 1 ? 'Targets' : 'Target';
   const inner = `${s.multi ? sequenceHTML(s.multi.run) : ''}${tilesHTML(tiles)}${contextHTML(contextModel(s, cards))}${resultHTML(resultModel(s))}${targetsHTML(cards, heading)}${effectsAskHTML(s)}${damageHTML(damageModel(s, p))}`
-    + bonusHTML(s) + (fold ? foldHTML({open: s.ui.fold === true, label: 'Roll options', body: fold}) : '') + rerollBarHTML(bar);
+    + bonusHTML(s) + quickModeHTML(s) + (fold ? foldHTML({open: s.ui.fold === true, label: 'Roll options', body: fold}) : '') + rerollBarHTML(bar);
   return inner.trim() ? `<form class="agp-form" id="agp-form" data-agp-form autocomplete="off">${inner}</form>` : '';
 }
 function historyPop(s) {
