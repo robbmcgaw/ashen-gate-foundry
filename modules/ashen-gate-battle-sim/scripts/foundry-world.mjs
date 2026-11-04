@@ -8,7 +8,7 @@ import {MODULE_ID, FLAG_RUN, AG_PANEL, normalizeSpeed} from './constants.mjs';
 import {key as cellKey, footprint, gapFt} from './grid.mjs';
 import {isolateActor, clearLeftovers} from './isolate.mjs';
 import {AREA_SHAPES} from './area.mjs';
-import {validMultiattack, saveEndsProblems, validSaveEnds, MAX_VARIANTS, useHintProblems, useHintFor, targetingProblems, targetingFor, spellPrefsProblems, spellPrefsFor, isSpellcastingFeat} from './ag-rules-contracts.mjs';
+import {validMultiattack, saveEndsProblems, validSaveEnds, MAX_VARIANTS, useHintProblems, useHintFor, targetingProblems, targetingFor, spellPrefsProblems, spellPrefsFor, isSpellcastingFeat, markedBy, spellOpenerCategory} from './ag-rules-contracts.mjs';
 import {expandMultiattack} from './ag-rules-multiattack.mjs';
 import {readFeatures, activitiesOf, decideReaction, surviveApplies, sneakApplies} from './combat-flags.mjs';
 import {notCombat, activationSkip} from './skips.mjs';
@@ -305,6 +305,12 @@ export function readActions(actor) {
       built.option.affordable = affordable(actor, item, activity);
       if (data.hints.has(item)) built.option.hint = data.hints.get(item);
       if (item.type === 'spell' && item.system?.properties?.has?.('concentration')) built.option.concentration = true;
+      if (item.type === 'spell') {
+        // spellPrefs.opener: the category of this spell option from dnd5e's activity type (shared rule), judged on the option the sim built.
+        const o = built.option;
+        const opener = spellOpenerCategory({type: activity.type, appliesCondition: (o.applies ?? []).some(a => a.statuses.length), hasDamage: activity.type !== 'heal' && (o.avg ?? 0) > 0, affects: activity.target?.affects?.type ?? ''});
+        if (opener) o.opener = opener;
+      }
       options.push(built.option);
     }
   }
@@ -529,6 +535,22 @@ export function createFoundryWorld({scene, parts, rules, speed = () => '1x', cha
     return null;
   }
 
+  /**
+   * Which creatures mark this one: it carries an ActiveEffect whose origin is an Item of that creature and which is linked to that creature's concentration
+   * (dnd5e's own links, read by the shared markedBy), or an effect this sim applied from that creature's concentration spell while it still concentrates.
+   */
+  function markersOf(td) {
+    const out = [];
+    for (const o of tokens.values()) {
+      if (o.id === td.id) continue;
+      try {
+        const own = asArray(td.actor.effects).some(e => { const fx = e?.flags?.[MODULE_ID]?.fx; return fx?.concentration === true && fx.sourceId === o.id && !e.disabled && o.actor.statuses?.has?.('concentrating') === true; });
+        if (own || markedBy(o.actor, td.actor)) out.push(o.id);
+      } catch { /* odd data marks nothing */ }
+    }
+    return out;
+  }
+
   function snapshot(td) {
     const a = td.actor, sys = a.system, m = meta.get(td.id);
     const acts = readActions(a);
@@ -549,7 +571,10 @@ export function createFoundryWorld({scene, parts, rules, speed = () => '1x', cha
       blocked: (a, b) => collides('move', a, b), sees: (a, b) => !collides('sight', a, b)
     },
     async creatures() {
-      return [...tokens.values()].map(snapshot);
+      const list = [...tokens.values()].map(snapshot);
+      // markedBy: the ids of the creatures whose concentration this creature carries an effect of (Hex, Hunter's Mark, Faerie Fire), for the targeting selector "marked".
+      for (const c of list) c.markedBy = markersOf(tokens.get(c.id));
+      return list;
     },
     async obstacles() {
       const cells = [];
