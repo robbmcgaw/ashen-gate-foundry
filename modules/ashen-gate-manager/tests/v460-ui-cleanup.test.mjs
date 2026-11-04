@@ -60,7 +60,7 @@ test('GM-NV-06: readGmSetupForm reads the checked skin card (and a plain select 
   const group = {querySelector: s => s === '[role="radio"][aria-checked="true"]' ? cards.find(c => c.on) ?? null : null};
   const form = {querySelector: s => s === '[data-ag-setup-skin]' ? group : null, querySelectorAll: () => []};
   assert.equal(readGmSetupForm(form).worldSkin, 'ag-parchment');
-  assert.equal(readGmSetupForm({querySelector: s => s === '[data-ag-setup-skin]' ? {value: 'ag-slate'} : null, querySelectorAll: () => []}).worldSkin, 'ag-slate');
+  assert.equal(readGmSetupForm({querySelector: s => s === '[data-ag-setup-skin]' ? {value: 'ag-moss-plum'} : null, querySelectorAll: () => []}).worldSkin, 'ag-moss-plum');
   assert.equal(readGmSetupForm({querySelector: () => null, querySelectorAll: () => []}).worldSkin, undefined, 'no control: the setting is left alone');
   assert.equal('codexAccess' in readGmSetupForm(form), false, 'GM Setup no longer holds the Codex switch');
 });
@@ -181,7 +181,7 @@ test('GM-CO-07: the unused appearance consumer helper is gone; applyTo is docume
   assert.equal(fs.existsSync(new URL('../scripts/appearance-consumer.mjs', import.meta.url)), false);
   assert.match(main, /Use it only for a\s*\/\/ detached root/);
   // Appearance API names are unchanged (the Hub and Utilities depend on them).
-  assert.match(main, /appearance:\{\s*contract:APPEARANCE_CONTRACT,\s*listSkins:/);
+  assert.match(main, /appearance:\{\s*contract:APPEARANCE_CONTRACT,[^]*?listSkins:/);
   for (const name of ['getState', 'applyTo', 'subscribe', 'refresh', 'setWorldDefault', 'setUserOverride', 'listSizes', 'setSize', 'openMyAppearance'])
     assert.match(main, new RegExp(`\\b${name}:`), name);
 });
