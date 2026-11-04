@@ -1,3 +1,11 @@
+## 0.5.0 — 2026-11-04
+
+**Save-ends prompts** and **automatic-failure notices**.
+
+- **End-of-turn save prompt.** At the end of an affected creature's own turn, its owner (the GM for a creature no active player owns) sees "Roll Constitution save DC 13 to end Frightened?" with **Roll** and **Skip**. It never appears on the turn the effect was applied. The ability and DC come from the structured `flags.ashen-gate-battle-sim.saveEnds` on the Item the effect came from, read as a plain property (never `getFlag`, so it works without Battle Sim). Invalid data is ignored and logged as needing data, never repaired. Nothing is rolled without your click.
+- **Success ends the effect after a confirmation.** The GM is asked "Remove Frightened?" (Remove / Keep), or the effect is removed at once when **Apply effects automatically from Combat Rolls** is on. A player's success is sent to the GM client as a request naming a chat message and an effect; the GM client re-reads the save, the effect and the Item (the DC and ability are the Item's, not the request's) and removes the effect only if the roll made the DC. No GM connected: the player is told and nothing changes. Failure leaves the effect.
+- **Automatic failure.** When a paralyzed, stunned, unconscious or petrified creature rolls a Strength or Dexterity save (not a death save), the roll step says "Automatically fails (Paralyzed)" with **Fail automatically** and **Roll anyway**. Failing posts a chat line, and the Effects to apply tray treats it as a failed save once the GM client has checked the creature really has the condition. New GM world setting **Fail automatically without asking** (default off) skips the question; the chat line is still posted.
+
 ## 0.4.0 — 2026-11-04
 
 **Effects to apply**, and a shorter-lived "Don't ask again".

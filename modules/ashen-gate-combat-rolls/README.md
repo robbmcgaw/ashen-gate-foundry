@@ -18,6 +18,10 @@ Attack, result and damage are one window that updates in place: header (item, ac
 
 `effects-core.mjs` (pure: rows from the shared `planEffectApplication`, the auto-apply decision, request check, queue, effect data), `effects.mjs` (reads messages, writes effects, hooks, whispered card), `effects-tray.mjs` (the GM window). The save-ends flag is read as a plain property from an Item snapshot without `getFlag`. World setting `autoApplyEffects` (off). Socket request `apply-effects` carries a message id and a target token only. The shared `ag-rules-*` files are used unedited.
 
+## Save ends and automatic failure (0.5.0)
+
+`save-ends-core.mjs` (pure: due prompts via the shared `effectDue`, `saveEndsFor`/`saveEndsProblems`, `saveOutcome`, `autoFailSave`; request check) and `save-ends.mjs` (`preUpdateCombat`/`updateCombat` pair, the prompt, the end request, `dnd5e.preRollSavingThrowV2`). World setting `failAutomatically` (off). Socket request `end-save-effect` names a save message id and an effect uuid only.
+
 ## Multiattack (0.3.0)
 
 `multiattack-core.mjs` (pure: the options, the run, the sequence, the footer), `multiattack-view.mjs` (markup), `multiattack.mjs` (the flow). A Multiattack feature with a valid `flags.ashen-gate-battle-sim.multiattack` (contract `ag-combat-data/1`, `ag-rules-contracts.mjs` / `ag-rules-multiattack.mjs`, used unedited) opens the panel on `dnd5e.postUseActivity`; a usage config carrying `agPanel` never does. The creature's own attacks are its Items with an attack activity; the flag names them by Item name. Each attack calls `Activity#use` once on the player's click (the only call site in the module), and the attack roll that dnd5e then starts opens as the normal attack surface linked to the run.
