@@ -1,3 +1,13 @@
+## 0.111.1 — 2026-11-04
+
+**Sync says why a required link has no target.** After a Sync, Recipes showed `Required link ITEM-ALCHEMY-HEALING-DRAUGHT: missing.` with no hint whether the Item was never written, was refused, or is archived.
+
+- **Changed:** the message now ends with the reason: the Item is archived in Manager (restore it), the Sync did not write it and why (a retired id, an unmanaged document with the same name, archived by hand), the record is in the package but no world document carries its id (not created, or its Manager source flag was lost), or no chosen file carries it.
+- **Plan notes:** a record that needs another record this Sync refuses to write (and no live world document carries) gets a note on the Sync page before you run it ("its required link X will not bind because this Sync does not write that record: reason"). The Sync still runs as before.
+- **Safer lookup:** a required link that finds no target re-reads the world once before it is reported, so a document created or restored earlier in the same run is never missed. Adopted (core-linked) Items keep their Ashen Gate source id and are found as before.
+- **Re-run:** running the same Sync again binds the links as soon as the target exists; nothing is duplicated and no Actor, flag or play state is rewritten.
+- **Check in Forge:** (1) Items directory: search the 8 Items (Healing Draught, Antitoxin, Potion of Climbing, Potion of Greater Healing, Potion of Superior Healing, Potion of Fire Resistance, Potion of Supreme Healing, Iron Caltrops). For each, note whether it exists, whether it sits in an Archive folder, and whether Manager (Items > Records) shows it as an Ashen Gate record. (2) Choose the same two ZIPs again and press the plan button: the Sync page now lists a note for each Recipe whose Item is refused, with the reason. (3) Fix what it names (rename or delete a same-name copy you made yourself, restore an archived Item), preview again, run the Sync, and the failures should be gone.
+
 ## 0.111.0 — 2026-11-04
 
 **Appearance, stage 1b: a real contract, four skins, a scheme attribute, Module looks and a Dock entry.** Appearance stays in General Manager.

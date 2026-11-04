@@ -413,6 +413,9 @@ async function runSync(plan, adapter, options = {}, log, state) {
 
   // Link binding: one pass with every lookup built once, written in chunks (link-binding.js). Reports its own sub-steps.
   const LINKS = 'Binding links between records…';
+  // 0.111.1: records the plan refused or kept (retired id, unmanaged document with the same name, archived by hand ...), so a required link
+  // to one of them says why it has no target instead of only "missing".
+  const unwritten = new Map(plan.rows.filter(r => r.group === 'untouched' && (r.refused || r.kept) && r.id && r.reason).map(r => [r.id, r.reason]));
   const okIds = new Set(log.filter(l => l.status === 'ok' && l.action !== 'link-sync').map(l => l.id));
   const written = touched.filter(t => okIds.has(t.id));
   say('links', LINKS, finished, total, {step: 'Preparing', stepDone: 0, stepTotal: written.length});
@@ -426,7 +429,7 @@ async function runSync(plan, adapter, options = {}, log, state) {
   const watch = {id: null};
   try {
     const stalled = new Promise(resolve => { watch.id = (options.setInterval ?? setInterval)(() => { if (now() - lastMove >= 2 * stallMs) resolve(true); }, Math.max(10, Math.floor(stallMs / 4))); });
-    const run = Promise.resolve(adapter.bindLinks(written, log, {signal: linkSignal, guard, pause: adapter.pause, onStep: s => { lastMove = now(); say('links', LINKS, finished, total, s); }}));
+    const run = Promise.resolve(adapter.bindLinks(written, log, {unwritten, signal: linkSignal, guard, pause: adapter.pause, onStep: s => { lastMove = now(); say('links', LINKS, finished, total, s); }}));
     run.catch(() => {});
     const winner = await Promise.race([run.then(v => ({v})), stalled.then(() => ({stalled: true}))]);
     if (winner.stalled) {
