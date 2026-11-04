@@ -4,7 +4,7 @@
    presented shop, readable (Observer) only by the players it is shown to. Players read only that Journal, never the
    GM Data one. A purchase is a request to the GM client, which checks everything again on its own records and carries
    it out all or nothing: A items, B coins, C shop page, D history. Each failure puts the earlier steps back. ---- */
-import {ID,isLevelBackup,escapeHTML as E,COIN_LABELS,coinChoices,shownCoins,strandedElectrum,coinsText,readCoins,projectShop,planShopPayment,checkPurchase,
+import {ID,merchantActorUuidsOf,isLevelBackup,escapeHTML as E,COIN_LABELS,coinChoices,shownCoins,strandedElectrum,coinsText,readCoins,projectShop,planShopPayment,checkPurchase,
  shopPurchaseEntry,shopPriceText,SHOP_REFUSALS,CONSENT_TIMEOUT_MS,consentVoters,createPoll,initials,shopLineName,purchaseCount,purchaseItemData,
  nothingCharged,purchaseText,presentedOwnership,quotePurchase,projectService,projectMerchantList,entrySummary,tradeCardHTML,coinStripHTML,coinChipsHTML,groupByCategory,normalizeMerchantList,audiencePresented} from './core.mjs';
 import {itemButton} from './item-tips.mjs';
@@ -124,7 +124,7 @@ export function scheduleSync(){
 /* ---------- Reading (player or GM) ---------- */
 const parseView=(p,key='shopView')=>{try{return JSON.parse(p.flags?.[ID]?.[key]||'null');}catch{return null;}};
 /** 0.47.0: the Actors linked to a shop or service ('Actor.<id>', sorted, no repeats), from the GM's records. */
-export const merchantLinkedUuids=()=>[...new Set([...readAll(),...servicesAll().filter(s=>s.known)].map(r=>r.merchantActorUuid).filter(u=>typeof u==='string'&&u))].sort();
+export const merchantLinkedUuids=()=>[...new Set([...readAll(),...servicesAll().filter(s=>s.known)].flatMap(r=>merchantActorUuidsOf(r)))].sort();
 export const MERCHANT_INDEX_ID='MERCHANT-TOKENS';
 /** 0.47.0: the Actor uuids that have a merchant token, as this user may know them: the GM's own records, or the index page the GM shares. Never throws. */
 export function merchantIndex(){
@@ -186,8 +186,8 @@ export function getRecord(id){
  if(String(id).startsWith('SVC-')){const s=servicesAll().find(x=>x.id===id);if(!s)throw Error('That service no longer exists.');return s;}
  return mustGet(id);
 }
-async function writeRecord(old,patch){
- if(old.kind==='service'){const {known,...rec}=old;const next={...rec,...patch};await writeService(next);return next;}
+export async function writeRecord(old,patch){
+ if(old.kind==='service'){const {known,...rec}=old;const next={...rec,...patch};if('merchantActorUuids' in patch)delete next.merchantActorUuid;await writeService(next);return next;}
  const next=norm({...old,...patch});await writeShop(next);return next;
 }
 async function present(id,{mode='all',userIds=[]}={}){
