@@ -1,6 +1,6 @@
 ## 0.111.5 — 2026-11-05
 
-Text only: the GM dock layout's Utilities tooltip no longer mentions shops (they moved to Merchants). It now reads "Open Utilities: party stash, Award Gold, group rolls and conditions", the same as the Dock's and Utilities' entries. No settings or saved data change.
+Fix: Modules > Player Dock / GM Dock. The Dock's form now gets a bounded pane and scrolls inside it with its own Cancel / Save Changes footer pinned (CSS only). Also text: the GM dock layout's Utilities tooltip no longer mentions shops (they moved to Merchants). It now reads "Open Utilities: party stash, Award Gold, group rolls and conditions", the same as the Dock's and Utilities' entries. No settings or saved data change.
 
 ## 0.111.4 — 2026-11-05
 
