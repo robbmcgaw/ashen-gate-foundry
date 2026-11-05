@@ -18,8 +18,6 @@ export const VAULT_TITLE='Ashen Gate | Headquarters — Private Campaign State';
 const clone=x=>structuredClone(x);
 /** The words a GM types to confirm starting a new private vault from the public copy. */
 export const NEW_VAULT_PHRASE='NEW VAULT';
-/** Problems the GM can resolve from the recovery dialog. Each error from initialize() carries one `code`. */
-export const RECOVERABLE_CODES=Object.freeze(['vault-missing','vault-multiple','vault-incompatible']);
 const vaultError=(message,code)=>Object.assign(Error(message),{code});
 const gmOnly=(user)=>{if(!user?.isGM)throw Error('GM-only Headquarters private state access denied.');};
 
