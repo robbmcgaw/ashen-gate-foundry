@@ -150,16 +150,18 @@ function docWrapper(doc) {
     get: path => path === "img" ? plannerIcon(doc.img, doc.flags?.[MODULE_ID], sourceFlag(doc)?.managedFields?.img) : getPath(doc, path)
   };
 }
+/** The permanent id on a document's source flag. Reads the flag as stored: sourceFlag() also rebuilds the managed-field baseline, which these id lookups never use. */
+const boundSourceId = doc => doc.getFlag(MODULE_ID, "source")?.sourceId;
 function allBoundDocuments() {
   return [...game.items.contents,...game.journal.contents,...(game.actors?.contents??[]),
-    ...(game.tables?.contents??[]),...(game.macros?.contents??[])].filter(doc => sourceFlag(doc)?.sourceId);
+    ...(game.tables?.contents??[]),...(game.macros?.contents??[])].filter(doc => boundSourceId(doc));
 }
-function foundDocuments(id) { return allBoundDocuments().filter(doc => sourceFlag(doc)?.sourceId === id); }
+function foundDocuments(id) { return allBoundDocuments().filter(doc => boundSourceId(doc) === id); }
 function existingSourceIndex() {
   const map=new Map();
   for (const doc of allBoundDocuments()) {
     if (doc.getFlag(MODULE_ID,'lifecycle')?.archived) continue;
-    const f=sourceFlag(doc);
+    const f=doc.getFlag(MODULE_ID, "source");
     map.set(f.sourceId,{entity_type:f.entityType,scope:f.scope,document_type:doc.documentName});
     for (const id of f.ownedResourceIds??[]) map.set(id,{entity_type:'ResourceOpportunity',scope:f.scope});
   }
@@ -168,7 +170,30 @@ function existingSourceIndex() {
 function findSameNameUnmanaged(record) {
   if (!record.foundry?.data) return false;
   const {document_type: type, data} = record.foundry;
-  return documentsOfType(type).some(d => d.name === data.name && !sourceFlag(d)?.sourceId);
+  return documentsOfType(type).some(d => d.name === data.name && !boundSourceId(d));
+}
+/**
+ * One read of the world for a pass that writes nothing (the import preview), so each record is looked up in a Map instead of
+ * by scanning every document again. Built per pass and dropped with it: nothing is kept between passes, so it cannot go stale.
+ * Every answer matches the scanning functions above: foundDocuments(id), findSameNameUnmanaged(record), worldUuidSourceIds()
+ * and existingSourceIndex().
+ */
+function worldPassIndex() {
+  const bound=new Map();
+  for(const doc of allBoundDocuments()){const id=boundSourceId(doc);(bound.get(id)??bound.set(id,[]).get(id)).push(doc);}
+  const unmanaged=new Map();
+  return {
+    found:id=>bound.get(id)??[],
+    sameNameUnmanaged(record){
+      if(!record.foundry?.data) return false;
+      const {document_type:type,data}=record.foundry;
+      let names=unmanaged.get(type);
+      if(!names){names=new Set();for(const d of documentsOfType(type))if(!boundSourceId(d))names.add(d.name);unmanaged.set(type,names);}
+      return names.has(data.name);
+    },
+    uuids:worldUuidSourceIds(),
+    available:new Set(existingSourceIndex().keys())
+  };
 }
 function getRefs(record) { return record.refs.map(normalizeRef); }
 const folderCache=new Map();
@@ -267,11 +292,11 @@ function worldUuidSourceIds() {
     for(const d of collection?.contents??[]){const id=d.getFlag?.(MODULE_ID,'source')?.sourceId??d.flags?.[MODULE_ID]?.source?.sourceId; if(id&&d.uuid)map.set(d.uuid,id);}
   return map;
 }
-function planWithMetadata(record,matches,unmanaged,includeDrafts,pkg) {
-  const planned=planRecord(record,matches,unmanaged,includeDrafts,{idOfUuid:worldUuidSourceIds()});
+function planWithMetadata(record,matches,unmanaged,includeDrafts,pkg,world=null) {
+  const planned=planRecord(record,matches,unmanaged,includeDrafts,{idOfUuid:world?.uuids??worldUuidSourceIds()});
   if (!['unchanged','local'].includes(planned.action) || matches.length !== 1) return planned;
   const f=matches[0].flag;
-  const available=new Set(existingSourceIndex().keys());
+  const available=world?.available??new Set(existingSourceIndex().keys()); // the pass's own set: this record is bound, so it is already in it
   available.add(record.id);
   const expected=sourceMetadata(record,pkg,available);
   const keys=['entityType','status','visibility','version','provenance','refs','scope','schemaVersion','ownedResourceIds','ownerSystemId','objectiveKind','definition','sourceVersion'];
@@ -290,18 +315,18 @@ function planWithMetadata(record,matches,unmanaged,includeDrafts,pkg) {
 }
 
 /** Preview/apply decision for one document record. Actors use the opt-in actor updater. */
-function planDocument(record,pkg,{includeDrafts,updateActors,zipMedia}) {
+function planDocument(record,pkg,{includeDrafts,updateActors,zipMedia},world=null) {
   if(record.foundry?.document_type==='Actor') {
     const docs=matchActors(record,game.actors?.contents??[]);
     if(docs.some(d=>d.getFlag(MODULE_ID,'lifecycle')?.archived)) return {plan:{action:'blocked',reason:'Existing record is archived; restore it before reimport.'},docs};
     const isBundled=path=>Boolean(zipMedia?.size&&zipMedia.has(mediaFilename(path)));
     // 0.47.0: an icon Manager picked reads as the last imported one, never as a GM edit.
     const raws=docs.map(d=>{const raw=d.toObject();raw.img=plannerIcon(raw.img,raw.flags?.[MODULE_ID],raw.flags?.[MODULE_ID]?.source?.managedFields?.img);return raw;});
-    return {plan:planActor(record,raws,{updateExisting:updateActors,includeDrafts,sameNameUnmanaged:findSameNameUnmanaged(record),isBundled}),docs};
+    return {plan:planActor(record,raws,{updateExisting:updateActors,includeDrafts,sameNameUnmanaged:world?world.sameNameUnmanaged(record):findSameNameUnmanaged(record),isBundled}),docs};
   }
-  const matches=foundDocuments(record.id).map(docWrapper);
+  const matches=(world?world.found(record.id):foundDocuments(record.id)).map(docWrapper);
   if(matches.some(m=>m.doc.getFlag(MODULE_ID,'lifecycle')?.archived)) return {plan:{action:'blocked',reason:'Existing record is archived; restore it before reimport.'},docs:matches.map(m=>m.doc)};
-  const plan=planWithMetadata(record,matches,findSameNameUnmanaged(record),includeDrafts,pkg);
+  const plan=planWithMetadata(record,matches,world?world.sameNameUnmanaged(record):findSameNameUnmanaged(record),includeDrafts,pkg,world);
   return {plan:withItemEffects(record,plan,matches),docs:matches.map(m=>m.doc)};
 }
 /** Item effects (0.37.0): new ones are created, Manager-made ones updated field-wise, the rest kept. Effects alone can make an Item an update. */
@@ -1949,8 +1974,11 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     // 0.64.0 `supersedes`: Manager-bound world documents by permanent id, so a record can offer to replace an old one in place.
     const boundIndex=new Map();
     for(const doc of allBoundDocuments()){const sid=sourceFlag(doc).sourceId;(boundIndex.get(sid)??boundIndex.set(sid,[]).get(sid)).push(makeSnapshot(doc));}
+    // Nothing is written during this loop, so the world is read once for all records (see worldPassIndex).
+    const world=worldPassIndex(), recordById=new Map();
+    for(const r of records) if(!recordById.has(r.id)) recordById.set(r.id,r);
     for (const id of graph.order) {
-      const record=records.find(r=>r.id===id);
+      const record=recordById.get(id);
       if (isLocationRecord(record)) {
         const {action,reason}=planLocation(record,{existingIds:locationIds,includeDrafts:this.includeDrafts,updateExisting:this.updateExisting});
         this.preview.push({id:record.id, name:record.location?.name ?? record.name ?? 'Unnamed location', kind:'Location', lifecycle:record.status, action, reason, patch:{}});
@@ -1983,7 +2011,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
           continue;
         }
       }
-      const {action,reason,patch={},changes=[],effects=null,artKept=[]}=planDocument(record,this.pkg,this).plan;
+      const {action,reason,patch={},changes=[],effects=null,artKept=[]}=planDocument(record,this.pkg,this,world).plan;
       // 0.52.2: a folder_path deeper than Foundry allows shows the folder it will actually file into.
       let dest=null; try{dest=folderDestination(record.foundry?.folder_path);}catch{dest=null;}
       this.preview.push({id:record.id, name:record.foundry?.data?.name ?? record.name ?? 'Unnamed record', kind:record.foundry?.document_type ?? record.entity_type+" (unmapped)", detail:professionFacts(record)?.summary ?? '', folderNote:dest?.collapsed?dest.path:'', lifecycle:record.status, action, reason, patch, changes, effects, artKept,

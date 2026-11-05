@@ -125,6 +125,16 @@ function filesInFolder(index, hint) {
   return out;
 }
 
+/** The Set of file indexes in all of a concept's folders. Built once per index (an index never changes after createIconIndex). */
+const CONCEPT_FILES = new WeakMap();
+function filesInFolders(index, concept) {
+  let byConcept = CONCEPT_FILES.get(index);
+  if (!byConcept) CONCEPT_FILES.set(index, byConcept = new Map());
+  let set = byConcept.get(concept);
+  if (!set) byConcept.set(concept, set = new Set(concept.folders.flatMap(hint => filesInFolder(index, hint))));
+  return set;
+}
+
 // ---------- Record → words ----------
 /**
  * What the resolver reads from an import record. 0.52.0: only the name and tags decide; the kind and the description
@@ -178,17 +188,18 @@ export function resolveIcon(input, index) {
   const bump = (i, sc) => cand.set(i, (cand.get(i) ?? 0) + sc);
   for (const [ci, w] of weights) {
     const c = ICON_CONCEPTS[ci];
-    const inFolder = new Set(c.folders.flatMap(hint => filesInFolder(index, hint)));
+    const inFolder = filesInFolders(index, c);
     for (const i of inFolder) bump(i, 10 * w);
     // A file-name hint counts once per concept, so "potion-flask" does not beat "bottle-round" on two hints.
     const named = new Set((c.names ?? []).flatMap(n => index.byWord.get(n) ?? []));
     for (const i of named) bump(i, (inFolder.has(i) ? 3 : 2) * w);
   }
   for (const w of nameWords) for (const f of wordForms(w)) for (const i of index.byWord.get(f) ?? []) bump(i, 4);
+  const nameForms = nameWords.map(wordForms); // once per name word, not once per candidate file
   for (const [i, sc] of cand) {
     const f = index.files[i];
     let extra = (f.webp ? 1 : 0) - (f.numbered ? 1.5 : 0);
-    for (const w of nameWords) if (wordForms(w).some(x => f.dirWords.has(x))) extra += 1;
+    for (const forms of nameForms) if (forms.some(x => f.dirWords.has(x))) extra += 1;
     cand.set(i, sc + extra);
   }
   const best = Math.max(-Infinity, ...cand.values());
