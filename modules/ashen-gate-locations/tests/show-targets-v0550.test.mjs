@@ -48,8 +48,8 @@ function setup(me = 'gm') {
     pc('a1', '[TEST] Ash', 'p1'), pc('a2', '[TEST] Bo', 'p2'), pc('a4', '[TEST] Cy', 'p4')]};
   game.settings = {get: () => false};
   const people = createPeopleService({game, moduleId: MODULE_ID, access: u => playerAccessFor(u) && peopleFor(u)});
-  const mod = {version: '0.58.3', active: true};
-  mod.api = createApi({version: '0.58.3', isGM: () => game.user.isGM, playerAccessEnabled: () => settings.playerAccessEnabled, thingsForPlayers: () => settings.thingsForPlayers, setPlayerAccess: async () => {},
+  const mod = {version: '0.58.4', active: true};
+  mod.api = createApi({version: '0.58.4', isGM: () => game.user.isGM, playerAccessEnabled: () => settings.playerAccessEnabled, thingsForPlayers: () => settings.thingsForPlayers, setPlayerAccess: async () => {},
     readAll, writeAll, readViews, placeNote, open: () => {}, openLocation: () => {}, playerIds: () => ['p1', 'p2', 'p3', 'p4'], showTargets, people, openPlayerView: () => {},
     things: {readAll: readThings, writeAll: writeThings, readLayout: readThingsLayout, writeLayout: writeThingsLayout, readViews: readThingViews, playerIds: () => ['p1', 'p2', 'p3', 'p4'],
       resolveItem: async () => ITEM, canOpen: uuid => itemAccess(uuid, game.user, {fromUuidSync: () => ITEM}), open: async () => {}}});
