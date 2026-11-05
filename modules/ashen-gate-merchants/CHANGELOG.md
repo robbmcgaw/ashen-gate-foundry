@@ -1,3 +1,7 @@
+## 0.1.2 — 2026-11-05
+
+**Fixed: the Bank's "deprecated" notice sent you to "Merchants → Party Fund", a tab that does not exist** (the Party Fund is its own module). It now says the Party Fund module. README: the GM's Shops tab has three sub-tabs (Shops & services, Merchant lists, Maintenance), not two. Text only; no settings, data or API changes. Tests are mocked Foundry; they prove the markup, not the live Forge.
+
 ## 0.1.1 — 2026-11-05
 
 Text is at least 13 px; the Standard skin's control edges are clearer.
