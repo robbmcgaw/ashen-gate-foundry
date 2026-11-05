@@ -1,3 +1,11 @@
+## 0.76.7 — 2026-11-05
+
+The Overview **Professions** box is back to one profession per line.
+
+- **Changed:** each profession is its icon and one line, "Name - Tier - Level n" (the tier is left out when the Ledger gives none), in a single column. The two-column grid and the separate tier and level chips are gone. The text is 13 px or larger and wraps inside its row on a narrow window, so nothing is cut off.
+- **Kept:** the whole box is still one button that opens Ashen Gate, Professions (where the full detail is), the icons, the screen-reader label and tooltip, and who may see the box. Saved data: unchanged; no migration.
+- Tests are mocked Foundry. Check in Forge: open a character in the Hub, Overview tab, Professions under Proficiencies; narrow the window and the lines wrap but stay one per profession.
+
 ## 0.76.6 — 2026-11-05
 
 Feature: a **Maneuvers** group in the Features tab.

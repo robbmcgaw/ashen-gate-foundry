@@ -136,7 +136,7 @@ test('C: Professions box: icon and "Name - Tier - Level n" from the Ledger\'s ge
   installGlobals({modules: ledger([{professionId: 'PROF-TEST-ARCH', name: 'Archaeology', level: 1, tier: 'Apprentice'},
     {professionId: 'PROF-TEST-SMITH', name: 'Blacksmithing', level: 4, tier: 'Journeyman'}, {professionId: 'PROF-TEST-NEW', name: '[TEST] Stargazing', level: 2, tier: 'Apprentice'}])});
   const box = professionsBox(makeActor());
-  assert.match(box, /<i class="fa-solid fa-trowel agch-profbox__icon" aria-hidden="true"><\/i><span class="agch-profbox__text"><span class="agch-profbox__name">Archaeology<\/span><span class="agch-profbox__tags"><span class="ag-badge ag-badge--accent agch-profbox__tier">Apprentice<\/span><span class="ag-badge agch-profbox__level">Level 1<\/span>/);
+  assert.match(box, /<i class="fa-solid fa-trowel agch-profbox__icon" aria-hidden="true"><\/i><span class="agch-profbox__name">Archaeology - Apprentice - Level 1<\/span>/);
   assert.match(box, /fa-hammer agch-profbox__icon[\s\S]*Blacksmithing[\s\S]*Journeyman[\s\S]*Level 4/);
   assert.match(box, new RegExp(`${PROFESSION_ICON_FALLBACK} agch-profbox__icon[\\s\\S]*\\[TEST\\] Stargazing[\\s\\S]*Apprentice[\\s\\S]*Level 2`), 'a new profession still renders');
   assert.match(box, /aria-label="Professions: Archaeology, Apprentice, Level 1; Blacksmithing, Journeyman, Level 4/);
