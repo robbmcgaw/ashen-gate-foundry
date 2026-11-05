@@ -15,7 +15,6 @@
 export const EFFECT_HORIZON = 3;
 export const EXPECTED_HIT = 0.65;
 
-const KINDS = ['all', 'mwak', 'rwak', 'msak', 'rsak'];
 const ATTACK_KEY = /^system\.(?:rolls\.attack\.(all|mwak|rwak|msak|rsak)\.bonus|bonuses\.(mwak|rwak|msak|rsak)\.attack)$/;
 const DAMAGE_KEY = /^system\.(?:rolls\.damage\.(all|mwak|rwak|msak|rsak)\.bonus|bonuses\.(mwak|rwak|msak|rsak)\.damage)$/;
 const MODE_KEY = /^system\.rolls\.attack\.(all|mwak|rwak|msak|rsak)\.mode$/;
