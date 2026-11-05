@@ -34,7 +34,7 @@ import {optionsClass as codexOptionsClass} from './card-options.mjs';
 import {describeScene, safeImageSrc} from './scene-match.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 
-const VERSION = '0.58.2';
+const VERSION = '0.58.3';
 /** The Scenes collection's own document first (the one Foundry's Scenes bar views), then fromUuidSync (which can return an index entry or miss a world Scene this client holds). */
 function resolveScene(uuid) {
   try { const m = /^Scene\.([A-Za-z0-9]+)$/.exec(String(uuid)); const s = m ? game.scenes?.get(m[1]) : null; if (s?.documentName === 'Scene') return s; } catch { /* try the uuid */ }
@@ -407,8 +407,9 @@ for (const hook of ['createJournalEntry', 'updateJournalEntry', 'createJournalEn
   Hooks.on(hook, (doc, ...rest) => { if (isBulk(...rest)) return; if ((doc.parent ?? doc).getFlag?.(MODULE_ID, 'role')) refresh(); });
 }
 Hooks.on('ashenGate.bulkFinished', () => { refresh(); listChanged(); });
-// 0.28.0: Utilities says a shop's presentation may have changed; redraw the Shops cards (the hook never fires without Utilities).
-Hooks.on('ashen-gate-utilities.shopsChanged', refresh);
+// 0.28.0: the shops module says a shop's presentation may have changed; redraw the Shops cards. Merchants owns shops since Utilities 0.49.0
+// (0.58.3: the Merchants hook is the one that fires now); Utilities' older hook stays for 0.48.x. Neither fires without its module.
+for (const hook of ['ashen-gate-merchants.shopsChanged', 'ashen-gate-utilities.shopsChanged']) Hooks.on(hook, refresh);
 
 // 0.52.0: GM-only "Add to Codex" in an item sheet's header menu (V13+/V14 ApplicationV2 header controls). Feature-detected: if the hook never fires or the
 // entry shape differs, nothing else changes; the Things tab (drop an item, Add Thing…) always works.
