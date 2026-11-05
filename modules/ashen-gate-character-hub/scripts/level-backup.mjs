@@ -59,7 +59,6 @@ export function splitSnapshot(snapshot) {
   }
   return {data, archived};
 }
-export const inertCopy = snapshot => splitSnapshot(snapshot).data;
 /** The classes in a snapshot: [{id, name, identifier, levels}]. */
 export const classesBefore = snapshot => (snapshot.items ?? []).filter(i => i.type === 'class')
   .map(i => ({id: i._id, name: i.name, identifier: i.system?.identifier ?? null, levels: Number(i.system?.levels) || 0}));

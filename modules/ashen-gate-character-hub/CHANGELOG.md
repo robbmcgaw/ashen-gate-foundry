@@ -5,7 +5,7 @@ Cleanup after Shops and the Party Fund moved out of Utilities (0.49.0). Existing
 - **Party Fund has its own switch.** GM Setup → Player visibility gets **Inventory: Party Fund** (default on). The Party Fund card in Inventory → Party stash follows it and Party Fund's own Player Access, not the party stash switch. The GM always sees it; Party Fund is also listed in Help → About.
 - **No second purse.** When Party Fund is active, the Party stash card no longer repeats the purse line the Party Fund card shows.
 - **Electrum wording names the right place.** The party purse note says electrum is converted in the Party Fund (or in Utilities when the purse still comes from Utilities up to 0.48.1). A character's own electrum note says you can lower it but not add any (there is no conversion for a character's coins).
-- Removed the unused `trees-open` action (Skill Trees buttons use their own actions). README updated for the purse and the Party Fund; wording that called the dock "General Manager's" now names Ashen Gate | Dock.
+- Removed unused internal exports (`spellRowHtml`, `selectOneSorted`, `inertCopy`, `socketName`, `ITEM_ROW_TABS`, `APPEARANCE_CONTRACT`) and the unused `trees-open` action (Skill Trees buttons use their own actions). README updated for the purse and the Party Fund; wording that called the dock "General Manager's" now names Ashen Gate | Dock.
 - Tests are mocked Foundry; they prove logic, not the live Forge UI.
 
 ## 0.76.4 — 2026-11-05
