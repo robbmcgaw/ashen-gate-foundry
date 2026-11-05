@@ -1,3 +1,11 @@
+## 0.48.2 — 2026-11-05
+
+**A Craft the character cannot afford is now disabled on the recipe card, with the reason beside it.** Since 0.48.0 the crafting fee is checked when you press Craft, but the card still offered a live Craft button to a character who could not pay and only refused after the click.
+
+- **Now:** a recipe whose materials are all there but whose gp fee the crafter cannot pay shows a disabled Craft button and "<name> can't pay the N gp fee (has ...)", like a recipe missing materials. It enables again as soon as the character has the gold (the Ledger already redraws when the Actor's coins change).
+- **Unchanged:** the refusal at press time and in the GM's craft check (nothing is used, nothing is charged). Missing materials still read "Missing ..." first. Activities and GM-applied enchantments only show their gold cost, as before. No saved data changes.
+- Tests are mocked Foundry. Check in Forge: give a character a fee recipe (for example 20 gp) and its materials but only 5 gp: Craft is greyed with the reason; add 20 gp on the sheet and Craft comes back.
+
 ## 0.48.1 — 2026-11-05
 
 Text is at least 13 px; the Standard skin's control edges are clearer.
