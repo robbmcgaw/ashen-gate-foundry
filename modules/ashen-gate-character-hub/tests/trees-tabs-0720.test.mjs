@@ -41,9 +41,8 @@ test('item 1: Open Skill Trees asks for the right tab; an older Skill Trees stil
   const actor = makeActor(), sheet = new (Sheet())({document: actor});
   assert.equal((await ACTIONS['cinder-tree'](sheet, {dataset: {tree: 't-cinder'}})).ok, true);
   assert.equal((await ACTIONS['cinder-tree'](sheet, {dataset: {}})).ok, true);
-  assert.equal((await ACTIONS['trees-open'](sheet, {dataset: {tab: 'professions'}})).ok, true);
   await PANELS.find(p => p.id === 'ashen-gate-skill-trees').open(treesMod({}, calls).api, actor);
-  assert.deepEqual(calls, [{actorId: 'actor1', treeId: 't-cinder', tab: 'cinders'}, {actorId: 'actor1', tab: 'cinders'}, {actorId: 'actor1', tab: 'professions'}, {actorId: 'actor1', tab: 'professions'}]);
+  assert.deepEqual(calls, [{actorId: 'actor1', treeId: 't-cinder', tab: 'cinders'}, {actorId: 'actor1', tab: 'cinders'}, {actorId: 'actor1', tab: 'professions'}]);
   // A Skill Trees that throws on the new field is asked again the old way.
   const seen = [];
   installGlobals({user: users.owner, modules: {'ashen-gate-skill-trees': treesMod({open: async o => { seen.push(o); if (o.tab) throw new Error('Unknown tab'); return true; }})}});

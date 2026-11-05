@@ -6,6 +6,16 @@ The Overview **Professions** box is back to one profession per line.
 - **Kept:** the whole box is still one button that opens Ashen Gate, Professions (where the full detail is), the icons, the screen-reader label and tooltip, and who may see the box. Saved data: unchanged; no migration.
 - Tests are mocked Foundry. Check in Forge: open a character in the Hub, Overview tab, Professions under Proficiencies; narrow the window and the lines wrap but stay one per profession.
 
+## 0.76.5 — 2026-11-05
+
+Cleanup after Shops and the Party Fund moved out of Utilities (0.49.0). Existing saved data and settings are unchanged.
+
+- **Party Fund has its own switch.** GM Setup → Player visibility gets **Inventory: Party Fund** (default on). The Party Fund card in Inventory → Party stash follows it and Party Fund's own Player Access, not the party stash switch. The GM always sees it; Party Fund is also listed in Help → About.
+- **No second purse.** When Party Fund is active, the Party stash card no longer repeats the purse line the Party Fund card shows.
+- **Electrum wording names the right place.** The party purse note says electrum is converted in the Party Fund (or in Utilities when the purse still comes from Utilities up to 0.48.1). A character's own electrum note says you can lower it but not add any (there is no conversion for a character's coins).
+- Removed unused internal exports (`spellRowHtml`, `selectOneSorted`, `inertCopy`, `socketName`, `ITEM_ROW_TABS`, `APPEARANCE_CONTRACT`) and the unused `trees-open` action (Skill Trees buttons use their own actions). README updated for the purse and the Party Fund; wording that called the dock "General Manager's" now names Ashen Gate | Dock.
+- Tests are mocked Foundry; they prove logic, not the live Forge UI.
+
 ## 0.76.4 — 2026-11-05
 
 Text is at least 13 px; the Standard skin's control edges are clearer.
