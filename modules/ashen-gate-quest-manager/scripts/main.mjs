@@ -18,6 +18,7 @@ import {confirmDialog,confirmDanger,guardDirty,infoDialog,formDialog,choiceDialo
 import {windowSize,uiState,bindTablist,bindSplitNav,bindFolds,bindFileButtons,linkButton,refPicker,refList,readRefList,bindRefPickers,bindRefLists,generateId} from './ag-html.mjs';
 import {KIND_PREFIX,newQuestId,readLinks,applyLinks,rememberLinkNames,locationRecords,npcRecords,npcSourceList,factionRecords,questRecords,linkOptions} from './quest-links.mjs';
 import {readDrop,worldItemById} from './ag-item-drop.mjs';
+import {worldItemLookup} from './world-items.mjs';
 import {rewardsApi,grantableRewards,addFromDrop,updateReward,removeReward,grantRewards,grantAgain,rewardDragData,onActorSheetDrop} from './rewards.mjs';
 import {rewardsSection,playerRewardsSection,grantPanel,grantSummary,receiveList,defaultChoices} from './rewards-ui.mjs';
 import {createJournalStore} from './journal-store.mjs';
@@ -32,7 +33,7 @@ import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const cardsMatching=(cards,search)=>cards.filter(c=>matchesCard(c,search)).length;
 
-const VERSION='0.33.4';
+const VERSION='0.33.5';
 let instance=null;
 let objectiveConsumer=null;
 let questDefinitionReader=null;
@@ -284,9 +285,10 @@ function questEditor(selected,rewardsHtml,{sections,dirty=false}){
 }
 // Names for the cards: actors, Codex places (when that module is there) and imported reward items.
 function rowContext(){
+ const findItem=worldItemLookup();// one pass over the world's Items for this list, not one per reward
  const loc=game.modules.get('ashen-gate-locations'),getLoc=loc?.active&&typeof loc.api?.getLocation==='function'?loc.api.getLocation:null;
  const safe=fn=>id=>{try{return fn(id)??null;}catch{return null;}};
- return {actorName:safe(id=>game.actors.get(id)?.name),locationName:safe(id=>getLoc?.(id)?.name),locationRegion:safe(id=>getLoc?.(id)?.region),itemName:safe(id=>worldItemById(id)?.name)};
+ return {actorName:safe(id=>game.actors.get(id)?.name),locationName:safe(id=>getLoc?.(id)?.name),locationRegion:safe(id=>getLoc?.(id)?.region),itemName:safe(id=>findItem(id)?.name)};
 }
 // 0.29.0: the GM-only bulk Archive / Restore / Delete API (bulk-api.mjs); the Quests tab calls the same store functions.
 function exportSource(){assertGM(game.user);return exportPackage(allPrivate().map(x=>x.source));}
