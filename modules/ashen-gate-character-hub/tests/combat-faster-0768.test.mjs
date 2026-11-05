@@ -1,4 +1,4 @@
-/** 0.76.6 Faster Combat: combatData gives exactly the weapons, groups and rows it gave before (same items, order, ties and fields); each item's row is only
+/** 0.76.8 Faster Combat: combatData gives exactly the weapons, groups and rows it gave before (same items, order, ties and fields); each item's row is only
  *  built once per call. Mocked Foundry globals and synthetic [TEST] data; proves the logic, not the live sheet or its timing. */
 import test from 'node:test';
 import assert from 'node:assert/strict';

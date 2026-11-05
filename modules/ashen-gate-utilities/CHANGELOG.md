@@ -1,3 +1,7 @@
+## 0.49.1 — 2026-11-05
+
+Text only: the Dock entry's tooltip no longer mentions shops (they moved to Merchants in 0.49.0). It now reads "Open Utilities: party stash, Award Gold, group rolls and conditions", the same as the Dock's and Manager's copies. No settings, saved data or API change.
+
 ## 0.49.0 — 2026-11-05
 
 **Shops and the Party Fund moved out.** Shops are now **Ashen Gate | Merchants** and the party purse is **Ashen Gate | Party Fund**, each its own module with its own settings, socket and api. Utilities deletes that code. The party stash character and its items, Award Gold, the stash History, Rolls, Roll Tables and Conditions stay.

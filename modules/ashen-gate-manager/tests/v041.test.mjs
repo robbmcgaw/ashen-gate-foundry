@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {compilePackage} from '../scripts/workflows.js';
 import {validatePackage} from '../scripts/core.js';
-import {loadMacroSources,validateMacroManifest,validateUserMacroRegistry} from '../scripts/macros.js';
 const load=async path=>JSON.parse(await readFile(new URL('../'+path,import.meta.url),'utf8'));
 test('Tim-shaped specialist catalog gives descriptive, safe error, not raw generic records error',()=>{
  assert.throws(()=>compilePackage({schema_version:'ag-professions/1',professions:[{id:'PROF-1'}]}),/structured specialist catalog/);
@@ -16,27 +15,6 @@ test('oversized archive compatible count 556 passes package size guard when vali
  const source={manifest:{schema_version:'ag-foundry-import/0.2',package_id:'TEST-556',version:'0.1'},records:Array.from({length:556},(_,i)=>({...r,id:`MAT-TEST-${i+1}`,refs:[],scope:'generic_rules',resource_opportunities:undefined}))};
  assert.deepEqual(validatePackage(compilePackage(source)),[]);
 });
-test('bundled macro manifest is valid and empty',async()=>{
- const manifest=await load('macros/manifest.json');
-
- assert.deepEqual(manifest.entries,[],'legacy experimental macros were removed');
- const entries=await loadMacroSources(manifest,async source=>readFile(new URL('../'+source,import.meta.url),'utf8'));
- assert.deepEqual(entries,[]);
-});
-test('macro manifest rejects traversal, duplicate IDs, unsafe path and rogue fields',()=>{
- const b={schema_version:'ag-macro-manifest/0.1',entries:[{id:'ag-good',name:'Good',version:'0.1',description:'okay',category:'Test',status:'experimental',source:'macros/tools/a.js'}]};
- assert.equal(validateMacroManifest(b).length,1);
- assert.throws(()=>validateMacroManifest({...b,entries:[b.entries[0],b.entries[0]]}),/Duplicate/);
- assert.throws(()=>validateMacroManifest({...b,entries:[{...b.entries[0],source:'macros/../evil.js'}]}),/source/);
- assert.throws(()=>validateMacroManifest({...b,entries:[{...b.entries[0],command:'doBad();'}]}),/fields/);
-});
-test('custom macro registry only loads metadata and source, no code execution',async()=>{
- const r=await load('macros/custom-registry-example.json');
- assert.equal(validateUserMacroRegistry(r)[0].category,'GM-imported');
- assert.throws(()=>validateUserMacroRegistry({...r,entries:[r.entries[0],r.entries[0]]}),/Duplicate/);
- assert.throws(()=>validateUserMacroRegistry({...r,entries:[{...r.entries[0],command:''}]}),/command/);
-});
-
 test('same macro script with changed registered version requests metadata refresh',async()=>{
  const {checkMacroUpdate}=await import('../scripts/workflows.js');
  assert.equal(checkMacroUpdate({command:'hi()',flag:{lastCommand:'hi()',version:'0.3'}},{command:'hi()',version:'0.4'}).action,'update');

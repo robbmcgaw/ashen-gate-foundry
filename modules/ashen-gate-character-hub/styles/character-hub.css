@@ -406,22 +406,16 @@
 .agch-app .agch-kv__row > dt { padding-right: var(--ag-space-4); }
 .agch-app .agch-kv__row:nth-child(even) > dt, .agch-app .agch-kv__row:nth-child(even) > dd { background: var(--ag-row-alt); }
 /* 0.30.0: Professions under Proficiencies; the whole box jumps to Ashen Gate → Professions.
-   0.74.2: a compact grid, two professions per row, one column when the column is narrow (container query on the wrapper);
-   names wrap, never cut off. */
-.agch-app .agch-profwrap { container-type: inline-size; container-name: agch-prof; }
-.agch-app .agch-profbox { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; width: 100%; min-height: 0; padding: 0; border: 1px solid var(--ag-border); border-radius: var(--ag-radius); overflow: hidden; background: transparent; color: var(--ag-text); text-align: left; font: inherit; cursor: pointer; }
+   0.76.8: back to one profession per line (icon, then "Name - Tier - Level n"): a single column, no grid and no chips; the text wraps
+   at spaces inside its row (and breaks only a word too long for the row), so nothing is cut off at a narrow width. */
+.agch-app .agch-profwrap { min-width: 0; }
+.agch-app .agch-profbox { display: block; width: 100%; min-height: 0; padding: 0; border: 1px solid var(--ag-border); border-radius: var(--ag-radius); overflow: hidden; background: transparent; color: var(--ag-text); text-align: left; font: inherit; cursor: pointer; }
 .agch-app .agch-profbox:hover, .agch-app .agch-profbox:focus-visible { border-color: var(--ag-accent); }
-.agch-app .agch-profbox__row { display: flex; align-items: flex-start; gap: var(--ag-space-1); min-width: 0; padding: var(--ag-space-1) var(--ag-space-2); line-height: 1.3; }
-.agch-app .agch-profbox__row:nth-child(4n+1), .agch-app .agch-profbox__row:nth-child(4n+2) { background: var(--ag-row-alt); }
-@container agch-prof (max-width: 16rem) { .agch-app .agch-profbox { grid-template-columns: minmax(0, 1fr); } }
-/* 0.34.0: an icon per profession (PROFESSION_ICONS in views.mjs) and "Name - Tier - Level n" */
+.agch-app .agch-profbox__row { display: flex; align-items: flex-start; gap: var(--ag-space-2); min-width: 0; padding: var(--ag-space-1) var(--ag-space-3); line-height: 1.3; }
+.agch-app .agch-profbox__row:nth-child(even) { background: var(--ag-row-alt); }
+/* 0.34.0: an icon per profession (PROFESSION_ICONS in views.mjs) */
 .agch-app .agch-profbox__icon { flex: none; width: var(--ag-icon-chip); text-align: center; color: var(--ag-accent); }
-.agch-app .agch-profbox__name { min-width: 0; overflow-wrap: break-word; }
-/* 0.74.3: the cell is the icon beside a text block: the name on its own line (wraps at spaces, breaks only a word too long for the cell),
-   then the tier and level as kit .ag-badge chips that wrap as a group. Cells in a row stretch to the same height (grid default). */
-.agch-app .agch-profbox__text { display: flex; flex-direction: column; align-items: flex-start; gap: 0; flex: 1 1 auto; min-width: 0; }
-.agch-app .agch-profbox__tags { display: flex; flex-wrap: wrap; gap: var(--ag-space-1); min-width: 0; }
-.agch-app .agch-profbox__tags .ag-badge { white-space: normal; max-width: 100%; overflow-wrap: break-word; }
+.agch-app .agch-profbox__name { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
 /* 0.74.2: Defenses under Proficiencies: a label, the entries (damage-type icon, name, bypass note) and a Configure button. */
 .agch-app .agch-def { display: grid; border: 1px solid var(--ag-border); border-radius: var(--ag-radius); overflow: hidden; }
 .agch-app .agch-def__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--ag-space-2); align-items: start; padding: var(--ag-space-1) var(--ag-space-3); }

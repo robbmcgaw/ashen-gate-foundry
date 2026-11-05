@@ -178,6 +178,6 @@ test('Import with Update existing actors also reports the kept edit (a local row
 
 test('version 0.108.2, 0.x only, download URL, changelog entry, README and Help mention', () => {
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.111.4'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.111.4/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
+  assert.equal(m.version, '0.111.7'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.111.7/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
   assert.match(read('../CHANGELOG.md'), /^## 0\.108\.1/m); assert.match(read('../README.md'), /Kept: your Actor edits/); assert.match(read('../scripts/main.js'), /Kept: your Actor edits<\/em>/);
 });

@@ -14,7 +14,7 @@
  */
 import {MODULE_ID, BLOCKED_STATUSES, canonical, equal, flatten, getPath, isPlainObject, exportedFields, baselineFields, validatePackage} from './core.js';
 import {canonicalDefinition} from './source-projection.mjs';
-import {itemKeys, ITEM_FLAG, ACTOR_ITEMS_FLAG, ITEM_PLAY_STATE, ITEM_SKIP, itemLeaves, keyOf} from './actor-update.js';
+import {itemKeys, ITEM_FLAG, ACTOR_ITEMS_FLAG, ITEM_PLAY_STATE, itemLeaves, keyOf} from './actor-update.js';
 import {effectDefinition, effectCreateData, effectFields, liveEffectValue, effectFlagOf, upgradeBaseline, upgradeEffectChanges} from './item-effects.js';
 import {resultMatches, resultCreateData} from './table-results.js';
 import {wantsSmartIcon, plannerIcon} from './smart-icons.js';
@@ -772,7 +772,7 @@ export function planSync(set, world, ctx = {}) {
   }
 
   // 3. records other modules own: passed on in update mode, never deleted from here
-  planModuleRows(set, ctx, rows, errors);
+  planModuleRows(set, ctx, rows, errors, notes);
 
   // 4. deletions: Manager-flagged documents of these package lines that no sync file mentions
   const lineIds = new Set(lines.map(l => l.packageId));
@@ -919,7 +919,7 @@ function planPartnerRestores(plan, set, ctx, rows) {
   }
 }
 
-function planModuleRows(set, ctx, rows, errors) {
+function planModuleRows(set, ctx, rows, errors, notes) {
   const records = [...set.records.values()].map(r => r.record);
   const upd = true, drafts = Boolean(ctx.includeDrafts);
   const map = (action, reason) => action === 'create' ? 'create' : action === 'update' ? 'overwrite' : 'untouched';

@@ -74,9 +74,6 @@ export const setShowDescriptions = on => writeViewSetting(DESCRIPTIONS_SETTING, 
 /** The Filters popover's switch. It saves at once and is marked so; it is a view choice, not a filter (not counted in Filters (n)). */
 export const descriptionsToggle = () => viewSwitch('spell-descriptions', 'Show spell descriptions', showDescriptions());
 
-/** One compact spell row. `expanded` is the sheet's Set of open detail keys. */
-export const spellRowHtml = (row, columns, o = {}) => compactRowHtml(row, columns, {...SPELL, ...o});
-
 /** A list of compact spell rows with the column headings (pinned by CSS while the list scrolls). */
 export const spellList = (rows, columns, {card = () => ({}), listKey = '', expanded = null} = {}) => compactList(rows, columns, {...SPELL, listCls: 'agch-spelllist agch-spells', rowOpts: r => ({facts: spellFacts(r), ...card(r)}), listKey, expanded});
 

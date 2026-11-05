@@ -1,7 +1,7 @@
 /** Ashen Gate | Utilities 0.2.0-alpha pure session rules. No Foundry globals. */
 import {statusSource, dedupeConditionRows, nearDuplicateRows} from './condition-kinds.mjs';
 export const ID = 'ashen-gate-utilities';
-export const VERSION = '0.49.0';
+export const VERSION = '0.49.1';
 /** The Party Stash character Actor's default name (0.34.0; was the legacy name). The Actor is found by its flag, never by name. */
 export const DEFAULT_STASH_NAME = 'Party', LEGACY_STASH_NAME = 'Ashen Gate | Party Stash';
 export const SKILL_IDS = Object.freeze(['acr','ani','arc','ath','dec','his','ins','itm','inv','med','nat','prc','prf','per','rel','slt','ste','sur']);
@@ -644,7 +644,7 @@ export function rollFormSession({mode = 'group', title = '', actors, skills, rol
   return createSession({id, kind, name, actors, skills: picked, rollsPerActor: kind === 'group' ? Number(rollsPerActor) : 1, dc, visibility: 'public', createdBy, createdAt});
 }
 
-/* ---- coins: dnd5e system.currency, read by Award Gold (the party purse itself is Ashen Gate | Party Fund's since 0.49.0) ---- */
+/* ---- coins: dnd5e system.currency, read by Award Gold (the party purse itself is Ashen Gate | Party Fund's since 0.49.1) ---- */
 /** dnd5e currency keys, lowest to highest. Shown as five separate counters; nothing is ever converted. */
 export const COINS = Object.freeze(['cp', 'sp', 'ep', 'gp', 'pp']);
 export const COIN_LABELS = Object.freeze({cp: 'Copper', sp: 'Silver', ep: 'Electrum', gp: 'Gold', pp: 'Platinum'});
