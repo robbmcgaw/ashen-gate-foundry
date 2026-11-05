@@ -8,7 +8,7 @@ import {galleryAdd, galleryRemove, galleryMove, galleryUpdate, GALLERY_ADD_MESSA
 import {drawnSize} from './pin-proportions.mjs';
 import {PIN_LOOKS, NAME_MODES, NAME_SIZE, WRAP, OFFSET, offsetOf, nameModeOf, pinLookOf, nameSizeOf, wrapOf, readPinLook, normalizeStateLooks, PIN_STATES} from './pin-look.mjs';
 import {nodeTemplates, openNodesTab} from './ledger-nodes.mjs';
-import {GROUP_MODES, SORTS, FILTER_CONTROLS, emptyFilters, hasFilters, searchText, matchesQuery, applyFilters, filterOptions, comparator, groupRows, withNodeInfo} from './list-filter.mjs';
+import {GROUP_MODES, SORTS, FILTER_CONTROLS, emptyFilters, hasFilters, searchText, matchesQuery, applyFilters, filterOptions, comparator, groupRows, withNodeInfo, unpublishedMemo} from './list-filter.mjs';
 import {buildTree, withAncestors, breadcrumb, regionChoices, regionNames, regionAfterParentChange, VIEW} from './tree.mjs';
 import {idPrefix, previewHtml, BULK_VERBS} from './bulk.mjs';
 import {buildRegionSections, arrangeFolds, readFolds, toggleFold, GM_ACCESS, VIEW_ACCESS} from './region-groups.mjs';
@@ -465,16 +465,17 @@ export class LocationsApp extends Base {
   // ---------- list ----------
   locationsHtml(list) {
     let rows = list, total = list.length, filters = '';
+    this.unpublished = unpublishedMemo(); // one answer per row per draw: the Status filter, its counts, every row badge and Publish all share it
     if (this.gm) {
       const ctx = listContext(), qName = ctx.questName;
       rows = list = withNodeInfo(list, ctx.templates);
       if (this.query.trim()) rows = rows.filter(l => matchesQuery(searchText(l, ctx), this.query));
       const searched = rows;
-      rows = applyFilters(rows, this.filters).sort(comparator(this.sort, this.sortDesc));
+      rows = applyFilters(rows, this.filters, null, this.unpublished).sort(comparator(this.sort, this.sortDesc));
       // 0.26.0: "Id starts with" narrows the list by permanent id (the one place an id is typed); Select all shown then takes exactly those.
       if (idPrefix(this.idPrefix)) rows = rows.filter(l => l.id.startsWith(idPrefix(this.idPrefix)));
       this.shownIds = rows.map(l => l.id);
-      this.fopts = filterOptions(searched, this.filters, qName);
+      this.fopts = filterOptions(searched, this.filters, qName, this.unpublished);
       filters = this.filterBarHtml(this.fopts);
       this.qName = qName;
     } else {
@@ -531,7 +532,7 @@ export class LocationsApp extends Base {
         ${restricted ? mark('fa-solid fa-user-lock', gm ? 'Selected players only' : 'Shared with selected players') : ''}
         ${l.active ? `<span class="ag-badge ag-badge--ok agl-active"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${gm ? 'Active' : 'Here now'}</span>` : ''}
         ${gm && l.threat ? threatBadge(l.threat) : ''}
-        ${gm ? `${hasUnpublishedChanges(l) ? `<span class="agl-dot"${tip('Saved changes not published yet')} aria-hidden="true"></span><span class="ag-sr-only">Saved changes not published yet</span>` : ''}${mark(STATE_ICONS[l.state], STATE_LABELS[l.state])}` : ''}</span>`;
+        ${gm ? `${(this.unpublished ?? hasUnpublishedChanges)(l) ? `<span class="agl-dot"${tip('Saved changes not published yet')} aria-hidden="true"></span><span class="ag-sr-only">Saved changes not published yet</span>` : ''}${mark(STATE_ICONS[l.state], STATE_LABELS[l.state])}` : ''}</span>`;
   }
   /** 0.26.0: GM select mode (and the Archived view): a tick box and the name in one label, so the whole row toggles and the keyboard reaches it. */
   pickRow(l) {
@@ -646,10 +647,10 @@ export class LocationsApp extends Base {
 
   // ---------- 0.31.0 Publish all changes (GM) ----------
   /** The locations Publish all changes would publish: shown (not Hidden), not archived, with saved edits players do not see yet. */
-  unpublishedCount(list) { return list.filter(l => !l.archived && l.state !== 'hidden' && hasUnpublishedChanges(l)).length; }
+  unpublishedCount(list, changed = hasUnpublishedChanges) { return list.filter(l => !l.archived && l.state !== 'hidden' && changed(l)).length; }
   /** A band at the top of the list (not the header, and the toolbar stays one row). Disabled, with the reason, when nothing is waiting. */
   publishAllHtml(list) {
-    const n = this.unpublishedCount(list);
+    const n = this.unpublishedCount(list, this.unpublished);
     const why = n ? `Show players the saved changes of ${n} ${n === 1 ? 'location' : 'locations'}` : 'Nothing to publish: players already see every saved change';
     const h = btn('publish-all', 'Publish all changes…', {kind: 'sm', icon: 'fa-solid fa-bullhorn', title: why});
     return `<div class="agl-publishall" role="group" aria-label="Publish all changes">${n ? h : h.replace('<button ', '<button disabled aria-disabled="true" ')}

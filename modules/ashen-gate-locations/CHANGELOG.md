@@ -1,3 +1,11 @@
+## 0.58.4 — 2026-11-05
+
+Faster: the **People** list, the GM **Places** list and the **Things** search. Results, order and wording are unchanged; no settings or saved data change.
+
+- Faster People: the GM list read the Locations, quests, deities and factions again for every link on every person. It now reads each once per list. About 0.8 s down to about 0.03 s for 120 people with six links each in a world of 120 places (Node, synthetic data).
+- Faster Places list: the "saved changes not published yet" check ran up to nine times per place on every redraw (row dot, Publish all count, Status filter and its counts). It now runs once per place per redraw. About 40 ms down to 13 ms for 120 places, and 65 ms down to 9 ms with the Unpublished filter on.
+- Faster Things search: the plain text of each Thing's lore and item description is kept by its text, so typing in the search box no longer re-reads every Thing's HTML on each pass. About 28 ms down to 2 ms per pass for 300 Things with long lore, from the second search on.
+
 ## 0.58.3 — 2026-11-05
 
 Fix: **Shops here** and the player **Shops** card now redraw when a shop is presented or stopped. 0.58.1 listed the Merchants hook in its notes but only the older Utilities hook was registered, and Utilities no longer fires it (0.49.0). Codex now listens to `ashen-gate-merchants.shopsChanged` as well as the older hook. No settings or saved data change.

@@ -297,7 +297,17 @@ export function applyGroups(layout, things) {
 // ---------- search / filter / sort ----------
 const ENT = {amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', apos: "'", '#39': "'"};
 /** Lower-case plain text of an HTML string, for searching. */
-export const plainText = html => String(html ?? '').replace(/<[^>]*>/g, ' ').replace(/&(#?\w+);/g, (m, e) => ENT[e] ?? m).replace(/\s+/g, ' ').trim().toLowerCase();
+const stripHtml = html => String(html ?? '').replace(/<[^>]*>/g, ' ').replace(/&(#?\w+);/g, (m, e) => ENT[e] ?? m).replace(/\s+/g, ' ').trim().toLowerCase();
+// Faster search: every search draw read the lore and item description of every Thing through three regex passes. The result depends only on the text, so it is kept
+// by the text itself (it can never be stale) and the memory is bounded: the whole memo is dropped when it passes PLAIN_MEMO_MAX entries.
+const PLAIN_MEMO_MAX = 1500, plainMemo = new Map();
+export const plainText = html => {
+  const raw = String(html ?? '');
+  if (raw.length < 40) return stripHtml(raw);
+  let out = plainMemo.get(raw);
+  if (out === undefined) { if (plainMemo.size >= PLAIN_MEMO_MAX) plainMemo.clear(); plainMemo.set(raw, out = stripHtml(raw)); }
+  return out;
+};
 export const norm = q => String(q ?? '').trim().toLowerCase();
 /** Does the player view match the search? Name, folder and tab names, group, lore and item description; an unidentified card matches on its label only. */
 export function viewMatches(view, q) {
