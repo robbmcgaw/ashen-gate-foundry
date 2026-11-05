@@ -171,11 +171,68 @@ test('Target it: sets the GM\'s own targets only, refuses a player, and remember
 test('version 0.x, download agrees, the options window offers the GM switch, and the README documents the turn line', async () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   const manifest = JSON.parse(read('../module.json'));
-  assert.equal(VERSION, '0.7.1'); assert.equal(manifest.version, VERSION); assert.match(manifest.version, /^0\./);
+  assert.equal(VERSION, '0.8.0'); assert.equal(manifest.version, VERSION); assert.match(manifest.version, /^0\./);
   assert.ok(manifest.download.endsWith(`/ashen-gate-combat-rolls-v${VERSION}/ashen-gate-combat-rolls.zip`));
-  assert.match(read('../CHANGELOG.md'), /^## 0\.7\.1 /);
+  assert.match(read('../CHANGELOG.md'), /^## 0\.8\.0 /);
   assert.match(read('../scripts/options.mjs'), /GM turn line for NPCs/);
   const readme = read('../README.md');
   for (const k of ['useHint', 'targeting', 'spellPrefs', 'healer']) assert.match(readme, new RegExp(k));
   assert.doesNotMatch((read("../scripts/turn-line-core.mjs") + read("../scripts/turn-line.mjs")).replace(/never getFlag|not getFlag/g, ""), /getFlag/);
+});
+
+// ---------- 0.8.0: marked, lastAttacker and the opener spells ----------
+const dmgMsg = (over = {}) => ({type: 'damage', timestamp: 2000, rolls: [{options: {type: 'slashing'}}], speaker: {token: 't2', actor: 'A2'}, system: {targets: [{token: 'tn', actor: 'AN', name: 'Ashen Hunter'}]}, ...over});
+const me = {tokens: ['tn', 'Scene.S.Token.tn'], actors: ['AN', 'Actor.AN']};
+test('lastAttackerOf: the newest damage message aimed at this creature in this combat names the speaker; healing, self, older, other-target and unknown give nothing', () => {
+  const last = msgs => C.lastAttackerOf(msgs, {me, since: 1000});
+  assert.deepEqual(last([dmgMsg({timestamp: 1500, speaker: {token: 't1'}}), dmgMsg()]), {token: 't2', actor: 'A2'}, 'the newest wins');
+  assert.deepEqual(last([dmgMsg({system: {targets: [{token: 'Scene.S.Token.tn'}]}})]), {token: 't2', actor: 'A2'}, 'a token uuid or an actor id matches too');
+  assert.deepEqual(last([dmgMsg({system: {targets: [{actor: 'AN'}]}})]), {token: 't2', actor: 'A2'});
+  assert.equal(last([dmgMsg({timestamp: 500})]), null, 'before this combat');
+  assert.equal(last([dmgMsg({system: {targets: [{token: 'other'}]}})]), null, 'aimed at someone else');
+  assert.equal(last([dmgMsg({type: 'roll'}), dmgMsg({rolls: []})]), null, 'not a damage message / nothing rolled');
+  assert.equal(last([dmgMsg({rolls: [{options: {type: 'healing'}}]}), dmgMsg({rolls: [{options: {types: ['temphp']}}]})]), null, 'healing is not damage');
+  assert.equal(last([dmgMsg({speaker: {token: 'tn'}})]), null, 'its own damage is not an attacker');
+  assert.deepEqual(last([dmgMsg({speaker: {token: 'tn'}, timestamp: 3000}), dmgMsg()]), {token: 't2', actor: 'A2'}, 'its own newer message is skipped, the one before counts');
+  assert.equal(last([dmgMsg({speaker: {}})]), null, 'no speaker is not guessed');
+  assert.equal(C.lastAttackerOf([dmgMsg()], {me, since: undefined}), null, 'no combat start known');
+  assert.equal(C.lastAttackerOf([dmgMsg()], {me: {tokens: [], actors: []}, since: 1000}), null);
+  assert.equal(last(undefined), null); assert.equal(last([null, 5, {}]), null);
+});
+test('candidates: marked (dnd5e concentration link) and lastAttacker (chat log) are answered, and the suggestion follows them', () => {
+  reset();
+  const lock = {id: 'AN', uuid: 'Actor.AN', items: [{id: 'hex', uuid: 'Actor.AN.Item.hex'}], effects: [{id: 'conc', uuid: 'Actor.AN.ActiveEffect.conc', statuses: new Set(['concentrating']), flags: {dnd5e: {item: {id: 'hex'}}}}],
+    flags: {[NS]: {targeting: {order: [{by: 'marked'}, {by: 'lastAttacker'}, {by: 'nearest'}]}}}, getFlag: boom};
+  const combat = mkCombat({npcActor: actorOf(lock)});
+  combat._stats = {createdTime: 1000};
+  const tobin = combat.combatants.find(c => c.id === 'c1'), mira = combat.combatants.find(c => c.id === 'c2');
+  mira.actor.id = 'A2';
+  game.messages = [dmgMsg()];
+  let c = T.candidatesFor(combat, combat.combatant);
+  assert.deepEqual(c.map(x => [x.id, x.marked, x.lastAttacker]), [['t1', false, false], ['t2', false, true]]);
+  // Tobin carries Hex from the NPC's Item, depending on its concentration: marked wins over lastAttacker
+  tobin.actor.effects = [{id: 'h1', uuid: 'Actor.T.ActiveEffect.h1', system: {origin: {activity: 'Actor.AN.Item.hex.Activity.a', effect: 'Actor.AN.ActiveEffect.conc'}}, flags: {dnd5e: {dependentOn: 'Actor.AN.ActiveEffect.conc'}}}];
+  c = T.candidatesFor(combat, combat.combatant);
+  assert.deepEqual(c.map(x => [x.id, x.marked]), [['t1', true], ['t2', false]]);
+  const lines = C.buildTurnLines({actor: lock, items: [], candidates: c});
+  assert.match(lines[0].text, /^Prefers marked, then last attacker, then nearest\. Suggests: Tobin \(marked\)\./);
+  // with no log and nothing marked the selectors are skipped, never an error
+  tobin.actor.effects = []; game.messages = []; combat._stats = {};
+  assert.deepEqual(T.candidatesFor(combat, combat.combatant).map(x => [x.marked, x.lastAttacker]), [[false, false], [false, false]]);
+  game.messages = undefined;
+  assert.equal(T.candidatesFor(combat, combat.combatant).length, 2, 'a missing chat log never throws');
+});
+test('spell line: the opener names the caster\'s spells of that category (activity types), leaving out the avoided; none found says only the category', () => {
+  const spell = (name, acts, effects = []) => ({name, type: 'spell', system: {level: 2, activities: new Map(acts.map((a, i) => [`a${i}`, a]))}, effects: new Map(effects.map(e => [e.id, e]))});
+  const hold = spell('Hold Person', [{type: 'save', effects: [{_id: 'f1'}], damage: {parts: []}}], [{id: 'f1', statuses: new Set(['paralyzed'])}]);
+  const bolt = spell('Fire Bolt', [{type: 'attack', damage: {parts: [{}]}}]), blast = spell('Burning Hands', [{type: 'save', effects: [], damage: {parts: [{}]}}]), bless = spell('Bless', [{type: 'utility', target: {affects: {type: 'ally'}}}]), zone = spell('Zone of Truth', [{type: 'save', effects: [{_id: 'f2'}]}], [{id: 'f2', statuses: new Set(['charmed'])}]);
+  const feat = o => ({name: 'Spellcasting', flags: {[NS]: {spellPrefs: o}}});
+  const text = (o, round = 1) => C.spellLine({items: [feat(o), hold, bolt, blast, bless, zone], round}).text;
+  assert.equal(text({opener: 'control'}), 'Open with control (Hold Person, Zone of Truth).');
+  assert.equal(text({opener: 'control', avoid: ['Zone of Truth']}), 'Open with control (Hold Person); avoids Zone of Truth.');
+  assert.equal(text({opener: 'attack'}), 'Open with attack (Fire Bolt, Burning Hands).');
+  assert.equal(text({opener: 'buff'}), 'Open with buff (Bless).');
+  assert.equal(text({opener: 'summon'}), 'Open with summon.');
+  assert.equal(C.spellLine({items: [feat({opener: 'control'}), hold], round: 2}), null, 'only the first round');
+  assert.deepEqual(C.openerSpells([{name: 'Odd', system: {activities: 7}, effects: 3}, null], 'control'), []);
 });

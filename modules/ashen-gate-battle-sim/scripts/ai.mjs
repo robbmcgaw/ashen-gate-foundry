@@ -3,7 +3,7 @@
  * Every creature, player character or monster, uses the same rules with its own parameters.
  * Creature: {id,name,side,cell,w,h,hp,maxHp,tempHp,ac,speedFt,state,saves,options,params}
  * Option: {key,name,kind:'attack'|'save'|'damage'|'heal',slot:'action'|'bonus',melee,reach,range,leveled,toHit,avg,saveDc,saveAbility,onSave}
- * view: {cellFt, creatures, grid:{sees}, reachFor(creature, maxFt), lastTargets:Map}
+ * view: {cellFt, creatures, grid:{sees}, reachFor(creature, maxFt), lastTargets:Map, lastDamagedBy:Map, round}
  */
 import {gapFt, pathTo, key} from './grid.mjs';
 import {placements} from './area.mjs';
@@ -120,7 +120,10 @@ export function pickTarget(me, pool, view) {
   if (!pool.length) return null;
   // Creature data (public flag targeting, ag-combat-data/1) decides when it is present and valid; Setup's target priority is the fallback.
   if (me.targeting) {
-    const r = rankTargets(me.targeting, pool.map(c => ({id: c.id, name: c.name, distFt: gapFt(me, c, view.cellFt), hp: c.hp, maxHp: c.maxHp, ac: c.ac, concentrating: c.concentrating === true, classes: c.classes ?? [], restrained: (c.statuses ?? []).includes('restrained')})), {previousId: view.lastTargets?.get(me.id) ?? null});
+    // marked: the target carries an effect of this creature's concentration spell (world: markedBy); lastAttacker: the creature that last damaged this one (engine: lastDamagedBy).
+    const lastHit = view.lastDamagedBy?.get(me.id) ?? null;
+    const r = rankTargets(me.targeting, pool.map(c => ({id: c.id, name: c.name, distFt: gapFt(me, c, view.cellFt), hp: c.hp, maxHp: c.maxHp, ac: c.ac, concentrating: c.concentrating === true, classes: c.classes ?? [], restrained: (c.statuses ?? []).includes('restrained'),
+      marked: (c.markedBy ?? []).includes(me.id), lastAttacker: lastHit !== null && c.id === lastHit})), {previousId: view.lastTargets?.get(me.id) ?? null});
     const t = r.pick && pool.find(c => c.id === r.pick.id);
     if (t) return {target: t, why: `${me.name} targets ${t.name}: ${r.reason} (its targeting data)`};
   }
@@ -221,6 +224,12 @@ function scored(me, options, target, view, at, held = []) {
     if (why) held.push(`${x.o.name} (${why})`);
     return !why;
   });
+  // spellPrefs.opener, round 1 only: a spell option of that category wins among the usable ones, unless a prefer entry with when "opener" is usable (that decides). It comes after
+  // the avoid list, "Never use leveled spells", Conserve and the useHint holds, so none of them is overridden.
+  if (prefs?.openerNow && !list.some(x => prefs.preferOpener.includes(String(x.o.name).trim().toLowerCase()))) {
+    const match = list.filter(x => x.o.opener === prefs.openerNow);
+    if (match.length) list = match;
+  }
   if (preferred) { const keep = preferred.filter(x => list.includes(x)); if (keep.length) list = keep; }
   if (me.params.prefer !== 'any') {
     const want = list.filter(x => (me.params.prefer === 'melee') === Boolean(x.o.melee));
@@ -508,8 +517,11 @@ function breakConcentrationPick(me, view, opts, pool, base) {
  * best weapon). The best is returned when it is worth at least the best attack in the same slot, or, for a bonus action, at least 1.
  * Returns {option, targetId, ev, priority: 5, why} or null.
  */
-export function chooseBuff(me, view, slot, attack, {noLeveled = false} = {}) {
+/** May a leveled spell win as the opener? Not past "Never use leveled spells"; under Conserve only when it is worth over 1.5 times the best free option. */
+const openerAllows = (me, o, ev, freeEv) => !(o.leveled && me.params.spells === 'never') && !(o.leveled && me.params.spells === 'conserve' && !(ev > 1.5 * freeEv));
+export function chooseBuff(me, view, slot, attack, {noLeveled = false, opener = false} = {}) {
   if (!aiOn(view, 'useEffects')) return null;
+  const prefs = me.spellPrefs ? spellPrefsView(me.spellPrefs, {round: view.round ?? 1, hpPct: pctHp(me), concentrating: me.concentrating === true}) : null;
   const foes = enemiesOf(me, view);
   if (!foes.length) return null;
   const avgAc = foes.reduce((n, f) => n + (f.ac ?? 10), 0) / foes.length;
@@ -527,6 +539,7 @@ export function chooseBuff(me, view, slot, attack, {noLeveled = false} = {}) {
   let best = null;
   for (const o of (me.options ?? []).filter(x => x.kind === 'buff' && x.slot === slot && x.affordable !== false && (!noLeveled || !x.leveled))) {
     if (o.buff.concentration && me.concentrating) continue;
+    if (prefs?.avoid.has(String(o.name).trim().toLowerCase())) continue;
     const cands = [me, ...(o.selfOnly ? [] : alliesOf(me, view).filter(a => a.state === 'up' && inRange(me, o, a, view)))];
     for (const t of cands) {
       if ((t.fx ?? []).some(f => f.sourceId === me.id && o.buff.effectNames.includes(f.name))) continue;
@@ -535,11 +548,14 @@ export function chooseBuff(me, view, slot, attack, {noLeveled = false} = {}) {
       const bv = buffValue(o.buff.parts, {off, threat: threatTo(t, view), rounds: o.buff.rounds});
       const who = t.id === me.id ? 'itself' : t.name;
       if (!(bv.value > 0)) continue;
-      if (!best || bv.value > best.ev + 1e-9) best = {option: o, targetId: t.id, ev: bv.value, priority: 5, enchantItemId: o.buff.mode === 'enchant' ? off.itemId : undefined, why: `Priority 5 (${PRIORITIES[4].toLowerCase()}, use a helpful effect): ${me.name} uses ${o.name} on ${who}. ${o.buff.understood.join(', ')}: ${bv.why}. Worth ${bv.value.toFixed(1)} expected${attack ? `, against ${attack.ev.toFixed(1)} for ${attack.option.name}` : ''}${o.buff.ignored.length ? `. Not counted: ${o.buff.ignored.join(', ')}` : ''}`};
+      // spellPrefs.opener "buff", round 1: a buff spell wins over the attack (and over other buffs), but never past "Never use leveled spells" or, for a leveled one, Conserve.
+      const freeEv = attack && !attack.option.leveled ? attack.ev : 0;
+      const opens = opener && o.opener === 'buff' && openerAllows(me, o, bv.value, freeEv);
+      if (!best || (opens && !best.opens) || (opens === best.opens && bv.value > best.ev + 1e-9)) best = {opens, option: o, targetId: t.id, ev: bv.value, priority: 5, enchantItemId: o.buff.mode === 'enchant' ? off.itemId : undefined, why: `Priority 5 (${PRIORITIES[4].toLowerCase()}, use a helpful effect): ${me.name} uses ${o.name} on ${who}. ${o.buff.understood.join(', ')}: ${bv.why}. Worth ${bv.value.toFixed(1)} expected${opens ? ', and it opens with a buff (its spell data)' : attack ? `, against ${attack.ev.toFixed(1)} for ${attack.option.name}` : ''}${o.buff.ignored.length ? `. Not counted: ${o.buff.ignored.join(', ')}` : ''}`};
     }
   }
   if (!best) return null;
-  if (attack ? best.ev < attack.ev : best.ev < (slot === 'bonus' ? 1 : 0.01)) return null;
+  if (best.opens ? best.ev < 0.01 : attack ? best.ev < attack.ev : best.ev < (slot === 'bonus' ? 1 : 0.01)) return null;
   return best;
 }
 
@@ -600,7 +616,11 @@ export function chooseAction(me, view, slot, plannedTargetId = null, {noLeveled 
       }
     }
   }
-  const buff = chooseBuff(me, view, slot, attack, {noLeveled});
+  // A prefer entry with when "opener" that picked the attack decides the opener; otherwise an opener of "buff" lets a buff spell win in round 1.
+  const prefs0 = me.spellPrefs ? spellPrefsView(me.spellPrefs, {round: view.round ?? 1, hpPct: pctHp(me), concentrating: me.concentrating === true}) : null;
+  const decided = Boolean(attack && prefs0?.preferOpener.includes(String(attack.option.name).trim().toLowerCase()));
+  const openBuff = prefs0?.openerNow === 'buff' && !decided;
+  const buff = chooseBuff(me, view, slot, attack, {noLeveled, opener: openBuff});
   if (buff) attack = buff;
   let rescue = null, heal = null, rescueSkipped = null;
   if (me.params.healBelow > 0) {
@@ -632,7 +652,9 @@ export function chooseAction(me, view, slot, plannedTargetId = null, {noLeveled 
     }
   }
   if (rescue && (slot === 'bonus' || !attack || rescue.ev >= attack.ev)) return rescue;
-  if (heal && (!attack || heal.ev >= attack.ev)) return heal;
+  // A heal spell is a "buff" opener too, once someone is hurt enough for the usual heal rule to pick it.
+  const healOpens = Boolean(heal && openBuff && heal.option.opener === 'buff' && openerAllows(me, heal.option, heal.ev, attack && !attack.option.leveled ? attack.ev : 0));
+  if (heal && (!attack || healOpens || heal.ev >= attack.ev)) return heal;
   if (slot === 'action') {
     const cap = freeTarget(me, view);
     if (cap && gapFt(me, cap, view.cellFt) <= 5) {

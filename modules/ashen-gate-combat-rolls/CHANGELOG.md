@@ -1,3 +1,12 @@
+## 0.8.0 — 2026-11-05
+
+**The GM turn line now evaluates `marked`, `lastAttacker` and `spellPrefs.opener`** (valid data before, skipped). Battle Sim 0.11.0 evaluates the same three in its runs; the shared rules are revision 3.
+
+- **`marked`**: a creature is marked when it carries an ActiveEffect whose origin is an Item owned by this creature and which is linked to this creature's concentration (dnd5e 6.0.6 `dependentOn` / `system.origin.effect`, the legacy `dependents` list, or the same Item as the concentration). Hex, Hunter's Mark, Faerie Fire.
+- **`lastAttacker`**: the speaker of the newest dnd5e damage chat message in this combat aimed at this creature (its recorded targets), not rolled by itself, healing excluded. If no such message is known the selector is skipped; nothing is guessed. It is who the damage was aimed at, not proof it was applied.
+- **`opener`**: the spell line lists the caster's spells of that category in round 1, from their activity types (control = a Save whose linked effect applies a condition; attack; buff = Utility/Enchant/Heal; summon), without the avoided ones: `Open with control (Hold Person).`
+- Plain property reads only (never `getFlag`). No settings or saved data changed. Tests are mocked Foundry; they do not read a real chat log.
+
 ## 0.7.1 — 2026-11-05
 
 Text is at least 13 px; the Standard skin's control edges are clearer.
