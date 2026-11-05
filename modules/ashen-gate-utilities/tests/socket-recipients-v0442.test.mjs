@@ -73,18 +73,14 @@ test('audit: every game.socket emit in Utilities names its recipients, and the m
   }
   // only the addressing helpers call emit directly
   for (const x of found) assert.match(x.text, /recipients/, `${x.f}: ${x.text.slice(0, 80)}`);
-  const types = new Set(); const all = ['main.mjs', 'shop-buy.mjs'].map(f => readFileSync(new URL(f, dir), 'utf8')).join('\n');
+  const types = new Set(); const all = ['main.mjs'].map(f => readFileSync(new URL(f, dir), 'utf8')).join('\n');
   for (const m of all.matchAll(/emitTo\(\{(?:\.\.\.data,)?type:'([a-z-]+)'/g)) types.add(m[1]);
   for (const m of all.matchAll(/emitTo\(\{\.\.\.data,type,/g)) types.add('(requests)');
   for (const m of all.matchAll(/emit\(SOCKET,\{type:'([a-z-]+)'/g)) types.add(m[1]);
-  assert.deepEqual([...types].sort(), ['(requests)', 'receipt', 'shop-presented', 'stash-poll-closed', 'stash-vote', 'stash-vote-request']);
+  assert.deepEqual([...types].sort(), ['(requests)', 'receipt', 'stash-poll-closed', 'stash-vote', 'stash-vote-request']);
 });
-test('shop ping carries no shop id or name and goes to players only', () => {
-  const src = readFileSync(new URL('../scripts/shop-buy.mjs', import.meta.url), 'utf8');
-  assert.match(src, /filter\(u=>!u\.isGM\)/); assert.match(src, /\{recipients:ids\}/);
-});
-test('version 0.48.1, docs', () => {
+test('version 0.49.0, docs', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
-  assert.equal(JSON.parse(read('../module.json')).version, '0.48.2'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.48\.2\/ashen-gate-utilities\.zip$/);
-  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.48\.2'/); assert.match(read('../CHANGELOG.md'), /^## 0\.48\.2/); assert.ok(read('../README.md').includes('Socket messages'));
+  assert.equal(JSON.parse(read('../module.json')).version, '0.49.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.49\.0\/ashen-gate-utilities\.zip$/);
+  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.49\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.49\.0/); assert.ok(read('../README.md').includes('Socket messages'));
 });

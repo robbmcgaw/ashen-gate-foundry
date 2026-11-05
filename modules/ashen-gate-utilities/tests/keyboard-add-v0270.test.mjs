@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ID} from '../scripts/core.mjs';
-import {itemChoices,folderChoices,stashSources,shopSources,pickOne,pickStashDeposit,pickShopItems,pickMerchantActor} from '../scripts/keyboard-add.mjs';
+import {itemChoices,folderChoices,stashSources,pickOne,pickStashDeposit} from '../scripts/keyboard-add.mjs';
 import {refocus} from '../scripts/ui-parts.mjs';
 
 const handlers={once:new Map(),on:new Map()};const settings=new Map();const sent=[];let socketHandler=null;
@@ -48,7 +48,6 @@ const notes=[];globalThis.ui={notifications:{info:m=>notes.push(['info',m]),warn
 globalThis.Hooks={once:(k,fn)=>handlers.once.set(k,fn),on:(k,fn)=>handlers.on.set(k,fn),off:()=>{},callAll:()=>{}};
 globalThis.ChatMessage={create:async m=>m,getSpeaker:()=>({})};
 await import('../scripts/main.mjs');
-const shopsMod=await import('../scripts/shops.mjs');
 handlers.once.get('init')();handlers.once.get('ready')();
 const api=game.modules.get(ID).api;
 await game.settings.set(ID,'playerAccessEnabled',true);await game.settings.set(ID,'stashEnabled',true);await game.settings.set(ID,'stashVoteRequired',false);
@@ -77,7 +76,6 @@ test('sources: a player gets only the characters passed in (never a level backup
  assert.deepEqual(stashSources({characters:[pcA,backup]}),[{value:'pcA',label:'[TEST] Wren'}]);
  assert.deepEqual(stashSources({characters:[pcB,pcA],gm:true}).map(o=>o.value),['pcB','pcA','world']);
  worldItems.add({name:'[TEST] Lantern',type:'loot',system:{quantity:1}});
- assert.deepEqual(shopSources({actors,folders,worldItems}).map(o=>o.value),['world','folder','actor:pcB','actor:brin','actor:pcA','actor:stash'].filter(v=>v==='world'||v==='folder'||actors.find(a=>`actor:${a.id}`===v)?.items.size),'actors with items only');
 });
 test('pickOne: kit form dialog with Cancel left and the labelled action right; a value that was not offered is refused',async()=>{
  reset();answers=['b'];
@@ -161,58 +159,10 @@ test('Take is still the button for a stash item, through the same withdraw as a 
  assert.ok(byName(pcB,'[TEST] Shield'));assert.equal(api.stash.history().at(-1).kind,'withdraw');
 });
 
-// ---- Shop editor: Add item… and Choose Actor… ----
-const shopApp=()=>({tab:'shops',shopDraft:shopsMod.draftFrom(null),shopDirty:false});
-const go=(app,action)=>shopsMod.handleShops(app,action,{dataset:{}},{render:async()=>{},root});
-test('shop editor: Add item… sits in the items drop zone and Choose Actor… in the merchant drop zone',async()=>{
- const app=await api.open();app.tab='shops';app.shopDraft=shopsMod.draftFrom(null);
- app.shopEdTab='items';let html=await app._renderHTML();
- assert.match(html,/<div class="agu-dropzone agu-shop-drop" data-shop-drop><button type="button" class="ag-btn ag-btn--sm" data-action="shop-add-item" ><i class="fa-solid fa-plus" aria-hidden="true"><\/i> Add item…<\/button><span>or drop items here/);
- assert.match(html,/Use Add item… below, or drop items/);
- app.shopEdTab='details';html=await app._renderHTML();
- assert.match(html,/<div class="agu-dropzone agu-merchant__drop"><button type="button" class="ag-btn ag-btn--sm" data-action="shop-merchant-pick" ><i class="fa-solid fa-user-plus" aria-hidden="true"><\/i> Choose Actor…<\/button><span>or drop an Actor/);
- app.shopDraft=null;
-});
-test('Add item… adds the same lines as the drop: an item, a container with its contents, a whole folder; nothing changes at the source',async()=>{
- const viaDrop=shopApp(),viaButton=shopApp();
- const sword=pcA.items.add({name:'[TEST] Sword',type:'weapon',system:{quantity:1,price:{value:15,denomination:'gp'}}});
- await shopsMod.dropIntoDraft(viaDrop,{type:'Item',uuid:sword.uuid});
- reset();answers=['actor:pcA',sword.uuid];await go(viaButton,'shop-add-item');
- assert.deepEqual(dialogs.map(d=>d.window.title),['Add items to this shop','Add an item from [TEST] Wren\'s inventory']);
- assert.deepEqual(dialogs.map(d=>d.buttons.at(-1).label),['Choose item…','Add item']);
- const strip=d=>d.lines.map(({lineId,...l})=>l);
- assert.deepEqual(strip(viaButton.shopDraft),strip(viaDrop.shopDraft),'the same line as the drop');
- assert.equal(viaButton.shopDirty,true);assert.ok(pcA.items.get(sword.id),'the source keeps its item');
- assert.match(notes.find(n=>n[0]==='info')[1],/^Added 1 item: \[TEST\] Sword\.$/);
- const bag=bagFor(pcB);reset();answers=['actor:pcB',bag.uuid];await go(viaButton,'shop-add-item');
- assert.equal(viaButton.shopDraft.lines.at(-1).contents.length,1,'a container brings what is inside it');
- const a=worldItems.add({name:'[TEST] Nails',type:'loot',folder:'f1',system:{quantity:1}}),b=worldItems.add({name:'[TEST] Saw',type:'loot',folder:'f2',system:{quantity:1}});
- docs.get('Folder.f1').getSubfolders=()=>[folders[1]];
- reset();answers=['folder','Folder.f1'];const before=viaButton.shopDraft.lines.length;await go(viaButton,'shop-add-item');
- assert.deepEqual(viaButton.shopDraft.lines.slice(before).map(l=>l.item.name).sort(),[a.name,b.name].sort(),'the folder and its subfolder');
- reset();answers=[null];await go(viaButton,'shop-add-item');assert.equal(dialogs.length,1);
-});
-test('Choose Actor… sets the merchant exactly as an Actor drop does; level backups are not offered',async()=>{
- const viaDrop=shopApp(),viaButton=shopApp();
- await shopsMod.dropMerchant(viaDrop,{type:'Actor',uuid:brin.uuid});
- reset();answers=[brin.uuid];await go(viaButton,'shop-merchant-pick');
- assert.deepEqual(viaButton.shopDraft.merchant,viaDrop.shopDraft.merchant);
- assert.deepEqual(viaButton.shopDraft.merchant.actor,{uuid:'Actor.brin',id:'brin',name:'[TEST] Brin Tallow'});
- assert.ok(!optionsOf(dialogs[0]).includes(backup.uuid));assert.match(dialogs[0].content,/\[TEST\] Brin Tallow \(NPC\)/);
- assert.deepEqual(dialogs[0].buttons.map(b=>b.label),['Cancel','Use this Actor']);
-});
-test('shop editor buttons are GM only, enforced in the code (players get "GM only." and no dialog opens)',async()=>{
- reset();
- for(const action of ['shop-add-item','shop-merchant-pick'])await as(alice,()=>assert.rejects(()=>go(shopApp(),action),/^Error: GM only\.$/));
- await as(alice,()=>assert.rejects(()=>shopsMod.dropIntoDraft(shopApp(),{type:'Item',uuid:'Item.x'}),/GM only/));
- assert.equal(dialogs.length,0);
-});
 test('pickers alone: nothing to pick from tells you so; no dialog',async()=>{
  reset();
  assert.equal(await pickStashDeposit({characters:[],notify:ui.notifications}),null);
- assert.equal(await pickShopItems({actors:[],folders:[],worldItems:[],notify:ui.notifications}),null);
- assert.equal(await pickMerchantActor({actors:[],notify:ui.notifications}),null);
- assert.equal(dialogs.length,0);assert.equal(notes.length,3);
+ assert.equal(dialogs.length,0);assert.equal(notes.length,1);
 });
 test('refocus: back to the first control still there; leaves focus alone when the user is elsewhere',()=>{
  const focused=[];const el=name=>({focus:()=>focused.push(name)});

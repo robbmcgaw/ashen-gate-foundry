@@ -25,8 +25,9 @@ test('none of the Combat Rolls files, settings or hooks remain',()=>{
 });
 test('the api has every group it had, and none for the panel',()=>{
   const api=game.modules.get(ID).api;
-  for(const g of ['conditions','stash','rolls','embed','purse','currency','shops','gold','playerAccess','awardGold','undoGoldAward'])assert.ok(api[g]!==undefined,g);
+  for(const g of ['conditions','stash','rolls','embed','currency','gold','playerAccess','awardGold','undoGoldAward'])assert.ok(api[g]!==undefined,g);
   assert.equal(api.combatRolls,undefined);
+  assert.equal(api.purse,undefined); assert.equal(api.shops,undefined);
 });
 test('GM Setup points to the new module only while it is not active',()=>{
   const src=read('../scripts/main.mjs');
@@ -35,5 +36,5 @@ test('GM Setup points to the new module only while it is not active',()=>{
   assert.match(src,/combatRollsPointer=\(\)=>combatRollsActive\(\)\?'':/);
 });
 test('the docs say where the panel went',()=>{
-  assert.match(read('../README.md'),/ashen-gate-combat-rolls/); assert.match(read('../CHANGELOG.md'),/^## 0\.48\.2/); assert.equal(JSON.parse(read('../module.json')).version,'0.48.2');
+  assert.match(read('../README.md'),/ashen-gate-combat-rolls/); assert.match(read('../CHANGELOG.md'),/^## 0\.49\.0/); assert.equal(JSON.parse(read('../module.json')).version,'0.49.0');
 });

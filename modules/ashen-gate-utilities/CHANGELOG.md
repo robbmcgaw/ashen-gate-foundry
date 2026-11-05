@@ -1,3 +1,15 @@
+## 0.49.0 — 2026-11-05
+
+**Shops and the Party Fund moved out.** Shops are now **Ashen Gate | Merchants** and the party purse is **Ashen Gate | Party Fund**, each its own module with its own settings, socket and api. Utilities deletes that code. The party stash character and its items, Award Gold, the stash History, Rolls, Roll Tables and Conditions stay.
+
+- **Nothing is lost.** Shop records, merchant links, shop logs, the coin log and their settings stay in the world exactly as they were. Merchants and the Party Fund read them and copy them once under their own ids (they never change Utilities' data), and **wait** while Utilities is 0.48.x so a shop never opens twice and a coin never moves twice. Utilities stops registering `shopsEnabled`, `shopPurseVote`, `purseVoteRequired` and `exchangeFeePercent`; their saved values stay where they are.
+- **Order.** Install **Merchants** and **Party Fund**, then update Utilities to 0.49.0 and reload; they take over on that reload. Updating Utilities first only means Shops and the Party Fund are missing until they are installed (nothing is deleted).
+- **GM Setup** shows one line for each new module while it is not active. The Shops tab, Party Inventory → Party Fund sub-tab, the *Shops* feature, the coin vote, the exchange fee and the Shopping settings are gone from here; *Use electrum* stays (Party Fund and Merchants follow it).
+- **Stash History** no longer lists purse, exchange or shop entries; they remain in the setting and the Party Fund copies them into its log.
+- **API.** The `shops` and `purse` groups are gone (use `ashen-gate-merchants` and `ashen-gate-party-fund`); `stash`, `embed` (stash items only), `currency`, `gold`, `awardGold`, `undoGoldAward`, `rolls` and `conditions` are unchanged. The hook `ashen-gate-utilities.shopsChanged` is not fired any more.
+- **Features.** Switching *Party stash and fund* off before keeps working: the key is the same and now means the stash only. A saved `shops` key is ignored.
+- Tests are mocked Foundry; they prove the logic and the markup, not the live Forge.
+
 ## 0.48.2 — 2026-11-05
 
 Text is at least 13 px; the Standard skin's control edges are clearer.

@@ -48,8 +48,8 @@ test('tabs: role="tab" with aria-selected, icons hidden from screen readers, GM 
  const html=await tabHtml('setup');
  assert.match(html,/<nav class="ag-tabs ag-tabs--scroll agu-tabs" role="tablist"/);
  const tabs=[...html.matchAll(/<button type="button" role="tab" id="agu-tab-([a-z]+)" data-tab="\1" aria-controls="agu-main-panel" aria-selected="(true|false)" tabindex="(?:0|-1)" class="([^"]*)"><i class="fa-solid [a-z0-9-]+" aria-hidden="true"><\/i>/g)];
- assert.deepEqual(tabs.map(t=>t[1]),['rolls','inventory','shops','conditions','tables','setup']);
- assert.deepEqual(tabs.filter(t=>t[3].includes('ag-tab--gm')).map(t=>t[1]),['shops','tables','setup']);
+ assert.deepEqual(tabs.map(t=>t[1]),['rolls','inventory','conditions','tables','setup']);
+ assert.deepEqual(tabs.filter(t=>t[3].includes('ag-tab--gm')).map(t=>t[1]),['tables','setup']);
  assert.match(html,/<main class="agu-main" id="agu-main-panel" role="tabpanel" aria-labelledby="agu-tab-setup">/);
  assert.deepEqual(tabs.filter(t=>t[2]==='true').map(t=>t[1]),['setup']);
  await game.settings.set(ID,'playerAccessEnabled',true);
@@ -58,7 +58,7 @@ test('tabs: role="tab" with aria-selected, icons hidden from screen readers, GM 
 });
 test('buttons use kit classes only; Award Gold is one button everywhere; no title= tooltips',async()=>{
  await game.settings.set(ID,'playerAccessEnabled',true);
- for(const tab of ['rolls','inventory','shops','tables','conditions','history','setup']){
+ for(const tab of ['rolls','inventory','tables','conditions','history','setup']){
   const html=await tabHtml(tab);
   for(const [,cls] of html.matchAll(/<button type="button" class="([^"]*)" data-action=/g)){
    assert.match(cls,/^(ag-btn( ag-btn--(primary|danger|ghost|sm))*( agu-[a-z-]+)?|ag-link)$/,`${tab}: ${cls}`);

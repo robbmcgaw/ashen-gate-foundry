@@ -35,7 +35,6 @@ globalThis.CONFIG={DND5E:{skills:{}},statusEffects:[],Item:{typeLabels:{loot:'Lo
 globalThis.ui={notifications:{info:()=>{},warn:()=>{},error:()=>{}}};
 globalThis.Hooks={once:(k,fn)=>handlers.once.set(k,fn),on:(k,fn)=>handlers.on.set(k,fn),off:()=>{}};
 await import('../scripts/main.mjs');
-const {owns}=await import('../scripts/shop-buy.mjs');
 handlers.once.get('init')();handlers.once.get('ready')();
 const api=game.modules.get(ID).api;
 const refused=new RegExp(LEVEL_BACKUP_REFUSAL.replace(/\./g,'\\.'));
@@ -54,19 +53,12 @@ test('gold: a copy is refused, nothing is paid; the source is paid',async()=>{
  assert.equal(updates.length,0);assert.equal(copy.system.currency.gp,10);
  const {failed}=await api.awardGold({amount:5,actorIds:['pcA']});assert.deepEqual(failed,[]);assert.equal(wren.system.currency.gp,15);
 });
-test('purse, stash, conditions: a copy is refused as the target, for the GM too',async()=>{
+test('stash, conditions: a copy is refused as the target, for the GM too',async()=>{
  await api.stash.setEnabled(true);updates.length=0;
- await assert.rejects(api.purse.deposit({actorId:'pcA2',coin:'gp',amount:1}),refused);
- await assert.rejects(api.purse.take({actorId:'pcA2',coin:'gp',amount:1}),refused);
  await assert.rejects(api.stash.withdraw('it1','pcA2'),refused);
  await assert.rejects(api.conditions.setUnlocked('pcA2',true),refused);
  assert.equal(updates.length,0);assert.ok(stash.items.get('it1'),'the stash item stays put');
  await game.settings.set(ID,'playerAccessEnabled',true);game.user=alice;
- await assert.rejects(api.purse.deposit({actorId:'pcA2',coin:'gp',amount:1}),/own/);
  game.user=gm;
  await api.conditions.setUnlocked('pcA',true);assert.equal(api.conditions.isUnlocked('pcA'),true);
-});
-test('shops: a copy is never a buyer, payer, seller or service customer',()=>{
- assert.equal(owns(copy,gm),false);assert.equal(owns(copy,alice),false);
- assert.equal(owns(wren,gm),true);assert.equal(owns(wren,alice),true);
 });

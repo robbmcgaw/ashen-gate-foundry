@@ -73,7 +73,6 @@
 .ag-utilities .agu-roster-status {font-size:var(--ag-text-sm);display:inline-flex;align-items:center;gap:var(--ag-space-1);flex-wrap:wrap;color:var(--ag-muted);}
 .ag-utilities .agu-status-title {display:flex;align-items:center;gap:var(--ag-space-2);}
 .ag-utilities .agu-status-icon {width:var(--ag-icon-chip);height:var(--ag-icon-chip);object-fit:contain;flex:none;border:0;}
-.ag-utilities .agu-lock-line {margin:0 0 var(--ag-space-2);font-size:var(--ag-text-md);}
 .ag-utilities .agu-controllers {margin:var(--ag-space-2) 0 0;font-size:var(--ag-text-md);flex-wrap:wrap;gap:var(--ag-space-1);}
 .ag-utilities .agu-controllers .ag-badge {gap:var(--ag-space-1);}
 .ag-utilities .agu-controller-list {display:flex;flex-wrap:wrap;gap:var(--ag-space-1) var(--ag-space-3);border:0;padding:0;margin:0;}
@@ -120,8 +119,6 @@
 .ag-app.ag-utilities button.agu-stash-name {justify-content:flex-start;min-height:0;padding:var(--ag-space-1);border:0;background:transparent;color:var(--ag-text);font-weight:600;text-align:left;overflow-wrap:anywhere;}
 .ag-app.ag-utilities button.agu-stash-name:hover {color:var(--ag-accent);text-decoration:underline;background:transparent;}
 .ag-utilities .agu-dropzone {margin:var(--ag-space-3) 0;padding:var(--ag-space-3);border:1px dashed var(--ag-border-strong);border-radius:var(--ag-radius);color:var(--ag-muted);text-align:center;}
-.ag-utilities .agu-purse {margin:0 0 var(--ag-space-3);padding:var(--ag-space-3);border:1px solid var(--ag-border);border-radius:var(--ag-radius);}
-.ag-utilities .agu-purse h3 {margin:0;}
 /* ---------- 0.24.0 Coins: one look everywhere (purses, the Bank, prices, previews, chat cards) ----------
    Shared by core.coinBoxHTML / coinStripHTML / coinChipHTML. Not scoped to .ag-utilities, so dialogs, chat cards and
    the stash embedded in another module look the same. Each coin sets --agu-metal; the icon and the glow follow it. */
@@ -130,12 +127,7 @@
 .agu-coin--ep {--agu-metal:#cdbb6e;} /* ag-lint-allow: electrum metal colour is fixed */
 .agu-coin--gp {--agu-metal:#e0b23c;} /* ag-lint-allow: gold metal colour is fixed */
 .agu-coin--pp {--agu-metal:#d9e4ec;} /* ag-lint-allow: platinum metal colour is fixed */
-/* 0.28.0: one line per coin ("[icon] Copper 124"), the entries in one row that wraps. */
-.agu-coins {display:flex;flex-wrap:wrap;gap:var(--ag-space-2);margin:var(--ag-space-2) 0;}
-.agu-coin {display:inline-flex;flex-direction:row;align-items:center;gap:var(--ag-space-2);min-width:0;padding:var(--ag-space-1) var(--ag-space-3) var(--ag-space-1) var(--ag-space-2);white-space:nowrap;border:1px solid color-mix(in srgb,var(--agu-metal,var(--ag-border)) 55%,var(--ag-border));border-radius:var(--ag-radius-sm);background:color-mix(in srgb,var(--agu-metal,var(--ag-surface)) 8%,var(--ag-surface));box-shadow:0 0 var(--ag-space-3) color-mix(in srgb,var(--agu-metal,transparent) 40%,transparent),inset 0 0 var(--ag-space-2) color-mix(in srgb,var(--agu-metal,transparent) 18%,transparent);}
 .agu-coin__icon {display:inline-grid;place-items:center;flex:none;width:calc(var(--ag-icon) * 1.6);height:calc(var(--ag-icon) * 1.6);border-radius:50%;border:1px solid color-mix(in srgb,var(--agu-metal) 60%,var(--ag-text));background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--agu-metal) 35%,white),var(--agu-metal) 55%,color-mix(in srgb,var(--agu-metal) 70%,black));color:color-mix(in srgb,var(--agu-metal) 25%,black);font-size:var(--ag-text-xs);font-weight:800;line-height:1;box-shadow:0 0 var(--ag-space-2) color-mix(in srgb,var(--agu-metal) 55%,transparent);text-shadow:none;}
-.agu-coin__label {color:var(--ag-muted);font-size:var(--ag-text-sm);}
-.agu-coin__value {font-variant-numeric:tabular-nums;font-size:var(--ag-text-md);}
 /* Electrum is off but the purse still holds some: keep the line, dimmed, never hidden. */
 .agu-coin.agu-coin--off {opacity:.6;border-style:dashed;box-shadow:none;}
 /* Inline amounts ("1 gp 5 sp"): one chip per coin, same icon and glow. */
@@ -143,29 +135,6 @@
 .agu-coin-chip {display:inline-flex;align-items:center;justify-content:center;gap:var(--ag-space-1);padding:0 var(--ag-space-2) 0 var(--ag-space-1);border:1px solid color-mix(in srgb,var(--agu-metal) 55%,var(--ag-border));border-radius:999px;background:color-mix(in srgb,var(--agu-metal) 10%,var(--ag-surface));box-shadow:0 0 var(--ag-space-2) color-mix(in srgb,var(--agu-metal) 35%,transparent);font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.6;vertical-align:middle;}
 .agu-coin-chip .agu-coin__icon {width:calc(var(--ag-icon) * 1.2);height:calc(var(--ag-icon) * 1.2);box-shadow:none;}
 .ag-utilities-trade .agu-coin-chip {color:inherit;}
-.ag-utilities .agu-ep-note {margin:var(--ag-space-2) 0;}
-/* 0.28.1: the purse is one card. Line 1: the title, with the GM's tools at the right (they drop under the title,
-   left-aligned, only when both can't fit). Then the coins and the Deposit/Take form, each centred as a group, and a
-   centred caption. The form follows the card's own width (container queries, not the viewport: the Hub and the
-   Utilities window are resizable panes). Wide: one line. Medium: Character on its own line, then Coin, Amount,
-   Deposit, Take. Narrow: Character, then Coin + Amount, then Deposit + Take as two equal buttons. */
-.ag-utilities .agu-purse {display:flex;flex-wrap:wrap;align-items:center;gap:var(--ag-space-2) var(--ag-space-3);container:agu-purse/inline-size;}
-.ag-utilities .agu-purse > * {flex:1 1 100%;min-width:0;margin:0;}
-.ag-utilities .agu-purse > .agu-purse__title {order:1;flex:1 0 auto;white-space:nowrap;}
-.ag-utilities .agu-purse > .agu-purse-tools {order:2;flex:0 1 auto;display:flex;flex-wrap:wrap;justify-content:flex-start;gap:var(--ag-space-2);}
-.ag-utilities .agu-purse > .agu-coins {order:3;justify-content:center;}
-.ag-utilities .agu-purse > .agu-ep-note {order:4;}
-.ag-utilities .agu-purse > .agu-purse-move {order:5;}
-.ag-utilities .agu-purse > .agu-purse-caption {order:6;text-align:center;font-size:var(--ag-text-xs);text-wrap:balance;}
-.ag-utilities .agu-purse-move {display:grid;grid-template-columns:repeat(3,max-content);justify-content:center;align-items:end;gap:var(--ag-space-2);}
-.ag-utilities .agu-purse-move > .agu-purse-who {grid-column:1 / -1;}
-.ag-utilities .agu-purse-move > .ag-field {margin:0;min-width:0;white-space:nowrap;}
-/* Select, number box and buttons: one height (the kit lets a select size to its text, so it is pinned here). */
-.ag-utilities .agu-purse-move :is(select,input,.ag-btn) {box-sizing:border-box;height:var(--ag-control-h) !important;min-height:var(--ag-control-h);padding-block:0;margin:0;}
-.ag-utilities .agu-purse-move select {width:100%;min-width:0;}
-.ag-utilities .agu-purse-move #agu-purse-amount {width:calc(9ch + 2 * var(--ag-space-3));} /* 6 digits and the spin buttons */
-.ag-utilities .agu-purse-move .agu-purse-buttons {display:grid;grid-template-columns:1fr 1fr;gap:var(--ag-space-2);margin:0;}
-.ag-utilities .agu-purse-move .agu-purse-buttons > .ag-btn {justify-content:center;min-width:0;}
 @container agu-purse (min-width:33rem) {
  .ag-utilities .agu-purse-move {grid-template-columns:minmax(8.5rem,16rem) repeat(3,max-content);}
  .ag-utilities .agu-purse-move > .agu-purse-who {grid-column:auto;}
@@ -205,108 +174,17 @@
 .ag-utilities .agu-setting + .agu-setting {margin-top:var(--ag-space-4);}
 .ag-utilities .agu-setting > .ag-field {margin:0;font-weight:600;}
 .ag-utilities .agu-setting__hint {margin:var(--ag-space-1) 0 0;padding-left:var(--ag-space-6);font-size:var(--ag-text-sm);line-height:1.5;}
-
-/* ---------- Shops (GM): list and editor ---------- */
-.ag-utilities .agu-shop-group {margin:0 0 var(--ag-space-3);}
-.ag-utilities .agu-shop-group > .ag-eyebrow {margin:var(--ag-space-3) 0 var(--ag-space-1);}
-.ag-utilities .agu-shop-row {flex-wrap:wrap;}
-.ag-utilities .agu-shop-row .ag-row__end {flex-wrap:wrap;justify-content:flex-end;}
-.ag-utilities .agu-shop-avatar {font-size:var(--ag-text-xs);font-weight:700;}
-.ag-utilities .agu-shop-editor__head {display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--ag-space-2);margin:0 0 var(--ag-space-3);}
-.ag-utilities .agu-shop-editor__head h2 {margin:0;overflow-wrap:anywhere;}
-.ag-utilities .agu-shop-editor .ag-section {margin-top:var(--ag-space-4);}
-.ag-utilities .agu-shop-art {display:flex;align-items:center;gap:var(--ag-space-2);}
-.ag-utilities .agu-shop-art > input {flex:1 1 8rem;min-width:0;}
-.ag-utilities .agu-shop-art__img {display:grid;place-items:center;flex:none;width:calc(var(--ag-control-h) * 1.5);height:calc(var(--ag-control-h) * 1.5);border-radius:var(--ag-radius);border:1px solid var(--ag-border);background:var(--ag-surface-sunken);color:var(--ag-accent);font-weight:700;object-fit:cover;}
-.ag-utilities .agu-shop-lines td {vertical-align:top;}
-/* 0.26.0: each item is two table rows (the main row, then flavour and cost), so stripe by item, not by row. */
-.ag-utilities .agu-shop-lines tbody tr:nth-child(even) {background:transparent;}
-.ag-utilities .agu-shop-lines tr.agu-line-main > td {border-top:1px solid var(--ag-border);}
-.ag-utilities .agu-shop-lines tr.agu-line-extra > td {padding-top:0;}
-.ag-utilities .agu-line-extra__grid {display:flex;flex-wrap:wrap;gap:var(--ag-space-2) var(--ag-space-4);}
-.ag-utilities .agu-line-extra__grid > .ag-field {margin:0;flex:1 1 14rem;}
-.ag-utilities .agu-line-extra__grid > .ag-field:last-child {flex:0 1 auto;}
-.ag-utilities .agu-now-group {display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--ag-space-2);margin-left:auto;}
-.ag-utilities .agu-shop-sort {margin:0;}
-.ag-utilities .agu-shop-sort > select,.ag-utilities .agu-mlist-add > select {width:auto;}
-.ag-utilities .agu-mlist-add {margin:0;flex:1 1 auto;}
-.ag-utilities .agu-row-cash {display:inline-flex;align-items:center;gap:var(--ag-space-1);}
-.ag-utilities .agu-import-skipped summary {cursor:pointer;}
-.ag-utilities .agu-import-skipped ul {margin:var(--ag-space-1) 0 0;padding-left:var(--ag-space-4);overflow-wrap:anywhere;}
-.ag-utilities .agu-shop-lines :is(input[type="text"],input[type="number"],select) {min-width:0;}
-.ag-utilities .agu-shop-item {display:flex;align-items:flex-start;gap:var(--ag-space-2);min-width:12em;}
-.ag-utilities .agu-shop-item__text {display:flex;flex-direction:column;align-items:flex-start;gap:var(--ag-space-1);min-width:0;overflow-wrap:anywhere;}
-.ag-utilities .agu-shop-item__text code {color:var(--ag-muted);}
-.ag-app.ag-utilities button.agu-shop-item__open {flex:none;}
-.ag-utilities .agu-shop-lines__cat > th {padding-top:var(--ag-space-3);color:var(--ag-muted);font-size:var(--ag-text-xs);font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-align:left;background:var(--ag-surface-sunken);}
 /* 0.24.0: the merchant from an Actor: drop zone and the reference note with Clear. */
 .ag-utilities .agu-merchant .agu-dropzone {margin:0;}
 .ag-utilities .agu-merchant.agu-drop-over .agu-dropzone {border-style:solid;border-color:var(--ag-accent);color:var(--ag-text);background:var(--ag-surface-hover);}
-.ag-utilities .agu-merchant__linked {display:flex;align-items:center;flex-wrap:wrap;gap:var(--ag-space-2);margin:0 0 var(--ag-space-2);font-size:var(--ag-text-sm);}
-.ag-utilities .agu-merchant__linked > span {flex:1 1 12rem;min-width:0;overflow-wrap:anywhere;}
-.ag-utilities .agu-shop-thumb {flex:none;width:var(--ag-icon-chip);height:var(--ag-icon-chip);object-fit:contain;border:0;border-radius:var(--ag-radius-sm);}
-.ag-utilities .agu-shop-price {display:flex;gap:var(--ag-space-1);}
-.ag-utilities .agu-shop-price > input {width:6em;}
-.ag-utilities .agu-shop-price > select {width:auto;}
-.ag-utilities .agu-shop-num {width:5.5em;}
-.ag-utilities .agu-shop-drop {margin-top:var(--ag-space-2);}
 .ag-utilities .agu-shop-drop.agu-drop-over {border-style:solid;border-color:var(--ag-accent);color:var(--ag-text);background:var(--ag-surface-hover);}
-.ag-utilities .agu-shops .ag-chip-group {margin-top:var(--ag-space-1);}
-.ag-utilities .agu-danger-zone .ag-section__title {color:var(--ag-danger);}
-
-/* ---------- 0.18.0 Shops for players: the shop window, coin strips, wares ---------- */
-.ag-utilities.agu-shop-window .window-content {padding:0;}
-.ag-utilities .agu-shop-window__body {height:100%;overflow-y:auto;padding:var(--ag-space-4);box-sizing:border-box;container-type:inline-size;}
-.ag-utilities .agu-shop-head {display:flex;align-items:flex-start;flex-wrap:wrap;gap:var(--ag-space-3);margin:0 0 var(--ag-space-3);}
-.ag-utilities .agu-shop-head__text {flex:1 1 12rem;min-width:0;overflow-wrap:anywhere;}
-.ag-utilities .agu-shop-head__text h2 {margin:0;}
-.ag-utilities .agu-shop-head__text p {margin:var(--ag-space-1) 0 0;}
-.ag-utilities .agu-shop-portrait {display:grid;place-items:center;flex:none;width:calc(var(--ag-control-h) * 2);height:calc(var(--ag-control-h) * 2);border-radius:var(--ag-radius);border:1px solid var(--ag-border);background:var(--ag-surface-sunken);color:var(--ag-accent);font-weight:700;object-fit:cover;}
-.ag-utilities .agu-shop-strips {display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:var(--ag-space-3);}
-/* 0.26.0: "Paying as [character]" and its coins on one line; the other purses in the Coins fold. */
-.ag-utilities .agu-shop-coinbar {margin:0 0 var(--ag-space-3);}
-.ag-utilities .agu-shop-paying {display:flex;flex-wrap:wrap;align-items:center;gap:var(--ag-space-2) var(--ag-space-3);margin:0 0 var(--ag-space-2);}
-.ag-utilities .agu-shop-paying > .ag-field {margin:0;}
-.ag-utilities .agu-shop-paying select {width:auto;max-width:14rem;}
-.ag-utilities .agu-shop-coins > .ag-eyebrow {margin:0 0 var(--ag-space-1);}
-/* 0.24.0: wares (buy and sell) as cards, grouped by category: picture, name, what it is, then price, stock and the action. */
-.ag-utilities .agu-ware-group {margin:0 0 var(--ag-space-3);}
-.ag-utilities .agu-ware-group > .ag-eyebrow {margin:var(--ag-space-2) 0 var(--ag-space-1);}
-.ag-utilities .agu-ware-grid {grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr));gap:var(--ag-space-2);margin:0;padding:0;list-style:none;}
-/* The kit card (ag-card ag-card--compact) gives the border, padding and fill; this lays out picture, text and foot. */
-.ag-utilities .agu-ware-card {display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:1fr auto;gap:var(--ag-space-2) var(--ag-space-3);min-width:0;}
-.ag-utilities .agu-ware-card:hover {border-color:var(--ag-border-strong);}
-.ag-utilities .agu-ware-card.is-disabled {opacity:.65;}
-.ag-utilities .agu-ware-card__body {display:flex;flex-direction:column;align-items:flex-start;gap:var(--ag-space-1);min-width:0;overflow-wrap:anywhere;}
-.ag-utilities .agu-ware-card__meta {color:var(--ag-muted);font-size:var(--ag-text-sm);}
-.ag-utilities .agu-ware-card__flavour {font-size:var(--ag-text-sm);font-style:italic;}
-.ag-utilities .agu-ware-card__foot {grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--ag-space-2);padding-top:var(--ag-space-2);border-top:1px solid var(--ag-border);}
-.ag-utilities .agu-ware-card__foot > .agu-ware__price {margin-right:auto;}
-.ag-utilities .agu-ware__price {font-variant-numeric:tabular-nums;}
 /* The item as a button: picture or name; hover shows the item tooltip, click opens the item. */
 .ag-app button.agu-item-link {display:inline-flex;align-items:center;justify-content:flex-start;gap:var(--ag-space-1);min-height:0;width:auto;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;overflow-wrap:anywhere;white-space:normal;cursor:pointer;}
 .ag-app button.agu-item-link:hover:not(:disabled) {background:transparent;color:var(--ag-accent);text-decoration:underline;}
-.ag-app button.agu-ware-card__name {font-weight:700;}
-.ag-app button:is(.agu-ware-card__img,.agu-preview-item__img) {display:grid;place-items:center;width:calc(var(--ag-control-h) * 1.75);height:calc(var(--ag-control-h) * 1.75);border:1px solid var(--ag-border);border-radius:var(--ag-radius-sm);background:var(--ag-surface-sunken);color:var(--ag-muted);}
-.ag-app button:is(.agu-ware-card__img,.agu-preview-item__img) img {width:100%;height:100%;object-fit:contain;border:0;}
-.ag-app button.agu-ware-card__img {grid-row:1;}
-.agu-preview-item {display:flex;align-items:center;gap:var(--ag-space-3);margin:0 0 var(--ag-space-3);}
-.agu-preview-item__text {display:flex;flex-direction:column;align-items:flex-start;gap:var(--ag-space-1);min-width:0;overflow-wrap:anywhere;}
 .agu-item-preview {display:flex;align-items:center;gap:var(--ag-space-3);}
 .agu-item-preview img {width:calc(var(--ag-control-h) * 2);height:calc(var(--ag-control-h) * 2);object-fit:contain;border:0;}
 .agu-item-preview__desc {margin-top:var(--ag-space-3);overflow-wrap:anywhere;}
-.ag-utilities .agu-bank__coins {margin:var(--ag-space-2) 0;}
 .ag-utilities .agu-setup > h3 {margin-top:var(--ag-space-4);}
-/* 0.25.0: Party Fund (Change coins, log), the Items purse line, merchant list sharing and Open switches. */
-.ag-utilities .agu-fund-who {margin:0 0 var(--ag-space-3);}
-.ag-utilities .agu-fund-who > select {width:auto;max-width:16rem;}
-.ag-utilities .agu-fund-panel {margin:0 0 var(--ag-space-3);padding:var(--ag-space-3);border:1px solid var(--ag-border);border-radius:var(--ag-radius);}
-.ag-utilities .agu-fund-actions {margin:0 0 var(--ag-space-3);}
-.ag-utilities .agu-fund-exchange h3 {margin:0 0 var(--ag-space-2);}
-.ag-utilities .agu-fund-log {margin:var(--ag-space-3) 0;}
-.ag-utilities .agu-purse-line {flex-wrap:wrap;gap:var(--ag-space-2);margin:0 0 var(--ag-space-3);}
-.ag-utilities .agu-mlist__share {flex-wrap:wrap;gap:var(--ag-space-2);margin:0 0 var(--ag-space-2);}
-.ag-utilities .agu-mlist__open {margin:0;white-space:nowrap;}
 .ag-utilities .agu-dropzone > .ag-btn {margin-inline-end:var(--ag-space-2);}
 
 /* ---------- 0.30.0 overlay: a card per player character, header with the condition controls ---------- */
@@ -340,33 +218,6 @@
 .ag-utilities .agu-icon-row {display:flex;align-items:center;gap:var(--ag-space-2);min-height:var(--ag-row-h);flex-wrap:wrap;}
 .ag-utilities .agu-icon-row .agu-icon-name {flex:1 1 10rem;}
 .ag-utilities .agu-icon-row .agu-status-icon {width:var(--ag-icon-chip);height:var(--ag-icon-chip);}
-
-/* ---------- 0.32.0: the GM shop and service list, one line per row ---------- */
-/* Always: picture, name, shown-to icon, chevron, Edit, Present / Open / Stop showing. The agu-main container's content width adds
-   items 30rem, merchant 38rem, place 46rem, cash 56rem, the shown-to words 66rem and the action labels 72rem (icons with an
-   aria-label and tooltip below). The name never wraps; an ellipsis and tooltip carry a long one, and the open row has the full name. */
-.ag-utilities .agu-srows > .agu-srow {display:block;min-height:0;padding:0;}
-.ag-utilities .agu-srow__line {display:flex;flex-wrap:nowrap;align-items:center;gap:var(--ag-space-2);min-height:var(--ag-row-h);padding:var(--ag-space-1) var(--ag-space-2);}
-.ag-utilities .agu-srow .agu-shop-avatar {flex:none;}
-.ag-utilities .agu-srow__name {flex:1 1 0;min-width:6rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal;}
-.ag-utilities .agu-sc {display:none;flex:none;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ag-muted);font-size:var(--ag-text-sm);}
-.ag-utilities .agu-sc--items {width:7.5rem;}
-.ag-utilities .agu-sc--merchant {width:8rem;}
-.ag-utilities .agu-sc--place {width:9rem;}
-.ag-utilities .agu-sc--cash {width:8rem;}
-.ag-utilities .agu-sc--shown {display:block;width:2.4rem;overflow:visible;}
-.ag-utilities .agu-sc--warn {display:block;width:auto;overflow:visible;}
-.ag-utilities .agu-sc--token {display:block;width:1.6rem;overflow:visible;}
-.ag-utilities .agu-srow__end {display:flex;flex:none;align-items:center;justify-content:flex-end;gap:var(--ag-space-1);width:calc(4 * var(--ag-control-h-sm) + 3 * var(--ag-space-1) + 1.25rem);}
-.ag-utilities .agu-srow__chev i {transition:transform var(--ag-dur-fast) var(--ag-ease);}
-.ag-utilities .agu-srow.is-open .agu-srow__chev i {transform:rotate(90deg);}
-.ag-utilities .agu-srow__detail {display:flex;flex-wrap:wrap;gap:var(--ag-space-1) var(--ag-space-4);margin:0;padding:0 var(--ag-space-3) var(--ag-space-2) calc(var(--ag-space-2) + var(--ag-icon-chip) + var(--ag-space-2));font-size:var(--ag-text-sm);}
-.ag-utilities .agu-srow__detail[hidden] {display:none;}
-.ag-utilities .agu-srow__detail dt {display:inline;color:var(--ag-muted);}
-.ag-utilities .agu-srow__detail dt::after {content:": ";}
-.ag-utilities .agu-srow__detail dd {display:inline;margin:0;overflow-wrap:anywhere;}
-.ag-utilities .agu-srow__detail .agu-srow__full {flex:1 0 100%;font-size:var(--ag-text-md);font-weight:600;}
-.ag-utilities .agu-srow__detail .agu-srow__full dt::after {content:none;}
 @container (min-width:30rem) {.ag-utilities .agu-sc--items {display:block;}}
 @container (min-width:38rem) {.ag-utilities .agu-sc--merchant {display:block;}}
 @container (min-width:46rem) {.ag-utilities .agu-sc--place {display:block;}}

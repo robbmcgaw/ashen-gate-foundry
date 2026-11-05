@@ -55,13 +55,12 @@ function fakeElement(){
 }
 const button=(action,data={})=>{const b={dataset:{action,...data},disabled:false};b.closest=sel=>sel==='[data-action]'?b:null;return b;};
 
-test('GM: mounts the purse and items, adds the style classes, preselects the character',async()=>{
+test('GM: mounts the items, adds the style classes, preselects the character',async()=>{
  game.user=gm;await set('stashEnabled',false);
  const el=fakeElement();const view=api.embed.mount(el,{actorId:'ash',mode:'stash'});await tick();
  assert.deepEqual([...el.classes].sort(),['ag-utilities','agu-embed']);
- assert.match(el.innerHTML,/Party purse/);assert.match(el.innerHTML,/\[TEST\] Rope/);assert.match(el.innerHTML,/\[TEST\] Dagger/);
+ assert.match(el.innerHTML,/Party stash|Search items/);assert.match(el.innerHTML,/\[TEST\] Rope/);assert.match(el.innerHTML,/\[TEST\] Dagger/);
  assert.match(el.innerHTML,/id="agu-stash-target"><option value="ash" selected>|<option value="ash" selected>\[TEST\] Ash/,'GM sees the stash even while it is off for players');
- assert.match(el.innerHTML,/Adjust Purse/);
  assert.equal(typeof view.refresh,'function');view.unmount();
  assert.equal(el.innerHTML,'');assert.equal(el.listeners.length,0,'listeners removed');assert.equal(el.classes.size,0);
 });

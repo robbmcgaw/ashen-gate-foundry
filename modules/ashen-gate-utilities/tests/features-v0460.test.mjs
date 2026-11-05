@@ -26,11 +26,11 @@ const api = () => game.modules.get(ID).api;
 
 test('OFF features install nothing: no hooks, no api group, no socket handler, no Dock entry', () => {
   for (const ev of ['updateActor', 'createActiveEffect', 'updateActiveEffect', 'deleteActiveEffect']) assert.ok(!hookLog.includes(ev), ev);
-  for (const ev of ['createItem', 'dropActorSheetData', 'createChatMessage', 'createJournalEntryPage']) assert.ok(hookLog.includes(ev), ev);
+  for (const ev of ['createItem', 'dropActorSheetData', 'createChatMessage']) assert.ok(hookLog.includes(ev), ev);
   assert.equal(api().conditions, undefined);
-  for (const g of ['stash', 'purse', 'currency', 'embed', 'gold', 'shops', 'rolls', 'awardGold']) assert.ok(api()[g], g);
+  for (const g of ['stash', 'embed', 'gold', 'rolls', 'awardGold']) assert.ok(api()[g], g);
   assert.equal(M.__socket.gmHandlers['remove-status'], undefined); assert.equal(M.__socket.gmHandlers['apply-status'], undefined);
-  assert.equal(typeof M.__socket.gmHandlers['stash-deposit'], 'function'); assert.equal(typeof M.__socket.gmHandlers['shop-buy'], 'function');
+  assert.equal(typeof M.__socket.gmHandlers['stash-deposit'], 'function');
   assert.equal(typeof M.__socket.pollHandlers['stash-vote'], 'function');
   assert.equal(M.__features.isInstalled('conditions'), false); assert.equal(M.__features.isInstalled('itemTips'), false);
   assert.deepEqual(dockEntriesFor(game.settings.get(ID, 'features')).map(e => e.id), ['utilities']);
@@ -49,21 +49,20 @@ test('partners that feature-detect see the group absent and nothing throws', () 
   assert.equal(c?.contract === 'ag-utilities-conditions/1' && ['canApply', 'apply', 'canRemove', 'remove'].every(k => typeof c[k] === 'function'), false);
   assert.equal(typeof mod.api?.conditions?.toggleOverlay === 'function' || typeof mod.api?.conditions?.openOverlay === 'function', false);
   assert.equal(typeof mod.api?.conditions?.isOverlayOpen, 'undefined');
-  assert.equal(typeof mod.api?.shops?.importShops, 'function', 'shops is still on');
+  assert.equal(mod.api?.shops, undefined, 'shops moved to Merchants'); assert.equal(mod.api?.purse, undefined, 'the purse moved to Party Fund');
 });
 test('the GM sees the Conditions tab and its Setup section gone, Features listed, and no crash', async () => {
   game.user = gm; const app = await api().open(); app.tab = 'setup';
   const html = await app._renderHTML();
-  assert.ok(html.includes('Features') && html.includes('data-feature="conditions"') && html.includes('data-feature="shops"'));
-  assert.ok(!html.includes('data-tab="conditions"')); assert.ok(html.includes('data-tab="inventory"') && html.includes('data-tab="shops"'));
+  assert.ok(html.includes('Features') && html.includes('data-feature="conditions"'));
+  assert.ok(!html.includes('data-tab="conditions"')); assert.ok(html.includes('data-tab="inventory"'));
   assert.ok(!html.includes('Condition controllers'));
-  assert.ok(html.includes('Shopping') && html.includes('Party Fund'));
   const box = id => new RegExp(`data-feature="${id}" data-setup-field (checked)?`).exec(html)?.[1];
-  assert.equal(box('conditions'), undefined); assert.equal(box('shops'), 'checked'); assert.equal(box('itemTips'), undefined);
+  assert.equal(box('conditions'), undefined); assert.equal(box('stashFund'), 'checked'); assert.equal(box('itemTips'), undefined);
 });
-test('stash and shops are unaffected: their tabs render and the stash api works', async () => {
+test('the stash is unaffected: its tab renders and the stash api works', async () => {
   const app = await api().open();
-  for (const tab of ['inventory', 'shops']) { app.tab = tab; const html = await app._renderHTML(); assert.equal(app.tab, tab); assert.ok(html.length > 500); }
+  for (const tab of ['inventory']) { app.tab = tab; const html = await app._renderHTML(); assert.equal(app.tab, tab); assert.ok(html.length > 500); }
   assert.equal(typeof api().stash.isEnabled(), 'boolean');
 });
 test('the features api is GM only (list and set) and validates', async () => {
@@ -73,7 +72,7 @@ test('the features api is GM only (list and set) and validates', async () => {
   game.user = gm;
   const list = api().features.list();
   assert.equal(api().features.contract, 'ag-utilities-features/1');
-  assert.deepEqual(list.map(f => [f.id, f.enabled, f.active]), [['groupRolls', true, true], ['rollTables', true, true], ['conditions', false, false], ['stashFund', true, true], ['shops', true, true], ['itemTips', false, false]]);
+  assert.deepEqual(list.map(f => [f.id, f.enabled, f.active]), [['groupRolls', true, true], ['rollTables', true, true], ['conditions', false, false], ['stashFund', true, true], ['itemTips', false, false]]);
   await assert.rejects(api().features.set('nope', true), /Unknown feature/);
   await assert.rejects(api().features.set('conditions', 'yes'), /Boolean required/);
   const r = await api().features.set('conditions', true);

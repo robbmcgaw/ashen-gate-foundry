@@ -94,8 +94,7 @@ test('two GM clients: a name changed by the other client after the list was take
   assert.deepEqual(r, []); assert.deepEqual(w.notes, []);
 });
 
-test('old history entries keep the payer name they were written with', () => {
+test('renaming the stash never rewrites its history', () => {
   const src = readFileSync(new URL('../scripts/core.mjs', import.meta.url), 'utf8');
-  assert.ok(src.includes('payerName: str(payer?.name)'));   // stored at the time; nothing rewrites it
   assert.ok(!readFileSync(new URL('../scripts/stash-rename.mjs', import.meta.url), 'utf8').includes('stashHistory'));
 });
