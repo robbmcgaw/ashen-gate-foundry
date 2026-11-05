@@ -1,7 +1,7 @@
 /**
- * The player-portrait button in General Manager's player dock (0.64.0; toggle since 0.67.0).
+ * The player-portrait button in the player dock of Ashen Gate | Dock (0.64.0; toggle since 0.67.0).
  *
- * Manager (0.81.0+) draws a small dock for players and reserves an empty `[data-agm-dock-slot="portrait"]` in it. When that
+ * Ashen Gate | Dock draws a small dock for players and reserves an empty `[data-agm-dock-slot="portrait"]` in it. When that
  * slot exists, this fills it with the player's own character picture. A single click (or Enter / Space on the focused
  * picture) toggles that character's Character Hub: it opens the Hub when it is closed and closes the Hub window when it is
  * open. The button is a toggle: `aria-pressed` and a heavier border show the real state, read from Foundry's registry of
@@ -11,10 +11,10 @@
  * The picture is the only control: there is no separate text button (0.66.0). The Hub is opened only through its own public
  * `api.open(actor)`, which refuses non-characters and (for players) characters the user cannot at least see.
  *
- * Manager gives no event for "the dock was built" (it appends #agm-player-dock to <body> from its renderSidebar hook and
+ * The Dock gives no event for "the dock was built" (it appends #agm-player-dock to <body> from its renderSidebar hook and
  * when its settings change), so the Hub watches the Foundry renderSidebar hook and the direct children of <body>, and fills
  * the slot again whenever it is empty. Every pass is idempotent: it updates the button in place and never adds a second one.
- * Manager is only read through the DOM slot; no Manager code or setting is touched. No slot (older Manager, dock off) means
+ * The Dock is only read through the DOM slot; none of its code or settings is touched. No slot (Dock missing or off, dock hidden) means
  * nothing happens, and nothing here throws.
  */
 import {MODULE_ID} from './constants.mjs';
@@ -122,7 +122,7 @@ async function toggleFor(wrap) {
 
 /**
  * Starts keeping the slot filled. Returns a function that stops everything (hooks, observer, button). Safe to call
- * without Manager: it only ever looks for the slot.
+ * without the Dock: it only ever looks for the slot.
  */
 export function installDockPortrait({game = globalThis.game, hooks = globalThis.Hooks, doc = globalThis.document, canvas = () => globalThis.canvas, Observer = globalThis.MutationObserver, api = () => globalThis.game?.modules?.get?.(MODULE_ID)?.api, apps = () => globalThis.foundry?.applications?.instances, now = () => Date.now()} = {}) {
   const open = actor => {

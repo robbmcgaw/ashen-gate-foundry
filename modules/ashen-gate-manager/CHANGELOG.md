@@ -1,3 +1,11 @@
+## 0.111.5 — 2026-11-05
+
+**Sync no longer stops on an older Renown.** Previewing a Sync that carries a Renown (factions) file, with a Renown too old to update existing records, threw "notes is not defined" instead of showing the plan. The note that Renown needs an update was written to a list that was not passed in.
+
+- **Fixed:** the Sync plan now receives its notes list when it plans the records other modules own, so the "Renown needs an update to refresh existing factions and deities" note appears on the Sync page and the preview completes.
+- **Check in Forge:** with a Renown that does not offer update mode (or a test world where it is disabled), choose a package folder or ZIP that includes a factions file with ids already in the world, open Sync, and press the preview: the plan lists the factions as untouched and shows the note; no error toast.
+- **Tests:** a mocked planSync with an older Renown stand-in.
+
 ## 0.111.4 — 2026-11-05
 
 Text is at least 13 px; the Standard skin's control edges are clearer.
