@@ -42,7 +42,7 @@ import {adoptDock} from './ag-dock-register.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const ID='ashen-gate-profession-ledger';
-const VERSION='0.48.1';
+const VERSION='0.48.2';
 const MAX_PROFESSION_LEVEL=16;
 /** Called on the GM client whenever a gather or craft chat card offers an XP award. Nothing listens yet:
  * this is the seam for later automation. Payload: {kind, actorId, professionId, professionName, suggested, messageId, ...};
@@ -582,6 +582,9 @@ function craftContext(actor,recipe,lib){
   if(!result&&!game.user.isGM){const pv=previewOf(actor,recipe.id);if(pv?.result)result={name:pv.result.name,img:pv.result.img,viaGm:true};}
   const blockers=craftBlockers({recipe,crafter:actor,knownIds:knownRecipesOf(actor),result,label:recipeWord(recipe,{capitalize:false})});
   const plan=planCraft(recipe,actor,partyActors(),{materialDefs:lib.materials,playerView:!game.user.isGM,nameOf:ing=>ingredientName(ing,lib)});
+  // 0.48.2: a craft whose fee the crafter cannot pay is refused, so its Craft button is disabled with the reason (not offered, then refused).
+  // Only a Craft pays the fee (an enchantment is an activity too); an activity shows its gold cost and the GM collects it.
+  if(!blockers.length&&plan.ready&&!isActivity(recipe)){const cantPay=feeBlocker(actor,extraCost(recipe));if(cantPay)blockers.push(cantPay);}
   return {recipe,result,blockers,plan};
 }
 const extraCost=recipe=>{const gp=Number(recipe?.sourceDefinition?.additional_gp);return Number.isFinite(gp)&&gp>0?gp:null;};
