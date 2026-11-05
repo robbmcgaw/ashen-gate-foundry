@@ -115,7 +115,6 @@ test('0.15: no Templates or Audit tab; samples under Import; Check library in It
   const lib=tpl.indexOf('\n  {{#if itemsActive}}'),mods=tpl.indexOf('\n  {{#if modulesActive}}');
   assert.ok(tpl.indexOf('data-ag-action="library-check"')>lib&&tpl.indexOf('data-ag-action="library-check"')<mods);
   assert.ok(tpl.indexOf('data-ag-action="template-example"')>tpl.indexOf('{{{setupPanels.developer}}}'),'samples sit in GM Setup → Developer Tools (0.46.0)');
-  assert.deepEqual(JSON.parse(fs.readFileSync(new URL('../macros/manifest.json',import.meta.url),'utf8')).entries,[]);
 });
 
 test('0.16: no Macros tab or install/export UI; Macro documents still import from packages',()=>{

@@ -1,5 +1,5 @@
 /** Ashen Gate Manager v0.3: deterministic, Foundry-independent build & lifecycle rules. */
-import {canonical, getPath, isPlainObject, exportedFields, equal, flatten, baselineFields} from './core.js';
+import {getPath, isPlainObject, exportedFields, equal, baselineFields} from './core.js';
 import {classifyDelivery,domainHandoff} from './delivery.js';
 import {managerAssignedIcon} from './smart-icons.js';
 
