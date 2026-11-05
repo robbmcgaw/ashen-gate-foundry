@@ -1,3 +1,7 @@
+## 0.1.2 — 2026-11-05
+
+**Fixed: the embed said "Merchants is hidden by the GM" instead of naming the Party Fund** (a leftover from the extraction). Player-facing text only; no settings, data or API changes. Tests are mocked Foundry; they prove the markup, not the live Forge.
+
 ## 0.1.1 — 2026-11-05
 
 Text is at least 13 px; the Standard skin's control edges are clearer.

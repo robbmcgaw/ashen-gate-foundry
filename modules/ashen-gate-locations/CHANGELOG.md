@@ -1,3 +1,7 @@
+## 0.58.3 — 2026-11-05
+
+Fix: **Shops here** and the player **Shops** card now redraw when a shop is presented or stopped. 0.58.1 listed the Merchants hook in its notes but only the older Utilities hook was registered, and Utilities no longer fires it (0.49.0). Codex now listens to `ashen-gate-merchants.shopsChanged` as well as the older hook. No settings or saved data change.
+
 ## 0.58.2 — 2026-11-05
 
 Text is at least 13 px; the Standard skin's control edges are clearer.
