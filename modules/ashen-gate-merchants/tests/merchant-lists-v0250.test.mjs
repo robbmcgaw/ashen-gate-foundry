@@ -273,3 +273,8 @@ test('list editor: back button, Share… (Applies now) and a Danger zone with De
  const fresh=gmView.shopsView({shopSub:'lists',listDraft:{id:null,name:'',locationId:null,shopIds:[]}});
  assert.doesNotMatch(fresh,/mlist-share|mlist-delete/,'a new list has nothing to share or delete yet');
 });
+
+test('0.1.2: the Bank notice names the Party Fund module, not a Merchants tab that does not exist',()=>{
+ assert.match(BANK_DEPRECATED,/players change coins in the Party Fund module/);
+ assert.doesNotMatch(BANK_DEPRECATED,/Merchants →/);
+});
