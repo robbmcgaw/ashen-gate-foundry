@@ -30,7 +30,6 @@ export function cleanBring(raw){
 /** `gm_applied` is honoured only on an activity (the schema and Manager say the same). */
 export const gmAppliedFlag=(...sources)=>sources.some(s=>s?.gm_applied===true||s?.gmApplied===true);
 export const isGmApplied=recipe=>recipe?.kind==='activity'&&recipe?.gmApplied===true;
-export const bringOf=recipe=>isGmApplied(recipe)?(recipe.bring??null):null;
 /** True when the bring object filters at all (otherwise the picker is only a convenience). */
 export const hasBringFilter=bring=>Boolean(bring&&(bring.itemTypes.length||bring.categories.length||bring.baseItems.length));
 

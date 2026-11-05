@@ -1,13 +1,13 @@
 import {SCHEMA,norm,professionFromTreeName,classify,normalizeRecipe,normalizeLibrary,isActivity,effectNoteOf,effectOf,effectPlainText,EFFECT_FAMILIES,displayProfession,
   sourceVisibility,sourceAvailableToPlayer,agSourceId,quantity,isLevelBackup,LEVEL_BACKUP_REFUSAL} from './core.mjs';
-import {GATHERING_PROFESSIONS,TIERS,ACCESS_LEVELS,gatherXP,knownRecipesOf,canLearnRecipe,progressOf,emptyProgress,
+import {GATHERING_PROFESSIONS,TIERS,gatherXP,knownRecipesOf,canLearnRecipe,progressOf,emptyProgress,
   nextProgress,adjustProgress,validateProgressState,xpHistoryOf,XP_CAP,professionLevelOf,isMaterialAwardCandidate,xpForLevel,suggestActivityXP} from './progression.mjs';
 import {DRAFT_RECIPE_LABEL_DEFAULTS,RECIPE_LABEL_MAX,recipeLabelsOf,resolveRecipeLabels,pickRecipeLabel,cleanLabelStore,cleanRecipeLabel} from './recipe-labels.mjs';
 import {isTestPlayer} from './ag-test-players.mjs';
 import {PLAYER_ACCESS_CONTRACT,PLAYER_ACCESS_SETTING,playerAccessAllowed,assertPlayerAccess,accessState,setPlayerAccess} from './player-access.mjs';
 import {lookupWorldDefinition,readWorldDefinition,isActiveDefinition,definitionSource} from './definition-lookup.mjs';
 import {planCraft,craftBlockers,feeBlocker,executeCraft,executeConsume,craftResultData,materialStock,tierLabel,ConsentBroker} from './crafting.mjs';
-import {ENCHANT_FLAG,TABLE_RULE,isGmApplied,hasBringFilter,bringCandidates,bringBlocker,requestRecord,enchantOf} from './enchanting.mjs';
+import {ENCHANT_FLAG,TABLE_RULE,isGmApplied,bringCandidates,bringBlocker,requestRecord,enchantOf} from './enchanting.mjs';
 import {tierBadge} from './tier-style.mjs';
 import {FAVORITES_FLAG,favoritesOf,planFavorite,favoritesFirst,filterFavorites} from './favorites.mjs';
 import {recipeTexts,cleanGpFlavor,gpText,normalizeText} from './recipe-text.mjs';
@@ -19,30 +19,30 @@ import {SKILL_IDS,SKILL_LABELS,MODE_LABELS,craftCheckPlan,professionKey,effectiv
   checkOption,rollModeFor,rollCheck,formatBonus,CROSSWALK_LISTS,DEFAULT_PROFESSION_TOOLS,DEFAULT_GATHER_SKILLS,migrateCheckMapping,compactCheckMapping,advantageToolsOf,advantageItemsOf,cleanItemList,
   TOOL_GROUP_KEYS,isToolGroup,toolProficiencyMatches,expandToolGroups,skillKeyOf,skillProficiency,stripProfessionSuffix} from './checks.mjs';
 import {allProfessions,categoryOfKey,declaredCategory} from './professions.mjs';
-import {signatureOf,tiersCrossed,signaturePlan,signatureTierName,signatureTierLevel} from './signature-perks.mjs';
+import {signatureOf,tiersCrossed,signaturePlan,signatureTierName} from './signature-perks.mjs';
 import {planRefresh,cantTellTokens,REFRESH_SNAPSHOT_SCHEMA,RECIPE_NON_TEXT} from './refresh.mjs';
 import {spotRange,compareSpots,spotLabel,groupByTier,tierHeading} from './spot-order.mjs';
-import {DEFAULT_PREFS,cleanPrefs,describeRecipe,buildCatalogModel,plainModel,filterRowHtml,filtersChipHtml,emptyHtml,groupFoldersHtml} from './catalog-list.mjs';
+import {cleanPrefs,describeRecipe,buildCatalogModel,plainModel,filterRowHtml,filtersChipHtml,emptyHtml,groupFoldersHtml} from './catalog-list.mjs';
 import {buildTree,treeHtml,treeKeys,applyTreeSearch,toggleTierGroup,setAllTree,compareText} from './catalog-tree.mjs';
 import {starterCheck,starterCheckText,planRecipeRefresh,missingRecipeCount,RECIPE_GROUPS} from './recipe-refresh.mjs';
-import {qualifications,PROFESSION_KEYS,professionTitle,meetsAccess,catalogCrosswalk,definitionProfessionKey,unmappedProfessions,assignmentPlan,rowId,startingRecipePlan,isStartingRecipe,parseBaselineFile,baselineChanges,exportCrosswalk} from './assign.mjs';
+import {qualifications,professionTitle,meetsAccess,catalogCrosswalk,definitionProfessionKey,unmappedProfessions,assignmentPlan,rowId,startingRecipePlan,isStartingRecipe,parseBaselineFile,baselineChanges,exportCrosswalk} from './assign.mjs';
 import {DEFAULT_DC_BY_TIER,tierName,defaultDC,normalizeNode,exhaustsNode,checkGatherRequest,canRunGathering,nodeBlocker,startBlocker,playerBlocker,GATHER_FIX,
   stackMaterial,DRAFT_STATES} from './gathering.mjs';
 import {advantageText,planRound,catalogPool,nodePool,eligibleRollers,selectionKeys,selectionTiers,tiersText,roundDC,stripLead,needsManual,bestResult} from './round.mjs';
 import {revealHtml} from './reel.mjs';
-import {snapshotItem,readRecipePreviews,storedRecipePreviews,samePreviews,cleanDescription,resolveEnrichers} from './result-preview.mjs';
+import {snapshotItem,readRecipePreviews,storedRecipePreviews,samePreviews,cleanDescription} from './result-preview.mjs';
 import {readHistory,storedHistory,upsertEntry,removeEntry,setRowXp,humanWhen,HISTORY_MAX} from './gather-history.mjs';
 import {makeActionDialog} from './dialog-actions.mjs';
 import {buildStateExport} from './state-export.mjs';
-import {NODE_SCHEMA,NODE_ID,ACTIVITIES,ACTIVITY_KEYS,NODE_PROFESSIONS,TABLES,TABLE_LABELS,activityLabel,skillText,nodeIdFromName,checkTemplate,normalizeStore,plainTemplate,saveTemplate,
-  duplicateTemplate,removeTemplate,templateReferences,previewLocationCopy,planCopyUndo,applyCopyUndo,templateNode,resolveEntry,templatePlayerView,planNodeImport,applyNodeImport,exportNodes,migrateLocationNodes,entryNodeId} from './nodes.mjs';
-import {EXOTIC_SETTING,DEFAULT_EXOTIC_PERCENT,EXOTIC_MODES,DESIGNATED_CONDITIONS,GATHERING_KEYS,clampPercent,normalizeExotics,materialMeta,filterMaterials,
-  exoticEligibility,resolveGatherRewards,defaultRoll,nodeProfessionKey,materialMetaOfSource,professionKeyFromId,materialProfessionKeys} from './exotic.mjs';
+import {NODE_SCHEMA,ACTIVITY_KEYS,NODE_PROFESSIONS,TABLES,TABLE_LABELS,activityLabel,skillText,nodeIdFromName,checkTemplate,normalizeStore,plainTemplate,saveTemplate,
+  duplicateTemplate,removeTemplate,templateReferences,previewLocationCopy,planCopyUndo,applyCopyUndo,templateNode,resolveEntry,templatePlayerView,planNodeImport,applyNodeImport,exportNodes,migrateLocationNodes} from './nodes.mjs';
+import {EXOTIC_SETTING,DEFAULT_EXOTIC_PERCENT,EXOTIC_MODES,DESIGNATED_CONDITIONS,GATHERING_KEYS,clampPercent,normalizeExotics,filterMaterials,
+  exoticEligibility,defaultRoll,materialMetaOfSource,professionKeyFromId,materialProfessionKeys} from './exotic.mjs';
 import {adoptDock} from './ag-dock-register.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const ID='ashen-gate-profession-ledger';
-const VERSION='0.48.2';
+const VERSION='0.48.3';
 const MAX_PROFESSION_LEVEL=16;
 /** Called on the GM client whenever a gather or craft chat card offers an XP award. Nothing listens yet:
  * this is the seam for later automation. Payload: {kind, actorId, professionId, professionName, suggested, messageId, ...};
@@ -2478,13 +2478,6 @@ function findNode(locationId,nodeId){
 const exoticRows=(node,{allowDraft=false}={})=>normalizeExotics(node?.exotics).map(e=>{const meta=metaFor(allowDraft)(e.materialId),check=exoticEligibility(e,node,meta,{keyOf:professionKeyOfId});
   const name=meta?.name??materialCatalog().find(m=>m.id===e.materialId)?.name??materialName(e.materialId);
   return {...e,name,meta,eligible:check.eligible,reason:skipReason(e.materialId,check.reason),draft:unreleasedState(materialState(e.materialId).state)};});
-const exoticRule=e=>e.mode==='designated'?`designated: ${e.chance==null?'no chance set':`${e.chance}%`} · ${DESIGNATED_CONDITIONS[e.condition]??''}`:'random discovery';
-/** GM-only one-line summary of a node's Exotic candidates. */
-function exoticSummary(node,{allowDraft=false}={}){
-  const rows=exoticRows(node,{allowDraft});if(!rows.length)return '';
-  const designated=rows.some(r=>r.eligible&&r.mode==='designated');
-  return `Exotic candidates (GM only): ${rows.map(r=>`${r.name} — ${exoticRule(r)}${r.eligible?'':` (not eligible: ${r.reason})`}`).join('; ')}.${designated?' Designated source: its own rules replace the discovery roll.':` Discovery chance ${exoticPercent()}% on a success.`}`;
-}
 const nodeTitle=n=>n.label||materialName(n.materialId)||'Gathering spot';
 /** What everyone may read about a node: no unrevealed location or hidden entry names. */
 const publicNodeTitle=n=>!n.visible||!n.locationRevealed?'a gathering spot':`${nodeTitle(n)}${n.locationName?` at ${n.locationName}`:''}`;
@@ -2961,7 +2954,7 @@ function showPlayerGathering(){
   try{
     current??=new LedgerApp();
     app=current;
-    app.view='gathering';app.gatherTab=null;app.demo=false;
+    app.view='gathering';app.gatherTab=null;
   }catch(err){console.warn(`[${ID}] Could not open the Ledger on Gathering`,err);return null;}
   void presentLedger(app);
   return app;
@@ -3506,7 +3499,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
   static PARTS={main:{template:`modules/${ID}/templates/ledger.hbs`}};
   render(options){checkPlayerLedger();return super.render(options);}
   // Compact size; Comfortable scales it when the window is created (windowSize). A size the user resized to is kept by Foundry.
-  constructor(options={},...rest){super({...options,position:{...windowSize(LedgerApp.DEFAULT_OPTIONS.position),...options?.position}},...rest);this.view='individual';this.actorId=null;this.demo=false;this.query='';
+  constructor(options={},...rest){super({...options,position:{...windowSize(LedgerApp.DEFAULT_OPTIONS.position),...options?.position}},...rest);this.view='individual';this.actorId=null;this.query='';
     this.closedFolders=new Set();this.favOnly=this._favOnlyStored();this.partySort='player';this.lastAward=null;this.notice='';this.rosterDraft=null;this._events=null;
     this.mapDraft=null;
     // source: 'location' | 'template' (0.25.0, a Ledger node template) | 'adhoc'. allowDraft: the GM's "use draft materials anyway".
@@ -4146,7 +4139,6 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
   /** GM node editor. Text edits are kept without a re-render; structure changes (rows, activity, mode) re-render. */
   _nodeEditor(store){
     const {isNew,data:d,errors=[]}=this.nodeDraft;
-    const taken=new Set([...store.nodes.map(n=>n.id),...store.retiredIds]);
     const sel=(field,options,value)=>`<select data-node-field="${field}">${options.map(([v,l])=>`<option value="${esc(v)}" ${String(value)===String(v)?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
     const tierOpts=TIERS.map((t,i)=>[String(i+1),`${i+1} · ${t}`]);
     const row=(table,e,i)=>table==='exotic'?`<li class="ag-row agl-node-mat">
@@ -4400,7 +4392,6 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
   }
   async _prepareContext(options){checkPlayerLedger();const ctx=await super._prepareContext(options);
     this._cancelLazy();this._lazy=null;
-    this.demo=false;
     this.view=LEGACY_VIEWS[this.view]??this.view;
     if(!game.user.isGM){this.rosterDraft=null;if(GM_VIEWS.has(this.view))this.view='individual';}
     const inRR=game.user.isGM&&Boolean(this.recipeRefresh)&&['individual','party','assign'].includes(this.view);
@@ -4712,7 +4703,6 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
       if(action==='gm-cancel'){if(!game.user.isGM)throw Error('GM only');if(!await this._leaveGmSetup())return;this.baselinePreview=null;this.render();return;}
       if(action==='actor'||action==='open-individual'){if(!myCharacters().some(a=>a.id===id))throw Error('You can only open your own character');this.actorId=id;this.view='individual';this.render();return;}
       if(action==='party-sort'){this.partySort=id==='profession'?'profession':'player';this.render();return;}
-      if(action==='demo')throw Error('Demonstration mode was removed. Use an isolated test world with imported source definitions.');
       if(action==='xwalk-cancel'){this.baselinePreview=null;this.render();return;}
       if(action==='xwalk-apply'){requireCrosswalkGM();const p=this.baselinePreview;if(!p)throw Error('Import a baseline file first');
         const out=await applyBaseline(p.data,{fileName:p.fileName});this.baselinePreview=null;
@@ -5193,7 +5183,7 @@ Hooks.once('ready',()=>{
   module.api={playerAccess:{contract:PLAYER_ACCESS_CONTRACT,getState:()=>accessState(game,ID),setEnabled:enabled=>setPlayerAccess(game,ID,enabled)},
     open:({actorId=null,view=null}={})=>{checkPlayerLedger();current??=new LedgerApp();if(actorId)current.actorId=actorId;
       if(view){const next=LEGACY_VIEWS[view]??view;current.view=!game.user.isGM&&GM_VIEWS.has(next)?'individual':next;}
-      current.demo=false;current.render({force:true});return current;},
+      current.render({force:true});return current;},
     getProfessionProgress:(actor,profId)=>{checkPlayerLedger();if(!actor?.testUserPermission?.(game.user,'OBSERVER')&&!game.user.isGM)throw Error('Actor access denied');return progressOf(actor,profId);},
     /** 0.18.0: every profession this character has, as [{professionId,name,level,xp,xpToNext,maxLevel,tier,unspentPerkChoices}]. Owner or GM only. */
     getProfessions:actor=>listProfessions(actor),
@@ -5370,4 +5360,4 @@ export const _test={previewsAffectedBy,recipeToggleClick,recipeCardOpen,applyRec
   recipeDetails:{key:recipeDetailsKey,isOpen:recipeDetailsOpen,flush:flushRecipeDetails,reset:()=>{recipeDetailsMemory=null;}},refreshRecipes,recipeRefreshParty,recipeRefreshPlanFor,actionDialog,poolReason,presetOfProjection,advantageMarker,startRound,startGather:startRound,recordRoll,rollForRound,revealRound,giveRound,giveByHand,cancelRound,roundView,handoutRows,giveChoices,openHandoutDialog,openGiveDialog,gatherRounds,incomingRounds,playerResults,openRound,roundSummary,
   setReducedMotion:v=>{reducedMotionOverride=v;},reelSkipped,setExoticRoll:fn=>{exoticRoll=fn??defaultRoll;},handleGatherRequest,gatherRequests,publishActorPreviews,publishAllPreviews,unreadableItemsReport,previewOf,itemLinkClick,setIncluded,setAllIncluded,showPlayerGathering,presentLedger,resetLastGather:()=>{lastGather=null;lastDismissed=undefined;},getHistory,clearGatherHistory,clearLastGather,gmLastGather,dismissLastGather,refreshSoon,inRenderPass,passMemo,syncHistory,myGatherRequests,
   setGatherRequestCooldown:ms=>{gatherRequestCooldownMs=ms;},resetGatherRequests:()=>{gatherRequests.clear();lastGatherRequestAt.clear();myGatherRequests.clear();},receiveGatherRoll,decorateChatCard,decorateEnchantCard,requestEnchanting,resolveEnchantRequest,awardXpFromCard,undoAwardFromCard,adjustXP,gatherLocations,
-  readNodeStore,writeNodeStore,copyLocationNodes,copyLocationPreview,undoLocationCopy,copyUndoPlan,autoMigrateNodes,approveGatherRequest,materialState,nodeWrites:()=>nodeWrites,xpModeClick,itemLinkClick,skillTreeClick,openItemLink,recipeRow,itemRef,gatherCheckPlan,advantageToolsFor,advantageItemsFor};
+  readNodeStore,writeNodeStore,copyLocationNodes,copyLocationPreview,undoLocationCopy,copyUndoPlan,autoMigrateNodes,approveGatherRequest,materialState,nodeWrites:()=>nodeWrites,xpModeClick,skillTreeClick,openItemLink,recipeRow,itemRef,gatherCheckPlan,advantageToolsFor,advantageItemsFor};
