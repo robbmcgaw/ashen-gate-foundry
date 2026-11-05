@@ -1,3 +1,11 @@
+## 0.2.9 — 2026-11-05
+
+- **Maintenance moved into the settings.** The Dock settings header now holds only the version and Help. **Open maintenance…** is a section at the end of the GM Dock tab (the copy, replace and Reset GM view choices are unchanged). A host that mounts the form itself gets no such button.
+- **Maintenance dialog.** When there is nothing to copy, no choice is the default, so Close takes focus and Enter does nothing. With something to copy, **Copy settings now** stays the default.
+- **Utilities tooltip.** The built-in Utilities entry now reads "Open Utilities: party stash, Award Gold, group rolls and conditions" (Shops moved to Merchants), the same words as Utilities' and Manager's own entries.
+- Removed two unused internal exports (`WORLD_PLAYER_KEYS`, `catalogGroup`). No settings or saved data change.
+- Tests are mocked Foundry; they prove logic and markup, not the live Forge.
+
 ## 0.2.8
 
 Text is at least 13 px; the Standard skin's control edges are clearer.

@@ -131,13 +131,16 @@ test('scroll and focus: switching tabs restores each tab\'s scroll; detach then 
   assert.equal(panels.scrollTop, 77); assert.equal(e.doc.activeElement, box); assert.equal(key(e, 'hidePlayersList').checked, true); assert.equal(status(e), 'Unsaved changes');
 });
 
-test('the window shell: kit header "Ashen Gate | Dock" with version, Help and Maintenance…; a standby banner when General Manager is too old', () => {
+test('the window shell: kit header "Ashen Gate | Dock" with version and Help only; Maintenance… is a section of the GM Dock tab; a standby banner when General Manager is too old', () => {
   const e = env(); const doc = e.doc; let helped = 0, maint = 0;
   const shell = createSetupShell(doc, {game: e.game, state: e.state, fromUuid: async () => null, notify() {}, onHelp: () => helped++, onMaintenance: () => maint++, banner: 'Update General Manager to use the Dock.'});
   const header = shell.root.querySelector('header'); assert.match(header.querySelector('h1').children[0].textContent, /Ashen Gate/); assert.ok(header.querySelector('.ag-version').textContent.startsWith('v0.'));
-  header.querySelector('[data-agm-act="help"]').click(); header.querySelector('[data-agm-act="maintenance"]').click(); assert.deepEqual([helped, maint], [1, 1]);
+  header.querySelector('[data-agm-act="help"]').click(); assert.equal(header.querySelector('[data-agm-act="maintenance"]'), null);
+  const gmPanel = shell.root.querySelector('[data-agm-panel="gm"]'); gmPanel.querySelector('[data-agm-setup-act="maintenance"]').click(); assert.deepEqual([helped, maint], [1, 1]);
+  const bare = createSetupForm(doc, {game: e.game, state: e.state, fromUuid: async () => null, notify() {}});
+  assert.equal(bare.root.querySelector('[data-agm-setup-act="maintenance"]'), null, 'a host that mounts the form without onMaintenance gets no button');
   assert.match(shell.root.querySelector('[data-agm-banner]').querySelector('span').textContent, /Update General Manager/);
-  assert.equal(header.querySelectorAll('button').length, 2, 'at most one control besides Help');
+  assert.equal(header.querySelectorAll('button').length, 1, 'Help is the only header control');
 });
 
 test('the window class needs Foundry\'s ApplicationV2 and asks before closing with unsaved changes', async () => {

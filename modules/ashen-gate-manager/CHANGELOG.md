@@ -1,3 +1,7 @@
+## 0.111.5 — 2026-11-05
+
+Text only: the GM dock layout's Utilities tooltip no longer mentions shops (they moved to Merchants). It now reads "Open Utilities: party stash, Award Gold, group rolls and conditions", the same as the Dock's and Utilities' entries. No settings or saved data change.
+
 ## 0.111.4 — 2026-11-05
 
 Text is at least 13 px; the Standard skin's control edges are clearer.
