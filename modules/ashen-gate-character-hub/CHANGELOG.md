@@ -1,3 +1,7 @@
+## 0.76.6 — 2026-11-05
+
+Faster: the Combat tab builds its list of weapons and actions about 40% quicker (8.6 ms down to 4.9 ms for a character with 220 items, Node, synthetic data). Each item's row was built once for every list it sat in; it is now built once. The tab shows the same items in the same order, and no settings or saved data change.
+
 ## 0.76.4 — 2026-11-05
 
 Text is at least 13 px; the Standard skin's control edges are clearer.

@@ -313,10 +313,10 @@ test('Help names the sheet buttons and has no status words or ids; sources use n
 });
 
 test('version is 0.76.3 everywhere and the stylesheet is listed', () => {
-  assert.equal(VERSION, '0.76.4'); assert.equal(manifest.version, '0.76.4');
-  assert.match(manifest.download, /ashen-gate-character-hub-v0\.76\.4\/ashen-gate-character-hub\.zip$/);
+  assert.equal(VERSION, '0.76.6'); assert.equal(manifest.version, '0.76.6');
+  assert.match(manifest.download, /ashen-gate-character-hub-v0\.76\.6\/ashen-gate-character-hub\.zip$/);
   assert.ok(manifest.styles.includes('styles/npc-sheet.css'));
-  assert.match(read('../CHANGELOG.md'), /^## 0\.76\.4 /);
+  assert.match(read('../CHANGELOG.md'), /^## 0\.76\.6 /);
   assert.match(read('../README.md'), /NPC sheet/);
 });
 
