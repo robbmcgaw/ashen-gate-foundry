@@ -1,6 +1,6 @@
 /** Ashen Gate | Merchants: pure rules for shops, services, merchant lists, the party purse and coin exchange. No Foundry globals. */
 export const ID = 'ashen-gate-merchants';
-export const VERSION = '0.1.2';
+export const VERSION = '0.1.3';
 /** The namespace these records lived under before Shops and Party Fund became their own module (Ashen Gate | Utilities up to 0.48.1). Read only. */
 export const LEGACY_ID = 'ashen-gate-utilities';
 export const escapeHTML = x => String(x ?? '').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -12,14 +12,6 @@ export const isLevelBackup = actor => Boolean(actor?.flags?.['ashen-gate-charact
 export const GOLD_MAX = 1000000;
 /** How a purse move or purchase was approved. `gm` = the GM did it; `not-required` = no vote was needed. */
 export const HISTORY_APPROVALS = ['accepted', 'denied', 'timed-out', 'not-required', 'gm'];
-/** The fund log (purse moves, coin exchanges, shop purchases and sales) keeps this many entries, newest last. */
-export const FUND_LOG_CAP = 500;
-/** `list` with `entry` added at the end, capped at `cap` entries. Never mutates `list`. */
-export const appendFundLog = (list, entry, cap = FUND_LOG_CAP) => [...(Array.isArray(list) ? list : []), entry].slice(-cap);
-/** The short name of how a purse move or purchase was approved. */
-export function approvalLabel(entry) {
-  return {accepted: 'Party accepted', denied: 'Party denied', 'timed-out': 'No answer in time', 'not-required': 'No vote needed', gm: 'GM'}[entry?.approval] ?? '';
-}
 /* ---- the take-out consent poll (shared pattern with the stash vote) ---- */
 export const CONSENT_TIMEOUT_MS = 60000;
 /** Who must approve a take-out: every other active, non-GM user. */
@@ -49,7 +41,6 @@ export const COINS = Object.freeze(['cp', 'sp', 'ep', 'gp', 'pp']);
 export const COIN_LABELS = Object.freeze({cp: 'Copper', sp: 'Silver', ep: 'Electrum', gp: 'Gold', pp: 'Platinum'});
 const coinWord = coin => (coin === 'gp' ? 'gold' : String(COIN_LABELS[coin] ?? coin).toLowerCase());
 /** Coin of a history entry; gold awards from before 0.10.0 have none and were gp. */
-export const entryCoin = entry => (COINS.includes(entry?.coin) ? entry.coin : 'gp');
 /** One coin as dnd5e stores it (blank counts as 0), or null when the dnd5e currency path is missing. */
 export function readCoin(actor, coin) {
   if (!COINS.includes(coin)) return null;
@@ -71,13 +62,11 @@ const wholeAmount = (amount, {min = 1} = {}) => {
   return n;
 };
 const checkCoin = (coin, electrum = true) => { if (!COINS.includes(coin)) throw Error(`Coin must be one of ${COINS.join(', ')}.`); if (coin === 'ep' && !electrum) throw Error(ELECTRUM_OFF); return coin; };
-export const PURSE_KINDS = Object.freeze(['purse-deposit', 'purse-take', 'purse-adjust']);
 
 /* ---- 0.13.2: GM Setup "Use electrum" (world setting, default off). Off: ep is left out of every coin choice and
    coin display, except a balance that still holds ep, which keeps a dimmed ep line until the GM converts it.
    The purse still stores ep (dnd5e system.currency.ep); nothing is ever converted without the GM confirming. ---- */
 export const ELECTRUM_OFF = 'Electrum is turned off in GM Setup.';
-export const EP_IN_SP = 5, EP_IN_CP = 50;
 export const CP_VALUE = Object.freeze({cp: 1, sp: 10, ep: 50, gp: 100, pp: 1000});
 /** Total value of a coin set in copper. */
 export const coinValueCp = coins => COINS.reduce((n, c) => n + (Number(coins?.[c]) || 0) * CP_VALUE[c], 0);
@@ -605,7 +594,6 @@ export function sellStockChange(shop, item, quantity = 1, {randomId} = {}) {
 }
 
 /* History (the fund log and the sales log), same style as purseEntry / purseLine. */
-export const SHOP_HISTORY_KINDS = Object.freeze(['shop-purchase', 'shop-sale', 'bank-exchange']);
 const payFromOk = p => { if (!['purse', 'actor'].includes(p)) throw new TypeError("payFrom must be 'purse' or 'actor'."); return p; };
 const coinCopy = c => (c && typeof c === 'object' ? Object.fromEntries(COINS.filter(k => k in c).map(k => [k, num(c[k]) ?? 0])) : null);
 /** A purchase. `plan` from planShopPayment; `coinsBefore`/`shopPurseBefore` are what it was planned from. */
@@ -645,22 +633,6 @@ export function bankExchangeEntry({id, service, quote, payFrom, payer, user, wor
  * exchange, so the History and the chat card read alike; `serviceId` is null.
  */
 export const COIN_EXCHANGE = 'coin-exchange';
-/** "Alice changed 200 cp into 2 gp (Party Fund), Kestrel's coins". */
-export const exchangeLine = h => `${h.userName} changed ${h.total} ${h.from} into ${h.receive} ${h.to}${h.kind === COIN_EXCHANGE ? '' : ` at ${h.serviceName}`}${h.fee ? ` (fee ${h.fee} ${h.from})` : ''}, ${h.payFrom === 'purse' ? 'party purse' : `${h.payerName ?? 'their own'}'s coins`}`;
-/** History line for a shop entry. */
-export function shopLine(h) {
-  const purse = h.payFrom === 'purse', own = `${h.payerName ?? 'their own'}'s coins`;
-  if (h.kind === 'shop-purchase') {
-    const who = `${h.userName}${h.actorName ? ` (${h.actorName})` : ''}`;
-    return `${who} bought ${h.itemName}${h.quantity > 1 ? ` ×${h.quantity}` : ''} at ${h.shopName} for ${h.totalText}, paid from ${purse ? 'the party purse' : own}`;
-  }
-  if (h.kind === 'shop-sale') {
-    const who = `${h.userName}${h.actorName ? ` (${h.actorName})` : ''}`;
-    return `${who} sold ${h.itemName}${h.quantity > 1 ? ` ×${h.quantity}` : ''} to ${h.shopName} for ${h.totalText}, paid into ${h.payTo === 'purse' ? 'the party purse' : `${h.receiverName ?? 'their own'}'s coins`}`;
-  }
-  if (h.kind === 'bank-exchange' || h.kind === COIN_EXCHANGE) return exchangeLine(h);
-  return '';
-}
 
 /**
  * 0.22.0: the chat card for a purchase, a sale or a bank exchange (an entry from shopPurchaseEntry, shopSaleEntry or

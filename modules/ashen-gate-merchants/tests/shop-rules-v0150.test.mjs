@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CP_VALUE,coinValueCp,ELECTRUM_OFF,shopIdFromName,validId,priceToCp,shopPriceText,coinsText,coinsForAmount,normalizeLine,normalizePurse,normalizeShop,normalizeService,
  SERVICE_TYPES,planShopPayment,NO_CHANGE,NOT_WHOLE_CP,presentedTo,checkPurchase,SHOP_REFUSALS,bankQuote,stripSecrets,projectShop,projectService,
- shopPurchaseEntry,bankExchangeEntry,shopLine,SELL_DEFAULTS,SELL_REFUSALS,sellValueCp,checkSell,planShopPayout,sellStockChange,shopSaleEntry} from '../scripts/core.mjs';
+ shopPurchaseEntry,bankExchangeEntry,SELL_DEFAULTS,SELL_REFUSALS,sellValueCp,checkSell,planShopPayout,sellStockChange,shopSaleEntry} from '../scripts/core.mjs';
 
 const C4 = ['cp','sp','gp','pp'], C5 = ['cp','sp','ep','gp','pp'];
 const value = (c, list) => list.reduce((n, k) => n + (c[k] ?? 0) * CP_VALUE[k], 0);
@@ -342,8 +342,6 @@ test('history entries and lines for purchases, sales and bank exchanges', () => 
   actor: {id: 'a1', name: '[TEST] Kestrel'}, user: {id: 'u1', name: 'Ada'}, approval: 'accepted', plan, coinsBefore: hold, shopPurseBefore: s.purse, createdItemIds: ['i1'], realTime: 5});
  assert.equal(e.kind, 'shop-purchase'); assert.equal(e.totalCp, 150); assert.equal(e.totalText, '1 gp 5 sp');
  assert.deepEqual(e.coinsAfter, plan.after); assert.deepEqual(e.shopPurseAfter, plan.shopAfter); assert.deepEqual(e.createdItemIds, ['i1']);
- assert.equal(shopLine(e), 'Ada ([TEST] Kestrel) bought [TEST] Rope at [TEST] The Copper Kettle for 1 gp 5 sp, paid from the party purse');
- assert.equal(shopLine({...e, payFrom: 'actor', payerName: '[TEST] Kestrel', quantity: 2}), 'Ada ([TEST] Kestrel) bought [TEST] Rope ×2 at [TEST] The Copper Kettle for 1 gp 5 sp, paid from [TEST] Kestrel\'s coins');
  assert.throws(() => shopPurchaseEntry({plan, payFrom: 'bank'}), /payFrom/);
  assert.throws(() => shopPurchaseEntry({plan: {ok: false}, payFrom: 'purse'}), /plan/);
  const q = bankQuote({hold: {sp: 30}, from: 'sp', to: 'gp', receive: 2, feePercent: 10});
@@ -351,12 +349,7 @@ test('history entries and lines for purchases, sales and bank exchanges', () => 
  const sale = shopSaleEntry({id: 's2', shop: s, itemName: '[TEST] Dagger', check, payout, stock: {kind: 'raise', lineId: 'ln1', stockBefore: 3, stockAfter: 5}, payTo: 'actor',
   receiver: {id: 'a1', name: '[TEST] Kestrel'}, actor: {id: 'a1', name: '[TEST] Kestrel'}, user: {id: 'u1', name: 'Ada'}, shopPurseBefore: s.purse, realTime: 2});
  assert.equal(sale.kind, 'shop-sale'); assert.equal(sale.totalCp, 200); assert.deepEqual(sale.stock, {kind: 'raise', lineId: 'ln1', before: 3, after: 5});
- assert.equal(shopLine(sale), "Ada ([TEST] Kestrel) sold [TEST] Dagger ×2 to [TEST] The Copper Kettle for 2 gp, paid into [TEST] Kestrel's coins");
- assert.equal(shopLine({...sale, payTo: 'purse', quantity: 1}), 'Ada ([TEST] Kestrel) sold [TEST] Dagger to [TEST] The Copper Kettle for 2 gp, paid into the party purse');
  assert.throws(() => shopSaleEntry({check, payout: {ok: false}, payTo: 'actor'}), /payout/);
  const b = bankExchangeEntry({id: 'b1', service: {id: 'SVC-TEST-COUNTING-HOUSE', name: '[TEST] Counting House'}, quote: q, payFrom: 'purse', user: {id: 'u1', name: 'Ada'}, realTime: 1});
  assert.equal(b.kind, 'bank-exchange'); assert.equal(b.total, 22); assert.equal(b.fee, 2);
- assert.equal(shopLine(b), 'Ada changed 22 sp into 2 gp at [TEST] Counting House (fee 2 sp), party purse');
- assert.equal(shopLine({...b, fee: 0, payFrom: 'actor', payerName: '[TEST] Kestrel'}), "Ada changed 22 sp into 2 gp at [TEST] Counting House, [TEST] Kestrel's coins");
- assert.equal(shopLine({kind: 'other'}), '');
 });

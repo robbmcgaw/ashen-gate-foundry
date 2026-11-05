@@ -48,7 +48,6 @@
 .agm-coin-chip {display:inline-flex;align-items:center;justify-content:center;gap:var(--ag-space-1);padding:0 var(--ag-space-2) 0 var(--ag-space-1);border:1px solid color-mix(in srgb,var(--agm-metal) 55%,var(--ag-border));border-radius:999px;background:color-mix(in srgb,var(--agm-metal) 10%,var(--ag-surface));box-shadow:0 0 var(--ag-space-2) color-mix(in srgb,var(--agm-metal) 35%,transparent);font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.6;vertical-align:middle;}
 .agm-coin-chip .agm-coin__icon {width:calc(var(--ag-icon) * 1.2);height:calc(var(--ag-icon) * 1.2);box-shadow:none;}
 .ag-merchants-trade .agm-coin-chip {color:inherit;}
-.ag-merchants .agm-purse > .agm-coins {order:3;justify-content:center;}
 
 /* ---------- GM Setup ---------- */
 .ag-merchants .agm-setting + .agm-setting {margin-top:var(--ag-space-4);}
