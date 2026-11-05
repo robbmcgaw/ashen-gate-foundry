@@ -60,7 +60,6 @@ export const plural=(n,one,many=`${one}s`)=>`${n} ${n===1?one:many}`;
 // Editor sub-tabs (FR-01, FR-04). One level only; each draft tab (Profile, Visibility) has its own pinned footer.
 export const FACTION_TABS=Object.freeze([{id:'profile',label:'Profile'},{id:'visibility',label:'Visibility'},{id:'information',label:'Information'},{id:'rewards',label:'Rewards'},{id:'requests',label:'Requests'},{id:'links',label:'Links'}]);
 export const DEITY_TABS=Object.freeze([{id:'profile',label:'Profile'},{id:'visibility',label:'Visibility'},{id:'lore',label:'Lore'},{id:'rewards',label:'Rewards'},{id:'requests',label:'Requests'},{id:'relations',label:'Relations'}]);
-export const DRAFT_TABS=Object.freeze(['profile','visibility']);
 /** The sub-tab list for a kind with the open-request count on Requests, and the selected id (falls back to Profile). */
 export function editorTabs(kind,selected,requestCount=0){
  const tabs=(kind==='deity'?DEITY_TABS:FACTION_TABS).map(t=>t.id==='requests'&&requestCount?{...t,count:requestCount}:{...t});
