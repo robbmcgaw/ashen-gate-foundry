@@ -1,3 +1,9 @@
+## 0.49.2 — 2026-11-05
+
+- **README.** The Party Inventory tab has Items and History only (the purse and Change coins are the Party Fund's), and the embed no longer claims to refresh on the purse or to preselect a character for coin Deposit/Take.
+- **Cleanup.** Removed leftovers of the 0.49.0 move that nothing used: the `wholeAmount`, `checkCoin` and `EP_IN_SP`/`EP_IN_CP` coin helpers, `featureDef`, `OVERLAY_SCOPES`, a dead test helper, and CSS for the old Shops list and purse form (`.agu-sc*`, `.agu-srow*`, `.agu-purse-*`, `.agu-merchant`, `.agu-shop-drop`, `.agu-bonuses`, `.agu-ov-group`, `.agu-pick-icon`). No behaviour change.
+- Tests are mocked Foundry; they prove the logic and the markup, not the live Forge.
+
 ## 0.49.1 — 2026-11-05
 
 Text only: the Dock entry's tooltip no longer mentions shops (they moved to Merchants in 0.49.0). It now reads "Open Utilities: party stash, Award Gold, group rolls and conditions", the same as the Dock's and Manager's copies. No settings, saved data or API change.

@@ -1,7 +1,7 @@
 /** Ashen Gate | Utilities 0.2.0-alpha pure session rules. No Foundry globals. */
 import {statusSource, dedupeConditionRows, nearDuplicateRows} from './condition-kinds.mjs';
 export const ID = 'ashen-gate-utilities';
-export const VERSION = '0.49.1';
+export const VERSION = '0.49.2';
 /** The Party Stash character Actor's default name (0.34.0; was the legacy name). The Actor is found by its flag, never by name. */
 export const DEFAULT_STASH_NAME = 'Party', LEGACY_STASH_NAME = 'Ashen Gate | Party Stash';
 export const SKILL_IDS = Object.freeze(['acr','ani','arc','ath','dec','his','ins','itm','inv','med','nat','prc','prf','per','rel','slt','ste','sur']);
@@ -644,7 +644,7 @@ export function rollFormSession({mode = 'group', title = '', actors, skills, rol
   return createSession({id, kind, name, actors, skills: picked, rollsPerActor: kind === 'group' ? Number(rollsPerActor) : 1, dc, visibility: 'public', createdBy, createdAt});
 }
 
-/* ---- coins: dnd5e system.currency, read by Award Gold (the party purse itself is Ashen Gate | Party Fund's since 0.49.1) ---- */
+/* ---- coins: dnd5e system.currency, read by Award Gold (the party purse itself is Ashen Gate | Party Fund's since 0.49.0) ---- */
 /** dnd5e currency keys, lowest to highest. Shown as five separate counters; nothing is ever converted. */
 export const COINS = Object.freeze(['cp', 'sp', 'ep', 'gp', 'pp']);
 export const COIN_LABELS = Object.freeze({cp: 'Copper', sp: 'Silver', ep: 'Electrum', gp: 'Gold', pp: 'Platinum'});
@@ -666,17 +666,10 @@ export function readCoins(actor) {
   if (!actor?.system?.currency || typeof actor.system.currency !== 'object') return null;
   return Object.fromEntries(COINS.map(c => [c, readCoin(actor, c) ?? 0]));
 }
-const wholeAmount = (amount, {min = 1} = {}) => {
-  const n = Number(amount);
-  if (amount === '' || amount === null || !Number.isInteger(n) || n < min || n > GOLD_MAX) throw Error(`Amount must be a whole number from ${min} to ${GOLD_MAX}.`);
-  return n;
-};
-const checkCoin = (coin, electrum = true) => { if (!COINS.includes(coin)) throw Error(`Coin must be one of ${COINS.join(', ')}.`); if (coin === 'ep' && !electrum) throw Error(ELECTRUM_OFF); return coin; };
 /* ---- 0.13.2: GM Setup "Use electrum" (world setting, default off). Off: ep is left out of every coin choice and
    coin display, except a balance that still holds ep, which keeps a dimmed ep line until the GM converts it.
    The purse still stores ep (dnd5e system.currency.ep); nothing is ever converted without the GM confirming. ---- */
 export const ELECTRUM_OFF = 'Electrum is turned off in Utilities GM Setup.';
-export const EP_IN_SP = 5, EP_IN_CP = 50;
 export const CP_VALUE = Object.freeze({cp: 1, sp: 10, ep: 50, gp: 100, pp: 1000});
 /** Total value of a coin set in copper. */
 export const coinValueCp = coins => COINS.reduce((n, c) => n + (Number(coins?.[c]) || 0) * CP_VALUE[c], 0);
