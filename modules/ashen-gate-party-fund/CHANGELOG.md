@@ -1,3 +1,11 @@
+## 0.1.3 — 2026-11-05
+
+- **Merchants can follow Use electrum.** The trade api (`purse.trade`, still `ag-party-fund-trade/1`) gains `electrumEnabled()`, and the Party Fund fires `ashen-gate-party-fund.electrumChanged` when its switch changes, so Merchants shows the same coins without a second switch. Additive; no saved value changes.
+- **Waiting means waiting.** While Utilities 0.48.x still runs the Party Fund, this module no longer registers a Dock entry or offers `api.open` (matches the README: no launcher that cannot serve requests).
+- **Help.** The *Utilities data* copy is at the bottom of the Party Fund tab, not "under the Log".
+- **Cleanup.** Removed extraction leftovers nothing used (`entryCoin`, `coinsText`, `SHOP_HISTORY_KINDS`, `NO_CHANGE`, `coinCopy`, the unused `__socket` export and dormant flag) and three CSS rules for UI that is gone (`.agpf-line`, `.agpf-subpanel`, `.agpf-purse-line`). The shop and bank log kinds Merchants writes are kept. No behaviour change.
+- Tests are mocked Foundry; they prove the logic and the markup, not the live Forge.
+
 ## 0.1.2 — 2026-11-05
 
 **Fixed: the embed said "Merchants is hidden by the GM" instead of naming the Party Fund** (a leftover from the extraction). Player-facing text only; no settings, data or API changes. Tests are mocked Foundry; they prove the markup, not the live Forge.
