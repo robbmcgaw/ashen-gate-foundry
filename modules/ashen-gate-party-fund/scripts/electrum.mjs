@@ -1,7 +1,7 @@
 /**
  * "Use electrum". Ashen Gate | Utilities owns the world's electrum switch (its GM Setup, its `currency` api, and the Character Hub
- * follows it). While Utilities is active and offers that api, Merchants follows the same switch so the two never disagree.
- * Without it, Merchants uses its own saved setting (default off). Nothing is copied between the two and nothing is written here.
+ * follows it). While Utilities is active and offers that api, the Party Fund follows the same switch so the two never disagree.
+ * Without it, the Party Fund uses its own saved setting (default off). Nothing is copied between the two and nothing is written here.
  */
 import {ID, LEGACY_ID} from './core.mjs';
 
@@ -14,7 +14,7 @@ export function utilitiesElectrum(g = globalThis.game) {
     return typeof fn === 'function' ? fn : null;
   } catch { return null; }
 }
-/** True while Merchants takes the electrum switch from Utilities. */
+/** True while the Party Fund takes the electrum switch from Utilities. */
 export const electrumFollowsUtilities = (g = globalThis.game) => utilitiesElectrum(g) !== null;
 /** Is electrum on? Utilities' switch while it is there, else this module's own setting. Never throws. */
 export function electrumOn(g = globalThis.game) {

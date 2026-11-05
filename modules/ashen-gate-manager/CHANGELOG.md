@@ -1,6 +1,14 @@
+## 0.111.7 — 2026-11-05
+
+Fix: Modules > Player Dock / GM Dock. The Dock's form now gets a bounded pane and scrolls inside it with its own Cancel / Save Changes footer pinned (CSS only). Text: the GM dock layout's Utilities tooltip no longer mentions shops (they moved to Merchants); it reads "Open Utilities: party stash, Award Gold, group rolls and conditions", the same as the Dock's and Utilities' entries. No settings or saved data change.
+
 ## 0.111.5 — 2026-11-05
 
-Fix: Modules > Player Dock / GM Dock. The Dock's form now gets a bounded pane and scrolls inside it with its own Cancel / Save Changes footer pinned (CSS only). Also text: the GM dock layout's Utilities tooltip no longer mentions shops (they moved to Merchants). It now reads "Open Utilities: party stash, Award Gold, group rolls and conditions", the same as the Dock's and Utilities' entries. No settings or saved data change.
+**Sync no longer stops on an older Renown.** Previewing a Sync that carries a Renown (factions) file, with a Renown too old to update existing records, threw "notes is not defined" instead of showing the plan. The note that Renown needs an update was written to a list that was not passed in.
+
+- **Fixed:** the Sync plan now receives its notes list when it plans the records other modules own, so the "Renown needs an update to refresh existing factions and deities" note appears on the Sync page and the preview completes.
+- **Check in Forge:** with a Renown that does not offer update mode (or a test world where it is disabled), choose a package folder or ZIP that includes a factions file with ids already in the world, open Sync, and press the preview: the plan lists the factions as untouched and shows the note; no error toast.
+- **Tests:** a mocked planSync with an older Renown stand-in.
 
 ## 0.111.4 — 2026-11-05
 
