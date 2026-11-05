@@ -122,6 +122,21 @@ test('player Individual view: own materials, professions with XP, known recipes 
  assert.doesNotMatch(h,/data-id="gm"/);
 });
 
+test('0.48.2: a Craft the crafter cannot afford is disabled on the card with the reason; with enough gold it is offered again',async()=>{
+ const wallet=belwar.system.currency,poor={pp:0,gp:5,ep:0,sp:0,cp:0};
+ try{
+  belwar.system.currency=poor;
+  let h=await html('individual');
+  assert.doesNotMatch(h,/data-action="craft" data-id="REC-TEST-SALVE"/,'no live Craft button while the 20 gp fee cannot be paid');
+  assert.match(h,/<button type="button" class="ag-btn" disabled><i class="fa-solid fa-hammer" aria-hidden="true"><\/i> Craft<\/button><span class="agl-reason">[^<]*can.t pay the 20 gp fee \(has 5 gp\)/);
+  await assert.rejects(()=>api.craft(belwar,'REC-TEST-SALVE',{confirm:false}),/can.t pay the 20 gp fee/);
+  assert.deepEqual(belwar.system.currency,poor,'the refusal wrote no coins');
+  belwar.system.currency=wallet;
+  h=await html('individual');
+  assert.match(h,/data-action="craft" data-id="REC-TEST-SALVE"/,'enough gold: Craft is offered');
+ }finally{belwar.system.currency=wallet;}
+});
+
 test('player learns from their own inventory; learning another player’s item is refused',async()=>{
  await app._click('learn-recipe','belwar:btea',{actor:'belwar'});
  assert.deepEqual(belwar.flags['ashen-gate-profession-ledger'].knownRecipes,['REC-TEST-SALVE','REC-TEST-TEA']);
