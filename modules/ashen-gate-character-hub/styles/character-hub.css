@@ -406,7 +406,7 @@
 .agch-app .agch-kv__row > dt { padding-right: var(--ag-space-4); }
 .agch-app .agch-kv__row:nth-child(even) > dt, .agch-app .agch-kv__row:nth-child(even) > dd { background: var(--ag-row-alt); }
 /* 0.30.0: Professions under Proficiencies; the whole box jumps to Ashen Gate → Professions.
-   0.76.7: back to one profession per line (icon, then "Name - Tier - Level n"): a single column, no grid and no chips; the text wraps
+   0.76.8: back to one profession per line (icon, then "Name - Tier - Level n"): a single column, no grid and no chips; the text wraps
    at spaces inside its row (and breaks only a word too long for the row), so nothing is cut off at a narrow width. */
 .agch-app .agch-profwrap { min-width: 0; }
 .agch-app .agch-profbox { display: block; width: 100%; min-height: 0; padding: 0; border: 1px solid var(--ag-border); border-radius: var(--ag-radius); overflow: hidden; background: transparent; color: var(--ag-text); text-align: left; font: inherit; cursor: pointer; }

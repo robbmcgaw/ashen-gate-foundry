@@ -1,5 +1,5 @@
 /**
- * 0.76.7: the Overview Professions box is one profession per line again (icon, then "Name - Tier - Level n"): no grid, no chips,
+ * 0.76.8: the Overview Professions box is one profession per line again (icon, then "Name - Tier - Level n"): no grid, no chips,
  * wraps inside the row. Mocked Foundry: proves the markup and CSS text, not how it lays out in Forge.
  */
 import test from 'node:test';

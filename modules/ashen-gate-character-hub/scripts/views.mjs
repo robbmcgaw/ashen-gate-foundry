@@ -88,7 +88,7 @@ export const professionIcon = p => PROFESSION_ICONS.find(([re]) => re.test(Strin
 export const professionLine = p => [p.name, p.tier, `Level ${p.level}`].filter(Boolean).join(' - ');
 /** 0.74.3: the spoken form for the button's aria-label ("Archaeology, Apprentice, Level 1"); the tier is left out when the Ledger gives none. */
 export const professionSpoken = p => [p.name, p.tier, `Level ${p.level}`].filter(Boolean).join(', ');
-/** 0.76.7: one row per profession, as in 0.74.1: the icon and one line of text, "Name - Tier - Level n" (wraps inside the row on a narrow card). */
+/** 0.76.8: one row per profession, as in 0.74.1: the icon and one line of text, "Name - Tier - Level n" (wraps inside the row on a narrow card). */
 export const professionCell = p => `<span class="agch-profbox__row"><i class="${professionIcon(p)} agch-profbox__icon" aria-hidden="true"></i><span class="agch-profbox__name">${esc(professionLine(p))}</span></span>`;
 
 /**
