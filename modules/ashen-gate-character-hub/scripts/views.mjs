@@ -88,8 +88,8 @@ export const professionIcon = p => PROFESSION_ICONS.find(([re]) => re.test(Strin
 export const professionLine = p => [p.name, p.tier, `Level ${p.level}`].filter(Boolean).join(' - ');
 /** 0.74.3: the spoken form for the button's aria-label ("Archaeology, Apprentice, Level 1"); the tier is left out when the Ledger gives none. */
 export const professionSpoken = p => [p.name, p.tier, `Level ${p.level}`].filter(Boolean).join(', ');
-/** 0.74.3: one cell: the icon, the name on its own line, then the tier and level as kit badges (the Ledger's tier look: .ag-badge) that wrap as a group. */
-export const professionCell = p => `<span class="agch-profbox__row"><i class="${professionIcon(p)} agch-profbox__icon" aria-hidden="true"></i><span class="agch-profbox__text"><span class="agch-profbox__name">${esc(p.name)}</span><span class="agch-profbox__tags">${p.tier ? `<span class="ag-badge ag-badge--accent agch-profbox__tier">${esc(p.tier)}</span>` : ''}<span class="ag-badge agch-profbox__level">Level ${esc(p.level)}</span></span></span></span>`;
+/** 0.76.7: one row per profession, as in 0.74.1: the icon and one line of text, "Name - Tier - Level n" (wraps inside the row on a narrow card). */
+export const professionCell = p => `<span class="agch-profbox__row"><i class="${professionIcon(p)} agch-profbox__icon" aria-hidden="true"></i><span class="agch-profbox__name">${esc(professionLine(p))}</span></span>`;
 
 /**
  * Professions under Proficiencies (0.30.0): read from the Profession Ledger (knownProfessions; this module keeps none of
