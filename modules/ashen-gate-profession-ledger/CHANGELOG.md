@@ -1,3 +1,11 @@
+## 0.48.3 — 2026-11-05
+
+**Faster character recipe list.** The list of a character's known recipes opens about 25 to 40 times faster in a big world.
+
+- **Why it was slow.** Every recipe card worked out "who has what" by reading every Item of every party member again, so 99 known recipes read the party's Items 99 times. The list now reads each character's Items once for the whole pass (and only for that pass), and works out the name an ingredient looks for once per ingredient instead of once per Item.
+- **Measured** (mocked, 6 characters with 120 Items each, 99 recipes of 4 ingredients, 400 materials): 855 ms before, 22 ms after. Nothing else changes: the same recipes, the same "own" and "party" counts, the same allocations in the same order (a new test compares the plan with the old rule for every recipe and crafter).
+- Tests are mocked Foundry. Check in Forge: open the Individual tab of a character who knows many recipes and press Refresh or switch characters; the list should appear at once.
+
 ## 0.48.2 — 2026-11-05
 
 **A Craft the character cannot afford is now disabled on the recipe card, with the reason beside it.** Since 0.48.0 the crafting fee is checked when you press Craft, but the card still offered a live Craft button to a character who could not pay and only refused after the click.

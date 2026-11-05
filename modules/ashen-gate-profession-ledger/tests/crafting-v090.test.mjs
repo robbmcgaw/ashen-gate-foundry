@@ -122,7 +122,7 @@ test('player Individual view: own materials, professions with XP, known recipes 
  assert.doesNotMatch(h,/data-id="gm"/);
 });
 
-test('0.48.2: a Craft the crafter cannot afford is disabled on the card with the reason; with enough gold it is offered again',async()=>{
+test('0.48.3: a Craft the crafter cannot afford is disabled on the card with the reason; with enough gold it is offered again',async()=>{
  const wallet=belwar.system.currency,poor={pp:0,gp:5,ep:0,sp:0,cp:0};
  try{
   belwar.system.currency=poor;

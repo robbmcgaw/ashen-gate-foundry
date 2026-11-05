@@ -6,7 +6,7 @@ import {DRAFT_RECIPE_LABEL_DEFAULTS,RECIPE_LABEL_MAX,recipeLabelsOf,resolveRecip
 import {isTestPlayer} from './ag-test-players.mjs';
 import {PLAYER_ACCESS_CONTRACT,PLAYER_ACCESS_SETTING,playerAccessAllowed,assertPlayerAccess,accessState,setPlayerAccess} from './player-access.mjs';
 import {lookupWorldDefinition,readWorldDefinition,isActiveDefinition,definitionSource} from './definition-lookup.mjs';
-import {planCraft,craftBlockers,feeBlocker,executeCraft,executeConsume,craftResultData,materialStock,tierLabel,ConsentBroker} from './crafting.mjs';
+import {planCraft,craftBlockers,feeBlocker,executeCraft,executeConsume,craftResultData,materialStock,memoStock,tierLabel,ConsentBroker} from './crafting.mjs';
 import {ENCHANT_FLAG,TABLE_RULE,isGmApplied,hasBringFilter,bringCandidates,bringBlocker,requestRecord,enchantOf} from './enchanting.mjs';
 import {tierBadge} from './tier-style.mjs';
 import {FAVORITES_FLAG,favoritesOf,planFavorite,favoritesFirst,filterFavorites} from './favorites.mjs';
@@ -42,7 +42,7 @@ import {adoptDock} from './ag-dock-register.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const ID='ashen-gate-profession-ledger';
-const VERSION='0.48.2';
+const VERSION='0.48.3';
 const MAX_PROFESSION_LEVEL=16;
 /** Called on the GM client whenever a gather or craft chat card offers an XP award. Nothing listens yet:
  * this is the seam for later automation. Payload: {kind, actorId, professionId, professionName, suggested, messageId, ...};
@@ -576,12 +576,13 @@ function partyMaterials(actors,lib){
 }
 
 /** Everything the crafting UI needs for one recipe and one crafter. */
-function craftContext(actor,recipe,lib){
+function craftContext(actor,recipe,lib,shared=null){
   let result=resultDocument(recipe);
   // 0.37.12: a player whose client cannot read the world Item crafts through the GM client; the preview only names what is made.
   if(!result&&!game.user.isGM){const pv=previewOf(actor,recipe.id);if(pv?.result)result={name:pv.result.name,img:pv.result.img,viaGm:true};}
   const blockers=craftBlockers({recipe,crafter:actor,knownIds:knownRecipesOf(actor),result,label:recipeWord(recipe,{capitalize:false})});
-  const plan=planCraft(recipe,actor,partyActors(),{materialDefs:lib.materials,playerView:!game.user.isGM,nameOf:ing=>ingredientName(ing,lib)});
+  // `shared` ({party, stockOf}) is made once per window pass that lists many recipes, so the party's Items are read once, not once per recipe.
+  const plan=planCraft(recipe,actor,shared?.party??partyActors(),{materialDefs:lib.materials,playerView:!game.user.isGM,nameOf:ing=>ingredientName(ing,lib),stockOf:shared?.stockOf??null});
   // 0.48.2: a craft whose fee the crafter cannot pay is refused, so its Craft button is disabled with the reason (not offered, then refused).
   // Only a Craft pays the fee (an enchantment is an activity too); an activity shows its gold cost and the GM collects it.
   if(!blockers.length&&plan.ready&&!isActivity(recipe)){const cantPay=feeBlocker(actor,extraCost(recipe));if(cantPay)blockers.push(cantPay);}
@@ -1796,11 +1797,11 @@ function professionCard(actor,p,{lastAward=null,favorite=null}={}){
 function characterPanel(actor,lib,{closed=new Set(),lastAward=null,surface='app',favOnly=false}={}){
   const fav=favoritesOf(actor),favRec=new Set(fav.recipes),favProf=new Set(fav.professions),canFav=owned(actor)&&!isLevelBackup(actor);
   const profs=favoritesFirst(professionsOf(actor),favProf,p=>p.sourceId),mats=materialsOf(actor,lib);
-  const known=knownRecipesOf(actor);
+  const known=knownRecipesOf(actor),shared={party:partyActors(),stockOf:memoStock({playerView:!game.user.isGM})};
   const allKnown=known.map(id=>partyRecipeDefinition(id,lib)).filter(Boolean);
   const favShown=allKnown.filter(r=>favRec.has(r.id));
   const knownRows=filterFavorites(favoritesFirst(allKnown,favRec,r=>r.id),favRec,favOnly&&canFav,r=>r.id).map(recipe=>({group:professionLabel(recipe),recipe,order:favProf.has(recipe.professionId)?-1:0,
-    html:recipeRow(recipe,lib,{actor,craft:craftContext(actor,recipe,lib),knownBy:[actor],showStatus:game.user.isGM,favorite:canFav?{on:favRec.has(recipe.id)}:null,collapsible:true})}));
+    html:recipeRow(recipe,lib,{actor,craft:craftContext(actor,recipe,lib,shared),knownBy:[actor],showStatus:game.user.isGM,favorite:canFav?{on:favRec.has(recipe.id)}:null,collapsible:true})}));
   const hiddenKnown=known.length-allKnown.length;
   // 0.36.0: entries of the known-recipes list that the catalog no longer has (everyone sees the count; only the GM gets the button).
   const gone=missingRecipeCount({known,knownRaw:Array.isArray(actor.flags?.[ID]?.knownRecipes)?actor.flags[ID].knownRecipes:null,recipes:lib.recipes,exactCatalog:game.user.isGM});

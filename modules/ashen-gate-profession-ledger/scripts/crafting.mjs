@@ -21,25 +21,38 @@ export const tierLabel=tier=>{const key=Object.keys(ACCESS_LEVELS).find(k=>norm(
 export function materialStock(actor,{playerView=false}={}){
   return inventory(actor).filter(i=>i.qty>0&&(!i.category||i.category==='Material')&&(!i.sourceId||i.sourceId.startsWith('MAT-'))&&(!playerView||playerSafeItem(i)));
 }
-function matches(item,ing,materialDefs){
-  if(ing.materialId&&item.sourceId)return item.sourceId===ing.materialId;
-  if(item.sourceId)return false;
-  // Untagged legacy Items only match by the ingredient's (or catalog) display name, never by an ID.
-  const expected=(ing.name&&ing.name!==ing.materialId?ing.name:null)??materialDefs.find(m=>m.id===ing.materialId)?.name;
-  return Boolean(expected)&&norm(item.name)===norm(expected);
+/**
+ * A `stockOf` for planCraft that reads each Actor's Items once. A window that plans many recipes in one pass (the character's
+ * recipe list) makes one of these for that pass and drops it afterwards, so the snapshot cannot outlive the render it was taken for.
+ */
+export function memoStock({playerView=false}={}){
+  const seen=new Map();
+  return actor=>{let list=seen.get(actor);if(!list){list=materialStock(actor,{playerView}).map(i=>({...i,normName:norm(i.name)}));seen.set(actor,list);}return list;};
+}
+/** Does an Item count toward this ingredient? Built once per ingredient: the name to look for is worked out on first use, not per Item. */
+function ingredientMatcher(ing,materialDefs){
+  let ready=false,want=false,expected='';
+  return item=>{
+    if(ing.materialId&&item.sourceId)return item.sourceId===ing.materialId;
+    if(item.sourceId)return false;
+    // Untagged legacy Items only match by the ingredient's (or catalog) display name, never by an ID.
+    if(!ready){const raw=(ing.name&&ing.name!==ing.materialId?ing.name:null)??materialDefs.find(m=>m.id===ing.materialId)?.name;ready=true;want=Boolean(raw);expected=norm(raw);}
+    return want&&(item.normName??norm(item.name))===expected;
+  };
 }
 
 /**
  * Who has what for a recipe. The crafter's own Items are used first, then other party members'.
  * `contributors` lists the other Actors whose Items may be requested. Never mutates anything.
  */
-export function planCraft(recipe,crafter,contributors=[],{materialDefs=[],playerView=false,nameOf=ing=>ing.name}={}){
+export function planCraft(recipe,crafter,contributors=[],{materialDefs=[],playerView=false,nameOf=ing=>ing.name,stockOf=null}={}){
   const actors=[crafter,...contributors.filter(a=>a&&a.id!==crafter?.id)];
-  const stock=actors.flatMap(actor=>materialStock(actor,{playerView}).map(i=>({...i,actor,left:i.qty})));
+  const stockFor=stockOf??(actor=>materialStock(actor,{playerView}));
+  const stock=actors.flatMap(actor=>stockFor(actor).map(i=>({...i,actor,left:i.qty})));
   const requirements=[],allocations=[];
   for(const ing of recipe?.ingredients??[]){
     let needed=ing.quantity;
-    const hits=stock.filter(s=>matches(s,ing,materialDefs));
+    const hits=stock.filter(ingredientMatcher(ing,materialDefs));
     const own=hits.filter(s=>s.actor.id===crafter.id).reduce((n,s)=>n+s.left,0);
     const party=hits.reduce((n,s)=>n+s.left,0);
     for(const s of hits){
