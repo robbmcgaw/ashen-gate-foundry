@@ -18,6 +18,7 @@ export const PARTS = [
   {key: 'combat', label: 'Combat', core: true},
   {key: 'inventory', label: 'Inventory: character items', core: true},
   {key: 'partyStash', label: 'Inventory: party stash', partner: 'ashen-gate-utilities', partnerLabel: 'Utilities'},
+  {key: 'partyFund', label: 'Inventory: Party Fund', partner: 'ashen-gate-party-fund', partnerLabel: 'Party Fund'},
   {key: 'magic', label: 'Magic', core: true},
   {key: 'features', label: 'Features', core: true},
   {key: 'effects', label: 'Effects', core: true},

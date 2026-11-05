@@ -41,7 +41,6 @@ export const SOCKETS = {
 /** Socket keys saved by 0.47.0 (Other 1 to 4) read as Tack 1 to 4. */
 const LEGACY_SOCKET_KEYS = {tack1: 'other1', tack2: 'other2', tack3: 'other3', tack4: 'other4'};
 export const socketLabel = (kind, key) => SOCKETS[kind]?.find(s => s.key === key)?.label ?? key;
-export const socketName = (kind, key) => SOCKETS[kind]?.find(s => s.key === key)?.name ?? key;
 const FLAG = 'companionSlots', LEGACY_FLAG = 'companions';
 const refuse = error => ({ok: false, error});
 /** Level backup copies (0.27.0) are not playable characters: never a companion target. */

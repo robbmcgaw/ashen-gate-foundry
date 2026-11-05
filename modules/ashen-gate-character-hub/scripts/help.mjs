@@ -4,7 +4,7 @@ import {MODULE_ID, esc} from './constants.mjs';
 
 /** Ashen Gate modules the Hub works with, for the About lines in Help. */
 export const PARTNER_MODULES = ['ashen-gate-manager', 'ashen-gate-profession-ledger', 'ashen-gate-skill-trees', 'ashen-gate-cinders', 'ashen-gate-factions',
-  'ashen-gate-quest-manager', 'ashen-gate-locations', 'ashen-gate-headquarters', 'ashen-gate-utilities'];
+  'ashen-gate-quest-manager', 'ashen-gate-locations', 'ashen-gate-headquarters', 'ashen-gate-utilities', 'ashen-gate-party-fund'];
 /** "About": the Hub's version and each active partner module's version (read from Foundry's module list only). */
 export function aboutHtml(modules = globalThis.game?.modules) {
   const mod = id => { try { return modules?.get?.(id) ?? null; } catch { return null; } };

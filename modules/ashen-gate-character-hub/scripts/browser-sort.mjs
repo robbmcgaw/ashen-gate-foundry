@@ -274,8 +274,3 @@ export async function selectSorted(Base, options, kind, selection = {min: 1, max
   return picked?.size ? [...picked] : [];
 }
 
-/** The single-pick form kept for callers that want one uuid (or null). */
-export async function selectOneSorted(Base, options, kind) {
-  const picked = await selectSorted(Base, options, kind, {min: 1, max: 1});
-  return picked === undefined ? undefined : (picked[0] ?? null);
-}
