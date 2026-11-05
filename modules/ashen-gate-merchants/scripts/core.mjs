@@ -1,6 +1,6 @@
 /** Ashen Gate | Merchants: pure rules for shops, services, merchant lists, the party purse and coin exchange. No Foundry globals. */
 export const ID = 'ashen-gate-merchants';
-export const VERSION = '0.1.1';
+export const VERSION = '0.1.2';
 /** The namespace these records lived under before Shops and Party Fund became their own module (Ashen Gate | Utilities up to 0.48.1). Read only. */
 export const LEGACY_ID = 'ashen-gate-utilities';
 export const escapeHTML = x => String(x ?? '').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -380,9 +380,9 @@ export function normalizeShop(raw = {}, {electrum = false} = {}) {
 }
 
 /* Services: one registry entry per type. Only the Bank for now. */
-export const BANK_DEPRECATED = 'Bank services are deprecated (exchange only): players change coins in Merchants → Party Fund. A Bank still imports and works.';
+export const BANK_DEPRECATED = 'Bank services are deprecated (exchange only): players change coins in the Party Fund module. A Bank still imports and works.';
 export const SERVICE_TYPES = Object.freeze({
-  // 0.25.0: deprecated. Players change coins in Merchants → Party Fund; a Bank keeps importing and working (exchange only).
+  // 0.25.0: deprecated. Players change coins in the Party Fund module; a Bank keeps importing and working (exchange only).
   bank: Object.freeze({id: 'bank', label: 'Bank', defaults: () => ({feePercent: 0}), deprecated: BANK_DEPRECATED,
     checkSettings(s = {}) {
       const fee = s.feePercent === undefined ? 0 : Number(s.feePercent);
