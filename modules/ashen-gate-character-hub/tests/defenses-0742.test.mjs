@@ -142,6 +142,6 @@ test('Professions CSS: two columns, one column in a narrow container, names wrap
 
 test('version strings', () => {
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(VERSION, '0.76.4'); assert.equal(m.version, '0.76.4');
-  assert.match(m.download, /ashen-gate-character-hub-v0\.76\.4\/ashen-gate-character-hub\.zip$/);
+  assert.equal(VERSION, '0.76.6'); assert.equal(m.version, '0.76.6');
+  assert.match(m.download, /ashen-gate-character-hub-v0\.76\.6\/ashen-gate-character-hub\.zip$/);
 });

@@ -4,6 +4,7 @@
  */
 import {esc} from './constants.mjs';
 import {btn} from './buttons.mjs';
+import {withManeuvers} from './maneuvers.mjs';
 import {inventoryData, combatData, spellsData, featuresData} from './items.mjs';
 import {partyStashHtml, partyStashUsable, electrumHidden} from './partners.mjs';
 import {headerData} from './data.mjs';
@@ -134,8 +135,8 @@ function purseHtml(ctx, d) {
   // Electrum follows Utilities' "Use electrum" (off: no ep box, unless the character still has some: then it shows dimmed).
   const offEp = electrumHidden(), coins = d.currency.filter(c => !(offEp && c.key === 'ep' && !c.value));
   const coinBox = c => { const dim = offEp && c.key === 'ep';
-    return `<label class="agch-coin agch-coin--${esc(c.key)}${dim ? ' is-off' : ''}"${dim ? ' data-tooltip="Electrum is off in Utilities. This character still has some; the GM can convert it there."' : ` data-tooltip="${esc(c.label)}"`}>${coinIcon(c.key)}<span>${esc(c.abbr)}</span><input type="number" min="0" step="1"${dim ? ` max="${c.value}"` : ''} data-edit="currency" data-key="${esc(c.key)}" value="${c.value}" aria-label="${esc(c.label)}"${off ? ' disabled' : ''}></label>`; };
-  return `<div class="agch-purse"><div class="agch-currency agch-coins" role="group" aria-label="Currency">${coins.map(coinBox).join('')}</div>${weightBar(d.encumbrance)}</div>${offEp && coins.some(c => c.key === 'ep') ? '<p class="agch-muted agch-ep-off">Electrum is off in Utilities: it only shows because this character still has some. The GM can convert it there.</p>' : ''}`;
+    return `<label class="agch-coin agch-coin--${esc(c.key)}${dim ? ' is-off' : ''}"${dim ? ' data-tooltip="Electrum is off in Utilities. This character still has some; you can lower it but not add any."' : ` data-tooltip="${esc(c.label)}"`}>${coinIcon(c.key)}<span>${esc(c.abbr)}</span><input type="number" min="0" step="1"${dim ? ` max="${c.value}"` : ''} data-edit="currency" data-key="${esc(c.key)}" value="${c.value}" aria-label="${esc(c.label)}"${off ? ' disabled' : ''}></label>`; };
+  return `<div class="agch-purse"><div class="agch-currency agch-coins" role="group" aria-label="Currency">${coins.map(coinBox).join('')}</div>${weightBar(d.encumbrance)}</div>${offEp && coins.some(c => c.key === 'ep') ? '<p class="agch-muted agch-ep-off">Electrum is off in Utilities: it only shows because this character still has some. You can lower it but not add any.</p>' : ''}`;
 }
 
 function inventoryTab(ctx, d = inventoryData(ctx.actor)) {
@@ -178,7 +179,7 @@ function inventoryTab(ctx, d = inventoryData(ctx.actor)) {
 
 /** Inventory: this character's items, or (toggle) the Utilities party stash and purse. Players only get the views shown to them. */
 function inventoryShell(ctx) {
-  const mine = canSee('inventory'), stash = canSee('partyStash');
+  const mine = canSee('inventory'), stash = canSee('partyStash') || canSee('partyFund');
   const party = stash && (ctx.sheet?.invView === 'party' || !mine), d = party ? null : inventoryData(ctx.actor);
   const seg = (view, label, part) => `<button type="button" data-action="inv-view" data-view="${view}" data-ag-always role="radio" aria-checked="${(view === 'party') === party}">${esc(label)}${hiddenBadge(part)}</button>`;
   const segs = mine && stash ? `<div class="ag-segmented agch-seg" role="radiogroup" aria-label="Whose items">${seg('character', 'Character', 'inventory')}${seg('party', 'Party stash', 'partyStash')}</div>` : '';
@@ -275,8 +276,9 @@ function featuresTab(ctx) {
   const rowHidden = r => hiddenSet.has(originGroupKey(origins.get(r.id)));
   const visible = hiddenSet.size ? all.filter(r => !rowHidden(r)) : all, shown = filterRows(visible, f);
   const hideBtn = g => g.section === 'profession' && !off ? btn('group-hide', 'Hide', {kind: 'sm', icon: 'fa-solid fa-eye-slash', data: {key: g.key}, title: `Hide ${g.label} from this list (nothing is deleted)`, aria: `Hide ${g.label}`, extra: 'agch-sec__hide'}) : '';
-  const groups = group === 'origin' ? originGroups(sortRows(shown, sort), origins).map(g => ({...g, headEnd: hideBtn(g)})) : group === 'type' ? d.groups.map(g => ({key: g.key, label: g.label, items: sortRows(shown.filter(r => r.typeKey === g.key), sort)})).filter(g => g.items.length)
+  const groups0 = group === 'origin' ? originGroups(sortRows(shown, sort), origins).map(g => ({...g, headEnd: hideBtn(g)})) : group === 'type' ? d.groups.map(g => ({key: g.key, label: g.label, items: sortRows(shown.filter(r => r.typeKey === g.key), sort)})).filter(g => g.items.length)
     : orderGroups(groupRows(sortRows(shown, sort), group === 'none' ? () => null : GROUP_BY[group], {allLabel: 'All features'}), group);
+  const groups = withManeuvers(actor, groups0);   // 0.76.6: Battle Master maneuvers in their own "Maneuvers" group
   const one = g => sectionHtml(sectionKey('features', group === 'type' ? g.key : `${group}-${g.key}`), esc(g.label), list(g.items, columns, {card, expanded, listKey: `features-${group}-${g.key}`}), {headEnd: g.headEnd ?? ''});
   // 0.72.0: in the Origin view every profession's section sits under one collapsible "Professions" header (default open, remembered like the others).
   const profs = group === 'origin' ? groups.filter(g => g.section === 'profession') : [];
@@ -295,7 +297,7 @@ function featuresTab(ctx) {
 
 export const ITEM_TABS = [
   {id: 'combat', label: 'Combat', icon: 'fa-solid fa-khanda', render: combatTab, parts: ['combat']},
-  {id: 'inventory', label: 'Inventory', icon: 'fa-solid fa-sack', render: inventoryShell, parts: ['inventory', 'partyStash']},
+  {id: 'inventory', label: 'Inventory', icon: 'fa-solid fa-sack', render: inventoryShell, parts: ['inventory', 'partyStash', 'partyFund']},
   {id: 'magic', label: 'Magic', icon: 'fa-solid fa-wand-sparkles', render: magicTab, parts: ['magic']},
   {id: 'features', label: 'Features', icon: 'fa-solid fa-star', render: featuresTab, parts: ['features']}
 ];
