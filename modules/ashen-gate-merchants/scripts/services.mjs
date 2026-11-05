@@ -263,7 +263,7 @@ export function bindServiceView(win,content,view,again){
 export function serviceSettingsHTML(d){
  const t=serviceType(d.service?.type);
  if(!t)return `<p class="ag-notice ag-notice--warn">${icon('fa-triangle-exclamation')}<span>${E(UNKNOWN_TYPE)}: ${E(d.service?.type||'none')}. This Merchants version keeps it as it is and never shows it to players. Update Merchants to change it, or delete it.</span></p>`;
- // 0.25.0: the Bank is deprecated (exchange only); Merchants → Party Fund changes coins without a service.
+ // 0.25.0: the Bank is deprecated (exchange only); the Party Fund module changes coins without a service.
  const dep=t.deprecated?`<p class="ag-notice ag-notice--warn">${icon('fa-triangle-exclamation')}<span>${E(t.deprecated)} You can keep, present and import Banks; new campaigns don't need one.</span></p>`:'';
  return `<section class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">Service</h3></div>${dep}
  <div class="ag-form-grid"><label class="ag-field">Service type<select data-shop-field="serviceType">${Object.values(SERVICE_REGISTRY).map(x=>`<option value="${E(x.id)}"${x.id===t.id?' selected':''}>${E(x.label)}${x.deprecated?' (deprecated)':''}</option>`).join('')}</select><span class="ag-field__hint">Bank: changes coins at the standard rates (1 pp = 10 gp = 100 sp = 1000 cp). It has unlimited coins.</span></label></div>

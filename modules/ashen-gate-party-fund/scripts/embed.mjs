@@ -17,7 +17,7 @@ const error = e => { console.error(`[${ID}]`, e); globalThis.ui?.notifications?.
 
 /** HTML for one embed: a refusal note when this user may not see the purse, else the purse card with its move form. */
 export function embedHTML(state) {
-  if (!isGM() && !accessFor()) return emptyState('Party Fund unavailable', 'Merchants is hidden by the GM for now.');
+  if (!isGM() && !accessFor()) return emptyState('Party Fund unavailable', 'Party Fund is hidden by the GM for now.');
   if (!isGM() && !fundEnabled()) return fundActor() ? emptyState('The Party Fund is off', 'Your GM has turned the Party Fund off for now.') : emptyState('No party purse yet', 'Your GM has not set up a party purse yet.');
   if (!fundActor()) return emptyState('No party purse yet', isGM() ? 'Create the party stash in Ashen Gate | Utilities first.' : 'Your GM has not set up a party purse yet.');
   const list = takers(), target = list.some(a => a.id === state.takeActorId) ? state.takeActorId : list[0]?.id;
