@@ -360,11 +360,16 @@ export function planMovement(me, view) {
   }
   const tryReach = (maxFt, dash) => {
     const map = view.reachFor(me, maxFt);
+    // The nearest cell (cheapest, then the lowest key) from which something reaches the target. Cells are tried in that order, so
+    // the first that works is the answer and the dearer ones are never scored.
+    const cells = [];
+    for (const [k, node] of map) if (!node.passOnly && node.prev) cells.push([k, node]);
+    cells.sort((a, b) => a[1].cost - b[1].cost || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
     let best = null;
-    for (const [k, node] of map) {
-      if (node.passOnly || !node.prev) continue;
+    for (const [k, node] of cells) {
       if (!bestOption(me, opts, target, view, node.cell)) continue;
-      if (!best || node.cost < best.node.cost || (node.cost === best.node.cost && k < best.k)) best = {k, node, map};
+      best = {k, node, map};
+      break;
     }
     if (best) return {kind: 'move', target, path: pathTo(best.map, best.node.cell), dash, ft: best.node.cost, why: `${picked.why}; moves ${best.node.cost} ft${dash ? ' (Dash)' : ''} into range`};
     return {map};
