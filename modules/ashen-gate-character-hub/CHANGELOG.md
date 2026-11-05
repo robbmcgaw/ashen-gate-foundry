@@ -1,3 +1,11 @@
+## 0.76.6 — 2026-11-05
+
+Feature: a **Maneuvers** group in the Features tab.
+
+- A character with Battle Master maneuvers sees them together under a **Maneuvers** subheader, right after the group they came from (Class Feature), with the same columns, star, expand arrow, Use button and sorting as the other rows. Each maneuver shows once.
+- A maneuver is found by dnd5e's own data: feature type Class with subtype Maneuver, else granted by the Maneuver Options feature, else an identifier starting `maneuver-`. Only when none of that exists, and only on a character with a Fighter class, a name starting `Maneuver:` counts.
+- No maneuvers: nothing changes and no empty subheader. Maneuver Options itself stays in the normal list.
+
 ## 0.76.4 — 2026-11-05
 
 Text is at least 13 px; the Standard skin's control edges are clearer.

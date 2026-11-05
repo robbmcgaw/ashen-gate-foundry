@@ -4,6 +4,7 @@
  */
 import {esc} from './constants.mjs';
 import {btn} from './buttons.mjs';
+import {withManeuvers} from './maneuvers.mjs';
 import {inventoryData, combatData, spellsData, featuresData} from './items.mjs';
 import {partyStashHtml, partyStashUsable, electrumHidden} from './partners.mjs';
 import {headerData} from './data.mjs';
@@ -275,8 +276,9 @@ function featuresTab(ctx) {
   const rowHidden = r => hiddenSet.has(originGroupKey(origins.get(r.id)));
   const visible = hiddenSet.size ? all.filter(r => !rowHidden(r)) : all, shown = filterRows(visible, f);
   const hideBtn = g => g.section === 'profession' && !off ? btn('group-hide', 'Hide', {kind: 'sm', icon: 'fa-solid fa-eye-slash', data: {key: g.key}, title: `Hide ${g.label} from this list (nothing is deleted)`, aria: `Hide ${g.label}`, extra: 'agch-sec__hide'}) : '';
-  const groups = group === 'origin' ? originGroups(sortRows(shown, sort), origins).map(g => ({...g, headEnd: hideBtn(g)})) : group === 'type' ? d.groups.map(g => ({key: g.key, label: g.label, items: sortRows(shown.filter(r => r.typeKey === g.key), sort)})).filter(g => g.items.length)
+  const groups0 = group === 'origin' ? originGroups(sortRows(shown, sort), origins).map(g => ({...g, headEnd: hideBtn(g)})) : group === 'type' ? d.groups.map(g => ({key: g.key, label: g.label, items: sortRows(shown.filter(r => r.typeKey === g.key), sort)})).filter(g => g.items.length)
     : orderGroups(groupRows(sortRows(shown, sort), group === 'none' ? () => null : GROUP_BY[group], {allLabel: 'All features'}), group);
+  const groups = withManeuvers(actor, groups0);   // 0.76.6: Battle Master maneuvers in their own "Maneuvers" group
   const one = g => sectionHtml(sectionKey('features', group === 'type' ? g.key : `${group}-${g.key}`), esc(g.label), list(g.items, columns, {card, expanded, listKey: `features-${group}-${g.key}`}), {headEnd: g.headEnd ?? ''});
   // 0.72.0: in the Origin view every profession's section sits under one collapsible "Professions" header (default open, remembered like the others).
   const profs = group === 'origin' ? groups.filter(g => g.section === 'profession') : [];
