@@ -14,7 +14,7 @@
  */
 import {MODULE_ID, BLOCKED_STATUSES, canonical, equal, flatten, getPath, isPlainObject, exportedFields, baselineFields, validatePackage} from './core.js';
 import {canonicalDefinition} from './source-projection.mjs';
-import {itemKeys, ITEM_FLAG, ACTOR_ITEMS_FLAG, ITEM_PLAY_STATE, ITEM_SKIP, itemLeaves, keyOf} from './actor-update.js';
+import {itemKeys, ITEM_FLAG, ACTOR_ITEMS_FLAG, ITEM_PLAY_STATE, itemLeaves, keyOf} from './actor-update.js';
 import {effectDefinition, effectCreateData, effectFields, liveEffectValue, effectFlagOf, upgradeBaseline, upgradeEffectChanges} from './item-effects.js';
 import {resultMatches, resultCreateData} from './table-results.js';
 import {wantsSmartIcon, plannerIcon} from './smart-icons.js';

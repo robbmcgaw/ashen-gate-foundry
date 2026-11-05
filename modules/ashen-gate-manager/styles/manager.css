@@ -19,7 +19,7 @@
 .agm-tech{display:inline-block;margin-top:.15rem;font-size:var(--ag-text-sm)}
 .agm-tech>summary{cursor:pointer;color:var(--ag-ink-muted,inherit)}
 .agm-tech[open]{display:block}
-.agm-details>summary,.agmanager-org-group>summary{cursor:pointer;margin:var(--ag-space-2) 0}
+.agmanager-org-group>summary{cursor:pointer;margin:var(--ag-space-2) 0}
 .agmanager-tiny{color:var(--ag-muted);font-size:var(--ag-text-sm);margin:var(--ag-space-1) 0}
 .agmanager-toggle{margin:var(--ag-space-1) 0}
 .agmanager-search-label{display:inline-flex;align-items:center;gap:var(--ag-space-2)}
