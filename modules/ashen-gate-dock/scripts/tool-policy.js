@@ -23,7 +23,6 @@ export const SCENE_CATALOG = Object.freeze([
   { id: 'regions', label: 'Regions', permissionNote: true, tools: [['select', 'Select Regions'], ['templateMode', 'Template Mode'], ['rectangle', 'Rectangle'], ['circle', 'Circle'], ['ellipse', 'Ellipse'], ['cone', 'Cone'], ['ring', 'Ring'], ['line', 'Line'], ['emanation', 'Emanation'], ['polygon', 'Polygon'], ['hole', 'Hole'], ['snap', 'Snap to Grid'], ['togglePalette', 'Region Palette'], ['clear', 'Clear Regions']] },
   { id: 'notes', label: 'Journal Notes', permission: ['NOTE_CREATE', 'Create Journal Notes'], tools: [['select', 'Select Notes'], ['journal', 'Create Notes'], ['toggle', 'Toggle Notes'], ['togglePalette', 'Note Palette'], ['clear', 'Clear Notes']] }
 ]);
-export const catalogGroup = id => SCENE_CATALOG.find(g => g.id === id) ?? null;
 /** Groups whose group-level visibility is the Region / Note switch (Interface section), not this policy. */
 export const SWITCHED_GROUPS = Object.freeze({ regions: 'hideRegionControls', notes: 'hideNoteControls' });
 
