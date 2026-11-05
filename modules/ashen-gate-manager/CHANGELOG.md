@@ -1,3 +1,14 @@
+## 0.112.0 — 2026-11-05
+
+**Faster import preview and Apply on big worlds, and faster Browse and icon picks.** No result, order or message changes.
+
+- Faster import preview. On a world of about 2,000 imported records, previewing a re-import took minutes because every record scanned every world document again. The preview now reads the world once, and Apply no longer rebuilds each document's baseline just to read its id. Measured on a mocked 1,980-record world: preview 3.5 min to 1.2 s, Apply 2.9 min to 2.5 s.
+- Faster Actor matching. Matching an Actor record to its world Actor reads the Actor's flags instead of copying the whole Actor for every record.
+- Faster Browse grouping. Sorting a grouped Browse list and the facet value lists no longer rebuild a collator on every comparison (grouped by Owner or Pack: about 125 ms to 11 ms at 2,400 rows).
+- Faster definition lookups. `resolve`, `list` and `readSource` on the definition reader find a record's rows by id in one step instead of scanning every row (listing 2,300 records: 44 ms to 12 ms).
+- Faster smart icon picks. The folder lists for an icon concept are built once per icon index, and a name word's forms once per record, not once per candidate file.
+- No settings or saved data change.
+
 ## 0.111.5 — 2026-11-05
 
 **Sync no longer stops on an older Renown.** Previewing a Sync that carries a Renown (factions) file, with a Renown too old to update existing records, threw "notes is not defined" instead of showing the plan. The note that Renown needs an update was written to a list that was not passed in.
