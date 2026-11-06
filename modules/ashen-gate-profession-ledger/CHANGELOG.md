@@ -1,3 +1,7 @@
+## 0.48.8 — 2026-11-06
+
+Recipe Catalog toolbar: one row at the default width. **Expand all** and **Collapse all** are one toggle button whose label says what a click does and flips with the state (it reads **Collapse all** while every folder is open, otherwise **Expand all**); the same toggle is on the Party tab's by-profession view and the player Catalog. **Filters (n)** still shows the number of filters in use, and **Open General Manager** stays at the right end. No settings or saved data change.
+
 ## 0.48.7 — 2026-11-06
 
 Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change.
