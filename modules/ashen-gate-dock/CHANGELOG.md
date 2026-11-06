@@ -1,3 +1,12 @@
+## 0.2.13 — 2026-11-06
+
+**Fix: Manager and Headquarters read as open at load, and their first click closed Monk's Token Bar.**
+
+- Cause (found in the code and reproduced with a mocked foreign window; not run live): entries without their own open-state check (Manager, Headquarters and every other launcher) are tracked by the Dock's window tracker. While an entry's `open()` ran, the tracker also learned any window that merely re-rendered at that moment (Monk's Token Bar refreshes itself) and stored its class and id as that entry's "signature". On the next load the open Token Bar matched the stored signature, so the entry read as open (pressed), and the first click closed the Token Bar; the second click opened the real window.
+- Now only a window that `open()` itself created (or returned) is learned. A window that merely re-rendered is never learned and is closed only if it is the single such window and nothing was created. A window with no id of its own is never matched by class name alone. Signatures are matched exactly (class name plus id).
+- Signatures stored by 0.2.12 and earlier may hold a foreign window, so they are not read; the Dock learns them again from your next clicks.
+- Tests are mocked Foundry (Monk's Token Bar was not run live); they prove logic, not the live Forge.
+
 ## 0.2.12 — 2026-11-06
 
 Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change.

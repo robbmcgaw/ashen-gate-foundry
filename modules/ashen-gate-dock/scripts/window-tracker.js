@@ -26,7 +26,8 @@ const RENDER_HOOKS = Object.freeze(['renderApplicationV2', 'renderApplication'])
 const CLOSE_HOOKS = Object.freeze(['closeApplicationV2', 'closeApplication']);
 /** The Dock's own windows are never an entry's window. */
 const IGNORED_IDS = new Set(['agm-dock-setup']);
-export const SIGNATURE_KEY = `${MODULE_ID}.windowSignatures`;
+// v2 (Dock 0.2.13): signatures learned by 0.2.12 and earlier could include another module's window (e.g. Monk's Token Bar), so they are not read any more.
+export const SIGNATURE_KEY = `${MODULE_ID}.windowSignatures.v2`;
 
 const isApp = app => Boolean(app) && typeof app === 'object' && typeof app.close === 'function' && app.hasFrame !== false && !IGNORED_IDS.has(app.id ?? app.options?.id);
 /** ApplicationV2 render states (14.367): RENDERING 1, RENDERED 2. A window that is still rendering counts as open (it is in the registry and about to show). */
@@ -41,7 +42,9 @@ export const signatureOf = app => {
   if (!ctor || ctor === 'Object') return null;
   const staticId = app.constructor?.DEFAULT_OPTIONS?.id;
   const own = typeof app.id === 'string' && app.id && !/-\d+$/.test(app.id) ? app.id : '';
-  return `${ctor}|${staticId ?? own}`;
+  const id = staticId ?? own;
+  // No id of its own: the class name alone would match any other module's window of that name, so it is never a signature (the instance is still tracked while it is open).
+  return id ? `${ctor}|${id}` : null;
 };
 
 export function createWindowTracker({
@@ -145,10 +148,14 @@ export function createWindowTracker({
       if (got.result === false && !got.fresh.length && !got.again.length) return false;
       waiting.delete(entry.id);
       if (!got.fresh.length && !got.again.length) waiting.set(entry.id, {before: new Set(instances()), until: now() + lateMs});
-      learn(entry.id, [...got.fresh, ...got.again]);
-      if (!got.fresh.length && got.again.length) {
+      // Only a window this open() created (fresh) or returned is ever learned or closed on evidence. A window that merely re-rendered while open()
+      // ran (another module's, say Monk's Token Bar refreshing itself) is not this entry's: it is acted on only when it is the single such window.
+      const strong = got.fresh.length ? [] : got.again.filter(a => a === got.result);
+      const weak = got.fresh.length || strong.length || got.again.length !== 1 ? [] : got.again;
+      learn(entry.id, [...got.fresh, ...strong]);
+      if (!got.fresh.length && (strong.length || weak.length)) {
         // It was already open: the click meant "close it". open() only re-rendered it.
-        await closeAll(got.again); tracked.delete(entry.id); emit(); return true;
+        await closeAll([...strong, ...weak]); tracked.delete(entry.id); emit(); return true;
       }
       if (got.fresh.length) tracked.set(entry.id, new Set(got.fresh));
       emit();
