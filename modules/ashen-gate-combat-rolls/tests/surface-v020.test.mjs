@@ -375,7 +375,7 @@ test('auto-close: closes about 4 seconds after a finished roll, Keep open stops 
   P.__panel.action('agp-menu'); P.__panel.syncCloser(); t.mock.timers.tick(10000); assert.notEqual(P.currentSession(), null, 'held while the menu is open');
   P.__panel.action('agp-menu'); P.__panel.syncCloser(); t.mock.timers.tick(4100); assert.equal(P.currentSession(), null);
   // a miss is finished too; a hit after Roll attack only is not
-  rolledDice = [3]; ctl = await rollAttack(mkActivity()); await click('agp-roll-both'); await ctl.promise; P.__panel.syncCloser(); assert.match(html(), /Damage not rolled because the attack missed\. Closes in 4 s\./);
+  rolledDice = [3]; ctl = await rollAttack(mkActivity()); await click('agp-roll-both'); await ctl.promise; P.__panel.syncCloser(); assert.match(html(), /Missed: no damage rolled\. Closes in 4 s\./);
   t.mock.timers.tick(4100); assert.equal(P.currentSession(), null);
   rolledDice = [15]; store.set('attackPanelRollChoice', 'attack'); ctl = await rollAttack(mkActivity()); await click('agp-roll-attack'); await ctl.promise; P.__panel.syncCloser();
   t.mock.timers.tick(20000); assert.equal(P.currentSession().step, 'result', 'waits for Roll damage'); P.__panel.cancel();
@@ -434,7 +434,11 @@ test('everything clickable is a real button; icon buttons are labelled; no statu
   const h = html();
   assert.doesNotMatch(h, /<(div|span|a|i)[^>]*(onclick|role="button")/);
   for (const m of h.matchAll(/<button type="button"[^>]*aria-label="([^"]+)"/g)) assert.ok(m[1]);
-  assert.match(h, /<button type="button" class="ag-btn ag-btn--ghost ag-btn--icon" data-action="agp-close" aria-label="Close"/);
+  // 0.8.5: no header close (the window close and the footer Cancel remain); the footer status is one line with the full text in a tooltip.
+  assert.doesNotMatch(h, /data-action="agp-close"/); assert.match(h, /data-action="agp-history" aria-label="History"/);
+  assert.match(h, /data-agp-status data-tooltip="[^"]+" data-tooltip-class="ag-tooltip">/);
+  const css0 = (await import('node:fs')).readFileSync(new URL('../styles/combat-rolls.css', import.meta.url), 'utf8');
+  assert.match(css0, /\.agp-ft-s \{[^}]*white-space:nowrap;overflow:hidden;text-overflow:ellipsis/);
   assert.match(h, /role="dialog" aria-label="History"/); assert.match(h, /aria-haspopup="menu"/);
   const src = ['attack-panel', 'surface-core', 'surface-view', 'visibility-core', 'reveal', 'target-facts'].map(f => ID && String((await_read(f)))).join('\n');
   assert.doesNotMatch(src.replace(/\/\*[\s\S]*?\*\//g, ''), /\b(Alpha|Beta|Preview)\b/);

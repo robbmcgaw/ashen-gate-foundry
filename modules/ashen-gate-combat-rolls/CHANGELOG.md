@@ -1,3 +1,9 @@
+## 0.8.5 — 2026-11-06
+
+Attack panel: fewer duplicate controls and a calmer footer. No settings or saved data change.
+- The panel header no longer has its own Close button. The window's close button and the footer Cancel/Close remain; Escape still closes an open menu first, then the panel (asking first when a roll is pending).
+- The footer status line is one line. Its hints are shorter ("Hit: roll damage, or close.", "Missed: no damage rolled.", "Ammunition and charges are used per attack."), a line that is still too long for a narrow panel ends in "…", and the full text is in the line's tooltip and is read in full by screen readers.
+
 ## 0.8.4 — 2026-11-06
 
 Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change.

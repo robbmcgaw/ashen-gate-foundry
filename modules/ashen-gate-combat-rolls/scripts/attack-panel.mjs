@@ -1349,8 +1349,8 @@ function surfaceFooter(s) {
   if (s.multi && finishedRoll(s)) { f.primary = {action: 'agp-multi-next', label: multi.left() > 1 ? 'Next attack' : 'Finish Multiattack'}; f.menu = []; }
   f.menuOpen = s.ui.menu === true && f.menu.length > 0;
   let note = '';
-  if (s.step === 'attack') note = rollChoice() === 'both' && hasDamage(s.activity) ? 'Remembers your last choice: Roll attack and damage.' : '';
-  else if (s.step === 'result' && hasDamage(s.activity)) note = a?.hit.overall === 'miss' ? 'Damage not rolled because the attack missed.' : 'It hit: roll damage now, or close.';
+  if (s.step === 'attack') note = rollChoice() === 'both' && hasDamage(s.activity) ? 'Last choice: attack and damage.' : '';
+  else if (s.step === 'result' && hasDamage(s.activity)) note = a?.hit.overall === 'miss' ? 'Missed: no damage rolled.' : 'Hit: roll damage, or close.';
   const arm = terminalState(s) && !pendingOf(s).length && autoCloseOn() && !closer.kept && !closer.paused;
   const status = s.ui.note || [note, statusLine({step: 'terminal', autoCloseOn: arm, kept: closer.kept})].filter(Boolean).join(' ');
   return {f, status};
@@ -1408,7 +1408,7 @@ function multiHTMLFor(s) {
   f.menuOpen = s.ui.menu === true && f.menu.length > 0;
   const used = actionUsed(s.actor);
   const ctx = used === null ? '' : contextHTML({facts: [{text: 'Action', dot: used ? 'used' : 'free'}], chips: []});
-  const status = s.ui.note || (r.phase === 'pick' ? 'Choose how to spend the action.' : r.phase === 'done' ? (closer.kept ? 'Stays open until you close it.' : autoCloseOn() ? `Closes in ${AUTO_CLOSE_MS / 1000} s.` : '') : r.pending ? 'Waiting for dnd5e…' : 'Each attack is used on its own: ammunition and charges are taken once per attack.');
+  const status = s.ui.note || (r.phase === 'pick' ? 'Choose how to spend the action.' : r.phase === 'done' ? (closer.kept ? 'Stays open until you close it.' : autoCloseOn() ? `Closes in ${AUTO_CLOSE_MS / 1000} s.` : '') : r.pending ? 'Waiting for dnd5e…' : 'Ammunition and charges are used per attack.');
   return surfaceHTML({step: 'multi', head: {img: s.activity?.img || s.item?.img, title: s.item?.name ?? 'Multiattack', line: [s.actor?.name, 'Multiattack'].filter(Boolean).join(' · '), gm: isGM(), historyOpen: s.ui.hist === true},
     body: `<form class="agp-form" id="agp-form" data-agp-form autocomplete="off">${ctx}${phaseBody(r, targetChoices())}</form>`, footer: f, status, pop: historyPop(s)});
 }
@@ -1539,7 +1539,7 @@ const remember = (key, value) => { try { game.settings.set(ID, key, value)?.catc
 export function runAction2(s, a, b = null) {
   const ui = s.ui;
   switch (a) {
-    case 'agp-cancel': case 'agp-close': return requestClose(s, {via: 'close'});
+    case 'agp-cancel': return requestClose(s, {via: 'close'});
     case 'agp-done': return requestClose(s, {via: 'done'});
     case 'agp-keep': closer.keep(); ui.menu = false; panel?.render(); return;
     case 'agp-back': backToResult(s); return;
