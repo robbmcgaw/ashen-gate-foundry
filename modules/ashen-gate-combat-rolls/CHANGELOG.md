@@ -1,3 +1,13 @@
+## 0.9.1 — 2026-11-06
+
+Wording and 2024 rules text pass. No settings or saved data change.
+- **Weapon mastery reminders** now match the 2024 rules: Cleave (once per turn, within your reach, no ability modifier to the damage), Nick (once per turn), Slow (on a hit that deals damage, no stacking), Topple (the Constitution save and its DC: 8 + Proficiency Bonus + the ability modifier you attacked with) and Vex (on a hit that deals damage).
+- **Condition reminders:** a Petrified target (attacks against it have Advantage) and a Grappled attacker (Disadvantage against anyone but the grappler) are now listed; Advantage and Disadvantage are capitalised everywhere in the panel, and the Invisible target line no longer says "see invisible".
+- **Roll at normal** names what it ignores: "(ignore Advantage)" or "(ignore Disadvantage)", not always Advantage.
+- **Maneuver prompt:** tags read Bonus Action and Action, and the note names Reactions.
+- **Help:** two stale pointers to a "Rolls" tab now say the Combat Rolls options; condition names in the Fail automatically hint are capitalised.
+- Tests are mocked Foundry; they prove the logic and the markup, not the live Forge.
+
 ## 0.9.0 — 2026-11-06
 
 Fighters get a Use a maneuver? prompt after a hit, so maneuvers are not forgotten. New client setting; no saved data changes.

@@ -98,7 +98,7 @@ export function maneuverHTML(m) {
   if (m.state === 'used') return `<section class="agp-sec agp-mv agp-mv--done" aria-label="Maneuver"><p class="agp-hint" role="status" aria-live="polite">${icon('fa-check')} Used ${E(m.name)}. It is posted to chat.</p></section>`;
   const busy = m.state === 'busy', off = o.disabled || busy;
   const btns = o.options.map(x => `<button type="button" class="ag-btn agp-mv-btn" data-action="agp-mv-use" data-agp-mv="${E(x.id)}"${off ? ' disabled' : ''}>Use ${E(x.name)} <span class="agp-mv-tag">${E(x.tag)}</span></button>`).join('');
-  const notes = [busy ? `Using ${m.name}…` : '', o.disabled ? o.reason : '', m.error ?? '', o.reactions.length ? `${andList(o.reactions)} ${o.reactions.length === 1 ? 'is a reaction' : 'are reactions'}, used on the enemy's turn.` : ''].filter(Boolean);
+  const notes = [busy ? `Using ${m.name}…` : '', o.disabled ? o.reason : '', m.error ?? '', o.reactions.length ? `${andList(o.reactions)} ${o.reactions.length === 1 ? 'is a Reaction' : 'are Reactions'}, used on the enemy's turn.` : ''].filter(Boolean);
   return `<section class="agp-sec agp-mv${m.fresh ? ' is-new' : ''}" role="group" aria-labelledby="agp-mv-q">`
     + `<div class="agp-mv-head"><span class="ag-icon-chip" aria-hidden="true">${icon('fa-circle-question')}</span>`
     + `<div class="agp-mv-text"><h3 class="agp-mv-q" id="agp-mv-q">Use a maneuver?</h3><p class="agp-mv-sub">Spend a Superiority Die on this hit, or skip.</p></div>`

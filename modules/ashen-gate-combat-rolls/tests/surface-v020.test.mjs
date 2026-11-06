@@ -60,9 +60,9 @@ test('footerModel: the split button for each state, and the remembered choice', 
   const ready = S.footerModel({step: 'attack', choice: 'both'});
   assert.equal(ready.primary.label, 'Roll attack and damage'); assert.deepEqual(ready.menu.map(m => m.label), ['Roll attack only']);
   const adv = S.footerModel({step: 'attack', choice: 'both', mode: 1});
-  assert.deepEqual(adv.menu.map(m => m.label), ['Roll attack only', 'Roll at normal (ignore advantage)']);
+  assert.deepEqual(adv.menu.map(m => m.label), ['Roll attack only', 'Roll at normal (ignore Advantage)']);
   const only = S.footerModel({step: 'attack', choice: 'attack', mode: -1});
-  assert.equal(only.primary.label, 'Roll attack'); assert.deepEqual(only.menu.map(m => m.label), ['Roll attack and damage', 'Roll at normal (ignore advantage)']);
+  assert.equal(only.primary.label, 'Roll attack'); assert.deepEqual(only.menu.map(m => m.label), ['Roll attack and damage', 'Roll at normal (ignore Disadvantage)']);
   assert.equal(S.footerModel({step: 'attack', hasDamage: false, choice: 'both'}).primary.label, 'Roll attack', 'nothing to roll after it');
   const hit = S.footerModel({step: 'result', overall: 'hit'});
   assert.equal(hit.primary.label, 'Roll damage'); assert.deepEqual(hit.menu.map(m => m.label), ['Roll damage as a critical hit', 'Done']);

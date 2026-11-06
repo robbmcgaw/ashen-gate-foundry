@@ -168,9 +168,9 @@ test('isManeuver follows the Character Hub rule order; a name alone counts only 
   assert.equal(M.isManeuver({type: 'weapon', name: 'Maneuver: x', system: {identifier: 'maneuver-x'}}, actor, true), false, 'only feats');
   for (const bad of [null, undefined, {}, {type: 'feat', system: null}]) assert.doesNotThrow(() => M.isManeuver(bad, null));
 });
-test('activationTag: reaction, bonus action, action, else on hit', () => {
+test('activationTag: Reaction, Bonus Action, Action, else on hit', () => {
   const tag = act => M.activationTag(maneuver('t', 't', {act}));
-  assert.deepEqual(['reaction', 'bonus', 'action', 'special', '', 'minute'].map(tag), ['reaction', 'bonus action', 'action', 'on hit', 'on hit', 'on hit']);
+  assert.deepEqual(['reaction', 'bonus', 'action', 'special', '', 'minute'].map(tag), ['Reaction', 'Bonus Action', 'Action', 'on hit', 'on hit', 'on hit']);
   assert.equal(M.activationTag({system: {}}), 'on hit'); assert.equal(M.activationTag(null), 'on hit');
 });
 test('superiorityPool: the Item the maneuver consumes, else an Item called Superiority Dice; unknown is null, not zero', () => {
@@ -204,7 +204,7 @@ test('a hit by the owner of a Battle Master: the prompt shows after the attack, 
   const s = P.currentSession(); assert.equal(s.step, 'result'); assert.equal(a.out, null, 'no damage yet');
   const h = html(); assert.ok(prompt(h)); assert.match(h, /3 of 4 Superiority Dice left/);
   assert.equal(buttons(h).length, 1); assert.match(h, />Use Trip Attack <span class="agp-mv-tag">on hit<\/span><\/button>/);
-  assert.match(h, /Parry and Riposte are reactions, used on the enemy&#39;s turn\./); assert.doesNotMatch(h, /Use Parry|Use Riposte/);
+  assert.match(h, /Parry and Riposte are Reactions, used on the enemy&#39;s turn\./); assert.doesNotMatch(h, /Use Parry|Use Riposte/);
   assert.match(h, /data-action="agp-mv-skip"[^>]*>No maneuver</);
   assert.match(h, /<h3 class="agp-mv-q" id="agp-mv-q">Use a maneuver\?<\/h3><p class="agp-mv-sub">Spend a Superiority Die on this hit, or skip\./); assert.match(h, /fa-circle-question/);
   assert.match(h, /<section class="agp-sec agp-mv is-new" role="group" aria-labelledby="agp-mv-q">/, 'a labelled group, highlighted on its first draw'); assert.match(h, /Don't ask again/);
@@ -300,7 +300,7 @@ test('the options window has the switch, and the source registers a client setti
   assert.match(opt, /box\(SETTING\.MANEUVER_OFFER, get\(SETTING\.MANEUVER_OFFER\) !== false, 'Offer maneuvers on a hit'/);
   assert.match(readFileSync(new URL('../scripts/attack-panel.mjs', import.meta.url), 'utf8'), /register\(ID, SETTING\.MANEUVER_OFFER, \{[^}]*scope: 'client'[^}]*default: true\}/);
   assert.equal(C.SETTING.MANEUVER_OFFER, 'attackPanelManeuverOffer');
-  assert.equal(JSON.parse(readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.9.0');
+  assert.equal(JSON.parse(readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.9.1');
 });
 
 test('the highlight plays once: a re-render of the same open prompt is not "new" again; reduced motion turns it off; the styles use tokens only', async () => {
