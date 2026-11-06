@@ -1,3 +1,7 @@
+## 0.50.0 — 2026-11-06
+
+New API for partner modules: `api.openTab(tab)` opens Utilities on a tab (for example `'inventory'`, Party Inventory) and `api.canOpenTab(tab)` says whether the current user can. GM only, rejected in the API (`GM only.`); a tab that is switched off or unknown is refused. `api.open()` is unchanged. The Party Fund uses it for its "Open Utilities…" button. No settings or saved data change.
+
 ## 0.49.5 — 2026-11-06
 
 Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change. The unselected radio ring in Rolls is easy to see in dark skins.

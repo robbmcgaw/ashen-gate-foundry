@@ -18,7 +18,7 @@ settings.set(`${ID}.features`, {value: Object.fromEntries(['groupRolls', 'rollTa
 handlers.once.get('ready')();
 const api = () => game.modules.get(ID).api;
 test('only the base api and module hooks remain', () => {
-  assert.deepEqual(Object.keys(api()).sort(), ['contract', 'features', 'open', 'playerAccess', 'version']);
+  assert.deepEqual(Object.keys(api()).sort(), ['canOpenTab', 'contract', 'features', 'open', 'openTab', 'playerAccess', 'version']);
   assert.deepEqual(M.__features.installedIds(), []);
   assert.deepEqual([...new Set(hookLog)].sort(), ['ag-dock.ready', 'renderActorDirectory', 'updateUser']);
   assert.deepEqual(Object.keys(M.__socket.gmHandlers), []); assert.deepEqual(Object.keys(M.__socket.pollHandlers), []);
