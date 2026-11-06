@@ -1,11 +1,10 @@
-import {MOD,assertGM,validSource,validState,initialState,publicView,projectionOwnership,accessSignature,cleanText,normalizePackage,planQuestImport,itemRewardIds,isLevelBackup,LEVEL_BACKUP_ERROR} from './core.mjs';
+import {MOD,assertGM,validSource,validState,initialState,publicView,projectionOwnership,accessSignature,cleanText,planQuestImport,itemRewardIds,isLevelBackup,LEVEL_BACKUP_ERROR} from './core.mjs';
 import {listAssignments} from './assignments.mjs';
 import {worldItemById} from './ag-item-drop.mjs';
 import {questFolderId} from './folder-nesting.mjs';
 import {syncCard,removeCard} from './board-store.mjs';
 const FLAG = `flags.${MOD}`;
 const GM_ONLY = {default:0};
-const FLAGROOT = `flags.${MOD}`;
 // 0.14.0 Quest Log never opens a journal on anyone's screen as a side effect of saving, revealing or completing.
 const QUIET = {renderSheet:false};
 // Imported rewards are named from the world Item bound to their permanent id; none bound -> left out of the player view.
@@ -107,11 +106,6 @@ export async function removeRecord(id){
   await synchronizeNotes(doc.getFlag(MOD,'source'),doc.getFlag(MOD,'state'),false);
   await doc.delete();
   return true;
-}
-export async function importSources(payload){
-  assertGM(game.user);const rows=normalizePackage(payload);const conflicts=rows.filter(r=>getPrivate(r.id));
-  if(conflicts.length)throw new Error('Duplicate existing source IDs: '+conflicts.map(x=>x.id).join(', '));
-  const out=[];for(const row of rows)out.push(await saveRecord(row));return out;
 }
 const questPlan=(payload,mode)=>{assertGM(game.user);return planQuestImport(payload,new Set(allPrivate().map(x=>x.source.id)),{mode});};
 /** GM-only preview for another module's import hand-off. Writes nothing. */

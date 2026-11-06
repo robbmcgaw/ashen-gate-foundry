@@ -109,7 +109,7 @@ test('template, styles and kit rules for the icon nodes',async()=>{
   assert.match(btn,/aria-label="\{\{label\}\}"/);assert.doesNotMatch(btn,/data-act="(purchase|request|refund)"/,'a plain click never learns or refunds');
   for(const cls of ['agst-locked','agst-eligible','agst-unlocked','agst-rival','agst-crossroads'])assert.ok(btn.includes(cls),cls);
   for(const hook of ['{{#each lanes}}','agst-lane','Choose one'])assert.ok(tpl.includes(hook),hook);
-  for(const sel of ['.agst-locked','.agst-eligible','.agst-unlocked','.agst-rival','.agst-crossroads','.agst-lane','.agst-tip-desc table','.agst-tip.agst-tip-live'])assert.ok(css.includes(sel),sel);
+  for(const sel of ['.agst-locked','.agst-eligible','.agst-unlocked','.agst-rival','.agst-crossroads','.agst-lane','.agst-tip-desc table'])assert.ok(css.includes(sel),sel);
   assert.match(css,/agst-rival[^{]*\{[^}]*dashed/);assert.match(css,/agst-crossroads[^{]*\{[^}]*double/);
   assert.match(css,/\.agst-tip\{[^}]*pointer-events:none/);assert.doesNotMatch(css,/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
 });

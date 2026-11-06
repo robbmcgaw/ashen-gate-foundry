@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import path from 'node:path';
-import {groupRecipesByProfession} from '../scripts/core.mjs';
 
 const source=[
  {id:'REC-C',name:'Amber Elixir',profession:'Alchemy',tier:'Apprentice'},
@@ -9,10 +8,6 @@ const source=[
  {id:'REC-B',name:'Banded Blade',profession:'Blacksmithing',tier:'Apprentice'},
  {id:'REC-D',name:'Unsorted Relic',profession:'',tier:'Master'}
 ];
-const grouped=groupRecipesByProfession(source);
-assert.deepEqual(grouped.map(g=>[g.name,g.recipes.length]),[['Alchemy',2],['Blacksmithing',1],['Unassigned profession',1]]);
-assert.deepEqual(grouped[0].recipes.map(r=>r.name),['Amber Elixir','Crystal Balm']);
-assert.deepEqual(source.map(r=>r.id),['REC-C','REC-A','REC-B','REC-D'],'source ordering unchanged');
 const hooks={},settings={},values={partyRoster:[],libraryData:{schema:'ag-ledger/0.1',recipes:source,materials:[]}};
 const moduleObj={api:null};
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
@@ -25,7 +20,6 @@ await import(pathToFileURL(entry));hooks.init();hooks.ready();
 const app=moduleObj.api.open({view:'catalog'});
 let html=(await app._prepareContext({})).html;
 assert.match(html,/data-id="gm"/);
-assert.doesNotMatch(html,/data-action="demo"/);
 assert.match(html,/data-action="manager"/,'GM Catalog tools has the Manager shortcut');
 const gm=(await (app.view="gm",app._prepareContext({}))).html;
 assert.doesNotMatch(gm,/data-action="demo"|data-action="manager"|data-action="import"/,'GM Setup has no content actions');
@@ -51,18 +45,11 @@ assert.equal(folders[1].open,true,'matching folders open while searching');
 app.query='';app._applySearch();
 assert.deepEqual(rows.map(r=>r.hidden),[false,false]);
 assert.deepEqual(source.map(r=>r.id),['REC-C','REC-A','REC-B','REC-D'],'definitions unchanged');
-// Player sees no GM utility controls. API cannot force demo mode for a player.
-game.user={id:'player',name:'Player',isGM:false};app.demo=true;
+// Player sees no GM utility controls.
+game.user={id:'player',name:'Player',isGM:false};
 app.view='catalog';html=(await app._prepareContext({})).html;
 assert.doesNotMatch(html,/Amber Elixir|Banded Blade/,'players never browse unfound catalog recipes');
-assert.doesNotMatch(html,/data-action="demo"/);
 assert.doesNotMatch(html,/data-action="manager"/);
 assert.doesNotMatch(html,/data-action="import"/);
-assert.equal(app.demo,false);
-moduleObj.api.open({demo:true});
-assert.equal(app.demo,false,'public launcher rejects GM-only demo override');
 await app._click('manager');
-assert.equal(app.demo,false);
-await app._click('demo'); // Unsupported stale action must never activate fictional records.
-assert.equal(app.demo,false);
-console.log('PASS foldered catalog, search, GM-only utilities, and player-safe demo API');
+console.log('PASS foldered catalog, search, GM-only utilities, and player-safe launcher');

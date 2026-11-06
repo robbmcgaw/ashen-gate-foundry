@@ -1,3 +1,11 @@
+## 0.28.4 — 2026-11-05
+
+Housekeeping only: no setting, saved data, window or behaviour changes.
+
+- Removed unused code: three unused imports in the window, `PROFESSION_TREE_NODES`, the unused library grouping helpers `libraryGroups` and `libraryItems`, and three unused styles.
+- Removed the unreferenced sample files `data/demo-trees.json` and `data/template-16-levels.json` (Git history keeps them).
+- Tests are mocked Foundry. Check in Forge: open Skill Trees as GM and as a player; the Tree Library, tooltips and embeds look and work as before.
+
 ## 0.28.3 — 2026-11-05
 
 Text is at least 13 px; the Standard skin's control edges are clearer.

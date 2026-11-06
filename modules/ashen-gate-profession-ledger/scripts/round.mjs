@@ -13,7 +13,6 @@ import {norm} from './core.mjs';
 import {professionKey} from './checks.mjs';
 import {GATHERING_KEYS,professionKeyFromId,materialProfessionKeys,resolveExotic,normalizeExotics} from './exotic.mjs';
 import {gatherOutcome,pickTableEntry,tierNumber,defaultDC} from './gathering.mjs';
-import {TIERS} from './progression.mjs';
 
 /** Old callers passed a lead gatherer and helpers; a round has neither. */
 export function stripLead(options){
@@ -125,7 +124,6 @@ export const needsManual=rows=>rows.some(r=>r.undetermined.length>0);
 export const bestResult=rows=>rows.some(r=>r.result==='rare')?'rare':rows.some(r=>r.result==='common')?'common':'fail';
 
 /** Tier numbers offered in the setup form. */
-export const TIER_CHOICES=Object.freeze(TIERS.map((name,i)=>({n:i+1,name})));
 
 /** The words for a roll preset ({mode, sources:['Advantage: Herbalism Kit', ...]}), or null when there is nothing to say.
  * {mode, text}: "Advantage: Herbalism Kit", "Disadvantage: Poisoned" or "Advantage and disadvantage cancel". */

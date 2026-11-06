@@ -4,7 +4,7 @@ import {
   normalizeTree,validateTree,validatePackage,publicTree,professionStatus,availability,publicAvailability,purchase,refund,overrideGrant,
   reviewCandidates,reconcile,planTreeImport,accessErrors,cleanAccess,accessText,accessBlock,sharedWalletKey,walletKey,walletGroups,groupName,memberName,sameWallet
 } from '../scripts/engine.mjs';
-import {treePicker,libraryGroups,libraryItems,walletLine,professionGroups} from '../scripts/groups.mjs';
+import {treePicker,walletLine,professionGroups} from '../scripts/groups.mjs';
 // 0.21.0: several profession trees share one wallet; optional proficiency gate. Pure logic, no Foundry.
 const REF='PROF-TEST-ARTISTRY';
 const tree=(key,name,{ref=REF,perk=i=>`PERK-TEST-${key}-${String(i+1).padStart(2,'0')}`,levels={},access}={})=>normalizeTree({
@@ -103,7 +103,7 @@ test('import preview checks the shared-perk rule against the trees already in th
   assert.deepEqual(planTreeImport({schema:'ag-skill-trees/0.3',trees:[VIS]},[MUSIC,PERF]).errors,[]);
 });
 test('shipped tree files raise no new shared-perk error',async()=>{
-  const files=['../data/demo-trees.json','../data/template-16-levels.json','../data/sample-sandbox-import-v02.json','../../../test-fixtures/playtest/AG_Playtest_SkillTrees_0.6.1.json','../../../test-fixtures/cinder/AG_Test_Cinder_Tree.json'];
+  const files=['../data/sample-sandbox-import-v02.json','../../../test-fixtures/playtest/AG_Playtest_SkillTrees_0.6.1.json','../../../test-fixtures/cinder/AG_Test_Cinder_Tree.json'];
   for(const f of files){
     const pack=JSON.parse(await fs.readFile(new URL(f,import.meta.url),'utf8'));
     assert.ok(!validatePackage(pack).errors.some(e=>/shared perks|access/.test(e)),f);
@@ -152,13 +152,6 @@ test('grouping: one picker entry per profession with sub-tabs, Library groups wi
   p=treePicker(trees,'TEST-GEN',ref=>ref===REF?'TEST-ART-PRF':null);
   assert.equal(p.tabs,null);assert.equal(p.options[1].value,'TEST-ART-PRF','the tree last open in that profession');
   assert.equal(treePicker(trees,'TEST-GEN',()=>'GONE').options[1].value,'TEST-ART-LIT','a forgotten tree falls back to the first');
-  const rows=trees.map(t=>({id:t.id,name:t.name}));
-  const groups=libraryGroups(rows,trees,g=>walletLine('[TEST] Hero',{earned:16,spent:5,level:16})+` · ${g.trees.length}`);
-  assert.deepEqual(groups.map(g=>[g.multi,g.name,g.rows.length]),[[false,'[TEST] Generic',1],[true,'[TEST] Artistry',4],[false,'[TEST] Herbalism',1]].sort((a,b)=>a[1].localeCompare(b[1])));
-  const items=libraryItems(groups);
-  assert.equal(items.filter(i=>i.head).length,1,'one heading: the profession with several trees');
-  assert.equal(items.find(i=>i.head).head.walletText,'[TEST] Hero: 5 of 16 points used at level 16 · 4');
-  assert.ok(items.filter(i=>i.group==='profession:PROF-TEST-ARTISTRY').length===4);
   assert.equal(walletLine('[TEST] Artistry',{earned:null,spent:2}),'[TEST] Artistry: 2 points used (Profession Ledger not active)');
   assert.deepEqual(professionGroups([herb]).map(g=>g.multi),[false]);
 });
