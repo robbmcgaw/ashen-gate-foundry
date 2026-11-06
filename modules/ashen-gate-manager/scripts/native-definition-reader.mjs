@@ -118,7 +118,18 @@ export function createManagerDefinitionReader({game,hooks,isRevealed=()=>false}=
       return {row:worlds[0],conflicts:[],shadowed:group.filter(x=>x!==worlds[0])};
     return {row:null,conflicts:active,shadowed:[]};
   }
-  function selected(id){return select(rows().filter(x=>x.source.sourceId===id));}
+  // Rows grouped by source id, in row order. Keyed to the identity of the rows array, which is replaced by every rebuild and by dispose.
+  let grouped=null,groupedFor=null;
+  function rowsOf(id){
+    const all=rows();
+    if(groupedFor!==all){
+      grouped=new Map();
+      for(const x of all){const g=grouped.get(x.source.sourceId);if(g)g.push(x);else grouped.set(x.source.sourceId,[x]);}
+      groupedFor=all;
+    }
+    return grouped.get(id)??[];
+  }
+  function selected(id){return select(rowsOf(id));}
   function resolve(id,{entityType,expectedVersion}={}){
     if(!safeId(id))return statusOnly('invalid_id');
     const user=getUser(),choice=selected(id);

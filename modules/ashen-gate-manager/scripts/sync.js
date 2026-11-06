@@ -19,7 +19,8 @@ import {effectDefinition, effectCreateData, effectFields, liveEffectValue, effec
 import {resultMatches, resultCreateData} from './table-results.js';
 import {wantsSmartIcon, plannerIcon} from './smart-icons.js';
 import {domainHandoff} from './delivery.js';
-import {richTextMatches} from './rich-link-match.js';
+import {richTextMatches, hasLinkable, quoteForm, htmlForm} from './rich-link-match.js';
+import {normalForm, normalFormOfData, lazyForm, matchesNormal, resetNormalForms} from './normal-form.js';
 import {contentHash} from './world-export.js';
 import {dependencyOrder} from './workflows.js';
 import {isArtPath, artDecision, liveArt, artLabel, artSentence} from './art-fields.js';
@@ -40,7 +41,7 @@ export const SYNC_RETIRED_SETTING = 'syncRetiredIds';
 export const HANDOFF_LEDGER_SETTING = 'handoffLedger';
 /** Under the source flag: JSON text {path: {raw, live}} for fields Foundry stores differently from the package (rich-text links, normalised numbers). */
 export const MEMO_KEY = 'syncMemo';
-/** Per ZIP the reader keeps its 50-file limit; a sync may join several ZIPs (Robb's pack is two: main 47 + sandbox 22). */
+/** Per ZIP the reader keeps its 50-file limit; a sync may join several ZIPs (a pack can be several ZIPs, each under the 50-file reader limit). */
 export const SYNC_MAX_FILES = 150;
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 /** A list from a document or flag that may be missing, null or hold null entries (a damaged or hand-edited world): only the object entries. */
@@ -52,8 +53,11 @@ const same = (a, b) => equal(a ?? null, b ?? null);
  * 0.71.5: Foundry stores the same HTML with its quotes written another way (a package's `&#x27;` comes back as `'`). Text that differs only
  * in how an apostrophe or quote is written is the same text, so it is not a difference and not a "GM edit". Rich text only; never writes.
  */
-export const quoteForm = text => String(text).replace(/&#x0*27;|&#0*39;|&apos;/gi, "'").replace(/&#x0*22;|&#0*34;|&quot;/gi, '"');
-export const sameText = (a, b) => same(a, b) || (typeof a === 'string' && typeof b === 'string' && quoteForm(a) === quoteForm(b));
+export {quoteForm};
+const bothText = (a, b) => typeof a === 'string' && typeof b === 'string';
+/** Same text once quotes, entities and markup are written the way the browser stores them (rich-link-match.js htmlForm). */
+const sameHtml = (a, b) => bothText(a, b) && (quoteForm(a) === quoteForm(b) || ((a.includes('&') || b.includes('&')) && htmlForm(a) === htmlForm(b)));
+export const sameText = (a, b) => same(a, b) || sameHtml(a, b);
 const emptyObject = v => isPlainObject(v) && !Object.keys(v).length;
 const show = value => { const t = JSON.stringify(value ?? null); return t.length > 160 ? `${t.slice(0, 157)}…` : t; };
 const hasMarker = v => typeof v === 'string' && v.includes('[[AGREF:');
@@ -185,7 +189,7 @@ const weightParts = v => {
 };
 export function equivalentValue(path, live, incoming) {
   if (same(live, incoming)) return true;
-  if (typeof live === 'string' && typeof incoming === 'string' && quoteForm(live) === quoteForm(incoming)) return true;
+  if (sameHtml(live, incoming)) return true;
   if (path === 'system.weight') {
     const a = weightParts(live), b = weightParts(incoming);
     return Number.isFinite(a.value) && Number.isFinite(b.value) && a.value === b.value && a.units === b.units;
@@ -205,22 +209,39 @@ export function equivalentValue(path, live, incoming) {
 let uuidSourceIds = new Map();
 // 0.106.1: the comparison itself lives in rich-link-match.js (the import planner in core.js uses it too).
 export const markerTextMatches = (live, incoming, idOfUuid = uuidSourceIds) => richTextMatches(live, incoming, idOfUuid);
-function matches(path, live, incoming, memo) {
+/** The ref relations a record's typed refs name (relation -> Set of target ids): the data-ag-ref cells of its text link to these. */
+export function cellIdsOf(record) {
+  const out = new Map();
+  for (const ref of Array.isArray(record?.refs) ? record.refs : []) if (typeof ref?.relation === 'string' && typeof ref.target_id === 'string') (out.get(ref.relation) ?? out.set(ref.relation, new Set()).get(ref.relation)).add(ref.target_id);
+  return out;
+}
+const docForms = (record, snap, fields, baseline) => ({
+  normal: lazyForm(() => normalForm(snap.documentName, record.foundry.data?.type, fields)),
+  baselineNormal: lazyForm(() => normalForm(snap.documentName, record.foundry.data?.type, baseline)),
+  cellIds: cellIdsOf(record)
+});
+const equalOrEquivalent = path => (a, b) => same(a, b) || equivalentValue(path, a, b);
+/**
+ * `normal` is a lazy accessor for the normal form of the package's fields (normal-form.js): the shape dnd5e itself stores them in.
+ * A world value equal to that is the package's value as the system keeps it, not a difference.
+ */
+function matches(path, live, incoming, memo, normal = null, cellIds = null, normalPath = path) {
   if (same(live, incoming) || equivalentValue(path, live, incoming)) return true;
-  if (hasMarker(incoming) && markerTextMatches(live, incoming)) return true;
+  if (hasLinkable(incoming, cellIds) && (richTextMatches(live, incoming, uuidSourceIds, cellIds) || (bothText(live, incoming) && richTextMatches(htmlForm(live), htmlForm(incoming), uuidSourceIds, cellIds)))) return true;
   const m = memo?.[path];
-  return Boolean(m) && m.raw === contentHash(incoming ?? null) && m.live === contentHash(live ?? null);
+  if (Boolean(m) && m.raw === contentHash(incoming ?? null) && m.live === contentHash(live ?? null)) return true;
+  return Boolean(normal) && matchesNormal(normal(), normalPath, live, equalOrEquivalent(normalPath));
 }
 /**
  * Differences between live data and the package's flat fields. `baseline` is the last import (flat); a changed live value
  * that is neither the baseline nor the incoming value is a GM edit this sync will replace.
  */
-export function diffFields(raw, fields, {baseline = {}, memo = {}, skip = () => false, keep = () => false, label = p => p, kind = 'Actor'} = {}) {
+export function diffFields(raw, fields, {baseline = {}, memo = {}, skip = () => false, keep = () => false, label = p => p, kind = 'Actor', normal = null, baselineNormal = null, cellIds = null} = {}) {
   const changes = [], patch = {}, artKept = [];
   for (const [path, incoming] of Object.entries(fields)) {
     if (emptyObject(incoming) || skip(path)) continue;
     const live = getPath(raw, path);
-    if (!isArtPath(path) && matches(path, live, incoming, memo)) continue;
+    if (!isArtPath(path) && matches(path, live, incoming, memo, normal, cellIds)) continue;
     if (isArtPath(path)) {
       // 0.70.0 "art is always yours": the GM's art is kept (and is never an edit); art he never changed follows the package.
       const decision = artDecision(path, liveArt(path, raw, baseline, getPath), incoming, baseline);
@@ -231,7 +252,7 @@ export function diffFields(raw, fields, {baseline = {}, memo = {}, skip = () => 
       continue;
     }
     if (keep(path, live, incoming)) continue; // 0.74.0: a three-way rule (the package did not change it, or it is the GM's to keep)
-    const gmEdited = own(baseline, path) && !same(live, baseline[path]) && !equivalentValue(path, live, baseline[path]);
+    const gmEdited = own(baseline, path) && !same(live, baseline[path]) && !equivalentValue(path, live, baseline[path]) && !(baselineNormal && matchesNormal(baselineNormal(), path, live, equalOrEquivalent(path)));
     patch[path] = incoming;
     changes.push({path, label: label(path), from: hasMarker(incoming) ? '(text with links)' : show(live), to: hasMarker(incoming) ? '(text with links)' : show(incoming), gmEdited});
   }
@@ -299,7 +320,7 @@ function planItem(record, snap) {
   const fields = incomingFields(record);
   const link = snap.coreLink?.adopted ? snap.coreLink : null;
   const coreOwned = path => Boolean(link) && (link.adoptedPaths ?? []).some(p => path === p || path.startsWith(`${p}.`));
-  const {changes, patch, artKept} = diffFields(raw, fields, {baseline, memo, skip: coreOwned, kind: 'Item'});
+  const {changes, patch, artKept} = diffFields(raw, fields, {baseline, memo, skip: coreOwned, kind: 'Item', ...docForms(record, snap, fields, baseline)});
   const notes = [];
   const kept = Object.keys(fields).filter(coreOwned).filter(p => !matches(p, getPath(raw, p), fields[p], memo));
   if (kept.length) notes.push(`${kept.length} field(s) adopted from a 2024 core item are kept (Core links owns them)`);
@@ -317,7 +338,7 @@ function planItem(record, snap) {
 function planJournal(record, snap) {
   const data = record.foundry.data, raw = snap.raw, baseline = snap.flag?.managedFields ?? {}, memo = memoOf(snap);
   const fields = incomingFields(record);
-  const {changes, patch, artKept} = diffFields(raw, fields, {baseline, memo, kind: 'JournalEntry'});
+  const {changes, patch, artKept} = diffFields(raw, fields, {baseline, memo, kind: 'JournalEntry', ...docForms(record, snap, fields, baseline)});
   const defs = objects(data.pages), keys = nameKeys(defs.map(p => p.name));
   const live = objects(raw.pages), liveKeys = nameKeys(live.map(p => p.name));
   const liveByKey = new Map(liveKeys.map((k, i) => [k, live[i]]));
@@ -330,7 +351,7 @@ function planJournal(record, snap) {
     const upd = {_id: page._id}, bits = [];
     for (const [path, value] of [['text.content', def.text.content], ...(own(def.text, 'format') ? [['text.format', def.text.format]] : [])]) {
       const cur = getPath(page, path);
-      if (matches(`page:${key}:${path}`, cur, value, memo)) continue;
+      if (matches(`page:${key}:${path}`, cur, value, memo, null, cellIdsOf(record))) continue;
       upd[path] = value; bits.push(path);
       const baseText = getPath(baseByKey.get(key) ?? {}, path);
       changes.push({path: `pages.${key}`, label: `page "${def.name}" ${path}`, from: hasMarker(value) ? '(text with links)' : '(text)', to: hasMarker(value) ? '(text with links)' : '(text)',
@@ -348,7 +369,7 @@ function planJournal(record, snap) {
 function planTable(record, snap) {
   const data = record.foundry.data, raw = snap.raw, baseline = snap.flag?.managedFields ?? {}, memo = memoOf(snap);
   const fields = incomingFields(record);
-  const {changes, patch, artKept} = diffFields(raw, fields, {baseline, memo, kind: 'RollTable'});
+  const {changes, patch, artKept} = diffFields(raw, fields, {baseline, memo, kind: 'RollTable', ...docForms(record, snap, fields, baseline)});
   let results = null;
   if (Array.isArray(data.results)) {
     const sortR = list => [...list].sort((a, b) => (a.range?.[0] ?? 0) - (b.range?.[0] ?? 0));
@@ -424,7 +445,7 @@ function planActor(record, snap) {
       return !use;
     };
   }
-  const {changes, patch, artKept} = diffFields(raw, fields, {baseline, memo, kind: 'Actor', ...(upd ? {keep} : {})});
+  const {changes, patch, artKept} = diffFields(raw, fields, {baseline, memo, kind: 'Actor', ...docForms(record, snap, fields, baseline), ...(upd ? {keep} : {})});
   for (const c of changes) if (keptEdits.some(e => e.use && e.path === c.path)) c.replacesEdit = true;
   if (upd) hpPatch(raw, data, baseline, patch, changes);
   const notes = [];
@@ -460,13 +481,15 @@ function planActor(record, snap) {
     const baseLeaves = baseByKey.has(key) ? itemLeaves(baseByKey.get(key)) : {};
     const itemPatch = {}, bits = [];
     let edited = false;
+    // The Item as dnd5e itself stores it (a legacy field the system dropped, a number it holds as text): not a difference, not a GM edit.
+    const itemNormal = lazyForm(() => normalFormOfData('Item', def)), baseItemNormal = lazyForm(() => (baseByKey.has(key) ? normalFormOfData('Item', baseByKey.get(key)) : null));
     for (const [path, incoming] of Object.entries(itemLeaves(def))) {
       if (ITEM_PLAY_STATE.has(path) || emptyObject(incoming)) continue;
       const cur = getPath(liveItem, path);
-      if (matches(`item:${key}:${path}`, cur, incoming, memo)) continue;
+      if (matches(`item:${key}:${path}`, cur, incoming, memo, itemNormal, null, path)) continue;
       if (upd && own(baseLeaves, path) && (same(baseLeaves[path], incoming) || equivalentValue(path, baseLeaves[path], incoming))) continue; // the package did not change it
       itemPatch[path] = incoming; bits.push(path);
-      if (own(baseLeaves, path) && !same(cur, baseLeaves[path])) edited = true;
+      if (own(baseLeaves, path) && !same(cur, baseLeaves[path]) && !matchesNormal(baseItemNormal(), path, cur, equalOrEquivalent(path))) edited = true;
     }
     // 0.108.2: allow-listed package-owned Item flags (Battle Sim multiattack, ...), only with "Also update Actors from the package".
     let replacesEdit = false;
@@ -518,6 +541,7 @@ export function editedFields(record, snap, plannedChanges = []) {
   const baseline = snap.flag?.managedFields;
   if (!isPlainObject(baseline)) return ['(no record of the last import, so edits cannot be told apart)'];
   const raw = snap.raw, memo = memoOf(snap), fields = record ? incomingFields(record) : null, out = [];
+  const baseNormal = lazyForm(() => normalForm(snap.documentName, snap.type ?? raw.type, baseline));
   for (const [path, base] of Object.entries(baseline)) {
     if ((fields ? !own(fields, path) : isActor && keptActorPath(path)) || emptyObject(base) || path === 'items') continue;
     if (record && isArtPath(path)) continue; // 0.70.0: art is never an edit of a record the package still carries (art-fields.js); a record it dropped is still kept when it has your art
@@ -526,6 +550,8 @@ export function editedFields(record, snap, plannedChanges = []) {
     if (same(live, base) || equivalentValue(path, live, base)) continue;
     const m = memo[path];
     if (m && m.live === contentHash(live ?? null)) continue;
+    // What dnd5e stores for the value the last import wrote is the import's own value, not an edit.
+    if (matchesNormal(baseNormal(), path, live, equalOrEquivalent(path))) continue;
     out.push(path);
   }
   for (const c of plannedChanges) if (c.gmEdited && !c.art && !out.includes(c.path)) out.push(c.path);
@@ -609,6 +635,7 @@ export function planSync(set, world, ctx = {}) {
     for (const e of validatePackage(file.payload, knownIds)) errors.push(`${file.filename}: ${e}`);
   }
   if (!errors.length) errors.push(...(ctx.validateExtra?.([...set.records.values()].map(r => r.record)) ?? []));
+  resetNormalForms();
   uuidSourceIds = new Map(docs.filter(d => d.uuid && d.flag?.sourceId).map(d => [d.uuid, d.flag.sourceId]));
   artMode.replace = Boolean(ctx.replaceArt);
   recreateMode.on = Boolean(ctx.recreateTypeChange);
