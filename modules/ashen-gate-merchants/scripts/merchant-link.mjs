@@ -78,9 +78,9 @@ function planRow(r,ticked){
  return `<li class="ag-row agm-merchant-row" data-merchant-row="${E(r.id)}">${box}<div class="ag-row__main"><span class="ag-row__title">${E(r.name||'Unnamed')}</span><span class="ag-row__meta">${meta}</span>${actors}${why}</div><div class="ag-row__end"><span class="${['ag-badge',tone].filter(Boolean).join(' ')}">${icon(ic)} ${label}</span></div></li>`;
 }
 /** The Maintenance sub-tab: the action, or its preview in place of it. */
-/** The Utilities data section: the Copy from Utilities… action while Utilities still holds shop records to copy; otherwise a one-line note saying why it is absent. */
+/** The Utilities data section: the Copy from Utilities… action, shown only while Utilities still holds shop records to copy; with nothing to copy there is no section at all. */
 function legacySection(){
- if(!hasLegacyData())return `<section class="ag-section agm-maintenance" aria-label="Utilities data"><div class="ag-section__head"><h3 class="ag-section__title">Utilities data</h3></div><p class="ag-field__hint">Nothing to copy: Utilities holds no shop data in this world. <strong>Copy from Utilities…</strong> shows here only while it does.</p></section>`;
+ if(!hasLegacyData())return '';
  return `<section class="ag-section agm-maintenance" aria-label="Utilities data"><div class="ag-section__head"><h3 class="ag-section__title">Utilities data</h3></div><p class="ag-field__hint">Shops used to be part of Utilities. This copies its shops, merchant lists and shop logs here again, adding only what is missing. Nothing already here is overwritten and Utilities' data is not changed.</p>${button('shop-merchants-legacy','Copy from Utilities…',{kind:'sm',ic:'fa-clone'})}</section>`;
 }
 export function maintenanceView(app){
