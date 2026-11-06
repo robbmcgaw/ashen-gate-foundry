@@ -1,3 +1,7 @@
+## 0.28.5 — 2026-11-06
+
+UI pass: inline code (ids and file-format names) is no smaller than 13 px, the suite's text floor. No settings, saved data or behaviour change.
+
 ## 0.28.4 — 2026-11-05
 
 Housekeeping only: no setting, saved data, window or behaviour changes.
