@@ -123,10 +123,10 @@ test('wiring and version', () => {
   assert.match(main, /register\(MODULE_ID,ITEMS_READABLE_SETTING,\{[^}]*scope:"world"[^}]*default:"gm"/);
   assert.match(main, /entityType:record\.entity_type/);
   assert.match(main, /applyVisibility\(v,v\.selected/);
-  assert.match(main, /confirmDanger\(`Hide \$\{n\} items from players\?/);
+  assert.match(main, /confirmDanger\(`Hide \$\{n\} \$\{noun\} from players\?/);
   const tpl = fs.readFileSync(new URL('../templates/manager.hbs', import.meta.url), 'utf8');
-  assert.match(tpl, /data-ag-setup-items/); assert.match(tpl, /Hide items from players…/); assert.match(tpl, /Release items to players…/);
+  assert.match(tpl, /data-ag-setup-items/); assert.match(tpl, /data-ag-action="itemvis-hide-scan"[^>]*>[\s\S]*?Hide…/); assert.match(tpl, /data-ag-action="itemvis-release-scan"[^>]*>[\s\S]*?Release…/);
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.112.2'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.112.2/ashen-gate-manager.zip'));
+  assert.equal(m.version, '0.113.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.113.0/ashen-gate-manager.zip'));
   assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /^## 0\.72\.0 /m);
 });

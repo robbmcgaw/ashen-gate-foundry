@@ -113,7 +113,8 @@ test('pre-session check warns about hidden player-visible records and points at 
   const hidden = doc('Item');
   const warn = (await runPreSessionCheck(mk([hidden]))).rows.find(r => r.check === 'Player visibility');
   assert.equal(warn.status, 'WARN');
-  assert.match(warn.text, /Release player-visible records/);
+  assert.match(warn.text, /Items → Checks → Player access/);
+  assert.doesNotMatch(warn.text, /Release player-visible records/);
   const ok = doc('Item', {ownership: {default: 2}});
   assert.equal((await runPreSessionCheck(mk([ok]))).rows.find(r => r.check === 'Player visibility').status, 'PASS');
   assert.equal((await runPreSessionCheck(mk([]))).rows.find(r => r.check === 'Player visibility').status, 'N-A');

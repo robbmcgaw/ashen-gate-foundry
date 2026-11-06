@@ -1,4 +1,4 @@
-/** Performance pass (0.112.2): the import preview reads the world once per pass. Mocked Foundry: proves the logic, not the live Forge UI. */
+/** Performance pass (0.113.0): the import preview reads the world once per pass. Mocked Foundry: proves the logic, not the live Forge UI. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 

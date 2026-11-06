@@ -71,6 +71,6 @@ test('Sync keeps its behaviour: markerTextMatches still compares markers with li
   assert.equal(markerTextMatches('a @UUID[Item.aaa]{Iron} b', 'a [[AGREF:MAT-IRON-001|Iron]] b', UUIDS), true);
   assert.equal(markerTextMatches('a @UUID[Item.bbb]{Iron} b', 'a [[AGREF:MAT-IRON-001|Iron]] b', UUIDS), false);
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.112.2'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.112.2/ashen-gate-manager.zip'));
-  assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /^## 0\.112\.2/);
+  assert.equal(m.version, '0.113.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.113.0/ashen-gate-manager.zip'));
+  assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /^## 0\.113\.0/);
 });

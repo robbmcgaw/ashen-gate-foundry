@@ -4,8 +4,8 @@
  * so their state stays visible. Pure: Manager never stores access state; toggles go through changePlayerAccess.
  */
 const BADGES = {
-  Visible: {label: 'Visible to players', tone: 'ok'},
-  Hidden: {label: 'Hidden from players', tone: 'warn'},
+  Visible: {label: 'On for players', tone: 'ok'},
+  Hidden: {label: 'Off for players', tone: 'warn'},
   'GM only': {label: 'GM only', tone: ''},
   Unavailable: {label: 'Module disabled', tone: 'danger'},
   'Not installed': {label: 'Not installed', tone: ''},

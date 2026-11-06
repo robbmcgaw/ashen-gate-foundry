@@ -109,27 +109,27 @@ const access = [{id: 'ashen-gate-skill-trees', title: 'Skill Trees', state: 'Vis
 test('module cards join launchers with live Player Access; missing expected modules still get a card', () => {
   const cards = moduleCards(launchers, access);
   const by = id => cards.find(c => c.id === id);
-  assert.deepEqual([by('ashen-gate-skill-trees').badge.label, by('ashen-gate-skill-trees').canToggle, by('ashen-gate-skill-trees').playerAccessEnabled], ['Visible to players', true, true]);
+  assert.deepEqual([by('ashen-gate-skill-trees').badge.label, by('ashen-gate-skill-trees').canToggle, by('ashen-gate-skill-trees').playerAccessEnabled], ['On for players', true, true]);
   assert.deepEqual([by('ashen-gate-quest-manager').canToggle, by('ashen-gate-quest-manager').canOpen], [false, true]);
   assert.deepEqual([by('ashen-gate-locations').badge.label, by('ashen-gate-locations').canOpen], ['Not installed', false]);
-  assert.equal(accessBadge('Hidden').label, 'Hidden from players');
+  assert.equal(accessBadge('Hidden').label, 'Off for players');
   assert.ok(!cards.some(c => c.id === M));
 });
 
-test('Modules tab has Reveal / Hide per card plus Refresh and Hide all; Appearance has none of it', () => {
+test('Modules tab has Turn on / Turn off per card plus Refresh and Turn off all; Appearance has none of it', () => {
   const mods = tpl.slice(tpl.indexOf('\n  {{#if modulesActive}}'), tpl.indexOf('\n  {{#if scenesActive}}'));
   for (const s of ['data-ag-action="player-access-refresh"', 'data-ag-action="player-access-hide-all"', 'data-ag-player-access-enabled="true"',
-    'data-ag-player-access-enabled="false"', 'Reveal to players', 'Hide from players', 'data-ag-module-open="{{id}}"', '{{badge.label}}'])
+    'data-ag-player-access-enabled="false"', 'Turn on for players', 'Turn off for players', 'data-ag-module-open="{{id}}"', '{{badge.label}}'])
     assert.ok(mods.includes(s), s);
-  assert.ok(mods.indexOf('player-access-hide-all') < mods.indexOf('{{#each moduleCards}}'), 'Refresh / Hide all at the top');
+  assert.ok(mods.indexOf('player-access-hide-all') < mods.indexOf('{{#each moduleCards}}'), 'Refresh / Turn off all at the top');
   const header = tpl.slice(0, tpl.indexOf('</header>'));
   assert.doesNotMatch(header, /player-access/);
   assert.doesNotMatch(tpl, /agmanager-access-compact/);
-  // Same safeguards as before: GM check and click-time recheck in the handler, confirmation before Hide all.
+  // Same safeguards as before: GM check and click-time recheck in the handler, confirmation before Turn off all.
   assert.match(main, /if\(!game\.user\?\.isGM\) throw new Error\('Only GMs can change Player Access\.'\);/);
   assert.match(main, /changePlayerAccess\(mod,enabled,\{isGM:game\.user\.isGM\}\)/);
-  assert.match(main, /\{title:'Hide all player windows\?',yes:'Hide all'\}\);/);
-  assert.match(main, /const confirmed=await confirmDanger\(`Hide \$\{plural\(targets\.length/);
+  assert.match(main, /\{title:'Turn off all player windows\?',yes:'Turn off all'\}\);/);
+  assert.match(main, /const confirmed=await confirmDanger\(`Turn off \$\{plural\(targets\.length/);
   assert.doesNotMatch(main, /playerAccess:\{contract:"ag-player-access\/1"/, '0.104.0: Manager publishes no Player Access');
 });
 
@@ -154,7 +154,7 @@ test('the world default is edited only in GM Setup; the header button opens My A
 
 test('Help and GM Setup point to the new places', () => {
   assert.match(main, /<strong>My Appearance<\/strong> in the header is your own skin and size/);
-  assert.match(main, /Reveal and Hide change that module’s own Player Access setting/);
+  assert.match(main, /Turn on for players<\/strong> and <strong>Turn off for players<\/strong> change that module’s own Player Access setting/);
   const setup = tpl.slice(tpl.indexOf('\n  {{#if setupActive}}'), tpl.indexOf('agm-setup-footer'));
   // 0.46.0: GM Setup → General is the only world-default editor.
   assert.match(setup, /World appearance/);

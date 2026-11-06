@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {initialOwnership, releasable, playerVisible, setItemsPolicy, LEVEL, BASELINE_FLAG, MODULE_ID} from '../scripts/release.js';
-import {planMaterialVisibility, applyMaterialVisibility, materialDecision, materialSummary} from '../scripts/material-visibility.js';
+import {materialDecision} from '../scripts/material-visibility.js';
 import {recipeGoldFlavorProblems, goldFlavorText, GOLD_FLAVOR_MAX} from '../scripts/recipe-definitions.js';
 import {validatePackage} from '../scripts/core.js';
 import {professionFacts} from '../scripts/profession-records.js';
@@ -62,57 +62,6 @@ const world = () => [
   {documentName: 'JournalEntry', id: 'j1', ownership: {default: 0}, flags: {}, source: src('Material', 'MAT-TEST-J')}
 ];
 
-test('maintenance: counts, skip reasons, writes only ownership.default plus the baseline flag, idempotent', async () => {
-  const docs = world();
-  const plan = planMaterialVisibility(docs, sourceOf, {user: GM});
-  assert.equal(plan.total, 2);
-  assert.equal(plan.alreadyVisible, 2);
-  assert.equal(plan.materials, 8, 'recipes, other Items and Journals are not counted');
-  assert.deepEqual(plan.skipped.map(s => [s.key, s.count]), [['draft', 1], ['gm', 1], ['archived', 1], ['onPurpose', 1]]);
-  assert.equal(plan.skippedTotal, 4);
-  assert.match(materialSummary(plan), /^To make visible: 2, already visible: 2, skipped: 4 \(1 not approved/);
-  const writes = [];
-  const out = await applyMaterialVisibility(plan, {user: GM, sourceOf, write: async u => writes.push(...u), yieldToUI: async () => {}});
-  assert.equal(out.changed, 2);
-  assert.deepEqual(writes, [
-    {_id: 'm1', 'ownership.default': 2, [`flags.${MODULE_ID}.${BASELINE_FLAG}`]: 2},
-    {_id: 'm2', 'ownership.default': 2, [`flags.${MODULE_ID}.${BASELINE_FLAG}`]: 2}]);
-  for (const w of writes) assert.deepEqual(Object.keys(w).sort(), ['_id', `flags.${MODULE_ID}.${BASELINE_FLAG}`, 'ownership.default'].sort(), 'no per-user ownership path is written');
-  // Apply the writes to the stand-ins, then run again: nothing changes.
-  for (const w of writes) { const d = docs.find(x => x.id === w._id); d.ownership.default = w['ownership.default']; }
-  assert.equal(docs.find(d => d.id === 'm2').ownership.u1, 3, 'a per-user entry is kept');
-  const again = planMaterialVisibility(docs, sourceOf, {user: GM});
-  assert.equal(again.total, 0); assert.equal(again.alreadyVisible, 4);
-  const writes2 = [];
-  const out2 = await applyMaterialVisibility(again, {user: GM, sourceOf, write: async u => writes2.push(...u), yieldToUI: async () => {}});
-  assert.equal(out2.changed, 0); assert.deepEqual(writes2, []); assert.match(out2.message, /^Nothing to change/);
-  // never lowers: nothing in either run wrote a level below Observer.
-  assert.ok([...writes, ...writes2].every(w => w['ownership.default'] === 2));
-});
-
-test('maintenance: refused for a non-GM (plan and apply), and an Item changed after the preview is skipped', async () => {
-  assert.throws(() => planMaterialVisibility(world(), sourceOf, {user: PLAYER}), /Only a GM/);
-  assert.throws(() => planMaterialVisibility(world(), sourceOf, {}), /Only a GM/);
-  const plan = planMaterialVisibility(world(), sourceOf, {user: GM});
-  const writes = [];
-  await assert.rejects(applyMaterialVisibility(plan, {user: PLAYER, sourceOf, write: async u => writes.push(...u)}), /Only a GM/);
-  await assert.rejects(applyMaterialVisibility(plan, {sourceOf, write: async u => writes.push(...u)}), /Only a GM/);
-  assert.deepEqual(writes, []);
-  plan.targets[0].ownership.default = 3; // the GM raised it after the preview
-  const out = await applyMaterialVisibility(plan, {user: GM, sourceOf, write: async u => writes.push(...u), yieldToUI: async () => {}});
-  assert.equal(out.changed, 1); assert.equal(out.changedSincePreview, 1); assert.deepEqual(writes.map(w => w._id), ['m2']);
-  assert.equal(materialDecision(item('x', src('Material', 'MAT-X'), {def: 3}), src('Material', 'MAT-X'), LEVEL), 'visible');
-});
-
-test('maintenance: large worlds are written in chunks of 50 and Cancel stops between chunks', async () => {
-  const docs = Array.from({length: 120}, (_, i) => item(`m${i}`, src('Material', `MAT-TEST-${i}`)));
-  const plan = planMaterialVisibility(docs, sourceOf, {user: GM});
-  const sizes = [];
-  const ctl = new AbortController();
-  const out = await applyMaterialVisibility(plan, {user: GM, sourceOf, signal: ctl.signal, write: async u => { sizes.push(u.length); ctl.abort(); }, yieldToUI: async () => {}});
-  assert.deepEqual(sizes, [50]); assert.equal(out.cancelled, true); assert.equal(out.changed, 50);
-});
-
 // ---- recipe additional_gp_flavor ----
 const recipe = over => ({id: 'REC-TEST-SALVE', entity_type: 'Recipe', additional_gp: 75, ...over});
 const problems = over => recipeGoldFlavorProblems(recipe(over)).join('\n');
@@ -163,12 +112,11 @@ test('gold flavour: validatePackage refuses it, accepts it, stores the definitio
 test('wiring and version', () => {
   const main = fs.readFileSync(new URL('../scripts/main.js', import.meta.url), 'utf8');
   assert.match(main, /sourceId:record\.id\},kind/);
-  assert.match(main, /case "matvis-run"/);
-  assert.match(main, /title:'Make materials visible to players\?'/);
   assert.match(main, /Materials are visible to players \(0\.89\.0\)/);
+  assert.doesNotMatch(main, /matvis-run|materialVisAction|material-visibility\.js"/, '0.113.0: the standalone button is gone');
   const tpl = fs.readFileSync(new URL('../templates/manager.hbs', import.meta.url), 'utf8');
-  assert.match(tpl, /Make materials visible to players…/);
+  assert.doesNotMatch(tpl, /Make materials visible to players|agmatvis/);
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.112.2'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.112.2/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
+  assert.equal(m.version, '0.113.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.113.0/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
   assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /\n## 0\.90\.0 /);
 });

@@ -6,7 +6,6 @@ import {assertNoIds, assertNoMachineText, findId} from '../../../scripts/test-he
 import {createBrowse, searchIndex} from '../scripts/browse.js';
 import {bodyHtml, DEFAULT_STATE} from '../scripts/browse-view.js';
 import {buildImportReport} from '../scripts/import-result.js';
-import {summaryText} from '../scripts/world-export.js';
 import {inspectLibrary} from '../scripts/browser.js';
 import {relationLabel, tokenLabel} from '../scripts/labels.js';
 
@@ -55,7 +54,7 @@ test('Browse messages name the record, not its id', async () => {
   if (out.message) assertNoIds(out.message, 'Browse open message');
 });
 
-test('Import results and the world-export summary use names', () => {
+test('Import results use names', () => {
   const report = buildImportReport({file: 'test.json', names: new Map([['REC-TEST-SALVE', '[TEST] Field Salve']]),
     results: [{id: 'REC-TEST-SALVE', kind: 'Item', action: 'create', status: 'error', message: 'REC-TEST-SALVE: invalid link to MAT-TEST-HERB'},
       {id: 'MAT-TEST-HERB', kind: 'Item', action: 'create', status: 'error', message: 'MAT-TEST-HERB failed'}]});
@@ -63,9 +62,6 @@ test('Import results and the world-export summary use names', () => {
   assert.equal(lines[0].message, '[TEST] Field Salve: invalid link to MAT-TEST-HERB', 'only the failing record id is swapped for its name');
   assert.equal(lines[1].message, 'this record failed');
   assert.equal(lines[1].id, 'MAT-TEST-HERB', 'the id stays on the line for the GM Details fold');
-  const text = summaryText({mode: 'changed', date: '2026-10-24', world: {title: 'W'}}, {firstRun: false, new: ['world/Item/REC-TEST-SALVE'], changed: ['world/Item/MAT-TEST-HERB'], removed: ['world/Item/REC-GONE']},
-    {world: {total: 2, new: 1, changed: 1, removed: 1}}, new Map([['world/Item/REC-TEST-SALVE', '[TEST] Field Salve']]));
-  assertNoIds(text, 'world export summary');
 });
 
 test('manager.hbs: record ids appear only inside GM Details folds or as wiring attributes', () => {

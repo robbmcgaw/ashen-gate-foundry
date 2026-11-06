@@ -76,8 +76,8 @@ test('Manager UI: no Export or Player Access tab, export lives in Items (was Lib
   const lib=tpl.indexOf('\n  {{#if itemsActive}}'),modules=tpl.indexOf('\n  {{#if modulesActive}}');
   const dev=tpl.indexOf('{{{setupPanels.developer}}}'),adopt=tpl.indexOf('data-ag-action="capture-export"');
   assert.ok(dev>0&&adopt>dev,'tagged export (Adopt & tag) is in GM Setup → Developer Tools (0.46.0)');
-  assert.ok(tpl.indexOf('data-ag-action="library-export"')>lib);
-  assert.ok(tpl.indexOf('data-ag-action="player-access-hide-all"')>modules,'Hide all is on the Modules tab');
+  assert.ok(tpl.indexOf('data-ag-action="world-edits-export"')>lib);
+  assert.ok(tpl.indexOf('data-ag-action="player-access-hide-all"')>modules,'Turn off all is on the Modules tab');
   assert.doesNotMatch(tpl,/appearanceActive/);
 });
 

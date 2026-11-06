@@ -87,7 +87,7 @@ function checkPlayerVisibility(game) {
   const preview = previewRelease(docs, d => d.source);
   if (!preview.total) return [row(C, STATUS.pass, `All ${plural(wanted.length, 'approved, player-visible record')} can be read by players.`)];
   const parts = preview.kinds.map(k => `${k.count} ${k.label.toLowerCase()}`).join(', ');
-  return [row(C, STATUS.warn, `${plural(preview.total, 'approved, player-visible record')} cannot be read by players (${parts}), so partner modules show them as Unreleased: ${capList(preview.examples.map(e => e.id))}. Fix: Manager → Items → Checks → Release player-visible records….`)];
+  return [row(C, STATUS.warn, `${plural(preview.total, 'approved, player-visible record')} cannot be read by players (${parts}), so partner modules show them as Unreleased: ${capList(preview.examples.map(e => e.id))}. Fix: Manager → Items → Checks → Player access (pick the kind, then Release…).`)];
 }
 
 // ---------- 1. Module versions ----------

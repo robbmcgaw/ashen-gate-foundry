@@ -1,3 +1,14 @@
+## 0.113.0 — 2026-11-06
+
+**One way to back up and export, one place for player access.** Several overlapping tools are folded into the ones that cover the job.
+
+- **Changed (Items > Export):** **Back up world now…** is the first and main action; **Export edited records…** is the second (the offline file the world-to-pack reconcile reads). **Export selected / local edits…** is folded into it: tick records under Records, then tick *Only the N records ticked under Records* in the dialog (the Records Actions menu has **Export edited records…** as a shortcut). `api.exportEdits` takes `onlyUuids` for the same thing.
+- **Removed (Items > Export):** *Export everything*, *Back up before play*, *Export changed since last export* and *Copy summary* (More), and the public `api.backup()`. The stored `worldExportSnapshot` setting is left as it is; nothing reads it any more.
+- **Changed (Items > Checks):** one **Player access** section. Pick a kind (Items, Journal entries, Actors), then **Hide…** or **Release…** to see the records by folder, untick what should stay as it is, and confirm. It replaces *Release player-visible records* (find-and-release in one go). **Release items in use…** is a preset button in the same section.
+- **Removed (Items > Checks):** *Release player-visible records* and *Make materials visible to players…* (Release…, kind Items, covers Materials; Release items in use… covers what your party uses). Hide works on Items only. The Pre-session check line and the Help paragraphs point at Player access.
+- **Changed (Modules tab):** the buttons are **Turn on for players**, **Turn off for players** and **Turn off all**, and the card badge reads *On for players* or *Off for players*, so "hide from players" means one thing (Player access in Items > Checks). What each button does is unchanged.
+- **Text:** the Help paragraphs for the above, and the README, say the same.
+
 ## 0.112.2 — 2026-11-06
 
 **Counts read properly, and a few small targets and labels are tidied.**
