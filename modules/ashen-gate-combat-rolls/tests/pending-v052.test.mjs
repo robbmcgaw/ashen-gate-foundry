@@ -424,3 +424,25 @@ test('a player sees only their own rolls; the GM sees only their own unless the 
   store.set('actionHistoryShowAll', true); assert.deepEqual(HS.entries().map(x => x.id).sort(), ['m', 'o']);
   Object.assign(game.user, PLAYER); store.set('actionHistoryShowAll', false);
 });
+test('0.8.2 Esc closes only the open menu first, whichever element has focus; the second Esc takes the normal close path and asks', async () => {
+  fresh(); store.set('attackPanelRollChoice', 'attack');
+  const seen = []; globalThis.addEventListener = (type, fn, capture) => seen.push([type, fn, capture]); globalThis.removeEventListener = (type, fn) => { const i = seen.findIndex(x => x[1] === fn); if (i >= 0) seen.splice(i, 1); };
+  try {
+    const ctl = await rollAttack(mkActivity()); await click('agp-roll-attack'); await ctl.promise; await settle(); const s = P.currentSession();
+    const { c } = fakeContent(); P.__panel.swapContent(c, html());
+    assert.equal(seen.length, 1); assert.deepEqual([seen[0][0], seen[0][2]], ['keydown', true], 'one capture-phase key listener while the panel is open');
+    const esc = () => { const ev = {key: 'Escape', defaultPrevented: false, stopped: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() { this.stopped = true; }}; seen[0][1](ev); return ev; };
+    await click('agp-menu'); assert.equal(s.ui.menu, true);
+    const first = esc(); await settle();
+    assert.equal(s.ui.menu, false, 'the menu closed'); assert.equal(first.stopped, true, "Foundry's own Esc handler never saw it");
+    assert.equal(P.currentSession(), s); assert.equal(P.__panel.window().rendered, true, 'the panel is still open'); assert.equal(asked.length, 0, 'no close question yet');
+    const second = esc(); assert.equal(second.stopped, false, 'with nothing open the key goes on to the normal close path');
+    // the panel's own handler (focus inside) does the same, and its second Esc asks first because a roll is pending
+    await click('agp-menu'); assert.equal(s.ui.menu, true);
+    let stopped = 0; const key = () => c.listeners.keydown({key: 'Escape', defaultPrevented: false, preventDefault() {}, stopPropagation() { stopped++; }});
+    await key(); await settle(); assert.equal(s.ui.menu, false); assert.equal(asked.length, 0); assert.equal(P.currentSession(), s);
+    await key(); await settle(); assert.equal(asked.length, 1, 'the second Esc asks, it does not discard'); assert.equal(stopped, 2); assert.equal(P.currentSession(), s);
+    P.__panel.cancel();
+    assert.equal(seen.length, 0, 'the key listener is removed when the panel closes');
+  } finally { delete globalThis.addEventListener; delete globalThis.removeEventListener; }
+});

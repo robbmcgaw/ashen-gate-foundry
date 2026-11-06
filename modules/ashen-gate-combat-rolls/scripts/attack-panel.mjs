@@ -960,7 +960,7 @@ export function swapContent(content, html) {
   const key = active && content.contains?.(active) ? focusKey(active) : null;
   const body = content.querySelector?.('.agp-scroll');
   const scroll = body ? body.scrollTop : 0;
-  lastContent = content;
+  lastContent = content; armEscape();
   content.innerHTML = html; content.dataset.agpStep = session?.step ?? '';
   guardKeys(content);
   bindPanel(content);
@@ -1002,7 +1002,7 @@ function panelClass() {
     }
     _onClose(options) {
       super._onClose?.(options);
-      if (panel === this) panel = null;
+      if (panel === this) { panel = null; disarmEscape(); }
       closer.reset();
       if (!this.silent) { rememberClosed(session); cancelPending(); }
     }
@@ -1466,6 +1466,24 @@ function refreshTiles(content, s) {
   if (tiles) tiles.outerHTML = tilesHTML(attackTileModel(s, cards, {avg: avg?.avg ?? null, critAvg: avg?.critAvg ?? null, reason: avg?.reason ?? ''}));
   if (ctx) ctx.outerHTML = contextHTML(contextModel(s, cards));
 }
+/** Esc, first press: closes an open menu, the History or the reroll bar and nothing else. True when it closed one. */
+function closeOpenMenus(s) {
+  if (!(s?.ui?.menu || s?.ui?.hist || s?.ui?.ask)) return false;
+  s.ui.menu = s.ui.hist = s.ui.ask = false; panel?.render();
+  return true;
+}
+/**
+ * 0.8.2: Foundry closes the topmost window on Esc from its own key handler, wherever focus is, so Esc with a menu open closed the whole panel and dnd5e posted a bare item card.
+ * While the panel is open this capture listener sees Esc first: with a menu, the History or the reroll bar open it closes only that and stops the key there.
+ * With none open it does nothing, so the next Esc takes the normal path (Foundry's close, which asks first when a roll is pending).
+ */
+function escapeFirst(ev) {
+  if (ev.key !== 'Escape' || ev.defaultPrevented || !session || !panel) return;
+  if (closeOpenMenus(session)) { ev.preventDefault?.(); ev.stopPropagation?.(); }
+}
+let escapeArmed = false;
+function armEscape() { if (!escapeArmed && typeof globalThis.addEventListener === 'function') { globalThis.addEventListener('keydown', escapeFirst, true); escapeArmed = true; } }
+function disarmEscape() { if (escapeArmed) { globalThis.removeEventListener?.('keydown', escapeFirst, true); escapeArmed = false; } }
 function bindPanel(content) {
   const s = session; if (!s) return;
   const img = content.querySelector('[data-agp-icon]');
@@ -1476,7 +1494,8 @@ function bindPanel(content) {
   content.addEventListener('keydown', ev => {
     if (ev.key !== 'Escape' || ev.defaultPrevented) return;
     ev.preventDefault();
-    if (s.ui?.menu || s.ui?.hist || s.ui?.ask) { s.ui.menu = s.ui.hist = s.ui.ask = false; panel?.render(); } else void requestClose(s, {via: 'close'});
+    ev.stopPropagation?.();   // 0.8.2: Foundry's own Esc handler must not also close the window (it would skip the menu, or ask twice)
+    if (!closeOpenMenus(s)) void requestClose(s, {via: 'close'});
   });
   content.addEventListener('click', ev => { if (s.ui?.menu && !ev.target?.closest?.('.agp-split')) { s.ui.menu = false; panel?.render(); } });
   form?.addEventListener('input', ev => {

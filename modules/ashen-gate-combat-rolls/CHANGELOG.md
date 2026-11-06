@@ -1,3 +1,7 @@
+## 0.8.2 — 2026-11-06
+
+Fix: **Escape with the "More ways to roll" menu open** closed the whole panel, and dnd5e then posted a bare item card. The first Escape now closes only the open menu (or the History or reroll bar); the second Escape closes the panel the usual way, which still asks first when a roll is pending. No settings or saved data change.
+
 ## 0.8.1 — 2026-11-05
 
 - **Own ids.** The History window and the panel no longer carry Utilities' names in their window ids (`ashen-gate-combat-rolls-history`, `ashen-gate-combat-rolls-attack-panel`). Nothing else referenced the old ids.
