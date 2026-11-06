@@ -2,7 +2,7 @@ import {migrateFolders,SETTING as FOLDER_SETTING} from './folder-nesting.mjs';
 import {MOD,assertGM,assertUI,isPlayerCharacter,cleanText,publicView,validSource,initialState,exportPackage,STATUSES,WORK_ORDER_DOMAINS} from './core.mjs';
 import {safeButton,options,questCards,questsToolbar,questsSubnav,bulkBar,bulkHint,questsAdvanced,filterLabel,editorSection,setupPanel,emptyState,statusBadge,progressMeter} from './gm-panels.mjs';
 import {filterActive,openStates,readStored,setAll,storeKey,domKey,toolbarState} from './group-folds.mjs';
-import {DEFAULT_VIEW,KIND_LABELS,listQuestsTab,gmViewState,filterCount,hideIds,UNTITLED,idPrefixOf,statusChip,isPlayerVisible} from './quests-tab.mjs';
+import {DEFAULT_VIEW,KIND_LABELS,listQuestsTab,gmViewState,filterCount,hideIds,UNTITLED,statusChip,isPlayerVisible} from './quests-tab.mjs';
 import {planBulk,runBulk,confirmText,backupPackage} from './bulk.mjs';
 import {createBulkApi} from './bulk-api.mjs';
 import {runSupersede} from './supersede.mjs';
@@ -746,7 +746,7 @@ class QuestLogApplication extends Base {
    if(action==='gm-select'){if(!await this.guard.confirm())return;this.gmId=id;this.rewardNote='';this.grantOpen=false;this.sourceJsonEdited=false;return await this.render();}
    if(action==='new'){if(!await this.guard.confirm())return;this.gmId=null;this.forgetScroll=['gm-edit:new'];this.rewardNote='';this.grantOpen=false;this.unsavedSource=false;this.sourceJsonEdited=false;return await this.render();}
    // 0.15.0 One save for the whole quest: definition and campaign state are written together (one record write).
-   if(action==='save-quest'||action==='save-source'||action==='save-state'){
+   if(action==='save-quest'){
     const existing=this.gmId?getPrivate(this.gmId):null;
     if(this.gmId&&!existing)throw new Error('Objective not found.');
     const current=existing?.getFlag(MOD,'source')??null;

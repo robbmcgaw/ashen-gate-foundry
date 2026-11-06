@@ -5,6 +5,13 @@
 - **Now:** for the GM, a link to a quest that has no player view yet opens the Quests tab with that quest selected, the same record the GM Quests tab lists. A quest that exists in the Quest Log still opens where it did before.
 - **Players:** unchanged. A player is only ever taken to a quest they may already see; a Hidden or draft quest still answers "not available", decided in the Quest Log's API, not by hiding a button.
 - Tests are mocked Foundry. Check in Forge: as the GM, click a quest link to a Hidden quest in Codex (a Location's Quests list): Quest Log opens on the Quests tab with it selected. As a player, the same link still says it is not available.
+## 0.33.5 — 2026-11-05
+
+Housekeeping only: no setting, saved data, window or API behaviour changes.
+
+- Removed unused code: the unhandled-by-any-button `save-source` and `save-state` aliases (Save Changes is `save-quest`), `importSources`, `CARD_STATES`, `isArchived`, an unused store constant and unused imports.
+- Removed unused styles (`.agq-filters`, `.agq-mono`, `.agq-objctls`, `.agq-objctl`, `.agq-jside__archived`).
+- Tests are mocked Foundry. Check in Forge: GM → Quest Log: edit a quest and Save Changes; filters, bulk actions, the Bounty Board and the Journal look and work as before.
 
 ## 0.33.4 — 2026-11-05
 
