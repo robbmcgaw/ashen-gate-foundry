@@ -1,3 +1,13 @@
+## 0.9.0 — 2026-11-06
+
+Fighters get a Use a maneuver? prompt after a hit, so maneuvers are not forgotten. New client setting; no saved data changes.
+- **Use a maneuver?** is drawn as a question card: accent border and tint, a question icon, the question as a heading with "Spend a Superiority Die on this hit, or skip." under it, and the answers on one row (the maneuvers, then No maneuver). Its border is highlighted once when it appears (not with reduced motion). It never takes focus and never blocks the panel.
+- **Use a maneuver?** After an attack hits, a Fighter with maneuvers sees, in the attack panel, one button per maneuver (for example "Use Trip Attack", tagged on hit, bonus action or action) and how many Superiority Dice are left. A button uses the maneuver through dnd5e, which spends the Superiority Die and posts its own card, and then the damage goes on. **No maneuver**, **Roll damage** or closing the panel skips it. With no Superiority Dice left the buttons are disabled and the panel says why.
+- It is only for a character's own owner, never for an NPC or a non-Fighter, and nothing is ever used or spent without your click. With the remembered "Roll attack and damage" choice, the damage waits for your choice while the prompt is open and dice are left (not inside "Roll all remaining attacks").
+- Reaction maneuvers (Parry, Riposte) are not listed: they are used on the enemy's turn. The prompt says which ones it left out.
+- **Options:** new **Offer maneuvers on a hit** (on by default). The prompt's **Don't ask again** hides it until Foundry reloads.
+- Tests are mocked Foundry; they prove the logic and the markup, not the live Forge.
+
 ## 0.8.5 — 2026-11-06
 
 Attack panel: fewer duplicate controls and a calmer footer. No settings or saved data change.
