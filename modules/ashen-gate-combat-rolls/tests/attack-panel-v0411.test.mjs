@@ -414,7 +414,7 @@ test('the Situational Bonus field is the same markup on the attack and the damag
 });
 test('structure: version strings, README documents the flag and the tables, CHANGELOG, no status words', () => {
   const read = f => readFileSync(new URL(f, import.meta.url), 'utf8');
-  assert.match(read('../CHANGELOG.md'), /^## 0\.8\.3/); assert.equal(JSON.parse(read('../module.json')).version, '0.8.3');
+  assert.match(read('../CHANGELOG.md'), /^## 0\.8\.4/); assert.equal(JSON.parse(read('../module.json')).version, '0.8.4');
   const readme = read('../README.md');
   for (const w of ['grantsAttack', 'roll-grants-table.mjs', 'attackPanelAutoMode', 'consume-grant', 'TARGET_EFFECT_GRANTS']) assert.ok(readme.includes(w), w);
   const src = ['roll-grants-core.mjs', 'roll-grants-table.mjs', 'attack-panel.mjs'].map(f => read(`../scripts/${f}`).replace(/\/\*[\s\S]*?\*\//g, '')).join('');

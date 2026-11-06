@@ -171,9 +171,9 @@ test('Target it: sets the GM\'s own targets only, refuses a player, and remember
 test('version 0.x, download agrees, the options window offers the GM switch, and the README documents the turn line', async () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   const manifest = JSON.parse(read('../module.json'));
-  assert.equal(VERSION, '0.8.3'); assert.equal(manifest.version, VERSION); assert.match(manifest.version, /^0\./);
+  assert.equal(VERSION, '0.8.4'); assert.equal(manifest.version, VERSION); assert.match(manifest.version, /^0\./);
   assert.ok(manifest.download.endsWith(`/ashen-gate-combat-rolls-v${VERSION}/ashen-gate-combat-rolls.zip`));
-  assert.match(read('../CHANGELOG.md'), /^## 0\.8\.3 /);
+  assert.match(read('../CHANGELOG.md'), /^## 0\.8\.4 /);
   assert.match(read('../scripts/options.mjs'), /GM turn line for NPCs/);
   const readme = read('../README.md');
   for (const k of ['useHint', 'targeting', 'spellPrefs', 'healer']) assert.match(readme, new RegExp(k));

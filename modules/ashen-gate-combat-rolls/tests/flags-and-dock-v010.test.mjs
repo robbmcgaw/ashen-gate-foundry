@@ -73,7 +73,7 @@ test('the options window shows the GM-only switches to a GM only, and every chec
   game.user.isGM = true;
   const gm = optionsHTML();
   assert.match(gm, /data-agp-setting="actionHistoryShowAll"/); assert.match(gm, /data-agp-world="targetVisibility"/); assert.match(gm, /data-agp-world-box="autoRevealAc"/); assert.match(gm, /data-agp-world-box="autoApplyEffects"/); assert.doesNotMatch(player, /autoApplyEffects/);
-  assert.match(gm, /Ashen Gate<\/span> \| Combat Rolls/); assert.match(gm, /class="ag-version">v0\.8\.3</); assert.match(gm, /data-action="help"/);
+  assert.match(gm, /Ashen Gate<\/span> \| Combat Rolls/); assert.match(gm, /class="ag-version">v0\.8\.4</); assert.match(gm, /data-action="help"/);
   delete globalThis.game;
 });
 test('the shared rules files and their test are present and no panel file reaches into Utilities', () => {
@@ -86,7 +86,7 @@ test('the shared rules files and their test are present and no panel file reache
 test('docs: README, CHANGELOG, module.json agree on 0.3.0', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   const mod = JSON.parse(read('../module.json'));
-  assert.equal(mod.id, ID); assert.equal(mod.version, '0.8.3'); assert.equal(mod.socket, true); assert.equal(mod.flags, undefined);
-  assert.match(read('../CHANGELOG.md'), /^## 0\.8\.3/); assert.match(read('../README.md'), /ag-combat-rolls\/0\.1/);
+  assert.equal(mod.id, ID); assert.equal(mod.version, '0.8.4'); assert.equal(mod.socket, true); assert.equal(mod.flags, undefined);
+  assert.match(read('../CHANGELOG.md'), /^## 0\.8\.4/); assert.match(read('../README.md'), /ag-combat-rolls\/0\.1/);
   assert.match(read('../scripts/main.mjs'), /contract: 'ag-combat-rolls\/0\.1'/);
 });

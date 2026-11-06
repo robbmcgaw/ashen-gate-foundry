@@ -1,4 +1,4 @@
-/* ag-ui kit 2.5.0 */
+/* ag-ui kit 2.5.1 */
 /*
  * Ashen Gate UI kit (ag-ui.css)
  * Every Ashen Gate module ships an identical copy of this file; scripts/check.mjs fails if
@@ -20,6 +20,8 @@
  * Kit 2 is additive: every kit-1 class and token keeps working.
  * 2.1.0: tone "ink" tokens and --ag-muted-strong for 4.5:1 text on tinted fills, [hidden] guard,
  * .ag-sr-only, disabled rows, .ag-search grows only in a toolbar, choice dialogs.
+ * 2.5.1: inline code and kbd never render below the 13px text floor; segmented buttons meet the 24px target size; the split's stacked layout
+ *        queries the named container ag-window; radios are drawn by the kit with a ring that is 3:1 or more on every skin.
  * 2.5.0: no text below 13px in Compact (xs 13, sm 13.5, md 14, lg 15, xl 18; Comfortable 14 / 14.5 / 16 / 18 / 22); the Standard resting edge is 3:1.
  * 2.2.0: sub-tabs (.ag-tabs--sub), folds (.ag-fold), file buttons (.ag-file), link buttons (.ag-link), the danger
  * confirm dialog (.ag-dialog--danger-confirm) and the dirty footer status. Additive; no kit 2.1 rule changed.
@@ -179,7 +181,7 @@ html[data-ag-size="comfortable"] {
 }
 :where(.ag-app) :where(p) { line-height: 1.5; }
 :where(.ag-app) :where(a) { color: var(--ag-accent); }
-:where(.ag-app) :where(code, pre, kbd) { font-family: var(--ag-font-mono); font-size: .95em; }
+:where(.ag-app) :where(code, pre, kbd) { font-family: var(--ag-font-mono); font-size: max(.95em, var(--ag-text-xs)); }
 :where(.ag-app) :where(hr) { border: 0; border-top: 1px solid var(--ag-border); margin: var(--ag-space-3) 0; }
 :where(.ag-app) ::selection { background: var(--ag-accent-soft); }
 :where(.ag-app) :where(*) { scrollbar-color: var(--ag-border-strong) transparent; scrollbar-width: thin; }
@@ -225,6 +227,17 @@ html[data-ag-size="comfortable"] {
 :where(.ag-app) :where(textarea) { resize: vertical; border-radius: var(--ag-radius-field); padding: var(--ag-space-2) var(--ag-space-3); }
 :where(.ag-app) :where(input, select, textarea)::placeholder { color: var(--ag-muted); opacity: .85; }
 :where(.ag-app) :where(input[type="checkbox"], input[type="radio"], input[type="range"], progress) { accent-color: var(--ag-accent); }
+/* Radios are drawn here (not native) so the unselected ring is 3:1 or more in every skin; one class plus an element so it beats the host's own input rules. */
+.ag-app input[type="radio"] {
+  appearance: none; -webkit-appearance: none; box-sizing: border-box; flex: none; width: 1rem; height: 1rem; margin: 0; vertical-align: middle;
+  border: 2px solid var(--ag-muted); border-radius: 50%; background: var(--ag-surface-sunken); cursor: pointer;
+}
+.ag-app input[type="radio"]:checked { border-color: var(--ag-accent); background: var(--ag-accent); box-shadow: inset 0 0 0 2px var(--ag-surface-sunken); }
+.ag-app input[type="radio"]:disabled { opacity: .5; cursor: not-allowed; }
+@media (forced-colors: active) {
+  .ag-app input[type="radio"] { forced-color-adjust: none; border-color: ButtonText; background: Canvas; }
+  .ag-app input[type="radio"]:checked { border-color: Highlight; background: Highlight; box-shadow: inset 0 0 0 2px Canvas; }
+}
 :where(.ag-app) :where(select option) { background: var(--ag-surface-raised); color: var(--ag-text); }
 :where(.ag-app) :where(fieldset) {
   border: 1px solid var(--ag-border);
@@ -596,7 +609,7 @@ html[data-ag-size="comfortable"] {
    has consequences, role="group" of aria-pressed buttons) ---------- */
 .ag-segmented { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--ag-border); border-radius: var(--ag-radius-control); background: var(--ag-surface-sunken); }
 .ag-segmented > button {
-  min-height: calc(var(--ag-control-h-sm) - 2px); padding: 2px var(--ag-space-4); border: 0; border-radius: var(--ag-radius-control);
+  min-height: var(--ag-control-h-sm); padding: 2px var(--ag-space-4); border: 0; border-radius: var(--ag-radius-control);
   background: transparent; color: var(--ag-muted); font: 600 var(--ag-text-sm)/1.2 var(--ag-font-body); cursor: pointer;
 }
 .ag-segmented > button:hover { color: var(--ag-text); background: transparent; }
@@ -743,9 +756,10 @@ button.ag-row { width: 100%; justify-content: flex-start; text-align: left; bord
 .ag-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .ag-pad { padding: var(--ag-space-3) var(--ag-space-4); }
 /* Window body: header, tabs, one scrolling pane, footer. Also the container-query host for its content. */
-.ag-window { display: flex; flex-direction: column; height: 100%; min-height: 0; container-type: inline-size; }
+.ag-window { display: flex; flex-direction: column; height: 100%; min-height: 0; container-type: inline-size; container-name: ag-window; }
 .ag-window > .ag-scroll { flex: 1; }
-/* List + detail: list column left, detail right; stacks when the window is narrow (queries .ag-window). */
+/* List + detail: list column left, detail right; stacks when the window is narrow (queries the named container ag-window, so a
+   wrapper that becomes a container inside the window cannot change when it stacks). */
 .ag-split { display: grid; grid-template-columns: minmax(14rem, var(--ag-rail-w)) minmax(0, 1fr); gap: 0; min-height: 0; flex: 1; }
 .ag-split__list { min-height: 0; overflow: auto; border-right: 1px solid var(--ag-border); background: var(--ag-surface); }
 .ag-split__detail { min-height: 0; min-width: 0; overflow: auto; padding: var(--ag-space-3) var(--ag-space-4); }
@@ -754,7 +768,7 @@ button.ag-row { width: 100%; justify-content: flex-start; text-align: left; bord
 .ag-split__detail { scroll-margin-top: var(--ag-space-2); }
 /* Stacked (kit 2.4.0): list, then detail, each at its natural height with no scroller of its own; the split (or the pane around
    it) scrolls once, so there is never a scrolling box inside a scrolling page. Side by side they keep their own scroll. */
-@container (max-width: 40rem) {
+@container ag-window (max-width: 40rem) {
   .ag-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: max-content minmax(max-content, 1fr); overflow-y: auto; }
   .ag-split__list, .ag-split__detail { min-height: auto; overflow: visible; }
   .ag-split__list { border-right: 0; border-bottom: 1px solid var(--ag-border); }

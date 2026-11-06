@@ -1,3 +1,7 @@
+## 0.29.6 — 2026-11-06
+
+Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change.
+
 ## 0.29.5 — 2026-11-06
 
 UI pass: inline code (ids and file-format names) is no smaller than 13 px, the suite's text floor. No settings, saved data or behaviour change.

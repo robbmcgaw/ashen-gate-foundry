@@ -113,10 +113,10 @@ test('wiring and version', () => {
   const main = fs.readFileSync(new URL('../scripts/main.js', import.meta.url), 'utf8');
   assert.match(main, /sourceId:record\.id\},kind/);
   assert.match(main, /Materials are visible to players \(0\.89\.0\)/);
-  assert.doesNotMatch(main, /matvis-run|materialVisAction|material-visibility\.js"/, '0.113.0: the standalone button is gone');
+  assert.doesNotMatch(main, /matvis-run|materialVisAction|material-visibility\.js"/, '0.113.1: the standalone button is gone');
   const tpl = fs.readFileSync(new URL('../templates/manager.hbs', import.meta.url), 'utf8');
   assert.doesNotMatch(tpl, /Make materials visible to players|agmatvis/);
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.113.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.113.0/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
+  assert.equal(m.version, '0.113.1'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.113.1/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
   assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /\n## 0\.90\.0 /);
 });

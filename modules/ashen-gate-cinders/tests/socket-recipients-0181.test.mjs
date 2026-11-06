@@ -55,6 +55,6 @@ test('audit: the only socket emit in Cinders is inside emitTo and it names recip
 });
 test('version 0.18.1, docs',()=>{
   const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');const m=JSON.parse(read('../module.json'));
-  assert.equal(m.version,'0.19.0');assert.match(m.download,/ashen-gate-cinders-v0\.19\.0\/ashen-gate-cinders\.zip$/);
-  assert.match(read('../scripts/main.mjs'),/VERSION='0\.19\.0'/);assert.match(read('../CHANGELOG.md'),/^## 0\.19\.0/);assert.ok(read('../README.md').includes('Socket messages'));
+  assert.equal(m.version,'0.19.1');assert.match(m.download,/ashen-gate-cinders-v0\.19\.1\/ashen-gate-cinders\.zip$/);
+  assert.match(read('../scripts/main.mjs'),/VERSION='0\.19\.1'/);assert.match(read('../CHANGELOG.md'),/^## 0\.19\.1/);assert.ok(read('../README.md').includes('Socket messages'));
 });

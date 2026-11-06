@@ -1,3 +1,7 @@
+## 0.29.1 — 2026-11-06
+
+Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change.
+
 ## 0.29.0 — 2026-11-06
 
 **Skill Trees no longer carries the 0.15/0.16 Strain and Cinder leftovers.** Ashen Gate | Cinders has its own data now, so the one-time hand-over is gone.

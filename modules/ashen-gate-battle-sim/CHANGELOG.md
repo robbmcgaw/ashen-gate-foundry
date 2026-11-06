@@ -1,3 +1,7 @@
+## 0.11.3 — 2026-11-06
+
+Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change.
+
 ## 0.11.2 — 2026-11-06
 
 **Faster fights.** Same decisions, same log: a seeded fight now produces the identical event log it did in 0.11.0 (the new `seeded-fights` test compares three of them).

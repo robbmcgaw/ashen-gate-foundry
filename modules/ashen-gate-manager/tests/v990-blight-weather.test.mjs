@@ -203,8 +203,8 @@ test('Manager registers the effects in init and manifest/version agree (0.x only
   assert.match(main, /import \{registerBlightWeather[^}]*\} from '\.\/blight-weather\.js'/);
   assert.match(main, /registerBlightWeather\(blightWeatherEnv\)/);
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.113.0'); assert.match(m.version, /^0\./);
-  assert.ok(m.download.endsWith('/ashen-gate-manager-v0.113.0/ashen-gate-manager.zip'));
+  assert.equal(m.version, '0.113.1'); assert.match(m.version, /^0\./);
+  assert.ok(m.download.endsWith('/ashen-gate-manager-v0.113.1/ashen-gate-manager.zip'));
   assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /^## 0\.99\.0 /m);
 });
 
