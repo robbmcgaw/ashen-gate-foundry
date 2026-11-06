@@ -1,3 +1,8 @@
+## 0.2.10 — 2026-11-06
+
+- **One name per thing.** The player dock's top-level button that shows or hides the tracked quest objectives was named "Quest Log", the same as the Ashen Gate menu entry that opens the Quest Log window. The button is now **Objectives overlay**, with the tooltip "Show or hide the tracked quest objectives on screen (the Quest Log window opens from the Ashen Gate menu)". Help text and the README say the same. No settings or saved data change.
+- Tests are mocked Foundry; they prove logic and markup, not the live Forge.
+
 ## 0.2.9 — 2026-11-05
 
 - **Player Dock and GM Dock panels scroll.** The settings window now sizes its panes by flex instead of a percentage height, so the panels always get a bounded pane to scroll in, with the footer pinned below; horizontal scroll is hidden. Where the form is shown in General Manager's Modules area, Manager hands it a bounded pane the same way (Manager's own CSS, see its CHANGELOG). Scroll position is kept per tab across tab changes and re-renders, as before.

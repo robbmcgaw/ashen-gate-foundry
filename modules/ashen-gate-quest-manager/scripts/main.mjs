@@ -32,7 +32,7 @@ import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const cardsMatching=(cards,search)=>cards.filter(c=>matchesCard(c,search)).length;
 
-const VERSION='0.33.4';
+const VERSION='0.33.6';
 let instance=null;
 let objectiveConsumer=null;
 let questDefinitionReader=null;
