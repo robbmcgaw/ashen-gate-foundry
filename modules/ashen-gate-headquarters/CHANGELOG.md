@@ -1,3 +1,7 @@
+## 0.17.5 — 2026-11-06
+
+Decoration facilities no longer use facility slots. Installing a facility whose category is Decoration never counts against the shared limit (2 per rank in the default table) or the one personal slot, and the "shared facilities" count at the top of the Guildhall and the Facilities tab leaves decorations out. Workbenches and other facilities count as before, and the limits are unchanged. Saved data is untouched; nothing needs to be migrated.
+
 ## 0.17.4 — 2026-11-05
 
 Internal: removed the unused `RECOVERABLE_CODES` export (checked across all modules' source and tests). No behaviour, settings or saved data change.
