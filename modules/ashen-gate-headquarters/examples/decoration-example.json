@@ -1,0 +1,22 @@
+[
+  {
+    "id": "FAC-DECOR-EXAMPLE-RUG",
+    "entity_type": "Decoration",
+    "status": "draft",
+    "version": "0.1.0",
+    "provenance": {
+      "sources": [
+        "Example only; replace with a reviewed source"
+      ]
+    },
+    "visibility": "player",
+    "scope": "generic_rules",
+    "refs": [],
+    "name": "Example Rug",
+    "description": "A thick woven rug in the guild colours.",
+    "gm_notes": "Cosmetic only.",
+    "art": "",
+    "width": 2,
+    "height": 2
+  }
+]

@@ -39,7 +39,7 @@ globalThis.Hooks={once:(k,f)=>{hooks.once[k]=f;},on:(k,f)=>{(hooks.on[k]??=[]).p
 globalThis.ui={notifications:{warn:m=>warnings.push(m),info:m=>infos.push(m),error:m=>warnings.push(m)}};
 globalThis.document={querySelectorAll:()=>[]};
 let menu;
-const mod={id:'ashen-gate-headquarters',version:'0.20.0'};
+const mod={id:'ashen-gate-headquarters',version:'0.21.0'};
 globalThis.game={user:gm,users:Object.assign(new Map([['gm',gm],['p1',player]]),{activeGM:gm}),modules:{get:()=>mod},
   settings:{register:()=>{},registerMenu:(_m,_k,o)=>{menu=o;},get:(m,k)=>structuredClone(settings.get(`${m}.${k}`)),set:async(m,k,v)=>{writes.push({[k]:v});settings.set(`${m}.${k}`,v);}},
   keybindings:{register:()=>{}},journal:{contents:[],get:()=>null},items:{contents:[hire('HIRE-TEST-ADA','[TEST] Ada'),hire('HIRE-TEST-BEN','[TEST] Ben'),hire('HIRE-TEST-CAL','[TEST] Cal')]},actors:{contents:[]}};
@@ -148,23 +148,53 @@ test('freeSpot: first fit row by row, null when nothing fits; it never writes',(
   assert.equal(JSON.stringify(s),before);
 });
 
-test('HQ-01: decoration art is a button that adds it to the room; placed decorations are buttons',async()=>{
-  // Add the art through the real op so the GM library holds it.
-  const a=app();await a.submit({target:{closest:()=>({dataset:{aghqForm:'decoration'},values:{art:'worlds/test/rug.webp'}})},preventDefault(){}});
+test('0.21.0: a decoration is unlocked, acquired and placed from the window; placed decorations are buttons; Nudge moves them',async()=>{
+  const a=app();
+  await click(a,{action:'load-demo'});await click(a,{action:'unlock-facility',id:'FAC-DECOR-DEMO-RUG'});await click(a,{action:'acquire',id:'FAC-DECOR-DEMO-RUG'});
+  assert.equal(warnings.length,0,warnings.join());
+  const copy=read().decor_inventory[0];assert.equal(copy.decoration_ref,'FAC-DECOR-DEMO-RUG');assert.match(copy.key,/^decor_[0-9a-f]{12}$/);
   a.tab='quarters';a.selectedRoom='room_p1';
   let html=a.page(read());
-  assert.match(html,/<button type="button" class="aghq-decoration-card" data-decor-art="worlds\/test\/rug\.webp" draggable="true" aria-label="Add decoration 1 to this room"/);
-  reset();const btn={dataset:{decorArt:'worlds/test/rug.webp'}};
-  await a.click({target:{closest:sel=>sel==='button'?btn:null},preventDefault(){}},{querySelector:()=>null});
+  assert.match(html,new RegExp(`data-copy="${copy.key}"[^>]*>.*Demo Rug.*data-action="place" data-key="${copy.key}" aria-label="Place Demo Rug"`));
+  await click(a,{action:'place',key:copy.key});
   assert.equal(warnings.length,0,warnings.join());
-  const deco=read().personal_layouts.room_p1.decorations[0];
-  assert.deepEqual([deco.x,deco.y,deco.width,deco.height],[0,0,2,2]);
+  const deco=read().decor_placed[0];
+  assert.deepEqual([deco.room_key,deco.x,deco.y,deco.width,deco.height],['room_p1',0,0,2,2]);
   assert.equal(a.selectedCopy,deco.key);
   html=a.page(read());
-  assert.match(html,new RegExp(`<button type="button" class="aghq-decoration selected" data-decoration="${deco.key}" aria-pressed="true" aria-label="Decoration 1, 2×2, rotated 0°"`));
-  assert.match(html,/data-action="nudge" data-dir="down"/);
+  assert.match(html,new RegExp(`<button type="button" class="aghq-decoration selected" data-decoration="${deco.key}" aria-pressed="true" aria-label="Demo Rug, decoration, 2×2, rotated 0°"`));
+  assert.match(html,/data-action="nudge" data-dir="down"/);assert.match(html,/data-action="rotate-decor"/);assert.match(html,/Take down…/);
   await click(a,{action:'nudge',dir:'down'});
-  assert.equal(read().personal_layouts.room_p1.decorations[0].y,1);
+  assert.equal(read().decor_placed[0].y,1);
+  await click(a,{action:'rotate-decor'});
+  assert.deepEqual([read().decor_placed[0].width,read().decor_placed[0].height,read().decor_placed[0].rotation],[2,2,90]);
+});
+
+test('0.21.0: the Facilities sub-tab lists only facilities; the Decorations sub-tab lists decoration objects with the same row actions; no Room art',()=>{
+  const a=app();a.tab='facilities';
+  a.facSub='facilities';let html=a.page(read());
+  assert.match(html,/Facilities <span class="ag-tab__count">\d+<\/span>/);assert.match(html,/Decorations <span class="ag-tab__count">1<\/span>/);
+  assert.match(html,/Demo Forge/);assert.ok(!html.includes('Demo Rug')&&!html.includes('data-decoration-row'),'a decoration is not in the Facilities list');
+  assert.ok(!/room art/i.test(html));
+  a.facSub='decorations';html=a.page(read());
+  assert.match(html,/data-decoration-row="FAC-DECOR-DEMO-RUG"/);assert.match(html,/Demo Rug/);assert.ok(!html.includes('Demo Forge'),'a facility is not in the Decorations list');
+  assert.match(html,/data-action="acquire" data-id="FAC-DECOR-DEMO-RUG"/);assert.match(html,/data-action="remove-copy" data-id="FAC-DECOR-DEMO-RUG"/);
+  assert.match(html,/Owned 1<\/span><span class="ag-badge">Placed 1/);
+  assert.ok(!/room art/i.test(html));
+});
+test('0.21.0: Guildhall Builder lists Available Decorations and draws a placed decoration under the facilities; a player sees it too',async()=>{
+  const a=app();a.tab='builder';
+  await click(a,{action:'acquire',id:'FAC-DECOR-DEMO-RUG'});
+  let html=a.page(read());
+  assert.match(html,/<h3>Available Decorations<\/h3>.*Demo Rug.*data-action="place"/);
+  game.user=player;
+  try{
+    const pub=()=>structuredClone(settings.get('ashen-gate-headquarters.state'));html=a.page(pub());
+    assert.match(html,/Available Decorations/);
+    a.tab='quarters';a.selectedRoom='room_p1';html=a.page(pub());
+    assert.match(html,/class="aghq-decoration[^"]*" data-decoration="decor_[0-9a-f]{12}"[^>]*aria-label="Demo Rug, decoration, 2×2, rotated 90°"/);
+    assert.ok(!html.includes('GM notes'));
+  }finally{game.user=gm;}
 });
 
 test('HQ-04/HQ-05: Hirelings toolbar, groups, labelled Working, plain statuses, local dates, facility names only',()=>{

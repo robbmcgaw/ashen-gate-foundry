@@ -1,4 +1,4 @@
-// 0.11.1 dialogs sweep: remove decoration and unassign hireling ask first (danger, verb label); Cancel writes nothing.
+// 0.11.1 dialogs sweep: take down decoration and unassign hireling ask first (danger, verb label); Cancel writes nothing.
 // Mocked Foundry globals; proves the wiring, not the live DialogV2 window.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,8 @@ const hooks={once:{},on:{}};
 const warnings=[],writes=[];
 let dialog=null,answer='cancel';
 const gm={id:'gm',isGM:true,active:true,name:'GM'};
-const active=applyOperation(emptyState(),gm,'activate',{hq_ref:'HQ-TEST-001',location_ref:'LOC-TEST-001',campaign_key:'test',guild_key:'primary'});
+let active=applyOperation(emptyState(),gm,'activate',{hq_ref:'HQ-TEST-001',location_ref:'LOC-TEST-001',campaign_key:'test',guild_key:'primary'});
+for(const [op,p] of [['load_demo',{}],['unlock_facility',{facility_ref:'FAC-DECOR-DEMO-RUG'}],['acquire',{facility_ref:'FAC-DECOR-DEMO-RUG',key:'decor_t1'}],['lock',{}],['install',{room_key:'common',key:'decor_t1',x:0,y:0}]])active=applyOperation(active,gm,op,p);
 const settings=new Map([['ashen-gate-headquarters.playerAccessEnabled',true],['ashen-gate-headquarters.state',active]]);
 const vault={id:'vault',ownership:{default:0},flags:{},update:async d=>{writes.push(d);}};
 globalThis.foundry={applications:{api:{
@@ -21,7 +22,7 @@ globalThis.Hooks={once:(k,f)=>{hooks.once[k]=f;},on:(k,f)=>{(hooks.on[k]??=[]).p
 globalThis.ui={notifications:{warn:m=>warnings.push(m),info:()=>{},error:m=>warnings.push(m)}};
 globalThis.document={querySelectorAll:()=>[]};
 let menuClass;
-const mod={id:'ashen-gate-headquarters',version:'0.20.0'};
+const mod={id:'ashen-gate-headquarters',version:'0.21.0'};
 globalThis.game={user:gm,users:Object.assign(new Map([['gm',gm]]),{activeGM:gm}),modules:{get:()=>mod},
   settings:{register:()=>{},registerMenu:(_m,_k,o)=>{menuClass=o.type;},get:(m,k)=>settings.get(`${m}.${k}`),set:async(m,k,v)=>{writes.push({[k]:v});settings.set(`${m}.${k}`,v);}},
   keybindings:{register:()=>{}},journal:{contents:[],get:()=>null},items:{contents:[]},actors:{contents:[]}};
@@ -31,13 +32,13 @@ hooks.once.init();
 await hooks.once.ready();
 
 const click=async(action,dataset={})=>{
-  const app=new menuClass();clearInterval(app.leaseTimer);
+  const app=new menuClass();clearInterval(app.leaseTimer);app.selectedCopy='decor_t1';
   const btn={dataset:{action,...dataset}};
   writes.length=0;warnings.length=0;dialog=null;
   await app.click({target:{closest:sel=>sel==='button'?btn:null},preventDefault(){}},{querySelector:()=>null});
 };
 
-for(const [action,data,label] of [['remove-decor',{},'Remove decoration'],['unassign-hireling',{hireRef:'HIRE-TEST-ONE'},'Unassign this hireling']]){
+for(const [action,data,label] of [['remove-decor',{},'Take down decoration'],['unassign-hireling',{hireRef:'HIRE-TEST-ONE'},'Unassign this hireling']]){
   test(`${action}: confirm is danger with a verb label; Cancel writes nothing`,async()=>{
     answer='cancel';await click(action,data);
     assert.ok(dialog,'a confirm opened');

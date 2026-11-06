@@ -21,7 +21,7 @@ export function buildStateExport({isGM,state=null,userNames={}}){
   const core=s.core&&typeof s.core==='object'?s.core:null;
   const guild=core?.guild_state?{...clone(core.guild_state),unlocked_facility_refs:sortedStrings(core.guild_state.unlocked_facility_refs)}:null;
   const cfg=s.config&&typeof s.config==='object'?clone(s.config):null;
-  if(cfg){cfg.manual_unlock_refs=sortedStrings(cfg.manual_unlock_refs);cfg.decoration_art=sortedStrings(cfg.decoration_art);}
+  if(cfg){cfg.manual_unlock_refs=sortedStrings(cfg.manual_unlock_refs);delete cfg.decoration_art;}
   return {
     schema_version:STATE_EXPORT_SCHEMA,
     format:s.format??null,
@@ -36,9 +36,14 @@ export function buildStateExport({isGM,state=null,userNames={}}){
       staffing_slots:sortedBy(h.staffing_slots,'key')
     })).sort((a,b)=>byText(a.hq_ref,b.hq_ref)),
     inventory:sortedBy(s.inventory,'key'),
+    // Decoration objects (0.21.0): owned copies and where they are placed; the definitions are in the content pack (ids and names below).
+    decoration_copies:sortedBy(s.decor_inventory,'key'),
+    decorations_placed:sortedBy(s.decor_placed,'key'),
     personal_layouts:Object.entries(s.personal_layouts&&typeof s.personal_layouts==='object'?s.personal_layouts:{}).map(([room_key,layout])=>({
-      room_key,...clone(layout),decorations:sortedBy(layout?.decorations,'key')})).sort((a,b)=>byText(a.room_key,b.room_key)),
+      room_key,...clone(layout)})).sort((a,b)=>byText(a.room_key,b.room_key)),
     facilities:(Array.isArray(s.catalog)?s.catalog:[]).map(f=>({id:f.id,name:f.name??null,category:f.category??null,status:f.status??null,version:f.version??null}))
+      .sort((a,b)=>byText(a.id,b.id)),
+    decorations:(Array.isArray(s.decor_catalog)?s.decor_catalog:[]).map(f=>({id:f.id,name:f.name??null,status:f.status??null,version:f.version??null}))
       .sort((a,b)=>byText(a.id,b.id)),
     hirelings:sortedBy(s.personnel?.hirelings,'hireling_ref')
   };

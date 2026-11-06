@@ -12,8 +12,7 @@ export const REQUEST_FLAG = 'playerEditRequest';
 export const RECEIPT_FLAG = 'playerEditReceipt';
 export const REQUEST_PATH = `flags.${MODULE_ID}.${REQUEST_FLAG}`;
 export const PLAYER_OPS = Object.freeze(new Set([
-  'lock','unlock_editor','renew','install','move','rotate','uninstall',
-  'add_decoration','move_decoration','rotate_decoration','remove_decoration'
+  'lock','unlock_editor','renew','install','move','rotate','uninstall'
 ]));
 const VALID_NONCE = /^[a-zA-Z0-9_-]{12,80}$/;
 const isPlainObject = x => x !== null && typeof x==='object' && !Array.isArray(x) && (Object.getPrototypeOf(x)===Object.prototype || Object.getPrototypeOf(x)===null);
