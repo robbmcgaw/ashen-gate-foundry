@@ -1,6 +1,7 @@
 /** Renown (formerly Factions & Renown; id unchanged). Originally v0.6.0 Beta; Foundry V14 target. No mandatory companion module. */
 import {MODULE_ID,SCHEMA_VERSION,TEST_FACTIONS_DEMO,UNKNOWN_FACTION,OTHER_FOLDER,makeFaction,upgradeFaction,groupStateDefaults,sourceDefinition,validateFaction,blankStanding,adjustStanding,progressFor,milestoneProjection,discoverable,projectedFolders,grantAutoKnowledge,secureEntryPreview,claimEligible,chooseOneEligible,rewardUnlocked,makeGroupRecord,makePersonalRecord,keyFor,overlayCampaign,extractCampaignDiscovery,fieldDisclosure,disclosedField,FIELD_KEYS,liveFolderKey,newFolderKey,removeFolder,deleteFolderText} from './core.mjs';
-import {showLabel,isPartyMember,isMember,memberActorIds,hasAnyMember,setKnown,setMember,hidingRemovesMembership,hasMembershipField,membershipFromDiscovery,blankMembership,recruitChip,recruitBadge,scopeStatus,KNOWN_NOT_RECRUITED} from './membership.mjs';
+import {accessHtml,buildAccessMatrix,replaceKeepingView,stageCell,stageMany,stageEveryone,toggleKeys,rowKeys,columnKeys,rangeKeys,planChanges,removalCount,validateAccessChanges,applyAccessToEntity,cellKey,splitKey,DEFAULT_FILTERS as ACCESS_FILTERS} from './access-matrix.mjs';
+import {setDeityKnown,showLabel,isPartyMember,isMember,memberActorIds,hasAnyMember,setKnown,setMember,hidingRemovesMembership,hasMembershipField,membershipFromDiscovery,blankMembership,recruitChip,recruitBadge,scopeStatus,KNOWN_NOT_RECRUITED} from './membership.mjs';
 import {confirmDialog,confirmDanger,guardDirty,formDialog,promptText,infoDialog,esc,checklistDialog} from './ag-dialogs.mjs';
 import {launcherRoot,mountLauncher} from './ag-launchers.mjs';
 import {isTestPlayer} from './ag-test-players.mjs';
@@ -247,6 +248,21 @@ async function changeMembership(factionId,{party=false,actorId=null,on=true}={})
   setMember(f,{party,actorId,on});await saveChange(doc,f);
   return structuredClone(scopeStatus(loadDef(doc),{party,actorId,who:party?'the party':game.actors.get(actorId).name}));
 }
+/** GM-only batch for the Access matrix: [{factionId,party:true|actorId,state:'hidden'|'known'|'member'}]. Uses the same setters as the per-person editor
+ * (setKnown, setMember, setDeityKnown), one save per record and one player-view refresh at the end. Standing is never touched. */
+async function applyAccess(changes){
+  assertGM();
+  const list=validateAccessChanges(changes),by=new Map();
+  for(const c of list){if(!by.has(c.factionId))by.set(c.factionId,[]);by.get(c.factionId).push(c);}
+  const jobs=[...by].map(([id,rows])=>{
+    const doc=definition(id);if(!doc)throw Error('Faction or deity not found.');
+    for(const r of rows)if(r.actorId&&!game.actors.get(r.actorId))throw Error('Character not found.');
+    return {doc,rows};
+  });
+  for(const {doc,rows} of jobs){const f=loadDef(doc);applyAccessToEntity(f,rows,{isGM:game.user.isGM===true});await saveChange(doc,f,{project:false});}
+  await reproject();
+  return {saved:list.length};
+}
 const pantheonDamping=()=>{const v=Number(game.settings.get(MODULE_ID,'pantheonDamping'));return validDamping(v)?v:DAMPING_DEFAULT;};
 const factionDamping=()=>{const v=Number(game.settings.get(MODULE_ID,'factionDamping'));return validDamping(v)?v:DAMPING_DEFAULT;};
 /** GM-only write of one character's piety with one deity. `link` marks knock-ons ({caused_by, source_deity}) and
@@ -349,7 +365,7 @@ async function migrate(){assertGM();await migrateLockedRanks();await folderRecor
   // Move every existing module-owned Journal, including migrated legacy records, without touching unrelated Journals.
   await organizeModuleJournals();
 }
-async function saveChange(doc,f){
+async function saveChange(doc,f,{project=true}={}){
   // A newly authored entry may already meet established Renown thresholds.
   // Knowledge is recorded once and retained if the standing later falls.
   let next=upgradeFaction(f);const group=getGroup(groupDoc(next.id));
@@ -357,7 +373,7 @@ async function saveChange(doc,f){
   for(const d of game.journal.filter(j=>getPersonal(j)?.faction_id===next.id)){
     const state=getPersonal(d);next=grantAutoKnowledge(next,'individual',state.actor_id,state.standing?.score??0).faction;
   }
-  await saveDef(doc,next);await reproject();
+  await saveDef(doc,next);if(project)await reproject();
 }
 // GM-only import. Default mode 'skip' only adds; mode 'update' rewrites existing definitions and keeps campaign state (update.mjs).
 // Every write goes through runImport's io, whose first call is assertGM.
@@ -581,7 +597,7 @@ function filterRoster(root,q){
   return shown;
 }
 class Dashboard extends HandlebarsApplicationMixin(ApplicationV2){
-  static DEFAULT_OPTIONS={id:'ashen-gate-factions-window',classes:['ag-app','ashen-gate-factions'],window:{title:'Ashen Gate | Renown',icon:'fa-solid fa-shield-halved',resizable:true},position:{width:980,height:760},actions:{help:Dashboard.help,saveSetup:Dashboard.saveSetup,cancelEdit:Dashboard.cancelEdit,checkRewardIds:Dashboard.checkRewardIds,fillRewardIds:Dashboard.fillRewardIds,clearOrgFilters:Dashboard.clearOrgFilters,openDeity:Dashboard.openDeity,editDeity:Dashboard.editDeity,openRecord:Dashboard.openRecord,goto:Dashboard.goto,toggleFolders:Dashboard.toggleFolders,createDeity:Dashboard.createDeity,saveDeity:Dashboard.saveDeity,pickSymbol:Dashboard.pickSymbol,addRelation:Dashboard.addRelation,removeRelation:Dashboard.removeRelation,undoFavour:Dashboard.undoFavour,undoRenown:Dashboard.undoRenown,addFactionRelation:Dashboard.addFactionRelation,removeFactionRelation:Dashboard.removeFactionRelation,toggleVow:Dashboard.toggleVow,breakVow:Dashboard.breakVow,select:Dashboard.select,create:Dashboard.create,seed:Dashboard.seed,save:Dashboard.save,award:Dashboard.award,createFolder:Dashboard.createFolder,saveFolder:Dashboard.saveFolder,deleteFolder:Dashboard.deleteFolder,discovery:Dashboard.discovery,membership:Dashboard.membership,share:Dashboard.share,addEntry:Dashboard.addEntry,showEntry:Dashboard.showEntry,claim:Dashboard.claim,resolveRequest:Dashboard.resolveRequest,resetUsage:Dashboard.resetUsage,addReward:Dashboard.addReward,editReward:Dashboard.editReward,removeReward:Dashboard.removeReward,openLinked:Dashboard.openLinked,resetChoice:Dashboard.resetChoice,saveFieldReveals:Dashboard.saveFieldReveals,addObjective:Dashboard.addObjective,removeObjective:Dashboard.removeObjective,copyId:Dashboard.copyId,exportAll:Dashboard.exportAll}};
+  static DEFAULT_OPTIONS={id:'ashen-gate-factions-window',classes:['ag-app','ashen-gate-factions'],window:{title:'Ashen Gate | Renown',icon:'fa-solid fa-shield-halved',resizable:true},position:{width:980,height:760},actions:{help:Dashboard.help,saveSetup:Dashboard.saveSetup,cancelEdit:Dashboard.cancelEdit,checkRewardIds:Dashboard.checkRewardIds,fillRewardIds:Dashboard.fillRewardIds,clearOrgFilters:Dashboard.clearOrgFilters,toggleAccess:Dashboard.toggleAccess,accessApply:Dashboard.accessApply,accessClear:Dashboard.accessClear,accessClearFilters:Dashboard.accessClearFilters,accessEveryone:Dashboard.accessEveryone,saveAccess:Dashboard.saveAccess,cancelAccess:Dashboard.cancelAccess,openDeity:Dashboard.openDeity,editDeity:Dashboard.editDeity,openRecord:Dashboard.openRecord,goto:Dashboard.goto,toggleFolders:Dashboard.toggleFolders,createDeity:Dashboard.createDeity,saveDeity:Dashboard.saveDeity,pickSymbol:Dashboard.pickSymbol,addRelation:Dashboard.addRelation,removeRelation:Dashboard.removeRelation,undoFavour:Dashboard.undoFavour,undoRenown:Dashboard.undoRenown,addFactionRelation:Dashboard.addFactionRelation,removeFactionRelation:Dashboard.removeFactionRelation,toggleVow:Dashboard.toggleVow,breakVow:Dashboard.breakVow,select:Dashboard.select,create:Dashboard.create,seed:Dashboard.seed,save:Dashboard.save,award:Dashboard.award,createFolder:Dashboard.createFolder,saveFolder:Dashboard.saveFolder,deleteFolder:Dashboard.deleteFolder,discovery:Dashboard.discovery,membership:Dashboard.membership,share:Dashboard.share,addEntry:Dashboard.addEntry,showEntry:Dashboard.showEntry,claim:Dashboard.claim,resolveRequest:Dashboard.resolveRequest,resetUsage:Dashboard.resetUsage,addReward:Dashboard.addReward,editReward:Dashboard.editReward,removeReward:Dashboard.removeReward,openLinked:Dashboard.openLinked,resetChoice:Dashboard.resetChoice,saveFieldReveals:Dashboard.saveFieldReveals,addObjective:Dashboard.addObjective,removeObjective:Dashboard.removeObjective,copyId:Dashboard.copyId,exportAll:Dashboard.exportAll}};
   static PARTS={main:{template:`modules/${MODULE_ID}/templates/dashboard.hbs`}};
   /** Compact size by default; Comfortable (General Manager → My Appearance) opens it 1.2x larger. An explicit position still wins. */
   constructor(options={}){
@@ -592,6 +608,8 @@ class Dashboard extends HandlebarsApplicationMixin(ApplicationV2){
   }
   #tab='group';#orgsView={...ORG_VIEW};#selected=null;#deity=null;#editDeity=null;#actor=null;#lastView=null;#backfill=null;
   #foldersOpen=false;#subTab;#ui;#guard;
+  // Access matrix (GM): staged cells stay here until Save Changes; filters, selection and the open summary are view state only.
+  #access={open:false,draft:{},selected:[],filters:{...ACCESS_FILTERS},setTo:'known',summaryOpen:false,last:null,saving:false};
   // Actions shared by factions and deities act on: the open deity in Pantheon, the deity or faction open in the
   // Factions tab editor, else the selected faction (Group and Character).
   get #cur(){if(this.#tab==='pantheon')return this.#deity;if(this.#tab==='orgs'&&this.#orgsView.kind==='deity')return this.#editDeity;return this.#selected;}
@@ -599,18 +617,18 @@ class Dashboard extends HandlebarsApplicationMixin(ApplicationV2){
   /** True while a draft form (profile, visibility, GM Setup, an add form) has typed edits that are not saved. */
   get isDirty(){return this.#guard.dirty;}
   /** Resolves true when nothing is unsaved, or when the GM chooses Discard changes (FR-02). */
-  okToLeave(){return this.#guard.confirm();}
+  async okToLeave(){const ok=await this.#guard.confirm();if(ok){this.#access.draft={};this.#access.selected=[];}return ok;}
   /** Re-render for outside changes (a player request, another GM's edit). Skipped while edits are unsaved: Save Changes or Cancel redraws with the latest data. */
-  refresh(){if(this.#guard.dirty)return;void this.render({force:true}).catch(notifyError);}
+  refresh(){if(this.#guard.dirty||this.#access.saving)return;void this.render({force:true}).catch(notifyError);}
   async close(options){if(!(await this.okToLeave()))return this;return super.close(options);}
   async render(options={}){
-    const el=this.element,viewKey=`${this.#tab}:${this.#cur}:${this.#tab==='orgs'?`${this.#kind}:${this.#subTab[this.#kind]}:${this.#foldersOpen}`:''}`,same=this.#lastView===viewKey;
-    const scrolls=same?new Map([...el?.querySelectorAll?.('[data-agf-scroll]')??[]].map(x=>[x.dataset.agfScroll,x.scrollTop])):null;
+    const el=this.element,viewKey=`${this.#tab}:${this.#cur}:${this.#tab==='orgs'?`${this.#kind}:${this.#subTab[this.#kind]}:${this.#foldersOpen}:${this.#access.open}`:''}`,same=this.#lastView===viewKey;
+    const scrolls=same?new Map([...el?.querySelectorAll?.('[data-agf-scroll],[data-access-scroll]')??[]].map(x=>[x.dataset.agfScroll??'access-scroll',[x.scrollTop,x.scrollLeft]])):null;
     const opened=same?[...el?.querySelectorAll?.('details[data-agf-section]')??[]].filter(x=>x.open).map(x=>x.dataset.agfSection):null;
     // Focus goes back to the same control after the re-render (§9.6); the search box keeps its caret.
     const active=el?.ownerDocument?.activeElement,focus=active&&el?.contains?.(active)?focusSelector(active):null,caret=active?.matches?.('[data-orgs-filter="search"]')?active.selectionStart??null:null;
     const result=await super.render(options);const root=this.element;
-    if(scrolls)for(const x of root?.querySelectorAll?.('[data-agf-scroll]')??[]){const top=scrolls.get(x.dataset.agfScroll);if(Number.isFinite(top))x.scrollTop=top;}
+    if(scrolls)for(const x of root?.querySelectorAll?.('[data-agf-scroll],[data-access-scroll]')??[]){const at=scrolls.get(x.dataset.agfScroll??'access-scroll');if(at&&Number.isFinite(at[0])){x.scrollTop=at[0];x.scrollLeft=at[1];}}
     if(opened)for(const x of root?.querySelectorAll?.('details[data-agf-section]')??[])x.open=opened.includes(x.dataset.agfSection);
     if(focus){const target=root?.querySelector?.(focus);if(target){target.focus?.({preventScroll:true});if(caret!==null)target.setSelectionRange?.(caret,caret);}}
     this.#lastView=viewKey;return result;
@@ -641,13 +659,14 @@ class Dashboard extends HandlebarsApplicationMixin(ApplicationV2){
     if(!isGM&&GM_PAGES.includes(this.#tab))this.#tab='group';
     const actorName=actorChoices.find(a=>a.id===this.#actor)?.name??'selected character';
     const tabOrgs=isGM&&this.#tab==='orgs',kind=this.#kind;
-    const editingFaction=tabOrgs&&kind==='faction'&&!this.#foldersOpen&&gf;
+    const accessOpen=tabOrgs&&this.#access.open;
+    const editingFaction=tabOrgs&&kind==='faction'&&!this.#foldersOpen&&!accessOpen&&gf;
     const looks=editingFaction?await rewardLooks(gf.rewards):null;
     const pantheon=this.#tab==='pantheon'?this.#pantheonContext(isGM):null;
     const orgsView=this.#orgsView,orgs=tabOrgs?this.#orgsList(orgsView):{total:0,shown:0,groups:[]};
     const opt=(items,v)=>items.map(x=>{const [value,label]=Array.isArray(x)?x:[x,x];return{value,label,selected:value===v};});
     const orgsOptions={kind:opt(ORG_KINDS,kind),status:opt([['all','All'],...ORG_CHIPS],orgsView.status),sort:opt(sortsFor(kind),orgsView.sort),group:opt(groupsFor(kind),orgsView.group)};
-    const deityEditor=tabOrgs&&kind==='deity'&&!this.#foldersOpen?await this.#deityEditor(this.#editDeity,actorName):null;
+    const deityEditor=tabOrgs&&kind==='deity'&&!this.#foldersOpen&&!accessOpen?await this.#deityEditor(this.#editDeity,actorName):null;
     const gmQueue=editingFaction?this.#queue(gf):[];
     const allRequests=isGM?this.#allQueues():[];
     const editorRecord=editingFaction?{name:gf.name,queue:gmQueue}:deityEditor;
@@ -663,7 +682,7 @@ class Dashboard extends HandlebarsApplicationMixin(ApplicationV2){
     const groupLevelChoices=editingFaction?groupChoices:null;
     return {...ctx,isGM,version:moduleVersion(),actorName,showFolders:['group','player'].includes(this.#tab),hasFolders:folderList().length>0,detail,folders,hasData:Boolean(detail),pantheon,
       tabPantheon:this.#tab==='pantheon',tabGroup:this.#tab==='group',tabPlayer:this.#tab==='player',tabOrgs,tabRequests:isGM&&this.#tab==='requests',tabSetup:isGM&&this.#tab==='setup',showHeader:Boolean(detail)&&['group','player'].includes(this.#tab),
-      orgs,orgsView,orgsOptions,foldersOpen:tabOrgs&&this.#foldersOpen,folderRows:tabOrgs&&this.#foldersOpen?this.#folderRows():[],otherFolder:OTHER_FOLDER,unknownName:UNKNOWN_FACTION,editor,deityEditor,
+      orgs,orgsView,orgsOptions,accessOpen,accessHtml:accessOpen?this.#accessHtml():'',foldersOpen:tabOrgs&&this.#foldersOpen&&!accessOpen,folderRows:tabOrgs&&this.#foldersOpen?this.#folderRows():[],otherFolder:OTHER_FOLDER,unknownName:UNKNOWN_FACTION,editor,deityEditor,
       importButton:tabOrgs?fileButton({label:'Import…',accept:'.json,application/json',className:'ag-btn ag-btn--sm'}):'',
       gotoSetup:linkButton('GM Setup',{data:{action:'goto',goto:'setup'}}),gotoDeities:linkButton('Factions tab',{data:{action:'editDeity'}}),
       requestCount:allRequests.reduce((n,g)=>n+g.queue.length,0),allRequests,
@@ -763,6 +782,7 @@ class Dashboard extends HandlebarsApplicationMixin(ApplicationV2){
   async _onRender(context,options){requirePlayerAccess();await super._onRender(context,options);const root=this.element;
     // Every render redraws saved values, so nothing typed is pending any more; then watch the new draft forms.
     this.#guard.markClean();
+    if(this.#access.open&&Object.keys(this.#access.draft).length)this.#guard.markDirty();
     for(const form of root?.querySelectorAll?.('[data-agf-draft]')??[])this.#guard.watch(form);
     for(const list of root?.querySelectorAll?.('.ag-tabs')??[])bindTablist(list);
     bindFolds(root,this.#ui);bindRefPickers(root);
@@ -773,6 +793,9 @@ class Dashboard extends HandlebarsApplicationMixin(ApplicationV2){
     // listener on the stable app frame to keep the top-level views independent.
     root.addEventListener('click',e=>{
       if(!playerMayOpen())return;
+      // Access matrix: tick a cell, a row or a column; Shift-click a cell to tick the rectangle from the last one.
+      const pick=e.target?.closest?.('input[data-access-pick]');
+      if(pick&&root.contains(pick)){if(game.user.isGM)this.#accessPick(pick,e.shiftKey);return;}
       const tab=e.target?.closest?.('button[data-agf-view]');
       if(tab&&root.contains(tab)){
         const page=tab.dataset.agfView;
@@ -791,6 +814,7 @@ class Dashboard extends HandlebarsApplicationMixin(ApplicationV2){
       }
     });
     // A missing holy-symbol file falls back to the built-in glyph.
+    root.addEventListener('toggle',e=>{const d=e.target?.closest?.('[data-access-summary]');if(d)this.#access.summaryOpen=d.open;},true);
     root.addEventListener('error',e=>{const img=e.target;if(img?.matches?.('img.agf-symbol-img'))img.closest('.agf-symbol')?.classList.add('is-missing');},true);
     root.addEventListener('input',e=>{
       // Search filters the roster in place as you type (no re-render, so an open editor keeps its typed edits).
@@ -799,6 +823,13 @@ class Dashboard extends HandlebarsApplicationMixin(ApplicationV2){
       // Resonance slider: live preview while dragging, saved when released.
       const el=e.target?.closest?.('[data-resonance-target],[name=relation-resonance],[data-resonance-draft],[name=faction-relation-new]');if(!el)return;const out=el.closest('[data-resonance-row]')?.querySelector('[data-resonance-preview]'),damp=el.closest('[data-faction-relations]')?factionDamping():pantheonDamping();if(out)out.textContent=`${relationLabel(Number(el.value))} · ${resonancePreview(Number(el.value),damp)}`;});
     root.addEventListener('change',e=>{
+      // Access matrix: one cell's state menu, a filter, or the "Set selected to…" choice. All stage in memory only.
+      if(game.user.isGM&&e.target?.closest?.('[data-access-host]')){
+        const t=e.target,cell=t.closest('[data-access-cell]'),flt=t.closest('[data-access-filter]');
+        if(cell){this.#stage(stageCell(this.#access.draft,this.#accessModel(),cell.dataset.col,cell.dataset.row,cell.value),'Set');return;}
+        if(flt){this.#access.filters={...this.#access.filters,[flt.dataset.accessFilter]:flt.value};this.#paintAccess();return;}
+        if(t.closest('[data-access-setto]')){this.#access.setTo=t.value;return;}
+      }
       const slider=e.target?.closest?.('[data-resonance-target]');if(slider&&game.user.isGM){void this.setResonance(slider.dataset.resonanceTarget,slider.value);return;}
       // The add-relation slider names the deity it is for (FR-14).
       const pick=e.target?.closest?.('[name=relation-deity]');if(pick){const range=pick.closest('[data-resonance-row]')?.querySelector('[name=relation-resonance]');if(range)range.setAttribute('aria-label',`Resonance with ${pick.selectedOptions?.[0]?.textContent??'the chosen deity'}`);return;}
@@ -819,6 +850,18 @@ class Dashboard extends HandlebarsApplicationMixin(ApplicationV2){
         try{await saveChange(doc,f);}catch(err){const copy=await loadDoc(fields.uuid);if(isHoldingCopy(copy)&&copy.uuid!==found.items[0].uuid)await deleteWorldItems((await bundleOf(copy)).map(i=>i.id));throw err;}await this.render({force:true});return;}
       let uuid=drag?.uuid;if(!uuid&&drag?.id&&drag?.type)uuid=`${drag.type}.${drag.id}`;if(!uuid)throw Error('Drop a Foundry document with a UUID.');const linked=await fromUuid(uuid);if(!linked)throw Error('Document not found.');const f=loadDef(doc);{f.entries.push({id:`info_${keyFor(rid())}`,name:linked.name,text:'',uuid,link_mode:'document',unlock:'manual',threshold:0,discovered_party:false,discovered_actors:[]});}await saveChange(doc,f);await this.render({force:true});
     }catch(err){notifyError(err)}});
+  }
+  #accessPick(box,range){
+    const m=this.#accessModel(),a=this.#access,on=box.checked,kind=box.dataset.accessPick;
+    let keys;
+    if(kind==='row')keys=rowKeys(m,box.dataset.row);
+    else if(kind==='col')keys=columnKeys(m,box.dataset.col);
+    else{
+      const key=cellKey(box.dataset.col,box.dataset.row);
+      keys=range&&a.last?rangeKeys(m,a.last,key):[key];
+      a.last=key;
+    }
+    a.selected=toggleKeys(a.selected,keys,on);this.#paintAccess();
   }
   /** Runs `change` and re-renders once unsaved edits are saved or discarded; `undo` runs when the GM keeps editing. */
   async #leaveThen(change,undo=null){try{if(!(await this.okToLeave())){undo?.();return;}change();await this.render({force:true});}catch(e){notifyError(e)}}
@@ -905,7 +948,7 @@ class Dashboard extends HandlebarsApplicationMixin(ApplicationV2){
     row.remove();if(!root.querySelector('[data-relation-faction]'))root.querySelector('[data-relation-empty]')?.removeAttribute('hidden');
     this.#guard.markDirty();}catch(err){notifyError(err)}}
   static async create(){try{assertGM();const typed=await promptText('New faction','Faction name');if(typed===null)return;const name=typed.trim();if(!name||name.length>120)throw Error('Faction name required (up to 120 characters).');const f=makeFaction({...idPair(),name});const doc=await JournalEntry.create({name,folder:(await ensureStorageFolder()).id,ownership:{default:NONE},flags:{[MODULE_ID]:{faction:f}}});await ensureGroup(doc);this.#selected=f.id;this.#foldersOpen=false;this.#subTab.faction='profile';await reproject();await this.render({force:true});}catch(e){notifyError(e)}}
-  static async help(){const gm=game.user?.isGM;infoDialog('Renown Help',`<p><strong>Renown</strong> tracks the factions your party has met and the Renown the group and each character have earned with them.</p><h3>Group and Character</h3><ul><li><strong>Group</strong> shows the party's standing with the faction picked on the left, its milestones and what has been discovered.</li><li><strong>Character</strong> shows one character's personal Renown, information and rewards.${gm?'':' Use <em>Share with party</em> to share what you have discovered.'}</li></ul><h3>Known and recruited</h3><p>A faction your GM shows you is <em>Known (not recruited)</em>: you see its name, leader, description and any information you have learned, but no ranks, progress, rewards or history. Once the GM recruits you, your standing appears. You do see the first rank, marked <em>Unlocks when recruited</em> and not claimable. Every later rank is a <em>Locked</em> card showing only its number, its threshold and a line of flavor; its name, text and rewards are not sent to you until you are recruited and have earned it. Sharing a faction with the party shares what you know, not your standing.${gm?' As GM, <em>Visibility</em> has <em>Show to…</em> (Known) and <em>Recruit…</em> (member) for the party and for the selected character, and the Group and Character tabs have the same Recruit button. Recruiting also shows the faction; hiding it also removes the recruit. Removing someone from the members hides their standing but deletes nothing, and recruiting them again brings it back. Recording Renown for someone who is not recruited offers to recruit them first. Related-faction knock-ons only reach factions the character is recruited into. Deities are not affected.':""}</p><h3>Pantheon</h3><p>The deities your character knows, each with its holy symbol, its card and that character's piety. Piety is per character, never shared by the group. <strong>Vows:</strong> you hold one Vow at a time, to any god. Swear it aloud with a minute of prayer once you reach that god's Seeker rank; spending it strengthens one gift from that god and uses it up. Breaking it on purpose costs piety, and only the GM rules whether it was broken. On the first rank card of a god you have reached, <em>Swear Vow</em> records your Vow and adds a <em>Vow of the god</em> feature to your character: use <em>Invoke your Vow</em> before the roll it names to add the god's bonus die to that roll (swearing to another god ends the old Vow and replaces the feature).${gm?' The GM can use <em>Break Vow…</em> to end it and take the piety penalty.':''} A deity you have not met may appear as an <em>Undiscovered deity</em> tile when the GM chose to hint at it; it shows no details and opens nothing. Open a deity to see its ranks, rewards, lore and related deities (Resonance or Dissonance).${gm?' As GM you adjust piety and undo changes here; <em>Edit deity</em> opens it in the Factions tab.':''}</p><p>A god you know shows its first tier in full. The other tiers are <em>Locked</em> cards (number, threshold and a line of flavor) until your character swears a Vow to that god and earns enough piety; then each opens with its name, text and rewards. Swear the Vow with the toggle on the first tier. If the GM breaks the Vow, the later tiers lock again. Each character is judged on their own.</p>${gm?'<h3>Factions (GM)</h3><p>Every faction, or every deity (pick with <em>Show</em>), in the list on the left. Search filters as you type. Pick one to edit it on the right: <em>Profile</em> (name, folder and ranks), <em>Visibility</em> (reveal to the party or one character, placeholder, sharing, fields), <em>Information</em> or <em>Lore</em>, <em>Rewards</em>, <em>Requests</em>, and <em>Links</em> (factions) or <em>Relations</em> (deities). Profile and Visibility save with <em>Save Changes</em> at the bottom right; the other sections apply at once. Reward descriptions and rank benefits keep the line breaks you type (Edit… on a reward has a multi-line box). Each rank also has an optional <em>Flavor when locked</em> line (one or two sentences, 400 characters at most): it is all a player reads on that rank until they unlock it, and a neutral line is shown if you leave it empty. If you leave with unsaved edits, Renown asks first. <em>Manage folders</em> (add, rename or delete folders; deleting one moves its factions to Other factions, nothing is deleted), <em>Import…</em> (when the file has records already here you can also <em>update</em> them: definitions are rewritten from the file; Renown, claims, requests, choices, discovery and what the party learned are kept; a snapshot of the old definitions is saved first), Export and <em>New faction</em> or <em>New deity</em> are on the right of the toolbar.</p><p>Each related deity has a slider from Dissonance to Resonance: a gain with this deity then moves that one too (scaled by the damping in GM Setup), and you confirm each change before it applies. The holy symbol is an image path (Browse opens the Assets Library); a missing image shows a plain sun glyph.</p><h3>Related factions (GM)</h3><p>In the <em>Profile</em> of a faction, <em>Related factions</em> has a slider per faction from Dissonance (rival) to Resonance (ally); it saves with <em>Save Changes</em>. When you add <strong>personal</strong> Renown for a character with that faction, you confirm what each related faction the character already knows would change (scaled by the faction damping in GM Setup, never below 0, never chained). Group Renown is not affected. <em>Undo…</em> on a personal history line also undoes its related changes.</p><h3>Requests (GM)</h3><p>Every open claim and service request from every faction and deity, with the number waiting on the tab.</p><h3>GM Setup</h3><p>The settings: Player access (hides the player window without deleting any progress), Locked ranks, Pantheon damping, Faction knock-on damping and the group name. Change them, then press <em>Save Changes</em> once. Developer Tools at the bottom fill in permanent item ids and load [TEST] demo factions.</p><p><strong>Locked ranks</strong> decides what a player sees of ranks they have not unlocked. <em>Flavor text only</em> (the default): every rank is shown; a locked one is a card with its number, threshold and flavor line, and its name, text and rewards are never sent. <em>Hide locked ranks</em>: nothing beyond the first rank or tier until the player is recruited or sworn (as Renown 0.24.0). <em>Show everything</em>: locked ranks show their names and reward teasers and gods show the whole ladder (as before 0.24.0). A world that had turned the old switch off starts on <em>Show everything</em>. You always see everything.</p><p>Removing an entry, reward, relation or objective reference, denying a request, resetting service charges or clearing a milestone choice always asks you to confirm first.</p>':'<p>Rewards your character can claim are requested here and confirmed by the GM.</p>'}`)}
+  static async help(){const gm=game.user?.isGM;infoDialog('Renown Help',`<p><strong>Renown</strong> tracks the factions your party has met and the Renown the group and each character have earned with them.</p><h3>Group and Character</h3><ul><li><strong>Group</strong> shows the party's standing with the faction picked on the left, its milestones and what has been discovered.</li><li><strong>Character</strong> shows one character's personal Renown, information and rewards.${gm?'':' Use <em>Share with party</em> to share what you have discovered.'}</li></ul><h3>Known and recruited</h3><p>A faction your GM shows you is <em>Known (not recruited)</em>: you see its name, leader, description and any information you have learned, but no ranks, progress, rewards or history. Once the GM recruits you, your standing appears. You do see the first rank, marked <em>Unlocks when recruited</em> and not claimable. Every later rank is a <em>Locked</em> card showing only its number, its threshold and a line of flavor; its name, text and rewards are not sent to you until you are recruited and have earned it. Sharing a faction with the party shares what you know, not your standing.${gm?' As GM, <em>Visibility</em> has <em>Show to…</em> (Known) and <em>Recruit…</em> (member) for the party and for the selected character, and the Group and Character tabs have the same Recruit button. Recruiting also shows the faction; hiding it also removes the recruit. Removing someone from the members hides their standing but deletes nothing, and recruiting them again brings it back. Recording Renown for someone who is not recruited offers to recruit them first. Related-faction knock-ons only reach factions the character is recruited into. Deities are not affected.':""}</p><h3>Pantheon</h3><p>The deities your character knows, each with its holy symbol, its card and that character's piety. Piety is per character, never shared by the group. <strong>Vows:</strong> you hold one Vow at a time, to any god. Swear it aloud with a minute of prayer once you reach that god's Seeker rank; spending it strengthens one gift from that god and uses it up. Breaking it on purpose costs piety, and only the GM rules whether it was broken. On the first rank card of a god you have reached, <em>Swear Vow</em> records your Vow and adds a <em>Vow of the god</em> feature to your character: use <em>Invoke your Vow</em> before the roll it names to add the god's bonus die to that roll (swearing to another god ends the old Vow and replaces the feature).${gm?' The GM can use <em>Break Vow…</em> to end it and take the piety penalty.':''} A deity you have not met may appear as an <em>Undiscovered deity</em> tile when the GM chose to hint at it; it shows no details and opens nothing. Open a deity to see its ranks, rewards, lore and related deities (Resonance or Dissonance).${gm?' As GM you adjust piety and undo changes here; <em>Edit deity</em> opens it in the Factions tab.':''}</p><p>A god you know shows its first tier in full. The other tiers are <em>Locked</em> cards (number, threshold and a line of flavor) until your character swears a Vow to that god and earns enough piety; then each opens with its name, text and rewards. Swear the Vow with the toggle on the first tier. If the GM breaks the Vow, the later tiers lock again. Each character is judged on their own.</p>${gm?'<h3>Factions (GM)</h3><p>Every faction, or every deity (pick with <em>Show</em>), in the list on the left. Search filters as you type. Pick one to edit it on the right: <em>Profile</em> (name, folder and ranks), <em>Visibility</em> (reveal to the party or one character, placeholder, sharing, fields), <em>Information</em> or <em>Lore</em>, <em>Rewards</em>, <em>Requests</em>, and <em>Links</em> (factions) or <em>Relations</em> (deities). Profile and Visibility save with <em>Save Changes</em> at the bottom right; the other sections apply at once. Reward descriptions and rank benefits keep the line breaks you type (Edit… on a reward has a multi-line box). Each rank also has an optional <em>Flavor when locked</em> line (one or two sentences, 400 characters at most): it is all a player reads on that rank until they unlock it, and a neutral line is shown if you leave it empty. If you leave with unsaved edits, Renown asks first. <em>Manage access</em> opens a matrix of the party against every faction and deity: each cell is Hidden, Known or Recruited (deities: Hidden or Known). Change a cell from its menu, or tick cells, a row or a column (Shift-click ticks a rectangle) and use <em>Set selected to…</em> then <em>Apply to selected</em>. <em>Reveal to everyone</em> and <em>Hide from everyone</em> act on a whole column, and the <em>Whole party</em> row covers every character, so a character cannot be set below it. Filter by character, faction or deity, or state. Nothing is written until <em>Save Changes</em>; <em>Cancel</em> drops the staged changes. <em>Manage folders</em> (add, rename or delete folders; deleting one moves its factions to Other factions, nothing is deleted), <em>Import…</em> (when the file has records already here you can also <em>update</em> them: definitions are rewritten from the file; Renown, claims, requests, choices, discovery and what the party learned are kept; a snapshot of the old definitions is saved first), Export and <em>New faction</em> or <em>New deity</em> are on the right of the toolbar.</p><p>Each related deity has a slider from Dissonance to Resonance: a gain with this deity then moves that one too (scaled by the damping in GM Setup), and you confirm each change before it applies. The holy symbol is an image path (Browse opens the Assets Library); a missing image shows a plain sun glyph.</p><h3>Related factions (GM)</h3><p>In the <em>Profile</em> of a faction, <em>Related factions</em> has a slider per faction from Dissonance (rival) to Resonance (ally); it saves with <em>Save Changes</em>. When you add <strong>personal</strong> Renown for a character with that faction, you confirm what each related faction the character already knows would change (scaled by the faction damping in GM Setup, never below 0, never chained). Group Renown is not affected. <em>Undo…</em> on a personal history line also undoes its related changes.</p><h3>Requests (GM)</h3><p>Every open claim and service request from every faction and deity, with the number waiting on the tab.</p><h3>GM Setup</h3><p>The settings: Player access (hides the player window without deleting any progress), Locked ranks, Pantheon damping, Faction knock-on damping and the group name. Change them, then press <em>Save Changes</em> once. Developer Tools at the bottom fill in permanent item ids and load [TEST] demo factions.</p><p><strong>Locked ranks</strong> decides what a player sees of ranks they have not unlocked. <em>Flavor text only</em> (the default): every rank is shown; a locked one is a card with its number, threshold and flavor line, and its name, text and rewards are never sent. <em>Hide locked ranks</em>: nothing beyond the first rank or tier until the player is recruited or sworn (as Renown 0.24.0). <em>Show everything</em>: locked ranks show their names and reward teasers and gods show the whole ladder (as before 0.24.0). A world that had turned the old switch off starts on <em>Show everything</em>. You always see everything.</p><p>Removing an entry, reward, relation or objective reference, denying a request, resetting service charges or clearing a milestone choice always asks you to confirm first.</p>':'<p>Rewards your character can claim are requested here and confirmed by the GM.</p>'}`)}
   static async seed(){try{assertGM();if(!await confirmDialog('Adds four synthetic [TEST] factions for trying Renown out. Existing names are skipped.',{title:'Add four [TEST] factions?',yes:'Add factions'}))return;let count=0;for(const g of TEST_FACTIONS_DEMO){if(defs().some(d=>getFaction(d).name.toLowerCase()===g.name.toLowerCase()))continue;const f=makeFaction({...idPair(),...g,initialBenefit:g.initial_benefit,source:'Synthetic [TEST] demo data'});const d=await JournalEntry.create({name:f.name,folder:(await ensureStorageFolder()).id,ownership:{default:NONE},flags:{[MODULE_ID]:{faction:f}}});await ensureGroup(d);count++;}await reproject();ui.notifications.info(`${plural(count,'[TEST] faction')} added.`);await this.render({force:true});}catch(e){notifyError(e)}}
   /** Profile sub-tab: name, leader, description, folder, tags and both rank tracks. Discovery is on Visibility. */
   static async save(){try{assertGM();const doc=definition(this.#selected);if(!doc)throw Error('Select a faction first.');const f=loadDef(doc),root=this.element;f.name=nameValue(root,'faction-name');f.leader=nameValue(root,'faction-leader');f.public_role=nameValue(root,'faction-role');f.folder_key=liveFolderKey(folderList(),selectedValue(root,'faction-folder'));f.tags=nameValue(root,'faction-tags').split(',').map(s=>s.trim()).filter(Boolean);
@@ -950,6 +993,37 @@ class Dashboard extends HandlebarsApplicationMixin(ApplicationV2){
     const hideChanged=ranks!==lockedMode();if(hideChanged)await game.settings.set(MODULE_ID,LOCKED_RANKS_SETTING,ranks);
     if(labelChanged||hideChanged)await reproject();
     this.#guard.markClean();ui.notifications.info('Renown settings saved.');await this.render({force:true});
+  }catch(e){notifyError(e)}}
+  // ---- Access matrix (Factions tab, GM only) ----
+  #accessEntities(){return defs().map(d=>upgradeFaction(loadDef(d))).map(f=>({id:f.id,name:f.name,kind:isDeity(f)?'deity':'faction',discovery:f.discovery,membership:f.membership}));}
+  #accessModel(){const a=this.#access;return buildAccessMatrix({entities:this.#accessEntities(),actors:accessibleActors().map(x=>({id:x.id,name:x.name})),draft:a.draft,filters:a.filters,selection:a.selected});}
+  #accessHtml(){return accessHtml(this.#accessModel(),this.#access);}
+  /** Redraw only the matrix region (scroll and focus kept), and keep the unsaved-changes guard in step with the staged cells. */
+  #paintAccess(){
+    const host=this.element?.querySelector?.('[data-access-host]');if(!host)return this.render({force:true});
+    const m=this.#accessModel();this.#access.selected=m.selected;
+    if(m.changes.length)this.#guard.markDirty();else this.#guard.markClean();
+    replaceKeepingView(host,accessHtml(m,this.#access));
+  }
+  /** Stage a result: nothing is written until Save Changes. */
+  #stage(result,verb){
+    this.#access.draft=result.draft;this.#paintAccess();
+    if(result.skipped)ui.notifications.info(`${verb}: ${plural(result.changed,'cell')} staged, ${plural(result.skipped,'cell')} skipped (a deity cannot be recruited, and a character cannot be set below what the whole party already has).`);
+  }
+  static async toggleAccess(){try{assertGM();await this.#leaveThen(()=>{this.#access.open=!this.#access.open;this.#foldersOpen=false;});}catch(e){notifyError(e)}}
+  static async accessApply(){try{assertGM();const m=this.#accessModel();this.#stage(stageMany(this.#access.draft,m,m.selected,this.#access.setTo),'Set selected');}catch(e){notifyError(e)}}
+  static async accessClear(){this.#access.selected=[];this.#access.last=null;this.#paintAccess();}
+  static async accessClearFilters(){this.#access.filters={...ACCESS_FILTERS};this.#paintAccess();}
+  static async accessEveryone(e,t){try{assertGM();const m=this.#accessModel();this.#stage(stageEveryone(this.#access.draft,m,t.dataset.col,t.dataset.mode==='hide'?'hide':'reveal'),t.dataset.mode==='hide'?'Hide from everyone':'Reveal to everyone');}catch(e){notifyError(e)}}
+  static async cancelAccess(){this.#access.draft={};this.#access.selected=[];this.#paintAccess();}
+  static async saveAccess(){try{
+    assertGM();const m=this.#accessModel(),plan=planChanges(m,this.#access.draft);
+    if(!plan.length){this.#access.draft={};this.#paintAccess();return;}
+    const lost=removalCount(m);
+    if(lost&&!await confirmDanger(`Saving takes ${plural(lost,'recruit')} away (the party or characters set below Recruited). Their Renown, claims and history stay in the stored record, hidden, and return if you recruit them again.`,{title:'Save access changes?',yes:'Save and remove recruits'}))return;
+    this.#access.saving=true;
+    try{await applyAccess(plan);}finally{this.#access.saving=false;}
+    this.#access.draft={};this.#access.selected=[];this.#guard.markClean();ui.notifications.info('Access saved.');await this.render({force:true});
   }catch(e){notifyError(e)}}
   /** Cancel in an editor footer: drop unsaved edits by drawing the saved values again (same tab, same record). */
   static async cancelEdit(){this.#guard.markClean();await this.render({force:true});}
@@ -1012,7 +1086,7 @@ class Dashboard extends HandlebarsApplicationMixin(ApplicationV2){
       const who=action==='party'?'the party':actor.name;
       if(!await confirmDanger(`${who==='the party'?'The party stops':`${who} stops`} knowing ${f.name} and is removed from its members. Their Renown, claims and history stay in the stored record but are hidden from the players. Show it again and recruit them to bring it all back.`,{title:`Hide ${f.name} from ${who}?`,yes:'Hide and remove from members'}))return;
     }
-    if(isDeity(f)){if(action==='party')f.discovery.party=on;else f.discovery.actors=on?[...f.discovery.actors,actor.id]:f.discovery.actors.filter(i=>i!==actor.id);}
+    if(isDeity(f))setDeityKnown(f,action==='party'?{party:true,on}:{actorId:actor.id,on});
     else setKnown(f,{...scope,on});
     await saveChange(doc,f);await this.render({force:true});}catch(e){notifyError(e)}}
   /** 0.23.0: Recruit / Remove from members for the party or the selected character. Recruiting also shows the faction. */
@@ -1309,6 +1383,8 @@ Hooks.once('ready',()=>{
     validateFaction,
     // 0.23.0, GM only: Recruit (on:true) or remove from members (on:false) the party ({party:true}) or one character ({actorId}). Recruiting also shows the faction; standing is never deleted.
     setMembership:(factionId,options)=>changeMembership(factionId,options),
+    // 0.30.0, GM only: the Access matrix's batch write. changes: [{factionId, party:true | actorId, state:'hidden'|'known'|'member'}] (deities take hidden or known).
+    setAccess:changes=>applyAccess(changes),
     // Pantheon read API. Players get only deities revealed to one of their characters (their projected view).
     getDeities:()=>{requirePlayerAccess();return game.user.isGM?deityDefs().map(d=>sourceDefinition(getFaction(d))):structuredClone(getView(userViewDoc(game.user))?.payload?.deities??[]);},
     getPantheon:actor=>pantheonFor(actor),

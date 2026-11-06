@@ -44,7 +44,7 @@
 {{#*inline "agfRequests"}}{{#if queue.length}}<ul class="ag-rows">{{#each queue}}<li class="ag-row agf-editrow"><span class="ag-row__main"><span class="ag-row__title">{{actor}} · {{reward}}</span><span class="ag-row__meta"><span class="ag-badge {{#if approved}}ag-badge--accent{{else}}ag-badge--warn{{/if}}">{{#if approved}}Approved{{else}}Waiting{{/if}}</span></span></span>
   <span class="ag-row__end">{{#if isItem}}<label class="ag-field ag-field--inline">Recipient<select name="recipient-{{requestKey}}"><option value="">Manual delivery</option>{{#each @root.actorChoices}}<option value="{{id}}">{{name}}</option>{{/each}}</select></label>{{/if}}{{#if pending}}<button type="button" class="ag-btn ag-btn--sm" data-action="resolveRequest" data-doc="{{docId}}" data-key="{{requestKey}}" data-claim="{{#if claim}}1{{/if}}" data-mode="approve">Approve</button>{{/if}}{{#if approved}}<button type="button" class="ag-btn ag-btn--sm" data-action="resolveRequest" data-doc="{{docId}}" data-key="{{requestKey}}" data-claim="{{#if claim}}1{{/if}}" data-mode="fulfill">Mark fulfilled</button>{{/if}}<button type="button" class="ag-btn ag-btn--sm" data-action="resolveRequest" data-doc="{{docId}}" data-key="{{requestKey}}" data-claim="{{#if claim}}1{{/if}}" data-mode="deny">Deny</button></span></li>{{/each}}</ul>{{else}}<div class="ag-empty"><p class="ag-empty__title">No requests yet.</p><p class="ag-empty__text">Claims and service requests from players show here.</p></div>{{/if}}
   {{#if services.length}}<h4 class="ag-eyebrow agf-subhead">Service limits</h4><ul class="ag-rows">{{#each services}}<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">{{name}}</span></span><span class="ag-row__end"><button type="button" class="ag-btn ag-btn--sm ag-btn--danger" data-action="resetUsage" data-audience="{{audience}}" data-reward="{{id}}">{{resetLabel}}</button></span></li>{{/each}}</ul>{{/if}}{{/inline}}
-{{#*inline "agfRankRows"}}{{#each levels}}<div class="agf-level-editor" data-milestone-row="{{../scope}}"><span class="agf-level-editor__key">{{order}}</span><label class="ag-field">Rank<input data-field="name" value="{{name}}"></label><label class="ag-field">Threshold<input data-field="threshold" type="number" value="{{threshold}}"></label><label class="ag-field">Reward mode<select data-field="selection"><option value="all" {{#if isAll}}selected{{/if}}>All rewards</option><option value="choose_one" {{#if isOne}}selected{{/if}}>Choose one</option></select></label><label class="ag-field agf-level-editor__text">Text<textarea data-field="benefit" rows="2">{{benefit}}</textarea></label><label class="ag-field agf-level-editor__text">Flavor when locked<textarea data-field="flavor" rows="2" maxlength="400">{{flavor}}</textarea><span class="ag-field__hint">One or two lines a player reads on this rank while it is still locked. Leave empty for a neutral line.</span></label></div>{{/each}}{{/inline}}
+{{#*inline "agfRankRows"}}{{#each levels}}<div class="agf-rank" role="group" aria-label="Rank {{order}}" data-milestone-row="{{../scope}}"><h4 class="agf-rank__title">Rank {{order}}</h4><div class="ag-form-grid agf-rank__fields"><label class="ag-field">Rank<input data-field="name" value="{{name}}"></label><label class="ag-field">Threshold<input data-field="threshold" type="number" value="{{threshold}}"></label><label class="ag-field">Reward mode<select data-field="selection"><option value="all" {{#if isAll}}selected{{/if}}>All rewards</option><option value="choose_one" {{#if isOne}}selected{{/if}}>Choose one</option></select></label><label class="ag-field ag-field--wide">Text<textarea data-field="benefit" rows="2">{{benefit}}</textarea></label><label class="ag-field ag-field--wide">Flavor when locked<textarea data-field="flavor" rows="2" maxlength="400">{{flavor}}</textarea><span class="ag-field__hint">One or two lines a player reads on this rank while it is still locked. Leave empty for a neutral line.</span></label></div></div>{{/each}}{{/inline}}
 {{#*inline "agfKnown"}}<section class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">{{title}}</h3><span class="ag-badge">Known (not recruited)</span></div><p class="agf-hint">{{text}}</p></section>{{/inline}}
 {{#*inline "agfMembership"}}{{#if @root.gmMembership}}<div class="agf-membership ag-cluster" role="group" aria-label="Known and recruited"><span class="ag-badge {{@root.gmMembership.knownBadge}}">{{@root.gmMembership.knownChip}}</span><span class="ag-badge {{@root.gmMembership.memberBadge}}">{{@root.gmMembership.memberChip}}</span><button type="button" class="ag-btn ag-btn--sm" data-action="membership" data-mode="{{@root.gmMembership.mode}}" {{#if @root.gmMembership.disabled}}disabled{{/if}}>{{@root.gmMembership.label}}</button></div>{{/if}}{{/inline}}
 {{#*inline "agfDiscovery"}}<section class="ag-section agf-now"><div class="ag-section__head"><h3 class="ag-section__title">Discovery</h3><span class="ag-badge ag-badge--accent">Applies now</span></div>
@@ -136,6 +136,10 @@
 
   {{#if tabOrgs}}
   <div class="agf-authoring" id="agf-view">
+    {{#if accessOpen}}
+    <div class="ag-toolbar agf-roster-toolbar"><button type="button" class="ag-btn ag-btn--sm ag-btn--ghost" data-action="toggleAccess"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to {{orgs.kindLabel}}</button><h2 class="agf-access__title">Access</h2><span class="ag-gm-flag"><i class="fa-solid fa-eye-slash" aria-hidden="true"></i> GM only</span></div>
+    <div class="agf-access" data-access-host>{{{accessHtml}}}</div>
+    {{else}}
     <div class="ag-toolbar agf-roster-toolbar">
       <label class="ag-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" name="orgs-search" data-orgs-filter="search" placeholder="{{orgs.searchLabel}}" aria-label="{{orgs.searchLabel}}" value="{{orgsView.search}}"></label>
       <div class="ag-toolbar__filters">
@@ -146,6 +150,7 @@
       </div>
       <span class="ag-toolbar__count" role="status" data-agf-count data-total="{{orgs.total}}">{{orgs.shown}} of {{orgs.total}}</span>
       <div class="ag-toolbar__end">
+        <button type="button" class="ag-btn ag-btn--sm" data-action="toggleAccess" aria-pressed="false" data-tooltip="Choose who can see each faction and deity, for everyone at once" data-tooltip-class="ag-tooltip"><i class="fa-solid fa-key" aria-hidden="true"></i> Manage access</button>
         {{#if orgs.isFaction}}<button type="button" class="ag-btn ag-btn--sm" data-action="toggleFolders" aria-pressed="{{#if foldersOpen}}true{{else}}false{{/if}}"><i class="fa-solid fa-folder" aria-hidden="true"></i> Manage folders</button>{{/if}}
         {{{importButton}}}
         <button type="button" class="ag-btn ag-btn--sm" data-action="exportAll" data-tooltip="Exports definitions only: no Renown, discovery or claims" data-tooltip-class="ag-tooltip"><i class="fa-solid fa-file-export" aria-hidden="true"></i> Export</button>
@@ -305,6 +310,7 @@
         {{/with}}{{/if}}
       </main>
     </div>
+    {{/if}}
   </div>
   {{/if}}
 
