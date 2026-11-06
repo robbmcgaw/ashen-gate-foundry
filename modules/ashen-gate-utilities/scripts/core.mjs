@@ -1,7 +1,7 @@
 /** Ashen Gate | Utilities 0.2.0-alpha pure session rules. No Foundry globals. */
 import {statusSource, dedupeConditionRows, nearDuplicateRows} from './condition-kinds.mjs';
 export const ID = 'ashen-gate-utilities';
-export const VERSION = '0.49.2';
+export const VERSION = '0.49.3';
 /** The Party Stash character Actor's default name (0.34.0; was the legacy name). The Actor is found by its flag, never by name. */
 export const DEFAULT_STASH_NAME = 'Party', LEGACY_STASH_NAME = 'Ashen Gate | Party Stash';
 export const SKILL_IDS = Object.freeze(['acr','ani','arc','ath','dec','his','ins','itm','inv','med','nat','prc','prf','per','rel','slt','ste','sur']);
@@ -682,7 +682,7 @@ export const shownCoins = (coins, electrum = true) => (electrum || strandedElect
 
 /* Coin chips ("12 gp") for item values in the stash; the same markup the Party Fund and Merchants use. */
 /*
- * 0.24.0: the shared coin markup. Every place that shows coins (shop and merchant purses, the party purse, the Bank,
+ * 0.24.0: the shared coin markup. Every place that shows coins (shop and merchant purses, the party purse,
  * prices, previews and chat cards) uses these, so styles/utilities.css gives every coin the same icon, metal glow and
  * centred text. Electrum appears only where the caller shows it (shownCoins: while Use electrum is on, or dimmed
  * while a purse still holds some).

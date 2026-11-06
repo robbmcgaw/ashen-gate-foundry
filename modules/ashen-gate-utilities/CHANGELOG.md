@@ -1,3 +1,7 @@
+## 0.49.3 — 2026-11-06
+
+Docs and comments only: the README and code comments no longer list the Bank among what moved to Merchants, because the Bank service is retired (Merchants 0.2.0; players change coins in the Party Fund). The old log kind `bank-exchange` is still recognised so Party Fund can copy those rows. No behaviour, settings or saved data change.
+
 ## 0.49.2 — 2026-11-05
 
 - **README.** The Party Inventory tab has Items and History only (the purse and Change coins are the Party Fund's), and the embed no longer claims to refresh on the purse or to preselect a character for coin Deposit/Take.

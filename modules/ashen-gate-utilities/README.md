@@ -40,7 +40,7 @@ Player actions that change shared state (stash moves, applying or removing condi
 
 ## Shops and the Party Fund (moved in 0.49.0)
 
-Shops (the Shops tab, merchant lists, buying and selling, the Bank, merchant tokens, shop import) are now **Ashen Gate | Merchants** (`ashen-gate-merchants`). The party purse (Deposit, Take, Change coins, Adjust, the coin log) is now **Ashen Gate | Party Fund** (`ashen-gate-party-fund`). The party stash **character** and its items stay here, and so do Award Gold and the stash History; the purse is that character's coins, which the Party Fund reads and writes.
+Shops (the Shops tab, merchant lists, buying and selling, merchant tokens, shop import) are now **Ashen Gate | Merchants** (`ashen-gate-merchants`). The party purse (Deposit, Take, Change coins, Adjust, the coin log) is now **Ashen Gate | Party Fund** (`ashen-gate-party-fund`). The party stash **character** and its items stay here, and so do Award Gold and the stash History; the purse is that character's coins, which the Party Fund reads and writes.
 
 - **Nothing is lost.** Shop records, merchant links, the coin log and their settings stay exactly where they were and are read, never changed or deleted, by the new modules, which copy them once under their own ids when Utilities is 0.49.0. Utilities no longer registers those settings (their saved values stay in the world).
 - **Order.** While Utilities is 0.48.x with Shops or the stash on, Merchants and the Party Fund wait and say so; update Utilities, reload, and they take over.
