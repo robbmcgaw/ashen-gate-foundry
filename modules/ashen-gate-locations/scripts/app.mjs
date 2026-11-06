@@ -1120,7 +1120,7 @@ export class LocationsApp extends Base {
       <div class="agl-editor__head">
         <nav class="agl-crumbs" aria-label="Where this is">${crumbs.length ? crumbs.map(c => `${go(c.name, 'select', {id: c.id})} <span aria-hidden="true">›</span> `).join('') : '<span class="agl-hint">Top level ›</span> '}
           <span>${esc(d.name || 'New location')}</span></nav>
-        <div class="ag-btn-group">${d.id ? `<button type="button" class="ag-btn ag-btn--sm agl-activebtn${d.active ? ' ag-btn--primary' : ''}" data-action="toggle-active" aria-pressed="${d.active === true}"${tip(d.active ? 'The party is here now. Click to mark this place not active' : 'Mark this place as where the party is now. Applies at once')}><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${d.active ? 'Active' : 'Not active'}</button>` : ''}${d.id ? btn('show-players', 'Show to Players', {kind: 'sm', icon: 'fa-solid fa-bullseye', title: 'Opens this location in every other player\'s Codex window'}) : ''}${placeable ? btn('place', 'Place on Scene', {kind: 'sm', icon: 'fa-solid fa-map-pin', title: 'Adds a Map Note at the centre of your current view'}) : ''}${d.id ? `${btn('move-to', 'Move to…', {kind: 'sm', icon: 'fa-solid fa-folder-tree', title: 'Put this location inside a Region (or at the top level). Keyboard-friendly.'})}${btn('delete', 'Delete location', {kind: 'danger sm', icon: 'fa-solid fa-trash'})}` : ''}</div>
+        <div class="ag-btn-group">${d.id ? `<button type="button" class="ag-btn ag-btn--sm agl-activebtn${d.active ? ' ag-btn--primary' : ''}" data-action="toggle-active" aria-pressed="${d.active === true}"${tip(d.active ? 'The party is here now. Click to mark this place not active' : 'Mark this place as where the party is now. Applies at once')}><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${d.active ? 'Active' : 'Not active'}</button>` : ''}${d.id ? btn('show-players', 'Show to Players', {kind: 'sm', icon: 'fa-solid fa-bullseye', title: 'Opens this location in every other player\'s Codex window'}) : ''}${placeable ? btn('place', 'Place on Scene', {kind: 'sm', icon: 'fa-solid fa-map-pin', title: 'Adds a Map Note at the centre of your current view'}) : ''}${d.id ? `${btn('move-to', 'Move to…', {kind: 'sm', icon: 'fa-solid fa-folder-tree', title: 'Put this location inside a Region (or at the top level). Keyboard-friendly.'})}` : ''}</div>
       </div>
       <div class="agl-title">
         <div class="ag-field agl-name"><label for="agl-name">Name</label><input id="agl-name" type="text" data-bind="name" value="${esc(d.name)}" placeholder="Location name"></div>
@@ -2370,14 +2370,6 @@ export class LocationsApp extends Base {
       case 'duplicate-one': return this.duplicateOne(this.draft?.id);
       case 'undo-bulk': return this.undoBulk();
       case 'show-live': return this.setArchivedView(false);
-      case 'delete': {
-        if (!this.draft.id) { this.select(null); return this.render(); }
-        const ok = await confirmDanger(`Links to ${this.draft.name} from other locations stop working, and its Map Notes stop opening it.`,
-          {title: `Delete ${this.draft.name}?`, yes: 'Delete location'});
-        if (!ok) return;
-        await api().deleteLocation(this.draft.id);
-        this.select(null); return this.render();
-      }
       case 'place': {
         if (!(await this.saveFirst('place it on the scene', this.dirty || !this.draft.id))) return;
         const id = this.dirty ? (await this.saveDraft())?.id : this.draft.id;

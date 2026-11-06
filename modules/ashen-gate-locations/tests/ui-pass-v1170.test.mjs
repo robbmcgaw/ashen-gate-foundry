@@ -85,7 +85,7 @@ test('list rows are kit rows (no double padding): button.ag-row inside .ag-rows,
   assert.match(folded, /aria-expanded="false"/);
 });
 
-test('location editor: Cancel bottom-left, Save Changes (the only gold button) bottom-right, Delete location in the editor header', async () => {
+test('location editor: Cancel bottom-left, Save Changes (the only gold button) bottom-right, the only Delete is Delete location… beside Publish', async () => {
   await world();
   const app = gmApp();
   app.select('LOC-TEST-MILLBROOK');
@@ -97,7 +97,9 @@ test('location editor: Cancel bottom-left, Save Changes (the only gold button) b
   assert.doesNotMatch(foot, /data-action="place"/, '0.19.0: Place on Scene is an action in the editor head, not beside Save');
   assert.doesNotMatch(foot, /data-action="delete"/, 'Delete never sits by Cancel');
   const head = html.slice(html.indexOf('<div class="agl-editor__head">'), html.indexOf('<div class="agl-title">'));
-  assert.match(head, /class="ag-btn ag-btn--danger ag-btn--sm" data-action="delete"><i class="fa-solid fa-trash" aria-hidden="true"><\/i><span>Delete location<\/span>/);
+  assert.doesNotMatch(head, /Delete location|data-action="delete"/, '0.58.8: no Delete in the editor header');
+  assert.equal((html.match(/data-action="delete(-one)?"/g) ?? []).length, 1, 'one Delete in the editor');
+  assert.match(html, /class="ag-btn ag-btn--danger ag-btn--sm" data-action="delete-one"[^>]*><i class="fa-solid fa-trash" aria-hidden="true"><\/i><span>Delete location…<\/span>/);
   const editor = html.slice(html.indexOf('<form class="agl-editor"'));
   assert.equal((editor.match(/ag-btn--primary/g) ?? []).length, 1, 'one gold button in the editor');
   assert.match(html, /<div class="ag-segmented agl-state" role="group" aria-label="What players see">/);
@@ -105,7 +107,7 @@ test('location editor: Cancel bottom-left, Save Changes (the only gold button) b
   await app.onAction({dataset: {action: 'new'}}).catch(() => {});
   app.draft ??= {}; app.selectedId = null;
   const fresh = await app._renderHTML();
-  assert.doesNotMatch(fresh, /data-action="delete"/);
+  assert.doesNotMatch(fresh, /data-action="delete(-one)?"/);
 });
 
 test('GM Setup holds settings only: no Import/Export, Developer Tools collapsed at the end, one footer with Cancel / Save Changes', async () => {
