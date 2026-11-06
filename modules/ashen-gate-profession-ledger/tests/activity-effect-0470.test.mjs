@@ -41,7 +41,7 @@ const skills={arc:{value:1},med:{value:2},his:{value:0.5},nat:{value:0}};
 const belwar={id:'belwar',name:'[TEST] Belwar',type:'character',hasPlayerOwner:true,system:{skills},items:[{id:'bprof',name:'[TEST] Alchemy — Profession',type:'feat',system:{quantity:1,description:{value:''}},flags:src('PROF-TEST-ALCHEMY','Profession',{definition:def('PROF-TEST-ALCHEMY','Profession',{name:'[TEST] Alchemy'})})}],
   flags:{'ashen-gate-profession-ledger':{knownRecipes:['REC-TEST-SALVE','REC-TEST-PLAIN'],recipePreviews:previews}},testUserPermission:(u,role)=>u.isGM||u.id==='u1'||role==='LIMITED'};
 belwar.items.get=id=>belwar.items.find(i=>i.id===id)??null;
-const moduleObj={active:true,version:'0.48.8',set api(v){api=v},get api(){return api}};
+const moduleObj={active:true,version:'0.49.0',set api(v){api=v},get api(){return api}};
 const values={partyRoster:['belwar'],libraryData:{schema:'ag-ledger/0.1',recipes:[],materials:[]}};
 globalThis.game={user:alice,users:{contents:[gm,alice],get:id=>[gm,alice].find(u=>u.id===id)},items:{contents:world,get:world.get},actors:{contents:[belwar],get:id=>id==='belwar'?belwar:undefined},
   socket:{emit:()=>{},on:()=>{}},modules:{get:id=>id==='ashen-gate-profession-ledger'?moduleObj:undefined},
@@ -106,7 +106,7 @@ test('the tool-missing warning is still shown on the Needs line, and Complete ac
   const c=await cardOf('[TEST] Hearth Tune');
   const needs=c.slice(c.indexOf('agl-fx-needs'),c.indexOf('>Check<'));
   assert.match(needs,/\[TEST\] Lute/);assert.match(needs,/ag-badge--warn/);assert.match(needs,/doesn’t have this/);
-  assert.match(c,/<button type="button" class="ag-btn" disabled aria-describedby=/);
+  assert.match(c,/<button type="button" class="ag-btn is-blocked" aria-disabled="true" aria-describedby=/);
 });
 
 test('a record without `effect` renders as before (Details fold, Effect paragraph from effect_note)',async()=>{

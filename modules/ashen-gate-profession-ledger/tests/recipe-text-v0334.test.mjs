@@ -25,7 +25,7 @@ world.get=id=>world.find(x=>x.id===id);
 const values={partyRoster:['belwar','cara'],libraryData:{schema:'ag-ledger/0.1',recipes:[],materials:[]}};
 const mk=(id,name,known)=>({id,name,type:'character',hasPlayerOwner:true,items:Object.assign([],{get:()=>null}),flags:{'ashen-gate-profession-ledger':{knownRecipes:known}},testUserPermission:()=>true});
 const belwar=mk('belwar','[TEST] Belwar',defs.map(d=>d.id)),cara=mk('cara','[TEST] Cara',['REC-TEST-SAME']);
-const moduleObj={active:true,version:'0.48.8',set api(v){api=v},get api(){return api}};
+const moduleObj={active:true,version:'0.49.0',set api(v){api=v},get api(){return api}};
 globalThis.game={user:gm,users:{contents:[gm,alice],get:id=>[gm,alice].find(u=>u.id===id)},items:{contents:world,get:world.get},actors:{contents:[belwar,cara],get:id=>[belwar,cara].find(a=>a.id===id)},
   socket:{emit:()=>{},on:()=>{}},modules:{get:id=>id==='ashen-gate-profession-ledger'?moduleObj:undefined},
   settings:{register:()=>{},registerMenu:()=>{},get:(id,k)=>values[k],set:async()=>{}}};
@@ -55,7 +55,7 @@ test('Party card: the effect text appears once, chips unchanged, Known by visibl
   const h=card(await html('party'),'[TEST] Contains');
   assert.equal(count(text(h),'Crowd draw'),1,'effect sentence once');
   assert.equal(count(text(h),'made through short effort'),0,'badge-restating sentence gone');
-  assert.match(h,/<span class="agl-recipe-badges"><span class="ag-badge[^"]*">Activity<\/span>.*data-rarity="common">Apprentice<\/span>.*Short effort<\/span><\/span>/s,'chips: Activity, Apprentice, Short effort');
+  assert.match(h,/<div class="agl-recipe-badges"><span class="ag-badge[^"]*">Activity<\/span>.*data-rarity="common">Apprentice<\/span>.*Short effort<\/span><\/div>/s,'chips: Activity, Apprentice, Short effort');
   assert.match(h,/<details class="agl-recipe-more"><summary>Details<\/summary>/);
   const after=h.slice(h.indexOf('</details>'));
   assert.match(after,/Known by [^<]*Belwar/,'Known by is outside the fold');

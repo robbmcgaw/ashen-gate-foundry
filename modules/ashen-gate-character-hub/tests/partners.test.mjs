@@ -154,7 +154,8 @@ function newerPartners() {
 test('newer partner APIs are used when present', () => {
   installGlobals({user: users.owner, modules: newerPartners()});
   const ledger = state('ashen-gate-profession-ledger').html;
-  assert.match(ledger, /\[TEST\] Herbalism.*Level 3.*20 XP · 1 XP to level 4/s);
+  assert.match(ledger, /\[TEST\] Herbalism.*Level 3.*20 XP(?! · 1 XP to level)/s);
+  assert.doesNotMatch(ledger, /XP to level/, '0.76.13: the Level badge and the XP are enough; no "XP to level" restatement');
   assert.match(ledger, /\[TEST\] Mining.*Level 16.*maximum level.*2 perks to choose/s);
   assert.doesNotMatch(ledger, /Smithing/, 'the Ledger list replaces the Skill Trees lookup');
   assert.match(ledger, /2 known recipes/);

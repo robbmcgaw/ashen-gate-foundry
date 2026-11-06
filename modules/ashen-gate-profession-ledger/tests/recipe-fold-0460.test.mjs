@@ -38,7 +38,7 @@ const skills={arc:{value:1},med:{value:2},his:{value:0.5},nat:{value:0}};
 const belwar={id:'belwar',name:'[TEST] Belwar',type:'character',hasPlayerOwner:true,system:{skills},items:[{id:'bprof',name:'[TEST] Alchemy — Profession',type:'feat',system:{quantity:1,description:{value:''}},flags:src('PROF-TEST-ALCHEMY','Profession',{definition:def('PROF-TEST-ALCHEMY','Profession',{name:'[TEST] Alchemy'})})}],
   flags:{'ashen-gate-profession-ledger':{knownRecipes:['REC-TEST-SALVE'],recipePreviews:previews}},testUserPermission:(u,role)=>u.isGM||u.id==='u1'||role==='LIMITED'};
 belwar.items.get=id=>belwar.items.find(i=>i.id===id)??null;
-const moduleObj={active:true,version:'0.48.8',set api(v){api=v},get api(){return api}};
+const moduleObj={active:true,version:'0.49.0',set api(v){api=v},get api(){return api}};
 const values={partyRoster:['belwar'],libraryData:{schema:'ag-ledger/0.1',recipes:[],materials:[]}};
 globalThis.game={user:alice,users:{contents:[gm,alice],get:id=>[gm,alice].find(u=>u.id===id)},items:{contents:world,get:world.get},actors:{contents:[belwar],get:id=>id==='belwar'?belwar:undefined},
   socket:{emit:()=>{},on:()=>{}},modules:{get:id=>id==='ashen-gate-profession-ledger'?moduleObj:undefined},
@@ -80,7 +80,7 @@ test('collapsed card still shows the star, the tags and the main action; Uses li
   const head=c.slice(0,full),rest=c.slice(full);
   assert.match(head,/data-action="fav-recipe"/,'star');
   assert.match(head,/ag-badge/,'tier tag');assert.match(head,/Long effort/,'effort tag');
-  assert.match(head,/class="agl-recipe-actions">[^]*<button type="button" class="ag-btn"[^>]*>[^]*Craft/,'the primary action is in the head, outside the folded body');
+  assert.match(head,/class="agl-recipe-actions">[^]*<button type="button" class="ag-btn[^"]*"[^>]*>[^]*Craft/,'the primary action is in the head, outside the folded body');
   assert.ok(head.indexOf('data-action="fav-recipe"')<head.indexOf('data-action="recipe-toggle"'),'the star is a sibling of the expand button, not inside it');
   assert.match(rest,/<details class="agl-recipe-more"/,'Details fold is inside the body');
   assert.match(rest,/agl-recipe-station/,'the tool or station line is inside the body');

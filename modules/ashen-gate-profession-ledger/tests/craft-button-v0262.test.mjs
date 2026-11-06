@@ -40,16 +40,17 @@ const row=(h,name)=>{const i=h.indexOf(name);assert.ok(i>=0,`no row ${name}`);re
 
 test('a known recipe that is blocked shows Craft disabled with the reason',async()=>{
   const h=await html('individual');
-  assert.match(row(h,'[TEST] No Result'),/<button type="button" class="ag-btn" disabled><i class="fa-solid fa-hammer" aria-hidden="true"><\/i> Craft<\/button><span class="agl-reason">The item this formula makes is not in this world yet\./,'0.29.0: an Alchemy recipe says formula (draft built-in name)');
-  assert.match(row(h,'[TEST] No List'),/disabled>.*Craft<\/button><span class="agl-reason">This formula has no ingredient list yet\. Ask your GM\./s);
+  assert.match(row(h,'[TEST] No Result'),/<button type="button" class="ag-btn is-blocked" aria-disabled="true" aria-describedby="(agl-need-[a-z0-9]+)"[^>]*><i class="fa-solid fa-hammer" aria-hidden="true"><\/i> Craft<\/button><span class="agl-reason" id="\1">The item this formula makes is not in this world yet\./,'0.29.0: an Alchemy recipe says formula (draft built-in name)');
+  assert.match(row(h,'[TEST] No List'),/aria-disabled="true".*Craft<\/button><span class="agl-reason" id="[^"]+">This formula has no ingredient list yet\. Ask your GM\./s);
 });
 
-test('missing materials still read "Missing …" beside a disabled Craft (unchanged)',async()=>{
+test('0.49.0: missing materials are not printed on the card; the blocked Craft button carries them as its description and tooltip',async()=>{
   values.libraryData.recipes.push(recipe('REC-TEST-HERBS','[TEST] Herb Tonic',{recipe:{result_item_id:'ITEM-TEST-TONIC',ingredients:[{materialId:'MAT-TEST-HERB',name:'[TEST] Herb',quantity:2}]}}));runner.flags['ashen-gate-profession-ledger'].knownRecipes.push('REC-TEST-HERBS');
   // Give it a result item the player may see, so only materials are missing.
   game.items.contents.push({id:'res',uuid:'Item.res',name:'[TEST] Tonic',flags:src('ITEM-TEST-TONIC','Item'),testUserPermission:()=>true});
   const h=await html('individual');
-  assert.match(row(h,'[TEST] Herb Tonic'),/disabled>.*Craft<\/button><span class="agl-reason">Missing 2 × \[TEST\] Herb<\/span>/s);
+  assert.match(row(h,'[TEST] Herb Tonic'),/<button type="button" class="ag-btn is-blocked" aria-disabled="true" aria-describedby="(agl-need-[a-z0-9]+)" data-tooltip="Missing 2 × \[TEST\] Herb"[^>]*><i[^>]*><\/i> Craft<\/button><span class="ag-sr-only" id="\1">Missing 2 × \[TEST\] Herb<\/span>/);
+  assert.doesNotMatch(row(h,'[TEST] Herb Tonic'),/class="agl-reason"[^>]*>Missing/,'no visible "Missing …" line');
 });
 
 test('a learned recipe the player can\'t read: the leftover recipe item says why there is no Craft, and so does Known recipes',async()=>{

@@ -32,9 +32,9 @@ const text = html => html.replace(/<[^>]*>/g, ' ').replace(/&#39;/g, "'").replac
 test('Professions panel: per-profession count in its own word; the total stays generic', () => {
   setup(ledger({recipeLabel}));
   const words = text(panel(actorWith()));
-  assert.match(words, /\[TEST\] Alchemy Level 3 20 XP · 5 XP to level 4 · 3 formulas/);
-  assert.match(words, /\[TEST\] Artistry Level 2 8 XP · 4 XP to level 3 · 1 composition\b/, 'singular for one');
-  assert.match(words, /\[TEST\] Oddcraft Level 1 0 XP · 3 XP to level 2 · 0 recipes/, 'unknown profession: generic word');
+  assert.match(words, /\[TEST\] Alchemy Level 3 20 XP · 3 formulas/);
+  assert.match(words, /\[TEST\] Artistry Level 2 8 XP · 1 composition\b/, 'singular for one');
+  assert.match(words, /\[TEST\] Oddcraft Level 1 0 XP · 0 recipes/, 'unknown profession: generic word');
   assert.match(words, /5 known recipes/, 'total over mixed professions is generic (unplaced ids still count here)');
   assert.doesNotMatch(words, /REC-|PROF-|Formulas|known formulas/, 'no raw ids, lower case inside the line');
 });
@@ -42,7 +42,7 @@ test('Professions panel: per-profession count in its own word; the total stays g
 test('Professions panel without recipeLabel: unchanged', () => {
   setup(ledger());
   const words = text(panel(actorWith()));
-  assert.match(words, /\[TEST\] Alchemy Level 3 20 XP · 5 XP to level 4 /);
+  assert.match(words, /\[TEST\] Alchemy Level 3 20 XP /);
   assert.doesNotMatch(words, /formula|composition|· \d+ recipes/i);
   assert.match(words, /5 known recipes/);
 });
