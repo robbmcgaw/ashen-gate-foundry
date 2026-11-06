@@ -1,3 +1,7 @@
+## 0.4.4 — 2026-11-06
+
+Fix: GM Setup > Periods > Outcomes named the old purse module. The hint under **Pay gold into the party fund** now names the module whose purse is really used: Ashen Gate | Party Fund, or Ashen Gate | Utilities only when it is the one that is active. No settings or saved data change.
+
 ## 0.4.3 — 2026-11-05
 
 Internal: removed the unused `PERIOD_STATUSES` export and the unused `REQUEST_STATUSES` list (the states are named in a comment; checked across all modules' source and tests). No behaviour, settings or saved data change.

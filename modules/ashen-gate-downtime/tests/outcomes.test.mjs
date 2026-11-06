@@ -6,7 +6,8 @@ import {normalizeConfig, configProblems} from '../scripts/rules.mjs';
 import {StrictApplicationV2} from './strict-appv2.mjs';
 globalThis.foundry = {applications: {api: {ApplicationV2: StrictApplicationV2}}};
 const {draftFrom, payloadFrom, OutcomeEditor} = await import('../scripts/outcome-app.mjs');
-const {fundPurse, createGifts} = await import('../scripts/gifts.mjs');
+const {fundPurse, fundModuleName, createGifts} = await import('../scripts/gifts.mjs');
+const {setupHtml} = await import('../scripts/view.mjs');
 
 const POTION = {uuid: 'Item.potion0000000001', itemId: 'ITEM-POTION', name: '[TEST] Potion', quantity: 2, include: true};
 const ROPE = {uuid: 'Compendium.test.items.Item.rope00000000001', itemId: null, name: '[TEST] Rope', quantity: 1, include: true};
@@ -311,4 +312,17 @@ test('outstanding(): true only while something chosen has not arrived', () => {
   assert.equal(outstanding({items: [], gold: {amount: 3, to: 'character'}, goldGiven: false}), true);
   assert.equal(outstanding({}), false);
   assert.equal(buildOutcome({items: undefined, gold: undefined}, {}).items.length, 0);
+});
+
+test('GM Setup names the module whose purse is really used, never a stale one', () => {
+  const mk = (pf, ut) => ({modules: {get: id => (id === 'ashen-gate-party-fund' ? pf : id === 'ashen-gate-utilities' ? ut : undefined)}});
+  const on = {active: true, api: {purse: {adjust() {}}}};
+  assert.equal(fundModuleName(mk(on, undefined)), 'Ashen Gate | Party Fund');
+  assert.equal(fundModuleName(mk(on, on)), 'Ashen Gate | Party Fund');
+  assert.equal(fundModuleName(mk(undefined, on)), 'Ashen Gate | Utilities');
+  assert.equal(fundModuleName(mk(undefined, undefined)), null);
+  const html = name => setupHtml({model: {settings: {fundAvailable: true, fundName: name}}, setupDraft: normalizeConfig({}), subtab: 'periods', setupErrors: []});
+  assert.match(html('Ashen Gate | Party Fund'), /party purse of Ashen Gate \| Party Fund\./);
+  assert.doesNotMatch(html('Ashen Gate | Party Fund'), /Utilities/);
+  assert.match(html('Ashen Gate | Utilities'), /party purse of Ashen Gate \| Utilities\./);
 });
