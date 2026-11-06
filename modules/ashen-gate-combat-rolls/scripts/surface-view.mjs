@@ -12,8 +12,7 @@ export function headerHTML(h) {
   const art = h.img ? `<img class="agp-icon" src="${E(h.img)}" alt="" width="40" height="40" data-agp-icon>` : '<span class="agp-icon agp-icon--fallback" aria-hidden="true"><i class="fa-solid fa-hand-fist"></i></span>';
   return `<header class="agp-hd">${art}<div class="agp-hd-t"><h2 class="agp-title">${E(h.title)}</h2>${h.line ? `<p class="agp-sub">${E(h.line)}</p>` : ''}</div>`
     + `<div class="agp-hd-end">${h.gm ? `<span class="ag-gm-flag" ${tip('You are seeing GM detail')}>GM</span>` : ''}`
-    + `<button type="button" class="ag-btn ag-btn--ghost ag-btn--icon" data-action="agp-history" aria-label="History" aria-expanded="${h.historyOpen === true}" ${tip('History')}>${icon('fa-clock-rotate-left')}</button>`
-    + `<button type="button" class="ag-btn ag-btn--ghost ag-btn--icon" data-action="agp-close" aria-label="Close" ${tip('Close')}>${icon('fa-xmark')}</button></div></header>`;
+    + `<button type="button" class="ag-btn ag-btn--ghost ag-btn--icon" data-action="agp-history" aria-label="History" aria-expanded="${h.historyOpen === true}" ${tip('History')}>${icon('fa-clock-rotate-left')}</button></div></header>`;
 }
 
 export function tilesHTML(tiles) {
@@ -101,7 +100,7 @@ export function footerHTML(f, status) {
   const p = f.primary;
   const menu = f.menu?.length ? `<button type="button" class="ag-btn ag-btn--primary agp-caret" data-action="agp-menu" aria-haspopup="menu" aria-expanded="${f.menuOpen === true}" aria-label="More ways to roll">${icon('fa-chevron-down')}</button>`
     + (f.menuOpen ? `<div class="agp-menu" role="menu">${f.menu.map(m => `<button type="button" role="menuitem" data-action="${E(m.action)}">${E(m.label)}</button>`).join('')}</div>` : '') : '';
-  return `<footer class="agp-ft">${left}<span class="agp-ft-s" role="status" aria-live="polite" data-agp-status>${E(status ?? '')}</span><span class="agp-split"><button type="button" class="ag-btn ag-btn--primary" data-action="${E(p.action)}" data-agp-primary${p.disabled ? ' disabled' : ''}>${E(p.label)}</button>${menu}</span></footer>`;
+  return `<footer class="agp-ft">${left}<span class="agp-ft-s" role="status" aria-live="polite" data-agp-status${status ? ` ${tip(status)}` : ''}>${E(status ?? '')}</span><span class="agp-split"><button type="button" class="ag-btn ag-btn--primary" data-action="${E(p.action)}" data-agp-primary${p.disabled ? ' disabled' : ''}>${E(p.label)}</button>${menu}</span></footer>`;
 }
 
 export function historyPopHTML(listHtml, openFull) {

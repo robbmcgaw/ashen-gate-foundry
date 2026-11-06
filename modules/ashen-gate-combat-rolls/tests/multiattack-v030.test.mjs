@@ -143,7 +143,7 @@ test('each attack calls Activity#use once on the click; the attack opens linked 
   assert.deepEqual(uses, ['Bone Slam', 'Bone Slam'], 'one use per attack, never two for the same click'); assert.deepEqual(targeted.at(-1).slice(0, 1), ['T2'], 'the second attack targets Aldric');
   assert.equal(P.__panel.multi.run.pending.n, 2); const again = await P.__panel.multi.rollCurrent(); assert.equal(again, false, 'a second click while one is pending does nothing'); assert.equal(uses.length, 2);
   rolledDice = [3]; await click('agp-roll-both'); await roll2; await settle();
-  assert.equal(P.currentSession().attack.hit.overall, 'miss'); assert.match(html(), /Damage not rolled because the attack missed/);
+  assert.equal(P.currentSession().attack.hit.overall, 'miss'); assert.match(html(), /Missed: no damage rolled/);
   await click('agp-multi-next'); assert.match(html(), /2\. Bone Slam <strong>Miss · 9<\/strong>/);
   P.__panel.cancel(); await settle();
 });

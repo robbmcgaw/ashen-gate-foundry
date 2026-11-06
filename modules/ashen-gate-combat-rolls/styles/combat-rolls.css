@@ -144,7 +144,7 @@
 .agp-ask {display:flex;gap:var(--ag-space-2);flex-wrap:wrap;align-items:center;padding:var(--ag-space-3);border:thin solid var(--ag-accent);border-radius:var(--ag-radius);background:var(--ag-accent-soft);}
 .agp-ask-t {flex:1;min-width:10rem;}
 .agp-ft {display:flex;gap:var(--ag-space-3);align-items:center;justify-content:space-between;flex-wrap:wrap;padding:var(--ag-space-3) var(--ag-space-4);border-top:thin solid var(--ag-border);background:var(--ag-surface-raised);flex:none;}
-.agp-ft-s {font-size:var(--ag-text-md);color:var(--ag-muted-strong);flex:1;min-width:6rem;}
+.agp-ft-s {font-size:var(--ag-text-md);color:var(--ag-muted-strong);flex:1;min-width:6rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .agp-split {display:inline-flex;position:relative;}
 .agp-split > .ag-btn--primary:first-child {border-radius:var(--ag-radius-control) 0 0 var(--ag-radius-control);}
 .agp-split > .agp-caret {border-radius:0 var(--ag-radius-control) var(--ag-radius-control) 0;padding:0 var(--ag-space-3);border-left:thin solid var(--ag-accent-contrast);}
