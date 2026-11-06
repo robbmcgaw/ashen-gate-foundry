@@ -51,7 +51,9 @@
 /* Collapsible sections (headings, GM Setup cards, inventory containers, Other equipped) */
 .agch-app [data-sec-body][hidden] { display: none !important; }
 .agch-app .agch-sec__head { display: flex; align-items: center; }
-.agch-app .agch-sec__toggle { display: inline-flex; align-items: center; gap: var(--ag-space-2); width: auto; min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+/* A card's own heading (GM Setup cards, companion boxes) is a card title, not the browser's default h3. */
+.agch-app .ag-card > .agch-sec__head { margin: 0 0 var(--ag-space-2); font-size: var(--ag-text-lg); }
+.agch-app .agch-sec__toggle { display: inline-flex; align-items: center; gap: var(--ag-space-2); width: auto; min-height: var(--ag-control-h-sm); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .agch-app .agch-sec__head .agch-sec__hide { margin-left: auto; flex: none; font-size: var(--ag-text-sm); font-weight: normal; }
 .agch-app .agch-hiddengroups { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ag-space-2); margin: var(--ag-space-2) 0; }
 .agch-app .agch-hiddengroups__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ag-space-1); width: 100%; }
@@ -204,7 +206,7 @@
    and faintness as the Font Awesome placeholders, so they never vanish on a light skin. */
 .agch-app .agch-slot__mask { width: var(--ag-text-xl); height: var(--ag-text-xl); background-color: var(--ag-muted); opacity: .55; -webkit-mask: var(--agch-mask) center / contain no-repeat; mask: var(--agch-mask) center / contain no-repeat; }
 /* The small ⋯ button on a slot (shown on hover/focus; always on touch screens) */
-.agch-app .agch-slot__more { position: absolute; right: calc(var(--ag-space-1) * -1); bottom: calc(var(--ag-space-1) * -1); width: var(--ag-text-xl); height: var(--ag-text-xl); min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--ag-border-strong); background: var(--ag-surface-sunken); color: var(--ag-text); font-size: var(--ag-text-xs); opacity: 0; transition: opacity var(--ag-dur-fast); z-index: 2; }
+.agch-app .agch-slot__more { position: absolute; right: calc(var(--ag-space-1) * -1); bottom: calc(var(--ag-space-1) * -1); width: var(--ag-control-h-sm); height: var(--ag-control-h-sm); min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--ag-border-strong); background: var(--ag-surface-sunken); color: var(--ag-text); font-size: var(--ag-text-xs); opacity: 0; transition: opacity var(--ag-dur-fast); z-index: 2; }
 .agch-app .agch-slotwrap:hover .agch-slot__more, .agch-app .agch-slot__more:focus-visible, .agch-app .agch-slot__more[aria-expanded="true"] { opacity: 1; }
 .agch-app .agch-slot__more.is-shown { position: static; opacity: 1; flex: none; }
 @media (hover: none) { .agch-app .agch-slot__more { opacity: 1; } }

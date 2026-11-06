@@ -111,7 +111,7 @@ function boxHtml(box, {actor, off, listId, numbered = false, withLink = true, ed
     : `<div class="ag-empty"><p class="ag-empty__title">No ${n.lower} yet.</p><p class="ag-empty__text">Drop a ${n.lower} Actor here or choose one.</p></div>${box.others.length || box.available.length ? select : ''}${link}`;
   return `<section class="ag-card agch-cbox agch-cbox--${kind}" aria-label="${esc(title)}"${off ? '' : ` data-drop-companion="box" data-kind="${kind}"${sa}`}>
     <h3 class="agch-sec__head"><i class="fa-solid ${n.icon}" aria-hidden="true"></i> ${esc(title)}</h3>
-    <p class="agch-muted agch-hint agch-cbox__what">The active ${n.lower} is the one you are managing now: its sheet, sockets (${n.lower} ${n.gear} slots) and perks show below. “Yours to use” lists creatures you own that fit.</p>${body}
+    <p class="agch-muted agch-hint agch-cbox__what">The active ${n.lower}'s sheet, sockets (${n.lower} ${n.gear} slots) and perks show below.</p>${body}
     ${off ? '' : `<p class="agch-muted agch-hint"><i class="fa-solid fa-hand" aria-hidden="true"></i> Drop a ${n.lower} Actor on the box${box.active ? `, or ${n.gear} on a socket` : ''}.</p>`}</section>`;
 }
 
