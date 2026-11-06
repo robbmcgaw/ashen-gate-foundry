@@ -1,67 +1,61 @@
-# Skin contract (ag-appearance/1, structural skins)
+# Skin contract (ag-appearance/1, phase 2/3)
 
-Rules every new skin follows, so skins built in parallel merge cleanly. Source of truth in code: `modules/ashen-gate-manager/scripts/appearance.js` (registry, `syncSkinStylesheet`) and `modules/ashen-gate-manager/styles/skins/`. Reference skin: Moss Plum (`ag-moss-plum`).
+Final set, in picker order: **Tiles (default)**, Pane, Hairline, Chrome 98, Slab, Broadsheet. Old skins (Standard, Parchment, High Contrast, Moss Plum) are retired; their saved ids fall back to Tiles. Every skin has a light AND a dark mode. Rules below are enforced by `modules/ashen-gate-manager/tests/skins-contract.test.mjs`, which runs over every skin in the registry, so a skin that breaks them fails there.
 
-## 1. What a skin is
+**Who edits what.** A skin builder adds ONLY: `scripts/skins/<name>.js`, `styles/skins/<name>.css`, `styles/skins/<name>-fonts.css`, `styles/skins/fonts/<name>/*` and, optionally, `tests/skin-<name>.test.mjs`. Do not edit `appearance.js`, `scripts/skins/index.js`, the contract test, version files, README or CHANGELOG: the integrator registers the skin and does the release bookkeeping once.
 
-A skin is a registry entry plus one stylesheet, optionally one font sheet. It reshapes kit classes (`.ag-*`) only. It never adds settings, never ships module-specific rules, never touches state.
+## 1. Skin data file (`scripts/skins/<name>.js`)
 
-Registry entry (an object in `SKINS`, built with `skinTokens({...})`):
+`export default` one frozen object. Reference: `scripts/skins/tiles.js`.
 
 | field | rule |
 | --- | --- |
-| `id` | `ag-<name>`, lowercase, hyphenated. Permanent; never renamed or reused. |
-| `label` | `Ashen Gate — <Name>` (em dash, as the existing four). |
-| `description` | One short line, no status words (no Alpha/Beta/New). |
-| `scheme` | `'dark'` or `'light'`. Checked against the tokens by tests. |
-| `stylesheet` | `styles/skins/<name>.css` (module-relative). |
-| `fonts` | Optional: `styles/skins/<name>-fonts.css`. Only when the skin ships web fonts. |
-| `tokens` | All 12 colour roles through `skinTokens`: surface, sunken, raised, text, muted, border, accent, onAccent, danger, ok, warn, focus. All `#rrggbb`. |
+| `id` | `ag-<name>`, one id per skin (NOT one per mode). Permanent. |
+| `label` | `Ashen Gate — <Name>` (em dash). |
+| `description` | One line, what it looks like. No status words (Alpha, Beta, New, Preview). |
+| `note` | One short sentence for the picker: what it suits ("Calm tiles, easy on the eyes"). No status words. |
+| `defaultMode` | `'light'` or `'dark'`. Used only when a person's setting is "Match system" and the browser cannot say. |
+| `modes` | `{light:{...}, dark:{...}}`, each with all 12 colour roles below. All `#rrggbb`. |
+| `fonts` | Array of `{family, file, weight, style, role}`: every font file the skin ships (`family` starts `AG `, `file` relative to `styles/skins/fonts/<name>/`, `role` `body`/`display`/`alt`/`mono`). `[]` if none. |
+| `scales` | Percent values like My Appearance, the starting point the stylesheet draws: `{radiusScale, controlRound, borderW (px), shadowStrength, spaceScale, fontScale, headingScale, lineScale, letterSpacing (em)}`. Informational: the stylesheet bakes these numbers in and multiplies by the personal scale tokens, so a person's slider at 100% is "the skin as drawn". My Appearance shows them as the skin's own values. |
+| `stylesheet` | `styles/skins/<name>.css`. |
+| `fontSheet` | `styles/skins/<name>-fonts.css`, or `null` when `fonts` is empty. |
 
-Add your entry at the END of `SKINS`, one entry per block, so parallel branches merge with trivial conflicts. Do not reorder existing entries. Do not edit another skin's entry.
+Colour roles (`modes.<mode>.*` -> kit token): `surface` -> `--ag-surface`, `sunken` -> `--ag-surface-sunken`, `raised` -> `--ag-surface-raised`, `text` -> `--ag-text`, `muted` -> `--ag-muted`, `border` -> `--ag-border`, `accent` -> `--ag-accent`, `onAccent` -> `--ag-accent-contrast`, `danger`, `ok`, `warn`, `focus`. (`--ag-bg`/`--ag-panel` follow surface/raised.) Derive the kit's third surface from the Lab's `surface2`; the Lab's `desk` is the canvas behind the window and is not a token (use it inside the stylesheet only through the skin's own `--agx-*` tokens if needed).
 
-## 2. Contrast (enforced by tests)
+## 2. Light, dark and "Match system"
 
-Against each of surface, sunken and raised: text, muted, accent, danger, ok, warn at 4.5:1 or more; focus at 3:1; control edge (`--ag-text` 22% over `--ag-border`) at 3:1; `onAccent` on `accent` 4.5:1; the soft-fill ink check for accent, ok, warn, danger (tone 16% over raised, ink = tone 80% over text) at 4.5:1. Same maths as `tests/v6016-look-book-skins.test.mjs`.
+My Appearance > Skin has a per-device setting **Light / Dark / Match system** (default Match system). The engine resolves the mode (system preference via `prefers-color-scheme`, else `defaultMode`) and writes `html[data-ag-skin="<id>"]` and `html[data-ag-scheme="light|dark"]` (the effective mode), plus the 12 token values for that mode. A stylesheet never reads `prefers-color-scheme`; mode-specific rules use `html[data-ag-skin="<id>"][data-ag-scheme="dark"]` (or `"light"`). Colours that differ by mode should come from the tokens, so most rules need no mode selector.
 
-## 3. Stylesheet rules
+## 3. Contrast (enforced)
 
-- File header comment: skin id, what it does, which fonts.
-- Every selector begins `html[data-ag-skin="<id>"]` (or `:where(html[data-ag-skin="<id>"])` for zero-specificity generic rules). Nothing else, including inside `@media`.
-- Colours only from `--ag-*` tokens or `color-mix()` of them. No hex literals except inside the registry.
-- No `@import`, `@keyframes`, `animation`, `url()`, `http(s):` in the skin stylesheet. Use `transition` sparingly and wrap it so `html[data-ag-motion="reduce"]` turns it off.
-- Define both size sets: `html[data-ag-skin="<id>"]:not([data-ag-size="comfortable"])` and `html[data-ag-skin="<id>"][data-ag-size="comfortable"]`, each setting `--ag-text-xs..xl`, `--ag-space-1..6`, `--ag-control-h`, `--ag-control-h-sm`, `--ag-row-h`. Comfortable is Compact scaled the kit's way (text +1px, spacing x1.3, control and row heights x1.2). Always multiply by the personal-appearance scale tokens (`--ag-font-scale`, `--ag-space-scale`, `--ag-control-scale`, `--ag-radius-scale`, `--ag-shadow-strength`, `--ag-control-round`, `--ag-border-w`) so My Appearance sliders keep working.
-- Set `--ag-font-body` and `--ag-font-display`, `--ag-radius*`, `--ag-shadow*`. Skin-private tokens use the `--agx-` prefix.
-- Keep the Moss Plum closing comment: list the kit parts the skin leaves alone.
-- Must stay legible at the Maximum contrast setting (`data-ag-contrast`) and with `data-ag-effects="low"` (no shadows or gradients are essential to meaning). Colour is never the only signal.
-- Do not hide, resize or reorder interactive content. Targets stay at least 24px.
+Per mode, against each of surface, sunken, raised: text, muted, accent, danger, ok, warn at 4.5:1 or more; focus at 3:1; control edge (`--ag-text` 22% over `--ag-border`) at 3:1; `onAccent` on `accent` 4.5:1; the soft-fill ink check for accent, ok, warn, danger (tone 16% over raised; ink = tone 80% over text) at 4.5:1. A skin whose surfaces are tints (Pane) is checked on the tint over the worst scene. The personal Contrast boost (Boosted / Maximum) replaces the old High Contrast skin and works on every skin: no skin should defeat it (see section 5).
 
-## 4. Fonts
+## 4. Stylesheet rules
 
-- Only fonts under the SIL OFL (or equivalent open licence), latin subset, `woff2`, at most two families and four files per skin.
-- Files: `styles/skins/fonts/<name>/<file>.woff2`; licence text next to them as `OFL.txt` (or the family's own licence name).
-- `@font-face` lives ONLY in `styles/skins/<name>-fonts.css`, with `font-display: swap`, relative URLs (`url("fonts/<name>/x.woff2")`), and family names prefixed `AG ` (for example `AG Lexend`) so they never shadow an installed font.
-- The skin stylesheet names the family in `--ag-font-body` / `--ag-font-display` with a safe fallback stack after it.
-- Manager loads the font sheet only while that skin is effective (second `<link>`, removed for any other skin), the same way as the skin sheet.
-- Budget: all fonts of one skin together under 1.2 MB.
-- Battle Sim's own look (`styles/battle-sim-skin.css`) is a separate, documented exception and is not a precedent.
+- Header comment: skin id, the look in two lines, fonts, deviations from the Skin Lab.
+- Every selector begins `html[data-ag-skin="<id>"]` (or `:where(html[data-ag-skin="<id>"])`), including inside `@media`. Nothing else.
+- Colours only from `--ag-*` tokens or `color-mix()` of them. No hex/rgb() colour literals except neutral black/white in shadows (`rgb(0 0 0 / .2)`).
+- No `@import`, `@keyframes`, `animation`, `url()`, `http(s):`. `transition` is allowed using `var(--ag-dur-fast)` / `var(--ag-dur)` (so Reduce motion works) or a skin duration multiplied into it; never longer than 320ms.
+- Define both size sets: `html[data-ag-skin="<id>"]:not([data-ag-size="comfortable"])` and `html[data-ag-skin="<id>"][data-ag-size="comfortable"]`, each setting `--ag-text-xs..xl`, `--ag-space-1..6`, `--ag-control-h`, `--ag-control-h-sm`, `--ag-row-h`. Comfortable is Compact scaled the kit's way (text +1px, spacing x1.3, control and row heights x1.2). Multiply by `--ag-font-scale`, `--ag-space-scale`, `--ag-control-scale`; radii by `--ag-radius-scale` / `--ag-control-round`; borders use `--ag-border-w`; shadows `--ag-shadow-strength`. Personal sliders must keep working.
+- Set `--ag-font-body`, `--ag-font-display`, `--ag-radius`, `--ag-radius-sm/-lg/-window/-control/-field`, `--ag-shadow`, `--ag-shadow-sm`. Skin-private tokens use the `--agx-` prefix.
+- Effects: anything decorative that costs paint (blur, glow, gradients, backdrop-filter, shadows) is wrapped in `var(--ag-effects, 1)` or has a `html[data-ag-skin="<id>"][data-ag-effects="low"]` rule that turns it off (Pane must have one; all skins should). Motion: `html[...][data-ag-motion="reduce"]` removes transforms and transitions.
+- Contrast boost: under `data-ag-contrast="enhanced|maximum"` the personal engine strengthens text and border colours; do not paint text or edges with colours that are not tokens, so the boost reaches them.
+- Never hide, resize or reorder interactive content. Targets stay at least 24px. Do not rely on colour alone.
+- Keep the closing comment listing the kit parts the skin leaves alone.
 
-## 5. Tests each skin adds
+## 5. Fonts
 
-In `modules/ashen-gate-manager/tests/` a new file `v<next>-skin-<name>.test.mjs` (own file, so branches do not collide) reusing the helpers pattern of `v6016-look-book-skins.test.mjs`:
+- SIL OFL (or equivalent), latin subset, `woff2`, variable weights where possible. Prefer fontsource packages (`npm_config_cache=/dev/shm/npm-cache`). Licence next to the files as `OFL.txt` (or `OFL-<family>.txt` when two licences).
+- `@font-face` lives ONLY in `styles/skins/<name>-fonts.css`: `font-display: swap`, relative `url("fonts/<name>/<file>.woff2")`, family names `AG <Family>`, one rule per `fonts[]` entry.
+- The stylesheet names the family first in `--ag-font-body` / `--ag-font-display`, then a safe fallback stack. Chrome 98's body uses Trebuchet MS/system; its Pixelify Sans is display only.
+- Manager loads the font sheet only while that skin is effective (a second `<link>`), never for other skins.
+- Budget: the whole `styles/skins/fonts` tree stays under about 2.5 MB; one skin about 600 KB. `scripts/check.mjs` requires a licence text beside every font.
 
-1. Registry: id, label pattern, scheme, structural true, 4 swatches, font flag.
-2. Tokens valid hex and contrast (section 2).
-3. Stylesheet: ships, every selector scoped to its own id, forbidden constructs absent, both size sets define the control tokens.
-4. Fonts (if any): font sheet exists, only `@font-face`, relative `woff2` urls that exist on disk, licence file present, size budget.
-5. Fallback: unknown stored id still resolves to Standard (existing behaviour, do not regress).
+## 6. Tests
 
-The existing registry tests (`v6016`, `v200`, `v540`) no longer pin the exact skin list: they require the four original skins first, in order, and check every registered skin, so adding a skin needs no edit to them. Do not edit them. Tests use mocked controller and CSS text, so they prove the data and the CSS rules, not how it renders in Foundry.
-
-## 6. Release bookkeeping (integrator does this once, not each builder)
-
-Manager version bump, `module.json` version and `download` URL, CHANGELOG entry, README skins list, `node scripts/check.mjs ashen-gate-manager` and the whole-repo `node scripts/check.mjs`. Builders leave those files alone, except for the files named in sections 1 to 5.
+`skins-contract.test.mjs` (integrator-owned) checks sections 1 to 5 for every registered skin, including contrast in both modes, scoping, size sets, forbidden constructs, font files and licences. A builder may add `tests/skin-<name>.test.mjs` for look-specific assertions (for example "Pane has a low-effects rule"). Mocked controller and CSS text only: tests prove data and CSS rules, not Foundry rendering.
 
 ## 7. Verification
 
-Screenshot each skin with Playwright against a static harness that loads `modules/ashen-gate-manager/styles/ag-ui.css`, the skin sheet and the font sheet, sets `<html data-ag-skin data-ag-scheme>` and the token values, and renders a page of kit components (header, tabs, buttons, form fields, cards, rows, table, chips, notice, empty state) at Compact and Comfortable. Screenshots prove CSS, not Foundry; the live check is Robb choosing the skin in My Appearance on The Forge.
+Screenshot with Playwright against a static harness (`/dev/shm/harness/build.mjs`, `shoot.mjs`): kit CSS + skin sheet + font sheet + tokens, light and dark, Compact and Comfortable, 1200 and 420px. Look at them. Screenshots prove CSS; the live check is Robb choosing the skin in My Appearance on The Forge.
