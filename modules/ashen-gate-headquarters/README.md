@@ -7,13 +7,31 @@ Module ID `ashen-gate-headquarters` · Foundry V14 · dnd5e. A shared Guildhall:
 ## Tabs
 
 - **Guildhall Builder** (shown as **Activation** until the GM activates the Guildhall, a one-time setup step): place acquired facilities on the Guildhall canvas by dragging, or with **Place** (first free space) and the inspector's **Move** buttons from the keyboard.
-- **Personal Quarters**: per-player rooms. The GM's **Create missing player rooms** is on this tab's toolbar.
+- **Personal Quarters**: per-player rooms. The GM's **Create missing player rooms** is on this tab's toolbar, with **Remove personal room…** beside it (see below).
 - **Benefits**: what the installed facilities offer and whether each is active.
 - **Hirelings** (GM): the hosted hirelings roster with search, a status filter, Active / Departed groups, **Add to roster**, stations, Working and permanent departures. Players don't get this tab.
-- **Facilities** (GM): a guild row with the current rank and **Set rank…** (asks first), then two sub-tabs. **Facilities** lists every imported or seeded facility definition with Locked / Unlocked / Acquired status, copies owned and installed, search, filters, sort and grouping, Unlock and Acquire +1; an **Advanced: import here, or use General Manager** fold keeps a direct JSON import. Each row shows its category; Group and Filters can use it. **Room art** holds the images players can place in their personal rooms (the decoration facilities themselves are in the Facilities list). It also works before the Guildhall is activated, so facilities can be imported first. Facilities in the **Decoration** category never use a slot: the shared limit set by the guild rank and the one personal facility per player count every other facility, and the shared count in the Guildhall header leaves decorations out.
+- **Facilities** (GM): a guild row with the current rank and **Set rank…** (asks first), then two sub-tabs. **Facilities** lists every imported or seeded facility definition with Locked / Unlocked / Acquired status, copies owned and installed, search, filters, sort and grouping, Unlock and Acquire +1; an **Advanced: import here, or use General Manager** fold keeps a direct JSON import and **Update definitions from a file…** (see below). Each row shows the facility's description, its suggested cost per stage (for example *Build 300 gp, 21 days*) and, in a GM-only fold, its GM notes. Each row shows its category; Group and Filters can use it. **Room art** holds the images players can place in their personal rooms (the decoration facilities themselves are in the Facilities list). It also works before the Guildhall is activated, so facilities can be imported first. Facilities in the **Decoration** category never use a slot: the shared limit set by the guild rank and the one personal facility per player count every other facility, and the shared count in the Guildhall header leaves decorations out.
 - **GM Setup** (GM): settings only: Player Access, Guildhall and canvas settings and the guild rank table, all saved together by **Save Changes**. Unsaved changes are kept until you discard them. Developer Tools (the test-record seeder) are collapsed at the end.
 
 State is kept in a GM-only Journal; players see filtered views.
+
+## Facility definition fields (0.19.0)
+
+Optional fields on a Facility record; definitions without them work unchanged and nothing saved is migrated.
+
+- `description`: player-visible text, a string of up to 600 characters. Shown on the Facilities tab and in the Guildhall Builder and Personal Quarters inspector.
+- `gm_notes`: GM-only text, a string of up to 800 characters. Kept only in the GM's private vault: the player-synced copy of the catalog, `playerView`, the embed and `exportState` never include it. Shown only in the Facilities tab's GM notes fold.
+- per stage `cost`: `{gp, days, upkeep_gp?}`, whole numbers of 0 or more (`upkeep_gp` optional). **Informational only: Headquarters never charges it.** The first stage reads *Build 300 gp, 21 days*, later stages *Upgrade 600 gp, 14 days*, with *, upkeep N gp* when set.
+
+The Benefits tab lists only the stage's `benefits` array: put a price or GM guidance in `cost` and `gm_notes`, not in benefits. See `examples/facility-example.json`.
+
+### Update definitions from a file…
+
+Facilities tab, under **Advanced**. Pick the same kind of facilities file as the importer. Ids already in the catalog get their whole definition replaced (name, category, placements, description, GM notes, stages with benefits and costs); new ids are added as the importer does. Acquired copies, installations (x, y and rotation), unlocks, guild rank and stage assignments are kept; stages are matched by `key`. A preview lists **New**, **Updated**, **Unchanged** and **Refused** with counts, and nothing is written until you confirm **Update N facility definitions** (Cancel is the default). A facility is refused, and left as it is, when the file would remove a stage key some copy is at, leave an installed piece in a room its placements no longer allow, shrink or grow a piece so it no longer fits its room or overlaps another, or cut staffing below the hirelings stationed there. Running the same file again changes nothing. GM only.
+
+### Remove personal room…
+
+Personal Quarters, GM only, for the selected room (for example a player who left the game). The confirmation names the owner and counts the facilities installed, hirelings stationed and decorations placed there. On confirm: installed facilities return to the acquired pool, stationed hirelings are unassigned (they stay on the roster), the room's decorations are discarded (the art stays in the library), and the room and its layout are removed. The shared Guildhall, other rooms and the player's character are untouched. **Create missing player rooms** makes a fresh room if the player returns. The shared Guildhall cannot be removed.
 
 ## If the private vault Journal is lost (GM only)
 
@@ -27,7 +45,7 @@ Private state (hirelings and their notes, private layouts) lives in a Journal na
 
 ## Relation to other modules
 
-Independent. General Manager hands facility files to `api.previewFacilityImport` / `api.importFacilities` (GM only): new facilities are added and existing ids are kept. Importing never unlocks or acquires anything.
+Independent. General Manager hands facility files to `api.previewFacilityImport` / `api.importFacilities` (GM only): new facilities are added and existing ids are kept. Importing never unlocks or acquires anything. Updating existing definitions is done in Headquarters itself (Facilities tab).
 
 ## Public API
 

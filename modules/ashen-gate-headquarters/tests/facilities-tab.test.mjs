@@ -71,7 +71,7 @@ test('HQ-07: the second importer is demoted to a labelled Advanced fold, with Op
  assert.match(html,/<details class="ag-fold" data-ag-fold-key="facility-import"><summary class="ag-fold__summary"><span class="ag-fold__title">Advanced: import here, or use General Manager<\/span><\/summary>.*<span data-test-import><\/span>.*data-action="open-manager"/s);
  assert.ok(!facilitiesPanel({},listFacilitiesTab(rows),{manager:false}).includes('open-manager'),'no Manager button when Manager is missing');
  assert.match(code,/importHtml:fileButton\(\{label:'Import facility definitions…',accept:'\.json,application\/json'/);
- assert.match(code,/bindFileButtons\(node,async\(\[file\]\)=>this\.importFile\(file\)\)/);
+ assert.match(code,/bindFileButtons\(node,async\(\[file\],wrap\)=>.*this\.updateFile\(file\):this\.importFile\(file\)\)/);
  assert.ok(!code.includes("document.createElement('input')"),'no display:none file input');
 });
 test('HQ-11/HQ-15: filters have visible labels; plurals are real words',()=>{
@@ -89,7 +89,7 @@ test('Facilities tab is GM-only in the shell and the data layer still enforces G
  assert.match(code,/Headquarters facility import is GM-only/);
  for(const k of ['importFacilities','previewFacilityImport'])assert.match(code,new RegExp(k));
 });
-test('manifest bumped',()=>{assert.equal(manifest.version,'0.18.0');assert.ok(manifest.download.includes('ashen-gate-headquarters-v0.18.0'));});
+test('manifest bumped',()=>{assert.equal(manifest.version,'0.19.0');assert.ok(manifest.download.includes('ashen-gate-headquarters-v0.19.0'));});
 test('Facilities toolbar: search, Sort and Group in the row; Status and Placement behind Filters (n); no toolbar with nothing to filter',()=>{
  const html=facilitiesPanel({},listFacilitiesTab(rows));
  const bar=html.slice(html.indexOf('class="ag-toolbar"'),html.indexOf('data-catalog-count'));
