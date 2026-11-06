@@ -1,6 +1,6 @@
 /** Ashen Gate | Party Fund: pure rules for the party purse, coin moves, electrum and coin exchange. No Foundry globals. */
 export const ID = 'ashen-gate-party-fund';
-export const VERSION = '0.1.4';
+export const VERSION = '0.1.5';
 /** The namespace the purse settings and log lived under before the Party Fund became its own module (Ashen Gate | Utilities up to 0.48.1). Read only. */
 export const LEGACY_ID = 'ashen-gate-utilities';
 export const escapeHTML = x => String(x ?? '').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -208,7 +208,7 @@ const refuse = (reason, extra = {}) => ({ok: false, reason, ...extra});
 const coinSet = (coins, list) => Object.fromEntries(list.map(c => { const n = Math.floor(Number(coins?.[c])); return [c, Number.isFinite(n) && n > 0 ? n : 0]; }));
 /** "2 gp 5 sp", largest coin first; "nothing" for none. */
 /*
- * 0.24.0: the shared coin markup. Every place that shows coins (shop and merchant purses, the party purse, the Bank,
+ * 0.24.0: the shared coin markup. Every place that shows coins (shop and merchant purses, the party purse,
  * prices, previews and chat cards) uses these, so styles/party-fund.css gives every coin the same icon, metal glow and
  * centred text. Electrum appears only where the caller shows it (shownCoins: while Use electrum is on, or dimmed
  * while a purse still holds some).
@@ -237,28 +237,24 @@ export function coinChipsHTML(text) {
 }
 /* History (the fund log and the sales log), same style as purseEntry / purseLine. */
 const payFromOk = p => { if (!['purse', 'actor'].includes(p)) throw new TypeError("payFrom must be 'purse' or 'actor'."); return p; };
-/** A bank exchange. `quote` from bankQuote. */
-export function bankExchangeEntry({id, service, quote, payFrom, payer, user, worldTime = null, realTime = Date.now()} = {}) {
-  if (!quote?.ok) throw new TypeError('A bank entry needs a quote.');
-  return {id: String(id ?? `b${realTime}`), kind: 'bank-exchange', serviceId: str(service?.id), serviceName: str(service?.name) ?? 'Bank',
-    payFrom: payFromOk(payFrom), payerId: str(payer?.id), payerName: str(payer?.name), userId: str(user?.id), userName: str(user?.name) ?? 'Unknown',
-    from: quote.from, to: quote.to, give: quote.give, fee: quote.fee, total: quote.total, receive: quote.receive,
-    fromBefore: quote.fromBefore, fromAfter: quote.fromAfter, toBefore: quote.toBefore, toAfter: quote.toAfter, worldTime: num(worldTime), realTime: num(realTime) ?? Date.now()};
-}
 /**
- * 0.25.0 Party Fund: a coin exchange (no service). `quote` from bankQuote with the Party Fund fee. Same fields as a bank
- * exchange, so the History and the chat card read alike; `serviceId` is null.
+ * 0.25.0 Party Fund: a coin exchange. `quote` from exchangeQuote with the Party Fund fee. The fields are the ones the
+ * History has always read (`serviceId` stays null and `serviceName` "Party Fund", so entries written by older versions
+ * and new ones read alike).
  */
 export const COIN_EXCHANGE = 'coin-exchange';
 export function coinExchangeEntry({id, quote, payFrom, payer, user, worldTime = null, realTime = Date.now()} = {}) {
   if (!quote?.ok) throw new TypeError('An exchange entry needs a quote.');
-  return {...bankExchangeEntry({id: id ?? `x${realTime}`, service: {id: null, name: 'Party Fund'}, quote, payFrom, payer, user, worldTime, realTime}), kind: COIN_EXCHANGE};
+  return {id: String(id ?? `x${realTime}`), kind: COIN_EXCHANGE, serviceId: null, serviceName: 'Party Fund',
+    payFrom: payFromOk(payFrom), payerId: str(payer?.id), payerName: str(payer?.name), userId: str(user?.id), userName: str(user?.name) ?? 'Unknown',
+    from: quote.from, to: quote.to, give: quote.give, fee: quote.fee, total: quote.total, receive: quote.receive,
+    fromBefore: quote.fromBefore, fromAfter: quote.fromAfter, toBefore: quote.toBefore, toAfter: quote.toAfter, worldTime: num(worldTime), realTime: num(realTime) ?? Date.now()};
 }
-/** "Alice changed 200 cp into 2 gp (Party Fund), Kestrel's coins". */
+/** "Alice changed 200 cp into 2 gp, Kestrel's coins". An entry kept from a retired Bank service also names where (`at <name>`). */
 export const exchangeLine = h => `${h.userName} changed ${h.total} ${h.from} into ${h.receive} ${h.to}${h.kind === COIN_EXCHANGE ? '' : ` at ${h.serviceName}`}${h.fee ? ` (fee ${h.fee} ${h.from})` : ''}, ${h.payFrom === 'purse' ? 'party purse' : `${h.payerName ?? 'their own'}'s coins`}`;
 /**
  * 0.25.0: what the Party Fund log lists from the fund log: coins in and out of the purse (deposits, takes, GM
- * adjustments, electrum conversions), coin exchanges (Party Fund and banks), and shop purchases and sales paid with the
+ * adjustments, electrum conversions), coin exchanges (Party Fund, and the ones an older Bank service logged), and shop purchases and sales paid with the
  * party purse.
  */
 export function fundLogEntry(h) {
@@ -282,14 +278,14 @@ export function shopLine(h) {
 }
 
 /**
- * 0.22.0: the chat card for a purchase, a sale or a bank exchange (an entry from shopPurchaseEntry, shopSaleEntry or
- * bankExchangeEntry), whispered to the player who made it and the GM. Names and the total as the shop shows it, no ids.
+ * 0.22.0: the chat card for a purchase, a sale or a coin exchange (an entry from shopPurchaseEntry, shopSaleEntry or
+ * coinExchangeEntry), whispered to the player who made it and the GM. Names and the total as the shop shows it, no ids.
  */
 export function tradeCardHTML(h) {
   const E = escapeHTML, purse = h?.payFrom === 'purse' || h?.payTo === 'purse';
   const li = (k, v) => `<li><strong>${E(k)}:</strong> ${E(v)}</li>`, money = (k, v, after = '') => `<li><strong>${E(k)}:</strong> ${coinChipsHTML(v)}${E(after)}</li>`;
-  if (h?.kind === 'bank-exchange' || h?.kind === COIN_EXCHANGE) {
-    return `<div class="ag-party-fund-trade"><h3>${h.kind === COIN_EXCHANGE ? 'Coins changed (Party Fund)' : `Coins changed at ${E(h.serviceName)}`}</h3><ul>${li('Who', h.userName)}${li('Character', purse ? 'Party purse' : h.payerName ?? 'Unknown')}
+  if (h?.kind === COIN_EXCHANGE) {
+    return `<div class="ag-party-fund-trade"><h3>Coins changed (Party Fund)</h3><ul>${li('Who', h.userName)}${li('Character', purse ? 'Party purse' : h.payerName ?? 'Unknown')}
 ${money('Gave', `${h.total} ${h.from}`)}${money('Got', `${h.receive} ${h.to}`)}${h.fee ? money('Fee', `${h.fee} ${h.from}`, ' (included above)') : ''}</ul></div>`;
   }
   // 0.25.0: Party Fund deposit or take (a purseEntry that moved).
@@ -305,17 +301,17 @@ ${li(sale ? 'Sold' : 'Bought', item)}${money('Total', h?.totalText)}${paid}</ul>
 }
 
 /**
- * Bank (§7b): the player asks to receive `receive` of `to` and pays in `from` at the standard rates, exactly.
+ * Coin exchange (§7b): the player asks to receive `receive` of `to` and pays in `from` at the standard rates, exactly.
  * The fee (0–50 %) is in the from coin, rounded up, on top. `hold` is the chosen actor's coins.
  */
-export function bankQuote({hold, from, to, receive, feePercent = 0, electrum = false} = {}) {
+export function exchangeQuote({hold, from, to, receive, feePercent = 0, electrum = false} = {}) {
   const use = coinChoices(electrum);
   for (const c of [from, to]) if (!use.includes(c)) return refuse(c === 'ep' ? ELECTRUM_OFF : `Choose a coin: ${use.join(', ')}.`);
   if (from === to) return refuse('Choose two different coins.');
   const r = Number(receive);
   if (receive === '' || receive === null || !Number.isInteger(r) || r < 1 || r > GOLD_MAX) return refuse('Ask for a whole number of coins, 1 or more.');
   const fee = Number(feePercent);
-  if (!Number.isInteger(fee) || fee < 0 || fee > 50) return refuse('The bank fee must be a whole number from 0 to 50.');
+  if (!Number.isInteger(fee) || fee < 0 || fee > 50) return refuse('The exchange fee must be a whole number from 0 to 50.');
   const value = r * CP_VALUE[to];
   if (value % CP_VALUE[from]) { const g = (a, b) => (b ? g(b, a % b) : a); return refuse(`Ask for a multiple of ${CP_VALUE[from] / g(CP_VALUE[from], CP_VALUE[to])} ${to}`); }
   if (!hold || typeof hold !== 'object') return refuse("Those coins can't be read (no dnd5e currency).");
@@ -324,4 +320,4 @@ export function bankQuote({hold, from, to, receive, feePercent = 0, electrum = f
   return {ok: true, from, to, give, fee: feeCoins, total, receive: r, fromBefore: h[from], fromAfter: h[from] - total, toBefore: h[to], toAfter: h[to] + r};
 }
 /** "Changed 200 cp into 2 gp for [TEST] Kestrel." (fee named when there is one). */
-export const bankText = (q, whoseName) => `Changed ${q.total} ${q.from} into ${q.receive} ${q.to}${q.fee ? ` (fee ${q.fee} ${q.from})` : ''} for ${whoseName}.`;
+export const exchangeText = (q, whoseName) => `Changed ${q.total} ${q.from} into ${q.receive} ${q.to}${q.fee ? ` (fee ${q.fee} ${q.from})` : ''} for ${whoseName}.`;

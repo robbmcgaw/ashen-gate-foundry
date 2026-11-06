@@ -26,7 +26,7 @@
 /* ---------- Party Inventory: stash, purse, history ---------- */
 .ag-party-fund .agpf-purse {margin:0 0 var(--ag-space-3);padding:var(--ag-space-3);border:1px solid var(--ag-border);border-radius:var(--ag-radius);}
 .ag-party-fund .agpf-purse h3 {margin:0;}
-/* ---------- 0.24.0 Coins: one look everywhere (purses, the Bank, prices, previews, chat cards) ----------
+/* ---------- 0.24.0 Coins: one look everywhere (purses, prices, previews, chat cards) ----------
    Shared by core.coinBoxHTML / coinStripHTML / coinChipHTML. Not scoped to .ag-party-fund, so dialogs, chat cards and
    the stash embedded in another module look the same. Each coin sets --agpf-metal; the icon and the glow follow it. */
 .agpf-coin--cp {--agpf-metal:#b87333;} /* ag-lint-allow: copper metal colour is fixed */

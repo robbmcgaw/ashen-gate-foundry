@@ -3,10 +3,10 @@
 // Mocked Foundry globals: proves the logic and the markup, not the live Foundry UI or layout.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ID,bankQuote,coinExchangeEntry,exchangeLine,fundLogEntry,tradeCardHTML,purseEntry} from '../scripts/core.mjs';
+import {ID,exchangeQuote,coinExchangeEntry,exchangeLine,fundLogEntry,tradeCardHTML,purseEntry} from '../scripts/core.mjs';
 
 test('Party Fund entries: the exchange entry, its line and card; the log keeps coin rows only; deposit/take cards',()=>{
- const q=bankQuote({hold:{cp:300,gp:1},from:'cp',to:'gp',receive:2,feePercent:10});
+ const q=exchangeQuote({hold:{cp:300,gp:1},from:'cp',to:'gp',receive:2,feePercent:10});
  const e=coinExchangeEntry({id:'x1',quote:q,payFrom:'actor',payer:{id:'k',name:'[TEST] Kestrel'},user:{id:'alice',name:'Alice'},realTime:1});
  assert.deepEqual([e.kind,e.serviceId,e.serviceName,e.give,e.fee,e.total,e.receive,e.fromAfter,e.toAfter],['coin-exchange',null,'Party Fund',200,20,220,2,80,3]);
  assert.equal(exchangeLine(e),"Alice changed 220 cp into 2 gp (fee 20 cp), [TEST] Kestrel's coins");
@@ -17,6 +17,18 @@ test('Party Fund entries: the exchange entry, its line and card; the log keeps c
  assert.match(tradeCardHTML({...dep,kind:'purse-take'}),/Coins taken from the party purse[\s\S]*Took:<\/strong> <span class="agpf-coin-chips">/);
  const kinds=[{kind:'purse-deposit'},{kind:'purse-take'},{kind:'purse-adjust'},{kind:'purse-convert'},{kind:'coin-exchange'},{kind:'bank-exchange'},{kind:'shop-purchase',payFrom:'purse'},{kind:'shop-purchase',payFrom:'actor'},{kind:'shop-sale',payTo:'purse'},{kind:'shop-sale',payTo:'actor'},{kind:'deposit'},{kind:'gold-award'}];
  assert.deepEqual(kinds.map(fundLogEntry),[true,true,true,true,true,true,true,false,true,false,false,false]);
+});
+
+test('a coin exchange an older Bank service logged still reads in the log; nothing offers or names a Bank any more', async () => {
+  const old = {id: 'b1', kind: 'bank-exchange', serviceId: 'SVC-OLD', serviceName: '[TEST] Counting House', payFrom: 'actor', payerName: '[TEST] Kestrel', userName: 'Alice', from: 'sp', to: 'gp', fee: 2, total: 22, receive: 2};
+  assert.equal(exchangeLine(old), "Alice changed 22 sp into 2 gp at [TEST] Counting House (fee 2 sp), [TEST] Kestrel's coins");
+  assert.equal(fundLogEntry(old), true, 'the old row stays in the Party Fund log');
+  const {readFileSync, readdirSync} = await import('node:fs');
+  const dir = new URL('../scripts/', import.meta.url);
+  for (const f of readdirSync(dir)) {
+    const code = readFileSync(new URL(f, dir), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/'bank-exchange'/g, '').replace(/fa-piggy-bank/g, '');
+    assert.doesNotMatch(code, /bank/i, f);
+  }
 });
 
 // ---- A small world ----

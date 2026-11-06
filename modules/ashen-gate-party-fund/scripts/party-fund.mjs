@@ -1,10 +1,9 @@
-/* ---- 0.25.0: the Party Fund tab: change coins at the standard rates. Replaces the Bank service for everyday use: deposit and take
-   coins between a character and the party purse (main.mjs, unchanged rules and vote), a log of the purse's coins, and
-   Change coins: a character's or the party purse's coins at the standard rates (1 pp = 10 gp = 100 sp = 1000 cp), the
-   same rules as the Bank (whole coins only, ep only while Use electrum is on), with no fee unless the GM sets one in GM
-   Setup. Same gate as the Party Fund: Player Access and the Party Fund on for players. The GM client makes the one currency
-   update, writes the fund log (`coin-exchange`) and whispers the card to the player and the GM. ---- */
-import {ID,escapeHTML as E,COIN_LABELS,coinChoices,readCoins,bankQuote,bankText,coinExchangeEntry} from './core.mjs';
+/* ---- 0.25.0: the Party Fund tab: deposit and take coins between a character and the party purse (main.mjs, unchanged rules
+   and vote), a log of the purse's coins, and Change coins: a character's or the party purse's coins at the standard rates
+   (1 pp = 10 gp = 100 sp = 1000 cp; whole coins only, ep only while Use electrum is on), with no fee unless the GM sets one
+   in GM Setup. Same gate as the Party Fund: Player Access and the Party Fund on for players. The GM client makes the one
+   currency update, writes the fund log (`coin-exchange`) and whispers the card to the player and the GM. ---- */
+import {ID,escapeHTML as E,COIN_LABELS,coinChoices,readCoins,exchangeQuote,exchangeText,coinExchangeEntry} from './core.mjs';
 import {electrumOn} from './electrum.mjs';
 import {receivers,readablePurse,whisper,gmIds,warn,postTradeCard,exchangePayer,icon,button,randomId} from './trade.mjs';
 import {fundGate,queuePurse,logFund} from './state.mjs';
@@ -28,7 +27,7 @@ export function quoteExchange(req={}){
  fundGate();
  const r=cleanReq(req);let payer;
  try{payer=exchangePayer(r,game.user,{forQuote:true});}catch(e){return {ok:false,reason:e.message};}
- const q=bankQuote({hold:readCoins(payer),from:r.from,to:r.to,receive:r.receive,feePercent:fundFee(),electrum:electrum()});
+ const q=exchangeQuote({hold:readCoins(payer),from:r.from,to:r.to,receive:r.receive,feePercent:fundFee(),electrum:electrum()});
  return q.ok?{...q,payFrom:r.payFrom,payerName:payer.name}:q;
 }
 const handled=new Map(),HANDLED_MS=10*60000;
@@ -45,14 +44,14 @@ export async function executeExchange(msg,user){
  const run=async()=>{
   fundGate(user);
   const payer=exchangePayer(r,user),hold=readCoins(payer);if(!hold)throw Error(`${payer.name} has no dnd5e coins.`);
-  const plan=bankQuote({hold,from:r.from,to:r.to,receive:r.receive,feePercent:fundFee(),electrum:electrum()});
+  const plan=exchangeQuote({hold,from:r.from,to:r.to,receive:r.receive,feePercent:fundFee(),electrum:electrum()});
   if(!plan.ok)throw Error(plan.reason);
   try{await payer.update({[`system.currency.${plan.from}`]:plan.fromAfter,[`system.currency.${plan.to}`]:plan.toAfter});}
   catch(e){warn('Could not change the coins')(e);throw Error('The exchange failed.');}
   const entry=coinExchangeEntry({id:randomId(),quote:plan,payFrom:r.payFrom,payer,user,worldTime:game.time?.worldTime??null,realTime:Date.now()});
   await logFund(entry).catch(warn('Could not write the fund log'));
   postTradeCard(entry,user);
-  return bankText(plan,r.payFrom==='purse'?'the party purse':payer.name);
+  return exchangeText(plan,r.payFrom==='purse'?'the party purse':payer.name);
  };
  try{text=await q(run);ok=true;return text;}
  catch(e){text=nothingChanged(e?.message??String(e));throw Error(text);}

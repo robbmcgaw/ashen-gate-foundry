@@ -1,3 +1,11 @@
+## 0.1.5 — 2026-11-06
+
+The Bank service is retired in Merchants 0.2.0; **Change coins** here is the one way to change coins.
+
+- Internal names no longer say Bank: `bankQuote` and `bankText` are `exchangeQuote` and `exchangeText`, and the exchange refusal reads "The exchange fee must be a whole number from 0 to 50." The Settings note no longer points to a Bank's own fee.
+- Old log rows from a retired Bank service stay readable in the Party Fund log (shown as an Exchange) and are still copied from Utilities. Saved data is not changed.
+- Tests are mocked Foundry; they prove the logic and the markup, not the live Forge.
+
 ## 0.1.4 — 2026-11-06
 
 UI pass. Labels only; no settings, saved data or API change.

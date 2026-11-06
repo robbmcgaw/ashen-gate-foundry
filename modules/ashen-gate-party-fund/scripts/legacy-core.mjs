@@ -17,7 +17,7 @@ export const SETTING_PAIRS = Object.freeze([
 /** The stash item vote: the purse vote follows it until the GM saved a purse vote of their own. */
 export const STASH_VOTE_KEY = 'stashVoteRequired';
 /**
- * Stash History entry kinds that belong to the purse: its own moves, coin exchanges, and the shop and bank entries paid from or into
+ * Stash History entry kinds that belong to the purse: its own moves, coin exchanges, and the shop entries (and exchanges an older Bank service logged) paid from or into
  * it. (The stash's own item and gold-award entries stay in Utilities.)
  */
 export const MOVED_LOG_KINDS = Object.freeze(['purse-deposit', 'purse-take', 'purse-adjust', 'purse-convert', 'coin-exchange', 'bank-exchange', 'shop-purchase', 'shop-sale']);
