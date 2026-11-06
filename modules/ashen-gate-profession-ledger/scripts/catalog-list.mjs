@@ -86,7 +86,6 @@ export function applyFilters(rows,filters,except=null){
   return active.length?rows.filter(r=>active.every(([k,v])=>test[k](r,v))):rows;
 }
 const countBy=(rows,keysOf)=>{const m=new Map();for(const r of rows)for(const k of new Set(keysOf(r)))m.set(k,(m.get(k)??0)+1);return m;};
-const byLabel=(a,b)=>compareText(a.label,b.label);
 /** Options for each dropdown with counts: {key: [{value,label,count}]}. Counts follow the other active filters. `party` is [{id,name}]. */
 export function filterOptions(rows,filters,{party=[]}={}){
   const base=k=>applyFilters(rows,filters,k),opts={};
