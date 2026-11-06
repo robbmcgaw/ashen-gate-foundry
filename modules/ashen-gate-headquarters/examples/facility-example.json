@@ -4,13 +4,19 @@
     "entity_type": "Facility",
     "status": "draft",
     "version": "0.1.0",
-    "provenance": {"sources": ["Example only; replace with a reviewed source"]},
+    "provenance": {
+      "sources": [
+        "Example only; replace with a reviewed source"
+      ]
+    },
     "visibility": "player",
     "scope": "generic_rules",
     "refs": [],
     "name": "Example Workshop",
     "category": "Profession",
-    "placements": ["shared"],
+    "placements": [
+      "shared"
+    ],
     "stages": [
       {
         "key": "base",
@@ -20,8 +26,16 @@
         "staffing_slots": 1,
         "art": "",
         "benefits": [
-          {"name": "Workshop Access (example)", "description": "Demonstration only. No mechanical effect is defined.", "recipient": "guild"}
-        ]
+          {
+            "name": "Workshop Access (example)",
+            "description": "Demonstration only. No mechanical effect is defined.",
+            "recipient": "guild"
+          }
+        ],
+        "cost": {
+          "gp": 300,
+          "days": 21
+        }
       },
       {
         "key": "expanded",
@@ -30,8 +44,15 @@
         "height": 4,
         "staffing_slots": 2,
         "art": "",
-        "benefits": []
+        "benefits": [],
+        "cost": {
+          "gp": 600,
+          "days": 14,
+          "upkeep_gp": 5
+        }
       }
-    ]
+    ],
+    "description": "A shared workbench with a forge, anvil and quench tub. Example text.",
+    "gm_notes": "GM-only example note: never shown to players."
   }
 ]
