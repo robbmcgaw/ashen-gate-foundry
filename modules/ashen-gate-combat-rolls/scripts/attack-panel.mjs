@@ -38,7 +38,9 @@ import {footerForRun} from './multiattack-core.mjs';
 import {phaseBody, sequenceHTML} from './multiattack-view.mjs';
 import {pendingReasons, closeCopy, reopenable, PENDING} from './pending-core.mjs';
 import {setReopenProvider, notifyReopenChange, reopenInfo} from './closed-roll.mjs';
-import {surfaceHTML, tilesHTML, contextHTML, resultHTML, targetsHTML, damageHTML, foldHTML, rerollBarHTML, historyPopHTML} from './surface-view.mjs';
+import {surfaceHTML, tilesHTML, contextHTML, resultHTML, targetsHTML, damageHTML, foldHTML, rerollBarHTML, historyPopHTML, maneuverHTML} from './surface-view.mjs';
+import {maneuverOffer, diceLine, hitOverall} from './maneuver-core.mjs';
+import {useManeuverItem} from './maneuver-use.mjs';
 import {activityKind, rollableConfig, saveInfo, targetNames, rollSummary, entryOutcome, effectSummary, wordsFor} from './activity-kinds-core.mjs';
 
 const safe = (fn, fallback) => { try { return fn(); } catch { return fallback; } };
@@ -55,7 +57,7 @@ export function warnOnce(message, err) {
   console.warn(`[${ID}] ${message} dnd5e's own roll dialogs are used instead.`, err ?? '');
   return true;
 }
-export function resetForTests() { multi.end(); templateHidden = null; historyWarned = false; grantWarned = false; grantBridge = null; warned = false; installed = false; session = null; panel = null; sessionSeq = 0; rerollSnoozed = false; closedRoll = null; confirming = null; carryBonus = null; lastContent = null; }
+export function resetForTests() { multi.end(); templateHidden = null; historyWarned = false; grantWarned = false; grantBridge = null; warned = false; installed = false; session = null; panel = null; sessionSeq = 0; rerollSnoozed = false; maneuverSnoozed = false; closedRoll = null; confirming = null; carryBonus = null; lastContent = null; }
 export const currentSession = () => session;
 
 /* ---------- settings ---------- */
@@ -70,6 +72,11 @@ export const rollChoice = () => safe(() => normalizeChoice(game.settings.get(ID,
 let rerollSnoozed = false;
 export const snoozeReroll = on => { rerollSnoozed = on === true; };
 export const rerollSnoozedNow = () => rerollSnoozed;
+/** 0.9.0: "Don't ask again" on the maneuver prompt lasts one Foundry session too (memory only). The permanent switch is the option "Offer maneuvers on a hit". */
+let maneuverSnoozed = false;
+export const snoozeManeuvers = on => { maneuverSnoozed = on === true; };
+export const maneuversSnoozedNow = () => maneuverSnoozed;
+export const maneuverSetting = () => safe(() => game.settings.get(ID, SETTING.MANEUVER_OFFER) !== false, true);
 export const rerollOffer = () => !rerollSnoozed && safe(() => game.settings.get(ID, SETTING.REROLL_OFFER) !== false, true);
 let revealBridge = null;
 export const setRevealBridge = fn => { revealBridge = typeof fn === 'function' ? fn : null; };
@@ -101,6 +108,7 @@ export function registerAttackPanelSettings() {
   game.settings.register(ID, SETTING.AUTO_CLOSE, {name: 'Combat Rolls: close the panel a few seconds after a roll', scope: 'client', config: false, type: Boolean, default: true});
   game.settings.register(ID, SETTING.ROLL_CHOICE, {name: 'Combat Rolls: remembered Roll attack choice', scope: 'client', config: false, type: String, default: 'both'});
   game.settings.register(ID, SETTING.REROLL_OFFER, {name: 'Combat Rolls: offer a reroll with Lucky or Heroic Inspiration', scope: 'client', config: false, type: Boolean, default: true});
+  game.settings.register(ID, SETTING.MANEUVER_OFFER, {name: 'Combat Rolls: offer maneuvers on a hit (Fighters)', scope: 'client', config: false, type: Boolean, default: true});
   game.settings.register(ID, SETTING.MODE, {name: 'Combat Rolls: Combat Rolls panel roll mode', scope: 'client', config: false, type: String, default: ''});
   game.settings.register(ID, SETTING.POSITION, {name: 'Combat Rolls: Combat Rolls panel position', scope: 'client', config: false, type: Object, default: {}});
   game.settings.register(ID, SETTING.HIDDEN, {name: 'Combat Rolls: Combat Rolls panel options you hide', scope: 'client', config: false, type: Object, default: {}});
@@ -598,8 +606,65 @@ function attackRolled(s, rolls) {
   endGrants(s);
   recordAttack(s);
   revealHits(s);
-  const next = afterAttack({overall: s.attack.hit.overall, hasDamage: hasDamage(s.activity), auto: s.chain});
+  const hold = syncManeuver(s);
+  const next = hold ? 'result' : afterAttack({overall: s.attack.hit.overall, hasDamage: hasDamage(s.activity), auto: s.chain});
   if (next === 'damage') { s.autoDamage = true; startDamage(s); } else { panel?.render(); afterTerminal(s); }
+}
+/* ---------- maneuver prompt (0.9.0) ---------- */
+/** The prompt's model for a session, or null: a Fighter with maneuvers that this user owns, a hit, the setting on and not muted for this session. Never throws. */
+function maneuverModelFor(s) {
+  return safe(() => {
+    if (!s || s.kind !== 'attack' || s.step !== 'result' || !s.attack || !hitOverall(s.attack.hit.overall)) return null;
+    const offer = maneuverOffer({actor: s.actor, owner: s.actor?.isOwner === true, enabled: maneuverSetting(), snoozed: maneuverSnoozed});
+    if (!offer || !s.mv || !['open', 'busy', 'used'].includes(s.mv.state)) return null;
+    return {offer, state: s.mv.state, name: s.mv.name, error: s.mv.error, dice: diceLine(offer)};
+  }, null);
+}
+/**
+ * Opens the prompt for this hit (once per attack) and says whether the remembered "Roll attack and damage" must wait for the player's choice. It waits only when
+ * the prompt is shown with dice left; with none left, or inside "Roll all remaining attacks", the damage goes on as before. A miss, the setting off or a
+ * muted session leaves everything exactly as it was.
+ */
+function syncManeuver(s) {
+  try {
+    if (!s || s.kind !== 'attack' || !s.attack || !hitOverall(s.attack.hit.overall)) return false;
+    const offer = maneuverOffer({actor: s.actor, owner: s.actor?.isOwner === true, enabled: maneuverSetting(), snoozed: maneuverSnoozed});
+    if (!offer) return false;
+    if (!s.mv) s.mv = {state: 'open'};
+    const wait = s.mv.state === 'open' && s.chain && !offer.disabled && !(s.multi && multi.isRollAll(s));
+    if (wait) s.mvHold = true;
+    return s.mvHold === true && s.mv.state === 'open';
+  } catch (e) { warnOnce('The maneuver prompt could not be checked.', e); return false; }
+}
+/** The player is done with the prompt (a maneuver used, No maneuver, Don't ask again): a held "attack and damage" goes on to the damage. */
+/** Re-renders, then puts focus on a control that is still there: the swap's own fallback picks the first input, and after a prompt the player's next step is the primary button. */
+async function renderThenFocus(selector) {
+  try { await panel?.render(); } catch { /* the window is closing */ }
+  const root = lastContent ?? panel?.element;
+  safe(() => root?.querySelector?.(selector)?.focus?.({preventScroll: true}), null);
+}
+function maneuverDone(s) {
+  const held = s.mvHold === true; s.mvHold = false;
+  if (session !== s) return;
+  if (held && s.step === 'result') { s.error = ''; s.autoDamage = true; startDamage(s); } else void renderThenFocus('[data-agp-primary]:not([disabled])');
+}
+/** Uses one maneuver through dnd5e's own Item use (it spends the Superiority Die and posts its card). Only a click gets here; the panel never uses one by itself. */
+async function useManeuver(s, id) {
+  if (session !== s || s.mv?.state !== 'open') return false;
+  const model = maneuverModelFor(s);
+  const pick = model?.offer.options.find(o => o.id === id);
+  const item = pick ? s.actor?.items?.get?.(id) : null;
+  if (!pick || !item || model.offer.disabled || typeof item.use !== 'function') return false;
+  s.mv = {state: 'busy', name: pick.name};
+  panel?.render();
+  let ok = false, error = '';
+  try { ok = Boolean(await useManeuverItem(item)); }
+  catch (e) { warnOnce('A maneuver could not be used.', e); error = `${pick.name} could not be used.`; }
+  if (session !== s) return ok;   // the player started another roll meanwhile; nothing more to do here
+  if (ok) { s.mv = {state: 'used', name: pick.name}; maneuverDone(s); return true; }
+  s.mv = {state: 'open', error: error || `dnd5e did not use ${pick.name}; it may have said why. Choose another or continue.`};
+  void renderThenFocus('[data-action="agp-mv-use"]:not([disabled]), [data-action="agp-mv-skip"]');
+  return false;
 }
 /** Bardic Inspiration and similar are used up once, after dnd5e has rolled with them. */
 function consumeUsedChips(s) {
@@ -716,7 +781,7 @@ export function syncCloser() {
   const s = session;
   if (!s || !terminalState(s)) { closer.stop(); closer.key = ''; return; }
   if (pendingOf(s).length) { closer.stop(); closer.key = ''; return; }
-  const hold = s.ui.menu || s.ui.hist || (s.ui.ask && rerollSourcesFor(s).length > 0 && !s.reroll?.done) || s.ui.fold || s.reroll?.busy;
+  const hold = s.ui.menu || s.ui.hist || ['open', 'busy'].includes(maneuverModelFor(s)?.state) || (s.ui.ask && rerollSourcesFor(s).length > 0 && !s.reroll?.done) || s.ui.fold || s.reroll?.busy;
   if (hold) closer.pause(); else if (closer.paused) closer.resume();
   closer.start(`${s.id}:${s.step}:${s.attack?.hit.overall ?? ''}:${s.reroll?.source ?? ''}`);
 }
@@ -796,7 +861,7 @@ async function rerollAttack(s, sourceId) {
     s.reroll = {done: true, source: sourceId, sentence: rerollSentence(sourceId, keep, after.total)};
     s.error = spendError;
     revealHits(s);
-    if (s.chain && hasDamage(s.activity) && ['hit', 'mixed'].includes(s.attack.hit.overall)) { s.autoDamage = true; startDamage(s); return true; }
+    if (s.chain && hasDamage(s.activity) && ['hit', 'mixed'].includes(s.attack.hit.overall) && !syncManeuver(s)) { s.autoDamage = true; startDamage(s); return true; }
   } catch (e) {
     warnOnce('The Combat Rolls panel could not reroll the attack.', e);
     s.reroll = null; s.error = 'The reroll could not be made, and nothing was spent.';
@@ -1366,7 +1431,7 @@ function surfaceBody(s) {
   const bar = s.ui.ask ? rerollBar({sources, chosen: s.ui.source, dontAsk: false, state: s.reroll ?? {}}) : null;
   const fold = foldBody(s);
   const heading = s.type === 'heal' ? 'Healing' : cards.length > 1 ? 'Targets' : 'Target';
-  const inner = `${s.multi ? sequenceHTML(s.multi.run) : ''}${tilesHTML(tiles)}${contextHTML(contextModel(s, cards))}${resultHTML(resultModel(s))}${targetsHTML(cards, heading)}${effectsAskHTML(s)}${damageHTML(damageModel(s, p))}`
+  const inner = `${s.multi ? sequenceHTML(s.multi.run) : ''}${tilesHTML(tiles)}${contextHTML(contextModel(s, cards))}${resultHTML(resultModel(s))}${targetsHTML(cards, heading)}${effectsAskHTML(s)}${maneuverHTML(maneuverModelFor(s))}${damageHTML(damageModel(s, p))}`
     + bonusHTML(s) + quickModeHTML(s) + (fold ? foldHTML({open: s.ui.fold === true, label: 'Roll options', body: fold}) : '') + rerollBarHTML(bar);
   return inner.trim() ? `<form class="agp-form" id="agp-form" data-agp-form autocomplete="off">${inner}</form>` : '';
 }
@@ -1433,6 +1498,7 @@ export function panelHelpHtml() {
     + `<li><strong>Once-per-turn damage</strong> such as Sneak Attack is a tick on the Damage step. After you roll damage with it ticked it shows Used this turn until your next turn in combat, the end of combat, or Reset. Outside combat it stays until Reset or the next combat round.</li>`
     + `<li><strong>Two-handed grip</strong> switches a versatile weapon between its normal and versatile damage.</li>`
     + `<li><strong>Reroll…</strong> opens one bar for Heroic Inspiration (you keep the replacement roll) and Lucky (you keep the higher roll); confirm there. <strong>Don't ask again</strong> hides the offer until Foundry reloads. It posts a second attack roll marked as a reroll and uses no ammunition. Halfling Lucky is already built into the roll.</li>`
+    + `<li><strong>Use a maneuver?</strong> A Fighter with maneuvers, on their own character, sees this after an attack hits: one button per maneuver (with <em>on hit</em>, <em>bonus action</em> or <em>action</em>) and how many Superiority Dice are left. A button uses the maneuver through dnd5e, which spends the die and posts its own card, and then the damage goes on. <strong>No maneuver</strong> or <strong>Roll damage</strong> skips it. With no dice left the buttons are disabled and it says so. Reactions such as Parry and Riposte are not listed (they are used on the enemy's turn). Nothing is ever used for you. <strong>Don't ask again</strong> hides it until Foundry reloads; <strong>Offer maneuvers on a hit</strong> in the options is the permanent switch.</li>`
     + `<li><strong>Reminders</strong> are short notes about long range, a hostile creature next to you, Prone and unseen creatures, and weapon mastery. They never change a roll.</li>`
     + `<li>Hide any of these for yourself in Rolls, Combat Rolls panel, Panel options.</li>`
     + `<li><strong>Situational Bonus</strong> is under the damage: <em>Attack roll</em> goes on the d20, <em>Damage</em> on the damage (also the damage of Roll attack and damage). It is kept for that roll only.</li><li>Esc closes the panel. While a roll is pending (a hit with no damage yet, a set-up damage roll, an open offer) closing asks first; <strong>Keep rolling</strong> is the default. <strong>Reopen last roll</strong> in the History window brings back the last roll you closed.</li></ul>`;
@@ -1510,7 +1576,7 @@ function bindPanel(content) {
     if (s.step === 'cast') { castChanged(s, ev); return; }
     const t = ev.target, name = t.name ?? '';
     if (name === 'rollMode') { s.form.rollMode = t.value; return; }
-    if (t.dataset.action === 'agp-reroll-dontask') return;
+    if (t.dataset.action === 'agp-reroll-dontask' || t.dataset.action === 'agp-mv-dontask') return;
     if (t.dataset.agpField !== undefined) {
       s.form.fields[name] = t.value;
       if (name.startsWith('die:')) rememberDie(s, name.slice(4), t.value);
@@ -1547,8 +1613,8 @@ export function runAction2(s, a, b = null) {
     case 'agp-roll-both': remember(SETTING.ROLL_CHOICE, 'both'); submitAttack(s, {chain: true}); return;
     case 'agp-roll-attack': remember(SETTING.ROLL_CHOICE, 'attack'); submitAttack(s, {chain: false}); return;
     case 'agp-roll-normal': submitAttack(s, {normal: true}); return;
-    case 'agp-continue': s.error = ''; s.autoDamage = true; ui.menu = false; startDamage(s); return;
-    case 'agp-continue-crit': s.error = ''; s.autoDamage = true; s.forceCrit = true; ui.menu = false; startDamage(s); return;
+    case 'agp-continue': if (s.mv?.state === 'open') s.mv = {state: 'skipped'}; s.mvHold = false; s.error = ''; s.autoDamage = true; ui.menu = false; startDamage(s); return;
+    case 'agp-continue-crit': if (s.mv?.state === 'open') s.mv = {state: 'skipped'}; s.mvHold = false; s.error = ''; s.autoDamage = true; s.forceCrit = true; ui.menu = false; startDamage(s); return;
     case 'agp-menu': ui.menu = !ui.menu; panel?.render(); return;
     case 'agp-fold': ui.fold = !ui.fold; panel?.render(); return;
     case 'agp-target': { const id = b?.dataset?.agpTarget; if (id !== undefined) ui.open[id] = !ui.open[id]; panel?.render(); return; }
@@ -1559,6 +1625,9 @@ export function runAction2(s, a, b = null) {
     case 'agp-reroll-source': ui.source = b?.dataset?.agpSource ?? ui.source; panel?.render(); return;
     case 'agp-reroll-dontask': snoozeReroll(b?.checked === true); ui.ask = false; panel?.render(); return;
     case 'agp-reroll-yes': { const src = ui.source || rerollSourcesFor(s)[0]?.id; ui.ask = false; if (src) return rerollAttack(s, src); panel?.render(); return; }
+    case 'agp-mv-use': return useManeuver(s, b?.dataset?.agpMv);
+    case 'agp-mv-skip': if (s.mv?.state === 'open') { s.mv = {state: 'skipped'}; maneuverDone(s); } return;
+    case 'agp-mv-dontask': snoozeManeuvers(b?.checked === true); if (s.mv?.state === 'open') s.mv = {state: 'skipped'}; maneuverDone(s); return;
     case 'agp-fx-ask': {
       const token = b?.dataset?.agpFx, msg = s.attack?.message; if (!token || !msg?.id) return;
       ui.fx = {...(ui.fx ?? {}), [token]: 'Asking the GM…'}; panel?.render();

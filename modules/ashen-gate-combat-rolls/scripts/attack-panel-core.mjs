@@ -9,7 +9,7 @@ import {ID} from './constants.mjs';
 
 export const SETTING = Object.freeze({ENABLED: 'attackPanelEnabled', AUTO: 'attackPanelAutoAdvance', MODE: 'attackPanelRollMode', POSITION: 'attackPanelPosition',
   HIDDEN: 'attackPanelHiddenOptions', DICE: 'attackPanelBonusDice', AUTO_MODE: 'attackPanelAutoMode', CAST: 'attackPanelCastStep',
-  VISIBILITY: 'targetVisibility', AUTO_REVEAL: 'autoRevealAc', AUTO_CLOSE: 'attackPanelAutoClose', ROLL_CHOICE: 'attackPanelRollChoice', REROLL_OFFER: 'attackPanelRerollOffer'});
+  VISIBILITY: 'targetVisibility', AUTO_REVEAL: 'autoRevealAc', AUTO_CLOSE: 'attackPanelAutoClose', ROLL_CHOICE: 'attackPanelRollChoice', REROLL_OFFER: 'attackPanelRerollOffer', MANEUVER_OFFER: 'attackPanelManeuverOffer'});
 export const PANEL_ID = 'ashen-gate-combat-rolls-attack-panel';
 /** Fallback for CONFIG.Dice.D20Roll.ADV_MODE (dnd5e 6.0.6 d20-roll.mjs). */
 export const ADV = Object.freeze({NORMAL: 0, ADVANTAGE: 1, DISADVANTAGE: -1});

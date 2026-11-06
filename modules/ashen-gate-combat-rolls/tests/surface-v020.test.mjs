@@ -434,7 +434,7 @@ test('everything clickable is a real button; icon buttons are labelled; no statu
   const h = html();
   assert.doesNotMatch(h, /<(div|span|a|i)[^>]*(onclick|role="button")/);
   for (const m of h.matchAll(/<button type="button"[^>]*aria-label="([^"]+)"/g)) assert.ok(m[1]);
-  // 0.8.5: no header close (the window close and the footer Cancel remain); the footer status is one line with the full text in a tooltip.
+  // 0.9.0: no header close (the window close and the footer Cancel remain); the footer status is one line with the full text in a tooltip.
   assert.doesNotMatch(h, /data-action="agp-close"/); assert.match(h, /data-action="agp-history" aria-label="History"/);
   assert.match(h, /data-agp-status data-tooltip="[^"]+" data-tooltip-class="ag-tooltip">/);
   const css0 = (await import('node:fs')).readFileSync(new URL('../styles/combat-rolls.css', import.meta.url), 'utf8');

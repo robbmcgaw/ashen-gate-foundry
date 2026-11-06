@@ -85,6 +85,25 @@ export function foldHTML({open, label, body}) {
   return `<div class="agp-fold"><button type="button" data-action="agp-fold" aria-expanded="${open === true}"><span>${E(label)}</span>${icon('fa-chevron-down')}</button>${open ? `<div class="agp-fold-in">${body}</div>` : ''}</div>`;
 }
 
+/**
+ * 0.9.0: the "Use a maneuver?" prompt of a Fighter after a hit. m = {offer (maneuver-core), state: 'open' | 'busy' | 'used', name, error, dice (text)}.
+ * One button per maneuver (verb first, with its tag), disabled with the reason as text when no Superiority Dice remain; "No maneuver" always works.
+ */
+const andList = l => (l.length < 3 ? l.join(' and ') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
+export function maneuverHTML(m) {
+  if (!m?.offer) return '';
+  const o = m.offer;
+  if (m.state === 'used') return `<section class="agp-sec agp-mv" aria-label="Maneuver"><p class="agp-hint" role="status" aria-live="polite">${icon('fa-check')} Used ${E(m.name)}. It is posted to chat.</p></section>`;
+  const busy = m.state === 'busy', off = o.disabled || busy;
+  const btns = o.options.map(x => `<button type="button" class="ag-btn ag-btn--sm" data-action="agp-mv-use" data-agp-mv="${E(x.id)}"${off ? ' disabled' : ''}>Use ${E(x.name)} <span class="agp-mv-tag">${E(x.tag)}</span></button>`).join('');
+  const notes = [busy ? `Using ${m.name}…` : '', o.disabled ? o.reason : '', m.error ?? '', o.reactions.length ? `${andList(o.reactions)} ${o.reactions.length === 1 ? 'is a reaction' : 'are reactions'}, used on the enemy's turn.` : ''].filter(Boolean);
+  return `<section class="agp-sec agp-mv" aria-label="Maneuvers"><div class="agp-sechd"><span class="agp-lbl">Use a maneuver?</span><span class="agp-hint">${E(m.dice ?? '')}</span></div>`
+    + `<div class="agp-mv-list" role="group" aria-label="Maneuvers">${btns}</div>`
+    + (notes.length ? `<p class="agp-hint" role="status" aria-live="polite">${notes.map(E).join(' ')}</p>` : '')
+    + `<div class="agp-mv-end"><button type="button" class="ag-btn ag-btn--sm ag-btn--ghost" data-action="agp-mv-skip"${busy ? ' disabled' : ''}>No maneuver</button>`
+    + `<label class="ag-field ag-field--inline agp-dontask"><input type="checkbox" data-action="agp-mv-dontask"${busy ? ' disabled' : ''}> Don't ask again (until Foundry reloads)</label></div></section>`;
+}
+
 /** The one Lucky / Inspiration bar. */
 export function rerollBarHTML(b, dontAsk) {
   if (!b) return '';
