@@ -1,8 +1,8 @@
-import {MODULE_ID,emptyState,applyOperation,activeLock,site,rankConfig,slotsUsed,stageFor,facilities,owned,planFacilityImport,freeSpot} from './logic.mjs';
+import {MODULE_ID,emptyState,applyOperation,activeLock,site,rankConfig,slotsUsed,stageFor,facilities,owned,planFacilityImport,planFacilityUpdate,roomRemovalSummary,costText,freeSpot} from './logic.mjs';
 import {confirmDialog,confirmDanger,guardDirty,infoDialog,choiceDialog,formDialog} from './ag-dialogs.mjs';
 import {buildStateExport} from './state-export.mjs';
 import {createVaultRecovery} from './vault-recovery.mjs';
-import {facilitiesPanel,facilityRow,listFacilitiesTab,plural,SUB_TABS,DEFAULT_VIEW as FAC_VIEW} from './facilities-tab.mjs';
+import {facilitiesPanel,updatePreviewHtml,facilityRow,listFacilitiesTab,plural,SUB_TABS,DEFAULT_VIEW as FAC_VIEW} from './facilities-tab.mjs';
 import {rosterGroups,stationLabels,employmentLabel,perkStatus,historyEvent,localDate,STATUS_FILTERS,DEPARTURE_REASONS,DEFAULT_VIEW as HIRE_VIEW} from './hirelings-tab.mjs';
 import {SETUP_FORM,setupChanges,rankUnlocksFold,refreshUnlockCount,setGroupChecked} from './setup-form.mjs';
 import {windowSize,uiState,bindTablist,fold,bindFolds,fileButton,bindFileButtons,refPicker,pickerOptions,bindRefPickers} from './ag-html.mjs';
@@ -227,7 +227,7 @@ function open(){
 class HeadquartersApp extends HandlebarsApplicationMixin(ApplicationV2){
  static DEFAULT_OPTIONS={id:"ashen-gate-headquarters-window",window:{title:"Ashen Gate | Headquarters",resizable:true},position:{width:1150,height:790},classes:["ag-app","aghq-app"]}; // Compact; Comfortable scales it when the window opens (windowSize)
  static PARTS={main:{template:`modules/${MODULE_ID}/templates/main.hbs`}};
- constructor(options={}){super({...options,position:{...windowSize(HeadquartersApp.DEFAULT_OPTIONS.position),...options.position}});this.tab="builder";this.selectedRoom="";this.selectedCopy="";this.catalogSearch="";this.fv={...FAC_VIEW};this.hv={...HIRE_VIEW};this.managementScroll=0;this.focusCatalog=false;this.zoom=1;this.dragOffset={x:0,y:0};
+ constructor(options={}){super({...options,position:{...windowSize(HeadquartersApp.DEFAULT_OPTIONS.position),...options.position}});this.tab="builder";this.selectedRoom="";this.selectedCopy="";this.catalogSearch="";this.fv={...FAC_VIEW};this.hv={...HIRE_VIEW};this.managementScroll=0;this.focusCatalog=false;this.updatePayload=null;this.zoom=1;this.dragOffset={x:0,y:0};
   // Per-user UI memory (kit uiState): the Facilities sub-tab and open folds.
   this.ui=uiState(MODULE_ID);this.facSub=this.ui.get('facilitiesTab','facilities',SUB_TABS.map(([id])=>id));
   // GM Setup is one draft form: "Unsaved changes" in its footer, and a prompt before a tab switch or close discards it.
@@ -252,7 +252,7 @@ class HeadquartersApp extends HandlebarsApplicationMixin(ApplicationV2){
   const node=this.element?.querySelector('[data-aghq-content]');if(!node)return;
   node.innerHTML=this.page(read());this.bind(node);
   // Kit 2.2: tab keys (top tabs, room strip, Facilities sub-tabs), remembered folds, keyboard-reachable file picker.
-  bindTablist(node);bindFolds(node,this.ui);bindRefPickers(node);bindFileButtons(node,async([file])=>this.importFile(file));
+  bindTablist(node);bindFolds(node,this.ui);bindRefPickers(node);bindFileButtons(node,async([file],wrap)=>wrap?.dataset&&'aghqUpdate' in wrap.dataset?this.updateFile(file):this.importFile(file));
   if(this.tab==='manage')this.setupGuard.markClean(); // the form was just rebuilt from the saved state
    if(['manage','facilities'].includes(this.tab)){
      const scroll=this.element?.querySelector('.aghq-body');
@@ -301,11 +301,12 @@ class HeadquartersApp extends HandlebarsApplicationMixin(ApplicationV2){
  /** Help, grouped by topic in the names the window uses. GM-only topics are shown to the GM only. */
  help(){const gm=game.user?.isGM===true;
   return `<p>Headquarters is where the guild lays out its Guildhall and personal rooms. Facility benefits are for information: character sheets and rolls don't change.</p>
-<h4>Guildhall Builder</h4><p>Choose Edit Guildhall to arrange the shared Guildhall; one person edits at a time, and Finish Editing hands it back. Drag a facility from Available Facilities onto the grid, or select Place to put it in the first free space. Select a placed facility to rotate it, move it with the arrow buttons${gm?', upgrade it':''} or uninstall it.</p>
-<h4>Personal Quarters</h4><p>Each player has a room they can arrange; everyone in the guild can look at it. Place a personal facility and decorations the same way: drag them, or use Place and the decoration buttons. Decorations, and facilities in the Decoration category, don't use facility slots.${gm?' Create missing player rooms, at the top right of the tab, adds a room for every player who doesn\'t have one.':''}</p>
-<h4>Benefits</h4><p>What the installed facilities offer, and whether each one is active right now.</p>
+<h4>Guildhall Builder</h4><p>Choose Edit Guildhall to arrange the shared Guildhall; one person edits at a time, and Finish Editing hands it back. Drag a facility from Available Facilities onto the grid, or select Place to put it in the first free space. Select a placed facility to read its description and suggested cost, rotate it, move it with the arrow buttons${gm?', upgrade it':''} or uninstall it.</p>
+<h4>Personal Quarters</h4><p>Each player has a room they can arrange; everyone in the guild can look at it. Place a personal facility and decorations the same way: drag them, or use Place and the decoration buttons. Decorations, and facilities in the Decoration category, don't use facility slots.${gm?' Create missing player rooms, at the top right of the tab, adds a room for every player who doesn\'t have one. Remove personal room… (next to it) deletes the selected room, for a player who has left the game: its facilities go back to the acquired facilities, stationed hirelings are unassigned, its decorations are discarded and the shared Guildhall is untouched. It asks first, and the room can be created again later.':''}</p>
+<h4>Benefits</h4><p>What the installed facilities offer, and whether each one is active right now. Only real benefits are listed here: a facility's description and suggested cost appear in Guildhall Builder and Personal Quarters when you select it.</p>
+<h4>Suggested costs</h4><p>A facility can list a suggested cost for each stage, such as Build 300 gp, 21 days, with an upkeep figure when it has one. It is for information only: Headquarters never charges it, so the GM collects the gold and time at the table.</p>
 ${gm?`<h4>Hirelings (GM)</h4><p>Add hirelings imported in General Manager to the roster, station them at a facility and tick whether they are working. A hireling who isn't working keeps their station. Permanent departure keeps their history.</p>
-<h4>Facilities (GM)</h4><p>Unlock a facility, then Acquire +1 to get a copy that can be placed. Set the guild rank at the top of the tab; the rank decides how many shared facilities fit (Decoration facilities don't count). The Facilities list shows each facility's category (Profession or Decoration) and can be grouped or filtered by it. The Room art sub-tab holds the images players can place in their personal rooms; the decoration facilities themselves are in the Facilities list.</p>
+<h4>Facilities (GM)</h4><p>Unlock a facility, then Acquire +1 to get a copy that can be placed. Set the guild rank at the top of the tab; the rank decides how many shared facilities fit (Decoration facilities don't count). The Facilities list shows each facility's category (Profession or Decoration) and can be grouped or filtered by it. Each row shows the facility's description and suggested cost per stage; a GM notes fold holds the GM-only notes, which players never receive. Under Advanced, Import facility definitions… adds facilities that are new, and Update definitions from a file… replaces the definition of facilities that are already there (name, category, placements, description, GM notes, stages with benefits and costs): it matches stages by key, shows what is new, updated, unchanged or refused before it asks, and keeps every acquired copy, placement, unlock and the guild rank. It refuses a facility that would lose a stage some copy is at, or shrink a piece so it no longer fits its room. The Room art sub-tab holds the images players can place in their personal rooms; the decoration facilities themselves are in the Facilities list.</p>
 <h4>GM Setup</h4><p>Player access, the Guildhall name and canvas, and the guild rank table. Hiding Headquarters from players keeps everything saved.</p>
 <h4>If the private vault is lost (GM)</h4><p>If a GM-only Journal that Headquarters keeps its private details in is deleted or can't be found, a window explains it when you open Headquarters. Look again checks for the Journal and reconnects it. Pick a vault journal lets you choose it when one exists. Start a new private vault builds a fresh one from the public Guildhall copy after you type NEW VAULT; hireling rosters, notes and other private-only details can't be recovered that way. Nothing is deleted, and players never see this window.</p>`:''}
 <h4>Keyboard</h4><p>Shift+H opens Headquarters. Arrow keys move between tabs. Tab to a placed piece and press Enter to select it; its Move buttons nudge it one square.</p>`;}
@@ -322,22 +323,22 @@ ${gm?`<h4>Hirelings (GM)</h4><p>Add hirelings imported in General Manager to the
  }
  zoomTools(){return `<div class="aghq-toolrow aghq-zoom"><button type="button" class="ag-btn ag-btn--icon ag-btn--sm" data-action="zoom-out" aria-label="Zoom out" data-tooltip="Zoom out" ${TIP}>${icon('fa-minus')}</button><span>${Math.round(this.zoom*100)}%</span><button type="button" class="ag-btn ag-btn--icon ag-btn--sm" data-action="zoom-in" aria-label="Zoom in" data-tooltip="Zoom in" ${TIP}>${icon('fa-plus')}</button></div>`;}
  /** An acquired copy waiting to be placed; Place is the keyboard alternative to dragging it onto the grid. */
- libraryCopy(s,x,enabled){const def=facilities(s).get(x.facility_ref);if(!def)return '';const {stage}=stageFor(s,x);return `<li class="ag-row aghq-copy${enabled?' is-draggable':''}" ${enabled?'draggable="true"':''} data-copy="${esc(x.key)}"><div class="ag-row__main"><span class="ag-row__title">${esc(def.name)}</span><span class="ag-row__meta">${esc(stage.label||plainToken(stage.key))} · ${stage.width}×${stage.height}</span></div>${enabled?`<div class="ag-row__end"><button type="button" class="ag-btn ag-btn--sm" data-action="place" data-key="${esc(x.key)}" aria-label="Place ${esc(def.name)}">${icon('fa-arrow-right-to-bracket')} Place</button></div>`:''}</li>`;}
+ libraryCopy(s,x,enabled){const def=facilities(s).get(x.facility_ref);if(!def)return '';const {stage}=stageFor(s,x);return `<li class="ag-row aghq-copy${enabled?' is-draggable':''}" ${enabled?'draggable="true"':''} data-copy="${esc(x.key)}"><div class="ag-row__main"><span class="ag-row__title">${esc(def.name)}</span><span class="ag-row__meta">${esc(stage.label||plainToken(stage.key))} · ${stage.width}×${stage.height}${costText(stage,def.stages.indexOf(stage))?` · ${esc(costText(stage,def.stages.indexOf(stage)))}`:''}</span></div>${enabled?`<div class="ag-row__end"><button type="button" class="ag-btn ag-btn--sm" data-action="place" data-key="${esc(x.key)}" aria-label="Place ${esc(def.name)}">${icon('fa-arrow-right-to-bracket')} Place</button></div>`:''}</li>`;}
  /** A placed facility: a real button (Tab, Enter/Space selects it); dragging still moves it. */
  tile(s,item,cell,enabled){const copy=owned(s).get(item.key);if(!copy)return '';const {def,stage}=stageFor(s,copy);const p=item.placement;const isSelected=item.key===this.selectedCopy;const image=stage.art?`<img src="${esc(stage.art)}" draggable="false" alt="">`:`<i class="fa-solid ${def.category==='Profession'?'fa-hammer':def.category==='Personal'?'fa-pen':'fa-square'} aghq-tile-icon" aria-hidden="true"></i>`;
   return `<button type="button" class="aghq-tile ${isSelected?'selected':''}" data-installed="${esc(item.key)}" aria-pressed="${isSelected}" aria-label="${esc(def.name)}, ${p.width}×${p.height}, rotated ${p.rotation}°" ${enabled?'draggable="true"':''} style="left:${p.x*cell}px;top:${p.y*cell}px;width:${p.width*cell}px;height:${p.height*cell}px"><span class="aghq-tile-art">${image}</span><span class="aghq-tile-label">${esc(def.name)}</span><span class="aghq-rotation">${p.rotation}°</span></button>`;}
  /** Move left/up/right/down one square: the keyboard alternative to dragging a placed piece. */
  moveTools(){return `<div class="aghq-toolrow aghq-nudge" role="group" aria-label="Move one square"><span class="aghq-hint">Move</span>${Object.entries(NUDGE).map(([dir,[, ,label,fa]])=>`<button type="button" class="ag-btn ag-btn--icon ag-btn--sm" data-action="nudge" data-dir="${dir}" aria-label="${label}" data-tooltip="${label}" ${TIP}>${icon(fa)}</button>`).join('')}</div>`;}
  inspector(s,editable,roomKey){const st=site(s),ins=st.installations.find(x=>x.key===this.selectedCopy&&x.room_key===roomKey);if(!ins)return `<p class="aghq-hint">Select a placed facility (click it, or Tab to it and press Enter) for details, rotation, moving, upgrades and uninstalling.</p>`;
- const copy=owned(s).get(ins.key),{def,stage}=stageFor(s,copy);const target=roomKey==='common'?editable:roomAccess(st.rooms.find(x=>x.key===roomKey));
+ const copy=owned(s).get(ins.key),{def,stage}=stageFor(s,copy);const cost=costText(stage,def.stages.indexOf(stage));const target=roomKey==='common'?editable:roomAccess(st.rooms.find(x=>x.key===roomKey));
  const buttons=target?`<div class="aghq-toolrow"><button type="button" class="ag-btn ag-btn--sm" data-action="rotate">${icon('fa-rotate-right')} Rotate 90°</button><button type="button" data-action="uninstall" class="ag-btn ag-btn--sm ag-btn--danger">${icon('fa-box-archive')} Uninstall…</button></div>${this.moveTools()}`:'';
  const upgrades=game.user.isGM && def.stages.length>1?`<label class="ag-field">Upgrade stage <select data-upgrade-stage>${def.stages.map(x=>`<option value="${esc(x.key)}" ${x.key===copy.stage_key?'selected':''}>${esc(x.label||plainToken(x.key))} · ${x.width}×${x.height}</option>`).join('')}</select></label><div class="aghq-toolrow"><button type="button" class="ag-btn ag-btn--sm ag-btn--primary" data-action="upgrade">Apply upgrade</button></div>`:'';
  const bens=stage.benefits?.length?`<ul class="ag-rows">${stage.benefits.map(b=>`<li class="ag-row"><div class="ag-row__main"><span class="ag-row__title">${esc(b.name)}</span><span class="ag-row__meta">${esc(b.description||'Informational only')} · ${esc(RECIPIENT[b.recipient]??'Configured recipient')}</span></div></li>`).join('')}</ul>`:'<p class="aghq-hint">No benefits defined.</p>';
- return `<div class="aghq-detail"><h4>${esc(def.name)}</h4><p>${esc(stage.label||'Stage')} · ${ins.placement.width}×${ins.placement.height} squares<br>Rotation: ${ins.placement.rotation}°</p>${game.user.isGM?idDetails(def.id):''}${buttons}${upgrades}<h4>Benefits (informational)</h4>${bens}${this.staffingInspector(s,ins)}<p class="aghq-hint">Staffing and hireling benefits are informational only; sheets and rolls are unchanged.</p></div>`;
+ return `<div class="aghq-detail"><h4>${esc(def.name)}</h4><p>${esc(stage.label||'Stage')} · ${ins.placement.width}×${ins.placement.height} squares<br>Rotation: ${ins.placement.rotation}°</p>${def.description?`<p class="aghq-row-text aghq-facdesc">${esc(def.description)}</p>`:''}${cost?`<p class="aghq-cost"><strong>Suggested cost:</strong> ${esc(cost)}<br><span class="aghq-hint">For information only. Headquarters does not charge it.</span></p>`:''}${game.user.isGM?idDetails(def.id):''}${buttons}${upgrades}<h4>Benefits (informational)</h4>${bens}${this.staffingInspector(s,ins)}<p class="aghq-hint">Staffing and hireling benefits are informational only; sheets and rolls are unchanged.</p></div>`;
  }
  quarters(s){const st=site(s);const gm=game.user.isGM;const rooms=st.rooms.filter(r=>r.kind==='personal');
  // HQ-02: creating rooms is content management, so it sits on this tab's toolbar (GM only), not in GM Setup.
- const addRooms=gm?`<div class="ag-toolbar__end"><button type="button" class="ag-btn ag-btn--sm" data-action="add-rooms">${icon('fa-plus')} Create missing player rooms</button></div>`:'';
+ const addRooms=gm?`<div class="ag-toolbar__end"><button type="button" class="ag-btn ag-btn--sm" data-action="add-rooms">${icon('fa-plus')} Create missing player rooms</button>${rooms.length?`<button type="button" class="ag-btn ag-btn--sm ag-btn--danger" data-action="remove-room">${icon('fa-trash')} Remove personal room…</button>`:''}</div>`:'';
  const bar=picker=>picker||addRooms?`<div class="ag-toolbar aghq-roomtabs">${picker}${addRooms}</div>`:'';
  if(!rooms.length)return `<div class="aghq-quarters">${bar('')}<div class="aghq-pane">${empty('No personal rooms yet.',gm?'Create them with Create missing player rooms, above.':'Ask your GM to create player rooms.','fa-bed')}</div></div>`;
  const current=rooms.find(x=>x.key===this.selectedRoom)||rooms.find(x=>x.owner_user_id===game.user.id)||rooms[0];this.selectedRoom=current.key;const mine=roomAccess(current);const layout=s.personal_layouts[current.key];
@@ -451,8 +452,12 @@ ${gm?`<h4>Hirelings (GM)</h4><p>Add hirelings imported in General Manager to the
  facilities(s){if(!game.user.isGM)return '';
   const list=listFacilitiesTab(this.facilityRows(s),this.fv);
   const guild=s.active?{rank:s.core.guild_state.rank,used:slotsUsed(s,'common'),slots:rankConfig(s).shared_facility_slots,orders:rankConfig(s).orders_per_downtime}:null;
+  // The update preview is recomputed from the current state on every render, so it never shows a stale plan.
+  let plan=null;if(this.updatePayload){try{plan=planFacilityUpdate(this.updatePayload,s);if(plan.errors.length)plan=null;}catch{plan=null;}}
   return facilitiesPanel(this.fv,list,{active:Boolean(s.active),sub:this.facSub,guild,art:s.config.decoration_art||[],
-   importHtml:fileButton({label:'Import facility definitions…',accept:'.json,application/json',className:'ag-btn'}),manager:managerCanOpen()});
+   importHtml:fileButton({label:'Import facility definitions…',accept:'.json,application/json',className:'ag-btn'}),
+   updateHtml:fileButton({label:'Update definitions from a file…',accept:'.json,application/json',className:'ag-btn',icon:'fa-solid fa-arrows-rotate',data:{aghqUpdate:true}}),
+   updatePreview:updatePreviewHtml(plan),manager:managerCanOpen()});
  }
  facilityRows(s){const g=s.core?.guild_state,inst=s.active?site(s).installations:[];
   return s.catalog.map(d=>facilityRow(d,{active:Boolean(s.active),unlocked:Boolean(g?.unlocked_facility_refs?.includes(d.id)),owned:(s.inventory??[]).filter(x=>x.facility_ref===d.id).length,installed:inst.filter(i=>(owned(s).get(i.key)?.facility_ref)===d.id).length}));}
@@ -519,6 +524,16 @@ ${gm?`<h4>Hirelings (GM)</h4><p>Add hirelings imported in General Manager to the
    if(await request('import_definitions',{definitions:fresh.map(r=>r.definition)}))ui.notifications?.info?.(`Imported ${plural(fresh.length,'facility','facilities')}.${kept?` Kept ${plural(kept,'facility','facilities')} already in the catalog.`:''}`);
   }catch(e){allowedOpsError(friendly(e));}
  }
+ /** Update definitions from a file (0.19.0): read and plan only; the preview card asks before anything is written. */
+ async updateFile(file){
+  if(!game.user.isGM)return allowedOpsError('GM only.');
+  try{
+   const payload=JSON.parse(await file.text());
+   const {errors}=planFacilityUpdate(payload,read());
+   if(errors.length)throw Error(`Update blocked: ${errors[0]}`);
+   this.updatePayload=payload;this.focusCatalog=true;this.render();
+  }catch(e){this.updatePayload=null;allowedOpsError(friendly(e));}
+ }
  async click(event,root){if(!canView())return allowedOpsError('Player Access is hidden by the GM.');const hit=event.target.closest('[data-installed],[data-decoration]');if(hit){this.selectedCopy=hit.dataset.installed||hit.dataset.decoration;this.render();return;}const btn=event.target.closest('button');if(!btn)return;
  const s=read(),st=site(s);const tab=btn.dataset.tab,room=btn.dataset.room;
  if(tab&&btn.closest?.('.ag-tabs--sub')){if(!game.user.isGM)return;this.facSub=this.ui.set('facilitiesTab',tab);this.render();return;}
@@ -541,6 +556,35 @@ ${gm?`<h4>Hirelings (GM)</h4><p>Add hirelings imported in General Manager to the
    if(!game.user.isGM)return allowedOpsError('GM only.');
    const before=st.rooms.length;
    if(await request('add_rooms',{users:[...game.users.values()].filter(u=>!u.isGM).map(u=>({id:u.id}))})){const added=site(read()).rooms.length-before;ui.notifications?.info?.(added?`Created ${plural(added,'player room')}.`:'Every player already has a room.');}
+   return;
+ }
+ if(op==='update-cancel'){this.updatePayload=null;this.render();return;}
+ if(op==='update-apply'){
+   if(!game.user.isGM)return allowedOpsError('GM only.');
+   if(!this.updatePayload)return;
+   const plan=planFacilityUpdate(this.updatePayload,s);
+   if(plan.errors.length)return allowedOpsError(`Update blocked: ${plan.errors[0]}`);
+   const {updated,new:added,refused}=plan.counts,n=updated+added;
+   if(!n){this.updatePayload=null;this.render();return;}
+   const yes=updated?`Update ${plural(n,'facility definition')}`:`Add ${plural(n,'facility definition')}`;
+   const lines=[updated?`${plural(updated,'facility definition')} will be replaced with the file's.`:'',added?`${plural(added,'new facility','new facilities')} will be added.`:'',
+    'Acquired copies, placements, unlocks, rank and stage assignments are kept.',refused?`${plural(refused,'refused facility','refused facilities')} stay${refused===1?'s':''} exactly as ${refused===1?'it is':'they are'}.`:''].filter(Boolean);
+   if(!await confirmDanger(lines.join('\n'),{title:`${yes}?`,yes}))return;
+   const definitions=plan.rows.filter(r=>r.action==='updated'||r.action==='new').map(r=>r.definition);
+   if(await request('update_definitions',{definitions})){this.updatePayload=null;ui.notifications?.info?.(`${updated?`Updated ${plural(updated,'facility definition')}`:''}${updated&&added?' and added ':added?'Added ':''}${added?plural(added,'new facility','new facilities'):''}.`);this.render();}
+   return;
+ }
+ if(op==='remove-room'){
+   if(!game.user.isGM)return allowedOpsError('GM only.');
+   const key=this.selectedRoom,info=roomRemovalSummary(s,key);
+   if(!info||info.kind!=='personal')return allowedOpsError('Choose a personal room to remove. The shared Guildhall stays.');
+   const name=game.users.get(info.owner_user_id)?.name||'this player',own=`${name}'s room`;
+   const lines=[`${own} is removed, with its layout.`,`${plural(info.facilities,'facility','facilities')} installed there ${info.facilities===1?'goes':'go'} back to the acquired facilities.`,
+    `${plural(info.hirelings,'hireling')} stationed there ${info.hirelings===1?'is':'are'} unassigned and stay${info.hirelings===1?'s':''} on the roster.`,
+    `${plural(info.decorations,'decoration')} placed there ${info.decorations===1?'is':'are'} discarded; the artwork stays available.`,
+    `The shared Guildhall, other rooms and ${name}'s character are not changed. You can create the room again with Create missing player rooms.`];
+   if(!await confirmDanger(lines.join('\n'),{title:`Remove ${own}?`,yes:`Remove ${own}`}))return;
+   if(await request('remove_room',this.withRevision(s,key,{room_key:key}))){this.selectedRoom='';this.selectedCopy='';ui.notifications?.info?.(`Removed ${own}.`);}
    return;
  }
  if(op==='set-rank'){

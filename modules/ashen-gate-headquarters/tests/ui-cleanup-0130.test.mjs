@@ -39,7 +39,7 @@ globalThis.Hooks={once:(k,f)=>{hooks.once[k]=f;},on:(k,f)=>{(hooks.on[k]??=[]).p
 globalThis.ui={notifications:{warn:m=>warnings.push(m),info:m=>infos.push(m),error:m=>warnings.push(m)}};
 globalThis.document={querySelectorAll:()=>[]};
 let menu;
-const mod={id:'ashen-gate-headquarters',version:'0.18.0'};
+const mod={id:'ashen-gate-headquarters',version:'0.19.0'};
 globalThis.game={user:gm,users:Object.assign(new Map([['gm',gm],['p1',player]]),{activeGM:gm}),modules:{get:()=>mod},
   settings:{register:()=>{},registerMenu:(_m,_k,o)=>{menu=o;},get:(m,k)=>structuredClone(settings.get(`${m}.${k}`)),set:async(m,k,v)=>{writes.push({[k]:v});settings.set(`${m}.${k}`,v);}},
   keybindings:{register:()=>{}},journal:{contents:[],get:()=>null},items:{contents:[hire('HIRE-TEST-ADA','[TEST] Ada'),hire('HIRE-TEST-BEN','[TEST] Ben'),hire('HIRE-TEST-CAL','[TEST] Cal')]},actors:{contents:[]}};
@@ -257,7 +257,7 @@ test('HQ-14: Help is plain language, names the new places and shows GM topics to
 test('kit 2.2 adoption: tabs, folds, sub-tab memory, file button, guard and danger confirmations',()=>{
   for(const s of ['bindTablist(node)','bindFolds(node,this.ui)','uiState(MODULE_ID)','guardDirty(','bindFileButtons(node'])assert.ok(code.includes(s),s);
   assert.ok(!/confirmDialog\([^;]*danger:true/.test(code),'removals use confirmDanger');
-  assert.equal((code.match(/confirmDanger\(/g)??[]).length,4,'uninstall, remove decoration, unassign, departure');
+  assert.equal((code.match(/confirmDanger\(/g)??[]).length,6,'uninstall, remove decoration, unassign, departure, update definitions, remove personal room');
 });
 
 test('activation lists: Guildhall records only, Locations by region, null when a list is unavailable, keys from the world',()=>{

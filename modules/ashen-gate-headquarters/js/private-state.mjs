@@ -32,6 +32,8 @@ export function projectPublicState(full){
  const allowed=['format','active','core','config','catalog','inventory','personal_layouts','editor_lease','state_revision'];
  const pub=Object.fromEntries(allowed.filter(key=>Object.hasOwn(full,key)).map(key=>[key,clone(full[key])]));
  pub.personnel={format:PERSONNEL_FORMAT,hirelings:[]};
+ // GM notes on a facility definition (0.19.0) are GM-only: they live in the private vault and never in the player-synced copy.
+ if(Array.isArray(pub.catalog))pub.catalog=pub.catalog.map(({gm_notes:_gmNotes,...def})=>def);
  for(const site of pub.core?.headquarters_states||[]){
   site.staffing_slots=(site.staffing_slots||[]).map(slot=>({
    key:slot.key,room_key:slot.room_key,
@@ -46,6 +48,7 @@ export function isPublicProjectionSafe(data){
  if(!data||data.format!==FORMAT)return false;
  if(!data.personnel||data.personnel.format!==PERSONNEL_FORMAT||!Array.isArray(data.personnel.hirelings)||data.personnel.hirelings.length>0)return false;
  if(Object.keys(data).some(key=>!['format','active','core','config','catalog','inventory','personal_layouts','editor_lease','state_revision','personnel'].includes(key)))return false;
+ if((data.catalog||[]).some(def=>def&&Object.hasOwn(def,'gm_notes')))return false;
  return !(data.core?.headquarters_states||[]).some(hq=>(hq.staffing_slots||[]).some(s=>s.occupant_hireling_ref!==null));
 }
 

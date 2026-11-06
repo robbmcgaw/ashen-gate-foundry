@@ -1,6 +1,7 @@
 // Facilities tab (GM-only): rows, chips, filter, sort, group, and markup. No Foundry globals.
 import {subTabs,tabPanelAttrs,fold} from './ag-html.mjs';
 import {idDetails,plainToken} from './id-details.mjs';
+import {costText} from './logic.mjs';
 export const CHIPS=Object.freeze(['Locked','Unlocked','Acquired']);
 export const SORTS=Object.freeze([['name','Name A-Z'],['status','Status'],['id','ID'],['owned','Copies owned']]);
 export const GROUPS=Object.freeze([['status','Status'],['category','Category'],['definition','Definition status'],['none','No grouping']]);
@@ -13,12 +14,14 @@ export function facilityChip({unlocked,owned}){return owned>0?'Acquired':unlocke
 export function facilityRow(def,{unlocked=false,owned=0,installed=0,active=true}={}){
  return {id:def.id,name:def.name||'Unnamed facility',definitionStatus:def.status||'draft',version:def.version||'',scope:def.scope||'',
   category:String(def.category??'').trim(),placements:[...(def.placements??[])],stages:(def.stages??[]).length,owned,installed,active,
-  chip:facilityChip({unlocked,owned}),unlocked};
+  chip:facilityChip({unlocked,owned}),unlocked,
+  description:typeof def.description==='string'?def.description.trim():'',gmNotes:typeof def.gm_notes==='string'?def.gm_notes.trim():'',
+  costs:(def.stages??[]).map((t,i)=>({label:t.label||plainToken(t.key??''),text:costText(t,i)})).filter(c=>c.text)};
 }
 export function filterRows(rows,v={}){
  const f={...DEFAULT_VIEW,...v},q=String(f.search).trim().toLowerCase();
  return rows.filter(r=>(f.status==='all'||r.chip===f.status)&&(f.placement==='all'||r.placements.includes(f.placement))&&(f.category==='all'||r.category===f.category)
-  &&(!q||[r.name,r.id,r.category,r.chip,r.definitionStatus,r.scope,...r.placements].some(t=>String(t).toLowerCase().includes(q))));
+  &&(!q||[r.name,r.id,r.category,r.chip,r.definitionStatus,r.scope,r.description,...r.placements].some(t=>String(t).toLowerCase().includes(q))));
 }
 const byName=(a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id);
 export function sortRows(rows,sort='name'){
@@ -66,7 +69,7 @@ export function facilityCard(r){
   :!r.unlocked?`<button class="ag-btn ag-btn--sm" data-action="unlock-facility" data-id="${esc(r.id)}" type="button"><i class="fa-solid fa-lock-open" aria-hidden="true"></i> Unlock</button>`
   :`<button class="ag-btn ag-btn--sm" data-action="acquire" data-id="${esc(r.id)}" type="button"><i class="fa-solid fa-plus" aria-hidden="true"></i> Acquire +1</button>`;
  return `<li class="ag-row aghq-catalogrow"><span class="ag-row__icon"><i class="fa-solid fa-warehouse" aria-hidden="true"></i></span><div class="ag-row__main"><span class="ag-row__title">${esc(r.name)}</span><span class="ag-row__meta">v${esc(r.version)} · ${esc(DEF_STATUS[r.definitionStatus]??plainToken(r.definitionStatus))} · ${esc(r.placements.map(p=>PLACE[p]??plainToken(p)).join(' / '))} · ${plural(r.stages,'stage')}</span>
-${idDetails(r.id)}<span class="aghq-badges">${r.category?`<span class="ag-badge aghq-category" data-category="${esc(r.category)}">${esc(r.category)}</span>`:''}<span class="${BADGE[r.chip]??'ag-badge'}">${esc(r.chip)}</span><span class="ag-badge">Owned ${r.owned}</span><span class="ag-badge">Installed ${r.installed}</span></span></div><div class="ag-row__end">${act}</div></li>`;
+${r.description?`<span class="aghq-row-text aghq-facdesc">${esc(r.description)}</span>`:''}${r.costs.length?`<ul class="aghq-costs" aria-label="Suggested costs (informational)">${r.costs.map(c=>`<li><span class="aghq-costs__stage">${esc(c.label)}:</span> ${esc(c.text)}</li>`).join('')}</ul>`:''}${r.gmNotes?fold({key:`facility-notes-${r.id}`,title:'GM notes',hint:'GM only',body:`<p class="aghq-row-text aghq-gmnotes">${esc(r.gmNotes)}</p>`}):''}${idDetails(r.id)}<span class="aghq-badges">${r.category?`<span class="ag-badge aghq-category" data-category="${esc(r.category)}">${esc(r.category)}</span>`:''}<span class="${BADGE[r.chip]??'ag-badge'}">${esc(r.chip)}</span><span class="ag-badge">Owned ${r.owned}</span><span class="ag-badge">Installed ${r.installed}</span></span></div><div class="ag-row__end">${act}</div></li>`;
 }
 /** Guild row above the sub-tabs: rank, capacity and the GM's Set rank (asks first). Only once the Guildhall is active. */
 export function guildBar(g){
@@ -76,9 +79,10 @@ export function guildBar(g){
 const field=(label,html)=>`<label class="ag-field ag-field--inline">${label} ${html}</label>`;
 /**
  * The Facilities tab. opts: {active, sub ('facilities'|'decorations'), guild (guildBar facts), art (decoration paths),
- * importHtml (the kit fileButton for the advanced importer), manager (General Manager can open)}.
+ * importHtml (the kit fileButton for the advanced importer), updateHtml (the file button for Update definitions from a file…),
+ * updatePreview (the preview card markup, from updatePreviewHtml, shown above the list), manager (General Manager can open)}.
  */
-export function facilitiesPanel(view,list,{active=true,sub='facilities',guild=null,art=[],importHtml='',manager=false}={}){
+export function facilitiesPanel(view,list,{active=true,sub='facilities',guild=null,art=[],importHtml='',updateHtml='',updatePreview='',manager=false}={}){
  const v={...DEFAULT_VIEW,...view};
  const pick=SUB_TABS.some(([id])=>id===sub)?sub:'facilities';
  const tabs=subTabs({group:SUB_GROUP,label:'Facilities sections',tabs:SUB_TABS.map(([id,label])=>({id,label,count:id==='facilities'?list.total:art.length})),selected:pick});
@@ -103,7 +107,32 @@ ${field('Category',`<select data-fac-filter="category">${opts([['all','Any'],...
   :'<div class="ag-empty"><i class="fa-solid fa-warehouse" aria-hidden="true"></i><p class="ag-empty__title">No facility definitions yet.</p><p class="ag-empty__text">Import a facilities file in General Manager, or under Advanced below.</p></div>';
  const groups=list.groups.map(g=>`<section class="aghq-facgroup"><h4 class="ag-eyebrow">${esc(g.label)} (${g.rows.length})</h4><ul class="ag-rows">${g.rows.map(facilityCard).join('')}</ul></section>`).join('')||empty;
  // Decision HQ-07: the second importer stays, demoted to a labelled fold; General Manager is the primary path.
- const advanced=fold({key:'facility-import',title:'Advanced: import here, or use General Manager',body:`<p class="aghq-hint">General Manager is the usual place to import facility files. This imports a JSON file of facility definitions straight into Headquarters; facilities already in the catalog are kept as they are.</p><div class="aghq-toolrow">${importHtml}${manager?'<button type="button" class="ag-btn" data-action="open-manager"><i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> Open General Manager</button>':''}</div>`});
+ const advanced=fold({key:'facility-import',title:'Advanced: import here, or use General Manager',open:Boolean(updatePreview),body:`<p class="aghq-hint">General Manager is the usual place to import facility files. Import adds the facilities in a JSON file that are not in the catalog yet and keeps the ones that are. Update definitions from a file replaces the definition (name, category, placements, description, GM notes, stages with their benefits and costs) of facilities already in the catalog, and keeps their copies, placements, unlocks and rank. It shows what will change first.</p><div class="aghq-toolrow">${importHtml}${updateHtml}${manager?'<button type="button" class="ag-btn" data-action="open-manager"><i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> Open General Manager</button>':''}</div>`});
  const hint=`<p class="aghq-hint">Unlock makes a facility eligible; Acquire +1 creates a copy to place in Guildhall Builder.${active?'':' Nothing can be unlocked or acquired until the Guildhall is activated in the Activation tab.'}</p>`;
- return `<div class="aghq-pane aghq-facpane" data-hq-section="catalog">${guildBar(guild)}${tabs}<section class="aghq-subpanel" ${panel('facilities')}>${toolbar}${list.total?hint:''}${groups}${advanced}</section></div>`;
+ return `<div class="aghq-pane aghq-facpane" data-hq-section="catalog">${guildBar(guild)}${tabs}<section class="aghq-subpanel" ${panel('facilities')}>${updatePreview}${toolbar}${list.total?hint:''}${groups}${advanced}</section></div>`;
+}
+
+/** Plan rows (planFacilityUpdate) in display order, with the heading each group gets. */
+export const UPDATE_GROUPS=Object.freeze([['updated','Updated'],['new','New'],['refused','Refused'],['unchanged','Unchanged']]);
+/**
+ * The "Update definitions from a file" preview card (0.19.0): counts first, then each group's facilities (refused ones with their reasons).
+ * `plan` is planFacilityUpdate's result; null renders nothing. Buttons: Cancel (left) and the labelled action (right); the action still asks
+ * to confirm, with Cancel as the default.
+ */
+export function updatePreviewHtml(plan){
+ if(!plan)return '';
+ const {counts,rows}=plan;
+ const apply=counts.updated+counts.new;
+ const chips=UPDATE_GROUPS.map(([k,label])=>`<span class="ag-badge${k==='refused'&&counts[k]?' ag-badge--warn':k==='updated'&&counts[k]?' ag-badge--accent':''}" data-update-count="${k}">${label} ${counts[k]}</span>`).join('');
+ const group=([k,label])=>{
+  const list=rows.filter(r=>r.action===k);if(!list.length)return '';
+  const items=list.map(r=>`<li class="ag-row"><div class="ag-row__main"><span class="ag-row__title">${esc(r.name)}</span>${r.reasons.length?`<ul class="aghq-reasons">${r.reasons.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${k==='updated'&&r.changes.length?`<span class="ag-row__meta">Changes: ${esc(r.changes.join(', '))}</span>`:''}</div></li>`).join('');
+  // Unchanged is long and boring: a fold. The others show at once.
+  return k==='unchanged'?fold({key:'facility-update-unchanged',title:label,count:list.length,body:`<ul class="ag-rows">${items}</ul>`})
+   :`<section class="aghq-facgroup" data-update-group="${k}"><h4 class="ag-eyebrow">${label} (${list.length})</h4><ul class="ag-rows">${items}</ul></section>`;
+ };
+ const label=counts.updated?`Update ${plural(apply,'facility definition')}…`:`Add ${plural(apply,'facility definition')}…`;
+ const lead=apply?`Nothing is written until you confirm. Copies, placements, unlocks and rank are kept.${counts.refused?' Refused facilities stay exactly as they are; the rest are applied.':''}`
+  :counts.refused?'Nothing can be applied: every facility that differs would damage the Guildhall. Fix the file or the Guildhall and pick the file again.':'Nothing to update: every facility in the file is already up to date.';
+ return `<section class="ag-card aghq-updateplan" data-update-preview><h3 class="ag-card__title">Update definitions from a file</h3><p class="aghq-hint">${esc(lead)}</p><p class="aghq-badges">${chips}</p>${UPDATE_GROUPS.map(group).join('')}<div class="ag-card__actions"><button type="button" class="ag-btn" data-action="update-cancel">Cancel</button>${apply?`<button type="button" class="ag-btn ag-btn--primary" data-action="update-apply">${esc(label)}</button>`:''}</div></section>`;
 }
