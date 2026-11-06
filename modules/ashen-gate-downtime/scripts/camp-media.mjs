@@ -1,9 +1,9 @@
 /**
- * The campsite background: one picture or one video (webm, mp4), plus an optional poster picture. Pure: no DOM, no Foundry globals.
+ * The campsite background: one picture or one video (webm, mp4, m4v, ogv), plus an optional poster picture. Pure: no DOM, no Foundry globals.
  * `camp.image` may be an image or a video; `camp.poster` is always an image. Paths are plain file paths: no markup characters.
  */
 export const IMAGE_EXTENSIONS = Object.freeze(['webp', 'png', 'jpg', 'jpeg', 'gif', 'avif', 'svg']);
-export const VIDEO_EXTENSIONS = Object.freeze(['webm', 'mp4']);
+export const VIDEO_EXTENSIONS = Object.freeze(['webm', 'mp4', 'm4v', 'ogv']);
 export const MAX_PATH = 300;
 /** Above this a video is called large in GM Setup. A warning only: a large file is never refused. */
 export const LARGE_VIDEO_BYTES = 50 * 1024 * 1024;
@@ -20,7 +20,7 @@ export function mediaProblems(image, poster) {
   const e = [];
   if (typeof image !== 'string' || image.length > MAX_PATH) e.push(`Campsite picture: the file path is longer than ${MAX_PATH} characters. Choose a file from the Assets Library.`);
   else if (BAD.test(image)) e.push('Campsite picture: the file path has characters that are not allowed (< > "). Choose a file from the Assets Library.');
-  else if (image && !isImagePath(image) && !isVideoPath(image)) e.push('Campsite picture: choose an image (webp, png, jpg, gif, avif, svg) or a video (webm or mp4).');
+  else if (image && !isImagePath(image) && !isVideoPath(image)) e.push('Campsite picture: choose an image (webp, png, jpg, gif, avif, svg) or a video (webm, mp4, m4v or ogv).');
   if (typeof poster !== 'string' || poster.length > MAX_PATH) e.push(`Poster picture: the file path is longer than ${MAX_PATH} characters. Choose a file from the Assets Library.`);
   else if (BAD.test(poster)) e.push('Poster picture: the file path has characters that are not allowed (< > "). Choose a file from the Assets Library.');
   else if (poster && !isImagePath(poster)) e.push('Poster picture: choose an image (webp, png, jpg, gif, avif, svg), not a video.');

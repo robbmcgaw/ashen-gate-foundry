@@ -238,7 +238,7 @@ export function setupHtml(c) {
       <div class="ag-form-grid">${field(`${cap(u)}s per spell level`, `<input type="number" min="1" max="50" step="1" data-bind="scribing:slotsPerLevel" value="${esc(d.scribing.slotsPerLevel)}">`)}
       ${field('Gold per spell level', `<input type="number" min="0" step="1" data-bind="scribing:goldPerLevel" value="${esc(d.scribing.goldPerLevel)}">`)}</div></div>`,
     camp: `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Campsite</h3></div>
-      <p class="ag-field__hint">The background of the Camp view: a 16:9 picture (1920x1080, WebP or JPG, under about 500 KB) or a short video (WebM or MP4), with calm edges and a calm strip along the top. A video plays muted and looped, and the poster picture (optional) shows while it loads, if it cannot play, and for players who prefer reduced motion.</p>
+      <p class="ag-field__hint">The background of the Camp view: a 16:9 picture (1920x1080, WebP or JPG, under about 500 KB) or a short video (WebM, MP4, M4V or OGV), with calm edges and a calm strip along the top. A video plays muted and looped, and the poster picture (optional) shows while it loads, if it cannot play, and for players who prefer reduced motion.</p>
       ${field('Campsite picture or video', `<input type="text" maxlength="300" data-bind="camp:image" value="${esc(d.camp.image)}" placeholder="Choose a file">`)}
       <div class="ag-card__actions">${btn('choose-image', 'Choose picture or video…', {ic: 'fa-solid fa-image'})}</div>
       ${c.mediaNote ? notice(c.mediaNote.tone === 'warn' ? 'warn' : 'info', c.mediaNote.text, c.mediaNote.tone === 'warn' ? 'fa-triangle-exclamation' : 'fa-circle-info') : ''}

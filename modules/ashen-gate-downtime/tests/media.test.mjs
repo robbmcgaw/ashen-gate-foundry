@@ -186,3 +186,56 @@ test('an image still works as before and a new file gets a fresh try after a fai
   await t.gm.service.saveConfig({camp: {image: 'worlds/t/other.webp'}});
   assert.equal(s.o.context().ui.hasPicture, true);
 });
+
+// ---- GM Setup render with a chosen video (the saved camp background) ----
+const {StrictApplicationV2} = await import('./strict-appv2.mjs');
+globalThis.foundry = {applications: {api: {ApplicationV2: StrictApplicationV2}}};
+const {DowntimeApp} = await import('../scripts/app.mjs');
+const {presented} = await import('./fake-world.mjs');
+
+async function setupHtml(image, extra = {}) {
+  const t = await presented(makeTable());
+  const app = new DowntimeApp({}, {service: t.gm.service, env: {game: {user: t.gm.user}, ui: {notifications: {info() {}, warn() {}, error() {}}}, fetch: async () => ({ok: false}), ...extra}, access: {get: () => true, set: async () => {}}});
+  app.tab = 'setup'; app.subtab = 'camp';
+  return {app, t, image};
+}
+
+test('GM Setup > Camp with an .mp4 saved as the background draws, with the video note and no error', async () => {
+  for (const file of ['worlds/t/camp.mp4', 'worlds/t/camp.m4v', 'worlds/t/camp.ogv', 'worlds/t/camp.webm']) {
+    const {app} = await setupHtml(file);
+    await app._renderHTML(); // opens the draft
+    app.setupDraft.camp.image = file;
+    const html = await app._renderHTML();
+    assert.doesNotMatch(html, /could not be drawn|reading 'has'/, file);
+    assert.ok(app.videoBytes instanceof Map);
+    assert.match(app.context().mediaNote.text, /video/);
+    assert.equal(mediaProblems(file, '').length, 0);
+  }
+});
+
+test('GM Setup > Camp with an image, nothing, or garbage stored never throws and gives no video note', async () => {
+  for (const bad of ['worlds/t/camp.webp', '', undefined, null, 5, {}, ['a.mp4']]) {
+    const {app} = await setupHtml(bad);
+    await app._renderHTML();
+    app.setupDraft.camp.image = bad;
+    const html = await app._renderHTML();
+    assert.doesNotMatch(html, /could not be drawn/, String(bad));
+    assert.equal(app.context().mediaNote, null, String(bad));
+  }
+});
+
+test('a failing note is skipped and the window still draws', async () => {
+  const {app} = await setupHtml('x.mp4');
+  await app._renderHTML();
+  app.setupDraft.camp.image = 'x.mp4';
+  app.videoBytes = undefined; // the exact old failure
+  const html = await app._renderHTML();
+  assert.doesNotMatch(html, /could not be drawn/);
+  assert.equal(app.context().mediaNote, null);
+});
+
+test('the camp overlay renders m4v/ogv/mp4 as a muted looping video and an image as an image', async () => {
+  for (const file of ['a.mp4', 'a.m4v', 'a.ogv']) assert.equal(mediaPlan({image: file}).kind, 'video', file);
+  assert.equal(mediaPlan({image: 'a.webp'}).kind, 'image');
+  assert.equal(mediaPlan({image: 'a.mp4', reducedMotion: true}).still, true);
+});

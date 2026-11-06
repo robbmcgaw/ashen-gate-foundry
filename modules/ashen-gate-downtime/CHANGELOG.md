@@ -1,3 +1,7 @@
+## 0.4.8 — 2026-11-06
+
+Fix: choosing an MP4 (or any video) as the campsite background in GM Setup > Camp made the whole window show "Downtime could not be drawn: Cannot read properties of undefined (reading 'has')". The window never set up the place where it remembers a video's file size, so the video note failed. It is set up now, and a video already saved in your settings opens without any reset. M4V and OGV videos are accepted too, alongside WebM and MP4. If the video note ever fails, the window still draws without it. No settings or saved data change.
+
 ## 0.4.7 — 2026-11-06
 
 UI pass: the empty states on the Downtime, Activities, Log and Requests views now show a kit icon above the title, like every other Ashen Gate empty state. Wording and behaviour are unchanged. No settings or saved data change.
