@@ -1,7 +1,7 @@
 /** Ashen Gate | Utilities 0.2.0-alpha pure session rules. No Foundry globals. */
 import {statusSource, dedupeConditionRows, nearDuplicateRows} from './condition-kinds.mjs';
 export const ID = 'ashen-gate-utilities';
-export const VERSION = '0.50.0';
+export const VERSION = '0.50.1';
 /** The Party Stash character Actor's default name (0.34.0; was the legacy name). The Actor is found by its flag, never by name. */
 export const DEFAULT_STASH_NAME = 'Party', LEGACY_STASH_NAME = 'Ashen Gate | Party Stash';
 export const SKILL_IDS = Object.freeze(['acr','ani','arc','ath','dec','his','ins','itm','inv','med','nat','prc','prf','per','rel','slt','ste','sur']);
@@ -188,6 +188,26 @@ export function resolveStatusSources(actor, statusId) {
       onActor: !parent || parent === actor || parent.documentName === 'Actor', parentName: parent?.name ?? null, disabled: Boolean(effect.disabled)});
   }
   return out;
+}
+/**
+ * 0.50.1: take a native status off an Actor. Concentration is the one status dnd5e does not keep as a plain status effect: the
+ * effect it creates when a spell is cast has a random id, while Foundry's Actor#toggleStatusEffect only looks for the status's
+ * fixed id, so toggling "Concentrating" off finds nothing and changes nothing. dnd5e ends it with Actor#endConcentration (every
+ * concentration effect and the effects it keeps going), which is also what the token HUD does. Concentration goes through that
+ * first when the Actor has it, and then, like every other status, through Foundry's toggle if the status is still there.
+ * The caller re-reads the Actor afterwards (never claim a removal that did not happen). Returns what ran.
+ */
+export async function removeNativeStatus(actor, statusId) {
+  const ran = [];
+  if (statusId === 'concentrating' && typeof actor?.endConcentration === 'function' && hasStatus(actor, statusId)) {
+    await actor.endConcentration();
+    ran.push('endConcentration');
+  }
+  if (hasStatus(actor, statusId) || !ran.length) {
+    await actor.toggleStatusEffect(statusId, {active: false});
+    ran.push('toggleStatusEffect');
+  }
+  return ran;
 }
 /** Remove a status the module does not know: delete effects on the Actor, disable ones inherited from an Item. */
 export async function removeUnknownStatus(actor, statusId) {

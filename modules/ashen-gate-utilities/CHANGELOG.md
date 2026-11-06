@@ -1,3 +1,11 @@
+## 0.50.1 — 2026-11-06
+
+Fix: removing **Concentrating** from the Conditions window (or the overlay, or on a player's request) no longer fails with "Concentrating is still on <name>: another effect or module keeps it".
+- **Cause:** the effect dnd5e creates when a concentration spell is cast has a random id, and Foundry's condition toggle only looks for the status's fixed id, so it found nothing to remove. The token HUD works because dnd5e ends concentration itself.
+- **Now:** Concentrating is ended with dnd5e's own `endConcentration()`, the same call the token HUD makes: every concentration effect on the character ends, and so do the effects the spell put on others. Anything left over, and every other condition, goes through the usual toggle, and the Actor is still re-read so a removal that did not happen is never reported as done.
+- Who may remove it is unchanged: the GM's client does the work, and a player's request is re-checked there.
+- Tests are mocked Foundry; they prove the logic, not the live Forge.
+
 ## 0.50.0 — 2026-11-06
 
 New API for partner modules: `api.openTab(tab)` opens Utilities on a tab (for example `'inventory'`, Party Inventory) and `api.canOpenTab(tab)` says whether the current user can. GM only, rejected in the API (`GM only.`); a tab that is switched off or unknown is refused. `api.open()` is unchanged. The Party Fund uses it for its "Open Utilities…" button. No settings or saved data change.
