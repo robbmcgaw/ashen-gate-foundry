@@ -195,6 +195,8 @@ test('no machine ids in the dialog text a GM reads',async()=>{
 });
 test('Manage Cinders rows (0.15.0): one line, icon buttons with names, steps by window width',()=>{
   const hbs=fs.readFileSync(new URL('../templates/cinders.hbs',import.meta.url),'utf8'),css=fs.readFileSync(new URL('../styles/cinders.css',import.meta.url),'utf8');
+  // 0.18.4: a Cinder with a bearer cannot be deleted, so its Delete button is disabled with the reason instead of being refused after the click.
+  assert.match(hbs,/data-act="cinder-delete" data-instance="\{\{instanceId\}\}"\{\{#if bound\}\} disabled aria-label="[^"]*unbind it from \{\{bearerName\}\} first\)" data-tooltip="Unbind it from \{\{bearerName\}\} first[^"]*"\{\{else\}\}/);
   for(const a of ['cinder-transfer','cinder-unbind','cinder-bind','cinder-delete'])assert.match(hbs,new RegExp(`data-act="${a}"[^>]*aria-label="[^"]+…"[^>]*data-tooltip="`),a);
   assert.match(hbs,/class="agc-sub agc-meta"/,'Points and Powers have a fallback line');
   for(const w of ['30rem','40rem','52rem'])assert.match(css,new RegExp(`@container \\(min-width:${w}\\)`),w);

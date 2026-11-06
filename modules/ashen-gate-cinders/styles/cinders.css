@@ -6,7 +6,6 @@
 .agc-actor > select{width:auto;min-width:12rem;max-width:100%}
 .agc-meta{color:var(--ag-muted);font-size:var(--ag-text-sm)}
 .agc-hint{align-self:center}
-.agc-id{color:var(--ag-muted);font:400 var(--ag-text-xs)/1.4 var(--ag-font-mono)}
 /* Strain: the same row as Character Hub's (kit meter, number beside the track, band, chance, "+N over" badge). */
 .agc-strain{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ag-space-2);font-size:var(--ag-text-sm)}
 .agc-strain__label{font-weight:600;white-space:nowrap}
