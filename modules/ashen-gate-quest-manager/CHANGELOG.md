@@ -1,4 +1,11 @@
-## 0.33.10 — 2026-11-06
+## 0.33.11 — 2026-11-06
+
+UI pass.
+
+- **Reveal / Hide moved into a row menu.** On Party and Individual, a hidden quest's **Reveal to players** wrapped over two lines in the narrow list. Each row now ends with a **More actions** button (three dots, GM only) that opens a short menu holding **Hide from players** or **Reveal to players**. The button names its quest for screen readers, Escape closes the menu, and focus stays on the dots after any redraw; the list keeps its scroll place. Permissions and behaviour of Hide / Reveal are unchanged (GM only, refused in the data layer for anyone else). The embedded list no longer shows the button, which did nothing there.
+- **One tracker setting.** GM Setup had two near-identical checkboxes. They are now one: **Open the tracked-objectives window on players' screens when the GM shows or reveals a quest**. Saved data is not rewritten: the new setting (`openTracker`) is empty until you press Save Changes in GM Setup, and until then it reads the two older settings (`showOpensWindow`, `openForPlayers`) and is on if either is on. Because Show was on by default and Reveal off, a world that never touched either will now also pop the window on a reveal; untick the box and save to turn both off. The older settings stay registered and are never written.
+
+## 0.33.11 — 2026-11-06
 
 Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change. The Journal keeps its inner width wrapper; the kit now names its window container, so Back to list follows the window width either way.
 

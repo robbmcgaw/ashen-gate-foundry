@@ -95,6 +95,12 @@
 .agq-prow__main:hover:not(:disabled) { background: transparent; }
 .agq-prow .ag-row__meta { text-transform: capitalize; }
 .agq-track { flex: none; display: inline-flex; align-items: center; gap: var(--ag-space-1); color: var(--ag-muted); font-size: var(--ag-text-sm); cursor: pointer; }
+/* 0.33.11: the row's "More actions" menu. It opens under the row so the narrow list keeps one line per quest. */
+.agq-prow { flex-wrap: wrap; }
+.agq-prow > .agq-prow__main { flex: 1 1 0; }
+.agq-more { flex: none; }
+.agq-menu { flex: 1 1 100%; display: flex; flex-direction: column; align-items: flex-start; gap: var(--ag-space-1); padding: var(--ag-space-1); border: 1px solid var(--ag-border); border-radius: var(--ag-radius-sm, 4px); background: var(--ag-surface); }
+.agq-menuitem { justify-content: flex-start; text-align: left; white-space: normal; }
 .agq-meter { display: inline-flex; align-items: center; gap: var(--ag-space-2); }
 .agq-meter .ag-meter__track { width: 4rem; height: var(--ag-space-1); }
 

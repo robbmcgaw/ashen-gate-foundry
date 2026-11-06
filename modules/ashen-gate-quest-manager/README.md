@@ -88,8 +88,8 @@ GM only. At the top of a quest's editor (Quests tab), **Show to Players** pops t
 
 - If the quest is not visible to players yet, you are asked **Reveal it, then show it?** first. Nothing is revealed without that confirmation. A Hidden quest is revealed and set to Available; drafts and GM-only definitions are refused.
 - On the player's screen the tracker pops (or is refreshed and brought forward). A player who tracks nothing visible gets the quest tracked; one who already tracks something keeps it and gets a notification naming the quest; a quest with nothing revealed yet gives the notification only. An open Quest Log is only refreshed. The tracker header has an **Open Quest Log** button. With Player Access off nothing is sent.
-- 0.30.0: **Hide from players** / **Reveal to players** on each Party and Individual row (GM only, reversible; status, progress and notes are kept).
-- GM Setup > Players' screens: **Players' tracker opens automatically when the GM shows a quest** (on by default). Off: players get a notification only.
+- 0.30.0: **Hide from players** / **Reveal to players** on each Party and Individual row (GM only, reversible; status, progress and notes are kept). Since 0.33.11 they sit in the row's **More actions** menu (the three dots at the end of the row; Escape closes it and focus stays on the dots), so the narrow list keeps one line per quest.
+- GM Setup > Players' screens: **Open the tracked-objectives window on players' screens when the GM shows or reveals a quest** (0.33.11: one setting; it replaced two). On: Show to Players and a newly revealed quest pop the window for each player who may see the quest. Off: players only get a notification. It starts as on if either of the two older settings was on, and nothing is rewritten until you press Save Changes in GM Setup.
 - Only an opaque key goes over the socket. Each player's client checks the sender is a GM and that the player may see the quest before opening it; if not, nothing opens and no message appears.
 
 ## Bounty Board (0.33.0)
@@ -123,7 +123,7 @@ if (board) {
 
 `list`, `pin`, `unpin`, `update`, `reorder` and `tags` throw for anyone who is not a GM. `mine` and `accept` need Player Access (or Test player); a GM cannot `accept`. `pin` refuses drafts, GM-only definitions and archived quests, unknown fields and over-long text.
 
-**Check in Forge.** (1) As GM, Quests tab > a hidden quest > **Post to board**; confirm the prompt. (2) Bounty Board tab: edit its title, pitch and tags, **Save posting**. (3) Log in as a player (or a Test player) > Quest Log > Bounty Board: the card shows, with no objectives or quest text. (4) **Accept posting**: the card says Accepted; as GM the row says who accepted. (5) As GM, **Reveal to players**; the player's tracker now shows the quest. (6) Back on the GM board use **Move down** with the keyboard (Tab to the arrow, Enter) and check the player's order changes. (7) **Unpin**: the card disappears for the player.
+**Check in Forge.** (1) As GM, Quests tab > a hidden quest > **Post to board**; confirm the prompt. (2) Bounty Board tab: edit its title, pitch and tags, **Save posting**. (3) Log in as a player (or a Test player) > Quest Log > Bounty Board: the card shows, with no objectives or quest text. (4) **Accept posting**: the card says Accepted; as GM the row says who accepted. (5) As GM, open the row's **More actions** (three dots) > **Reveal to players**; the player's tracker now shows the quest. (6) Back on the GM board use **Move down** with the keyboard (Tab to the arrow, Enter) and check the player's order changes. (7) **Unpin**: the card disappears for the player.
 
 ## Select, Archive and Delete (0.29.0)
 
