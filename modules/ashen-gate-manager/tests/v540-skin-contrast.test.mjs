@@ -11,7 +11,9 @@ import {createAppearanceController} from '../scripts/appearance.js';
 // Standard's border is the shared kit default (styles/ag-ui.css :root, identical in every module; v013-ui-kit-appearance.test.mjs ties them together).
 // It is #6e727a (kit 2.5.0, 3.3 to 3.9:1 on the three Standard surfaces); before that it was #34373d at 1.3 to 1.6:1.
 const DANGER_TINT_FLOOR={'ag-default':4.4};
-const SKIN_IDS=['ag-default','ag-parchment','ag-high-contrast','ag-moss-plum'];
+const ORIGINAL_IDS=['ag-default','ag-parchment','ag-high-contrast','ag-moss-plum'];
+// Every registered skin is checked, so a skin added later (docs/skin-contract.md) is covered without editing this list.
+const SKIN_IDS=createAppearanceController({currentUser:()=>({id:'u'}),getSetting:()=>'',setSetting:async()=>{},subscribeSettings:()=>()=>{}}).listSkins().map(s=>s.id);
 const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
 const lin=v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;};
 const lum=c=>{const [r,g,b]=c.map(lin);return .2126*r+.7152*g+.0722*b;};
@@ -61,7 +63,7 @@ function pairsOf(id){
 }
 
 const ids=new Set(createAppearanceController({currentUser:()=>({id:'u'}),getSetting:()=>'',setSetting:async()=>{},subscribeSettings:()=>()=>{}}).listSkins().map(s=>s.id));
-test('exactly the four kept skins are registered',()=>{assert.deepEqual([...ids].sort(),[...SKIN_IDS].sort());});
+test('the four original skins are registered first, in order; later skins are appended',()=>{assert.deepEqual([...ids].slice(0,4),ORIGINAL_IDS);});
 
 for(const id of SKIN_IDS){
   test(`${id}: all token pairings meet their contrast floor`,()=>{
@@ -84,7 +86,7 @@ test('each skin declares a scheme and it matches its surface tokens (data-ag-sch
   const c=createAppearanceController({currentUser:()=>({id:'u'}),getSetting:()=>'',setSetting:async()=>{},subscribeSettings:()=>()=>{}});
   for(const skin of c.listSkins()){
     assert.ok(['dark','light'].includes(skin.scheme),`${skin.id} declares a scheme`);
-    assert.equal(skin.scheme,want[skin.id],skin.id);
+    if(want[skin.id])assert.equal(skin.scheme,want[skin.id],skin.id);
     const {c:tok}=tokensOf(skin.id);
     assert.equal(lum(tok('--ag-surface'))>.3?'light':'dark',skin.scheme,`${skin.id} tokens agree with the declared scheme`);
   }

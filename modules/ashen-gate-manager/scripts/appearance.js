@@ -104,7 +104,7 @@ const DEFAULT_TOKENS=skinTokens({surface:'#17191d',sunken:'#111316',raised:'#1f2
 // --ag-border is the resting edge of every button, input and select (styles/ag-ui.css), so Parchment carries it at 3:1 or more against all three
 // surfaces (0.111.3, WCAG 1.4.11; v540-skin-contrast.test.mjs). High Contrast and Moss Plum (whose sheet paints controls with --ag-border-strong) already did.
 // Standard carries the kit's default border (identical in every module's styles/ag-ui.css), now #6e727a at 3:1 or more (kit 2.5.0); changing it is a kit-wide change.
-// Four skins ship (0.111.0). Ids are permanent. A saved choice naming a retired skin is never rewritten or deleted: readers treat it as unknown and
+// Four skins shipped in 0.111.0, with Tiles and Hairline after them. Ids are permanent. A saved choice naming a retired skin is never rewritten or deleted: readers treat it as unknown and
 // fall back (see getState), so it comes back to life if the id is ever restored. Each skin declares its scheme ('dark' | 'light'), which is
 // written to html[data-ag-scheme] next to data-ag-skin; v540-skin-contrast.test.mjs checks the declared scheme against the tokens.
 const SKINS = Object.freeze([
@@ -119,33 +119,50 @@ const SKINS = Object.freeze([
   Object.freeze({id:'ag-moss-plum',label:'Ashen Gate — Moss Plum',description:'Deep forest green with antler-bone text, rounded corners and soft lamplight depth',scheme:'dark',
     stylesheet:'styles/skins/moss-plum.css',tokens:skinTokens({
     surface:'#17201a',sunken:'#0f1611',raised:'#1f2b23',text:'#ece8d8',muted:'#a9b5a2',border:'#587063',
-    accent:'#d8cba4',onAccent:'#1a1d10',danger:'#f29a82',ok:'#8fd6a0',warn:'#e8bf5e',focus:'#f0e3b8'})})
+    accent:'#d8cba4',onAccent:'#1a1d10',danger:'#f29a82',ok:'#8fd6a0',warn:'#e8bf5e',focus:'#f0e3b8'})}),
+  // Structural skins with their own web fonts (docs/skin-contract.md section 4): `fonts` is the @font-face sheet, loaded only while the skin is effective.
+  Object.freeze({id:'ag-tiles',label:'Ashen Gate — Tiles',description:'Dark slate with teal tiles, thick edges and flat offset shadows',scheme:'dark',
+    stylesheet:'styles/skins/tiles.css',fonts:'styles/skins/tiles-fonts.css',tokens:skinTokens({
+    surface:'#1b1f2b',sunken:'#141722',raised:'#252a3a',text:'#eceff7',muted:'#aab1c8',border:'#68718f',
+    accent:'#6fd0c2',onAccent:'#0c1f1c',danger:'#ff9a92',ok:'#8fdba6',warn:'#f0c365',focus:'#a8f0e4'})}),
+  Object.freeze({id:'ag-hairline',label:'Ashen Gate — Hairline',description:'Light and quiet: thin rules, no shadows, ink blue accent',scheme:'light',
+    stylesheet:'styles/skins/hairline.css',fonts:'styles/skins/hairline-fonts.css',tokens:skinTokens({
+    surface:'#fbfbf9',sunken:'#ffffff',raised:'#f0f0eb',text:'#1c1d1f',muted:'#585b61',border:'#85888e',
+    accent:'#1f4fa3',onAccent:'#ffffff',danger:'#a6302a',ok:'#1f6a3c',warn:'#7a5200',focus:'#2a62c9'})})
 ]);
 export const DEFAULT_SKIN_ID = 'ag-default';
 const findSkin = id => SKINS.find(s=>s.id===id);
 // swatch: four display colours for previews (surface, raised, accent, text); not the token map.
-const publicSkin = skin => ({id:skin.id,label:skin.label,description:skin.description,scheme:skin.scheme,structural:Boolean(skin.stylesheet),
+const publicSkin = skin => ({id:skin.id,label:skin.label,description:skin.description,scheme:skin.scheme,structural:Boolean(skin.stylesheet),fonts:Boolean(skin.fonts),
   swatch:['--ag-surface','--ag-surface-raised','--ag-accent','--ag-text'].map(k=>skin.tokens[k])});
 
 /** Module-relative stylesheet path of a structural skin, or null (colour-only or unknown skin). */
 export const skinStylesheet = id => findSkin(id)?.stylesheet ?? null;
+/** Module-relative path of a skin's font sheet (@font-face only), or null when the skin ships no web fonts. */
+export const skinFontsheet = id => findSkin(id)?.fonts ?? null;
 export const SKIN_STYLESHEET_ID = 'ashen-gate-skin-stylesheet';
+export const SKIN_FONTS_ID = 'ashen-gate-skin-fonts';
 /**
- * Keeps exactly one <link> in <head> for the effective skin's stylesheet, and none for a colour-only skin.
- * The skin CSS only matches html[data-ag-skin="<id>"], so a link lingering for a moment is inert.
+ * Keeps exactly one <link> in <head> for the effective skin's stylesheet, and none for a colour-only skin; the same for its font sheet
+ * (skin-contract.md section 4). The skin CSS only matches html[data-ag-skin="<id>"], so a link lingering for a moment is inert.
  */
 export function syncSkinStylesheet(doc,skinId,{basePath,version=''}={}){
   if(!doc?.head || typeof doc.createElement!=='function')return null;
-  const file=skinStylesheet(skinId);
-  let link=doc.getElementById?.(SKIN_STYLESHEET_ID)??null;
-  if(!file){link?.remove?.();return null;}
-  const href=`${basePath}/${file}${version?`?v=${encodeURIComponent(version)}`:''}`;
-  if(!link){
-    link=doc.createElement('link');link.id=SKIN_STYLESHEET_ID;link.rel='stylesheet';
-    doc.head.appendChild(link);
-  }
-  if(link.getAttribute?.('href')!==href)link.setAttribute('href',href);
-  link.dataset&&(link.dataset.agSkin=skinId);
+  const keep=(elementId,file)=>{
+    let link=doc.getElementById?.(elementId)??null;
+    if(!file){link?.remove?.();return null;}
+    const href=`${basePath}/${file}${version?`?v=${encodeURIComponent(version)}`:''}`;
+    if(!link){
+      link=doc.createElement('link');link.id=elementId;link.rel='stylesheet';
+      doc.head.appendChild(link);
+    }
+    if(link.getAttribute?.('href')!==href)link.setAttribute('href',href);
+    link.dataset&&(link.dataset.agSkin=skinId);
+    return href;
+  };
+  const href=keep(SKIN_STYLESHEET_ID,skinStylesheet(skinId));
+  // The font sheet is only wanted together with its skin sheet.
+  keep(SKIN_FONTS_ID,href?skinFontsheet(skinId):null);
   return href;
 }
 

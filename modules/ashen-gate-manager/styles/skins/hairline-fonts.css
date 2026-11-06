@@ -1,0 +1,4 @@
+/* Ashen Gate skin fonts: Hairline (ag-hairline). IBM Plex Sans, SIL OFL 1.1 (fonts/hairline/OFL.txt), latin subset. Loaded by General Manager only while Hairline is the effective skin. */
+@font-face { font-family: "AG Plex Sans"; font-style: normal; font-weight: 300; font-display: swap; src: url("fonts/hairline/ibm-plex-sans-latin-300-normal.woff2") format("woff2"); }
+@font-face { font-family: "AG Plex Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/hairline/ibm-plex-sans-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "AG Plex Sans"; font-style: normal; font-weight: 500; font-display: swap; src: url("fonts/hairline/ibm-plex-sans-latin-500-normal.woff2") format("woff2"); }

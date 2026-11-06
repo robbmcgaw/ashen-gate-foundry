@@ -56,7 +56,7 @@ In `modules/ashen-gate-manager/tests/` a new file `v<next>-skin-<name>.test.mjs`
 4. Fonts (if any): font sheet exists, only `@font-face`, relative `woff2` urls that exist on disk, licence file present, size budget.
 5. Fallback: unknown stored id still resolves to Standard (existing behaviour, do not regress).
 
-Do not edit the existing `v6016-look-book-skins.test.mjs` list-length assertion in your branch; the integrator updates it once. Tests use mocked controller and CSS text, so they prove the data and the CSS rules, not how it renders in Foundry.
+The existing registry tests (`v6016`, `v200`, `v540`) no longer pin the exact skin list: they require the four original skins first, in order, and check every registered skin, so adding a skin needs no edit to them. Do not edit them. Tests use mocked controller and CSS text, so they prove the data and the CSS rules, not how it renders in Foundry.
 
 ## 6. Release bookkeeping (integrator does this once, not each builder)
 

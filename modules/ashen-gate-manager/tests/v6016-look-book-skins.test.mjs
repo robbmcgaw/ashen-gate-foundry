@@ -14,9 +14,9 @@ const lum=c=>{const [r,g,b]=c.map(lin);return .2126*r+.7152*g+.0722*b;};
 const ratio=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05);};
 const mix=(a,b,p)=>a.map((v,i)=>v*p+b[i]*(1-p));
 
-test('skin list: default unchanged, four skins, Moss Plum is structural with swatches',()=>{
+test('skin list: default unchanged, the four original skins (more may follow), Moss Plum is structural with swatches',()=>{
   const list=ctl('').listSkins();
-  assert.equal(DEFAULT_SKIN_ID,'ag-default');assert.equal(list.length,4);assert.equal(list[0].id,'ag-default');
+  assert.equal(DEFAULT_SKIN_ID,'ag-default');assert.ok(list.length>=4);for(const id of ['ag-default','ag-parchment','ag-high-contrast','ag-moss-plum'])assert.ok(list.find(x=>x.id===id),id);assert.equal(list[0].id,'ag-default');
   for(const id of IDS){const s=list.find(x=>x.id===id);assert.ok(s,id);assert.equal(s.structural,true);assert.equal(s.swatch.length,4);assert.match(s.label,/^Ashen Gate — /);}
 });
 test('look-book colour tokens are ported exactly',()=>{

@@ -28,7 +28,7 @@ test('picker lists the structural skin with descriptions; colour skins stay colo
     assert.equal('stylesheet' in s,false,'stylesheet path stays internal');
   }
   assert.deepEqual(skins.filter(s=>!s.structural).map(s=>s.id),['ag-default','ag-parchment','ag-high-contrast']);
-  assert.deepEqual(skins.map(s=>s.id),['ag-default','ag-parchment','ag-high-contrast','ag-moss-plum']);
+  assert.deepEqual(skins.map(s=>s.id).slice(0,4),['ag-default','ag-parchment','ag-high-contrast','ag-moss-plum'],'new skins are appended after the original four');
   for(const retired of RETIRED)assert.equal(skins.some(s=>s.id===retired),false,retired);
 });
 test('structural skins are selectable as world default and user override; unknown ids still fall back',async()=>{
