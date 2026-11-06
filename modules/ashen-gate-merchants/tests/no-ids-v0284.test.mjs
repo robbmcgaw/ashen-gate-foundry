@@ -53,7 +53,6 @@ globalThis.Hooks={once:(k,fn)=>handlers.once.set(k,fn),on:(k,fn)=>{if(!hooks.has
 await import('../scripts/main.mjs');
 const trade=await import('../scripts/shop-buy.mjs');
 const sellMod=await import('../scripts/shop-sell.mjs');
-const svcMod=await import('../scripts/services.mjs');
 const gmView=await import('../scripts/shops.mjs');
 handlers.once.get('init')();handlers.once.get('ready')();
 const api=game.modules.get(ID).api.shops;
@@ -72,19 +71,19 @@ test('the checker itself: a visible id is caught, an id in data-* wiring is not'
 test('Shops views (GM and player) show names, never ids',async()=>{
  const kettle=await api.create({name:'[TEST] Kettle',merchant:{name:'[TEST] Brin'},locationId:'LOC-TEST-TOWN',buys:{enabled:true},
   lines:[{lineId:'ln_rope',itemId:'ITEM-TEST-ROPE',priceCp:100,priceCoin:'gp',item:{name:'Rope',type:'loot',system:{quantity:1}}},{lineId:'ln_x',priceCp:5,item:{name:'[TEST] Plain Crate',system:{}}}]});
- const bank=await api.services.create({name:'[TEST] Counting House',merchant:{name:'[TEST] Clerk'},service:{type:'bank'}});
- const list=await api.merchants.save({name:'[TEST] Merchants',locationId:'LOC-TEST-TOWN',shopIds:[kettle.id,bank.id,'SHOP-TEST-GONE']});
+ const house=await api.create({name:'[TEST] Counting House',merchant:{name:'[TEST] Clerk'},lines:[]});
+ const list=await api.merchants.save({name:'[TEST] Merchants',locationId:'LOC-TEST-TOWN',shopIds:[kettle.id,house.id,'SHOP-TEST-GONE']});
  await set('playerAccessEnabled',true);await set('shopsEnabled',true);
- assert.match(kettle.id,/^SHOP-/);assert.match(bank.id,/^SVC-/);assert.match(list.id,/^MLIST-/);
+ assert.match(kettle.id,/^SHOP-/);assert.match(house.id,/^SHOP-/);assert.match(list.id,/^MLIST-/);
  const draft=gmView.draftFrom(api.get(kettle.id));
- const svcDraft=gmView.draftFrom(api.services.get(bank.id));
+ const houseDraft=gmView.draftFrom(api.get(house.id));
  const listDraft={id:list.id,name:list.name,locationId:list.locationId,shopIds:[...list.shopIds]};
  for(const [where,html] of Object.entries({
   'shops list':gmView.shopsView({shopSub:'list',shopSearch:'',shopSort:'name'}),
   'shop search by id (matches, does not display)':gmView.shopsView({shopSub:'list',shopSearch:kettle.id,shopSort:'name'}),
   'shop editor':gmView.shopsView({shopSub:'editor',shopDraft:draft,shopStatus:'',shopEdTab:'details'}),
   'shop editor items':gmView.shopsView({shopSub:'editor',shopDraft:draft,shopStatus:'',shopEdTab:'items'}),
-  'service editor':gmView.shopsView({shopSub:'editor',shopDraft:svcDraft,shopStatus:''}),
+  'second shop editor':gmView.shopsView({shopSub:'editor',shopDraft:houseDraft,shopStatus:''}),
   'merchant lists':gmView.shopsView({shopSub:'lists'}),
   'merchant list editor':gmView.shopsView({shopSub:'lists',listDraft,listStatus:''}),
   'import preview':gmView.shopsView({shopSub:'list',shopImport:{fileName:'x.json',mode:'create',ignored:0,results:[
@@ -92,18 +91,18 @@ test('Shops views (GM and player) show names, never ids',async()=>{
     {id:'MLIST-TEST-IMP',type:'MerchantList',name:'[TEST] Imported list',result:'skipped',reason:'x',notes:['1 entry is not in this world or this file; the list shows it as missing.']}]}}),
  }))assert.ok(html.length>50,where),assertNoMachineText(html,`GM ${where}`);
  assert.match(gmView.shopsView({shopSub:'list',shopSearch:kettle.id,shopSort:'name'}),/\[TEST\] Kettle/,'search by id still finds it');
- await api.merchants.setVisible(list.id,true);await api.present(kettle.id,{mode:'all'});await api.present(bank.id,{mode:'all'});await trade.syncPlayerView();
+ await api.merchants.setVisible(list.id,true);await api.present(kettle.id,{mode:'all'});await api.present(house.id,{mode:'all'});await trade.syncPlayerView();
  const player=await as(alice,()=>trade.playerShopsView({playerShopSub:'open'}));
  const lists=await as(alice,()=>trade.playerShopsView({playerShopSub:'lists'}));
  const shop=await as(alice,()=>trade.shopViewHTML(trade.viewOf(kettle.id),{actorId:'kestrel'}));
- const svc=await as(alice,()=>trade.shopViewHTML(trade.viewOf(bank.id),{actorId:'kestrel'}));
- for(const [where,html] of Object.entries({'open shops':player,'merchant lists':lists,'shop':shop,'service':svc}))assert.ok(html.length>50,where),assertNoMachineText(html,`player ${where}`);
+ const second=await as(alice,()=>trade.shopViewHTML(trade.viewOf(house.id),{actorId:'kestrel'}));
+ for(const [where,html] of Object.entries({'open shops':player,'merchant lists':lists,'shop':shop,'second shop':second}))assert.ok(html.length>50,where),assertNoMachineText(html,`player ${where}`);
 });
 test('notifications and messages name things, not ids',async()=>{
  notes.length=0;
  const msgs=[];
  for(const run of [()=>api.create({name:'x',id:'SHOP-TEST-DUP',lines:[]}).then(()=>api.create({name:'y',id:'SHOP-TEST-DUP',lines:[]})),
-   ()=>api.services.create({name:'s',id:'SVC-TEST-DUP',service:{type:'bank'}}).then(()=>api.services.create({name:'t',id:'SVC-TEST-DUP',service:{type:'bank'}}))])
+   ()=>api.create({name:'s',id:'SHOP-TEST-DUP2',lines:[]}).then(()=>api.create({name:'t',id:'SHOP-TEST-DUP2',lines:[]}))])
   try{await run();}catch(e){msgs.push(e.message);}
  assert.equal(msgs.length,2);
  for(const m of msgs)assertNoIds(m,'duplicate id error');

@@ -7,7 +7,7 @@
  */
 import {ID, LEGACY_ID} from './core.mjs';
 import {planSettings, readLegacyPages, planRecords, importSummary} from './legacy-core.mjs';
-import {readAll, readServices, readMeta, writeShop, writeService, writeMeta, queueShops} from './shops.mjs';
+import {readAll, readMeta, writeShop, writeMeta, queueShops} from './shops.mjs';
 
 export const IMPORT_SETTING = 'legacyImport';
 
@@ -46,7 +46,7 @@ export function legacyShopsLive(g = globalThis.game) {
 export function previewLegacyImport(g = globalThis.game) {
   const journal = legacyShopsJournal(g);
   const legacy = readLegacyPages([...(journal?.pages ?? [])]);
-  const own = {shops: readAll().map(record => ({record})), services: readServices().map(record => ({record})), meta: readMeta()};
+  const own = {shops: readAll().map(record => ({record})), meta: readMeta()};
   const plan = planRecords({legacy, own});
   const writes = planSettings({legacy: key => legacySetting(key, g), own: key => ownSetting(key, g)});
   return {plan, writes, summary: importSummary(plan, writes), nothing: plan.nothing && !writes.length};
@@ -62,7 +62,6 @@ export async function runLegacyImport(g = globalThis.game) {
   for (const w of writes) await g.settings.set(ID, w.key, w.value);
   await queueShops(async () => {
     for (const x of plan.shops) await writeShop(x.record, {log: x.log});
-    for (const x of plan.services) await writeService(x.record, {log: x.log});
     if (plan.meta.lists.length || plan.meta.retiredIds.length) {
       const meta = readMeta();
       await writeMeta({retiredIds: [...meta.retiredIds, ...plan.meta.retiredIds], lists: [...meta.lists, ...plan.meta.lists]});

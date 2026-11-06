@@ -16,16 +16,14 @@ test('placeIdSet: the place alone, or with everything inside it; a loop ends; no
  const loop=new Map([['LOC-X',{parentLocationId:'LOC-Y'}],['LOC-Y',{parentLocationId:'LOC-X'}]]);
  assert.deepEqual([...placeIdSet('LOC-X',loop,true)].sort(),['LOC-X','LOC-Y']);
 });
-test('shopsAtPlaces: small rows by name, who it is shown to, no stock or notes, unknown services left out',()=>{
+test('shopsAtPlaces: small rows by name, who it is shown to, no stock or notes',()=>{
  const recs=[{id:'SHOP-B',name:'Bell',locationId:'LOC-TEST-MARKET',merchant:{name:'Brin'},gmNotes:'secret',lines:[{lineId:'x'}],presented:{mode:'users',userIds:['a','b']}},
   {id:'SHOP-A',name:'Anvil',locationId:'LOC-TEST-MARKET',merchant:{name:'Ada'},presented:{mode:'all',userIds:[]}},
-  {id:'SHOP-C',name:'Candle',locationId:'LOC-TEST-FAR',merchant:{name:'Cy'}},{id:'SHOP-D',name:'Nowhere',merchant:{name:'Dee'}},
-  {id:'SVC-BANK',kind:'service',known:true,name:'Bank',locationId:'LOC-TEST-MARKET',merchant:{name:'Teller'}},{id:'SVC-ODD',kind:'service',known:false,name:'Odd',locationId:'LOC-TEST-MARKET'}];
+  {id:'SHOP-C',name:'Candle',locationId:'LOC-TEST-FAR',merchant:{name:'Cy'}},{id:'SHOP-D',name:'Nowhere',merchant:{name:'Dee'}}];
  const rows=shopsAtPlaces(recs,new Set(['LOC-TEST-MARKET']));
- assert.deepEqual(rows.map(r=>r.id),['SHOP-A','SVC-BANK','SHOP-B']);
+ assert.deepEqual(rows.map(r=>r.id),['SHOP-A','SHOP-B']);
  assert.deepEqual(rows[0],{id:'SHOP-A',name:'Anvil',merchant:'Ada',kind:'shop',presented:true,mode:'all',count:0});
- assert.deepEqual([rows[1].kind,rows[1].presented,rows[1].mode],['service',false,null]);
- assert.deepEqual([rows[2].mode,rows[2].count],['users',2]);
+ assert.deepEqual([rows[1].mode,rows[1].count],['users',2]);
  assert.equal(JSON.stringify(rows).includes('secret'),false);assert.equal(JSON.stringify(rows).includes('lineId'),false);
  assert.deepEqual(shopsAtPlaces(recs,new Set()),[]);
 });

@@ -27,7 +27,7 @@
 /* ---------- Party Inventory: stash, purse, history ---------- */
 .ag-merchants .agm-main.agm-drop-over {outline:2px dashed var(--ag-accent);outline-offset:calc(var(--ag-space-2) * -1);}
 .ag-merchants .agm-main.agm-drop-over .agm-dropzone {border-style:solid;border-color:var(--ag-accent);color:var(--ag-text);background:var(--ag-surface-hover);}
-/* ---------- 0.24.0 Coins: one look everywhere (purses, the Bank, prices, previews, chat cards) ----------
+/* ---------- 0.24.0 Coins: one look everywhere (purses, prices, previews, chat cards) ----------
    Shared by core.coinBoxHTML / coinStripHTML / coinChipHTML. Not scoped to .ag-merchants, so dialogs, chat cards and
    the stash embedded in another module look the same. Each coin sets --agm-metal; the icon and the glow follow it. */
 .agm-coin--cp {--agm-metal:#b87333;} /* ag-lint-allow: copper metal colour is fixed */
@@ -143,12 +143,11 @@
 .agm-item-preview {display:flex;align-items:center;gap:var(--ag-space-3);}
 .agm-item-preview img {width:calc(var(--ag-control-h) * 2);height:calc(var(--ag-control-h) * 2);object-fit:contain;border:0;}
 .agm-item-preview__desc {margin-top:var(--ag-space-3);overflow-wrap:anywhere;}
-.ag-merchants .agm-bank__coins {margin:var(--ag-space-2) 0;}
 .ag-merchants .agm-setup > h3 {margin-top:var(--ag-space-4);}
 .ag-merchants .agm-mlist__share {flex-wrap:wrap;gap:var(--ag-space-2);margin:0 0 var(--ag-space-2);}
 .ag-merchants .agm-mlist__open {margin:0;white-space:nowrap;}
 
-/* ---------- 0.32.0: the GM shop and service list, one line per row ---------- */
+/* ---------- 0.32.0: the GM shop list, one line per row ---------- */
 /* Always: picture, name, shown-to icon, chevron, Edit, Present / Open / Stop showing. The agm-main container's content width adds
    items 30rem, merchant 38rem, place 46rem, cash 56rem, the shown-to words 66rem and the action labels 72rem (icons with an
    aria-label and tooltip below). The name never wraps; an ellipsis and tooltip carry a long one, and the open row has the full name. */

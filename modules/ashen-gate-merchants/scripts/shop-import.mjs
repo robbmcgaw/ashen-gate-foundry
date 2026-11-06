@@ -1,12 +1,12 @@
-/* ---- 0.21.0: import and export of shops, services and merchant lists (design §8, brief 6). Records come in an
-   ag-foundry-import/0.2 package (entity_type Shop, Service, MerchantList), from General Manager or from Shops → Import
+/* ---- 0.21.0: import and export of shops and merchant lists (design §8, brief 6). Records come in an
+   ag-foundry-import/0.2 package (entity_type Shop, MerchantList), from General Manager or from Shops → Import
    JSON. Lines name an item by its permanent id (flags.ashen-gate-manager.source.sourceId on a world Item), then by
    item_uuid; a line whose item isn't found is skipped and reported, the rest of the shop imports. Import writes
    definitions only (core planShopImport): never who a shop is shown to, stock left, the shop purse now or the sales
    log. Every call is GM only. ---- */
 import {ID,escapeHTML as E,shopImportRecords,importItemRefs,planShopImport,exportShopsPackage,normalizeMerchantList} from './core.mjs';
 import {electrumOn} from './electrum.mjs';
-import {readAll,readServices,readMeta,writeShop,writeService,writeMeta,queueShops,randomId,icon,button} from './shops.mjs';
+import {readAll,readMeta,writeShop,writeMeta,queueShops,randomId,icon,button} from './shops.mjs';
 import {syncPlayerView} from './shop-buy.mjs';
 import {bundleOf} from './ag-item-drop.mjs';
 
@@ -31,7 +31,7 @@ export async function resolveItems(keys){
  }
  return out;
 }
-const world=()=>({shops:readAll(),services:readServices(),lists:readMeta().lists,retiredIds:readMeta().retiredIds});
+const world=()=>({shops:readAll(),lists:readMeta().lists,retiredIds:readMeta().retiredIds});
 async function plan(input,mode){
  const {records,ignored}=shopImportRecords(input);
  const items=await resolveItems(importItemRefs(records));
@@ -40,7 +40,7 @@ async function plan(input,mode){
 /** What an import would do, record by record. Nothing is written. */
 export async function previewShops(input,{mode='create'}={}){gmOnly();const p=await plan(input,mode);return {results:p.results,ignored:p.ignored};}
 /**
- * Imports Shop, Service and MerchantList records (a package or a list of records). mode 'create' (default) keeps an
+ * Imports Shop and MerchantList records (a package or a list of records; a Service record is skipped, services are retired). mode 'create' (default) keeps an
  * existing id as it is; 'update' replaces name, merchant, flavour and lines (GM-added lines, stock left, the shop
  * purse now and who it is shown to stay). Returns [{id, type, name, result, reason?, lines?, notes}] per record.
  */
@@ -51,7 +51,6 @@ export async function importShops(input,{mode='create'}={}){
  const results=await queueShops(async()=>{
   const now=Date.now(),{results,writes}=planShopImport(records,{mode,...world(),items,electrum:electrum(),randomId,now,userId:game.user?.id??null});
   const had=new Set(readAll().map(s=>s.id));
-  for(const s of writes.services)await writeService(s);
   for(const s of writes.shops)await writeShop(s,had.has(s.id)?{}:{log:[]});
   if(writes.lists.length){
    const meta=readMeta(),byId=new Map(writes.lists.map(l=>[l.id,l]));
@@ -63,11 +62,11 @@ export async function importShops(input,{mode='create'}={}){
  if(results.some(r=>r.result==='created'||r.result==='updated'))await syncPlayerView().catch(e=>console.warn(`${ID} | Could not update the shop player view`,e));
  return Object.assign(clone(results),{ignored});
 }
-/** Every shop, service and merchant list (or only `ids`) as an ag-foundry-import/0.2 package importShops reads back. */
+/** Every shop and merchant list (or only `ids`) as an ag-foundry-import/0.2 package importShops reads back. */
 export function exportShops(ids){gmOnly();return exportWithNotes(ids).package;}
 function exportWithNotes(ids){
  const only=ids?new Set([].concat(ids)):null,pick=x=>!only||only.has(x.id);
- return exportShopsPackage({shops:readAll().filter(pick),services:readServices().filter(pick),lists:readMeta().lists.filter(pick)});
+ return exportShopsPackage({shops:readAll().filter(pick),lists:readMeta().lists.filter(pick)});
 }
 export const importApi=()=>({importShops,exportShops,previewImport:previewShops});
 
@@ -91,11 +90,11 @@ export function importView(app){
  const ignored=st.ignored?`<p class="ag-notice ag-notice--info">${icon('fa-circle-info')}<span>${st.ignored} other ${st.ignored===1?'record in this file (an Item or another type) is':'records in this file (Items and other types) are'} not read here. Import the whole file with General Manager to create its Items first.</span></p>`:'';
  const missing=res.reduce((n,r)=>n+(r.lines?.skipped.length??0),0);
  const absent=missing?`<p class="ag-notice ag-notice--warn">${icon('fa-triangle-exclamation')}<span>${missing} ${missing===1?'item line names an item':'item lines name items'} that ${missing===1?"isn't":"aren't"} in this world yet, so ${missing===1?'it is':'they are'} skipped. Import the file's Items (and the crafting packs they need) with General Manager first, then import this file again with <em>Update shops that already exist</em> on.</span></p>`:'';
- const none=!res.length?`<div class="ag-empty">${icon('fa-file-import')}<p class="ag-empty__title">No shops in this file</p><p class="ag-empty__text">The file has no Shop, Service or MerchantList records.</p></div>`:'';
+ const none=!res.length?`<div class="ag-empty">${icon('fa-file-import')}<p class="ag-empty__title">No shops in this file</p><p class="ag-empty__text">The file has no Shop or MerchantList records.</p></div>`:'';
  return `<section class="ag-section agm-shop-import" aria-label="Import preview"><div class="ag-section__head"><h3 class="ag-section__title">Import ${E(st.fileName||'file')}</h3></div>
  ${ignored}${absent}
  <label class="ag-field ag-field--inline"><input type="checkbox" role="switch" data-shop-import-mode${st.mode==='update'?' checked':''}> Update shops that already exist</label>
- <p class="ag-field__hint">${st.mode==='update'?'Name, merchant, flavour and items come from the file. Items you added by hand, stock left, the merchant\'s coins now and who it is shown to stay as they are.':'Shops, services and lists already in this world are kept as they are.'} Imported merchant lists start hidden.</p>
+ <p class="ag-field__hint">${st.mode==='update'?'Name, merchant, flavour and items come from the file. Items you added by hand, stock left, the merchant\'s coins now and who it is shown to stay as they are.':'Shops and lists already in this world are kept as they are.'} Imported merchant lists start hidden.</p>
  ${none}${res.length?`<ul class="ag-rows">${res.map(row).join('')}</ul>`:''}</section>`;
 }
 export function importFooter(app){
@@ -122,7 +121,7 @@ export async function handleImport(app,action,{render,root}){
   case 'shop-import':root?.querySelector?.('#agm-shop-import-file')?.click();return true;
   case 'shop-export':{
    gmOnly();const {package:pkg,notes}=exportWithNotes();
-   if(!pkg.records.length){ui.notifications?.warn('No shops, services or merchant lists to export.');return true;}
+   if(!pkg.records.length){ui.notifications?.warn('No shops or merchant lists to export.');return true;}
    await download(pkg);
    ui.notifications?.info(`Exported ${pkg.records.length} ${pkg.records.length===1?'record':'records'}.`);
    if(notes.length)ui.notifications?.warn(`Left out: ${notes.join(' ')}`);

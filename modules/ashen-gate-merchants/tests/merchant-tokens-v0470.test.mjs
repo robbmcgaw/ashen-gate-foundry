@@ -4,7 +4,7 @@
 // Mocked Foundry globals: proves the logic, not the live canvas or double-click.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ID,normalizeShop,normalizeService,duplicateShop,merchantActorUuidOf,assertMerchantLinkFree,baseActorUuid,planShopImport,exportShopsPackage,projectShop} from '../scripts/core.mjs';
+import {ID,normalizeShop,duplicateShop,merchantActorUuidOf,assertMerchantLinkFree,baseActorUuid,planShopImport,exportShopsPackage,projectShop} from '../scripts/core.mjs';
 import {FakeDocument} from '../../../scripts/kit-tests/fake-dom.mjs';
 
 // ---- Pure rules ----
@@ -14,7 +14,6 @@ test('the link: a world Actor uuid or nothing; a missing field is no link; a bad
  assert.equal('merchantActorUuid' in normalizeShop({id:'SHOP-A',name:'A'}),false,'no field, nothing stored');
  assert.deepEqual(normalizeShop({id:'SHOP-A',name:'A',merchantActorUuid:'Actor.abc'}).merchantActorUuids,['Actor.abc'],'0.48.0: the old single field is read as a one-item list and the save stores the list');
  assert.equal('merchantActorUuid' in normalizeShop({id:'SHOP-A',name:'A',merchantActorUuid:'Actor.abc'}),false,'the single field is dropped in the same save');
- assert.equal(normalizeService({id:'SVC-A',name:'A',service:{type:'bank',settings:{}},merchantActorUuid:'Actor.abc'}).merchantActorUuids[0],'Actor.abc','services use the same field');
 });
 test('one Actor, one shop: a second link is refused naming the first; the same record may keep its own',()=>{
  const a=normalizeShop({id:'SHOP-A',name:'[TEST] Anvil',merchantActorUuid:'Actor.abc'});
@@ -36,7 +35,7 @@ test('import update keeps the link; export and the import schema leave it out',(
  const rec={id:'SHOP-TEST-TANNER',entity_type:'Shop',status:'draft',version:'1.0.0',name:'[TEST] New',visibility:'gm',refs:[],provenance:{sources:['synthetic']},shop:{merchant_name:'[TEST] Hollis',lines:[]}};
  let n=0;const {writes,results}=planShopImport([rec],{mode:'update',shops:[old],randomId:()=>`r${++n}`});
  assert.equal(results[0].result,'updated');assert.deepEqual(writes.shops[0].merchantActorUuids,['Actor.abc']);assert.equal(writes.shops[0].name,'[TEST] New');
- const exp=exportShopsPackage({shops:[old],services:[normalizeService({id:'SVC-A',name:'A',service:{type:'bank',settings:{}},merchantActorUuid:'Actor.zzz'})]});
+ const exp=exportShopsPackage({shops:[old]});
  assert.equal(JSON.stringify(exp).includes('Actor.'),false);assert.equal(/merchant_?actor/i.test(JSON.stringify(exp)),false);
  assert.deepEqual(projectShop(old).merchantActorUuids,['Actor.abc'],'the player view carries it, so a shown shop can be found from its token');
  assert.equal('merchantActorUuids' in projectShop(normalizeShop({id:'SHOP-B',name:'B'})),false);
@@ -87,17 +86,16 @@ const viewPage=()=>journals.find(j=>j.flags?.[ID]?.store==='shops-player')?.page
 let SHOP,OTHER;
 const shown=()=>windows.filter(w=>w.rendered).length;
 
-test('setup: shops, links, and the one-Actor rule through the API (shops and services)',async()=>{
+test('setup: shops, links, and the one-Actor rule through the API',async()=>{
  await set('playerAccessEnabled',true);await set('shopsEnabled',true);
  const a=await api.create({name:'[TEST] Hollis Wares',merchant:{name:'[TEST] Hollis'},merchantActorUuid:'Actor.mer1',gmNotes:'GM only text.',lines:[{lineId:'l1',priceCp:100,priceCoin:'gp',item:{name:'Rope',type:'loot',system:{}}},{lineId:'lh',priceCp:5,hidden:true,item:{name:'Hidden Thing',type:'loot',system:{}}}]});
  SHOP=a.id;assert.deepEqual(a.merchantActorUuids,['Actor.mer1']);
  const b=await api.create({name:'[TEST] Brin Wares',merchant:{name:'[TEST] Brin'}});OTHER=b.id;
  await assert.rejects(()=>api.save({...b,merchantActorUuid:'Actor.mer1'}),/That Actor already runs \[TEST\] Hollis Wares\. One Actor can be linked to one shop/);
  await assert.rejects(()=>api.create({name:'[TEST] Third',merchantActorUuid:'Actor.mer1'}),/already runs/);
- await assert.rejects(()=>api.services.create({name:'[TEST] Bank',service:{type:'bank'},merchantActorUuid:'Actor.mer1'}),/already runs/);
  await assert.rejects(()=>api.save({...b,merchantActorUuid:'Compendium.x.Actor.q'}),/must be an Actor from the Actors sidebar/);
  assert.equal(api.get(OTHER).merchantActorUuids,undefined,'a refused save changes nothing');
- const svc=await api.services.create({name:'[TEST] Counting House',service:{type:'bank'},merchantActorUuid:'Actor.mer2'});
+ const svc=await api.create({name:'[TEST] Counting House',merchantActorUuid:'Actor.mer2'});
  assert.deepEqual(svc.merchantActorUuids,['Actor.mer2']);
  await assert.rejects(()=>api.save({...b,merchantActorUuid:'Actor.mer2'}),/already runs \[TEST\] Counting House/);
  const kept=await api.save({...api.get(SHOP),name:'[TEST] Hollis Wares'});assert.deepEqual(kept.merchantActorUuids,['Actor.mer1'],'saving a shop keeps its own link');
@@ -117,7 +115,7 @@ test('players know which Actors have a merchant token (uuids only), never a shop
  await trade.syncPlayerView();
  const idx=viewPage().find(p=>p.flags[ID].merchantIndex);
  assert.deepEqual(JSON.parse(idx.flags[ID].merchantIndex),['Actor.mer1','Actor.mer2']);
- for(const leak of ['Hollis Wares','GM only','Hidden Thing',SHOP,'SVC-'])assert.equal(JSON.stringify(idx.flags[ID]).includes(leak),false,leak);
+ for(const leak of ['Hollis Wares','GM only','Hidden Thing',SHOP,'SVC-',])assert.equal(JSON.stringify(idx.flags[ID]).includes(leak),false,leak);
  assert.deepEqual(idx.ownership,{default:2,alice:2,bob:2});
  await as(alice,()=>assert.deepEqual([...trade.merchantIndex()],['Actor.mer1','Actor.mer2']));
  await as(alice,()=>assert.deepEqual(api.forMe(),[],'the index page is not a shop'));
@@ -175,7 +173,7 @@ test('the API itself refuses a shop that is not shown to a player (and the token
 });
 test('shop deleted: the index drops the Actor and the token goes back to Foundry; shops or Player Access off does the same',async()=>{
  await api.stopShowing(SHOP);await api.delete(SHOP,{confirm:true});await trade.syncPlayerView();
- await as(alice,()=>{assert.equal(mt.handleTokenDoubleClick(tokenOf(merchant)),false);assert.equal(mt.handleTokenDoubleClick(tokenOf(other)),true,'the Bank still has its token (closed)');});
+ await as(alice,()=>{assert.equal(mt.handleTokenDoubleClick(tokenOf(merchant)),false);assert.equal(mt.handleTokenDoubleClick(tokenOf(other)),true,'the other shop still has its token (closed)');});
  await set('shopsEnabled',false);notes.length=0;
  await as(alice,()=>assert.equal(mt.handleTokenDoubleClick(tokenOf(other)),false,'shops off for players: nothing special'));
  await set('shopsEnabled',true);await set('playerAccessEnabled',false);
@@ -218,7 +216,7 @@ test('wrapper on its own fake: installs once, falls through on a throwing handle
 // ---- The Token HUD ----
 test('Token HUD: an Open shop button only for the GM and only for a linked token; real button with aria-label and tooltip',async()=>{
  await set('shopsEnabled',true);
- const svc=api.services.list().find(s=>s.merchantActorUuids?.includes('Actor.mer2'));assert.ok(svc);
+ const svc=api.list().find(s=>s.merchantActorUuids?.includes('Actor.mer2'));assert.ok(svc);
  const doc=new FakeDocument(),html=doc.createElement('div'),col=doc.createElement('div',{class:'col right'});html.append(col);
  const hud=a=>({object:{actor:a},element:html});
  await as(alice,()=>assert.equal(mt.addHudButton(hud(other),html,{doc}),null));assert.equal(col.children.length,0,'players get no button');
@@ -232,7 +230,7 @@ test('Token HUD: an Open shop button only for the GM and only for a linked token
  assert.equal(mt.addHudButton(null,null,{doc}),null,'bad input never throws');
 });
 test('GM Open shop: a shown shop opens its window; a hidden one says so and opens the Shops tab',async()=>{
- const rec=api.services.list().find(s=>s.merchantActorUuids?.includes('Actor.mer2'));
+ const rec=api.list().find(s=>s.merchantActorUuids?.includes('Actor.mer2'));
  notes.length=0;
  await as(gm,async()=>{await mt.openLinkedShopAsGM({...rec,presented:null});});
  assert.match(notes.at(-1)[1],/is not shown to players\. Present it in the Shops tab to open it\./);

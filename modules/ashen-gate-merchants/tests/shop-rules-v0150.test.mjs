@@ -2,9 +2,9 @@
 // Mocked Foundry globals are not needed here: these tests prove the logic only, not the live Foundry UI.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CP_VALUE,coinValueCp,ELECTRUM_OFF,shopIdFromName,validId,priceToCp,shopPriceText,coinsText,coinsForAmount,normalizeLine,normalizePurse,normalizeShop,normalizeService,
- SERVICE_TYPES,planShopPayment,NO_CHANGE,NOT_WHOLE_CP,presentedTo,checkPurchase,SHOP_REFUSALS,bankQuote,stripSecrets,projectShop,projectService,
- shopPurchaseEntry,bankExchangeEntry,SELL_DEFAULTS,SELL_REFUSALS,sellValueCp,checkSell,planShopPayout,sellStockChange,shopSaleEntry} from '../scripts/core.mjs';
+import {CP_VALUE,coinValueCp,ELECTRUM_OFF,shopIdFromName,validId,priceToCp,shopPriceText,coinsText,coinsForAmount,normalizeLine,normalizePurse,normalizeShop,
+ planShopPayment,NO_CHANGE,NOT_WHOLE_CP,presentedTo,checkPurchase,SHOP_REFUSALS,stripSecrets,projectShop,
+ shopPurchaseEntry,SELL_DEFAULTS,SELL_REFUSALS,sellValueCp,checkSell,planShopPayout,sellStockChange,shopSaleEntry} from '../scripts/core.mjs';
 
 const C4 = ['cp','sp','gp','pp'], C5 = ['cp','sp','ep','gp','pp'];
 const value = (c, list) => list.reduce((n, k) => n + (c[k] ?? 0) * CP_VALUE[k], 0);
@@ -26,7 +26,7 @@ test('ids from names: prefix, slug, -2/-3 when taken, retired ids never reused',
  assert.equal(shopIdFromName('The Copper Kettle', ['SHOP-COPPER-KETTLE']), 'SHOP-COPPER-KETTLE-2');
  assert.equal(shopIdFromName('The Copper Kettle', ['SHOP-COPPER-KETTLE', 'SHOP-COPPER-KETTLE-2']), 'SHOP-COPPER-KETTLE-3');
  assert.equal(shopIdFromName('The Copper Kettle', [], 'SHOP', ['SHOP-COPPER-KETTLE']), 'SHOP-COPPER-KETTLE-2', 'a retired id is not reused');
- assert.equal(shopIdFromName('[TEST] Counting  House!', [], 'SVC'), 'SVC-TEST-COUNTING-HOUSE');
+ assert.equal(shopIdFromName('[TEST] Counting  House!', [], 'SHOP'), 'SHOP-TEST-COUNTING-HOUSE');
  assert.equal(shopIdFromName('[TEST] Testford merchants', [], 'MLIST'), 'MLIST-TEST-TESTFORD-MERCHANTS');
  assert.equal(shopIdFromName('Café Été', []), 'SHOP-CAFE-ETE');
  assert.equal(shopIdFromName('***', []), 'SHOP-NEW');
@@ -113,15 +113,6 @@ test('shop record: purse null by default, showPurse on by default, buys off at 5
  assert.equal(normalizeShop({id: 'SHOP-A', name: 'A', presented: {mode: 'odd'}}).presented, null);
  assert.deepEqual(normalizeShop({id: 'SHOP-A', name: 'A', presented: {mode: 'users', userIds: ['u1', 'u1', '']}}).presented, {mode: 'users', userIds: ['u1'], since: null, by: null});
 });
-test('services: bank settings checked, an unknown type is kept untouched', () => {
- const b = normalizeService({id: 'SVC-TEST-COUNTING-HOUSE', name: '[TEST] Counting House', service: {type: 'bank'}});
- assert.deepEqual(b.service, {type: 'bank', settings: {feePercent: 0}}); assert.equal(b.known, true);
- assert.throws(() => normalizeService({id: 'SVC-A', name: 'A', service: {type: 'bank', settings: {feePercent: 51}}}), /0 to 50/);
- const u = normalizeService({id: 'SVC-A', name: 'A', service: {type: 'stables', settings: {horses: 3}}});
- assert.deepEqual(u.service, {type: 'stables', settings: {horses: 3}}); assert.equal(u.known, false);
- assert.deepEqual(Object.keys(SERVICE_TYPES), ['bank']);
-});
-
 // ---- payment ----
 test('payment with no shop purse: price coin first, change largest first, net per coin', () => {
  const p = planShopPayment({hold: {cp: 0, sp: 4, gp: 7, pp: 0}, totalCp: 150, priceCoin: 'gp', shopPurse: null});
@@ -279,34 +270,6 @@ test('stock after a sale: raise a matching line, unlimited stays unlimited, else
  assert.equal(sellStockChange(s, {name: '[TEST] Arrows', type: 'consumable', system: {}}, 5, {randomId: () => 'x'}).kind, 'add', 'a line sold in bundles (20) is not raised by single arrows');
 });
 
-// ---- bank ----
-test('bank: exact conversions at 10:1, ep at 50 cp when on', () => {
- assert.deepEqual(bankQuote({hold: {cp: 245, gp: 7}, from: 'cp', to: 'gp', receive: 2}),
-  {ok: true, from: 'cp', to: 'gp', give: 200, fee: 0, total: 200, receive: 2, fromBefore: 245, fromAfter: 45, toBefore: 7, toAfter: 9});
- assert.equal(bankQuote({hold: {gp: 2}, from: 'gp', to: 'sp', receive: 20}).give, 2);
- assert.equal(bankQuote({hold: {pp: 1}, from: 'pp', to: 'cp', receive: 1000}).give, 1);
- assert.equal(bankQuote({hold: {ep: 1}, from: 'ep', to: 'sp', receive: 5, electrum: true}).give, 1);
- assert.equal(bankQuote({hold: {gp: 1}, from: 'gp', to: 'ep', receive: 2, electrum: true}).give, 1);
-});
-test('bank: the multiple rule, fee rounded up in the from coin, refusals', () => {
- assert.equal(bankQuote({hold: {gp: 9}, from: 'gp', to: 'sp', receive: 25}).reason, 'Ask for a multiple of 10 sp');
- assert.equal(bankQuote({hold: {pp: 9}, from: 'pp', to: 'ep', receive: 3, electrum: true}).reason, 'Ask for a multiple of 20 ep');
- assert.equal(bankQuote({hold: {ep: 9}, from: 'ep', to: 'sp', receive: 3, electrum: true}).reason, 'Ask for a multiple of 5 sp');
- const f = bankQuote({hold: {sp: 30}, from: 'sp', to: 'gp', receive: 2, feePercent: 10});
- assert.equal(f.give, 20); assert.equal(f.fee, 2); assert.equal(f.total, 22); assert.equal(f.fromAfter, 8);
- assert.equal(bankQuote({hold: {sp: 30}, from: 'sp', to: 'gp', receive: 1, feePercent: 1}).fee, 1, '0.1 sp rounds up to 1 sp');
- assert.equal(bankQuote({hold: {cp: 300}, from: 'cp', to: 'gp', receive: 2, feePercent: 50}).total, 300);
- assert.match(bankQuote({hold: {cp: 299}, from: 'cp', to: 'gp', receive: 2, feePercent: 50}).reason, /Not enough copper: 299 cp held, 300 cp needed/);
- assert.equal(bankQuote({hold: {gp: 1}, from: 'gp', to: 'gp', receive: 1}).reason, 'Choose two different coins.');
- for (const receive of [0, -1, 1.5, '']) assert.match(bankQuote({hold: {gp: 1}, from: 'gp', to: 'sp', receive}).reason, /whole number/);
- assert.match(bankQuote({hold: {gp: 1}, from: 'gp', to: 'sp', receive: 10, feePercent: 51}).reason, /0 to 50/);
- assert.equal(bankQuote({hold: {ep: 5}, from: 'ep', to: 'sp', receive: 5}).reason, ELECTRUM_OFF);
- assert.equal(bankQuote({hold: {gp: 5}, from: 'gp', to: 'ep', receive: 2}).reason, ELECTRUM_OFF);
- assert.equal(bankQuote({hold: null, from: 'gp', to: 'sp', receive: 10}).ok, false);
- const g = bankQuote({hold: {gp: 5, sp: -3}, from: 'gp', to: 'sp', receive: 10});
- assert.equal(g.toBefore, 0, 'no negatives');
-});
-
 // ---- projection ----
 test('player projection: no hidden lines, no GM fields, purse only when shown', () => {
  const s = shop(), p = projectShop(s, {locationName: '[TEST] Market Ward', typeLabel: t => ({consumable: 'Consumable'}[t] ?? t)});
@@ -326,30 +289,18 @@ test('player projection: no hidden lines, no GM fields, purse only when shown', 
  assert.equal('ep' in projectShop({...s, purse: {gp: 1, ep: 3}}).purse, false, 'no ep while off');
  assert.equal(stripSecrets('a<section class="foo secret">x</section>b'), 'ab');
 });
-test('service projection: bank shown, unknown type is null', () => {
- const svc = normalizeService({id: 'SVC-TEST-COUNTING-HOUSE', name: '[TEST] Counting House', merchant: {name: '[TEST] Clerk Ames'}, gmNotes: 'secret', service: {type: 'bank', settings: {feePercent: 5}}});
- const p = projectService(svc);
- assert.deepEqual(p, {id: 'SVC-TEST-COUNTING-HOUSE', name: '[TEST] Counting House', merchant: {name: '[TEST] Clerk Ames', img: ''}, flavour: '', rev: 0, kind: 'service',
-  service: {type: 'bank', label: 'Bank', settings: {feePercent: 5}}});
- assert.equal(projectService({...svc, service: {type: 'stables'}}), null);
- assert.equal(projectService(null), null);
-});
-
 // ---- history ----
-test('history entries and lines for purchases, sales and bank exchanges', () => {
+test('history entries and lines for purchases and sales', () => {
  const s = shop(), hold = {cp: 0, sp: 4, gp: 7, pp: 0}, plan = planShopPayment({hold, totalCp: 150, priceCoin: 'gp', shopPurse: s.purse});
  const e = shopPurchaseEntry({id: 's1', shop: s, line: s.lines[0], itemName: '[TEST] Rope', quantity: 1, payFrom: 'purse', payer: {id: 'stash', name: 'Party Stash'},
   actor: {id: 'a1', name: '[TEST] Kestrel'}, user: {id: 'u1', name: 'Ada'}, approval: 'accepted', plan, coinsBefore: hold, shopPurseBefore: s.purse, createdItemIds: ['i1'], realTime: 5});
  assert.equal(e.kind, 'shop-purchase'); assert.equal(e.totalCp, 150); assert.equal(e.totalText, '1 gp 5 sp');
  assert.deepEqual(e.coinsAfter, plan.after); assert.deepEqual(e.shopPurseAfter, plan.shopAfter); assert.deepEqual(e.createdItemIds, ['i1']);
- assert.throws(() => shopPurchaseEntry({plan, payFrom: 'bank'}), /payFrom/);
+ assert.throws(() => shopPurchaseEntry({plan, payFrom: 'elsewhere'}), /payFrom/);
  assert.throws(() => shopPurchaseEntry({plan: {ok: false}, payFrom: 'purse'}), /plan/);
- const q = bankQuote({hold: {sp: 30}, from: 'sp', to: 'gp', receive: 2, feePercent: 10});
  const check = checkSell({shop: buyer(), item: dagger(), actorOwned: true, quantity: 2, userId: 'u1'}), payout = planShopPayout({amountCp: check.valueCp, shopPurse: s.purse});
  const sale = shopSaleEntry({id: 's2', shop: s, itemName: '[TEST] Dagger', check, payout, stock: {kind: 'raise', lineId: 'ln1', stockBefore: 3, stockAfter: 5}, payTo: 'actor',
   receiver: {id: 'a1', name: '[TEST] Kestrel'}, actor: {id: 'a1', name: '[TEST] Kestrel'}, user: {id: 'u1', name: 'Ada'}, shopPurseBefore: s.purse, realTime: 2});
  assert.equal(sale.kind, 'shop-sale'); assert.equal(sale.totalCp, 200); assert.deepEqual(sale.stock, {kind: 'raise', lineId: 'ln1', before: 3, after: 5});
  assert.throws(() => shopSaleEntry({check, payout: {ok: false}, payTo: 'actor'}), /payout/);
- const b = bankExchangeEntry({id: 'b1', service: {id: 'SVC-TEST-COUNTING-HOUSE', name: '[TEST] Counting House'}, quote: q, payFrom: 'purse', user: {id: 'u1', name: 'Ada'}, realTime: 1});
- assert.equal(b.kind, 'bank-exchange'); assert.equal(b.total, 22); assert.equal(b.fee, 2);
 });

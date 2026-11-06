@@ -1,24 +1,21 @@
-// 0.22.0: chat cards for purchases, sales and bank exchanges (whispered to the player who made it and the GM, never
-// public; a chat failure never refuses or rolls back), and the Bank's own GM-only log (on its GM Data page, refused to
-// players in the API, capped at 200, shown in the GM editor's Log section).
+// 0.22.0: chat cards for purchases and sales (whispered to the player who made it and the GM, never public; a chat
+// failure never refuses or rolls back). The Bank service and its log are retired: a service page an older world still
+// holds is left alone and never reaches players.
 // Mocked Foundry globals: proves the logic and the markup, not the live Foundry UI, chat log or layout.
 import test from 'node:test';
 import {installPartyFund} from './helpers/fake-party-fund.mjs';
 import assert from 'node:assert/strict';
-import {ID,tradeCardHTML,SHOP_LOG_CAP} from '../scripts/core.mjs';
+import {ID,tradeCardHTML} from '../scripts/core.mjs';
 
 // 0.24.0: money in a card is coin chips; `plain` reads the card without the chip markup.
 const plain=h=>String(h).replace(/<span class="agm-coin__icon"[^>]*>.<\/span>/g,'').replace(/<\/?span[^>]*>/g,'');
-test('card markup: purchase, sale and bank exchange; names, item ×quantity, total as the shop shows it, escaped, no ids',()=>{
+test('card markup: purchase and sale; names, item ×quantity, total as the shop shows it, escaped, no ids',()=>{
  const buy=plain(tradeCardHTML({kind:'shop-purchase',shopId:'SHOP-X',shopName:'[TEST] Kettle',itemName:'Rope <50 ft>',quantity:2,totalText:'1 gp 5 sp',payFrom:'actor',payerName:'[TEST] Kestrel',actorName:'[TEST] Kestrel',userName:'Alice'}));
  assert.match(buy,/<h3>Bought at \[TEST\] Kettle<\/h3>/);
  for(const s of ['<strong>Buyer:</strong> Alice','<strong>Character:</strong> [TEST] Kestrel','<strong>Bought:</strong> Rope &lt;50 ft&gt; ×2','<strong>Total:</strong> 1 gp 5 sp','<strong>Paid from:</strong> [TEST] Kestrel&#39;s coins'])assert.ok(buy.includes(s),s);
  assert.equal(buy.includes('SHOP-X'),false,'no ids');
  const sale=plain(tradeCardHTML({kind:'shop-sale',shopName:'[TEST] Kettle',itemName:'Dagger',quantity:1,totalText:'1 gp',payTo:'purse',actorName:'[TEST] Kestrel',userName:'Alice'}));
  assert.match(sale,/Sold to \[TEST\] Kettle[\s\S]*Seller:<\/strong> Alice[\s\S]*Sold:<\/strong> Dagger ×1[\s\S]*Total:<\/strong> 1 gp[\s\S]*Paid into:<\/strong> the party purse/);
- const bank=plain(tradeCardHTML({kind:'bank-exchange',serviceName:'[TEST] Counting House',payFrom:'actor',payerName:'[TEST] Kestrel',userName:'Alice',from:'sp',to:'gp',give:20,fee:2,total:22,receive:2}));
- assert.match(bank,/Coins changed at \[TEST\] Counting House[\s\S]*Character:<\/strong> \[TEST\] Kestrel[\s\S]*Gave:<\/strong> 22 sp[\s\S]*Got:<\/strong> 2 gp[\s\S]*Fee:<\/strong> 2 sp/);
- assert.equal(tradeCardHTML({kind:'bank-exchange',serviceName:'B',payFrom:'purse',userName:'A',from:'cp',to:'gp',fee:0,total:100,receive:1}).includes('Fee'),false,'no fee line without a fee');
 });
 
 // ---- Integration through main.mjs ----
@@ -70,7 +67,6 @@ const pf=installPartyFund({modules,getStash:()=>[...actors].find(a=>a.id==='stas
 await import('../scripts/main.mjs');
 const trade=await import('../scripts/shop-buy.mjs');
 const sellMod=await import('../scripts/shop-sell.mjs');
-const svcMod=await import('../scripts/services.mjs');
 const gmView=await import('../scripts/shops.mjs');
 handlers.once.get('init')();handlers.once.get('ready')();
 const api=game.modules.get(ID).api.shops;
@@ -90,19 +86,16 @@ async function viaGM(user,call,type,exec){
  await as(user,()=>socketFn({type:'receipt',requestId:msg.requestId,userId:user.id,ok,message}));
  return p;
 }
-const use=(user,req)=>viaGM(user,()=>api.services.use(req),'service-use',svcMod.executeServiceUse);
 const buy=(user,req)=>viaGM(user,()=>api.buy(req),'shop-buy',trade.executeBuy);
 const sale=(user,req)=>viaGM(user,()=>api.sell(req),'shop-sell',sellMod.executeSell);
 const cards=()=>chat.filter(m=>String(m.content).includes('ag-merchants-trade'));
 const settle=()=>new Promise(r=>setTimeout(r,0));
 
-let KETTLE,BANK;
-test('setup: a shop that buys from players and a Bank, both shown to Alice only',async()=>{
+let KETTLE;
+test('setup: a shop that buys from players, shown to Alice only',async()=>{
  KETTLE=(await api.create({name:'[TEST] Kettle',buys:{enabled:true},lines:[{lineId:'ln_rope',priceCp:150,priceCoin:'sp',item:{name:'Rope',type:'loot',system:{quantity:1}}}]})).id;
- BANK=(await api.services.create({name:'[TEST] Counting House',service:{type:'bank',settings:{feePercent:10}}})).id;
  await set('playerAccessEnabled',true);await set('shopsEnabled',true);pf.enabled=true;
- await api.present(KETTLE,{mode:'users',userIds:['alice']});await api.present(BANK,{mode:'users',userIds:['alice']});
- assert.deepEqual(api.services.log(BANK),[],'a new bank has an empty log');
+ await api.present(KETTLE,{mode:'users',userIds:['alice']});
  kestrel.system.currency={cp:1000,sp:0,ep:0,gp:20,pp:0};
 });
 test('a player purchase posts one card, whispered to the buyer and the GM only (no public card)',async()=>{
@@ -120,62 +113,29 @@ test('a player sale posts a card to the seller and the GM',async()=>{
  const c=cards();assert.equal(c.length,1);assert.deepEqual(c[0].whisper,['alice','gm']);
  assert.match(plain(c[0].content),/Sold to \[TEST\] Kettle[\s\S]*Sold:<\/strong> \[TEST\] Dagger ×1[\s\S]*Total:<\/strong> 1 gp[\s\S]*Paid into:<\/strong> \[TEST\] Kestrel&#39;s coins/);
 });
-test('a bank exchange posts a card and writes the bank log (who, character, from, to, fee, time) on the GM Data page',async()=>{
- chat.length=0;const t0=Date.now();
- const msg=await use(alice,{serviceId:BANK,payFrom:'actor',actorId:'kestrel',from:'cp',to:'gp',receive:1,rev:api.services.get(BANK).rev});
- assert.equal(msg,'Changed 110 cp into 1 gp (fee 10 cp) for [TEST] Kestrel.');await settle();
- const c=cards();assert.equal(c.length,1);assert.deepEqual(c[0].whisper,['alice','gm']);
- assert.match(plain(c[0].content),/Coins changed at \[TEST\] Counting House[\s\S]*Gave:<\/strong> 110 cp[\s\S]*Got:<\/strong> 1 gp[\s\S]*Fee:<\/strong> 10 cp/);
- const log=api.services.log(BANK);assert.equal(log.length,1);
- const e=log[0];assert.deepEqual([e.kind,e.userName,e.payerName,e.from,e.to,e.total,e.receive,e.fee],['bank-exchange','Alice','[TEST] Kestrel','cp','gp',110,1,10]);
- assert.ok(e.realTime>=t0);
- const page=gmJ().pages.find(p=>p.flags?.[ID]?.service?.id===BANK);
- assert.equal(page.flags[ID].log.length,1,'stored with the bank on its GM Data page');assert.equal(gmJ().ownership.default,0,'which players cannot read');
- assert.equal(page.flags[ID].service.service.settings.feePercent,10,'the bank record is kept');
-});
-test('the bank log is refused to players in the API, and never reaches the Player View',async()=>{
- await as(alice,()=>assert.throws(()=>api.services.log(BANK),/^Error: GM only\.$/));
- await as(bob,()=>assert.throws(()=>api.services.log(BANK),/^Error: GM only\.$/));
- const view=viewJ().pages.find(p=>p.flags?.[ID]?.shopId===BANK);
- assert.equal(view.flags[ID].shopView.includes('bank-exchange'),false);assert.equal('log' in view.flags[ID],false);
-});
-test('chat down: purchase, sale and exchange still go through, nothing is rolled back, only a console warning',async()=>{
+test('chat down: purchase and sale still go through, nothing is rolled back, only a console warning',async()=>{
  const warns=[],was=console.warn;console.warn=(...a)=>warns.push(a.join(' '));chatDown=true;
  try{
-  const before=structuredClone(kestrel.system.currency),n=kestrel.items.length,logN=api.services.log(BANK).length;
+  const before=structuredClone(kestrel.system.currency),n=kestrel.items.length;
   await buy(alice,{shopId:KETTLE,lineId:'ln_rope',quantity:1,actorId:'kestrel',payFrom:'actor',payerId:'kestrel',rev:api.get(KETTLE).rev});
-  await use(alice,{serviceId:BANK,payFrom:'actor',actorId:'kestrel',from:'gp',to:'sp',receive:10,rev:api.services.get(BANK).rev});
   await settle();
   assert.equal(kestrel.items.length,n+1,'the rope stayed');
   assert.notDeepEqual(kestrel.system.currency,before,'the coins moved');
-  assert.equal(api.services.log(BANK).length,logN+1,'the exchange is logged');
   assert.ok(warns.some(w=>/Could not post the chat card: chat is down/.test(w)));
  }finally{chatDown=false;console.warn=was;}
 });
-test('a bank log write failure never undoes or refuses the exchange',async()=>{
- const page=gmJ().pages.find(p=>p.flags?.[ID]?.service?.id===BANK),orig=page.update,warns=[],was=console.warn;
- page.update=async()=>{throw Error('disk full');};console.warn=(...a)=>warns.push(a.join(' '));
- try{
-  const gp=kestrel.system.currency.gp;
-  const msg=await use(alice,{serviceId:BANK,payFrom:'actor',actorId:'kestrel',from:'cp',to:'sp',receive:1,rev:api.services.get(BANK).rev});
-  assert.match(msg,/^Changed/);assert.equal(kestrel.system.currency.gp,gp);
-  assert.ok(warns.some(w=>/Could not write the bank log: disk full/.test(w)));
- }finally{page.update=orig;console.warn=was;}
-});
-test(`the bank log keeps the last ${SHOP_LOG_CAP} entries; saving the bank keeps its log`,async()=>{
- for(let i=0;i<SHOP_LOG_CAP+5;i++)await gmView.queueShops(()=>gmView.appendServiceLog(BANK,{id:`x${i}`,kind:'bank-exchange',userName:'GM',payFrom:'actor',payerName:'[TEST] Wren',from:'gp',to:'sp',total:1,receive:10,fee:0,realTime:i}));
- const log=api.services.log(BANK);assert.equal(log.length,SHOP_LOG_CAP);assert.equal(log.at(-1).id,`x${SHOP_LOG_CAP+4}`);assert.equal(log[0].id,`x${5}`);
- await api.services.save({...api.services.get(BANK),flavour:'Brass scales.'});
- assert.equal(api.services.log(BANK).length,SHOP_LOG_CAP,'Save Changes does not touch the log');
-});
-test('GM editor: a labelled Log section (GM only) for a saved bank, newest first; none for a new service',async()=>{
- const app={tab:'shops',shopSub:'editor',shopSearch:'',shopSort:'location',shopDraft:gmView.draftFrom(api.services.get(BANK))};
- const html=gmView.shopsView(app);
- assert.match(html,/<h3 class="ag-section__title">Log · 200 <span class="ag-gm-flag">/);
- assert.match(html,/Players never see this log/);
- const first=html.indexOf('x204'),rows=[...html.matchAll(/<span class="ag-row__title">([^<]*)<\/span>/g)].map(m=>m[1]);
- assert.equal(rows[0],'GM ([TEST] Wren): 1 gp → 10 sp, no fee','newest first');assert.equal(first,-1,'no ids in the rows');
- const fresh={...app,shopDraft:gmView.draftFrom(null,{kind:'service'})};
- assert.equal(gmView.shopsView(fresh).includes('Log ·'),false);
- assert.equal(await as(alice,()=>gmView.shopsView(app)),'','players get no GM view');
+test('the Bank is retired: no services API, no entry in the GM list or editor, a stored service page is left alone and never reaches players',async()=>{
+ assert.equal(api.services,undefined);
+ const j=gmJ();
+ await j.createEmbeddedDocuments('JournalEntryPage',[{name:'[TEST] Counting House',type:'text',flags:{[ID]:{service:{schema:'ag-utilities-service/1',id:'SVC-TEST-COUNTING-HOUSE',kind:'service',name:'[TEST] Counting House',merchant:{name:'[TEST] Clerk'},service:{type:'bank',settings:{feePercent:10}},presented:{mode:'all',userIds:[]},rev:1},log:[{id:'x1',kind:'bank-exchange'}]}}}]);
+ const stored=()=>gmJ().pages.find(p=>p.flags?.[ID]?.service?.id==='SVC-TEST-COUNTING-HOUSE');
+ const before=JSON.stringify(stored().flags);
+ assert.deepEqual(api.list().map(s=>s.id),[KETTLE],'the old record is not a shop');
+ await trade.syncPlayerView();
+ assert.equal(viewJ().pages.some(p=>p.flags?.[ID]?.shopId==='SVC-TEST-COUNTING-HOUSE'),false,'players get no page for it');
+ assert.equal(await as(alice,()=>trade.forMe().some(v=>v.id==='SVC-TEST-COUNTING-HOUSE')),false);
+ const html=gmView.shopsView({tab:'shops',shopSub:'list',shopSearch:'',shopSort:'location'});
+ assert.doesNotMatch(html,/Bank|Counting House|shop-new-service/);
+ assert.equal(JSON.stringify(stored().flags),before,'the stored page is untouched, never deleted');
+ await assert.rejects(()=>api.present('SVC-TEST-COUNTING-HOUSE',{mode:'all'}),/no longer exists/,'the GM cannot present it either');
 });

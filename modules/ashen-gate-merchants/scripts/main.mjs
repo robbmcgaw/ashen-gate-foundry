@@ -1,5 +1,5 @@
 /**
- * Ashen Gate | Merchants. Shops, services, banks and merchant lists, merchant tokens, buying and selling, the GM's shop log and the
+ * Ashen Gate | Merchants. Shops and merchant lists, merchant tokens, buying and selling, the GM's shop log and the
  * shop importer, moved out of Ashen Gate | Utilities. Independent module: it needs only dnd5e. The Party Fund (a shop paying from, or
  * into, the party purse), Locations, General Manager, the Dock and the Character Hub are optional and feature-detected. Settings and
  * shop records live under this module's id; what Utilities saved is read, never changed (legacy-import.mjs).
@@ -9,7 +9,6 @@ import {electrumOn, electrumFollows} from './electrum.mjs';
 import {shopsApi, shopsView, shopsFooter, bindShops, handleShops, shopHooks, shopsDirty} from './shops.mjs';
 import {configureTrade, tradeApi, tradeHooks, playerShopsView, bindPlayerShops, accessFor, shopsVisible, shopsOn, shopVoteRequired, refreshShopWindows, executeBuy, syncPlayerView, handleTrade, tradeSocketHandlers} from './shop-buy.mjs';
 import {executeSell} from './shop-sell.mjs';
-import {servicesApi, executeServiceUse} from './services.mjs';
 import {merchantsApi, migrateLists} from './merchant-lists.mjs';
 import {importApi} from './shop-import.mjs';
 import {merchantLinkApi} from './merchant-link.mjs';
@@ -170,11 +169,10 @@ Hooks.once('ready', () => {
     version: VERSION, contract: 'ag-merchants/0.1', open,
     playerAccess: {contract: 'ag-player-access/1', getState: () => ({contract: 'ag-player-access/1', moduleId: ID, audience: 'player', playerAccessEnabled: game.settings.get(ID, 'playerAccessEnabled'), configurable: true}),
       setEnabled: async enabled => { if (!isGM()) throw Error('GM only.'); if (typeof enabled !== 'boolean') throw TypeError('Boolean required.'); await game.settings.set(ID, 'playerAccessEnabled', enabled); return m.api.playerAccess.getState(); }},
-    shops: {...shopsApi(), ...tradeApi(), ...importApi(), services: servicesApi(), merchants: merchantsApi(), merchantTokens: {contract: 'ag-merchants-merchant-tokens/1', status: merchantTokenStatus, ...merchantLinkApi()}}
+    shops: {...shopsApi(), ...tradeApi(), ...importApi(), merchants: merchantsApi(), merchantTokens: {contract: 'ag-merchants-merchant-tokens/1', status: merchantTokenStatus, ...merchantLinkApi()}}
   };
   gmHandlers['shop-buy'] = async (msg, user) => executeBuy(msg, user);
   gmHandlers['shop-sell'] = async (msg, user) => executeSell(msg, user);
-  gmHandlers['service-use'] = async (msg, user) => executeServiceUse(msg, user);
   Object.assign(pollHandlers, POLL_HANDLER_CODE, tradeSocketHandlers);
   game.socket?.on?.(SOCKET, (msg, senderId) => { void onSocket(msg, senderId).catch(error); });
   configureTrade(tradeContext());
@@ -185,7 +183,7 @@ Hooks.once('ready', () => {
   Hooks.on('updateUser', refreshWindows);
   Hooks.on(`${LEGACY_ID}.electrumChanged`, on => Hooks.callAll(`${ID}.electrumChanged`, on === true));
   Hooks.on('ashen-gate-party-fund.electrumChanged', on => Hooks.callAll(`${ID}.electrumChanged`, on === true));
-  // One GM client writes. The first time only: copy what Utilities saved (shops, services, lists, logs, settings).
+  // One GM client writes. The first time only: copy what Utilities saved (shops, lists, logs, settings).
   if (isGM() && coordinatorIsMe()) {
     void firstLegacyImport().then(async r => { if (r && !r.nothing) { await syncPlayerView().catch(() => {}); ui.notifications?.info(`Merchants: copied ${r.summary} from Utilities.`); } }).catch(e => console.warn(`[${ID}] Could not copy from Utilities: ${e?.message ?? e}`));
     void migrateLists().catch(e => console.warn(`[${ID}] Could not update merchant lists: ${e?.message ?? e}`));

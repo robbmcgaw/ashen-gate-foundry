@@ -6,17 +6,16 @@
    it out all or nothing: A items, B coins, C shop page, D history. Each failure puts the earlier steps back. ---- */
 import {ID,merchantActorUuidsOf,isLevelBackup,escapeHTML as E,COIN_LABELS,coinChoices,shownCoins,strandedElectrum,coinsText,readCoins,projectShop,planShopPayment,checkPurchase,
  shopPurchaseEntry,shopPriceText,SHOP_REFUSALS,CONSENT_TIMEOUT_MS,consentVoters,createPoll,initials,shopLineName,purchaseCount,purchaseItemData,
- nothingCharged,purchaseText,presentedOwnership,quotePurchase,projectService,projectMerchantList,entrySummary,tradeCardHTML,coinStripHTML,coinChipsHTML,groupByCategory,normalizeMerchantList,audiencePresented} from './core.mjs';
+ nothingCharged,purchaseText,presentedOwnership,quotePurchase,projectMerchantList,entrySummary,tradeCardHTML,coinStripHTML,coinChipsHTML,groupByCategory,normalizeMerchantList,audiencePresented} from './core.mjs';
 import {electrumOn} from './electrum.mjs';
 import {itemButton} from './item-tips.mjs';
 import {isTestPlayer} from './ag-test-players.mjs';
 import {shopsFolderId} from './folder-nesting.mjs';
 import {focusKey,restoreFocus,refocusSoon,guardKeys} from './ui-parts.mjs';
-import {readAll,mustGet,writeShop,queueShops,appendLog,norm,locationsApi,randomId,purseDialog,button,icon,tip,writeService,readMeta} from './shops.mjs';
+import {readAll,mustGet,writeShop,queueShops,appendLog,norm,locationsApi,randomId,purseDialog,button,icon,tip,readMeta} from './shops.mjs';
 import {confirmDialog,formDialog,choiceDialog} from './ag-dialogs.mjs';
 import {windowSize,subTabs,tabPanelAttrs,fold,bindFolds,bindRadioGroups,uiState} from './ag-html.mjs';
 import {modeSwitch,sellViewHTML,sellFlow,sellDrop,quoteSell,sell} from './shop-sell.mjs';
-import {servicesAll,serviceViewHTML,bindServiceView,UNKNOWN_TYPE} from './services.mjs';
 
 export const VIEW_STORE='shops-player',VIEW_JOURNAL_NAME='Merchants Shops (Player View)';
 const SOCKET=`module.${ID}`;
@@ -59,12 +58,10 @@ function revealedPlaceInfo(id){
  try{const l=api.listLocations({revealedOnly:true}).find(x=>x?.id===id);return l&&l.revealed===true&&l.audience?.mode!=='selected'?{name:l.published?.name||l.name||null,key:l.pinKey??''}:none;}catch{return none;}
 }
 export const projectionOf=shop=>{const p=revealedPlaceInfo(shop.locationId);return projectShop(shop,{electrum:electrum(),locationName:p.name,placeKey:p.key,typeLabel});};
-/** 0.20.0: a service's player view; null for a type this version doesn't know (never shown to players). */
-export const serviceProjectionOf=svc=>{if(!svc?.known)return null;const p=revealedPlaceInfo(svc.locationId);return projectService(svc,{locationName:p.name,placeKey:p.key});};
-/** Shops and known services shown to someone right now (GM data). */
-const presentedRecords=()=>[...readAll().filter(s=>s.presented).map(s=>({rec:s,view:projectionOf(s)})),...servicesAll().filter(s=>s.presented&&s.known).map(s=>({rec:s,view:serviceProjectionOf(s)}))].filter(x=>x.view);
-/** The projection of a saved shop or known service by id, for a merchant list; null when missing or unknown. */
-function projectAny(id){const shop=readAll().find(s=>s.id===id);if(shop)return projectionOf(shop);const svc=servicesAll().find(s=>s.id===id);return svc?serviceProjectionOf(svc):null;}
+/** Shops shown to someone right now (GM data). */
+const presentedRecords=()=>readAll().filter(s=>s.presented).map(s=>({rec:s,view:projectionOf(s)})).filter(x=>x.view);
+/** The projection of a saved shop by id, for a merchant list; null when missing (a retired service id reads as missing). */
+function projectAny(id){const shop=readAll().find(s=>s.id===id);return shop?projectionOf(shop):null;}
 /** 0.25.0: merchant lists shared with the party or chosen players, with who may read each one. */
 const sharedLists=()=>readMeta().lists.map(l=>{try{return normalizeMerchantList(l);}catch{return null;}}).filter(l=>l&&audiencePresented(l.audience))
  .map(l=>({audience:l.audience,view:projectMerchantList(l,{project:projectAny,locationName:revealedPlace(l.locationId)})}));
@@ -93,7 +90,7 @@ export function syncPlayerView(){
    flags:{[ID]:{shopId:rec.id,shopView:JSON.stringify(view)}}}]));
   // 0.20.0: a shown merchant list is one page (read only; it never lets anyone buy). 0.25.0: readable by the whole
   // party or only by the chosen players.
-  // 0.47.0: which Actors run a shop or service (uuids only; no shop id, name or state), so a player's double-click on that merchant's
+  // 0.47.0: which Actors run a shop (uuids only; no shop id, name or state), so a player's double-click on that merchant's
   // token can say "The shop is closed." Readable by every player; a shop that is not shown stays invisible.
   const linked=merchantLinkedUuids();
   if(linked.length)want.set(MERCHANT_INDEX_ID,{name:'Merchant tokens',type:'text',text:{content:VIEW_TEXT},ownership:presentedOwnership({mode:'all',userIds:[]},ids,levels()),flags:{[ID]:{shopId:MERCHANT_INDEX_ID,merchantIndex:JSON.stringify(linked)}}});
@@ -124,8 +121,8 @@ export function scheduleSync(){
 
 /* ---------- Reading (player or GM) ---------- */
 const parseView=(p,key='shopView')=>{try{return JSON.parse(p.flags?.[ID]?.[key]||'null');}catch{return null;}};
-/** 0.47.0: the Actors linked to a shop or service ('Actor.<id>', sorted, no repeats), from the GM's records. */
-export const merchantLinkedUuids=()=>[...new Set([...readAll(),...servicesAll().filter(s=>s.known)].flatMap(r=>merchantActorUuidsOf(r)))].sort();
+/** 0.47.0: the Actors linked to a shop ('Actor.<id>', sorted, no repeats), from the GM's records. */
+export const merchantLinkedUuids=()=>[...new Set(readAll().flatMap(r=>merchantActorUuidsOf(r)))].sort();
 export const MERCHANT_INDEX_ID='MERCHANT-TOKENS';
 /** 0.47.0: the Actor uuids that have a merchant token, as this user may know them: the GM's own records, or the index page the GM shares. Never throws. */
 export function merchantIndex(){
@@ -137,7 +134,7 @@ export function merchantIndex(){
   return new Set(Array.isArray(list)?list.filter(u=>typeof u==='string'):[]);
  }catch{return new Set();}
 }
-/** Projections of the shops and services presented to this user. A player reads only the pages Foundry lets them observe. */
+/** Projections of the shops presented to this user. A player reads only the pages Foundry lets them observe. */
 export function forMe(){
  if(isGM())return presentedRecords().map(x=>x.view);
  playerGate();
@@ -182,13 +179,11 @@ export function quote(req={}){
 }
 
 /* ---------- Present (GM) ---------- */
-/** 0.20.0: a shop or a service by id (GM data), with how to store it again. */
+/** 0.20.0: a shop by id (GM data). */
 export function getRecord(id){
- if(String(id).startsWith('SVC-')){const s=servicesAll().find(x=>x.id===id);if(!s)throw Error('That service no longer exists.');return s;}
  return mustGet(id);
 }
 export async function writeRecord(old,patch){
- if(old.kind==='service'){const {known,...rec}=old;const next={...rec,...patch};if('merchantActorUuids' in patch)delete next.merchantActorUuid;await writeService(next);return next;}
  const next=norm({...old,...patch});await writeShop(next);return next;
 }
 async function present(id,{mode='all',userIds=[]}={}){
@@ -196,7 +191,7 @@ async function present(id,{mode='all',userIds=[]}={}){
  if(!['all','users'].includes(mode))throw Error("Present to 'all' players or to chosen 'users'.");
  const known=new Set(players().map(u=>u.id)),ids=mode==='users'?[...new Set([].concat(userIds??[]))].filter(u=>known.has(u)):[];
  if(mode==='users'&&!ids.length)throw Error('Choose at least one player.');
- const shop=await queueShops(async()=>{const old=getRecord(id);if(old.kind==='service'&&!old.known)throw Error(`${UNKNOWN_TYPE}: this Merchants version can't show it to players.`);
+ const shop=await queueShops(async()=>{const old=getRecord(id);
   return writeRecord(old,{presented:{mode,userIds:ids,since:Date.now(),by:game.user?.id??null}});});
  await syncPlayerView();
  // No shop id or name in the broadcast: a player it isn't shown to learns nothing.
@@ -211,7 +206,7 @@ async function stopShowing(id){
 }
 /**
  * 0.25.0, for merchant lists: several Present / Stop showing changes in one go (`presented` null stops showing), then
- * one player-view rebuild and one ping. A missing record or a service type this version doesn't know is skipped with
+ * one player-view rebuild and one ping. A missing record is skipped with
  * the reason; the rest go ahead. Returns {changed: [{id, name, presented}], skipped: [{id, reason}]}.
  */
 export async function setPresentations(changes=[]){
@@ -221,7 +216,6 @@ export async function setPresentations(changes=[]){
   for(const {id,presented:p} of changes){
    try{
     const old=getRecord(id);
-    if(p&&old.kind==='service'&&!old.known)throw Error(`${UNKNOWN_TYPE}: this Merchants version can't show it to players.`);
     const next=p?{mode:p.mode==='users'?'users':'all',userIds:p.mode==='users'?[...new Set(p.userIds??[])].filter(u=>known.has(u)):[],since:old.presented?.since??Date.now(),by:game.user?.id??null}:null;
     if(next?.mode==='users'&&!next.userIds.length)throw Error('Choose at least one player.');
     if(JSON.stringify(old.presented?{mode:old.presented.mode,userIds:old.presented.userIds}:null)===JSON.stringify(next?{mode:next.mode,userIds:next.userIds}:null))continue;
@@ -234,7 +228,7 @@ export async function setPresentations(changes=[]){
  if(all||pinged.size)emitPresented(all?'all':[...pinged]);
  return {changed,skipped};
 }
-function presented(){gmOnly();return [...readAll(),...servicesAll()].filter(s=>s.presented).map(s=>({id:s.id,name:s.name,presented:clone(s.presented)}));}
+function presented(){gmOnly();return readAll().filter(s=>s.presented).map(s=>({id:s.id,name:s.name,presented:clone(s.presented)}));}
 const userLabel=u=>{const chars=[...(game.actors??[])].filter(a=>a.type==='character'&&a.testUserPermission?.(u,'OWNER')).map(a=>a.name);return `${u.name}${chars.length?` (${chars.join(', ')})`:''}${u.active?'':' · not logged in'}`;};
 /** GM dialog: All players, or Chosen players with their characters. */
 export async function presentDialog(id){
@@ -242,8 +236,8 @@ export async function presentDialog(id){
  if(!pl.length)throw Error('There are no player users yet.');
  const form=await formDialog(`Present ${s.name}`,[
   {name:'mode',label:'Show to',type:'select',value:'all',options:[{value:'all',label:'All players (also players who log in later)'},{value:'users',label:'Chosen players (tick them below)'}]},
-  {name:'users',label:'Chosen players',type:'checklist',options:pl.map(u=>({value:u.id,label:userLabel(u)})),hint:s.kind==='service'?'Only these players see the service and can use it, until you click Stop showing.':'Only these players see the shop and can buy from it, until you click Stop showing.'}
- ],{ok:s.kind==='service'?'Present service':'Present shop'});
+  {name:'users',label:'Chosen players',type:'checklist',options:pl.map(u=>({value:u.id,label:userLabel(u)})),hint:'Only these players see the shop and can buy from it, until you click Stop showing.'}
+ ],{ok:'Present shop'});
  if(!form)return null;
  return present(id,{mode:form.mode==='users'?'users':'all',userIds:[].concat(form.users??[])});
 }
@@ -278,7 +272,7 @@ function gate(r,user){
 }
 export const whisper=(content,ids)=>ChatMessage.create({content,whisper:[...new Set(ids)],speaker:{alias:'Merchants'}});
 /**
- * 0.22.0: the purchase, sale or bank card, whispered to the player who made it and the GM (never public). Called
+ * 0.22.0: the purchase or sale card, whispered to the player who made it and the GM (never public). Called
  * without waiting after the change is done: a chat failure is only a console warning, never a refusal or a rollback.
  */
 export function postTradeCard(entry,user){
@@ -410,7 +404,6 @@ export function waresHTML(view,opts){
 export const empty=(title,text)=>`<div class="ag-empty">${icon('fa-store')}<p class="ag-empty__title">${E(title)}</p><p class="ag-empty__text">${E(text)}</p></div>`;
 /** One presented shop as the buyer sees it (the shop window). `state.actorId`: whose coins the strip shows. */
 export function shopViewHTML(view,state={}){
- if(view.kind==='service')return serviceViewHTML(view,state);
  const ro=state.readOnly===true,ep=electrum(),chars=receivers(),actor=chars.find(a=>a.id===state.actorId)??chars[0]??null,purse=readablePurse();
  const meta=[view.merchant?.name,view.location?.name].filter(Boolean).map(E).join(' · ');
  const head=`<header class="agm-shop-head">${portrait(view.merchant)}<div class="agm-shop-head__text"><h2>${E(view.name)}</h2>${meta?`<p class="agm-note">${meta}</p>`:''}${view.flavour?`<p>${E(view.flavour)}</p>`:''}</div>${ro?`<span class="ag-badge">${icon('fa-book-open')} Browsing only</span>`:`<span class="ag-badge ag-badge--ok">${icon('fa-door-open')} Open for you</span>`}</header>`;
@@ -435,13 +428,13 @@ const entryRow=(v,end)=>`<li class="ag-row agm-shop-row">${avatar(v)}<div class=
 function openShopsHTML(){
  let views;try{views=forMe();}catch(e){return empty('Shops are closed',e.message);}
  if(!views.length)return empty('No shops open for you','When your GM shows you a shop, it opens here and in its own window.');
- return `<h3 class="ag-eyebrow">Open shops · ${views.length}</h3><ul class="ag-rows">${views.map(v=>entryRow(v,button('shop-view',v.kind==='service'?'Open':'Open shop',{kind:'sm',ic:'fa-store',attrs:`data-shop="${E(v.id)}" aria-label="Open ${E(v.name)}"`}))).join('')}</ul>`;
+ return `<h3 class="ag-eyebrow">Open shops · ${views.length}</h3><ul class="ag-rows">${views.map(v=>entryRow(v,button('shop-view','Open shop',{kind:'sm',ic:'fa-store',attrs:`data-shop="${E(v.id)}" aria-label="Open ${E(v.name)}"`}))).join('')}</ul>`;
 }
 /** 0.20.0: the lists the GM shares, read only. 0.25.0: an entry presented to this user is Open (Open shop), any other is Closed (Look inside, read only). */
 function merchantListHTML(){
  let lists,open;try{lists=browse();open=new Set(forMe().map(v=>v.id));}catch(e){return empty('Shops are closed',e.message);}
  if(!lists.length)return empty('No merchant lists yet',"Your GM hasn't shared a merchant list.");
- return lists.map(l=>`<section class="agm-shop-group"><h3 class="ag-eyebrow">${E([l.name,l.location?.name].filter(Boolean).join(' · '))} · ${l.entries.length}</h3>${l.entries.length?`<ul class="ag-rows">${l.entries.map(v=>entryRow(v,open.has(v.id)?`<span class="ag-badge ag-badge--ok">${icon('fa-door-open')} Open</span>${button('shop-view',v.kind==='service'?'Open':'Open shop',{kind:'sm',ic:'fa-store',attrs:`data-shop="${E(v.id)}" aria-label="Open ${E(v.name)}"`})}`
+ return lists.map(l=>`<section class="agm-shop-group"><h3 class="ag-eyebrow">${E([l.name,l.location?.name].filter(Boolean).join(' · '))} · ${l.entries.length}</h3>${l.entries.length?`<ul class="ag-rows">${l.entries.map(v=>entryRow(v,open.has(v.id)?`<span class="ag-badge ag-badge--ok">${icon('fa-door-open')} Open</span>${button('shop-view','Open shop',{kind:'sm',ic:'fa-store',attrs:`data-shop="${E(v.id)}" aria-label="Open ${E(v.name)}"`})}`
   :`<span class="ag-badge">${icon('fa-door-closed')} Closed</span>${button('shop-view','Look inside',{kind:'sm',ic:'fa-eye',attrs:`data-shop="${E(v.id)}" aria-label="Look inside ${E(v.name)}"`})}`)).join('')}</ul>`:'<p class="ag-field__hint">Nothing on this list yet.</p>'}</section>`).join('');
 }
 /** The player's Shops tab: Open shops (presented to this user) and Merchant lists (read only). 0.26.0: kit sub-tabs. */
@@ -494,7 +487,7 @@ function shopWindowClass(){
  if(ShopWindowClass)return ShopWindowClass;
  ShopWindowClass=class extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS={classes:['ag-app','ag-merchants','agm-shop-window'],window:{title:'Shop',resizable:true,minimizable:true},position:{width:560,height:640}};
-  constructor(shopId){super({id:`ashen-gate-merchants-shop-${String(shopId).toLowerCase()}`,position:windowSize(ShopWindowClass.DEFAULT_OPTIONS.position)});this.shopId=shopId;this.actorId='';this.mode='buy';this.payTo='actor';this.readOnly=false;this.bank={};}
+  constructor(shopId){super({id:`ashen-gate-merchants-shop-${String(shopId).toLowerCase()}`,position:windowSize(ShopWindowClass.DEFAULT_OPTIONS.position)});this.shopId=shopId;this.actorId='';this.mode='buy';this.payTo='actor';this.readOnly=false;}
   /** The live view when this shop is presented to the user, else its read-only view from a shown merchant list. */
   current(){let v=null,ro=false;try{v=viewOf(this.shopId);if(!v){v=browseViewOf(this.shopId);ro=Boolean(v);}}catch{v=null;}return {v,ro};}
   get title(){return this.current().v?.name??'Shop';}
@@ -503,8 +496,6 @@ function shopWindowClass(){
   // to Buy… / Sell… after their dialogs.
   _replaceHTML(html,content){const active=globalThis.document?.activeElement,key=active&&content.contains?.(active)?focusKey(active):null;
    content.innerHTML=html;guardKeys(content);
-   // 0.20.0: a service's own controls (the Bank form).
-   if(!this.readOnly){const {v}=this.current();if(v?.kind==='service')bindServiceView(this,content,v,()=>this.render().catch(ctx.error??console.error));}
    bindFolds(content,uiState(ID));
    content.querySelector('[data-shop-actor]')?.addEventListener('change',e=>{this.actorId=e.target.value;this.render().catch(ctx.error??console.error);});
    for(const b of content.querySelectorAll('[data-action="shop-buy"]'))b.addEventListener('click',()=>{if(b.disabled)return;const k=focusKey(b);b.disabled=true;buyFlow(b.dataset.shop,b.dataset.lineId,{actorId:this.actorId}).finally(()=>{b.disabled=false;refocusSoon(content,[k]);});});
@@ -516,7 +507,7 @@ function shopWindowClass(){
    for(const b of content.querySelectorAll('[data-action="shop-sell"]'))b.addEventListener('click',()=>{if(b.disabled)return;const k=focusKey(b);b.disabled=true;sellFlow(b.dataset.shop,seller(),b.dataset.itemId,{payTo:this.payTo}).finally(()=>{b.disabled=false;refocusSoon(content,[k]);});});
    const body=content.querySelector('.agm-shop-window__body');
    if(body){
-    for(const g of body.querySelectorAll('[role="radiogroup"]'))bindRadioGroups(g); // Buy / Sell, Coins go to, the Bank's Whose coins: arrow keys (new nodes on every render)
+    for(const g of body.querySelectorAll('[role="radiogroup"]'))bindRadioGroups(g); // Buy / Sell, Coins go to: arrow keys (new nodes on every render)
     body.addEventListener('dragover',ev=>ev.preventDefault());
     body.addEventListener('drop',ev=>{ev.preventDefault();let v=null;try{v=viewOf(this.shopId);}catch{v=null;}
      if(!v){ui.notifications?.warn('Ask the GM to open this.');return;}
@@ -572,8 +563,8 @@ export async function handleTrade(app,action,b,{render}){
  if(action==='shop-view'){await openShop(b.dataset.shop);return true;}
  if(action==='shop-present'){gmOnly();const s=await presentDialog(b.dataset.shop);if(s)ui.notifications?.info(`${s.name} is shown to ${s.presented.mode==='all'?'all players':`${s.presented.userIds.length} ${s.presented.userIds.length===1?'player':'players'}`}.`);await render();return true;}
  if(action==='shop-stop'){
-  gmOnly();const s=getRecord(b.dataset.shop),svc=s.kind==='service';
-  if(!await confirmDialog(svc?`Stop showing ${s.name}? Players can no longer use it. Its settings stay as they are.`:`Stop showing ${s.name}? Players can no longer see it or buy from it. Its items, stock and coins stay as they are.`,{title:svc?'Stop showing this service?':'Stop showing this shop?',yes:'Stop showing'}))return true;
+  gmOnly();const s=getRecord(b.dataset.shop);
+  if(!await confirmDialog(`Stop showing ${s.name}? Players can no longer see it or buy from it. Its items, stock and coins stay as they are.`,{title:'Stop showing this shop?',yes:'Stop showing'}))return true;
   await stopShowing(s.id);ui.notifications?.info(`${s.name} is no longer shown to players.`);await render();return true;
  }
  return false;

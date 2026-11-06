@@ -1,6 +1,6 @@
-/** Ashen Gate | Merchants: pure rules for shops, services, merchant lists, the party purse and coin exchange. No Foundry globals. */
+/** Ashen Gate | Merchants: pure rules for shops, merchant lists, the party purse and coin exchange. No Foundry globals. */
 export const ID = 'ashen-gate-merchants';
-export const VERSION = '0.1.4';
+export const VERSION = '0.2.0';
 /** The namespace these records lived under before Shops and Party Fund became their own module (Ashen Gate | Utilities up to 0.48.1). Read only. */
 export const LEGACY_ID = 'ashen-gate-utilities';
 export const escapeHTML = x => String(x ?? '').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -80,8 +80,8 @@ export const shownCoins = (coins, electrum = true) => (electrum || strandedElect
 /* ---- 0.15.0: shops. Pure rules for the coming Shopping feature (no UI, nothing saved yet). All money is whole copper.
    While electrum is off, ep is never spent, counted, shown or given; ep a balance already holds is left alone. Change is
    never given in ep. Selling to a shop follows design §7c (S1–S9). ---- */
-export const SHOP_ID_PREFIXES = Object.freeze(['SHOP', 'SVC', 'MLIST']);
-export const SHOP_SCHEMA = 'ag-utilities-shop/1', SERVICE_SCHEMA = 'ag-utilities-service/1';
+export const SHOP_ID_PREFIXES = Object.freeze(['SHOP', 'MLIST']);
+export const SHOP_SCHEMA = 'ag-utilities-shop/1';
 export const LINE_FLAVOUR_MAX = 300, SHOP_FLAVOUR_MAX = 1000, MERCHANT_NAME_MAX = 120;
 export const NOT_WHOLE_CP = "That price isn't a whole number of copper.";
 export const NO_CHANGE = "The merchant can't make change for this. Pay with the other purse, or ask the GM.";
@@ -131,7 +131,7 @@ export function shopPriceText(cp, coin = 'gp', {electrum = false} = {}) {
 /** "2 gp 5 sp", largest coin first; "nothing" for none. */
 export const coinsText = coins => byValueDesc(COINS).filter(c => Number(coins?.[c]) > 0).map(c => `${coins[c]} ${c}`).join(' ') || 'nothing';
 /*
- * 0.24.0: the shared coin markup. Every place that shows coins (shop and merchant purses, the party purse, the Bank,
+ * 0.24.0: the shared coin markup. Every place that shows coins (shop and merchant purses, the party purse,
  * prices, previews and chat cards) uses these, so styles/merchants.css gives every coin the same icon, metal glow and
  * centred text. Electrum appears only where the caller shows it (shownCoins: while Use electrum is on, or dimmed
  * while a purse still holds some).
@@ -220,7 +220,7 @@ export const merchantActorRef = a => {
   return uuid || id ? {uuid, id, name: str(a.name, MERCHANT_NAME_MAX) ?? ''} : null;
 };
 /**
- * 0.47.0 merchant tokens: the world Actor ('Actor.<id>') whose token opens this shop or service. Lives on the shop record only (Merchants owns
+ * 0.47.0 merchant tokens: the world Actor ('Actor.<id>') whose token opens this shop. Lives on the shop record only (Merchants owns
  * shop state), never as a flag on the Actor, and never in the import file or the export (a world uuid is not canonical). A missing field
  * means no link. A bad value is refused with a plain message; nothing is guessed.
  */
@@ -231,9 +231,9 @@ export const merchantActorUuidOf = v => {
   if (!MERCHANT_ACTOR_UUID_RE.test(s)) throw Error('The merchant token Actor must be an Actor from the Actors sidebar.');
   return s;
 };
-/** The shop or service (other than `exceptId`) already linked to this Actor, or null. */
+/** The shop (other than `exceptId`) already linked to this Actor, or null. */
 /**
- * 0.48.0: a shop or service can be fronted by several Actors, so the link is a list, `merchantActorUuids`. The 0.47.0 single field
+ * 0.48.0: a shop can be fronted by several Actors, so the link is a list, `merchantActorUuids`. The 0.47.0 single field
  * `merchantActorUuid` is still read as a one-item list (no migration); every new write stores the list and drops the single field.
  * This reader never throws and returns the valid world uuids, no repeats, list first.
  */
@@ -249,10 +249,10 @@ export const merchantActorListOf = raw => {
   for (const u of [...(raw?.merchantActorUuids ?? []), raw?.merchantActorUuid]) { const v = merchantActorUuidOf(u); if (v && !out.includes(v)) out.push(v); }
   return out;
 };
-/** The shop or service (other than `exceptId`) already linked to this Actor, or null. */
+/** The shop (other than `exceptId`) already linked to this Actor, or null. */
 export const merchantLinkOwner = (records, uuid, exceptId = null) => (uuid ? (records ?? []).find(r => r && r.id !== exceptId && merchantActorUuidsOf(r).includes(uuid)) ?? null : null);
 /**
- * 0.48.0: the canonical NPC ids (NPC-*) of the people who run a shop or service, from the pack record's own structured data: every
+ * 0.48.0: the canonical NPC ids (NPC-*) of the people who run a shop, from the pack record's own structured data: every
  * `related` ref whose target_id starts with NPC-, in order, no repeats. Kept on the record as `merchantNpcIds`; never read from a name.
  * Used only by "Link merchant actors…". [] when there are none; a malformed NPC- id is refused with a plain message.
  */
@@ -272,10 +272,10 @@ export const merchantNpcIdListOf = v => {
 /** The merchant NPC ids a pack record names in its refs ({relation:'related', target_id:'NPC-…'}). Other relations and ids are ignored. */
 export const npcIdsFromRefs = refs => merchantNpcIdListOf((Array.isArray(refs) ? refs : []).filter(r => r?.relation === 'related' && typeof r.target_id === 'string' && r.target_id.startsWith('NPC-')).map(r => r.target_id));
 /**
- * 0.48.0: the plan for "Link merchant actors…". For every shop or service, the world Actors it should be fronted by that it does not have
+ * 0.48.0: the plan for "Link merchant actors…". For every shop, the world Actors it should be fronted by that it does not have
  * yet, from structured data only: (a) the Actor reference note the editor keeps (merchant.actor.uuid) when it is a world Actor that still
  * exists, (b) every merchantNpcIds entry matched to the world Actors carrying that General Manager source id. Nothing is guessed from a name.
- * Linking only ever adds: Actors a shop already has stay. `records` are shops and known services; `actorByUuid(uuid)` gives a world Actor or
+ * Linking only ever adds: Actors a shop already has stay. `records` are shops; `actorByUuid(uuid)` gives a world Actor or
  * null; `actorsByNpcId(id)` the world Actors with that source id. Never writes. A row exists for each record with something to add or say:
  * {id, kind, name, merchantName, status: 'ready' | 'skipped' | 'unmatched', actors: [{uuid, name, source: 'editor' | 'npc-id'}], notes: [], reason}.
  * 'ready' has at least one Actor to add (notes name any others left out and why); 'skipped' had candidates but every one was refused;
@@ -302,7 +302,7 @@ export function planMerchantLinks(records, {actorByUuid = () => null, actorsByNp
       if (!hit.length) { missing.push(id); continue; }
       add(hit[0], 'npc-id');
     }
-    const row = {id: r.id, kind: r.kind === 'service' ? 'service' : 'shop', name: r.name ?? '', merchantName: r.merchant?.name ?? '', status: 'unmatched', actors: cands, notes, reason: ''};
+    const row = {id: r.id, kind: 'shop', name: r.name ?? '', merchantName: r.merchant?.name ?? '', status: 'unmatched', actors: cands, notes, reason: ''};
     if (cands.length) { for (const id of missing) notes.push(`NPC ${id} is not in this world.`); rows.push(row); continue; }
     if (have.length) continue; // already fronted, nothing to add
     row.reason = ambiguous ? notes.join(' ') : ids.length ? (ids.length === 1 ? 'NPC not in this world.' : 'None of its NPCs are in this world.') : noteMissing || 'No NPC id on this shop.';
@@ -326,7 +326,7 @@ export function planMerchantLinks(records, {actorByUuid = () => null, actorsByNp
   }
   return {rows, linked: all.filter(r => merchantActorUuidsOf(r).length && !rows.some(x => x.id === r.id)).length};
 }
-/** Throws a plain message when another shop or service already uses this Actor. One Actor, one shop. */
+/** Throws a plain message when another shop already uses this Actor. One Actor, one shop. */
 export function assertMerchantLinkFree(records, record) {
   for (const u of merchantActorUuidsOf(record)) {
     const owner = merchantLinkOwner(records, u, record?.id);
@@ -368,23 +368,6 @@ export function normalizeShop(raw = {}, {electrum = false} = {}) {
     buys: {enabled: b.enabled === true, percent, types: [...new Set((Array.isArray(b.types) ? b.types : []).filter(t => typeof t === 'string' && t))]}, lines};
 }
 
-/* Services: one registry entry per type. Only the Bank for now. */
-export const BANK_DEPRECATED = 'Bank services are deprecated (exchange only): players change coins in the Party Fund module. A Bank still imports and works.';
-export const SERVICE_TYPES = Object.freeze({
-  // 0.25.0: deprecated. Players change coins in the Party Fund module; a Bank keeps importing and working (exchange only).
-  bank: Object.freeze({id: 'bank', label: 'Bank', defaults: () => ({feePercent: 0}), deprecated: BANK_DEPRECATED,
-    checkSettings(s = {}) {
-      const fee = s.feePercent === undefined ? 0 : Number(s.feePercent);
-      if (!Number.isInteger(fee) || fee < 0 || fee > 50) throw Error('The bank fee must be a whole number from 0 to 50.');
-      return {feePercent: fee};
-    }})
-});
-/** A service record as stored. An unknown type is kept untouched (a later Merchants may know it). */
-export function normalizeService(raw = {}) {
-  const base = shared(raw, 'SVC', 'Service'), type = String(raw.service?.type ?? ''), known = SERVICE_TYPES[type];
-  const settings = known ? known.checkSettings({...known.defaults(), ...(raw.service?.settings ?? {})}) : (raw.service?.settings ?? {});
-  return {schema: SERVICE_SCHEMA, kind: 'service', ...base, service: {type, settings}, known: !!known};
-}
 
 /**
  * The payment for `totalCp` from `hold` (the payer's coins). Price coin first, then smaller coins, then the smallest
@@ -435,26 +418,6 @@ export function checkPurchase({shop, lineId, quantity, rev, userId} = {}) {
   if (quantity === '' || quantity === null || !Number.isInteger(q) || q < 1) return refuse(SHOP_REFUSALS.quantity);
   if (line.stock !== null && line.stock !== undefined && q > line.stock) return refuse(`Only ${line.stock} left. Nothing was charged.`);
   return {ok: true, line, quantity: q, totalCp: line.priceCp * q, stockAfter: line.stock === null || line.stock === undefined ? null : line.stock - q};
-}
-
-/**
- * Bank (§7b): the player asks to receive `receive` of `to` and pays in `from` at the standard rates, exactly.
- * The fee (0–50 %) is in the from coin, rounded up, on top. `hold` is the chosen actor's coins.
- */
-export function bankQuote({hold, from, to, receive, feePercent = 0, electrum = false} = {}) {
-  const use = coinChoices(electrum);
-  for (const c of [from, to]) if (!use.includes(c)) return refuse(c === 'ep' ? ELECTRUM_OFF : `Choose a coin: ${use.join(', ')}.`);
-  if (from === to) return refuse('Choose two different coins.');
-  const r = Number(receive);
-  if (receive === '' || receive === null || !Number.isInteger(r) || r < 1 || r > GOLD_MAX) return refuse('Ask for a whole number of coins, 1 or more.');
-  const fee = Number(feePercent);
-  if (!Number.isInteger(fee) || fee < 0 || fee > 50) return refuse('The bank fee must be a whole number from 0 to 50.');
-  const value = r * CP_VALUE[to];
-  if (value % CP_VALUE[from]) { const g = (a, b) => (b ? g(b, a % b) : a); return refuse(`Ask for a multiple of ${CP_VALUE[from] / g(CP_VALUE[from], CP_VALUE[to])} ${to}`); }
-  if (!hold || typeof hold !== 'object') return refuse("Those coins can't be read (no dnd5e currency).");
-  const give = value / CP_VALUE[from], feeCoins = Math.floor((give * fee + 99) / 100), total = give + feeCoins, h = coinSet(hold, [from, to]);
-  if (h[from] < total) return refuse(`Not enough ${coinWord(from)}: ${h[from]} ${from} held, ${total} ${from} needed.`);
-  return {ok: true, from, to, give, fee: feeCoins, total, receive: r, fromBefore: h[from], fromAfter: h[from] - total, toBefore: h[to], toAfter: h[to] + r};
 }
 
 /** Removes `<section class="secret">…</section>` blocks from item HTML. */
@@ -509,13 +472,6 @@ export function projectShop(shop, {electrum = false, locationName = null, placeK
     purse: !shop.purse ? 'none' : shop.showPurse !== false ? 'shown' : 'hidden'} : null;
   return {...projectBase(shop, locationName, undefined, placeKey), lines, purse, buys};
 }
-/** The player view of a service; null for a type this version doesn't know. */
-export function projectService(service, {locationName = null, placeKey = ''} = {}) {
-  const type = SERVICE_TYPES[service?.service?.type];
-  if (!type) return null;
-  return {...projectBase(service, locationName, undefined, placeKey), kind: 'service', service: {type: type.id, label: type.label, settings: type.checkSettings(service.service.settings ?? {})}};
-}
-
 /* Selling to a shop (§7c). The S1–S9 decisions live in SELL_DEFAULTS so a change of mind is one place. */
 export const SELL_DEFAULTS = Object.freeze({
   /** S1 */ shopBuysByDefault: false, percent: 50,
@@ -620,29 +576,17 @@ export function shopSaleEntry({id, shop, itemName, check, payout, stock = null, 
     stock: stock ? (stock.kind === 'raise' ? {kind: 'raise', lineId: stock.lineId, before: stock.stockBefore, after: stock.stockAfter} : {kind: 'add', lineId: stock.line?.lineId}) : null,
     worldTime: num(worldTime), realTime: num(realTime) ?? Date.now()};
 }
-/** A bank exchange. `quote` from bankQuote. */
-export function bankExchangeEntry({id, service, quote, payFrom, payer, user, worldTime = null, realTime = Date.now()} = {}) {
-  if (!quote?.ok) throw new TypeError('A bank entry needs a quote.');
-  return {id: String(id ?? `b${realTime}`), kind: 'bank-exchange', serviceId: str(service?.id), serviceName: str(service?.name) ?? 'Bank',
-    payFrom: payFromOk(payFrom), payerId: str(payer?.id), payerName: str(payer?.name), userId: str(user?.id), userName: str(user?.name) ?? 'Unknown',
-    from: quote.from, to: quote.to, give: quote.give, fee: quote.fee, total: quote.total, receive: quote.receive,
-    fromBefore: quote.fromBefore, fromAfter: quote.fromAfter, toBefore: quote.toBefore, toAfter: quote.toAfter, worldTime: num(worldTime), realTime: num(realTime) ?? Date.now()};
-}
-/**
- * 0.25.0 Party Fund: a coin exchange (no service). `quote` from bankQuote with the Party Fund fee. Same fields as a bank
- * exchange, so the History and the chat card read alike; `serviceId` is null.
- */
+/** The log kind of a Party Fund coin exchange (its chat card reads like a purchase card). */
 export const COIN_EXCHANGE = 'coin-exchange';
 
 /**
- * 0.22.0: the chat card for a purchase, a sale or a bank exchange (an entry from shopPurchaseEntry, shopSaleEntry or
- * bankExchangeEntry), whispered to the player who made it and the GM. Names and the total as the shop shows it, no ids.
+ * 0.22.0: the chat card for a purchase or a sale (an entry from shopPurchaseEntry or shopSaleEntry), whispered to the player who made it and the GM. Names and the total as the shop shows it, no ids.
  */
 export function tradeCardHTML(h) {
   const E = escapeHTML, purse = h?.payFrom === 'purse' || h?.payTo === 'purse';
   const li = (k, v) => `<li><strong>${E(k)}:</strong> ${E(v)}</li>`, money = (k, v, after = '') => `<li><strong>${E(k)}:</strong> ${coinChipsHTML(v)}${E(after)}</li>`;
-  if (h?.kind === 'bank-exchange' || h?.kind === COIN_EXCHANGE) {
-    return `<div class="ag-merchants-trade"><h3>${h.kind === COIN_EXCHANGE ? 'Coins changed (Party Fund)' : `Coins changed at ${E(h.serviceName)}`}</h3><ul>${li('Who', h.userName)}${li('Character', purse ? 'Party purse' : h.payerName ?? 'Unknown')}
+  if (h?.kind === COIN_EXCHANGE) {
+    return `<div class="ag-merchants-trade"><h3>Coins changed (Party Fund)</h3><ul>${li('Who', h.userName)}${li('Character', purse ? 'Party purse' : h.payerName ?? 'Unknown')}
 ${money('Gave', `${h.total} ${h.from}`)}${money('Got', `${h.receive} ${h.to}`)}${h.fee ? money('Fee', `${h.fee} ${h.from}`, ' (included above)') : ''}</ul></div>`;
   }
   // 0.25.0: Party Fund deposit or take (a purseEntry that moved).
@@ -674,13 +618,13 @@ export function placeIdSet(locationId, locations = new Map(), includeChildren = 
   return out;
 }
 /**
- * 0.35.0, api.shops.atPlace: shops and known services whose linked place is in `ids`, as small GM rows
- * [{id, name, merchant, kind: 'shop' | 'service', presented: boolean, mode: 'all' | 'users' | null, count}] by name.
- * Never the stock, coins or GM notes. A service of a type this version does not know is left out (it cannot be shown).
+ * 0.35.0, api.shops.atPlace: shops whose linked place is in `ids`, as small GM rows
+ * [{id, name, merchant, kind: 'shop', presented: boolean, mode: 'all' | 'users' | null, count}] by name.
+ * Never the stock, coins or GM notes.
  */
 export function shopsAtPlaces(records, ids) {
-  return (records ?? []).filter(r => r?.locationId && ids.has(r.locationId) && (r.kind !== 'service' || r.known !== false))
-    .map(r => ({id: r.id, name: String(r.name ?? ''), merchant: String(r.merchant?.name ?? ''), kind: r.kind === 'service' ? 'service' : 'shop', presented: Boolean(r.presented),
+  return (records ?? []).filter(r => r?.locationId && ids.has(r.locationId))
+    .map(r => ({id: r.id, name: String(r.name ?? ''), merchant: String(r.merchant?.name ?? ''), kind: 'shop', presented: Boolean(r.presented),
       mode: r.presented ? (r.presented.mode === 'users' ? 'users' : 'all') : null, count: r.presented?.mode === 'users' ? (r.presented.userIds ?? []).length : 0}))
     .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
@@ -912,8 +856,8 @@ export const saleText = ({quantity, name, shopName, totalText, payTo, receiverNa
   `Sold ${quantity > 1 ? `${quantity} ` : ''}${name} to ${shopName} for ${totalText}, paid to ${payTo === 'purse' ? 'the party purse' : receiverName}.`;
 
 
-/* ---- 0.20.0: merchant lists and services (design §3, §7b, brief 5). Pure helpers; storage and the GM client live in
-   merchant-lists.mjs and services.mjs. ---- */
+/* ---- 0.20.0: merchant lists (design §3, brief 5). Pure helpers; storage and the GM client live in
+   merchant-lists.mjs. ---- */
 export const MLIST_NAME_MAX = 120;
 /**
  * 0.25.0: who a merchant list is shared with. `hidden` (nobody), `party` (every player, also those who log in later) or
@@ -926,7 +870,7 @@ export function normalizeAudience(raw, legacyVisible = false) {
   const userIds = mode === 'users' ? [...new Set((Array.isArray(raw?.userIds) ? raw.userIds : []).filter(u => typeof u === 'string' && u))] : [];
   return mode === 'users' && !userIds.length ? {mode: 'hidden', userIds: []} : {mode, userIds};
 }
-/** A merchant list as stored (GM data): `shopIds` holds SHOP-* and SVC-* ids in the order players see them. `visible` is kept for older readers. */
+/** A merchant list as stored (GM data): `shopIds` holds SHOP-* ids in the order players see them. An SVC-* id from a retired service is kept as it is and reads as missing. `visible` is kept for older readers. */
 export function normalizeMerchantList(raw = {}) {
   if (!validId(raw.id, 'MLIST')) throw Error('Merchant list id must be MLIST- and upper-case letters, digits and single hyphens.');
   const name = textField(raw.name, MLIST_NAME_MAX, 'Merchant list name');
@@ -980,26 +924,26 @@ export function audienceText(a, userName = id => id) {
 }
 /**
  * The player view of a shown merchant list: its name, the city only once revealed (the caller decides), and the player
- * projection of each entry in order. `project(id)` returns a shop or service projection, or null to leave it out
- * (missing, or a service type this version doesn't know).
+ * projection of each entry in order. `project(id)` returns a shop projection, or null to leave it out
+ * (missing, or a retired service).
  */
 export function projectMerchantList(list, {project = () => null, locationName = null} = {}) {
   const entries = (list?.shopIds ?? []).map(id => project(id)).filter(v => v?.id);
   return {id: list.id, name: list.name, ...(locationName ? {location: {name: String(locationName)}} : {}), entries};
 }
-/** "Bank", "3 items" or "1 item": what a list row says about an entry. */
-export const entrySummary = view => (view?.kind === 'service' ? String(view.service?.label ?? 'Service') : `${(view?.lines ?? []).length} ${(view?.lines ?? []).length === 1 ? 'item' : 'items'}`);
-/** "Changed 200 cp into 2 gp for [TEST] Kestrel." (fee named when there is one). */
-export const bankText = (q, whoseName) => `Changed ${q.total} ${q.from} into ${q.receive} ${q.to}${q.fee ? ` (fee ${q.fee} ${q.from})` : ''} for ${whoseName}.`;
+/** "3 items" or "1 item": what a list row says about an entry. */
+export const entrySummary = view => `${(view?.lines ?? []).length} ${(view?.lines ?? []).length === 1 ? 'item' : 'items'}`;
 
-/* ---- 0.21.0: import and export of shops, services and merchant lists (design §8, brief 6). Pure: the caller resolves
+/* ---- 0.21.0: import and export of shops and merchant lists (design §8, brief 6). Pure: the caller resolves
    the items lines name and writes the records. Import writes definitions only: `presented` is always null, lists come
    in hidden, and an update never touches stock left, the shop purse now, who it is shown to or the sales log. ---- */
 export const IMPORT_FORMAT = 'ag-foundry-import/0.2';
 export const SHOP_IMPORT_TYPES = Object.freeze(['Shop', 'Service', 'MerchantList']);
-const IMPORT_PREFIX = {Shop: 'SHOP', Service: 'SVC', MerchantList: 'MLIST'};
+const IMPORT_PREFIX = {Shop: 'SHOP', MerchantList: 'MLIST'};
+/** What an imported Service record is told: services are retired. */
+export const RETIRED_SERVICE = 'Services are retired. Players change coins with Change coins in the Party Fund module.';
 const BLOCKED_STATUS = ['superseded', 'retired'];
-/** The shop, service and merchant list records in a package (or a plain list of records), and how many others it holds. */
+/** The shop, retired service and merchant list records in a package (or a plain list of records), and how many others it holds. */
 export function shopImportRecords(input) {
   const pkg = Array.isArray(input) ? {records: input} : input;
   if (!pkg || typeof pkg !== 'object' || !Array.isArray(pkg.records)) throw Error('Not an import file: expected {"manifest": …, "records": [...]}.');
@@ -1048,7 +992,7 @@ function importLine(raw, n, electrum) {
 const refreshNpcIds = (refs, old) => { const ids = npcIdsFromRefs(refs); return ids.length ? ids : old; };
 const merchantOf = (block, old) => ({name: block.merchant_name ?? old?.name ?? '', img: block.merchant_img ?? old?.img ?? '', ...(old?.actor ? {actor: old.actor} : {})});
 const locationOf = (rec, block) => block.location_id ?? (Array.isArray(rec.refs) ? rec.refs.find(r => r?.relation === 'located_at' && typeof r.target_id === 'string')?.target_id : undefined) ?? null;
-/** The shared text fields of a Shop or Service block, checked. */
+/** The shared text fields of a Shop block, checked. */
 function importShared(rec, block) {
   for (const k of ['merchant_name', 'merchant_img', 'flavour', 'location_id', 'gm_notes']) optText(block[k], `${k}`);
   if (block.location_id !== undefined && block.location_id !== null && !/^LOC(-[A-Z0-9]+)+$/.test(block.location_id)) throw Error('location_id must be a LOC-* id.');
@@ -1095,14 +1039,14 @@ function mergeLines(oldLines, fresh, unresolved) {
  * The plan for importing `records`: per record {id, type, name, result: 'created' | 'updated' | 'kept' | 'skipped',
  * reason?, lines?: {imported, skipped: [{ref, reason}]}, notes: []} and the records to write. `items` maps a key from
  * importItemKeys to {data (Item toObject()), contents, uuid}. mode 'create' keeps an existing id as it is; 'update'
- * replaces name, merchant, flavour and lines (service: settings; list: name and entries). Nothing is written here.
+ * replaces name, merchant, flavour and lines (list: name and entries). Nothing is written here.
  */
-export function planShopImport(records, {mode = 'create', shops = [], services = [], lists = [], retiredIds = [], items = new Map(), electrum = false,
+export function planShopImport(records, {mode = 'create', shops = [], lists = [], retiredIds = [], items = new Map(), electrum = false,
   randomId, now = 0, userId = null} = {}) {
   if (!['create', 'update'].includes(mode)) throw Error('Import mode must be "create" or "update".');
   if (typeof randomId !== 'function') throw new TypeError('planShopImport needs randomId.');
-  const byId = {Shop: new Map(shops.map(s => [s.id, s])), Service: new Map(services.map(s => [s.id, s])), MerchantList: new Map(lists.map(l => [l.id, l]))};
-  const retired = new Set(retiredIds), seen = new Set(), results = [], writes = {shops: [], services: [], lists: []};
+  const byId = {Shop: new Map(shops.map(s => [s.id, s])), MerchantList: new Map(lists.map(l => [l.id, l]))};
+  const retired = new Set(retiredIds), seen = new Set(), results = [], writes = {shops: [], lists: []};
   const inImport = new Set((records ?? []).filter(r => SHOP_IMPORT_TYPES.includes(r?.entity_type) && typeof r.id === 'string').map(r => r.id));
   const stamp = {updatedAt: now, updatedBy: userId};
   for (const [i, rec] of (records ?? []).entries()) {
@@ -1110,7 +1054,8 @@ export function planShopImport(records, {mode = 'create', shops = [], services =
     const row = {id, type, name: typeof rec?.name === 'string' ? rec.name : '', result: 'skipped', notes: []};
     results.push(row);
     try {
-      if (!SHOP_IMPORT_TYPES.includes(type)) throw Error('Not a Shop, Service or MerchantList record.');
+      if (!SHOP_IMPORT_TYPES.includes(type)) throw Error('Not a Shop or MerchantList record.');
+      if (type === 'Service') throw Error(RETIRED_SERVICE);
       if (!validId(rec.id, IMPORT_PREFIX[type])) throw Error(`id must be ${IMPORT_PREFIX[type]}- and upper-case letters, digits and single hyphens.`);
       if (seen.has(id)) throw Error('Duplicate id in this import.');
       seen.add(id);
@@ -1144,34 +1089,15 @@ export function planShopImport(records, {mode = 'create', shops = [], services =
           purse, purseStart: purse ? {...purse} : null, showPurse: showPurse ?? true, buys: buys ?? SHOP_BUYS_DEFAULT, lines: fresh.map(f => f.line).filter(Boolean),
           presented: null, rev: 0, createdAt: now, ...stamp}, {electrum});
         writes.shops.push(shop); row.result = 'created'; row.name = name;
-      } else if (type === 'Service') {
-        const b = rec.service;
-        if (!isObj(b)) throw Error('service block is required.');
-        importShared(rec, b);
-        const kind = SERVICE_TYPES[b.type];
-        if (!kind) throw Error(b.type ? `Unknown service type: ${b.type}.` : 'service.type is required.');
-        if (kind.deprecated) row.notes.push(kind.deprecated);
-        if (b.settings !== undefined && !isObj(b.settings)) throw Error('service.settings must be an object.');
-        const given = Object.fromEntries(Object.entries(b.settings ?? {}).map(([k, v]) => [k.replace(/_([a-z])/g, (m, c) => c.toUpperCase()), v]));
-        if (old && mode === 'create') { row.result = 'kept'; row.reason = 'Already in this world; kept as it is.'; continue; }
-        if (old) {
-          if (old.service?.type !== b.type) throw Error(`The service type can't change on import (${old.service?.type} → ${b.type}).`);
-          const settings = kind.checkSettings({...old.service.settings, ...given});
-          const {known, ...next} = normalizeService({...old, name, merchant: merchantOf(b, old.merchant), flavour: b.flavour ?? old.flavour, merchantNpcIds: refreshNpcIds(rec.refs, old.merchantNpcIds), service: {type: b.type, settings}, rev: (Number(old.rev) || 0) + 1, ...stamp});
-          writes.services.push(next); row.result = 'updated'; row.name = name; continue;
-        }
-        const {known, ...svc} = normalizeService({id, kind: 'service', name, merchant: merchantOf(b), flavour: b.flavour ?? '', locationId: locationOf(rec, b), merchantNpcIds: npcIdsFromRefs(rec.refs), gmNotes: b.gm_notes ?? '',
-          service: {type: b.type, settings: kind.checkSettings({...kind.defaults(), ...given})}, presented: null, rev: 0, createdAt: now, ...stamp});
-        writes.services.push(svc); row.result = 'created'; row.name = name;
       } else {
         const b = rec.merchant_list;
         if (!isObj(b)) throw Error('merchant_list block is required.');
         optText(b.location_id, 'merchant_list.location_id');
         if (b.location_id !== undefined && b.location_id !== null && !/^LOC(-[A-Z0-9]+)+$/.test(b.location_id)) throw Error('merchant_list.location_id must be a LOC-* id.');
         if (!Array.isArray(b.shop_ids)) throw Error('merchant_list.shop_ids must be a list.');
-        const bad = b.shop_ids.filter(x => !validId(x, 'SHOP') && !validId(x, 'SVC'));
-        if (bad.length) throw Error(`merchant_list.shop_ids: ${bad.length} ${bad.length === 1 ? 'entry is' : 'entries are'} not a SHOP-* or SVC-* id.`);
-        const absent = [...new Set(b.shop_ids)].filter(x => !inImport.has(x) && !byId.Shop.has(x) && !byId.Service.has(x)).length;
+        const bad = b.shop_ids.filter(x => !validId(x, 'SHOP')), retired = bad.filter(x => validId(x, 'SVC')).length;
+        if (bad.length) throw Error(`merchant_list.shop_ids: ${bad.length} ${bad.length === 1 ? 'entry is' : 'entries are'} not a SHOP-* id${retired ? ` (${retired} ${retired === 1 ? 'names a retired service' : 'name retired services'}: take ${retired === 1 ? 'it' : 'them'} out of the list)` : ''}.`);
+        const absent = [...new Set(b.shop_ids)].filter(x => !inImport.has(x) && !byId.Shop.has(x)).length;
         if (absent) row.notes.push(`${absent} ${absent === 1 ? 'entry is' : 'entries are'} not in this world or this file; the list shows ${absent === 1 ? 'it' : 'them'} as missing.`);
         if (old && mode === 'create') { row.result = 'kept'; row.reason = 'Already in this world; kept as it is.'; continue; }
         if (old) { writes.lists.push(normalizeMerchantList({...old, name, shopIds: b.shop_ids, ...stamp})); row.result = 'updated'; row.name = name; continue; }
@@ -1194,15 +1120,14 @@ const exportRefs = s => {
   const refs = [...(s.locationId ? [{relation: 'located_at', target_id: s.locationId, mode: 'optional'}] : []), ...(s.merchantNpcIds ?? []).map(id => ({relation: 'related', target_id: id, mode: 'optional'}))];
   return refs.length ? {refs} : {};
 };
-const snake = o => Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [k.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`), v]));
 const envelope = (id, type, name, extra) => ({id, entity_type: type, status: 'draft', version: '1.0.0', name, visibility: 'gm', refs: [],
   provenance: {sources: ['ashen-gate-merchants export']}, ...extra});
 /**
- * Shops, services and merchant lists as an ag-foundry-import/0.2 package that importShops reads back. Definitions only:
+ * Shops and merchant lists as an ag-foundry-import/0.2 package that importShops reads back. Definitions only:
  * each line's starting stock, the starting cash as `purse`; never who it is shown to, stock sold, sales or the purse now.
  * A line with no item id or uuid can't be found again, so it is left out and named in `notes`.
  */
-export function exportShopsPackage({shops = [], services = [], lists = []} = {}, {packageId = 'AG-MERCHANTS-SHOPS-EXPORT'} = {}) {
+export function exportShopsPackage({shops = [], lists = []} = {}, {packageId = 'AG-MERCHANTS-SHOPS-EXPORT'} = {}) {
   const notes = [], records = [];
   for (const s of shops) {
     const lines = [];
@@ -1217,9 +1142,6 @@ export function exportShopsPackage({shops = [], services = [], lists = []} = {},
         ...(s.locationId ? {location_id: s.locationId} : {}), ...(s.gmNotes ? {gm_notes: s.gmNotes} : {}), ...(s.purseStart ?? s.purse ? {purse: {...(s.purseStart ?? s.purse)}} : {}),
         show_purse: s.showPurse !== false, ...(s.buys?.enabled ? {buys: {enabled: true, percent: s.buys.percent, ...(s.buys.types?.length ? {types: [...s.buys.types]} : {})}} : {}), lines}}));
   }
-  for (const s of services) records.push(envelope(s.id, 'Service', s.name, {...exportRefs(s),
-    service: {type: s.service?.type, ...(s.merchant?.name ? {merchant_name: s.merchant.name} : {}), ...(s.merchant?.img ? {merchant_img: s.merchant.img} : {}),
-      ...(s.flavour ? {flavour: s.flavour} : {}), ...(s.locationId ? {location_id: s.locationId} : {}), ...(s.gmNotes ? {gm_notes: s.gmNotes} : {}), settings: snake(s.service?.settings)}}));
   for (const l of lists) records.push(envelope(l.id, 'MerchantList', l.name, {merchant_list: {...(l.locationId ? {location_id: l.locationId} : {}), shop_ids: [...l.shopIds]}}));
   return {package: {manifest: {schema_version: IMPORT_FORMAT, package_id: packageId, version: '1.0.0'}, records}, notes};
 }
