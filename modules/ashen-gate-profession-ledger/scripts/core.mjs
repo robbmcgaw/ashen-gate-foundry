@@ -49,7 +49,6 @@ export function definitionRecord(raw) {
 }
 /** 0.28.0: a Recipe record is a craft (makes an item from ingredients; the default) or an activity (`kind: "activity"`:
  * a creative activity such as a performance, with no ingredients and no result item, that earns profession XP). */
-export const RECIPE_KINDS=Object.freeze(['craft','activity']);
 const recipeKind=(...sources)=>sources.some(src=>String(src?.kind??src?.recipe?.kind??'').trim().toLowerCase()==='activity')?'activity':'craft';
 export const isActivity=recipe=>recipe?.kind==='activity';
 /** 0.29.0: the optional effect note of a recipe (`effect_note`, or `effectNote`): plain text, the boon or effect an activity
@@ -139,18 +138,6 @@ export function normalizeRecipe(raw) {
     sourceDefinition:canonical, refs:structuredClone(canonical?.refs??raw?.refs??[])};
 }
 
-/** Group indexed recipes using existing profession metadata only. Never infer a profession from names. */
-export function groupRecipesByProfession(recipes=[]) {
-  const grouped=new Map();
-  for(const recipe of recipes) {
-    const name=String(recipe?.profession??'').trim()||'Unassigned profession';
-    const key=norm(name);
-    if(!grouped.has(key))grouped.set(key,{key,name,recipes:[]});
-    grouped.get(key).recipes.push(recipe);
-  }
-  return [...grouped.values()].sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'}))
-    .map(group=>({...group,recipes:group.recipes.sort((a,b)=>String(a.name).localeCompare(String(b.name),undefined,{sensitivity:'base'}))}));
-}
 /** Returns item snapshots for one Actor. Never mutates the Actor or its items. */
 export function inventory(actor,{includeRestricted=true}={}) {
   return Array.from(actor?.items??[]).filter(item=>includeRestricted||sourceAvailableToPlayer(item)).map(item=>({
@@ -158,44 +145,6 @@ export function inventory(actor,{includeRestricted=true}={}) {
     type:item.type??'',category:classify(item),sourceId:agSourceId(item),qty:quantity(item),sourceVisibility:sourceVisibility(item),
     ownerActorId:actor.id,ownerActorName:actor.name
   }));
-}
-export function listMaterials(actors, library=[],{includeRestricted=true}={}) {
-  const keyed=new Map();
-  for(const actor of actors)for(const item of inventory(actor,{includeRestricted})) {
-    if(item.category && item.category!=='Material')continue;
-    if(item.sourceId && !item.sourceId.startsWith('MAT-'))continue;
-    const materialDef=library.find(x=>(x.id && x.id===item.sourceId)||(!item.sourceId && norm(x.name)===norm(item.name)));
-    if(item.category!=='Material'&&!materialDef)continue;
-    const key=materialDef?.id??item.sourceId??`NAME-${norm(item.name)}`;
-    if(!keyed.has(key))keyed.set(key,{id:key,name:materialDef?.name??item.name,total:0,sources:[]});
-    const out=keyed.get(key);out.total+=item.qty;
-    out.sources.push({actorId:actor.id,actorName:actor.name,itemId:item.id,qty:item.qty,name:item.name});
-  }
-  return [...keyed.values()].sort((a,b)=>a.name.localeCompare(b.name));
-}
-const matchesIngredient=(item,ing,defs)=> {
-  // A permanent source ID cannot be overridden by a coincidental display name.
-  if(item.category && item.category!=='Material')return false;
-  if(item.sourceId && !item.sourceId.startsWith('MAT-'))return false;
-  if(ing.materialId && item.sourceId)return item.sourceId===ing.materialId;
-  if(ing.materialId && !ing.materialId.startsWith('MAT-'))return false;
-  const def=defs.find(x=>x.id===ing.materialId);
-  const expected=ing.name||def?.name;
-  return Boolean(expected)&&norm(item.name)===norm(expected);
-};
-/** Proposes source allocations only; it NEVER approves, transfers, or consumes materials. */
-export function planRecipe(recipe,actors,materialDefs=[],{includeRestricted=true}={}) {
-  if(!recipe?.hasStructuredIngredients)return {ready:false,unsupported:true,missing:[],allocations:[],requirements:[]};
-  const available=actors.flatMap(a=>inventory(a,{includeRestricted}).filter(i=>i.qty>0 && (!i.category || i.category==='Material') && (!i.sourceId || i.sourceId.startsWith('MAT-'))).map(i=>({...i,actorId:a.id,actorName:a.name}))); 
-  const availableLeft=new Map(available.map((i,k)=>[k,i.qty]));
-  const requirements=[], allocations=[];
-  for(const ing of recipe.ingredients) {
-    let needed=ing.quantity;const matched=available.map((it,i)=>({it,i})).filter(x=>matchesIngredient(x.it,ing,materialDefs));
-    const total=matched.reduce((n,x)=>n+(availableLeft.get(x.i)??0),0);
-    for(const {it,i} of matched){const count=Math.min(needed,availableLeft.get(i)??0);if(count>0){allocations.push({materialId:ing.materialId,name:ing.name||it.name,quantity:count,actorId:it.actorId,actorName:it.actorName,itemId:it.id});availableLeft.set(i,(availableLeft.get(i)??0)-count);needed-=count;}if(!needed)break;}
-    requirements.push({name:ing.name||materialDefs.find(x=>x.id===ing.materialId)?.name||ing.materialId,required:ing.quantity,available:total,missing:Math.max(0,needed)});
-  }
-  return {ready:requirements.every(x=>!x.missing),unsupported:false,missing:requirements.filter(x=>x.missing),allocations,requirements};
 }
 /** Accepts the Manager 0.1/0.2 envelope, but only projects explicitly player-visible
  * material/recipe definitions. This never creates Items or interprets arbitrary prose. */
@@ -290,18 +239,3 @@ function validateManagerRecord(rec){
   for(const ref of rec.refs)if(!safePlain(ref)||!ref.relation||!VALID_ID.test(ref.target_id??'')||!['required','optional'].includes(ref.mode))
     throw Error(`Invalid typed ref on ${rec.id}`);
 }
-export function demoSnapshot(){
-  const item=(id,name,n,type='loot')=>({id,uuid:null,name,img:'',type,system:{quantity:n},flags:{'ashen-gate-profession-ledger':{entityType:'Material',sourceId:id}}});
-  return [
-    {id:'DEMO-CHAR-A',name:'Mira • Alchemist',isDemo:true,items:[item('MAT-DEMO-HERBS','Demo Herbs',3),item('MAT-DEMO-VIAL','Demo Vial',1)], professions:['Alchemy','Herbalism']},
-    {id:'DEMO-CHAR-B',name:'Torren • Gatherer',isDemo:true,items:[item('MAT-DEMO-HERBS','Demo Herbs',2),item('MAT-DEMO-VIAL','Demo Vial',4)], professions:['Mining','Herbalism']},
-    {id:'DEMO-CHAR-C',name:'Iven • Smith',isDemo:true,items:[item('MAT-DEMO-HERBS','Demo Herbs',1),item('MAT-DEMO-VIAL','Demo Vial',1)], professions:['Blacksmithing','Engineering']}
-  ];
-}
-export const DEMO_LIBRARY = {
- schema:SCHEMA,source:'demo_only',materials:[{id:'MAT-DEMO-HERBS',name:'Demo Herbs'},{id:'MAT-DEMO-VIAL',name:'Demo Vial'}],
- recipes:[normalizeRecipe({id:'REC-DEMO-TONIC',name:'Demo Field Tonic',profession:'Alchemy',isDemo:true,
-  recipe:{profession:'Alchemy',tier:'Apprentice',effort:'Short',ingredients:[{materialId:'MAT-DEMO-HERBS',name:'Demo Herbs',quantity:4},{materialId:'MAT-DEMO-VIAL',name:'Demo Vial',quantity:2}]}}),
-  normalizeRecipe({id:'REC-DEMO-POULTICE',name:'Demo Travel Poultice',profession:'Alchemy',isDemo:true,
-  recipe:{profession:'Alchemy',tier:'Apprentice',effort:'Short',ingredients:[{materialId:'MAT-DEMO-HERBS',name:'Demo Herbs',quantity:9},{materialId:'MAT-DEMO-VIAL',name:'Demo Vial',quantity:1}]}})]
-};

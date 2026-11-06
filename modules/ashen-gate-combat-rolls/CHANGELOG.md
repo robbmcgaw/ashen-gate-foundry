@@ -1,3 +1,11 @@
+## 0.8.1 — 2026-11-05
+
+- **Own ids.** The History window and the panel no longer carry Utilities' names in their window ids (`ashen-gate-combat-rolls-history`, `ashen-gate-combat-rolls-attack-panel`). Nothing else referenced the old ids.
+- **Options window.** *Close* has its own action, so Foundry's built-in close is not triggered a second time.
+- **Effects tray.** *Refuse* now reports a failure in the footer like Apply does instead of an unhandled error.
+- **Cleanup.** Removed code and CSS nothing used (`STEPS`, `panelEscape`, `changeLine`, `refreshTray`, two test-only reset/inspect exports, an unused constant, and rules for panel classes that no template emits). No behaviour change.
+- Tests are mocked Foundry; they prove the logic and the markup, not the live Forge.
+
 ## 0.8.0 — 2026-11-05
 
 **The GM turn line now evaluates `marked`, `lastAttacker` and `spellPrefs.opener`** (valid data before, skipped). Battle Sim 0.11.0 evaluates the same three in its runs; the shared rules are revision 3.

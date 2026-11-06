@@ -59,7 +59,7 @@ test('an area that would cost more than it gains is not used', () => {
   assert.ok(evaluate(me, breath, e1, view([me, e1, a1, a2], {avoidFriendlyFire: false})));
 });
 
-// 0.11.1: the placement search sets an area up once instead of per cell. The answers must be what the per-cell tests gave.
+// 0.11.2: the placement search sets an area up once instead of per cell. The answers must be what the per-cell tests gave.
 const refPt = (cell, cellFt) => ({x: cell.j * cellFt, y: cell.i * cellFt});
 function refCovers(area, {origin, aim, cellFt = 5}, cell) {
   const size = area.size ?? 0, EPS = 1e-6, CONE_COS = Math.cos((53 / 2) * Math.PI / 180);

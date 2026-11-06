@@ -40,7 +40,6 @@
 /* Health bars and the Combatants panel */
 .bsim-hpbar{min-width:6rem}
 .bsim-hptext{font-size:var(--ag-text-sm);font-variant-numeric:tabular-nums}
-.bsim-death{font-size:var(--ag-text-sm)}
 /* Run screen: header, strip, three layouts, log. Kit tokens only; the Battle Ledger file reshapes these under its scope. */
 .bsim-runroot{display:flex;flex-direction:column;gap:var(--ag-space-3);min-width:0}
 .bsim-runtop{display:flex;flex-wrap:wrap;gap:var(--ag-space-3) var(--ag-space-4);align-items:flex-start;justify-content:space-between}

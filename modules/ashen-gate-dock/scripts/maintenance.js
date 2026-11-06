@@ -4,18 +4,22 @@ import { previewMigration, runMigration, describeRows } from './presets/ashen-mi
 
 export function previewHtml(rows) {
   const described = describeRows(rows);
-  const copyable = rows.filter(r => r.action === 'copy' || r.action === 'derived').length;
+  const copyable = copyableCount(rows);
   const head = copyable ? `<p>${copyable} setting${copyable === 1 ? '' : 's'} from General Manager can still be copied.</p>` : '<p>Nothing to copy. Every setting is either already in the Dock or not stored in General Manager.</p>';
   const body = described.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.scope)}</td><td>${esc(r.from)}</td><td>${esc(r.to)}</td><td>${esc(r.text)}</td></tr>`).join('');
   return `${head}<table class="ag-table"><thead><tr><th>Setting</th><th>Applies to</th><th>In General Manager</th><th>In the Dock</th><th>What happens</th></tr></thead><tbody>${body}</tbody></table>
 <p class="ag-field__hint">Copying only reads General Manager. It never changes or deletes anything there, and a value the Dock already holds is kept.</p>`;
 }
 
+/** How many settings a copy would write (the preview's copy and derived rows). */
+export const copyableCount = rows => rows.filter(r => r.action === 'copy' || r.action === 'derived').length;
+
 export async function openMaintenance({ game, notify = () => {}, storage = globalThis.localStorage, resetGmView = null } = {}) {
   if (!game?.user?.isGM) throw new Error('Only GMs may open Dock maintenance');
   const rows = previewMigration({ game, storage });
   const choice = await choiceDialog('Dock maintenance', previewHtml(rows), [
-    { action: 'copy', label: 'Copy settings now', icon: 'fa-solid fa-copy', default: true },
+    // Nothing to copy: no default choice, so Close (the first button) takes focus and Enter does nothing.
+    { action: 'copy', label: 'Copy settings now', icon: 'fa-solid fa-copy', default: copyableCount(rows) > 0 },
     { action: 'replace', label: 'Replace from General Manager…', icon: 'fa-solid fa-rotate', danger: true },
     ...(resetGmView ? [{ action: 'reset-gm', label: 'Reset GM view…', icon: 'fa-solid fa-eye', danger: true }] : [])
   ], { cancel: 'Close' });

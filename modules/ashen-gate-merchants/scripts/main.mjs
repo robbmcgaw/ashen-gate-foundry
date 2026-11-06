@@ -5,7 +5,7 @@
  * shop records live under this module's id; what Utilities saved is read, never changed (legacy-import.mjs).
  */
 import {ID, VERSION, LEGACY_ID, escapeHTML as E} from './core.mjs';
-import {electrumOn, electrumFollowsUtilities} from './electrum.mjs';
+import {electrumOn, electrumFollows} from './electrum.mjs';
 import {shopsApi, shopsView, shopsFooter, bindShops, handleShops, shopHooks, shopsDirty} from './shops.mjs';
 import {configureTrade, tradeApi, tradeHooks, playerShopsView, bindPlayerShops, accessFor, shopsVisible, shopsOn, shopVoteRequired, refreshShopWindows, executeBuy, syncPlayerView, handleTrade, tradeSocketHandlers} from './shop-buy.mjs';
 import {executeSell} from './shop-sell.mjs';
@@ -25,13 +25,13 @@ import {confirmDanger, guardDirty, infoDialog} from './ag-dialogs.mjs';
 import {windowSize, bindTablist, bindRadioGroups, bindFolds, uiState} from './ag-html.mjs';
 import {button, emptyState, focusKey, restoreFocus, refocusSoon, guardKeys, tip} from './ui-parts.mjs';
 
-adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
+// Registers this module's Ashen Gate | Dock entry; nothing when the Dock is absent, and nothing while Utilities 0.48.x still runs Shops (dormant).
+adoptDock(() => (legacyShopsLive() ? [] : DOCK_ENTRIES));
 
 const {ApplicationV2} = foundry.applications.api;
 const error = e => { console.error(`[${ID}]`, e); globalThis.ui?.notifications?.error?.(e?.message || String(e)); };
 const permitted = () => isGM() || accessFor();
 let windowInstance = null;
-let dormant = false;
 const appearanceOpener = () => { const m = game.modules.get('ashen-gate-manager'); const open = m?.active ? m.api?.appearance?.openMyAppearance : null; return typeof open === 'function' ? open : null; };
 
 /* ---------- The Party Fund (optional partner) ---------- */
@@ -54,12 +54,12 @@ export const tradeContext = () => ({
 /* ---------- GM Setup ---------- */
 const box = (id, on, label, hint, extra = '') => `<div class="agm-setting"><label class="ag-field ag-field--inline"><input id="${id}" type="checkbox" data-setup-field ${on ? 'checked' : ''}${extra}>${E(label)}</label><p class="ag-field__hint agm-setting__hint">${E(hint)}</p></div>`;
 function setupView() {
-  const follows = electrumFollowsUtilities(), fund = partyFundTrade() !== null;
+  const follows = electrumFollows(), fund = partyFundTrade() !== null;
   return `<section class="ag-card agm-card agm-setup"><h2>GM Setup</h2>${
     box('agm-access', game.settings.get(ID, 'playerAccessEnabled') === true, 'Player Access', 'Lets players open Merchants (from the Dock) and see the shops you show them. Native Actor ownership is not changed.')}<h3>Shopping</h3>${
     box('agm-shops-enabled', shopsOn(), 'Shops on for players', 'On (with Player Access): players get a Shops tab with the shops you present to them, and can buy. Off: players see no shops.')}${
     box('agm-shop-vote', shopVoteRequired(), 'Party must accept when a player spends the party purse', fund ? 'Any other player can deny, and no answer in 60 seconds cancels. You are never asked. Until you save GM Setup it follows the Party Fund\'s coin vote.' : 'Ashen Gate | Party Fund is not active, so shops cannot use the party purse and this has no effect yet.')}${
-    box('agm-electrum', electrumOn(), 'Use electrum', follows ? 'Follows Ashen Gate | Utilities → GM Setup → Use electrum while Utilities is active.' : 'Off: electrum (ep) is left out of shop prices, purses and change. A coin a shop already holds is left alone. Character sheets are not changed.', follows ? ' disabled' : '')}</section>`;
+    box('agm-electrum', electrumOn(), 'Use electrum', follows === 'utilities' ? 'Follows Ashen Gate | Utilities → GM Setup → Use electrum while Utilities is active.' : follows === 'party-fund' ? 'Follows Ashen Gate | Party Fund → GM Setup → Use electrum while the Party Fund is active.' : 'Off: electrum (ep) is left out of shop prices, purses and change. A coin a shop already holds is left alone. Character sheets are not changed.', follows ? ' disabled' : '')}</section>`;
 }
 const footerHTML = app => {
   if (app.tab === 'shops') { const f = shopsFooter(app); if (f) return f; }
@@ -159,10 +159,9 @@ Hooks.once('init', () => {
 
 Hooks.once('ready', () => {
   const m = game.modules.get(ID);
-  m.api = {version: VERSION, contract: 'ag-merchants/0.1', open};
   if (legacyShopsLive()) {
     // Utilities (0.48.x) still runs its own Shops. Two would open every shop twice, so this module waits.
-    dormant = true;
+    m.api = {version: VERSION, contract: 'ag-merchants/0.1'}; // no open(): this module is waiting, so nothing should launch it
     if (isGM()) ui.notifications?.warn('Ashen Gate | Merchants is waiting: update Ashen Gate | Utilities to 0.49.0 or later, which hands the shops over to this module.', {permanent: true});
     console.warn(`[${ID}] Utilities still runs Shops; this module is inactive until Utilities is updated.`);
     return;
@@ -185,6 +184,7 @@ Hooks.once('ready', () => {
   installItemTips();
   Hooks.on('updateUser', refreshWindows);
   Hooks.on(`${LEGACY_ID}.electrumChanged`, on => Hooks.callAll(`${ID}.electrumChanged`, on === true));
+  Hooks.on('ashen-gate-party-fund.electrumChanged', on => Hooks.callAll(`${ID}.electrumChanged`, on === true));
   // One GM client writes. The first time only: copy what Utilities saved (shops, services, lists, logs, settings).
   if (isGM() && coordinatorIsMe()) {
     void firstLegacyImport().then(async r => { if (r && !r.nothing) { await syncPlayerView().catch(() => {}); ui.notifications?.info(`Merchants: copied ${r.summary} from Utilities.`); } }).catch(e => console.warn(`[${ID}] Could not copy from Utilities: ${e?.message ?? e}`));
@@ -193,4 +193,3 @@ Hooks.once('ready', () => {
   }
   console.info(`${ID} ${VERSION} initialized.`);
 });
-export const __socket = {SOCKET, gmHandlers, pollHandlers, onSocket: (m, s) => onSocket(m, s), requestGM};

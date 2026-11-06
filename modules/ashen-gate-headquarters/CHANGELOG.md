@@ -1,3 +1,7 @@
+## 0.17.4 — 2026-11-05
+
+Internal: removed the unused `RECOVERABLE_CODES` export (checked across all modules' source and tests). No behaviour, settings or saved data change.
+
 ## 0.17.3 — 2026-11-05
 
 Text is at least 13 px; the Standard skin's control edges are clearer.

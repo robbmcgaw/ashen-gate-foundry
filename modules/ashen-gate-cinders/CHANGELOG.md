@@ -1,3 +1,11 @@
+## 0.18.4 — 2026-11-05
+
+**Delete Cinder is disabled, with the reason, on a Cinder that still has a bearer.** Before, the button was live and then refused with a dialog.
+
+- Manage → Cinders: a bound Cinder's Delete button is greyed and its tooltip says to unbind it first. Unbound Cinders delete exactly as before (the refusal stays in the data layer too).
+- Removed unused code and CSS: `CINDER_SCHEMA`, `bearerView`, `startingStages`, `.agc-id`. No settings, saved data or windows change.
+- Tests are mocked Foundry. Check in Forge: GM → Manage → Cinders: a bound Cinder's trash button is greyed with "Unbind it from <name> first"; after Unbind it works.
+
 ## 0.18.3 — 2026-11-05
 
 Text is at least 13 px; the Standard skin's control edges are clearer.

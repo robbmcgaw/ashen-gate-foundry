@@ -4,7 +4,7 @@
  * sphere, radius and cylinder include cells whose centre is within the radius; a cube or square is a block of whole cells;
  * a cone is 53 degrees wide; a line includes cells whose centre is within half its width of the line.
  */
-import {gapFt, key} from './grid.mjs';
+import {gapFt} from './grid.mjs';
 
 export const AREA_SHAPES = Object.freeze(['sphere', 'radius', 'cylinder', 'cube', 'square', 'cone', 'line']);
 const CONE_COS = Math.cos((53 / 2) * Math.PI / 180);
@@ -102,5 +102,3 @@ export function placements(me, opt, view, at = me.cell) {
   }
   return out;
 }
-
-export const cellKeys = cells => new Set(cells.map(key));

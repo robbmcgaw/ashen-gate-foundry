@@ -21,6 +21,7 @@ globalThis.Hooks = {once: (k, fn) => handlers.once.set(k, fn), on: (k, fn) => { 
 globalThis.CONFIG = {Item: {typeLabels: {}}};
 modules.set(ID, {id: ID, active: true, version: VERSION});
 await import('../scripts/main.mjs');
+const dockReady = handlers.on.get('ag-dock.ready');
 const origWarn = console.warn; console.warn = () => {};
 handlers.once.get('init')(); handlers.once.get('ready')();
 
@@ -49,6 +50,8 @@ test('the trade api Merchants uses: the purse Actor only where this user may use
   await assert.rejects(t.log({id: 'x', kind: 'shop-purchase'}), /GM only/); game.user = gm;
   await t.log({id: 'x', kind: 'shop-purchase', payFrom: 'purse', realTime: 1}); assert.equal(game.settings.get(ID, 'fundLog').at(-1).id, 'x');
   assert.equal(await t.queue(async () => 'ran'), 'ran'); assert.equal(typeof t.isVoteRequired(), 'boolean');
+  game.settings.set(ID, 'electrumEnabled', true); assert.equal(t.electrumEnabled(), true, 'the switch Merchants follows');
+  game.settings.set(ID, 'electrumEnabled', false); assert.equal(t.electrumEnabled(), false);
 });
 test('Player Access conforms to ag-player-access/1, rejects non-GMs and non-booleans', async () => {
   const api = game.modules.get(ID).api.playerAccess;
@@ -62,10 +65,14 @@ test('while Utilities 0.48.x still runs the Party Fund, it is dormant: no purse 
   handlers.on.clear(); registered.set('ashen-gate-utilities.exchangeFeePercent', {}); modules.set('ashen-gate-utilities', {id: 'ashen-gate-utilities', active: true});
   handlers.once.get('ready')();
   const api = game.modules.get(ID).api;
-  assert.equal(api.purse, undefined); assert.equal(api.embed, undefined); assert.equal(typeof api.open, 'function');
+  assert.equal(api.purse, undefined); assert.equal(api.embed, undefined); assert.equal(api.open, undefined, 'a waiting module offers nothing to launch');
+  const dock = {contract: 'ag-dock/1', registered: [], register(e) { this.registered.push(e.id); }};
+  dockReady(dock); assert.deepEqual(dock.registered, [], 'no Dock entry while waiting');
   assert.equal(warnings.length, 1); assert.match(warnings[0], /update Ashen Gate \| Utilities to 0\.49\.0/);
   assert.equal(handlers.on.size, 0, 'no hooks are installed');
   registered.delete('ashen-gate-utilities.exchangeFeePercent'); modules.delete('ashen-gate-utilities');
+  const live = {contract: 'ag-dock/1', registered: [], register(e) { this.registered.push(e.id); }};
+  dockReady(live); assert.deepEqual(live.registered, ['party-fund'], 'the entry is back once Utilities no longer runs the fund');
 });
 test('the Dock entry is valid, opens through the module api, and does nothing without the module', async () => {
   assert.deepEqual(DOCK_ENTRIES.map(e => e.id), ['party-fund']);
@@ -92,9 +99,9 @@ test('no script reaches into another Ashen Gate module: only its public api, and
 test('docs: module.json, CHANGELOG and README agree on 0.1.0', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   const mod = JSON.parse(read('../module.json'));
-  assert.equal(mod.id, ID); assert.equal(mod.version, '0.1.2'); assert.equal(mod.socket, true); assert.equal(VERSION, '0.1.2');
-  assert.match(mod.download, /ashen-gate-party-fund-v0\.1\.2\/ashen-gate-party-fund\.zip$/);
-  assert.match(read('../CHANGELOG.md'), /^## 0\.1\.2/); assert.match(read('../README.md'), /ag-party-fund\/0\.1/);
+  assert.equal(mod.id, ID); assert.equal(mod.version, '0.1.3'); assert.equal(mod.socket, true); assert.equal(VERSION, '0.1.3');
+  assert.match(mod.download, /ashen-gate-party-fund-v0\.1\.3\/ashen-gate-party-fund\.zip$/);
+  assert.match(read('../CHANGELOG.md'), /^## 0\.1\.3/); assert.match(read('../README.md'), /ag-party-fund\/0\.1/);
   assert.equal(mod.relationships.requires, undefined);
 });
 console.warn = origWarn;

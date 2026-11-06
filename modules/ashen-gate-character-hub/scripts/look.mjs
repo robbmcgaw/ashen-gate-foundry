@@ -16,7 +16,6 @@ export const LOOK_SETTING = 'look';
 export const LOOK_DEFAULT_SETTING = 'lookDefault';
 /** Manager's appearance contract strings the Hub accepts: the current one and the provisional one (Stage 1a of the Appearance plan). */
 export const APPEARANCE_CONTRACTS = ['ag-appearance/1', 'ag-appearance/0.1-beta'];
-export const APPEARANCE_CONTRACT = APPEARANCE_CONTRACTS[1];
 export const isAppearanceContract = value => typeof value === 'string' && APPEARANCE_CONTRACTS.includes(value);
 export const THEMES = [['dark', 'Dark'], ['light', 'Light']];
 export const DENSITIES = [['compact', 'Compact'], ['comfortable', 'Comfortable']];

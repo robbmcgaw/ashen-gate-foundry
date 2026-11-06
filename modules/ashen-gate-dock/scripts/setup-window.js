@@ -13,18 +13,15 @@ const label = (doc, tag, attrs, value) => { const el = make(doc, tag, attrs); el
 
 /** The window chrome around a Setup form: returns {root, form}. Separate from Foundry so it can be tested with a mocked DOM. */
 export function createSetupShell(doc, { game, state, fromUuid, notify, onMaintenance, onHelp, tab, onDirty, onCancel, askDiscard, banner = '', resetPosition }) {
-  const form = createSetupForm(doc, { game, state, fromUuid, notify, tab, onDirty, onCancel, askDiscard, resetPosition });
+  const form = createSetupForm(doc, { game, state, fromUuid, notify, tab, onDirty, onCancel, askDiscard, resetPosition, onMaintenance });
   const helpBtn = make(doc, 'button', { type: 'button', class: 'ag-btn ag-btn--ghost ag-btn--sm', 'data-agm-act': 'help' }, [make(doc, 'i', { class: 'fa-solid fa-circle-question', 'aria-hidden': 'true' })]);
   helpBtn.append(label(doc, 'span', {}, ' Help'));
-  const maintBtn = make(doc, 'button', { type: 'button', class: 'ag-btn ag-btn--ghost ag-btn--sm', 'data-agm-act': 'maintenance' }, [make(doc, 'i', { class: 'fa-solid fa-screwdriver-wrench', 'aria-hidden': 'true' })]);
-  maintBtn.append(label(doc, 'span', {}, ' Maintenance…'));
   helpBtn.addEventListener('click', () => onHelp());
-  maintBtn.addEventListener('click', () => onMaintenance());
   const title = make(doc, 'h1', {}, [label(doc, 'span', { class: 'ag-header__brand' }, 'Ashen Gate')]);
   title.append(label(doc, 'span', {}, ' | Dock'));
   const header = make(doc, 'header', { class: 'ag-header' }, [
     make(doc, 'div', { class: 'ag-header__title' }, [title]),
-    make(doc, 'div', { class: 'ag-header__meta' }, [label(doc, 'span', { class: 'ag-version' }, `v${VERSION}`), maintBtn, helpBtn])
+    make(doc, 'div', { class: 'ag-header__meta' }, [label(doc, 'span', { class: 'ag-version' }, `v${VERSION}`), helpBtn])
   ]);
   const kids = [header];
   if (banner) kids.push(make(doc, 'p', { class: 'ag-notice ag-notice--warn', role: 'status', 'data-agm-banner': '' }, [make(doc, 'i', { class: 'fa-solid fa-triangle-exclamation', 'aria-hidden': 'true' }), label(doc, 'span', {}, ` ${banner}`)]));

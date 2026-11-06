@@ -45,23 +45,30 @@ export function searchText(l, {questName = id => id, materialName = id => id} = 
 }
 export const matchesQuery = (text, query) => String(query).toLowerCase().split(/\s+/).filter(Boolean).every(t => text.includes(t));
 
+/**
+ * Faster list: hasUnpublishedChanges normalizes, rebuilds the published copy and compares two JSON strings, and one list draw asked it for the same row up to nine times
+ * (row badge, Publish all count, the Status filter and its five counts). A memo made once per draw answers each row once. It is keyed by the row object and thrown away
+ * with the draw, so it can never outlive an edit.
+ */
+export const unpublishedMemo = () => { const seen = new Map(); return l => { let v = seen.get(l); if (v === undefined) seen.set(l, v = hasUnpublishedChanges(l)); return v; }; };
+
 const test = {
   threat: (l, v) => (l.threat || 'normal') === v,
   region: (l, v) => v === NONE ? !l.region : l.region === v,
   profession: (l, v) => skillsOf(l).includes(v),
   quest: (l, v) => v === HAS ? questIdsOf(l).length > 0 : v === NONE ? questIdsOf(l).length === 0 : questIdsOf(l).includes(v),
-  status: (l, v) => v === 'unpublished' ? hasUnpublishedChanges(l) : v === 'active' ? l.active === true : l.state === v,
+  status: (l, v, changed) => v === 'unpublished' ? changed(l) : v === 'active' ? l.active === true : l.state === v,
   placeable: (l, v) => (v === 'yes') === isPlaceable(l)
 };
 /** Rows that pass every filter (AND), optionally ignoring one so a dropdown can count its own alternatives. */
-export function applyFilters(rows, filters, except = null) {
+export function applyFilters(rows, filters, except = null, changed = hasUnpublishedChanges) {
   const active = Object.entries(filters).filter(([k, v]) => v && k !== except);
-  return active.length ? rows.filter(l => active.every(([k, v]) => test[k](l, v))) : rows;
+  return active.length ? rows.filter(l => active.every(([k, v]) => test[k](l, v, changed))) : rows;
 }
 const countBy = (rows, keysOf) => { const m = new Map(); for (const l of rows) for (const k of new Set(keysOf(l))) m.set(k, (m.get(k) ?? 0) + 1); return m; };
 /** Options for each filter dropdown with counts: [{value, label, count}]. Counts follow the other active filters. */
-export function filterOptions(rows, filters, questName = id => id) {
-  const base = key => applyFilters(rows, filters, key);
+export function filterOptions(rows, filters, questName = id => id, changed = unpublishedMemo()) {
+  const base = key => applyFilters(rows, filters, key, changed);
   const opts = {};
   const threats = countBy(base('threat'), l => [l.threat || 'normal']);
   opts.threat = THREATS.map(t => ({value: t.value, label: t.label, count: threats.get(t.value) ?? 0}));
@@ -75,7 +82,7 @@ export function filterOptions(rows, filters, questName = id => id) {
     {value: NONE, label: 'No quest', count: qrows.filter(l => !questIdsOf(l).length).length},
     ...[...quests].map(([id, n]) => ({value: id, label: questName(id), count: n})).sort((a, b) => a.label.localeCompare(b.label))];
   const srows = base('status');
-  opts.status = STATUS_FILTERS.map(s => ({...s, count: srows.filter(l => test.status(l, s.value)).length}));
+  opts.status = STATUS_FILTERS.map(s => ({...s, count: srows.filter(l => test.status(l, s.value, changed)).length}));
   const prows = base('placeable');
   opts.placeable = PLACEABLE_FILTERS.map(s => ({...s, count: prows.filter(l => test.placeable(l, s.value)).length}));
   return opts;

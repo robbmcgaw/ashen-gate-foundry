@@ -1,16 +1,16 @@
 import {
-  SCHEMA,clone,asArray,cleanAccount,walletKey,normalizeTree,validateTree,validatePackage,allowedSourceForProvider,
+  SCHEMA,asArray,cleanAccount,walletKey,normalizeTree,validateTree,validatePackage,allowedSourceForProvider,
   availability,publicAvailability,publicTree,totalSpent,grantPoints,purchase,changedPurchasedNodes,planTreeImport,
   resolveTree,perkCost,refund,resetUnlocks,grantTag,isGrantFor,missingGrants,savedDataReport,dependentsBlockingRefund,
   professionStatus,overrideGrant,reconcile,withHistory,reviewCandidates,removalOrder,planLedgerImport,CINDER_MAX_POINTS,
-  sharedWalletKey,walletGroups,groupName,memberName,accessText,cleanAccess,PROFESSION_MAX_LEVEL,perkLabel
+  sharedWalletKey,groupName,memberName,accessText,cleanAccess,PROFESSION_MAX_LEVEL,perkLabel
 } from './engine.mjs';
 import {graphEdges,edgeLine} from './graph.mjs';
 import {isProgressive,applyReveal,revealDetails,REVEAL_SCHEMA,planShowCinderTrees,showCinderTreesText} from './reveal.mjs';
 import {sanitizePerkHtml} from './perk-html.mjs';
 import {buildPerkCard,groupByTier,unreleasedPerkMessage} from './perk-card.mjs';
 import {NODE_SIZES,nodeSizeOf,tierBands,backgroundView,appearanceFromForm,BG_FITS,MAX_TIERS} from './appearance.mjs';
-import {requirementText,rivalLine,tooltipModel,tierText,relationSentence,isCrossroads,isRival,laneLabels,fitZoom,watchFit,MIN_ZOOM,MAX_ZOOM,initialSidebar,toggledSidebar,isNarrow,nudged,snapPos,prereqGroups,labelOf,NODE_STATUS_LABELS,NODE_VISIBILITY_LABELS,NODE_DISPLAY_LABELS} from './layout.mjs';
+import {requirementText,rivalLine,tooltipModel,tierText,relationSentence,isCrossroads,isRival,laneLabels,fitZoom,watchFit,MIN_ZOOM,MAX_ZOOM,initialSidebar,toggledSidebar,nudged,snapPos,prereqGroups,labelOf,NODE_STATUS_LABELS,NODE_VISIBILITY_LABELS,NODE_DISPLAY_LABELS} from './layout.mjs';
 import {isTestPlayer} from './ag-test-players.mjs';
 import {perkPanelBody,panelActions,sheetAction,lockReason,listNote} from './perk-panel.mjs';
 import {TREE_TABS,DEFAULT_TREE_TAB,isTreeTab,tabOfTree,treesInTab,openTab,chooseActor,emptyTabText} from './tree-tabs.mjs';
@@ -36,7 +36,7 @@ adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; doe
 
 /** Skill Trees: perk-assigned nodes, private GM definitions, GM-side unlocks that add the perk Item to the sheet. */
 const MODULE='ashen-gate-skill-trees';
-const VERSION='0.28.3';
+const VERSION='0.28.4';
 const SOCKET=`module.${MODULE}`;
 const {ApplicationV2,HandlebarsApplicationMixin,DialogV2}=foundry.applications.api;
 const STORAGE_FLAG='privateStore';

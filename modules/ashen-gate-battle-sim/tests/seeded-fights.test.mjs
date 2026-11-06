@@ -1,4 +1,4 @@
-// 0.11.1: the AI and area search were made faster without changing a single decision. These fights are fixed by a seeded
+// 0.11.2: the AI and area search were made faster without changing a single decision. These fights are fixed by a seeded
 // d20, and the hash of each event log was taken from 0.11.0, so any change in what a creature chooses, or in what the log says, fails here.
 // Mocked world: proves the engine's choices, not the live Foundry UI.
 import test from 'node:test';

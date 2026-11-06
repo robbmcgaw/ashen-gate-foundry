@@ -41,7 +41,7 @@ const text = (doc, tag, attrs, value) => { const el = make(doc, tag, attrs); el.
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export function createSetupForm(doc, { game, state, fromUuid = globalThis.fromUuid, notify = () => {}, onDirty = () => {}, onCancel = null, tab = 'player', uid = 'agm-setup', askDiscard,
-  hideTabs = false, resetPosition = () => false, getLive = () => globalThis.ui?.controls?.controls ?? null, getPlayerAccess = playerAccessFromUsers, localize = s => globalThis.game?.i18n?.localize?.(s) ?? s } = {}) {
+  hideTabs = false, resetPosition = () => false, onMaintenance = null, getLive = () => globalThis.ui?.controls?.controls ?? null, getPlayerAccess = playerAccessFromUsers, localize = s => globalThis.game?.i18n?.localize?.(s) ?? s } = {}) {
   const isGM = Boolean(game?.user?.isGM);
   const root = make(doc, 'div', { class: 'ag-pad agm-setup', 'data-agm-setup': '' });
   const tabsRow = make(doc, 'div', { class: 'ag-tabs ag-tabs--sub', role: 'tablist', 'aria-label': 'Dock profiles' });
@@ -220,7 +220,16 @@ export function createSetupForm(doc, { game, state, fromUuid = globalThis.fromUu
     ...profilePanel('gm'),
     section('Customize', 'user',
       hint('Choose which entries your GM dock shows and in what order. Your entries and order are kept for your user on every device. Add your own entries by dragging a Journal, Scene, Actor, Roll Table, Playlist or Macro into the Add an entry box.'),
-      customizeHost)
+      customizeHost),
+    ...(typeof onMaintenance === 'function' ? [section('Maintenance', null,
+      hint('Copy settings the Dock took over from General Manager, replace them, or put your GM view back to showing everything.'),
+      (() => {
+        const row = make(doc, 'div', { class: 'ag-field' });
+        const b = text(doc, 'button', { type: 'button', class: 'ag-btn ag-btn--sm', 'data-agm-setup-act': 'maintenance' }, 'Open maintenance…');
+        b.addEventListener('click', () => { void Promise.resolve(onMaintenance()).catch(error => notify(error?.message ?? String(error))); });
+        row.append(b);
+        return row;
+      })())] : [])
   ]);
   panels.append(playerPanel, gmPanel);
   const panelFor = id => id === 'gm' ? gmPanel : playerPanel;
