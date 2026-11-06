@@ -38,6 +38,14 @@ export function setMember(f,{party:isParty=false,actorId=null,on=true}={}){
   else throw Error('Party or character required.');
   return f;
 }
+/** Deities have no membership: only Known. Show to / hide from the party or one character (the one setter the deity editor and the Access matrix share). */
+export function setDeityKnown(f,{party:isParty=false,actorId=null,on=true}={}){
+  f.discovery??={party:false,actors:[]};f.discovery.actors??=[];
+  if(isParty)f.discovery.party=on;
+  else if(actorId)f.discovery.actors=put(f.discovery.actors,actorId,on);
+  else throw Error('Party or character required.');
+  return f;
+}
 /** Would hiding this scope from the players also remove a membership? (The GM is asked first.) */
 export function hidingRemovesMembership(f,{party:isParty=false,actorId=null}={}){
   return isParty?Boolean(f?.membership?.party):Boolean(actorId&&f?.membership?.actors?.includes(actorId));

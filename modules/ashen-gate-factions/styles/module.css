@@ -99,9 +99,15 @@
 .agf-inline-form { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ag-space-2) var(--ag-space-3); }
 .agf-inline-form { align-items:flex-end; }
 .agf-inline-form > .ag-field { flex:1 1 12rem; margin:0; }
-.agf-level-editor { display:grid; grid-template-columns:1.5rem minmax(6rem,1fr) minmax(5rem,7rem) minmax(7rem,9rem) minmax(10rem,2fr); gap:var(--ag-space-2); align-items:end; margin:var(--ag-space-2) 0; }
-.agf-level-editor > .ag-field { margin:0; }
-.agf-level-editor__key { align-self:center; color:var(--ag-accent); font-weight:700; text-align:center; }
+/* Rank editor (0.30.0): one card per rank. The old row was a 5-track grid holding six children, so the sixth (Flavor when locked)
+   auto-placed into the 1.5rem number track on a second row and was crushed to a sliver. Now a wrapping form grid with explicit
+   full-width cells for the two text areas, whatever the width of the editor pane. */
+.agf-rank { display:grid; gap:var(--ag-space-2); min-width:0; margin:var(--ag-space-2) 0; padding:var(--ag-space-2) var(--ag-space-3); border:1px solid var(--ag-border); border-radius:var(--ag-radius); background:var(--ag-surface); }
+.agf-rank__title { margin:0; color:var(--ag-accent); font-size:var(--ag-text-sm); font-weight:700; }
+.agf-rank__fields { grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr)); gap:var(--ag-space-2) var(--ag-space-3); }
+.agf-rank__fields > .ag-field { margin:0; }
+.agf-rank__fields > .ag-field--wide { grid-column:1 / -1; }
+.agf-rank__fields textarea { width:100%; min-width:0; resize:vertical; }
 .agf-level { padding:var(--ag-space-2) 0; }
 .agf-level + .agf-level { border-top:1px solid var(--ag-border); }
 .agf-drop { margin-top:var(--ag-space-2); padding:var(--ag-space-2) var(--ag-space-3); border:1px dashed var(--ag-border-strong); border-radius:var(--ag-radius); }
@@ -154,10 +160,6 @@
 .agf-setup .ag-devtools > .ag-section { margin:var(--ag-space-3) 0 0; }
 
 /* Narrow windows (container queries on the .ag-window content, not the screen). */
-@container (max-width:50rem) {
-  .agf-level-editor { grid-template-columns:1.5rem minmax(0,1fr) minmax(0,1fr); }
-  .agf-level-editor__text { grid-column:2 / -1; }
-}
 @container (max-width:40rem) {
   /* Stacked split (kit 2.4.0): the editor and its body take their natural height and the split scrolls once. */
   .agf-shell .agf-editor { overflow:visible; }
@@ -203,3 +205,35 @@
 .agf-embed__vow { margin:0 0 var(--ag-space-1); font-weight:600; }
 .agf-deity-tile.is-placeholder { display:flex; cursor:default; color:var(--ag-muted); }
 .agf-shell .agf-deity-tile.is-placeholder:hover { border-color:var(--ag-border); }
+
+/* Access matrix (0.30.0, GM only): characters down, factions and pantheons across. The matrix scrolls inside its own box with the
+   character column and the header rows pinned; the page around it does not scroll sideways. */
+.agf-access { display:flex; flex-direction:column; flex:1; min-height:0; }
+.agf-access__title { margin:0; font-size:var(--ag-text-lg); }
+.agf-access__body { flex:1; display:flex; flex-direction:column; gap:var(--ag-space-3); padding:var(--ag-space-3) var(--ag-space-4); }
+.agf-access__body > .ag-toolbar { padding:0; border:0; }
+.agf-access__bulk { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ag-space-2) var(--ag-space-3); padding:var(--ag-space-2) var(--ag-space-3); border:1px solid var(--ag-accent); border-radius:var(--ag-radius); background:var(--ag-accent-soft); color:var(--ag-text); }
+.agf-access__bulk[hidden] { display:none; }
+.agf-access__bulk .ag-field { margin:0; }
+.agf-access__wrap { flex:0 1 auto; max-width:100%; max-height:70vh; }
+.agf-access__table { width:max-content; min-width:100%; }
+.agf-access__table th, .agf-access__table td { vertical-align:top; }
+.agf-access__table thead th { text-transform:none; letter-spacing:0; white-space:normal; }
+.agf-access__table thead { position:sticky; top:0; z-index:3; }
+.agf-access__table thead th { position:static; }
+.agf-access__corner, .agf-access__row { position:sticky; left:0; z-index:2; min-width:11rem; max-width:14rem; background:var(--ag-surface-sunken); }
+.agf-access__table tbody .agf-access__row { background:var(--ag-surface); z-index:1; }
+.agf-access__table thead .agf-access__corner { position:sticky; z-index:4; }
+.agf-access__group { text-align:center; color:var(--ag-text); }
+.agf-access__col { min-width:10rem; }
+.agf-access__colname, .agf-access__rowname { display:flex; align-items:flex-start; gap:var(--ag-space-2); color:var(--ag-text); font-weight:600; overflow-wrap:anywhere; }
+.agf-access__count { display:block; margin:var(--ag-space-1) 0; color:var(--ag-muted); font-weight:400; }
+.agf-access__control { display:flex; align-items:center; gap:var(--ag-space-2); }
+.agf-access__control select { width:auto; min-width:0; flex:1 1 auto; }
+.agf-access__cell { min-width:10rem; }
+.agf-access__cell.is-changed { box-shadow:inset 0 0 0 2px var(--ag-accent); }
+.agf-access__state { display:flex; flex-wrap:wrap; gap:var(--ag-space-1); }
+.agf-access__cell > .agf-hint, .agf-access__cell > .ag-badge { display:block; margin-top:var(--ag-space-1); }
+.agf-access__party th, .agf-access__party td { border-bottom:1px solid var(--ag-border-strong); }
+.agf-access__summary ul { margin:var(--ag-space-1) 0 0; padding-left:1.2em; }
+.agf-access__hint { max-width:70ch; }

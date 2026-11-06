@@ -1,3 +1,9 @@
+## 0.30.0 — 2026-11-06
+
+- Fix: in the faction editor's Profile tab, each rank in **Character ranks** (and **Group ranks**, and a deity's **Rank titles**) is now a card: Rank, Threshold and Reward mode in a wrapping grid, **Text** and **Flavor when locked** full width, and the hint under the field in a normal line. Before, the row had six fields in a five-column grid, so **Flavor when locked** fell into the narrow number column and was crushed to a sliver. Saved rank data is unchanged.
+- New: **Factions > Manage access** (GM only). A matrix of the Whole party and each character against every faction and pantheon, each cell showing Hidden, Known or Recruited (deities: Hidden or Known) as text. Change cells one by one, or tick cells, rows or columns and use **Set selected to…**; **Reveal to everyone** / **Hide from everyone** per column; filters for character, factions or pantheons, one record and state; a "3 of 6 characters have access to …" summary. Changes are staged with **Unsaved changes** and written with **Save Changes** through the same setters as the per-person editor. New GM-only `api.setAccess(changes)`.
+- Per-person editing, saved data and settings are unchanged. Tests are mocked Foundry plus a headless-Chromium layout check; check the look in Forge.
+
 ## 0.29.6 — 2026-11-06
 
 Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change.

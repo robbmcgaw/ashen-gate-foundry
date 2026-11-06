@@ -7,7 +7,7 @@ const code=readFileSync(new URL('../scripts/module.mjs',import.meta.url),'utf8')
 const template=readFileSync(new URL('../templates/dashboard.hbs',import.meta.url),'utf8');
 const source=()=>makeFaction({id:'FACTION-PLAYTEST-TEST',trackId:'RENOWN-PLAYTEST-TEST',name:'Secret Herald',leader:'Hidden Captain',public_role:'Protects a trade road.'});
 test('Module actually requests a Foundry socket namespace for player-to-GM messages',()=>{
- assert.equal(manifest.id,'ashen-gate-factions');assert.equal(manifest.version,'0.29.6');assert.equal(manifest.socket,true);
+ assert.equal(manifest.id,'ashen-gate-factions');assert.equal(manifest.version,'0.30.0');assert.equal(manifest.socket,true);
  assert.match(code,/game\.socket\.on\(SOCKET/);assert.match(code,/game\.socket\.emit\(SOCKET/);
 });
 test('Player action receipt is correlated to request ID and user rather than broadcasting private action data',()=>{
@@ -65,7 +65,7 @@ test('GM UI has editor sub-tabs and kit folds, the actor picker in the editor he
  assert.equal((template.match(/\{\{#agfFold /g)||[]).length,5);
  assert.match(template,/\{\{\{tabsHtml\}\}\}/);assert.match(code,/subTabs\(\{group:'agf-editor'/);
  assert.doesNotMatch(template,/\{\{\/details\}\}/);
- assert.match(template,/<header class="agf-editor__head">[\s\S]*?\{\{> agfPicker\}\}[\s\S]*?<\/header>/);assert.match(code,/x\.scrollTop=top/);
+ assert.match(template,/<header class="agf-editor__head">[\s\S]*?\{\{> agfPicker\}\}[\s\S]*?<\/header>/);assert.match(code,/x\.scrollTop=at\[0\];x\.scrollLeft=at\[1\]/);
 });
 test('Document link checks do not grant source access automatically',()=>{
  assert.match(code,/d\.testUserPermission\?\.\(user,OBS\)/);
