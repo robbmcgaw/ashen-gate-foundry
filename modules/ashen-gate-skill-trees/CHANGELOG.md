@@ -7,6 +7,10 @@
 - Nothing saved is deleted or rewritten; the old setting values and the old Cinder records in the GM journal are simply no longer read.
 - Tests are mocked Foundry. Check in Forge: open Skill Trees → Cinders and open a Cinder tree for a character who bears that Cinder; unlock and refund a power as before. With Cinders enabled and a Cinder bound, nothing else changes.
 
+## 0.28.5 — 2026-11-06
+
+UI pass: inline code (ids and file-format names) is no smaller than 13 px, the suite's text floor. No settings, saved data or behaviour change.
+
 ## 0.28.4 — 2026-11-05
 
 Housekeeping only: no setting, saved data, window or behaviour changes.
