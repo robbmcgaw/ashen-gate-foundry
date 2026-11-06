@@ -1,3 +1,9 @@
+## 0.1.4 — 2026-11-06
+
+UI pass. Labels only; no settings, saved data or API change.
+- **Buttons that open a dialog end with an ellipsis:** **Adjust purse…** and **Convert electrum to silver or gold…** (the electrum notice names the same button).
+- Tests are mocked Foundry; they prove the logic and the markup, not the live Forge.
+
 ## 0.1.3 — 2026-11-05
 
 - **Merchants can follow Use electrum.** The trade api (`purse.trade`, still `ag-party-fund-trade/1`) gains `electrumEnabled()`, and the Party Fund fires `ashen-gate-party-fund.electrumChanged` when its switch changes, so Merchants shows the same coins without a second switch. Additive; no saved value changes.
