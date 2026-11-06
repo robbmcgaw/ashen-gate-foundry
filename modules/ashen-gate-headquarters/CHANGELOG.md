@@ -1,3 +1,11 @@
+## 0.18.0 — 2026-11-06
+
+**GM Setup: Guild ranks tidied up.** With a full facility catalog the Guild ranks table grew a tall column of tiny checkboxes with the names far off to the right. The table now has one short row per rank (rank, shared slots, orders per downtime). Under it, each rank has its own fold, "Facilities unlocked at rank N", with the number of ticked facilities beside the title. Inside, the facilities are in a wrapping grid grouped as Profession workbenches, Decorations and any other category, each with its checkbox beside its name (the whole row is the click target), plus Select all and Select none for each group. Which facilities unlock at which rank is saved exactly as before; Save Changes, Cancel and the unsaved-changes prompt are unchanged.
+
+**Facilities: category.** Each row shows its category (Profession, Decoration, and so on). Group has a new Category option, Filters has a Category filter, and search matches the category.
+
+**Facilities: "Decorations" is now "Room art".** That sub-tab holds the images players can place in their Personal Quarters rooms; it does not list the decoration facilities, which are in the Facilities list under their Decoration category. Help uses the same name.
+
 ## 0.17.7 — 2026-11-06
 
 Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change.

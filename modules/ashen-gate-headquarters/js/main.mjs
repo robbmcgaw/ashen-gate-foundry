@@ -4,7 +4,7 @@ import {buildStateExport} from './state-export.mjs';
 import {createVaultRecovery} from './vault-recovery.mjs';
 import {facilitiesPanel,facilityRow,listFacilitiesTab,plural,SUB_TABS,DEFAULT_VIEW as FAC_VIEW} from './facilities-tab.mjs';
 import {rosterGroups,stationLabels,employmentLabel,perkStatus,historyEvent,localDate,STATUS_FILTERS,DEPARTURE_REASONS,DEFAULT_VIEW as HIRE_VIEW} from './hirelings-tab.mjs';
-import {SETUP_FORM,setupChanges} from './setup-form.mjs';
+import {SETUP_FORM,setupChanges,rankUnlocksFold,refreshUnlockCount,setGroupChecked} from './setup-form.mjs';
 import {windowSize,uiState,bindTablist,fold,bindFolds,fileButton,bindFileButtons,refPicker,pickerOptions,bindRefPickers} from './ag-html.mjs';
 import {guildhallRecords,locationPickRecords,defaultCampaignKey} from './activation-links.mjs';
 import {idDetails,plainToken} from './id-details.mjs';
@@ -305,7 +305,7 @@ class HeadquartersApp extends HandlebarsApplicationMixin(ApplicationV2){
 <h4>Personal Quarters</h4><p>Each player has a room they can arrange; everyone in the guild can look at it. Place a personal facility and decorations the same way: drag them, or use Place and the decoration buttons. Decorations, and facilities in the Decoration category, don't use facility slots.${gm?' Create missing player rooms, at the top right of the tab, adds a room for every player who doesn\'t have one.':''}</p>
 <h4>Benefits</h4><p>What the installed facilities offer, and whether each one is active right now.</p>
 ${gm?`<h4>Hirelings (GM)</h4><p>Add hirelings imported in General Manager to the roster, station them at a facility and tick whether they are working. A hireling who isn't working keeps their station. Permanent departure keeps their history.</p>
-<h4>Facilities (GM)</h4><p>Unlock a facility, then Acquire +1 to get a copy that can be placed. Set the guild rank at the top of the tab; the rank decides how many shared facilities fit (Decoration facilities don't count). The Decorations sub-tab holds the artwork players can place.</p>
+<h4>Facilities (GM)</h4><p>Unlock a facility, then Acquire +1 to get a copy that can be placed. Set the guild rank at the top of the tab; the rank decides how many shared facilities fit (Decoration facilities don't count). The Facilities list shows each facility's category (Profession or Decoration) and can be grouped or filtered by it. The Room art sub-tab holds the images players can place in their personal rooms; the decoration facilities themselves are in the Facilities list.</p>
 <h4>GM Setup</h4><p>Player access, the Guildhall name and canvas, and the guild rank table. Hiding Headquarters from players keeps everything saved.</p>
 <h4>If the private vault is lost (GM)</h4><p>If a GM-only Journal that Headquarters keeps its private details in is deleted or can't be found, a window explains it when you open Headquarters. Look again checks for the Journal and reconnects it. Pick a vault journal lets you choose it when one exists. Start a new private vault builds a fresh one from the public Guildhall copy after you type NEW VAULT; hireling rosters, notes and other private-only details can't be recovered that way. Nothing is deleted, and players never see this window.</p>`:''}
 <h4>Keyboard</h4><p>Shift+H opens Headquarters. Arrow keys move between tabs. Tab to a placed piece and press Enter to select it; its Move buttons nudge it one square.</p>`;}
@@ -458,9 +458,8 @@ ${gm?`<h4>Hirelings (GM)</h4><p>Add hirelings imported in General Manager to the
   return s.catalog.map(d=>facilityRow(d,{active:Boolean(s.active),unlocked:Boolean(g?.unlocked_facility_refs?.includes(d.id)),owned:(s.inventory??[]).filter(x=>x.facility_ref===d.id).length,installed:inst.filter(i=>(owned(s).get(i.key)?.facility_ref)===d.id).length}));}
  /** GM Setup: settings only (HQ-02). Guild Rank moved to the Facilities tab, player rooms to Personal Quarters. */
  management(s){if(!game.user.isGM)return '';
- const known=new Set(s.catalog.map(d=>d.id));
- const unlockChecks=r=>{const boxes=s.catalog.map(d=>`<label class="ag-field ag-field--inline"><input type="checkbox" name="unlock_${r.rank}" value="${esc(d.id)}" ${r.unlock_refs.includes(d.id)?'checked':''}> ${esc(d.name||'Unnamed facility')}</label>`);const extra=r.unlock_refs.filter(x=>!known.has(x)).map(x=>`<label class="ag-field ag-field--inline"><input type="checkbox" name="unlock_${r.rank}" value="${esc(x)}" checked> Facility not in the catalog</label>`);const all=[...boxes,...extra];return all.length?`<div class="aghq-unlocks" role="group" aria-label="Rank ${r.rank} auto-unlocked facilities">${all.join('')}</div>`:'<span class="aghq-hint">No facilities imported yet</span>';};
- const ruleTable=s.config.rank_rules.map(r=>`<tr><th scope="row" class="is-num">${r.rank}</th><td><input type="number" min="0" max="100" name="slots_${r.rank}" value="${r.shared_facility_slots}" aria-label="Rank ${r.rank} shared slots"></td><td><input type="number" min="0" max="100" name="orders_${r.rank}" value="${r.orders_per_downtime}" aria-label="Rank ${r.rank} orders per downtime"></td><td>${unlockChecks(r)}</td></tr>`).join('');
+ const ruleTable=s.config.rank_rules.map(r=>`<tr><th scope="row" class="is-num">${r.rank}</th><td><input type="number" min="0" max="100" name="slots_${r.rank}" value="${r.shared_facility_slots}" aria-label="Rank ${r.rank} shared slots"></td><td><input type="number" min="0" max="100" name="orders_${r.rank}" value="${r.orders_per_downtime}" aria-label="Rank ${r.rank} orders per downtime"></td></tr>`).join('');
+ const rankFolds=s.config.rank_rules.map(r=>rankUnlocksFold(r,s.catalog)).join('');
  const num=(label,name,value,min,max)=>`<label class="ag-field">${label}<input type="number" min="${min}" max="${max}" name="${name}" value="${value}"></label>`;
  const fit=['contain','cover','stretch'].map(value=>`<option value="${value}" ${(s.config.background_fit||'contain')===value?'selected':''}>${{contain:'Fit entire image',cover:'Fill canvas (crop)',stretch:'Stretch'}[value]}</option>`).join('');
  return `<div class="aghq-management">
@@ -469,7 +468,7 @@ ${gm?`<h4>Hirelings (GM)</h4><p>Add hirelings imported in General Manager to the
 <div class="aghq-toolrow aghq-bg-path"><label class="ag-field aghq-grow">Background asset path<input name="background" value="${esc(s.config.background)}" placeholder="worlds/my-world/assets/guildhall.webp"></label><button type="button" class="ag-btn ag-btn--sm" data-action="browse-background">${icon('fa-folder-open')} Browse…</button></div>
 <div class="ag-form-grid"><label class="ag-field">Image fit<select name="background_fit">${fit}</select></label>${num('Horizontal %','background_x',s.config.background_x??50,0,100)}${num('Vertical %','background_y',s.config.background_y??50,0,100)}${num('Opacity %','background_opacity',s.config.background_opacity??100,0,100)}</div>
 <p class="aghq-hint">Fit entire image shows the full image without cropping. Fill canvas permits positioning the crop. Sharpness still depends on the original uploaded image resolution.</p></section>
-<section class="ag-card aghq-wide"><h3 class="ag-card__title">Guild ranks</h3><div class="ag-table-wrap"><table class="ag-table aghq-ranks"><thead><tr><th scope="col" class="is-num">Rank</th><th scope="col">Shared slots</th><th scope="col">Orders / downtime</th><th scope="col">Auto-unlocked facility IDs</th></tr></thead><tbody>${ruleTable}</tbody></table></div><p class="aghq-hint">What each guild rank allows. Set the guild's current rank on the Facilities tab.</p></section>
+<section class="ag-card aghq-wide"><h3 class="ag-card__title">Guild ranks</h3><div class="ag-table-wrap"><table class="ag-table aghq-ranks"><thead><tr><th scope="col" class="is-num">Rank</th><th scope="col">Shared slots</th><th scope="col">Orders / downtime</th></tr></thead><tbody>${ruleTable}</tbody></table></div><p class="aghq-hint">What each guild rank allows. Set the guild's current rank on the Facilities tab.</p><h4 class="ag-eyebrow">Facilities unlocked by rank</h4><p class="aghq-hint">Ticked facilities unlock automatically when the guild reaches that rank.</p><div class="aghq-rank-folds">${rankFolds}</div></section>
 <details class="ag-devtools aghq-wide"><summary>Developer Tools</summary><p class="aghq-hint">Test-world helpers. They add records to the real Guildhall catalog.</p><div class="aghq-toolrow"><button type="button" class="ag-btn ag-btn--sm" data-action="load-demo">Seed Test Facility Records</button></div></details></div>`;
  }
  filterCatalog(root,term){
@@ -492,7 +491,7 @@ ${gm?`<h4>Hirelings (GM)</h4><p>Add hirelings imported in General Manager to the
  root.addEventListener('change',e=>{const f=e.target?.closest?.('[data-fac-filter]');if(f&&game.user.isGM){this.fv[f.dataset.facFilter]=f.value;this.render();return;}
   const h=e.target?.closest?.('[data-hire-filter]');if(h&&game.user.isGM){this.hv[h.dataset.hireFilter]=h.value;this.render();return;}
   if(e.target?.matches?.('[data-hire-working]')){this.setWorking(e.target);return;}
-  this.markSetupDirty(e.target);});
+  refreshUnlockCount(e.target);this.markSetupDirty(e.target);});
  root.addEventListener('input',e=>this.markSetupDirty(e.target));
  // Room picker radio group: arrow keys move between rooms.
  root.addEventListener('keydown',e=>{const btn=e.target?.closest?.('[role="radio"][data-room]');if(!btn||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
@@ -528,6 +527,7 @@ ${gm?`<h4>Hirelings (GM)</h4><p>Add hirelings imported in General Manager to the
  if(btn.dataset.decorArt!==undefined){await this.addDecoration(s,btn.dataset.decorArt);return;}
  const op=btn.dataset.action;if(!op)return;event.preventDefault();
  if(op==='help'){await infoDialog('Headquarters help',this.help());return;}
+ if(op==='unlock-group'){if(setGroupChecked(btn,btn.dataset.mode==='all'))this.setupGuard.markDirty();return;}
  if(op==='cancel-setup'){this.setupGuard.markClean();this.render();return;}
  if(op==='zoom-in'||op==='zoom-out'){this.zoom=Math.max(.5,Math.min(1.75,this.zoom+(op==='zoom-in'?.15:-.15)));this.render();return;}
  if(op==='take-lock'){await request('lock');return;}

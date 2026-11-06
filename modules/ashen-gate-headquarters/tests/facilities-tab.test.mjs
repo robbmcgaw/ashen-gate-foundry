@@ -35,7 +35,7 @@ test('HQ-02: GM Setup holds settings only; rank and rooms live with their conten
  assert.ok(!/Guild Rank|Player rooms|data-rank/.test(setup),'no Guild Rank or Player rooms card in GM Setup');
  for(const x of SETUP_FORMS)assert.ok(code.includes('data-aghq-form="${SETUP_FORM}"')&&x==='setup',`${x} missing from GM Setup`);
  for(const x of DEV_ACTIONS)assert.ok(setup.includes(`data-action="${x}"`)&&setup.indexOf(`data-action="${x}"`)>setup.indexOf('ag-devtools'),`${x} must be in GM Setup Developer Tools`);
- // Facilities tab: unlock/acquire and Set rank on the Facilities sub-tab, the art form on Decorations.
+ // Facilities tab: unlock/acquire and Set rank on the Facilities sub-tab, the art form on Room art.
  const guild={rank:1,used:0,slots:2,orders:2};
  const panel=facilitiesPanel({},listFacilitiesTab(rows),{guild})+facilitiesPanel({},listFacilitiesTab(rows),{guild,sub:'decorations'});
  for(const x of CONTENT_ACTIONS)assert.ok(panel.includes(`data-action="${x}"`),`${x} missing from Facilities`);
@@ -52,11 +52,11 @@ test('Facilities: guild rank row with Set rank…, and no rank row before activa
  assert.match(html,/data-action="set-rank">Set rank…<\/button>/);
  assert.ok(!facilitiesPanel({},listFacilitiesTab(rows),{active:false}).includes('data-rank'));
 });
-test('HQ-09: Facilities and Decorations are kit sub-tabs; the art form is not below the catalog',()=>{
+test('HQ-09: Facilities and Room art are kit sub-tabs; the art form is not below the catalog',()=>{
  const fac=facilitiesPanel({},listFacilitiesTab(rows),{art:['worlds/test/a.webp']});
  assert.match(fac,/<div class="ag-tabs ag-tabs--sub" role="tablist" aria-label="Facilities sections">/);
  assert.match(fac,/role="tab" id="aghq-facilities-tab-facilities" data-tab="facilities" aria-controls="aghq-facilities-panel-facilities" aria-selected="true" tabindex="0">Facilities <span class="ag-tab__count">3<\/span>/);
- assert.match(fac,/data-tab="decorations"[^>]*aria-selected="false" tabindex="-1">Decorations <span class="ag-tab__count">1<\/span>/);
+ assert.match(fac,/data-tab="decorations"[^>]*aria-selected="false" tabindex="-1">Room art <span class="ag-tab__count">1<\/span>/);
  assert.match(fac,/<section class="aghq-subpanel" id="aghq-facilities-panel-facilities" role="tabpanel" aria-labelledby="aghq-facilities-tab-facilities"/);
  assert.ok(!fac.includes('data-aghq-form="decoration"'),'no art form on the Facilities sub-tab');
  const dec=facilitiesPanel({},listFacilitiesTab(rows),{sub:'decorations',art:['worlds/test/a.webp']});
@@ -89,7 +89,7 @@ test('Facilities tab is GM-only in the shell and the data layer still enforces G
  assert.match(code,/Headquarters facility import is GM-only/);
  for(const k of ['importFacilities','previewFacilityImport'])assert.match(code,new RegExp(k));
 });
-test('manifest bumped',()=>{assert.equal(manifest.version,'0.17.7');assert.ok(manifest.download.includes('ashen-gate-headquarters-v0.17.7'));});
+test('manifest bumped',()=>{assert.equal(manifest.version,'0.18.0');assert.ok(manifest.download.includes('ashen-gate-headquarters-v0.18.0'));});
 test('Facilities toolbar: search, Sort and Group in the row; Status and Placement behind Filters (n); no toolbar with nothing to filter',()=>{
  const html=facilitiesPanel({},listFacilitiesTab(rows));
  const bar=html.slice(html.indexOf('class="ag-toolbar"'),html.indexOf('data-catalog-count'));
