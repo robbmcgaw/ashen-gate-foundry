@@ -217,6 +217,8 @@
 .agp-mv-dice {font-size:var(--ag-text-md);color:var(--ag-muted-strong);}
 .agp-mv-answers {display:flex;gap:var(--ag-space-2);flex-wrap:wrap;align-items:center;}
 .agp-mv-btn {border-color:var(--ag-accent);font-weight:700;}
+.agp-mv-also {display:flex;flex-direction:column;gap:var(--ag-space-2);}
+.agp-mv-alsol {margin:0;font-size:var(--ag-text-xs);font-weight:700;color:var(--ag-muted-strong);}
 .agp-mv-tag {font-size:var(--ag-text-xs);font-weight:400;color:var(--ag-muted-strong);}
 .agp-mv .ag-btn[disabled] .agp-mv-tag {color:inherit;}
 .agp-mv.is-new {animation:agp-mv-attn 1.2s ease-out 1;}

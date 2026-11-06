@@ -88,7 +88,7 @@ export function foldHTML({open, label, body}) {
 /**
  * 0.9.0: the "Use a maneuver?" prompt of a Fighter after a hit, drawn as a question card the player answers (never a modal, nothing blocks).
  * m = {offer (maneuver-core), state: 'open' | 'busy' | 'used', name, error, dice (text), fresh (first draw: a one-time highlight)}.
- * The answers are one row: a button per maneuver (verb first, with its tag) and "No maneuver"; with no Superiority Dice left the maneuver buttons are
+ * The answers are one row: the On hit maneuvers (verb first, tagged with their 2024 timing), then "No maneuver"; every other timing is under an "Also available" row; with no Superiority Dice left the maneuver buttons are
  * disabled and the reason is text. The group is named by its heading.
  */
 const andList = l => (l.length < 3 ? l.join(' and ') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
@@ -97,13 +97,16 @@ export function maneuverHTML(m) {
   const o = m.offer;
   if (m.state === 'used') return `<section class="agp-sec agp-mv agp-mv--done" aria-label="Maneuver"><p class="agp-hint" role="status" aria-live="polite">${icon('fa-check')} Used ${E(m.name)}. It is posted to chat.</p></section>`;
   const busy = m.state === 'busy', off = o.disabled || busy;
-  const btns = o.options.map(x => `<button type="button" class="ag-btn agp-mv-btn" data-action="agp-mv-use" data-agp-mv="${E(x.id)}"${off ? ' disabled' : ''}>Use ${E(x.name)} <span class="agp-mv-tag">${E(x.tag)}</span></button>`).join('');
+  const btn = x => `<button type="button" class="ag-btn agp-mv-btn" data-action="agp-mv-use" data-agp-mv="${E(x.id)}"${off ? ' disabled' : ''}>Use ${E(x.name)} <span class="agp-mv-tag">${E(x.cost ? `${x.tag} · ${x.cost}` : x.tag)}</span></button>`;
+  const hit = o.options.filter(x => x.group === 'hit'), also = o.options.filter(x => x.group !== 'hit');
+  const alsoHtml = also.length ? `<div class="agp-mv-also" role="group" aria-labelledby="agp-mv-also"><p class="agp-mv-alsol" id="agp-mv-also">Also available</p><div class="agp-mv-answers">${also.map(btn).join('')}</div></div>` : '';
   const notes = [busy ? `Using ${m.name}…` : '', o.disabled ? o.reason : '', m.error ?? '', o.reactions.length ? `${andList(o.reactions)} ${o.reactions.length === 1 ? 'is a Reaction' : 'are Reactions'}, used on the enemy's turn.` : ''].filter(Boolean);
   return `<section class="agp-sec agp-mv${m.fresh ? ' is-new' : ''}" role="group" aria-labelledby="agp-mv-q">`
     + `<div class="agp-mv-head"><span class="ag-icon-chip" aria-hidden="true">${icon('fa-circle-question')}</span>`
     + `<div class="agp-mv-text"><h3 class="agp-mv-q" id="agp-mv-q">Use a maneuver?</h3><p class="agp-mv-sub">Spend a Superiority Die on this hit, or skip.</p></div>`
     + `${m.dice ? `<span class="agp-mv-dice">${E(m.dice)}</span>` : ''}</div>`
-    + `<div class="agp-mv-answers">${btns}<button type="button" class="ag-btn agp-mv-skip" data-action="agp-mv-skip"${busy ? ' disabled' : ''}>No maneuver</button></div>`
+    + `<div class="agp-mv-answers">${hit.map(btn).join('')}<button type="button" class="ag-btn agp-mv-skip" data-action="agp-mv-skip"${busy ? ' disabled' : ''}>No maneuver</button></div>`
+    + alsoHtml
     + (notes.length ? `<p class="agp-hint" role="status" aria-live="polite">${notes.map(E).join(' ')}</p>` : '')
     + `<label class="ag-field ag-field--inline agp-dontask"><input type="checkbox" data-action="agp-mv-dontask"${busy ? ' disabled' : ''}> Don't ask again (until Foundry reloads)</label></section>`;
 }
