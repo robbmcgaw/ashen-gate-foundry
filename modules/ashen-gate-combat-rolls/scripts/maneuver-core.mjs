@@ -30,14 +30,48 @@ export function isManeuver(item, actor, fighter = false) {
 
 const activitiesOf = item => { try { const a = item?.system?.activities; return a ? (typeof a.contents !== 'undefined' ? [...a.contents] : [...a]) : []; } catch { return []; } };
 
-/** Short tag for when a maneuver is used, from the Item's first activity: 'Reaction', 'Bonus Action', 'Action', else 'on hit' (special, none or not set). */
+/** What the Item's own first activity says about its cost: 'Reaction', 'Bonus Action', 'Action' or '' (special, none or not set). */
 export function activationTag(item) {
   const type = String(activitiesOf(item).find(a => a?.activation)?.activation?.type ?? '').toLowerCase();
   if (type === 'reaction') return 'Reaction';
   if (type === 'bonus') return 'Bonus Action';
   if (type === 'action') return 'Action';
-  return 'on hit';
+  return '';
 }
+
+/* ---- 0.9.2 Timing of each maneuver (2024 Battle Master). The prompt appears after a hit, so every non-reaction maneuver is listed as a memory aid, but each says
+   when it is really used. dnd5e's activation gives only the action cost (most dice are "special"), so the timing is a small explicit table keyed by name (case and
+   punctuation ignored). An unknown maneuver (homebrew, renamed) gets the neutral tag 'Maneuver', never a guessed 'On hit'. 'On hit' is listed first; the rest are the
+   "Also available" group. */
+export const TIMING = Object.freeze({
+  hit: 'On hit', before: 'Before the hit', instead: 'Instead of an attack', move: 'When you move', check: 'On a check', bonus: 'Bonus Action', reaction: 'Reaction', other: 'Maneuver'
+});
+const T = TIMING;
+/** 2024: Disarming, Distracting, Goading, Grappling, Maneuvering, Menacing, Pushing, Sweeping and Trip are used as a hit lands; Precision is declared after the d20 but
+ *  before the result is known; Lunging (reach) and Feinting (Bonus Action, Advantage) are declared before the attack roll; Commander's Strike replaces one attack. */
+export const MANEUVER_TIMING = Object.freeze({
+  'Ambush': T.check, 'Bait and Switch': T.move, "Commander's Strike": T.instead, 'Commanding Presence': T.check, 'Disarming Attack': T.hit,
+  'Distracting Strike': T.hit, 'Evasive Footwork': T.move, 'Feinting Attack': T.before, 'Goading Attack': T.hit, 'Grappling Strike': T.hit,
+  'Lunging Attack': T.before, 'Maneuvering Attack': T.hit, 'Menacing Attack': T.hit, 'Parry': T.reaction, 'Precision Attack': T.before,
+  'Pushing Attack': T.hit, 'Rally': T.bonus, 'Riposte': T.reaction, 'Sweeping Attack': T.hit, 'Tactical Assessment': T.check, 'Trip Attack': T.hit
+});
+const key = n => String(n ?? '').toLowerCase().replace(/^maneuver:\s*/, '').replace(/[^a-z0-9]/g, '');
+const TABLE = new Map(Object.entries(MANEUVER_TIMING).map(([n, t]) => [key(n), t]));
+
+/** The timing tag for a maneuver name: from the table, else 'Maneuver'. */
+export const timingOf = name => TABLE.get(key(name)) ?? T.other;
+
+/** The action cost shown beside the timing: the Item's own activation ('Bonus Action' or 'Action'), else the 2024 Bonus Actions the Item may not state. */
+const BONUS_ONLY = new Set(['feintingattack', 'grapplingstrike', 'rally']);
+export function costOf(item, name) {
+  const own = activationTag(item);
+  if (own === 'Bonus Action' || own === 'Action') return own;
+  return BONUS_ONLY.has(key(name)) ? 'Bonus Action' : '';
+}
+
+/** 'hit' is listed first; everything else is 'also'. */
+export const groupOf = tag => (tag === T.hit ? 'hit' : 'also');
+const ORDER = [T.hit, T.before, T.instead, T.bonus, T.move, T.check, T.other];
 
 /** "Maneuver: Trip Attack" is listed as "Trip Attack". */
 export const maneuverName = item => String(item?.name ?? '').replace(/^maneuver:\s*/i, '').trim() || 'Maneuver';
@@ -72,7 +106,7 @@ export const NO_DICE_REASON = 'No Superiority Dice left. They come back after a 
 /**
  * What the prompt shows, or null when there is no prompt. Pure: the caller passes the facts.
  * @param {object} f {actor, owner (this user owns the actor), enabled (the setting), snoozed (Don't ask again this session)}
- * @returns {null|{options: {id, name, tag}[], reactions: string[], left: (number|null), max: (number|null), disabled: boolean, reason: string}}
+ * @returns {null|{options: {id, name, tag, cost, group}[], reactions: string[], left: (number|null), max: (number|null), disabled: boolean, reason: string}}
  */
 export function maneuverOffer({actor, owner = false, enabled = true, snoozed = false} = {}) {
   try {
@@ -83,11 +117,13 @@ export function maneuverOffer({actor, owner = false, enabled = true, snoozed = f
     if (!found.length) return null;
     const options = [], reactions = [];
     for (const m of found) {
-      const tag = activationTag(m);
-      if (tag === 'Reaction') reactions.push(maneuverName(m)); else options.push({id: m.id, name: maneuverName(m), tag});
+      const name = maneuverName(m), tag = timingOf(name);
+      if (activationTag(m) === 'Reaction' || tag === T.reaction) { reactions.push(name); continue; }
+      const cost = costOf(m, name);
+      options.push({id: m.id, name, tag, cost: cost === tag ? '' : cost, group: groupOf(tag)});
     }
     if (!options.length) return null; // only reactions: they are used on the enemy's turn, nothing to offer on a hit
-    options.sort((a, b) => a.name.localeCompare(b.name));
+    options.sort((a, b) => ORDER.indexOf(a.tag) - ORDER.indexOf(b.tag) || a.name.localeCompare(b.name)); // On hit first, then the Also available group by timing
     const {left, max} = superiorityPool(actor, found);
     const disabled = left === 0;
     return {options, reactions: reactions.sort((a, b) => a.localeCompare(b)), left, max, disabled, reason: disabled ? NO_DICE_REASON : ''};
