@@ -18,7 +18,7 @@ const world = (useDefault = false, managerSkin = '') => {
 };
 
 test('version is 0.x only and the download URL agrees', () => {
-  assert.equal(VERSION, '0.11.1'); assert.equal(manifest.version, VERSION); assert.match(manifest.version, /^0\./);
+  assert.equal(VERSION, '0.11.2'); assert.equal(manifest.version, VERSION); assert.match(manifest.version, /^0\./);
   assert.ok(manifest.download.endsWith(`/ashen-gate-battle-sim-v${VERSION}/ashen-gate-battle-sim.zip`));
   assert.match(read('../CHANGELOG.md'), /^## \d+\.\d+\.\d+ /);
 });
