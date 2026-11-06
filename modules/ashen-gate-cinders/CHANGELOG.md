@@ -1,3 +1,7 @@
+## 0.19.1 — 2026-11-06
+
+Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change.
+
 ## 0.19.0 — 2026-11-06
 
 **The one-time moves from Skill Trees 0.15/0.16 and the Repair buttons are gone.** The world is already on Ashen Gate | Cinders, so none of it is needed, and bad data is fixed in the data rather than by a button.

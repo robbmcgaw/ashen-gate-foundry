@@ -20,7 +20,7 @@ const build = (extra = {}) => {
 };
 const apis = locs => {
   const views = () => locs.filter(l => l.published && !l.archived).map(l => (l.state === 'revealed' ? playerView(l, locs) : l.state === 'unidentified' ? playerView(l, locs) : null)).filter(Boolean);
-  const mk = (isGM, access = true) => createApi({version: '0.58.6', isGM: () => isGM, playerAccessEnabled: () => access, readAll: () => structuredClone(locs), readViews: () => structuredClone(views())});
+  const mk = (isGM, access = true) => createApi({version: '0.58.7', isGM: () => isGM, playerAccessEnabled: () => access, readAll: () => structuredClone(locs), readViews: () => structuredClone(views())});
   return {gm: mk(true), player: mk(false), off: mk(false, false)};
 };
 const pairs = r => r.map(c => `${c.label}|${c.text}`);

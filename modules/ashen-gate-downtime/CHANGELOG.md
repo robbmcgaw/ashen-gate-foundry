@@ -1,3 +1,7 @@
+## 0.4.6 — 2026-11-06
+
+Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change.
+
 ## 0.4.5 — 2026-11-06
 
 UI pass: checkbox rows in forms (GM Setup and Period) sit at the left under their label, instead of centred in the row with their hint. No settings or saved data change.

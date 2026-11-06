@@ -1,3 +1,7 @@
+## 0.2.12 — 2026-11-06
+
+Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change.
+
 ## 0.2.11 — 2026-11-06
 
 - **Shorter hints.** The Dock settings (Player Dock and GM Dock tabs) had hints of five to nine lines under single switches (the dock's button list, the scene-controls move, the sidebar tabs, the launchers). Each is now one or two short sentences; the detail they carried (what the docks hold, how auto-collapse behaves) moved into Help under "What the docks hold" and "Auto-collapse".

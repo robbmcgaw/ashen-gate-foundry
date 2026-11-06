@@ -1,3 +1,7 @@
+## 0.49.5 — 2026-11-06
+
+Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change. The unselected radio ring in Rolls is easy to see in dark skins.
+
 ## 0.49.4 — 2026-11-06
 
 Docs and comments only: the README and code comments no longer list the Bank among what moved to Merchants, because the Bank service is retired (Merchants 0.2.0; players change coins in the Party Fund). The old log kind `bank-exchange` is still recognised so Party Fund can copy those rows. No behaviour, settings or saved data change.

@@ -1,3 +1,7 @@
+## 0.33.10 — 2026-11-06
+
+Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change. The Journal keeps its inner width wrapper; the kit now names its window container, so Back to list follows the window width either way.
+
 ## 0.33.9 — 2026-11-06
 
 UI pass: the GM Quests list and the Journal. No settings or saved data change.

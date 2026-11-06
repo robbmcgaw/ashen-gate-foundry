@@ -8,7 +8,7 @@ import {bindSkinPicker} from '../scripts/skin-picker.js';
 import {windowSize,COMFORTABLE_SCALE} from '../scripts/ag-html.mjs';
 
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
-const VERSION='0.113.0';
+const VERSION='0.113.1';
 
 // One browser: client settings live per device, world/user settings are shared.
 function device(user,{world=new Map([['worldSkin','ag-default']]),client=new Map()}={}){
@@ -122,7 +122,7 @@ test('windowSize scales by 1.2 at Comfortable, is unchanged at Compact, and fits
 
 test('kit 2: both size sets carry the same tokens; skins set the shape tokens; Manager rarity moved to the kit',()=>{
   const kit=read('../styles/ag-ui.css');
-  assert.match(kit,/^\/\* ag-ui kit 2\.5\.0 \*\/\n/);
+  assert.match(kit,/^\/\* ag-ui kit 2\.5\.1 \*\/\n/);
   const names=block=>[...block.matchAll(/(--ag-[a-z0-9-]+):/g)].map(m=>m[1]);
   const comfy=names(kit.match(/html\[data-ag-size="comfortable"\] \{([^}]*)\}/)[1]);
   const root=names(kit.match(/:root \{([^}]*)\}/)[1]);
@@ -156,4 +156,13 @@ test('kit 2.5.0: no text token is smaller than 13px in Compact, and Comfortable 
   const compact=sizes(kit.match(/:root \{([^}]*)\}/)[1]),comfy=sizes(kit.match(/html\[data-ag-size="comfortable"\] \{([^}]*)\}/)[1]);
   assert.equal(Object.keys(compact).length,5);
   for(const [t,px] of Object.entries(compact)){assert.ok(px>=13,`${t} ${px}px is below 13px`);assert.ok(comfy[t]>=px,`${t} Comfortable is not smaller`);}
+});
+test('kit 2.5.1: inline code keeps the 13px floor, segmented buttons are 24px, the split names its container, radios carry a visible ring',()=>{
+  const kit=read('../styles/ag-ui.css');
+  assert.match(kit,/:where\(code, pre, kbd\) \{[^}]*font-size: max\(\.95em, var\(--ag-text-xs\)\)/);
+  assert.match(kit,/\.ag-segmented > button \{\s*min-height: var\(--ag-control-h-sm\);/);
+  assert.match(kit,/\.ag-window \{[^}]*container-name: ag-window/);
+  assert.match(kit,/@container ag-window \(max-width: 40rem\) \{\s*\.ag-split \{/);
+  assert.doesNotMatch(kit,/@container \(max-width: 40rem\)/);
+  assert.match(kit,/\.ag-app input\[type="radio"\] \{[^}]*border: 2px solid var\(--ag-muted\)/);
 });

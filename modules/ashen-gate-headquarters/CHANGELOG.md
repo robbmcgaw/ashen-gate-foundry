@@ -1,3 +1,7 @@
+## 0.17.7 — 2026-11-06
+
+Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change.
+
 ## 0.17.6 — 2026-11-06
 
 **Facilities: a lighter toolbar.** The toolbar above the facility list had a search box and four drop-downs (Status, Placement, Sort, Group) in one row, and it showed even when there were no facilities to filter. Search, Sort and Group stay in the row; Status and Placement sit behind a "Filters" fold that opens by itself while one of them is set, with a count of how many are. With no facility definitions yet the toolbar and the "Unlock makes a facility eligible" line are left out and the empty state stands alone. No saved data or settings change.

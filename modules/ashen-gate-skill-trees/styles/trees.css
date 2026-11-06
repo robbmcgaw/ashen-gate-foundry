@@ -266,6 +266,3 @@
 .agst-lock-reason{margin:var(--ag-space-2) 0 0;font-size:var(--ag-text-sm);color:var(--ag-text);overflow-wrap:anywhere}
 .agst-action-why{margin:calc(var(--ag-space-1) * -1) 0 var(--ag-space-1);font-size:var(--ag-text-sm);color:var(--ag-text);overflow-wrap:anywhere}
 .agst-hidden-trees{margin-top:var(--ag-space-2)}.agst-hidden-trees>summary{cursor:pointer;font-size:var(--ag-text-sm)}
-
-/* Inline code keeps the kit text floor (13px); the kit sizes it at .95em of the body text. */
-.ag-app code, .ag-app kbd { font-size: var(--ag-text-xs); }

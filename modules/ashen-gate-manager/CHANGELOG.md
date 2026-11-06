@@ -1,3 +1,7 @@
+## 0.113.1 — 2026-11-06
+
+Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change.
+
 ## 0.113.0 — 2026-11-06
 
 **One way to back up and export, one place for player access.** Several overlapping tools are folded into the ones that cover the job.
