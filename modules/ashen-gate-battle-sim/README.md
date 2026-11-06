@@ -208,7 +208,7 @@ Batch runs, legendary and lair actions, summons, repeat saves and other effect r
 
 1. Install or update **Ashen Gate | Battle Sim**, enable it in your world, and open the Scenes sidebar: a **Battle Sim** button appears for the GM only.
 2. View a live scene that has a few tokens. Open Battle Sim → Setup → Scene → **Make a test copy of this scene…**. You land on "[Sim] name"; the original is unchanged.
-3. Setup → Creatures: put tokens on Side A or Side B (or **Sort by token disposition**). Use **Add creature…** for an actor that has no token.
+3. Setup → Creatures: put tokens on a side (the Sides table already maps token dispositions: Friendly is Side A, Hostile is Side B) or let them sit out. Use **Add creature…** for an actor that has no token.
 4. Run → **Run simulation**. At 1x the tokens walk and act; the log fills in. Try Pause, Step, Stop and each speed.
 5. Results: read the report, then **Post summary to chat (GM only)…** (players see nothing).
 6. Confirm the real actors are unchanged (HP, slots), and that the test copy has the damage. **Reset scene…** brings the tokens back; **Discard test scene…** deletes the copy.

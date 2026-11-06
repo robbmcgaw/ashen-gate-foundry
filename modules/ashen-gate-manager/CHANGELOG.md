@@ -1,4 +1,4 @@
-## 0.112.0 — 2026-11-05
+## 0.112.0 — 2026-11-06
 
 **Faster import preview and Apply on big worlds, and faster Browse and icon picks.** No result, order or message changes.
 
@@ -8,6 +8,20 @@
 - Faster definition lookups. `resolve`, `list` and `readSource` on the definition reader find a record's rows by id in one step instead of scanning every row (listing 2,300 records: 44 ms to 12 ms).
 - Faster smart icon picks. The folder lists for an icon concept are built once per icon index, and a name word's forms once per record, not once per candidate file.
 - No settings or saved data change.
+
+## 0.111.7 — 2026-11-05
+
+Fix: Modules > Player Dock / GM Dock. The Dock's form now gets a bounded pane and scrolls inside it with its own Cancel / Save Changes footer pinned (CSS only). Text: the GM dock layout's Utilities tooltip no longer mentions shops (they moved to Merchants); it reads "Open Utilities: party stash, Award Gold, group rolls and conditions", the same as the Dock's and Utilities' entries. No settings or saved data change.
+
+## 0.111.6 — 2026-11-05
+
+**Clean-up from the Manager audit. No behaviour changes.**
+
+- **Removed:** the unused macro loader (`scripts/macros.js`) and the empty `macros/` folder (the Macros tab left in 0.16.0; nothing loaded them), with the tests that only pinned them. Macro records in packages still import.
+- **Removed:** three sample files nothing loads (`demo-package-update.json`, `template-package.json`, `AG_Manager_FolderLinks_v0.6.0_Test.json`).
+- **Fixed:** the *Download template example* file (GM Setup > Developer Tools) is now a valid `ag-foundry-import/0.2` package (it was 0.1 with an `example_only` record).
+- **Tidied:** a Library filter binding for a select that no longer exists, unused imports, one unused local and one unused CSS selector; `package.json` no longer carries a stale version.
+- **Check in Forge:** GM Setup > Developer Tools > download the template example and load it on the Import tab: it previews without errors.
 
 ## 0.111.5 — 2026-11-05
 

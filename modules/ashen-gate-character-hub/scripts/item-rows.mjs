@@ -12,8 +12,6 @@ import {registerViewSetting, readViewSetting, writeViewSetting, viewSwitch, comp
 
 export const ITEM_DESCRIPTIONS_SETTING = 'showItemDescriptions';
 const ITEM = {p: 'agch-crow', action: 'item-expand'};
-/** The tabs whose rows follow the setting. */
-export const ITEM_ROW_TABS = ['combat', 'inventory', 'features'];
 
 /** Per user (client scope), default off: off = compact rows with the description on demand, on = long rows. */
 export function registerItemViewSetting(settings, onChange) {

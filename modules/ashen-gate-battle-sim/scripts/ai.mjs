@@ -64,7 +64,6 @@ export function expectedDamage(opt, target, ctx = null) {
     let extra = 0, rider = '';
     // Sneak Attack (Setup switch): once a turn, on a finesse or ranged weapon, with advantage or an ally next to the target.
     if (ctx?.me?.sneak && ctx.view?.ai?.valueSneak !== false && opt.itemType === 'weapon' && (!opt.melee || opt.finesse) && !m?.dis) {
-      const at = ctx.at ?? ctx.me.cell;
       const ally = ctx.view.creatures.some(c => c.id !== ctx.me.id && c.id !== target.id && c.side === ctx.me.side && c.state === 'up' && gapFt(c, target, ctx.view.cellFt ?? 5) <= 5);
       if (m?.adv || ally) { extra = hit * ctx.me.sneak.avg; rider = `, plus ${extra.toFixed(1)} for Sneak Attack (${ctx.me.sneak.avg.toFixed(1)} x ${Math.round(hit * 100)}%, ${m?.adv ? 'advantage' : 'an ally is next to the target'})`; }
     }

@@ -16,7 +16,7 @@ The purse is the `system.currency` of the **party stash** character, an NPC Acto
 ## Coming from Ashen Gate | Utilities
 
 - **What is copied:** the coin log (purse moves, coin exchanges, and the shop and bank entries paid from or into the purse; the stash's item and gold-award entries stay in Utilities) and the settings *Player Access*, *Party Fund on for players* (from the stash switch, so exactly the people who saw the purse still do), the coin vote (an unsaved one keeps following the stash item vote, now as a saved value), the exchange fee and *Use electrum*. The purse itself needs no copy: it is still the stash's coins.
-- **When:** the first time the Party Fund starts after Utilities was updated to 0.49.0. While Utilities 0.48.x still runs the Party Fund, this module stays quiet (no sockets, no api) and the GM sees one notice, so a coin move never happens twice.
+- **When:** the first time the Party Fund starts after Utilities was updated to 0.49.0. While Utilities 0.48.x still runs the Party Fund, this module stays quiet (no sockets, no Dock entry, no `api.open`, no purse api) and the GM sees one notice, so a coin move never happens twice.
 - **Again:** the **Utilities data** section under the GM's Log previews and runs the same copy. It adds only entries the Party Fund does not have (matched by id) and never overwrites one. Utilities' data is never changed.
 
 ## Shops
@@ -28,7 +28,7 @@ Ashen Gate | Merchants asks the Party Fund, through `api.purse.trade` (`ag-party
 `game.modules.get('ashen-gate-party-fund').api` (contract `ag-party-fund/0.1`): `open`, `playerAccess` (`ag-player-access/1`), `purse` (`ag-party-fund-purse/1`), `embed` (`ag-party-fund-embed/1`) and `legacy` (`ag-party-fund-legacy/1`, GM only).
 
 - `purse.totals()` → `{cp, sp, ep, gp, pp}` (players only while the Party Fund is on for them), `deposit({actorId, coin, amount})`, `take({actorId, coin, amount})` (a player's request goes to the GM client; take asks the party), `adjust({coin, op: 'add' | 'remove' | 'set', amount, reason})` and `undo(entryId)` (GM only), `convertElectrum({to, reason, expectEp})`, `undoConvert(entryId)`, `openAdjust()`, `openConvert()` (GM only), `exchange({payFrom: 'actor' | 'purse', actorId, from, to, receive})` → the receipt text, `quoteExchange(...)` → the plan or a refusal, `exchangeFee()`, `isEnabled()` / `setEnabled(bool)`, `isVoteRequired()` / `setVoteRequired(bool)`, `log()` (as the user may read it).
-- `purse.trade`: what Merchants uses (above).
+- `purse.trade`: what Merchants uses (above), including `electrumEnabled()` so Merchants shows the same coins.
 - `embed.mount(element, {actorId, mode: 'fund'})` → `{unmount, refresh}`: the purse with its Character / Coin / Amount / Deposit / Take form, with the same gates as the window.
 
 Older callers: Downtime's *Pay gold into the party fund* and the Character Hub's party stash panel read this api first and Utilities' `api.purse` (up to 0.48.1) second.

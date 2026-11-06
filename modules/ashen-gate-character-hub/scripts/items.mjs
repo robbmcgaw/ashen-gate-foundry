@@ -130,12 +130,19 @@ export {COMBAT_CATEGORIES};
  */
 export function combatData(actor) {
   const items = [...(actor.items ?? [])].sort(bySortThenName);
-  const row = i => ({...itemRow(i), category: combatCategory(i)});
+  // Faster Combat: each item's row (description text, facts) and first activation are worked out once per call, not once per list that holds the item.
+  const rows = new Map(), row = i => { let r = rows.get(i); if (!r) rows.set(i, r = {...itemRow(i), category: combatCategory(i)}); return r; };
   const weapons = items.filter(i => i.type === 'weapon').map(row).sort((a, b) => Number(b.equipped) - Number(a.equipped));
-  const usable = items.filter(i => i.type !== 'weapon' && i.type !== 'spell' && activitiesOf(i).length);
-  const groupOf = i => activitiesOf(i)[0]?.activation?.type;
-  const groups = ACTIVATION_GROUPS.map(([key, label]) => ({key, label, items: usable.filter(i => groupOf(i) === key).map(row)}));
-  groups.push({key: 'other', label: 'Other', items: usable.filter(i => !ACTIVATION_GROUPS.some(([k]) => k === groupOf(i))).map(row)});
+  const usable = [], buckets = new Map(ACTIVATION_GROUPS.map(([key]) => [key, []])), other = [];
+  for (const i of items) {
+    if (i.type === 'weapon' || i.type === 'spell') continue;
+    const activities = activitiesOf(i);
+    if (!activities.length) continue;
+    usable.push(i);
+    (buckets.get(activities[0]?.activation?.type) ?? other).push(i);
+  }
+  const groups = ACTIVATION_GROUPS.map(([key, label]) => ({key, label, items: buckets.get(key).map(row)}));
+  groups.push({key: 'other', label: 'Other', items: other.map(row)});
   return {weapons, groups: groups.filter(g => g.items.length), rows: [...weapons, ...usable.map(row)]};
 }
 

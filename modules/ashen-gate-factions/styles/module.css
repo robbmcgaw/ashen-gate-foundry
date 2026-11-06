@@ -11,7 +11,6 @@
 .agf-details { font-size:var(--ag-text-xs); }
 .agf-details > summary { cursor:pointer; color:var(--ag-muted); }
 .agf-details code { font-family:var(--ag-font-mono); overflow-wrap:anywhere; }
-.agf-id { font-family:var(--ag-font-mono); font-size:var(--ag-text-xs); font-weight:400; color:var(--ag-muted); overflow-wrap:anywhere; }
 .agf-shell .ag-section__head > .ag-field--inline,
 .agf-shell .ag-toolbar .ag-field--inline { margin:0; }
 .agf-picker select { width:auto; min-width:10rem; max-width:18rem; }

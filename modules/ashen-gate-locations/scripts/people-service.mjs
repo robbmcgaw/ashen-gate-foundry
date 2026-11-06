@@ -75,16 +75,30 @@ export function createPeopleService({game, moduleId, access = () => true, source
   const partner = mid => game.modules?.get(mid)?.active ? game.modules.get(mid).api ?? null : null;
   /** GM view only (list/get): partner names by feature detection through their public APIs; any failure falls back to the id.
    * Never used for a player payload (0.41.1): on the GM's client these APIs return GM data. */
-  const nameOf = id => {
-    try {
-      const kind = linkKind(id), api = partner;
-      if (kind === 'npc') { const n = npcs().find(x => x.def.id === id); return n ? displayName(n) : null; }
-      if (kind === 'deity') return (api(RENOWN)?.getDeities?.() ?? []).find(d => d.id === id)?.name ?? null;
-      if (kind === 'location') return api('ashen-gate-locations')?.getLocation?.(id)?.name ?? null;
-      if (kind === 'quest') return (api('ashen-gate-quest-manager')?.listQuests?.() ?? []).find(q => q.id === id)?.name ?? null;
-      // Renown deities always have DEITY- ids (kind 'deity', above), so only factions are looked up here.
-      return (api(RENOWN)?.getFactions?.() ?? []).find(f => f.id === id)?.name ?? null;
-    } catch { return null; }
+  const nameResolver = ({listLocations = false} = {}) => {
+    const api = partner;
+    // Faster People: one call builds the resolver for one list()/get() pass, and each source list (NPC Actors, deities, quests, factions, locations) is read
+    // once, on first use, instead of once per link (the whole-list pass reads locations in one call; a single get() keeps the per-link lookup, which is cheaper for a few links). A source that throws answers null for every link of its kind, as the per-link try/catch did.
+    const memo = read => { let state = 0, value; return () => { if (!state) { try { value = read(); state = 1; } catch (e) { state = 2; value = e; } } if (state === 2) throw value; return value; }; };
+    const npcList = memo(() => npcs());
+    const deities = memo(() => api(RENOWN)?.getDeities?.() ?? []);
+    const quests = memo(() => api('ashen-gate-quest-manager')?.listQuests?.() ?? []);
+    const factions = memo(() => api(RENOWN)?.getFactions?.() ?? []);
+    const locations = memo(() => { const l = api('ashen-gate-locations'); return listLocations && typeof l?.listLocations === 'function' ? l.listLocations({archived: 'include'}) : null; });
+    return id => {
+      try {
+        const kind = linkKind(id);
+        if (kind === 'npc') { const n = npcList().find(x => x.def.id === id); return n ? displayName(n) : null; }
+        if (kind === 'deity') return deities().find(d => d.id === id)?.name ?? null;
+        if (kind === 'location') {
+          const list = locations();
+          return list ? list.find(l => l.id === id || l.pinKey === id)?.name ?? null : api('ashen-gate-locations')?.getLocation?.(id)?.name ?? null;
+        }
+        if (kind === 'quest') return quests().find(q => q.id === id)?.name ?? null;
+        // Renown deities always have DEITY- ids (kind 'deity', above), so only factions are looked up here.
+        return factions().find(f => f.id === id)?.name ?? null;
+      } catch { return null; }
+    };
   };
   /**
    * 0.40.0, GM side: the deities these characters have discovered, by Renown's own player filter (api.getPantheon(actor)
@@ -174,9 +188,9 @@ export function createPeopleService({game, moduleId, access = () => true, source
 
   const service = {
     characters: () => { requireGM(); return characters(); },
-    list: () => { requireGM(); const chars = characters();
+    list: () => { requireGM(); const chars = characters(), nameOf = nameResolver({listLocations: true});
       return npcs().map(n => gmEntry(n, {nameOf, characters: chars})).sort((a, b) => a.name.localeCompare(b.name)); },
-    get: id => { requireGM(); return gmEntry(find(id), {nameOf, characters: characters()}); },
+    get: id => { requireGM(); return gmEntry(find(id), {nameOf: nameResolver(), characters: characters()}); },
     async setReveal(id, key, opts) { requireGM(); const n = find(id); return write(n, setReveal(normalizeState(n.state, n.def), key, opts)); },
     /**
      * 0.67.0, GM only: set several fields to one audience in a single write. fields: reveal keys ('discovery' = name and

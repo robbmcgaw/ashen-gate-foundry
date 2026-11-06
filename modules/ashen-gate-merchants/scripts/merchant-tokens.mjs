@@ -152,6 +152,5 @@ export function installMerchantTokens(hook){
  if(!wrapper.installed)console.info(`[ashen-gate-merchants] Merchant tokens: double-click not hooked (${wrapper.reason})`);
  return wrapper;
 }
-export function uninstallMerchantTokens(){wrapper?.uninstall();wrapper=null;}
 export const merchantTokenStatus=()=>({installed:wrapper?.installed===true,reason:wrapper?wrapper.reason??null:'Shops is off.'});
 export {merchantActorUuidOf};

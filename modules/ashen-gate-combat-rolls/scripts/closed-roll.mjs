@@ -14,4 +14,3 @@ export async function reopenLast() {
 }
 export const onReopenChange = fn => { listeners.add(fn); return () => listeners.delete(fn); };
 export function notifyReopenChange() { for (const fn of listeners) { try { fn(); } catch { /* a stale window */ } } }
-export function resetClosedRollForTests() { provider = null; listeners.clear(); }

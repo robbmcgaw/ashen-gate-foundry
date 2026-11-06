@@ -13,14 +13,14 @@ import {openGmDockCustomize} from "./gm-dock-customize.js";
 import {installSidebarIdleCollapse} from "./sidebar-idle.js";
 import {installDirectoryFilter,DIRECTORIES} from "./directory-filter.js";
 import {pauseGlowReport} from "./pause-glow-report.js";
-import {PLAYER_SCREEN_FLAGS, DOCK_CORNERS, createAppearanceController, registerAppearanceSettings, makeFoundryAppearanceController, syncSkinStylesheet, APPEARANCE_CONTRACT, LEGACY_APPEARANCE_CONTRACT, DEFAULT_SKIN_ID} from "./appearance.js";
+import {PLAYER_SCREEN_FLAGS, DOCK_CORNERS, registerAppearanceSettings, makeFoundryAppearanceController, syncSkinStylesheet, APPEARANCE_CONTRACT, LEGACY_APPEARANCE_CONTRACT} from "./appearance.js";
 import {listModuleLooks, setModuleLook} from "./module-looks.js";
 import {auditTypedReferences, renderGmReferenceMarkers} from "./manager-resolver-bridge.mjs";
 import {createManagerDefinitionReader, READER_CONTRACT} from './native-definition-reader.mjs';
 import {sourceMetadata as projectionSourceMetadata, replacingSourceFlag} from './source-projection.mjs';
 import {MODULE_ID, MANAGED_TYPES, validatePackage, planRecord, exportedFields, getPath, canonical, baselineFields} from "./core.js";
-import {checkContractGraph, isContractImport, selectionIssues, projectedReferences, finalReferenceResolution} from "./contract.js";
-import {CODEX_ACCESS_SETTING, isNpcDefinition} from "./legacy-codex-backup.js";
+import {checkContractGraph, isContractImport, selectionIssues, projectedReferences} from "./contract.js";
+import {CODEX_ACCESS_SETTING} from "./legacy-codex-backup.js";
 import {createCodexForwarder, peopleApi} from "./codex-forwarder.js";
 import {systemOf, browseLibrary, inspectLibrary, describeLaunchers, orderLibraryRows, groupLibraryRows} from "./browser.js";
 import {openAshenLauncher} from "./launchers.js";
@@ -39,10 +39,9 @@ import {itemTooltipAttrs, previewHtml} from './item-preview.js';
 import {professionFacts} from './profession-records.js';
 import {tokenLabel, relationLabel} from "./labels.js";
 import {createReferenceLinks, convertLegacyBlock, AGREF_PATTERN, MARKER_PATTERN} from "./reference-links.mjs";
-import {relatedFor, withRelated} from "./related-lists.mjs";
 import {offerFor, supersedeMap, collectSpecialistSupersedes, SUPERSEDE_ROW_ID} from "./supersedes.js";
 import {previewPartners, applyPartners, renameManagerRefs} from "./supersede-run.js";
-import {markerTargets,buildUuidIndex,resolveRichText,resolveTypedRefs,stripReferenceBlock,resolveRefCells} from "./import-fidelity.js";
+import {markerTargets,stripReferenceBlock} from "./import-fidelity.js";
 import {moduleRecordLookup} from "./module-records.js";
 import {createIconIndexer, filePickerClass, wantsSmartIcon, pickRecordIcon, chooseImportIcon, existingIconDecision, plannerIcon, iconFlagUpdate, ICON_DOCUMENT_TYPES, NO_CONFIDENT_MATCH} from './smart-icons.js';
 import {scanIconDocuments, applyIconChanges, undoIconChanges, iconBackup, ICON_UNDO_SETTING} from './icon-improve.js';
@@ -67,8 +66,8 @@ import {archiveFolderName, partnerArchiveApi} from './sync-archive.js';
 import {bindPackageLinks} from './link-binding.js';
 import {withoutActivityEffectRefs, activityLinksNeeded} from './activity-effects.js';
 import {bulk, bulkWrite, emitBulkFinished, listenBulkFinished, BULK_FINISHED} from './bulk.js';
-import {createConnection, isInterruption} from './sync-connection.js';
-import {createProgress, HEARTBEAT_MS, STALL_MS} from './sync-progress.js';
+import {createConnection} from './sync-connection.js';
+import {createProgress, HEARTBEAT_MS} from './sync-progress.js';
 import {readSyncInput, joinSyncInputs} from './sync-load.js';
 import {syncView} from './sync-view.js';
 import {replacementText} from './kept-edits.js';
@@ -81,7 +80,6 @@ import {settingsView as backupSettingsView, exportView as backupExportView, conf
 import {runPreSessionCheck,preSessionView} from './pre-session-check.js';
 import {readGmSetupForm, saveGmSetup, applyTabPreset, describeTabChoice} from './gm-setup.js';
 import {registerTestPlayersSetting, readTestPlayers, testPlayerRows, testPlayersApi, guardTestPlayersWrite, TEST_PLAYERS_HINT} from './test-players.js';
-import {isTestPlayer} from './ag-test-players.mjs';
 import {buildImportReport, buildBlockedReport, pushReport} from './import-result.js';
 import {ITEM_FLAG, ACTOR_ITEMS_FLAG, itemKeys, matchActors, planActor, applyActorUpdate} from './actor-update.js';
 import {mediaFilename, sortBundleFiles} from './zip-import.js';
@@ -108,7 +106,7 @@ import {toolbarHtml, bodyHtml, facetsHtml, DEFAULT_STATE} from './browse-view.js
 import {cindersApi, cinderCaps, cinderChoices, worldCinderNames, planCinderArt, assignCinder, setCinderChoice, setAllCinderChoices, cinderConflicts, cinderWillLink, applyCinderArt} from './cinder-art.js';
 import {ringRepairPlan, applyRingRepair, RING_SUBJECT_SCALE, listOf, sceneTokenRefs, sceneImagePaths} from './token-ring.js';
 import {assetSources, defaultSource, listFolder, scanFolders, filterEntries as filterAssetEntries, crumbs, parentPath, createFolder, uploadFiles, UPLOAD_TONE, UPLOAD_LABEL, planAssetLinks, applyAssetLinks, resolvePick, linkableRecords, linkCounts, linkConflicts, rowReady, setRowChoice, setAllChoices, assignRecord, missingArtRows, ART_KINDS, ART_STATES, MANAGE_ON_FORGE_URL, stem} from './assets.js';
-import {classifyFiles, stageFiles, stageSummary, setFileUpload, setUnmatchedUpload, unmatchedTickState, uploadSelection, unmatchedInFolder, removalList, removalText, STATUS_LABEL} from './asset-stage.js';
+import {classifyFiles, stageFiles, stageSummary, setFileUpload, setUnmatchedUpload, unmatchedTickState, uploadSelection, unmatchedInFolder, removalList, removalText} from './asset-stage.js';
 import {adoptDock} from './ag-dock-register.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
@@ -1309,7 +1307,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       if(this.busy)return;
       this.profile=event.target.value;this.applyProfile();await this.#preview();
     });
-    for(const [field,attribute] of [['system','librarySystem'],['status','libraryStatus'],['package','libraryPackage']]) {
+    for(const [field,attribute] of [['status','libraryStatus'],['package','libraryPackage']]) {
       root.querySelector(`[data-ag-library-${field}]`)?.addEventListener('change',event=>{
         this[attribute]=event.target.value;this.libraryPage=0;void this.render();
       });
@@ -3106,7 +3104,6 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       await game.settings.set(MODULE_ID,"importHistory",[...prior,log].slice(-40));
       const created=log.results.filter(r=>r.status==="ok"&&r.action==="create").length;
       const updated=log.results.filter(r=>r.status==="ok"&&["update","rebind"].includes(r.action)).length;
-      const refreshed=log.results.filter(r=>r.status==="ok"&&r.action==="metadata").length;
       const errors=log.results.filter(r=>r.status==="error").length;
       const skipped=log.results.filter(r=>r.status==="skipped").length;
       const folders=log.results.filter(r=>r.action==='folder-created'&&r.status==='ok').length;
@@ -3388,9 +3385,9 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
     await this.render();toast(this.libraryMessage);
   }
   #downloadTemplateExample() {
-    const sample={manifest:{schema_version:'ag-foundry-import/0.1',package_id:'TEMPLATE-PLAYTEST',version:'0.1.0'},
+    const sample={manifest:{schema_version:'ag-foundry-import/0.2',package_id:'TEMPLATE-PLAYTEST',version:'0.1.0'},
       templates:[{id:'basic-loot',version:'0.1',document_type:'Item',defaults:{type:'loot',img:'icons/svg/item-bag.svg',system:{description:{value:'<p>Shared description.</p>'}}}}],
-      records:[{id:'ITEM-EXAMPLE-TEMPLATE',entity_type:'Item',status:'example_only',version:'0.1',provenance:{source:'local demonstration'},visibility:'gm',refs:[],
+      records:[{id:'ITEM-EXAMPLE-TEMPLATE',entity_type:'Item',status:'draft',version:'0.1',provenance:{sources:['local demonstration']},visibility:'gm',refs:[],
         template_ref:'basic-loot',foundry:{document_type:'Item',data:{name:'Example Template Item',system:{description:{value:'<p>Per-item description.</p>'}}}}}]};
     downloadJson('ag-template-example.json',sample);
   }

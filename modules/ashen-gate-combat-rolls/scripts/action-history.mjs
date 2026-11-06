@@ -67,7 +67,7 @@ function historyClass() {
   if (HistoryClass) return HistoryClass;
   const {ApplicationV2} = foundry.applications.api;
   HistoryClass = class ActionHistory extends ApplicationV2 {
-    static DEFAULT_OPTIONS = {id: 'ashen-gate-utilities-history', classes: ['ag-app', 'agh-app'], tag: 'div', window: {title: 'Combat Rolls History', resizable: true, minimizable: true, controls: [{action: 'aghReopen', icon: 'fa-solid fa-rotate-left', label: 'Reopen last roll', visible: () => reopenInfo().available}]}, position: {width: 380, height: 520}, actions: {aghReopen: () => reopenLast()}};
+    static DEFAULT_OPTIONS = {id: `${ID}-history`, classes: ['ag-app', 'agh-app'], tag: 'div', window: {title: 'Combat Rolls History', resizable: true, minimizable: true, controls: [{action: 'aghReopen', icon: 'fa-solid fa-rotate-left', label: 'Reopen last roll', visible: () => reopenInfo().available}]}, position: {width: 380, height: 520}, actions: {aghReopen: () => reopenLast()}};
     async _renderHTML() { return historyHTML(); }
     _replaceHTML(html, content) {
       const active = globalThis.document?.activeElement;

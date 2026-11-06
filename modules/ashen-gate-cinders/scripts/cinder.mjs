@@ -7,7 +7,6 @@ import {stageProblems, cleanStages, cleanHold} from './stages.mjs';
 
 export const CINDER_CONTRACT = 'ag-cinder/1';
 export const REGISTRY_SCHEMA = 'ag-cinder-instances/1';
-export const CINDER_SCHEMA = 'ag-cinder/0.1';
 /** 0.10.0: ag-cinder/0.2 adds cinder.bearer_items (the bearer's signature ability and passive); 0.1 files stay valid. */
 export const CINDER_SCHEMAS = ['ag-cinder/0.1', 'ag-cinder/0.2'];
 /** power.kind values. signature_active / signature_passive (0.10.0) are the bearer items a Cinder gives on binding, not tree nodes. */
@@ -434,10 +433,3 @@ export function planMigration(registry, actors, {max = 1} = {}) {
   return rows;
 }
 
-// ---- Player-safe view ----
-/** What a bearer may see of their own Cinder (no GM notes, no other bearers). */
-export function bearerView(inst, {definitionName = null} = {}) {
-  const p = cleanAccount(inst.progression);
-  return {instanceId: inst.instanceId, definitionId: inst.definitionId, name: definitionName ?? inst.definitionId, status: inst.status,
-    awarded: p.awarded, unlocks: [...p.unlocks]};
-}

@@ -47,4 +47,3 @@ export function whisperPlayerRoll(msg, sender, {delay = WHISPER_DELAY} = {}) {
     return true;
   } catch (e) { safe(() => console.warn(`[${ID}] A player roll could not be whispered.`, e), null); return false; }
 }
-export const __whisper = {post, state};

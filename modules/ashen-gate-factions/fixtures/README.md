@@ -42,6 +42,6 @@ Only QA documents bearing the module-owned `testFixture` flag `AG-FACTIONS-PLAYT
 
 ## Test records and cautions
 
-Use `fixtures/TEST_CASES.tsv` with columns **Test Name, Test Steps, Expected Outcome, Pass/Fail, Test Notes**. Tests are initial **Not Run**; do not infer live results from Node mocks. For a clean retest, run reset then setup again. Claim/request cases require an actual online GM and another logged-in player. Item source permission is deliberately GM-only; no automatic change to the source Item's visibility occurs. You may view the delivered copy on the authorized Actor sheet.
+Do not infer live results from Node mocks. For a clean retest, run reset then setup again. Claim/request cases require an actual online GM and another logged-in player. Item source permission is deliberately GM-only; no automatic change to the source Item's visibility occurs. You may view the delivered copy on the authorized Actor sheet.
 
-A **real accepted Quest Manager Objective** is required for the last linked-Quest case; the placeholder typed reference is not a published Objective record. Mark that case **Not Run** until Eli's Quest release passes its own visibility/reveal iteration.
+A **real accepted Quest Manager Objective** is required for the last linked-Quest case; the placeholder typed reference is not a published Objective record. Treat that case as not run until Eli's Quest release passes its own visibility/reveal iteration.
