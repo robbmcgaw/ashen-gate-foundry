@@ -316,6 +316,7 @@ test('Maintenance view: the action, then the preview with ticked rows; Link n co
  const app={linkPlan:null};
  const idle=mod.maintenanceView(app);
  assert.match(idle,/data-action="shop-merchants-open"[^>]*>[\s\S]*Link merchant actors…/);assert.equal(mod.maintenanceFooter(app),null);
+ assert.match(idle,/Utilities data[\s\S]*Nothing to copy: Utilities holds no shop data[\s\S]*shows here only while it does/);assert.doesNotMatch(idle,/shop-merchants-legacy/,'no Copy from Utilities… button without Utilities shop data');
  const render=async()=>{};
  assert.equal(await mod.handleMerchantLink(app,'shop-merchants-open',{render}),true);
  assert.equal(app.linkPlan.ticked.size,1);
