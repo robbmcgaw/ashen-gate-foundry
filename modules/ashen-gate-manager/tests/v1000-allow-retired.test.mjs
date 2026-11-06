@@ -153,6 +153,6 @@ test('the wiring: GM check, preview re-run (scroll pane and Refused fold kept), 
 
 test('0.103.0 version', () => {
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.112.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.112.0/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
+  assert.equal(m.version, '0.112.1'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.112.1/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
   assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /^## 0\.102\.0 /m);
 });

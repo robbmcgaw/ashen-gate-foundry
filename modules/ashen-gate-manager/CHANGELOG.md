@@ -1,3 +1,15 @@
+## 0.112.1 — 2026-11-06
+
+**Sync no longer reports dnd5e's own changes as work to do or as your edits.** On a world imported moments earlier from the same pack, the sync preview listed about 740 records to overwrite and about 720 as "Kept: edited in your world", though nothing had been touched.
+
+- **Fixed:** Sync now compares a record the way dnd5e stores it. A value the system drops (an Item's old `system.activation`), stores as text (an activity's `range.value`), or renames is no longer a difference, and it is never called a GM edit. The normal form comes from dnd5e itself (a throwaway document built from the package fields, never saved), for the record's own fields and for the Items inside an Actor. A real change still shows: it differs from both the package and the last import. *Update existing actors* on the Import tab uses the same rule, so it no longer plans an Item update for a dropped field.
+- **Fixed:** Sync matches the `data-ag-ref` cells of a record's text (the links in recipe, material and item descriptions) to their links, as the import preview already did, so those Items are no longer listed as differing.
+- **Fixed:** text that differs only in how the browser writes it (`&#x27;` and `'`, `&middot;` and `·`) is the same text, inside link text too.
+- **Fixed:** Scenes > Live: Save as layer…, Save as mood… and Apply to scene are off until a fine-tune control has been moved, with "Move a fine-tune control to enable these." beside them (they used to open an error).
+- **Fixed:** keyboard focus stays on the control you used (filter chips, buttons that redraw the window) after the window redraws.
+- **Fixed:** expected refusals (nothing ticked, no choice made) show as a warning without a red console error and stack.
+- **Text:** Sync from package no longer names a person or a "sandbox" pack; the README says Sync hands shops to Merchants.
+
 ## 0.112.0 — 2026-11-06
 
 **Faster import preview and Apply on big worlds, and faster Browse and icon picks.** No result, order or message changes.
