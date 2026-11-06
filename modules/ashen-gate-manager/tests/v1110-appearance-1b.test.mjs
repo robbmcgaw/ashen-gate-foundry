@@ -95,7 +95,7 @@ test('My Appearance shows the Module looks section with an empty state and saves
 
 test('the Dock entry, manifest and docs are in step with 0.111.0',()=>{
   const m=JSON.parse(read('../module.json'));
-  assert.equal(m.version,'0.112.1');assert.deepEqual(m.flags,{'ashen-gate':{defersDockTo:'ag-dock/1'}});
-  assert.match(read('../CHANGELOG.md'),/^## 0\.112\.1 /);
+  assert.equal(m.version,'0.112.2');assert.deepEqual(m.flags,{'ashen-gate':{defersDockTo:'ag-dock/1'}});
+  assert.match(read('../CHANGELOG.md'),/^## 0\.112\.2 /);
   assert.match(read('../README.md'),/ag-appearance\/1/);assert.match(read('../README.md'),/Module looks/);
 });

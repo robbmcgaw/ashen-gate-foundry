@@ -12,6 +12,7 @@
  *    one of the lines in this sync and whose id is in none of the sync's files. Unflagged documents are never read.
  *  - Records other modules own go through those modules' import APIs; they are never deleted from here.
  */
+import {plural} from './labels.js';
 import {MODULE_ID, BLOCKED_STATUSES, canonical, equal, flatten, getPath, isPlainObject, exportedFields, baselineFields, validatePackage} from './core.js';
 import {canonicalDefinition} from './source-projection.mjs';
 import {itemKeys, ITEM_FLAG, ACTOR_ITEMS_FLAG, ITEM_PLAY_STATE, itemLeaves, keyOf} from './actor-update.js';
@@ -323,14 +324,14 @@ function planItem(record, snap) {
   const {changes, patch, artKept} = diffFields(raw, fields, {baseline, memo, skip: coreOwned, kind: 'Item', ...docForms(record, snap, fields, baseline)});
   const notes = [];
   const kept = Object.keys(fields).filter(coreOwned).filter(p => !matches(p, getPath(raw, p), fields[p], memo));
-  if (kept.length) notes.push(`${kept.length} field(s) adopted from a 2024 core item are kept (Core links owns them)`);
+  if (kept.length) notes.push(`${plural(kept.length, 'field')} adopted from a 2024 core item are kept (Core links owns them)`);
   const removed = Object.keys(baseline).filter(p => !own(fields, p) && !coreOwned(p) && p !== 'img');
-  if (removed.length) notes.push(`${removed.length} field(s) the package no longer defines are left as they are`);
+  if (removed.length) notes.push(`${plural(removed.length, 'field')} the package no longer defines are left as they are`);
   const defs = objects(data.effects);
   const fx = effectsPlan(defs, raw.effects);
   if (fx.create.length) changes.push({path: 'effects', label: 'effects', from: '—', to: `${fx.create.length} new`, gmEdited: false});
   for (const u of fx.update) if (u.changed.length) changes.push({path: 'effects', label: `effect ${u._id}`, from: 'edited or older', to: u.changed.join(', '), gmEdited: u.edited.length > 0});
-  if (fx.delete.length) changes.push({path: 'effects', label: 'effects', from: `${fx.delete.length} Manager-made effect(s) no longer in the package`, to: 'removed', gmEdited: false});
+  if (fx.delete.length) changes.push({path: 'effects', label: 'effects', from: `${plural(fx.delete.length, 'Manager-made effect')} no longer in the package`, to: 'removed', gmEdited: false});
   notes.push(...fx.notes);
   return {fields: patch, effects: fx, changes, notes, artKept, contentChange: changes.length > 0 || fx.update.length > 0};
 }
@@ -377,7 +378,7 @@ function planTable(record, snap) {
     const identical = want.length === have.length && want.every((w, i) => resultMatches(w, have[i], sameText, globalThis.game?.packs));
     if (!identical) {
       results = {create: want.map(w => resultCreateData(w, globalThis.game?.packs)), deleteIds: have.map(h => h._id)};
-      changes.push({path: 'results', label: 'results', from: `${have.length} result(s)`, to: `${want.length} result(s) (the table's draw history resets)`, gmEdited: false});
+      changes.push({path: 'results', label: 'results', from: `${plural(have.length, 'result')}`, to: `${plural(want.length, 'result')} (the table's draw history resets)`, gmEdited: false});
     }
   }
   return {fields: patch, results, changes, notes: [], artKept, contentChange: changes.length > 0};
@@ -695,7 +696,7 @@ export function planSync(set, world, ctx = {}) {
             if (p.refuse) { rows.push(untouched(id, name, kind, p.refuse, {...base, refused: true})); continue; }
             const lost = lostOf(p.changes);
             rows.push({group: 'rebind', key: rowKey('rebind', kind, id), id, name, kind, snap: offer.snap, ops: p, changes: p.changes, lost, artKept: p.artKept?.length ? p.artKept : null,
-              supersedes: {oldId: offer.oldId, oldName}, reason: `Replaces ${oldName} in place (same document, tokens, ownership and folder kept): ${p.changes.length} difference(s).${p.notes?.length ? ` ${p.notes.join('; ')}.` : ''}`, ...base});
+              supersedes: {oldId: offer.oldId, oldName}, reason: `Replaces ${oldName} in place (same document, tokens, ownership and folder kept): ${plural(p.changes.length, 'difference')}.${p.notes?.length ? ` ${p.notes.join('; ')}.` : ''}`, ...base});
             kinds.rebind++; planned.add(id); rebindOld.add(offer.oldId);
           } catch (error) {
             failures.push({id, name, step: 'compare', message: String(error?.message ?? error), stack: error?.stack ?? null});
@@ -772,7 +773,7 @@ export function planSync(set, world, ctx = {}) {
         rows.push({group: 'overwrite', metadataOnly: true, key: rowKey('overwrite', kind, id), id, name, kind, reason: `Content already matches; refreshes ${meta.join(', ')}.`, changes: [], lost: 0, snap, ops: p, ...base});
         plan.metadataRefreshes++; continue;
       }
-      rows.push({group: 'overwrite', key: rowKey('overwrite', kind, id), id, name, kind, ...(p.actorUpdate ? {actorUpdate: true} : {}), reason: `${rn?.safe ? `Also renamed: ${rn.from} → ${rn.to}. ` : ''}${p.changes.length} difference(s) from the package${lost ? `, ${lost} of them replace a GM edit` : ''}.${stillKept.length ? ` Kept your values: ${keptSentence(stillKept)}.` : ''}${p.notes.length ? ` ${p.notes.join('; ')}.` : ''}`,
+      rows.push({group: 'overwrite', key: rowKey('overwrite', kind, id), id, name, kind, ...(p.actorUpdate ? {actorUpdate: true} : {}), reason: `${rn?.safe ? `Also renamed: ${rn.from} → ${rn.to}. ` : ''}${plural(p.changes.length, 'difference')} from the package${lost ? `, ${lost} of them replace a GM edit` : ''}.${stillKept.length ? ` Kept your values: ${keptSentence(stillKept)}.` : ''}${p.notes.length ? ` ${p.notes.join('; ')}.` : ''}`,
         changes: p.changes, lost: Math.max(lost, edited.length), snap, ops: p, ...base});
       kinds.overwrite++; plan.lost += Math.max(lost, edited.length);
     } catch (error) {
@@ -863,16 +864,16 @@ export function planSync(set, world, ctx = {}) {
   if (archiveOn) planArchive(plan, set, docs, ctx, {held, rows, notes, failures});
   planPartnerRestores(plan, set, ctx, rows);
   plan.outOfScope = {records: outOfScope, withoutLine: noLine};
-  if (noLine && !unscoped) notes.push(`${noLine} Manager-imported record(s) have no package line (imported by an older version). They are kept; tick "Also delete records not in these files" to let Sync remove those that no file mentions.`);
+  if (noLine && !unscoped) notes.push(`${plural(noLine, 'Manager-imported record')} have no package line (imported by an older version). They are kept; tick "Also delete records not in these files" to let Sync remove those that no file mentions.`);
   if (unscoped && noLine) notes.push(`"Also delete records not in these files" is on: Manager-imported records without a package line that no chosen file mentions are deleted (${candidates.filter(c => !c.flag.packageId || c.flag.packageId === 'unknown').length} of them are in the Delete list or marked Not removed).`);
   plan.kinds = kinds;
   plan.offers = offers;
   // Specialist files that carry `supersedes` (Renown entries): the owning module re-keys its own state before its import.
   plan.specialistSupersedes = set.specialistFiles.filter(f => f.supersedes?.items?.length).map(f => ({filename: f.filename, kind: f.kind, items: f.supersedes.items, map: f.supersedes.map,
     pending: ctx.supersedePreview ? ctx.supersedePreview(f.kind, f.supersedes) : null}));
-  for (const sp of plan.specialistSupersedes) notes.push(`${sp.filename}: ${sp.items.length} id(s) are superseded (${sp.items.slice(0, 4).map(i => `${i.old} → ${i.new}`).join(', ')}${sp.items.length > 4 ? ', …' : ''}). ${SPECIALISTS[sp.kind]?.label ?? 'The owning module'} re-keys its own saved state first, keeping progress.`);
+  for (const sp of plan.specialistSupersedes) notes.push(`${sp.filename}: ${plural(sp.items.length, 'id')} are superseded (${sp.items.slice(0, 4).map(i => `${i.old} → ${i.new}`).join(', ')}${sp.items.length > 4 ? ', …' : ''}). ${SPECIALISTS[sp.kind]?.label ?? 'The owning module'} re-keys its own saved state first, keeping progress.`);
   plan.failures = failures;
-  if (failures.length) notes.unshift(`${failures.length} record(s) could not be compared and were left exactly as they are (${failures.slice(0, 3).map(x => `${x.id}: ${x.message}`).join('; ')}${failures.length > 3 ? '; …' : ''}). Nothing was written for them.`);
+  if (failures.length) notes.unshift(`${plural(failures.length, 'record')} could not be compared and were left exactly as they are (${failures.slice(0, 3).map(x => `${x.id}: ${x.message}`).join('; ')}${failures.length > 3 ? '; …' : ''}). Nothing was written for them.`);
   return finish(plan);
 }
 

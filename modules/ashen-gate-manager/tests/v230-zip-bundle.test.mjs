@@ -31,7 +31,7 @@ test('multi-file ZIP lists every importable kind with counts, in import order, a
     ['hq/facilities.json', 'headquarters', 3, 'ok'], ['factions.json', 'factions', 2, 'ok']]);
   assert.deepEqual(b.skipped.map(s => s.filename), ['notes.json']);
   assert.equal(b.assets.size, 2);
-  assert.match(bundleSummary(b), /5 import file\(s\) found, 5 can be imported; skipped \(not an import file\): notes\.json/);
+  assert.match(bundleSummary(b), /5 import files found, 5 can be imported; skipped \(not an import file\): notes\.json/);
 });
 
 test('selection: only ticked, error-free files are planned, Manager first; GM gate enforced', async () => {

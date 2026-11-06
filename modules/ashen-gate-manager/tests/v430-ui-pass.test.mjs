@@ -79,7 +79,7 @@ test('GM Setup: sub-tabs General · Player dock · GM dock · Core sources · De
   const order = ['{{{setupTabsHtml}}}', '{{{setupPanels.general}}}', 'World appearance', '{{{setupPanels.screen}}}', 'Sidebar tabs', '{{{setupPanels.gmdock}}}', 'aria-label="GM dock"', '{{{setupPanels.sources}}}', 'Core sources', '{{{setupPanels.developer}}}', 'class="ag-devtools', 'data-ag-action="demo"'].map(s => setup.indexOf(s));
   assert.ok(order.every(i => i > 0), 'all parts present');
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'in order, Developer Tools at the end');
-  assert.match(main, /const SETUP_TABS=\[\{id:'general',label:'General'\},\{id:'screen',label:'Player dock'\},\{id:'gmdock',label:'GM dock'\},\{id:'sources',label:'Core sources'\},\{id:'developer',label:'Developer Tools'\}\];/);
+  assert.match(main, /const SETUP_TABS=\[\{id:'general',label:'General'\},\{id:'screen',label:'Player Dock'\},\{id:'gmdock',label:'GM Dock'\},\{id:'sources',label:'Core sources'\},\{id:'developer',label:'Developer Tools'\}\];/);
   assert.doesNotMatch(setup, /presession|player-access-toggle/, 'GM Setup holds settings, not tools');
   // The Developer Tools panel sits outside the draft, so its tools never mark GM Setup as changed.
   assert.ok(setup.indexOf('{{{setupPanels.developer}}}') > setup.indexOf('data-ag-setup-form') && setup.lastIndexOf('</div>', setup.indexOf('{{{setupPanels.developer}}}')) > setup.indexOf('{{{setupPanels.sources}}}'));

@@ -130,7 +130,7 @@ test('0.47.0: import picks smart icons, keeps authored ones, respects Change…,
   assert.equal(remote.img, 'https://example.test/art.webp');
   assert.match(lantern.img, /lights/);
   assert.equal(results.filter(r => r.action === 'icon-smart').length, 3);
-  assert.match(app.message, /chose 3 icon\(s\)/);
+  assert.match(app.message, /chose 3 icons/);
 
   // Re-import, nothing changed in the source: Manager's own picks are not GM edits, so nothing to do.
   await pick(runtime, PACKAGE);

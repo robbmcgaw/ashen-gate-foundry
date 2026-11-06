@@ -79,7 +79,7 @@ test('Link with the box ticked writes the ring with the images; nothing else; on
   assert.equal(upd('CRE-TEST-BEAST')['prototypeToken.ring.colors.ring'], RING_KINDS.creature.ring);
   assert.deepEqual(Object.keys(upd('FAC-TEST')).sort(), ['_id', 'img', 'prototypeToken.texture.src']); // no rule: no ring
   assert.equal(upd('NPC-TEST-TWO'), undefined);
-  assert.match(out.message, /3 token ring\(s\) turned on/);
+  assert.match(out.message, /3 token rings turned on/);
 });
 
 test('Link with the box unticked (or off by default in the function) writes no ring field', async () => {
@@ -152,7 +152,7 @@ test('Link with both boxes ticked also updates ring-off tokens of the Actors it 
   assert.equal(out.ok, true);
   assert.deepEqual(w.scenes.map(s => [s.sceneId, s.updates.map(u => u._id)]), [['S1', ['T1']], ['S2', ['T3']]]);
   assert.ok(!('ring.colors.ring' in w.scenes[1].updates[0])); // the GM's colour on T3 is kept
-  assert.match(out.message, /2 token\(s\) already on scenes updated/);
+  assert.match(out.message, /2 tokens already on scenes updated/);
 });
 
 test('scene tokens are untouched unless that box is ticked, and never without the ring box', async () => {
@@ -219,7 +219,7 @@ test('repair writes only subject.scale, on the Actor and its matching tokens; id
   assert.equal(out.ok, true);
   assert.deepEqual(w.wrote, [{_id: 'A_NPC-TEST-A', 'prototypeToken.ring.subject.scale': 0.6}]);
   assert.deepEqual(w.sceneWrites, [['S1', [{_id: 'T1', 'ring.subject.scale': 0.6}]]]);
-  assert.match(out.message, /1 Actor ring\(s\) resized.*1 token\(s\) on scenes resized/);
+  assert.match(out.message, /1 Actor ring resized.*1 token on scenes resized/);
   const again = await applyRingRepair(plan, {...w.deps, sceneTokens: true}); // same stale plan, second run
   assert.equal(again.actors, 0); assert.equal(again.skipped, 1); assert.equal(w.wrote.length, 1);
   assert.equal(ringRepairPlan(actors.map(a => ({...a, ring: w.live.get(a.uuid).prototypeToken.ring})), tokens).length, 0);

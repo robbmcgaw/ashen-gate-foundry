@@ -15,3 +15,5 @@ export function tokenLabel(value) {
 /** "also_available_as_journal" -> "Also available as a journal". */
 export const relationLabel = value => RELATIONS[String(value)] ?? tokenLabel(value);
 export const modeLabel = value => tokenLabel(value);
+/** "1 record", "2 records": the count and its noun, with the right plural. Pass the plural form for an irregular noun. */
+export const plural = (n, one, many = `${one}s`) => `${Number(n) === 1 ? `${n} ${one}` : `${n} ${many}`}`;

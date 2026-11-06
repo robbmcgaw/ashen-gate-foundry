@@ -1,3 +1,4 @@
+import {plural} from './labels.js';
 import {CONTRACT_ID, isContractImport, checkContractRecord, checkContractGraph, checkLegacyCrosswalk, ownerModuleFor} from "./contract.js";
 import {domainHandoff} from './delivery.js';
 import {validateLogicalProjection} from './source-projection.mjs';
@@ -261,11 +262,11 @@ export function planRecord(record, matches = [], sameNameUnmanaged = false, incl
     else if (sourceChanged && !sameValue(live, incoming)) patch[path] = incoming;
     else if (localChanged && !sourceChanged) locallyEdited.push(path);
   }
-  const coreNote = link ? ` Core-linked to ${link.name ?? 'a 2024 core item'}: keeps the adopted core image and data${coreKept.length ? ` (${coreKept.length} source change(s) to those fields not applied)` : ''}.` : '';
+  const coreNote = link ? ` Core-linked to ${link.name ?? 'a 2024 core item'}: keeps the adopted core image and data${coreKept.length ? ` (${plural(coreKept.length, 'source change')} to those fields not applied)` : ''}.` : '';
   const artNote = artKept.length ? ` ${artSentence(artKept, kind)}.` : '';
   const art = artKept.length ? {artKept} : {};
   if (conflicting.length) return {action:"conflict", reason:`Both source and Foundry edited: ${conflicting.join(", ")}.${coreNote}${artNote}`, conflicting, ...art};
-  if (Object.keys(patch).length) return {action:"update", reason:(locallyEdited.length ? `Safely update ${Object.keys(patch).length} fields; preserve local edits to ${locallyEdited.join(", ")}.` : `${Object.keys(patch).length} source field(s) changed.`)+coreNote+artNote, patch, ...art};
+  if (Object.keys(patch).length) return {action:"update", reason:(locallyEdited.length ? `Safely update ${Object.keys(patch).length} fields; preserve local edits to ${locallyEdited.join(", ")}.` : `${plural(Object.keys(patch).length, 'source field')} changed.`)+coreNote+artNote, patch, ...art};
   if (locallyEdited.length) return {action:"local", reason:`No new source changes; preserves local edits to ${locallyEdited.join(", ")}.${coreNote}${artNote}`, ...art};
   if (link) return {action:"local", reason:coreNote.trim()+artNote, coreKept, ...art};
   return {action:"unchanged", reason:`Already matches last imported source.${artNote}`, ...art};

@@ -38,7 +38,7 @@ export async function inspectPlayerModule(mod) {
   if(isGmOnlyModule(mod))return {...installed,audience:'GM only',state:'GM only',playerAccessEnabled:false,
     reason:'This editor is GM-only and has no player interface toggle.'};
   const access=mod.api?.playerAccess;
-  if(access?.contract!==ACCESS_CONTRACT || typeof access.getState!=='function') return {...installed,reason:'This version does not publish ag-player-access/1.'};
+  if(access?.contract!==ACCESS_CONTRACT || typeof access.getState!=='function') return {...installed,reason:'This version has no Player Access control.'};
   try {
     const state=await access.getState();
     if(state?.contract!==ACCESS_CONTRACT || state.moduleId!==mod.id ||

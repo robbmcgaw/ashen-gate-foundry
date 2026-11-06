@@ -261,7 +261,7 @@ test('0.50.0: a failed apply pauses the run with the file\'s counts; Stop ZIP im
   await waitFor(()=>settled(app)&&app.zipBundle.paused,'run did not pause on the failed apply');
   assert.deepEqual(app.zipBundle.summary.get('main.json').counts,{created:1,updated:0,unchanged:0,needsDecision:0,skipped:0,failed:1});
   assert.equal(app.zipBundle.outcome.get('main.json'),'Needs attention');
-  assert.match(app.message,/1 record\(s\) failed to import/);
+  assert.match(app.message,/1 record failed to import/);
   runtime.controls['[data-ag-zip-stop]'].listeners.click({preventDefault(){},currentTarget:runtime.controls['[data-ag-zip-stop]']});
   await waitFor(()=>!app.zipBundle.queue,'Stop did not end the paused run');
   assert.equal(app.zipBundle.outcome.get('quests.json'),'Not imported');

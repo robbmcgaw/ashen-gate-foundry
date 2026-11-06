@@ -12,6 +12,7 @@
  * looking the effect up by flags.ashen-gate-manager.effect.effId on the same Item. Re-resolved every run, so a world whose
  * effects have random ids is fixed by the next import or sync. An eff_id with no effect on the Item is reported, never dropped.
  */
+import {plural} from './labels.js';
 export const MODULE_ID = 'ashen-gate-manager';
 const isObj = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const refOf = e => isObj(e) && typeof e.eff_id === 'string' ? e.eff_id : null;
@@ -71,7 +72,7 @@ export function resolveActivityEffects(system, liveEffects = [], liveSystem = nu
 export function unknownEffectWarning(name, unknown) {
   if (!unknown.length) return null;
   const list = unknown.slice(0, 4).map(u => `${u.activity}: ${u.effId}`).join('; ');
-  return `${name}: ${unknown.length} activity effect link(s) point at an effect this Item does not have (${list}${unknown.length > 4 ? '; …' : ''}). They were not linked; add the effect to the record or fix the eff_id.`;
+  return `${name}: ${plural(unknown.length, 'activity effect link')} ${unknown.length === 1 ? 'points' : 'point'} at an effect this Item does not have (${list}${unknown.length > 4 ? '; …' : ''}). They were not linked; add the effect to the record or fix the eff_id.`;
 }
 
 /**

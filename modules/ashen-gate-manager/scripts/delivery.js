@@ -1,4 +1,5 @@
 /** DEC-0067 source-package preflight. Canonical source is not an installable Foundry projection. */
+import {plural} from './labels.js';
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const obj=v=>v!==null && typeof v==='object' && !Array.isArray(v);
 const PATH=/^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_./-]+$/;
@@ -39,7 +40,7 @@ export function classifyDelivery(input) {
     const errors=validateSourceManifest(manifest);
     const projection=Array.isArray(manifest.files) ? manifest.files.find(f=>f.role==='foundry_projection')?.path : null;
     return {kind:'source_package',errors,notice:errors.length
-      ? `Source package manifest has ${errors.length} issue(s): ${errors.join(' | ')} No world changes made.`
+      ? `Source package manifest has ${plural(errors.length, 'issue')}: ${errors.join(' | ')} No world changes made.`
       : `Valid canonical source manifest ${manifest.package_id} v${manifest.version}. This is not a Foundry import. ${projection ? `Extract the generated ${projection} (ag-foundry-import/0.2) and select that JSON.` : 'Ask the content author for an ag-foundry-import/0.2 projection.'} ZIP installation is not supported.`};
   }
   if(own(input,'guild_state')&&own(input,'headquarters_states'))return{kind:'domain_state',notice:'Guildhall and Headquarters campaign-state payloads must be imported by their owning module; Manager will not modify them.'};

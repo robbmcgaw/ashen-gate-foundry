@@ -9,6 +9,7 @@
  *    Observer, by the GM's explicit choice (this ignores the "hidden on purpose" baseline: picking them IS the choice).
  *  - GM only, checked here. Re-checks each Item at Apply, so one changed after the preview is skipped; running it again does nothing.
  */
+import {plural} from './labels.js';
 import {MODULE_ID, BASELINE_FLAG, LEVEL, approvedPlayerSource, PLAYER_FACING_ITEM_TYPES} from './release.js';
 
 export const VISIBILITY_MODES = Object.freeze(['hide', 'release']);
@@ -84,8 +85,8 @@ export async function applyVisibility(plan, selected, {user, sourceOf, write, on
   }
   const verb = plan.mode === 'hide' ? 'Hid' : 'Released';
   const to = plan.mode === 'hide' ? 'from players' : 'to players';
-  const message = cancelled ? `Stopped after ${changed} of ${live.length} Item(s). Those are done; run it again to finish.`
-    : live.length ? `${verb} ${changed} Item(s) ${to}${skipped ? `; ${skipped} changed since the preview and were left alone` : ''}.`
-      : skipped ? `Nothing changed: ${skipped} Item(s) changed since the preview and were left alone.` : 'Nothing to change.';
+  const message = cancelled ? `Stopped after ${changed} of ${plural(live.length, 'Item')}. Those are done; run it again to finish.`
+    : live.length ? `${verb} ${plural(changed, 'Item')} ${to}${skipped ? `; ${skipped} changed since the preview and were left alone` : ''}.`
+      : skipped ? `Nothing changed: ${plural(skipped, 'Item')} changed since the preview and ${skipped === 1 ? 'was' : 'were'} left alone.` : 'Nothing to change.';
   return {ok: true, changed, skipped, cancelled, message};
 }

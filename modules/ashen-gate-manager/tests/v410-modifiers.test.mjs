@@ -29,7 +29,7 @@ test('shape errors: schema, list size, scope, unknown fields, op, value, label, 
   assert.equal(p(withMods([{target: 'push.cost', value: 1, label: 'x'}], {scope: 'cinder'})), '', 'block scope is the default');
   assert.match(p(withMods([{target: 'push.cost', value: 1, label: 'x', scope: 'hq'}])), /scope "hq" is not one Manager knows/);
   assert.match(p(withMods([{target: 'x', value: 1, label: 'x'}], {scope: 'hq'})), /modifiers\.scope "hq"/);
-  assert.match(p(withMods([{target: 'push.cost', value: 1, label: 'x', scope: 'cinder', bonus: 2}])), /unknown field\(s\) bonus/);
+  assert.match(p(withMods([{target: 'push.cost', value: 1, label: 'x', scope: 'cinder', bonus: 2}])), /unknown field bonus/);
   assert.equal(p(withMods([{target: 'push.cost', value: 1, label: 'x', scope: 'cinder', powers: ['POWER-TEST-A'], modes: ['amplify']}])), '', 'Cinders aliases are allowed in its scope');
   assert.match(p(withMods([{target: 'push.cost', value: 1, label: 'x', scope: 'cinder', op: 'multiply'}])), /op must be "add"/);
   assert.match(p(withMods([{target: 'push.cost', value: 0, label: 'x', scope: 'cinder'}])), /not 0/);
@@ -39,7 +39,7 @@ test('shape errors: schema, list size, scope, unknown fields, op, value, label, 
   assert.match(p(withMods([{target: 'push.cost', value: 1, label: 'x', scope: 'cinder', stack: 'Big Stack'}])), /stack/);
   assert.match(p(withMods([{target: 'push.cost', value: 1, label: 'x', scope: 'cinder', applies: []}])), /applies must be an object/);
   assert.match(p(withMods([{target: 'push.cost', value: 1, label: 'x', scope: 'cinder', requires: {powers: ['spark']}}])), /requires\.powers must list canonical ids/);
-  assert.match(p({...lens, modifiers: {schema: MODIFIERS_SCHEMA, list: [], extra: 1}}), /unknown field\(s\) extra/);
+  assert.match(p({...lens, modifiers: {schema: MODIFIERS_SCHEMA, list: [], extra: 1}}), /unknown field extra/);
 });
 
 test('modifiers only on ITEM-* / PERK-*; implementation is optional and display only; HPERK keeps its own rule', () => {
@@ -69,7 +69,7 @@ test('without Cinders, inactive, or a Cinders with no modifier check: imports wi
   for (const game of [{modules: new Map()}, gameWith({cinder: {}}), {modules: new Map([['ashen-gate-cinders', {active: false, api: {modifiers: {validate: () => ({errors: ['x']})}}}]])}]) {
     const r = modifierDefinitionChecks(game, fixture.records);
     assert.deepEqual(r.errors, []);
-    assert.equal(r.warnings.length, 1);assert.match(r.warnings[0], /3 "cinder" modifier\(s\) on 2 record\(s\).*not checked/);
+    assert.equal(r.warnings.length, 1);assert.match(r.warnings[0], /3 "cinder" modifiers on 2 records.*not checked/);
   }
   assert.deepEqual(modifierDefinitionChecks(gameWith({}), [fixture.records[2]]), {errors: [], warnings: []}, 'no modifiers, nothing to say');
   const r = modifierDefinitionChecks(gameWith({modifiers: {validate: () => {throw Error('boom');}}}), [lens]);

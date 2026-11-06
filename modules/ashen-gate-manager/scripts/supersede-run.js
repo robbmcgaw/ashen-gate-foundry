@@ -6,6 +6,7 @@
  *  - Manager's own references: other documents' source `refs` and the NPC Codex's GM-added `links` that named an old id.
  * Everything here is GM only, idempotent, and does nothing for an id that is not present.
  */
+import {plural} from './labels.js';
 import {MODULE_ID} from './core.js';
 import {PARTNER_API, rewriteRefs} from './supersedes.js';
 
@@ -45,7 +46,7 @@ export async function applyPartners(game, map, {user, definitions = null} = {}) 
   for (const p of partnerApis(game)) {
     try {
       const r = await p.api[PARTNER_API](ids, definitions ? {definitions} : {});
-      log.push({id: p.id, kind: p.label, action: 'supersede-ids', status: 'ok', message: `${p.label}: ${Number(r?.changed ?? 0)} saved id(s) re-keyed${r?.notes?.length ? ` (${r.notes.slice(0, 2).join('; ')})` : ''}.`});
+      log.push({id: p.id, kind: p.label, action: 'supersede-ids', status: 'ok', message: `${p.label}: ${plural(Number(r?.changed ?? 0), 'saved id')} re-keyed${r?.notes?.length ? ` (${r.notes.slice(0, 2).join('; ')})` : ''}.`});
     } catch (e) { log.push({id: p.id, kind: p.label, action: 'supersede-ids', status: 'error', message: `${p.label}: ${String(e?.message ?? e)}`}); }
   }
   return log;

@@ -3,6 +3,7 @@
  * module's public, GM-only import API (feature-detected, like location-handoff.js). The owning module keeps
  * ownership of its data; Manager only previews and forwards. Existing records are kept unless the module can update.
  */
+import {plural} from './labels.js';
 
 const isObj = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 
@@ -74,7 +75,7 @@ export function describeUnrecognized(input) {
   const fix = 'Manager imports its own package (a manifest plus records), or a Quest, Skill Tree, Strain config, Headquarters facility or Factions file.';
   if (Array.isArray(input)) {
     const types = [...new Set(input.map(r => r?.entity_type ?? typeof r))].slice(0, 5).join(', ') || 'empty';
-    return `This file is a list of ${input.length} item(s) (types: ${types}). ${fix} A list of Facility records belongs to Headquarters; this one is not.`;
+    return `This file is a list of ${plural(input.length, 'item')} (types: ${types}). ${fix} A list of Facility records belongs to Headquarters; this one is not.`;
   }
   if (!isObj(input)) return `This file's top level is ${input === null ? 'null' : typeof input}, not an object or list. ${fix}`;
   const keys = Object.keys(input).slice(0, 10).join(', ') || '(none)';
@@ -84,7 +85,7 @@ export function describeUnrecognized(input) {
     const types = [...new Set(input.records.map(r => r?.entity_type ?? typeof r))].slice(0, 5).join(', ') || 'none';
     const owner = types === 'Objective' ? ` Objective records belong to Quest Log, but its schema_version must be ${QUEST_SCHEMAS.join(' or ')}.`
       : types === 'Facility' ? ' Facility records belong to Headquarters, but a schema_version is not expected on that file.' : '';
-    return `${head} It has ${input.records.length} record(s) of type ${types} but no manifest, so it is not a Manager package.${owner} ${fix}`;
+    return `${head} It has ${plural(input.records.length, 'record')} of type ${types} but no manifest, so it is not a Manager package.${owner} ${fix}`;
   }
   if (Array.isArray(input.trees)) return `${head} trees[] belongs to Skill Trees, whose schema must start with ag-skill-trees/. ${fix}`;
   if (Array.isArray(input.definitions)) return `${head} definitions[] belongs to Renown, whose schema_version must start with ag-factions-. ${fix}`;

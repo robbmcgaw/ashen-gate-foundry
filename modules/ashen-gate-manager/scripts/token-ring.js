@@ -22,6 +22,7 @@
  *   CRE-*                 every other bestiary creature            red
  * Anything else (no id, other prefixes, player characters, vehicles) has no rule, so its ring is never touched.
  */
+import {plural} from './labels.js';
 export const RING_KINDS = Object.freeze({
   person:   Object.freeze({kind: 'person',   label: 'green',  ring: '#2e9e4f', background: '#10301a'}),
   ashen:    Object.freeze({kind: 'ashen',    label: 'black',  ring: '#000000', background: '#2b2b2b'}),
@@ -162,7 +163,7 @@ export async function applyRingRepair(plan, {user, getDoc, getTokens = () => [],
       try { await updateTokens(sceneId, updates); tokens += updates.length; } catch (error) { errors.push({name: item.name, message: String(error?.message ?? error)}); }
     }
   }
-  const message = `${actors} Actor ring(s) resized so the ring shows${sceneTokens ? `, ${tokens} token(s) on scenes resized` : ''}${skipped ? `, ${skipped} skipped (changed since the preview)` : ''}${errors.length ? `, ${errors.length} write error(s): ${errors[0].message}` : ''}.`;
+  const message = `${plural(actors, 'Actor ring')} resized so the ring shows${sceneTokens ? `, ${plural(tokens, 'token')} on scenes resized` : ''}${skipped ? `, ${skipped} skipped (changed since the preview)` : ''}${errors.length ? `, ${plural(errors.length, 'write error')}: ${errors[0].message}` : ''}.`;
   return {ok: !errors.length || actors > 0, message, actors, tokens, skipped, errors};
 }
 

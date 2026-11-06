@@ -33,7 +33,7 @@ test('no direct DialogV2 confirm/prompt and no Yes/No or capitalised titles rema
 
 test('destructive confirms use the kit confirmDanger (Cancel is the default) with a verb label', () => {
   for (const [title, yes] of [
-    ['Delete managed content permanently?', 'Delete ${accepted.length} archived record(s)'],
+    ['Delete managed content permanently?', "Delete ${plural(accepted.length, 'archived record')}"],
     ['Replace fields from the source?', 'Replace fields'],
     ['Hide all player windows?', 'Hide all'],
     ['Reset organize rules?', 'Reset rules to defaults'],
@@ -56,10 +56,10 @@ test('destructive confirms use the kit confirmDanger (Cancel is the default) wit
 test('a danger confirm puts Cancel first, marks the window, and Cancel resolves false', async () => {
   const calls = mockDialog(opts => opts.buttons[0].callback());
   let changed = false;
-  if (await confirmDialog('Delete 1 archived Foundry documents permanently?', {title: 'Delete managed content permanently?', yes: 'Delete 1 archived record(s)', danger: true})) changed = true;
+  if (await confirmDialog('Delete 1 archived Foundry documents permanently?', {title: 'Delete managed content permanently?', yes: 'Delete 1 archived record', danger: true})) changed = true;
   assert.equal(changed, false);
   const [cancel, action] = calls[0].buttons;
-  assert.deepEqual([cancel.label, action.label], ['Cancel', 'Delete 1 archived record(s)']);
+  assert.deepEqual([cancel.label, action.label], ['Cancel', 'Delete 1 archived record']);
   assert.ok(calls[0].classes.includes('ag-dialog--danger'));
   assert.equal(calls[0].window.title, 'Delete managed content permanently?');
 });
