@@ -71,7 +71,7 @@ test('roles: a player gets three tabs, the GM six with the GM ones last and mark
   assert.equal((g.match(/ag-tab--gm/g) ?? []).length, 3);
   assert.doesNotMatch(p, /GM Setup|data-tab="(period|requests|setup)"/);
   assert.match(g, /<h1><span class="ag-header__brand">Ashen Gate<\/span> \| Downtime<\/h1>/);
-  assert.match(p, /class="ag-version">v0\.4\.6/);
+  assert.match(p, /class="ag-version">v0\.4\.7/);
 });
 
 test('a player never gets a GM control, another player\'s name, or a result before release', async () => {
@@ -223,4 +223,13 @@ test('crafting form asks for text and an effort; a cantrip asks for a time; the 
   html = await g._renderHTML();
   assert.doesNotMatch(html, /data-action="req-approve"|Write result/); assert.match(html, /1 result is written but not released/);
   assert.match(html, /Written, not released/, 'a written result can still be edited (items can be unticked) until it is released'); assert.match(html, /Edit result/);
+});
+
+test('the Downtime, Log and Requests empty states carry the kit icon', async () => {
+  const {logHtml, requestsHtml, VIEWS} = await import('../scripts/view.mjs');
+  const icon = /<div class="ag-empty"><i class="fa-solid fa-[a-z-]+" aria-hidden="true"><\/i><p class="ag-empty__title">/;
+  assert.match(VIEWS.downtime({model: {role: 'gm', period: null, results: [], characters: []}}), icon);
+  assert.match(VIEWS.downtime({model: {role: 'player', period: null, results: [], characters: []}}), icon);
+  assert.match(logHtml({model: {log: []}}), icon);
+  assert.match(requestsHtml({unreleased: 0, model: {queue: [], toRelease: [], outstanding: 0, period: null}}), icon);
 });
