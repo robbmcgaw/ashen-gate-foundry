@@ -126,8 +126,8 @@ test('the Filters popover carries the Show spell descriptions switch (applies no
 const prep_n = (s, t) => s.split(t).length - 1;
 
 test('sticky headings and reduced motion (CSS text); the column steps are tested in 0.55.0', () => {
-  assert.match(CSS, /\.agch-app \.agch-spelllist > \.agch-card__headrow \{ position: sticky; top: var\(--agch-band-h, 0\); z-index: 4; \}/);
-  assert.match(CSS, /\.agch-app \.agch-sticky \{ position: sticky; top: 0; z-index: 5;/, 'the toolbar band stays above the headings');
+  assert.match(CSS, /\.agch-app \.agch-spelllist > \.agch-card__headrow \{ position: sticky; top: calc\(var\(--agch-rail-h, 0px\) \+ var\(--agch-band-h, 0px\)\); z-index: 4; \}/);
+  assert.match(CSS, /\.agch-app \.agch-sticky \{ position: sticky; top: var\(--agch-rail-h, 0px\); z-index: 5;/, 'the toolbar band stays above the headings');
   const narrow = CSS.slice(CSS.indexOf('/* 0.51.0 Magic'), CSS.indexOf('/* Compact mode (0.29.0)'));
   assert.match(narrow, /\.agch-spell__facts \{ display: flex;/, 'the open row always shows its facts');
   assert.match(narrow, /prefers-reduced-motion/);

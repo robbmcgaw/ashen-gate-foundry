@@ -39,11 +39,12 @@ import {readDrop, resolveItemDrop} from './ag-item-drop.mjs';
 import {togglePopOut, isPoppedOut, hostWindows, releaseHosting} from './popout.mjs';
 import {placePopovers} from './popover.mjs';
 import {toggleSpell, setShowDescriptions, syncBandHeight} from './spell-rows.mjs';
+import {syncRailHeight} from './compact-rows.mjs';
 import {toggleItem, setShowItemDescriptions} from './item-rows.mjs';
 import {setEnforcement} from './spell-prep.mjs';
 import {applyCompactOpacity, saveCompactOpacity} from './compact-opacity.mjs';
 import {syncHeaderNotice} from './header-notice.mjs';
-import {captureScroll, restoreScroll, captureFocus, restoreFocus, focusFirstIn, fieldKey} from './redraw.mjs';
+import {captureScroll, restoreScroll, carriedScroll, captureFocus, restoreFocus, focusFirstIn, fieldKey} from './redraw.mjs';
 import {syncQuickKeys, unbindQuickKeys} from './quick-keys.mjs';
 import * as look from './look.mjs';
 import {openCodex} from './codex.mjs';
@@ -735,7 +736,12 @@ export function createHubSheetClass(Base) {
         content.innerHTML = result;
         mountEmbeds(content, this._embeds);
         applyFilter(content, this.filters[this.tab] ?? '');
-        restoreScroll(content, this._agchScroll[view]);
+        // 0.76.14: a tab visited for the first time keeps the narrow window's scroll position (the split is the scroller there,
+        // tab row pinned); a tab visited before returns to where it was. Compact and Full switches carry nothing.
+        const from = this._agchShown;
+        const carry = same && from && from !== 'compact' && view !== 'compact' && from !== view && !(view in this._agchScroll);
+        restoreScroll(content, carry ? carriedScroll(this._agchScroll[from]) : this._agchScroll[view]);
+        syncRailHeight(content);
         syncBandHeight(content);   // 0.51.0: the column headings pin under the toolbar band (Magic; 0.53.0 Combat, Inventory, Features too)
         placePopovers(content);   // 0.34.0: Filters and the header menus stay inside the window
         this._bindTabs(content);

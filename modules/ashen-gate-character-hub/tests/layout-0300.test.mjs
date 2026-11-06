@@ -140,7 +140,7 @@ test('frozen bands: Combat, Inventory (search, filters, attunement, purse and we
   const feat = await render('features', actor, s => { s.menu = 'filters:features'; }), fBand = slice(feat);
   for (const part of [/data-filter data-tab="features"/, /data-field="sort"/, /data-key="uses"/]) assert.match(fBand, part, String(part));
   const css = fs.readFileSync(new URL('../styles/character-hub.css', import.meta.url), 'utf8');
-  assert.match(css, /\.agch-sticky \{ position: sticky; top: 0; z-index: 5;[^}]*background: var\(--agch-bg\)/);
+  assert.match(css, /\.agch-sticky \{ position: sticky; top: var\(--agch-rail-h, 0px\); z-index: 5;[^}]*background: var\(--agch-bg\)/);
 });
 
 test('weight bar: dnd5e\'s carried weight against its capacity; nothing without a capacity; over capacity is red', () => {

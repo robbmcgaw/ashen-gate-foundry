@@ -1,3 +1,11 @@
+## 0.76.14 — 2026-11-06
+
+Fix (narrow Hub window): the row of tabs (Overview, Combat, Inventory ...) now stays pinned at the top while the window scrolls, and switching tabs no longer jumps you back to the top.
+- **Pinned tabs.** In a narrow Full window (under 900 px wide) the tab row was meant to stay at the top but scrolled away with the page. The narrow layout is now a plain column the whole window scrolls in, with the tab row first, pinned on an opaque background with a rule under it, below menus and dialogs. The header with the name, Compact / Full, Appearance, Pop out and Help stays fixed above as before. Tabs that do not fit scroll sideways inside the row and the open tab is scrolled into view. The search/filter band and column headings of Combat, Inventory, Magic and Features pin just under the tab row.
+- **Scroll on a tab switch.** Switching to a tab you have not opened yet keeps the window where it was (clamped if the new tab is shorter), so the lower part of the page stays usable. Each tab remembers its own position: going back to a tab returns to where you left it. The pressed tab button keeps the focus.
+- The wide Full window and Compact are unchanged: there each tab's list still starts at its top the first time.
+- Tests are mocked Foundry and a stylesheet check; the layout was also checked in a browser harness with the real kit styles. Live Forge is not verified.
+
 ## 0.76.13 — 2026-11-06
 
 Professions panel (the summary shown when the Profession Ledger offers no embedded view): a profession reads "Level 3 · 20 XP" and no longer adds "5 XP to level 4", which the Ledger's own cards show beside the XP bar. At the top level it still says "maximum level". The Ledger's recipe and profession cards (0.49.0) show in the Hub embed unchanged.

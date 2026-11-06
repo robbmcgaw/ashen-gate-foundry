@@ -20,10 +20,10 @@ const Hub = createHubSheetClass(FakeActorSheetV2);
 const narrow = CSS.split('@container (max-width: 900px) {').slice(1).map(b => b.slice(0, b.indexOf('\n}\n'))).join('\n');
 const rule = sel => { const at = narrow.indexOf(`  ${sel} {`); assert.ok(at >= 0, `narrow rule ${sel}`); return narrow.slice(at, narrow.indexOf('}', at)); };
 
-test('version is 0.76.13 in the code, module.json and its download URL', () => {
-  assert.equal(VERSION, '0.76.13');
-  assert.equal(manifest.version, '0.76.13');
-  assert.match(manifest.download, /ashen-gate-character-hub-v0\.76\.13\/ashen-gate-character-hub\.zip$/);
+test('version is 0.76.14 in the code, module.json and its download URL', () => {
+  assert.equal(VERSION, '0.76.14');
+  assert.equal(manifest.version, '0.76.14');
+  assert.match(manifest.download, /ashen-gate-character-hub-v0\.76\.14\/ashen-gate-character-hub\.zip$/);
 });
 
 test('a new Hub shows the whole character column: Hide character, no folded class', async () => {
@@ -63,7 +63,7 @@ test('the bottom strips sit outside the scrolling split, after it', async () => 
 
 test('narrow CSS: only the split scrolls; the root and bottom strips do not', () => {
   assert.match(rule('.agch-app .agch-split'), /overflow-y: auto/);
-  assert.match(rule('.agch-app .agch-split'), /grid-template-areas: "rail" "char" "pane"/);
+  assert.match(rule(".agch-app .agch-split"), /display: flex; flex-direction: column/);
   assert.doesNotMatch(narrow, /\.agch-root \{[^}]*overflow-y: auto/, 'the whole root no longer scrolls');
   assert.doesNotMatch(narrow, /agch-bottombar|agch-drawer|agch-quicktoggle|agch-agbar|agch-hotbars/, 'the bottom strips are not restyled or hidden');
   assert.match(CSS, /\.agch-app \.agch-root \{[^}]*overflow: hidden/);

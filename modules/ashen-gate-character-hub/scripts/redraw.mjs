@@ -40,6 +40,16 @@ export function restoreScroll(content, saved) {
   }
 }
 
+/**
+ * The scroll the narrow window's scroller (the split, where the tab row is pinned) had, for a tab visited the first time:
+ * switching tabs keeps the reader where they were instead of jumping to the top. {} when there is none to carry.
+ */
+export const SPLIT_SCROLL_KEY = 'DIV.agch-split#0';
+export function carriedScroll(saved) {
+  const s = saved?.[SPLIT_SCROLL_KEY];
+  return s ? {[SPLIT_SCROLL_KEY]: {top: s.top, left: 0}} : {};
+}
+
 /** A field's identity across redraws: its tag, name and data-* attributes (tooltips aside). */
 export function fieldKey(el) {
   const attrs = [...(el.attributes ?? [])].filter(a => a.name === 'name' || (a.name.startsWith('data-') && !a.name.startsWith('data-tooltip')))

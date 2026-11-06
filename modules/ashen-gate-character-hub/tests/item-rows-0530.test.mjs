@@ -215,7 +215,7 @@ test('observers see compact rows with the same controls disabled, as in the long
 });
 
 test('sticky headings and reduced motion (CSS text); the 640px late-column rule is gone', () => {
-  assert.match(CSS, /\.agch-app \.agch-crowlist:not\(\.agch-crowlist--nested\) > \.agch-card__headrow \{ position: sticky; top: var\(--agch-band-h, 0\); z-index: 4; \}/);
+  assert.match(CSS, /\.agch-app \.agch-crowlist:not\(\.agch-crowlist--nested\) > \.agch-card__headrow \{ position: sticky; top: calc\(var\(--agch-rail-h, 0px\) \+ var\(--agch-band-h, 0px\)\); z-index: 4; \}/);
   const at = CSS.indexOf('/* 0.53.0: Combat, Inventory'), seg = CSS.slice(at, CSS.indexOf('/* Compact mode (0.29.0)', at));
   assert.doesNotMatch(seg, /fact--late|max-width: 640px/);
   assert.match(seg, /prefers-reduced-motion/);

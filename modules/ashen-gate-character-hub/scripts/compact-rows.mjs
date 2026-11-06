@@ -84,6 +84,21 @@ export function syncBandHeight(content) {
   if (typeof globalThis.ResizeObserver === 'function') { body._agchBandObserver = new globalThis.ResizeObserver(set); body._agchBandObserver.observe(band); }
 }
 
+/**
+ * 0.76.14: in a narrow window the tab row is pinned at the top of the scrolling split; its height goes into
+ * --agch-rail-h-measured on the split (the CSS uses it only in the narrow layout) so the list bands pin just under the
+ * row. Kept current when the row wraps or the window resizes (ResizeObserver, when there is one).
+ */
+export function syncRailHeight(content) {
+  const split = content?.querySelector?.('.agch-split'), row = split?.querySelector?.('.agch-railcol');
+  if (!split?.style) return;
+  split._agchRailObserver?.disconnect?.();
+  if (!row) { split.style.removeProperty?.('--agch-rail-h-measured'); return; }
+  const set = () => split.style.setProperty('--agch-rail-h-measured', `${Math.ceil(row.getBoundingClientRect?.().height ?? row.offsetHeight ?? 0)}px`);
+  set();
+  if (typeof globalThis.ResizeObserver === 'function') { split._agchRailObserver = new globalThis.ResizeObserver(set); split._agchRailObserver.observe(row); }
+}
+
 // ---------- Shared layout rules for the one-line rows (0.56.0: Combat, Inventory, Features; Magic's constants keep their own steps) ----------
 
 /**
