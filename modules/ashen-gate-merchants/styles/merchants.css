@@ -26,6 +26,8 @@
 
 /* ---------- Party Inventory: stash, purse, history ---------- */
 .ag-merchants .agm-main.agm-drop-over {outline:2px dashed var(--ag-accent);outline-offset:calc(var(--ag-space-2) * -1);}
+.ag-merchants .agm-dropzone {margin:var(--ag-space-3) 0;padding:var(--ag-space-3);border:1px dashed var(--ag-border-strong);border-radius:var(--ag-radius);color:var(--ag-muted);text-align:center;}
+.ag-merchants .agm-dropzone > .ag-btn {margin-inline-end:var(--ag-space-2);}
 .ag-merchants .agm-main.agm-drop-over .agm-dropzone {border-style:solid;border-color:var(--ag-accent);color:var(--ag-text);background:var(--ag-surface-hover);}
 /* ---------- 0.24.0 Coins: one look everywhere (purses, prices, previews, chat cards) ----------
    Shared by core.coinBoxHTML / coinStripHTML / coinChipHTML. Not scoped to .ag-merchants, so dialogs, chat cards and
@@ -180,3 +182,28 @@
 @container (min-width:66rem) {.ag-merchants .agm-sc--shown {width:11rem;}.ag-merchants .agm-sc--token {width:9.5rem;}.ag-merchants .agm-sc--shown .agm-sc__txt,.ag-merchants .agm-sc--token .agm-sc__txt,.ag-merchants .agm-sc--warn .agm-sc__txt {position:static !important;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:nowrap;}}
 @container (min-width:72rem) {.ag-merchants .agm-srow__end {width:27rem;}.ag-merchants .agm-srow__lab {position:static !important;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:nowrap;}.ag-merchants .agm-srow__btn i {margin-inline-end:var(--ag-space-1);}}
 @media (prefers-reduced-motion:reduce) {.ag-merchants .agm-srow__chev i {transition:none;}}
+
+/* ---------- The party-purse vote (a small dialog window) ---------- */
+.agm-vote-app .window-content {padding:var(--ag-space-4);}
+.agm-vote-app .agm-vote p {margin:0 0 var(--ag-space-2);}
+.agm-vote-app .agm-vote-actions {display:flex;justify-content:space-between;gap:var(--ag-space-2);margin-top:var(--ag-space-3);}
+
+/* ---------- Narrow editor: each shop item becomes a small card instead of a table that scrolls sideways ---------- */
+.ag-merchants .agm-shop-art > .ag-btn {flex:none;white-space:nowrap;}
+@container (max-width:38rem) {
+  .ag-merchants .agm-shop-lines thead {display:none;} /* every field keeps its own aria-label and a visible label from data-label */
+  .ag-merchants .agm-shop-lines,.ag-merchants .agm-shop-lines tbody {display:block;}
+  .ag-merchants .agm-shop-lines tr.agm-shop-lines__cat,.ag-merchants .agm-shop-lines tr.agm-shop-lines__cat > th {display:block;}
+  .ag-merchants .agm-shop-lines tr.agm-line-main {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;grid-template-areas:"item item remove" "price stock hidden";gap:var(--ag-space-2) var(--ag-space-3);align-items:end;padding:var(--ag-space-2) var(--ag-space-3) 0;}
+  .ag-merchants .agm-shop-lines tr.agm-line-main > td {display:block;padding:0;border:0;}
+  .ag-merchants .agm-shop-lines tr.agm-line-main > td:first-child {grid-area:item;}
+  .ag-merchants .agm-shop-lines .agm-cell-price {grid-area:price;}
+  .ag-merchants .agm-shop-lines .agm-cell-stock {grid-area:stock;}
+  .ag-merchants .agm-shop-lines .agm-cell-hidden {grid-area:hidden;}
+  .ag-merchants .agm-shop-lines .agm-cell-remove {grid-area:remove;align-self:start;}
+  .ag-merchants .agm-shop-lines td[data-label]::before {content:attr(data-label);display:block;color:var(--ag-muted);font-size:var(--ag-text-sm);margin-bottom:var(--ag-space-1);}
+  .ag-merchants .agm-shop-lines tr.agm-line-extra,.ag-merchants .agm-shop-lines tr.agm-line-extra > td {display:block;}
+  .ag-merchants .agm-shop-lines tr.agm-line-extra > td {padding:var(--ag-space-2) var(--ag-space-3);}
+  .ag-merchants .agm-shop-lines tr.agm-line-main > td {border-top:0;}
+  .ag-merchants .agm-shop-lines tr.agm-line-main {border-top:1px solid var(--ag-border);}
+}

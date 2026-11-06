@@ -1,3 +1,11 @@
+## 0.8.3 — 2026-11-06
+
+UI pass. No settings or saved data change.
+- **Options and Effects windows:** the card title ("Options", "Effects to apply") is no longer drawn at Foundry's page-heading size.
+- **Window titles tell the windows apart.** Options and the Effects tray were both titled "Ashen Gate | Combat Rolls" (open together, the title bars looked the same); they are now **Combat Rolls Options** and **Combat Rolls Effects**, next to **Combat Rolls History** and **Combat Rolls**. The in-window header keeps the Ashen Gate | Combat Rolls brand.
+- **Effects tray:** **Clear finished** is disabled while nothing is finished, as **Apply all** is while nothing is waiting.
+- Tests are mocked Foundry; they prove the logic and the markup, not the live Forge.
+
 ## 0.8.2 — 2026-11-06
 
 Fix: **Escape with the "More ways to roll" menu open** closed the whole panel, and dnd5e then posted a bare item card. The first Escape now closes only the open menu (or the History or reroll bar); the second Escape closes the panel the usual way, which still asks first when a roll is pending. No settings or saved data change.

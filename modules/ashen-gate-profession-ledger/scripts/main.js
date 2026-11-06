@@ -42,7 +42,7 @@ import {adoptDock} from './ag-dock-register.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const ID='ashen-gate-profession-ledger';
-const VERSION='0.48.5';
+const VERSION='0.48.6';
 const MAX_PROFESSION_LEVEL=16;
 /** Called on the GM client whenever a gather or craft chat card offers an XP award. Nothing listens yet:
  * this is the seam for later automation. Payload: {kind, actorId, professionId, professionName, suggested, messageId, ...};
@@ -3257,7 +3257,7 @@ async function copyLocationNodes(){
   const out=migrateLocationNodes(store,locations,{by:game.user.name,locationsVersion:game.modules?.get?.(LOCATIONS_ID)?.version??'',runId:newId()});
   if(out.created.length||out.linked||out.store.migrationVersion!==store.migrationVersion)await writeNodeStore(out.store);
   if(out.created.length||out.linked){
-    const text=`Profession Ledger copied ${plural(out.created.length+out.linked,'Location gathering node')} into node templates (${plural(out.created.length,'new template')}${out.linked?`, ${out.linked} matched an identical one`:''}). Codex records were not changed. The original Location entries are backed up in the Journal “${GM_JOURNAL_NAME}”. Review them in Ledger > Gathering Nodes.`;
+    const text=`Profession Ledger copied ${plural(out.created.length+out.linked,'Location gathering node')} into node templates (${plural(out.created.length,'new template')}${out.linked?`, ${out.linked} matched an identical one`:''}). Codex records were not changed. The original Location entries are backed up in the Journal “${GM_JOURNAL_NAME}”. Review them in Ledger → Gathering → Gathering nodes.`;
     try{await globalThis.ChatMessage?.create?.({whisper:allUsers().filter(u=>u.isGM).map(u=>u.id),content:`<div class="agl-chat-card"><p><strong>GM:</strong> ${esc(text)}</p></div>`});}catch{}
   }
   return {created:[...out.created],linked:out.linked,skipped:out.skipped};
@@ -4069,11 +4069,11 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
     return `<div class="agl-gather-form"><label class="ag-field">Node template<select data-gather-field="templateId"><option value="">Choose a node template…</option>${groups.map(([label,l])=>`<optgroup label="${esc(label)}">${l.map(opt).join('')}</optgroup>`).join('')}</select></label>
       ${t?`<label class="ag-field">Tier<select data-gather-field="templateTier">${tiers.map(n=>`<option value="${n}" ${String(g.templateTier||t.tier.min)===String(n)?'selected':''}>${n} · ${esc(tierName(n))}</option>`).join('')}</select></label>`:'<div></div>'}</div>
       ${t?`<p class="agl-sub">${esc(templateLine(t))}</p><p class="agl-sub">${templateMaterialsHtml(t)}</p>`:''}
-      ${templates.length?'':emptyState('No node templates yet.','Create one in Gathering Nodes, or copy your Location nodes there.','<button type="button" class="ag-btn ag-btn--sm" data-action="tab" data-id="nodes"><i class="fa-solid fa-mountain" aria-hidden="true"></i> Open Gathering Nodes</button>')}`;
+      ${templates.length?'':emptyState('No node templates yet.','Create one in Gathering → Gathering nodes, or copy your Location nodes there.','<button type="button" class="ag-btn ag-btn--sm" data-action="tab" data-id="nodes"><i class="fa-solid fa-mountain" aria-hidden="true"></i> Open Gathering Nodes</button>')}`;
   }
   /** GM-only tab (0.25.0): gathering node templates, grouped by activity. Authoring lives here, not in GM Setup. */
   _nodes(){
-    if(!game.user.isGM)return emptyState('Gathering Nodes are GM-only.');
+    if(!game.user.isGM)return emptyState('Gathering nodes are GM-only.');
     const store=safeNodeStore(),locations=locationRecords(),f=this.nodeFilter;
     const shown=store.nodes.filter(n=>f==='all'||(f==='none'?!n.activity:n.activity===f));
     // 0.37.0: folders by tier (lowest first; a range sits under its lowest tier), each sorted by tier, activity, then name.
@@ -4336,7 +4336,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
           ${where.locations.length?'':emptyState('No gathering resources in Codex yet.','Add gathering resources to a location in Codex, or use a node template or an ad-hoc gather.')}`;
       const excluded=g.excluded instanceof Set?g.excluded:(g.excluded=new Set()),inCount=cands.filter(c=>!excluded.has(c.actor.id)).length;
       let blocker='';
-      if(g.source==='template'&&!node)blocker=templates.length?'Choose a node template.':'No node templates yet: create one in Gathering Nodes.';
+      if(g.source==='template'&&!node)blocker=templates.length?'Choose a node template.':'No node templates yet: create one in Gathering → Gathering nodes.';
       else if(g.source==='location'&&!node)blocker=GATHER_FIX.noNode;
       else if(node&&!adhoc&&roundNodeProblem(node,g.allowDraft))blocker=roundNodeProblem(node,g.allowDraft);
       else if(!profs.length)blocker=GATHER_FIX.noProfession;
