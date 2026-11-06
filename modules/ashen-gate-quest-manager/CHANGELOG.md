@@ -1,3 +1,7 @@
+## 0.33.8 — 2026-11-06
+
+The player dock's tracked-objectives button is named **Objectives overlay** (it was "Quest Log", the same name as the button that opens the Quest Log window). It matches Dock 0.2.10. No settings or saved data change.
+
 ## 0.33.7 — 2026-11-06
 
 **Faster Quests tab and import preview.** Drawing the GM quest list, typing in its search box and previewing an import no longer scan every Item in the world once per reward.

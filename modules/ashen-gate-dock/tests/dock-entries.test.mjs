@@ -52,7 +52,11 @@ test('Conditions and Quest Log buttons appear between Combat and User Settings, 
   assert.deepEqual(slotIds(dock), ['portrait', 'combat', 'conditions', 'quest-tracker', 'user-config', 'settings', 'ashen-gate']);
   const cond = dock.querySelector('[data-agm-dock="conditions"]');
   assert.equal(cond.getAttribute('aria-pressed'), 'false'); assert.equal(cond.querySelector('span').textContent, 'Conditions');
-  assert.equal(dock.querySelector('[data-agm-dock="quest-tracker"]').querySelector('span').textContent, 'Quest Log');
+  assert.equal(dock.querySelector('[data-agm-dock="quest-tracker"]').querySelector('span').textContent, 'Objectives overlay');
+  const tracker = dock.querySelector('[data-agm-dock="quest-tracker"]');
+  assert.match(tracker.getAttribute('data-tooltip'), /objectives/i);
+  assert.match(tracker.getAttribute('data-tooltip'), /Ashen Gate menu/, 'the tooltip says where the Quest Log window opens');
+  assert.ok(!dock.querySelectorAll('[data-agm-dock]').some(b => b.querySelector('span')?.textContent === 'Quest Log'), 'no top-level button is named Quest Log: that name is the window in the Ashen Gate menu');
 });
 
 test('toggle entries: the first press opens, the second closes, aria-pressed follows the real state', async () => {

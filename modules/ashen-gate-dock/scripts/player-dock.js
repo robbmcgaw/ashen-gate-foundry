@@ -8,7 +8,7 @@
  *   10 portrait       RESERVED and empty. The Character Hub puts its player-portrait button in `[data-agm-dock-slot="portrait"]`.
  *   20 combat         toggles the combat tracker (pop-out if this Foundry has one, else the sidebar tab); a second press closes it
  *   30 conditions     (0.82.0) toggles Utilities' Conditions overlay (`conditions.toggleOverlay`, else `openOverlay`)
- *   40 quest-tracker  (0.82.0; labelled Quest Log since 0.85.2) shows or hides Quest Log's "Tracked objectives" overlay, through its public `tracking` API
+ *   40 quest-tracker  (0.82.0; labelled Quest Log from 0.85.2, Objectives overlay from Dock 0.2.10 so the name "Quest Log" is only the window) shows or hides Quest Log's "Tracked objectives" overlay, through its public `tracking` API
  *   50 user-config    (0.82.0; labelled User Settings since 0.85.2) the player's own User Configuration window (always shown; 0.83.0: a pill like the others;
  *                     0.85.0: a real toggle, the second press closes it)
  *   60 settings       (labelled Foundry Settings since 0.85.2) toggles the sidebar Settings tab (Configure Settings, Manage Modules, Players, Log Out)

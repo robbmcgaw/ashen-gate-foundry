@@ -3,7 +3,7 @@
 Module ID `ashen-gate-dock` · Foundry V14 · dnd5e 6. Works on its own; no other Ashen Gate module is needed. It adds two small groups of buttons in a screen corner, the **player dock** and the **GM dock**, and holds everything about what players see on their own screen.
 
 ## What it does
-- **Player dock** (players only): Combat, Conditions, Quest Log, User Settings, Foundry Settings, an *Ashen Gate* menu of the windows that player may open, round Music and Macros buttons, and a minimize handle.
+- **Player dock** (players only): Combat, Conditions, Objectives overlay (shows or hides the tracked quest objectives; the Quest Log window opens from the Ashen Gate menu), User Settings, Foundry Settings, an *Ashen Gate* menu of the windows that player may open, round Music and Macros buttons, and a minimize handle.
 - **GM dock** (GMs only): Combat, Conditions and the Ashen Gate windows under headings, your own entries, Foundry Settings, User Settings.
 - **Player-screen chrome**: which sidebar tabs players keep, start with the sidebar collapsed, auto-collapse of chat and Settings, hide the players list, hide Region Controls and Journal Notes, scene controls under the dock (two rows: groups on top, the open group's tools below; a docked player gets every group Foundry allows them, and the Scene tools list says which ones Foundry keeps from them), scene navigation pulled left, Actors sidebar launchers hidden while the dock shows. Visual only; nothing is locked, removed or re-permissioned.
 
