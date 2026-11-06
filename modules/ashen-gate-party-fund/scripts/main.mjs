@@ -7,7 +7,7 @@
 import {ID, VERSION, LEGACY_ID, COINS, escapeHTML as E} from './core.mjs';
 import {electrumOn, electrumFollowsUtilities} from './electrum.mjs';
 import {isGM, accessFor, fundActor, fundEnabled, purseVoteRequired, fundLog, clearFundLog, queuePurse, logFund} from './state.mjs';
-import {fundBody, fundVisible, purseTotals, depositCoins, takeCoins, adjustPurse, undoPurseEntry, adjustPurseDialog, convertElectrum, undoElectrumConvert, convertElectrumDialog, executePurseDeposit, executePurseTake} from './fund.mjs';
+import {fundBody, fundVisible, purseTotals, depositCoins, takeCoins, adjustPurse, undoPurseEntry, adjustPurseDialog, convertElectrum, undoElectrumConvert, convertElectrumDialog, openUtilities, executePurseDeposit, executePurseTake} from './fund.mjs';
 import {exchange, quoteExchange, executeExchange, fundFee, FUND_FEE_MAX, FUND_SLOW, fundRequest, bindExchange} from './party-fund.mjs';
 import {onSocket, SOCKET, gmHandlers, pollHandlers, POLL_HANDLER_CODE} from './socket.mjs';
 import {mountEmbed, EMBED_MODES, refreshEmbeds} from './embed.mjs';
@@ -107,6 +107,7 @@ class PartyFundApp extends ApplicationV2 {
         await this.render(); return;
       }
       if (action === 'purse-adjust') { if (await adjustPurseDialog()) await this.render(); return; }
+      if (action === 'open-utilities') { await openUtilities(); return; }
       if (action === 'purse-convert') { if (await convertElectrumDialog()) await this.render(); return; }
       if (action === 'purse-convert-undo') {
         if (!isGM()) throw Error('GM only.');
