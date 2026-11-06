@@ -17,6 +17,9 @@ const def=(id,extra={})=>({id,entity_type:'Facility',status:'draft',version:'0.1
 const WITH_FIELDS=()=>def('FAC-TEST-FORGE',{description:'A bench of anvils.',gm_notes:SECRET,
   stages:[stage('base',3,2,{cost:{gp:300,days:21},benefits:[{name:'Station access',description:'Descriptive only.',recipient:'guild'}]}),stage('expanded',4,3,{cost:{gp:600,days:14,upkeep_gp:5}})]});
 const step=(s,a,op,p={},now=1000)=>applyOperation(s,a,op,p,now);
+const DEC=()=>({id:'FAC-DECOR-TEST-RUG',entity_type:'Decoration',status:'draft',version:'0.1.0',provenance:{sources:['[TEST]']},visibility:'player',refs:[],scope:'generic_rules',name:'[TEST] Rug',description:'A rug.',width:2,height:2});
+/** The decoration with n acquired copies keyed decor_<name>. */
+const withDecor=(s,keys)=>{let t=step(s,gm,'import_definitions',{definitions:[DEC()]});t=step(t,gm,'unlock_facility',{facility_ref:'FAC-DECOR-TEST-RUG'});for(const k of keys)t=step(t,gm,'acquire',{facility_ref:'FAC-DECOR-TEST-RUG',key:k});return t;};
 
 function world(defs=[WITH_FIELDS(),def('FAC-TEST-STUDY')]){
   let s=step(emptyState(),gm,'import_definitions',{definitions:defs});
@@ -182,15 +185,14 @@ test('update: idempotent, unchanged rows write nothing, new ids are added, GM on
   assert.equal(facilities(libNext).get('FAC-TEST-FORGE').gm_notes, SECRET); assert.equal(libNext.active, false);
 });
 
-test('remove_room: facilities return to the pool, hirelings unassigned, decorations discarded, others untouched', () => {
+test('remove_room: facilities return to the pool, hirelings unassigned, decorations return to the pool, others untouched', () => {
   let s = world();
-  const art = 'modules/ashen-gate-headquarters/assets/demo.png';
   s = step(s, gm, 'add_rooms', {users: [{id: 'alice'}, {id: 'bob'}]});
   const ar = site(s).rooms.find(r => r.owner_user_id === 'alice').key, br = site(s).rooms.find(r => r.owner_user_id === 'bob').key;
-  s = step(s, gm, 'add_decoration_art', {art});
-  s = step(s, alice, 'add_decoration', {room_key: ar, key: 'decor_1', art, x: 0, y: 0, width: 2, height: 2});
-  s = step(s, alice, 'add_decoration', {room_key: ar, key: 'decor_2', art, x: 3, y: 0, width: 2, height: 2});
-  s = step(s, bob, 'add_decoration', {room_key: br, key: 'decor_b', art, x: 0, y: 0, width: 2, height: 2});
+  s = withDecor(s, ['decor_1', 'decor_2', 'decor_b']);
+  s = step(s, alice, 'install', {room_key: ar, key: 'decor_1', x: 0, y: 0});
+  s = step(s, alice, 'install', {room_key: ar, key: 'decor_2', x: 3, y: 0});
+  s = step(s, bob, 'install', {room_key: br, key: 'decor_b', x: 0, y: 0});
   s = step(s, gm, 'install', {room_key: ar, key: 'study_a', x: 1, y: 1});
   s = step(s, gm, 'register_hireling', {hireling_ref: 'HIRE-TEST-ADA'});
   s = step(s, gm, 'assign_staff', {hireling_ref: 'HIRE-TEST-ADA', installation_key: 'study_a'}); // the Study has a staffing slot in this fixture
@@ -204,7 +206,7 @@ test('remove_room: facilities return to the pool, hirelings unassigned, decorati
   assert.equal(next.personnel.hirelings.find(h => h.hireling_ref === 'HIRE-TEST-ADA').employment_status, 'active', 'still on the roster');
   assert.deepEqual(st.rooms.find(r => r.key === br), bobRoom); assert.deepEqual(next.personal_layouts[br], bobLayout);
   assert.ok(st.rooms.some(r => r.key === 'common')); assert.ok(st.installations.some(i => i.key === 'forge_a'), 'shared Guildhall untouched');
-  assert.equal(st.shared_revision, shared + 1); assert.ok(next.config.decoration_art.includes(art), 'art stays in config');
+  assert.equal(st.shared_revision, shared + 1); assert.deepEqual(next.decor_inventory.map(c => c.key).sort(), ['decor_1', 'decor_2', 'decor_b'], 'all three copies stay owned'); assert.deepEqual(next.decor_placed.map(d => d.key), ['decor_b'], 'only Bob\'s stays placed');
   assert.equal(next.state_revision, s.state_revision + 1);
   // The returned copy can be installed again, and the room can be created again.
   const again = step(next, gm, 'install', {room_key: 'common', key: 'study_a', x: 10, y: 10});
@@ -212,7 +214,7 @@ test('remove_room: facilities return to the pool, hirelings unassigned, decorati
   const back = step(next, gm, 'add_rooms', {users: [{id: 'alice'}, {id: 'bob'}]});
   assert.equal(site(back).rooms.filter(r => r.kind === 'personal').length, 2);
   const mine = site(back).rooms.find(r => r.owner_user_id === 'alice');
-  assert.deepEqual(back.personal_layouts[mine.key], {bounds: {width: 12, height: 9}, background: '', decorations: []});
+  assert.deepEqual(back.personal_layouts[mine.key], {bounds: {width: 12, height: 9}, background: ''});
   const placed = step(back, alice, 'install', {room_key: mine.key, key: 'study_a', x: 0, y: 0});
   assert.ok(site(placed).installations.some(i => i.room_key === mine.key));
 });
@@ -238,8 +240,8 @@ let state = world();
 state = step(state, gm, 'add_rooms', {users: [{id: 'alice'}]});
 const AR = site(state).rooms.find(r => r.owner_user_id === 'alice').key;
 state = step(state, gm, 'install', {room_key: AR, key: 'study_a', x: 0, y: 0});
-state = step(state, gm, 'add_decoration_art', {art: 'modules/ashen-gate-headquarters/assets/demo.png'});
-state = step(state, gm, 'add_decoration', {room_key: AR, key: 'decor_1', art: 'modules/ashen-gate-headquarters/assets/demo.png', x: 3, y: 3, width: 2, height: 2});
+state = withDecor(state, ['decor_1']);
+state = step(state, gm, 'install', {room_key: AR, key: 'decor_1', x: 3, y: 3});
 const settings = new Map([['ashen-gate-headquarters.playerAccessEnabled', true], ['ashen-gate-headquarters.state', state]]);
 const vault = {id: 'vault', ownership: {default: 0}, flags: {}, update: async d => { writes.push({vault: d}); }};
 globalThis.foundry = {applications: {api: {
@@ -251,7 +253,7 @@ globalThis.Hooks = {once: (k, f) => { hooks.once[k] = f; }, on: (k, f) => { (hoo
 globalThis.ui = {notifications: {warn: m => warnings.push(m), info: m => infos.push(m), error: m => warnings.push(m)}};
 globalThis.document = {querySelectorAll: () => []};
 let menu;
-const mod = {id: 'ashen-gate-headquarters', version: '0.20.0'};
+const mod = {id: 'ashen-gate-headquarters', version: '0.21.0'};
 globalThis.game = {user: gm, users: Object.assign(new Map([['gm', gm], ['alice', player]]), {activeGM: gm}), modules: {get: () => mod},
   settings: {register: () => {}, registerMenu: (_m, _k, o) => { menu = o; }, get: (m, k) => structuredClone(settings.get(`${m}.${k}`)), set: async (m, k, v) => { writes.push({[k]: v}); settings.set(`${m}.${k}`, v); }},
   keybindings: {register: () => {}}, journal: {contents: [], get: () => null}, items: {contents: []}, actors: {contents: []}};
@@ -347,7 +349,7 @@ test('Remove personal room…: sits on Personal Quarters (GM only), names the ow
   assert.ok(dialog.buttons[0].default && !dialog.buttons[1].default); assert.ok(dialog.classes.includes('ag-dialog--danger'));
   assert.match(dialog.content, /1 facility installed there goes back to the acquired facilities/);
   assert.match(dialog.content, /0 hirelings stationed there are unassigned/);
-  assert.match(dialog.content, /1 decoration placed there is discarded; the artwork stays available/);
+  assert.match(dialog.content, /1 decoration placed there goes back to the acquired decorations/);
   assert.match(dialog.content, /shared Guildhall, other rooms and Alice&#39;s character are not changed/);
   assert.equal(writes.length, 0); assert.ok(read().core.headquarters_states[0].rooms.some(r => r.key === AR));
   answer = 'confirm'; await click(a, {action: 'remove-room'});

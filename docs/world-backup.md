@@ -60,7 +60,7 @@ GM-only, read-only play state from Headquarters `api.exportState()` (optional: f
   "schema_version": "ag-headquarters-state-export/0.1",
   "format": "aghq-state/0.1", "active": true, "state_revision": 12,
   "guild": {"campaign_key": "test", "guild_key": "primary", "rank": 1, "shared_defaults": {"orders_per_downtime": 2, "shared_facility_slots": 2}, "unlocked_facility_refs": ["FAC-TEST-FORGE"]},
-  "config": {"name": "Guildhall", "bounds": {"width": 24, "height": 18}, "cell_px": 44, "background": "", "rank_rules": [], "manual_unlock_refs": [], "decoration_art": []},
+  "config": {"name": "Guildhall", "bounds": {"width": 24, "height": 18}, "cell_px": 44, "background": "", "rank_rules": [], "manual_unlock_refs": []},
   "headquarters": [
     {
       "hq_ref": "HQ-TEST-001", "location_ref": "LOC-TEST-001", "shared_revision": 3,
@@ -70,13 +70,17 @@ GM-only, read-only play state from Headquarters `api.exportState()` (optional: f
     }
   ],
   "inventory": [{"key": "forge_copy", "facility_ref": "FAC-TEST-FORGE", "stage_key": "base"}],
-  "personal_layouts": [{"room_key": "room_p1", "bounds": {"width": 12, "height": 9}, "background": "", "decorations": []}],
+  "decoration_copies": [{"key": "decor_rug_1", "decoration_ref": "FAC-DECOR-TEST-RUG"}],
+  "decorations_placed": [{"key": "decor_rug_1", "decoration_ref": "FAC-DECOR-TEST-RUG", "room_key": "room_p1", "x": 2, "y": 3, "width": 2, "height": 2, "rotation": 0}],
+  "personal_layouts": [{"room_key": "room_p1", "bounds": {"width": 12, "height": 9}, "background": ""}],
   "facilities": [{"id": "FAC-TEST-FORGE", "name": "[TEST] Forge", "category": "Profession", "status": "draft", "version": "0.1.0"}],
+  "decorations": [{"id": "FAC-DECOR-TEST-RUG", "name": "[TEST] Rug", "status": "draft", "version": "0.1.0"}],
   "hirelings": [{"hireling_ref": "HIRE-TEST-A", "working": true, "employment_status": "active", "history": []}]
 }
 ```
 
 - Before Headquarters 0.16.0 `exportState` returned a raw copy of the private save (no schema name, stored order, editing lease and request nonces included, full facility definitions). It now sorts every list by key, names its schema, and leaves out the lease and nonces. `facilities` carries no definition text (the content pack holds it). `hirelings` keeps the GM's notes and history as stored.
+- Decoration objects (Headquarters 0.21.0) are cosmetic and are not facilities: `decoration_copies` (owned copies), `decorations_placed` (where each placed copy is, in a personal room or `common`) and `decorations` (id, name, status, version). Before 0.21.0 the decorations were facilities and `config.decoration_art` / per-room `decorations` held the art; those fields no longer exist.
 - Room owners are world-local user ids; the name sits beside each. Facility, Hireling, location and HQ refs are permanent. No timestamps of its own.
 
 The edits file also carries, from Manager 0.96.0, an additive top-level `npc_codex` array (written with the Edited Actors tick): the NPC Codex layer per NPC with saved state, `{id, name, pack_name, status, edits, learned, notes, links, discovery, reveals, actor_names}` (see `docs/npc-codex-schema.md`). From Manager 0.104.0 the rows come from Codex > People (`api.people.backupLayer()`: the same fields plus `group`), or from Manager's old flags (read only) when Codex is missing; the key name and the schema string are unchanged. The schema string stays `ag-world-edits/0.1`; the layer is world-local play and edit state, so a reader that merges content should ignore `npc_codex` unless it knows it.

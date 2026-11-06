@@ -160,8 +160,10 @@ let state = world();
 state = step(state, gm, 'add_rooms', {users: [{id: 'alice'}]});
 const AR = site(state).rooms.find(r => r.owner_user_id === 'alice').key;
 state = step(state, gm, 'install', {room_key: AR, key: 'study_a', x: 0, y: 0});
-state = step(state, gm, 'add_decoration_art', {art: 'modules/ashen-gate-headquarters/assets/demo.png'});
-state = step(state, gm, 'add_decoration', {room_key: AR, key: 'decor_1', art: 'modules/ashen-gate-headquarters/assets/demo.png', x: 3, y: 3, width: 2, height: 2});
+state = step(state, gm, 'import_definitions', {definitions: [{id: 'FAC-DECOR-TEST-RUG', entity_type: 'Decoration', status: 'draft', version: '0.1.0', provenance: {sources: ['[TEST]']}, visibility: 'player', refs: [], scope: 'generic_rules', name: '[TEST] Rug', width: 2, height: 2}]});
+state = step(state, gm, 'unlock_facility', {facility_ref: 'FAC-DECOR-TEST-RUG'});
+state = step(state, gm, 'acquire', {facility_ref: 'FAC-DECOR-TEST-RUG', key: 'decor_1'});
+state = step(state, gm, 'install', {room_key: AR, key: 'decor_1', x: 3, y: 3});
 const settings = new Map([['ashen-gate-headquarters.playerAccessEnabled', true], ['ashen-gate-headquarters.state', state]]);
 const vault = {id: 'vault', ownership: {default: 0}, flags: {}, update: async d => { writes.push({vault: d}); }};
 globalThis.foundry = {applications: {api: {
@@ -173,7 +175,7 @@ globalThis.Hooks = {once: (k, f) => { hooks.once[k] = f; }, on: (k, f) => { (hoo
 globalThis.ui = {notifications: {warn: m => warnings.push(m), info: m => infos.push(m), error: m => warnings.push(m)}};
 globalThis.document = {querySelectorAll: () => []};
 let menu;
-const mod = {id: 'ashen-gate-headquarters', version: '0.20.0'};
+const mod = {id: 'ashen-gate-headquarters', version: '0.21.0'};
 globalThis.game = {user: gm, users: Object.assign(new Map([['gm', gm], ['alice', player]]), {activeGM: gm}), modules: {get: () => mod},
   settings: {register: () => {}, registerMenu: (_m, _k, o) => { menu = o; }, get: (m, k) => structuredClone(settings.get(`${m}.${k}`)), set: async (m, k, v) => { writes.push({[k]: v}); settings.set(`${m}.${k}`, v); }},
   keybindings: {register: () => {}}, journal: {contents: [], get: () => null}, items: {contents: []}, actors: {contents: []}};

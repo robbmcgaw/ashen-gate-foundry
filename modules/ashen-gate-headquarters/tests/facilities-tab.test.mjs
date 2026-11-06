@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {facilityRow,listFacilitiesTab,facilitiesPanel,plural,CONTENT_ACTIONS,CONTENT_FORMS,QUARTERS_ACTIONS,SETUP_ACTIONS,SETUP_FORMS,DEV_ACTIONS,CHIPS} from '../js/facilities-tab.mjs';
+import {facilityRow,decorationRow,listFacilitiesTab,facilitiesPanel,plural,CONTENT_ACTIONS,CONTENT_FORMS,QUARTERS_ACTIONS,SETUP_ACTIONS,SETUP_FORMS,DEV_ACTIONS,CHIPS} from '../js/facilities-tab.mjs';
 const code=readFileSync(new URL('../js/main.mjs',import.meta.url),'utf8');
 const manifest=JSON.parse(readFileSync(new URL('../module.json',import.meta.url),'utf8'));
 const def=(n,extra={})=>({id:`FAC-TEST-${n}`,name:`[TEST] ${n}`,status:'draft',version:'0.1.0',scope:'generic_rules',placements:['shared'],stages:[{key:'s1'}],...extra});
@@ -35,11 +35,10 @@ test('HQ-02: GM Setup holds settings only; rank and rooms live with their conten
  assert.ok(!/Guild Rank|Player rooms|data-rank/.test(setup),'no Guild Rank or Player rooms card in GM Setup');
  for(const x of SETUP_FORMS)assert.ok(code.includes('data-aghq-form="${SETUP_FORM}"')&&x==='setup',`${x} missing from GM Setup`);
  for(const x of DEV_ACTIONS)assert.ok(setup.includes(`data-action="${x}"`)&&setup.indexOf(`data-action="${x}"`)>setup.indexOf('ag-devtools'),`${x} must be in GM Setup Developer Tools`);
- // Facilities tab: unlock/acquire and Set rank on the Facilities sub-tab, the art form on Room art.
+ // Facilities tab: unlock/acquire and Set rank on the Facilities sub-tab; the Decorations sub-tab has the same row actions.
  const guild={rank:1,used:0,slots:2,orders:2};
  const panel=facilitiesPanel({},listFacilitiesTab(rows),{guild})+facilitiesPanel({},listFacilitiesTab(rows),{guild,sub:'decorations'});
  for(const x of CONTENT_ACTIONS)assert.ok(panel.includes(`data-action="${x}"`),`${x} missing from Facilities`);
- for(const x of CONTENT_FORMS)assert.ok(panel.includes(`data-aghq-form="${x}"`),`${x} form missing from Facilities`);
  for(const x of [...SETUP_ACTIONS,...DEV_ACTIONS,...QUARTERS_ACTIONS])assert.ok(!panel.includes(`data-action="${x}"`));
  // Personal Quarters: Create missing player rooms is a GM-only toolbar action.
  const q=code.slice(code.indexOf(' quarters(s){'),code.indexOf(' roomTabs(rooms,current){'));
@@ -52,17 +51,31 @@ test('Facilities: guild rank row with Set rank…, and no rank row before activa
  assert.match(html,/data-action="set-rank">Set rank…<\/button>/);
  assert.ok(!facilitiesPanel({},listFacilitiesTab(rows),{active:false}).includes('data-rank'));
 });
-test('HQ-09: Facilities and Room art are kit sub-tabs; the art form is not below the catalog',()=>{
- const fac=facilitiesPanel({},listFacilitiesTab(rows),{art:['worlds/test/a.webp']});
+const decRows=[decorationRow({id:'FAC-DECOR-TEST-RUG',name:'[TEST] Rug',status:'draft',version:'0.1.0',description:'A woven rug.',gm_notes:'[TEST] secret',art:'worlds/test/a.webp',width:2,height:2}),
+ decorationRow({id:'FAC-DECOR-TEST-LAMP',name:'[TEST] Lamp',status:'approved',version:'1.0.0'},{unlocked:true}),
+ decorationRow({id:'FAC-DECOR-TEST-BANNER',name:'[TEST] Banner',status:'approved',version:'1.0.0',width:1,height:2},{unlocked:true,owned:2,placed:1})];
+test('HQ-09: Facilities and Decorations are kit sub-tabs; the Facilities list holds only facilities',()=>{
+ const fac=facilitiesPanel({},listFacilitiesTab(rows),{decor:decRows});
  assert.match(fac,/<div class="ag-tabs ag-tabs--sub" role="tablist" aria-label="Facilities sections">/);
  assert.match(fac,/role="tab" id="aghq-facilities-tab-facilities" data-tab="facilities" aria-controls="aghq-facilities-panel-facilities" aria-selected="true" tabindex="0">Facilities <span class="ag-tab__count">3<\/span>/);
- assert.match(fac,/data-tab="decorations"[^>]*aria-selected="false" tabindex="-1">Room art <span class="ag-tab__count">1<\/span>/);
+ assert.match(fac,/data-tab="decorations"[^>]*aria-selected="false" tabindex="-1">Decorations <span class="ag-tab__count">3<\/span>/);
  assert.match(fac,/<section class="aghq-subpanel" id="aghq-facilities-panel-facilities" role="tabpanel" aria-labelledby="aghq-facilities-tab-facilities"/);
- assert.ok(!fac.includes('data-aghq-form="decoration"'),'no art form on the Facilities sub-tab');
- const dec=facilitiesPanel({},listFacilitiesTab(rows),{sub:'decorations',art:['worlds/test/a.webp']});
- assert.match(dec,/data-aghq-form="decoration"/);assert.match(dec,/<img src="worlds\/test\/a\.webp" alt="Decoration 1">/);
- assert.ok(!dec.includes('aghq-catalogrow'));
- assert.match(facilitiesPanel({},listFacilitiesTab(rows),{sub:'decorations',active:false}),/class="ag-empty".*Activate the Guildhall/);
+ assert.ok(!fac.includes('FAC-DECOR-TEST')&&!fac.includes('data-decoration-row'),'decorations are not in the Facilities list');
+ const dec=facilitiesPanel({},listFacilitiesTab(rows),{sub:'decorations',decor:decRows});
+ assert.equal((dec.match(/data-decoration-row=/g)??[]).length,3);
+ assert.ok(!dec.includes('FAC-TEST-Forge'),'facilities are not in the Decorations list');
+ assert.match(dec,/<img class="aghq-decor-thumb" src="worlds\/test\/a\.webp" alt="" draggable="false">/);
+ assert.match(dec,/A woven rug\./);assert.match(dec,/2×2 squares/);assert.match(dec,/1×2 squares/);
+ assert.ok(!/stage|upkeep|staff/i.test(dec.replace(/aghq-[a-z-]+/g,'')),'no stages, upkeep or staffing on a decoration');
+ // same actions as a facility
+ assert.match(dec,/data-action="unlock-facility" data-id="FAC-DECOR-TEST-RUG"/);
+ assert.match(dec,/data-action="acquire" data-id="FAC-DECOR-TEST-LAMP"/);
+ assert.match(dec,/data-action="remove-copy" data-id="FAC-DECOR-TEST-BANNER"/);
+ assert.match(dec,/data-action="lock-facility" data-id="FAC-DECOR-TEST-LAMP"/);
+ assert.match(dec,/Owned 2<\/span><span class="ag-badge">Placed 1/);
+ assert.match(dec,/GM notes/);
+ assert.ok(!facilitiesPanel({},listFacilitiesTab(rows),{sub:'decorations',decor:decRows.map(r=>({...r,gmNotes:''}))}).includes('[TEST] secret'));
+ assert.match(facilitiesPanel({},listFacilitiesTab(rows),{sub:'decorations',active:false,decor:decRows.map(r=>({...r,active:false}))}),/Nothing can be unlocked or acquired until the Guildhall is activated/);
  assert.match(facilitiesPanel({},listFacilitiesTab(rows),{sub:'nope'}),/aria-selected="true" tabindex="0">Facilities/,'unknown sub-tab falls back');
 });
 test('HQ-07: the second importer is demoted to a labelled Advanced fold, with Open General Manager when it can open',()=>{
@@ -89,7 +102,7 @@ test('Facilities tab is GM-only in the shell and the data layer still enforces G
  assert.match(code,/Headquarters facility import is GM-only/);
  for(const k of ['importFacilities','previewFacilityImport'])assert.match(code,new RegExp(k));
 });
-test('manifest bumped',()=>{assert.equal(manifest.version,'0.20.0');assert.ok(manifest.download.includes('ashen-gate-headquarters-v0.20.0'));});
+test('manifest bumped',()=>{assert.equal(manifest.version,'0.21.0');assert.ok(manifest.download.includes('ashen-gate-headquarters-v0.21.0'));});
 test('Facilities toolbar: search, Sort and Group in the row; Status and Placement behind Filters (n); no toolbar with nothing to filter',()=>{
  const html=facilitiesPanel({},listFacilitiesTab(rows));
  const bar=html.slice(html.indexOf('class="ag-toolbar"'),html.indexOf('data-catalog-count'));

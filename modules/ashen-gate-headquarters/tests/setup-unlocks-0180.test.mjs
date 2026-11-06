@@ -61,7 +61,7 @@ test('the fold count follows the ticked boxes; Select all / none change the grou
 test('GM Setup: the rank table keeps three columns and no per-row checkbox list; folds sit below it; styles come from headquarters.css',()=>{
   const a=code.indexOf(' management(s){'),setup=code.slice(a,code.indexOf(' filterCatalog(',a));
   assert.ok(!setup.includes('<th scope="col">Auto-unlocked'),'unlock column removed from the table');
-  assert.ok(setup.includes('rankUnlocksFold(r,s.catalog)'));
+  assert.ok(setup.includes('rankUnlocksFold(r,[...s.catalog,...(s.decor_catalog??[])'),'decoration objects are offered beside the facilities, as Decoration');
   assert.ok(setup.indexOf('</table>')<setup.indexOf('${rankFolds}'));
   assert.match(css,/\.aghq-unlock-grid\s*\{[^}]*grid-template-columns/);
   assert.match(css,/\.aghq-check\s*\{[^}]*min-height:var\(--ag-control-h-sm\)/);
@@ -95,11 +95,12 @@ test('Facilities list shows a category badge per row, a Category group option an
   const grouped=facilitiesPanel({group:'category'},listFacilitiesTab(rows,{group:'category'}));
   assert.match(grouped,/<h4 class="ag-eyebrow">Decoration \(2\)<\/h4>/);
 });
-test('the second sub-tab is Room art and says the decoration facilities are in the list; Help uses the same name',()=>{
-  assert.deepEqual(SUB_TABS,[['facilities','Facilities'],['decorations','Room art']]);
-  const art=facilitiesPanel({},listFacilitiesTab(rows),{sub:'decorations',art:[]});
-  assert.match(art,/Room art <span class="ag-tab__count">0<\/span>/);
-  assert.match(art,/The decoration facilities themselves are in the Facilities list/);
-  assert.match(code,/The Room art sub-tab holds the images players can place/);
-  assert.ok(!/The Decorations sub-tab/.test(code));
+test('the second sub-tab is Decorations; no Room art wording anywhere; Help uses the same name',()=>{
+  assert.deepEqual(SUB_TABS,[['facilities','Facilities'],['decorations','Decorations']]);
+  const dec=facilitiesPanel({},listFacilitiesTab(rows),{sub:'decorations',decor:[]});
+  assert.match(dec,/Decorations <span class="ag-tab__count">0<\/span>/);
+  assert.match(dec,/No decorations yet/);
+  assert.match(code,/The Decorations sub-tab lists decoration objects/);
+  for(const f of ['main.mjs','facilities-tab.mjs','logic.mjs'])assert.ok(!/room art/i.test(readFileSync(new URL(`../js/${f}`,import.meta.url),'utf8')),`${f} says room art`);
+  assert.ok(!/room art/i.test(readFileSync(new URL('../README.md',import.meta.url),'utf8')));
 });

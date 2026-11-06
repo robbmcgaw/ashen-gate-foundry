@@ -30,7 +30,7 @@ globalThis.foundry={applications:{api:{ApplicationV2:class{constructor(o){this.o
 globalThis.Hooks={once:(k,f)=>{hooks.once[k]=f;},on:(k,f)=>{(hooks.on[k]??=[]).push(f);return k;},off:()=>{}};
 globalThis.ui={notifications:{warn:()=>{},info:()=>{},error:()=>{}}};
 globalThis.document={querySelectorAll:()=>[]};
-const mod={id:'ashen-gate-headquarters',version:'0.20.0'};
+const mod={id:'ashen-gate-headquarters',version:'0.21.0'};
 const journals=[];
 globalThis.game={user:gm,users:Object.assign(new Map([['gm',gm],['p1',player],['p0',p0]]),{activeGM:gm}),modules:{get:()=>mod},
  settings:{register:()=>{},registerMenu:()=>{},get:(m,k)=>settings.get(`${m}.${k}`),set:async(m,k,v)=>{settings.set(`${m}.${k}`,v);}},
@@ -44,7 +44,7 @@ const api=mod.api;
 test('the vault was set up and the API is present and feature-detectable',()=>{assert.equal(journals.length,1);assert.equal(typeof api.exportState,'function');});
 test('shape: schema_version first, exact top-level keys; no timestamps; plain JSON',()=>{
   game.user=gm;const out=api.exportState();
-  assert.deepEqual(Object.keys(out),['schema_version','format','active','state_revision','guild','config','headquarters','inventory','personal_layouts','facilities','hirelings']);
+  assert.deepEqual(Object.keys(out),['schema_version','format','active','state_revision','guild','config','headquarters','inventory','decoration_copies','decorations_placed','personal_layouts','facilities','decorations','hirelings']);
   assert.equal(out.schema_version,'ag-headquarters-state-export/0.1');assert.equal(STATE_EXPORT_SCHEMA,out.schema_version);
   assert.equal('exportedAt' in out,false);
   const text=JSON.stringify(out);
@@ -80,7 +80,7 @@ test('stable and writes nothing: two runs equal, input order does not matter, th
   assert.equal(JSON.stringify(journals[0].flags),vault);assert.equal(JSON.stringify([...settings]),before);
 });
 test('absent data gives empty arrays, not errors',()=>{
-  const empty={schema_version:STATE_EXPORT_SCHEMA,format:null,active:false,state_revision:0,guild:null,config:null,headquarters:[],inventory:[],personal_layouts:[],facilities:[],hirelings:[]};
+  const empty={schema_version:STATE_EXPORT_SCHEMA,format:null,active:false,state_revision:0,guild:null,config:null,headquarters:[],inventory:[],decoration_copies:[],decorations_placed:[],personal_layouts:[],facilities:[],decorations:[],hirelings:[]};
   assert.deepEqual(buildStateExport({isGM:true}),empty);
   const fresh=buildStateExport({isGM:true,state:emptyState()});
   assert.deepEqual([fresh.active,fresh.guild,fresh.headquarters,fresh.inventory,fresh.personal_layouts,fresh.facilities,fresh.hirelings],[false,null,[],[],[],[],[]]);
