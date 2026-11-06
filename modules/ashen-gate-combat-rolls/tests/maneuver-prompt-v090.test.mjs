@@ -315,6 +315,8 @@ test('the highlight plays once: a re-render of the same open prompt is not "new"
 });
 test('the focus fallback after a re-render never lands on the prompt\'s Don\'t ask again box (the prompt does not take focus)', () => {
   const src = readFileSync(new URL('../scripts/attack-panel.mjs', import.meta.url), 'utf8');
-  const fallbacks = src.match(/\[data-agp-primary\]:not\(\[disabled\]\), form input[^'`]*/g) ?? [];
-  assert.equal(fallbacks.length, 2); assert.ok(fallbacks.every(f => f.includes('form input:not([data-action="agp-mv-dontask"])')));
+  // every focus-fallback selector that reaches for a form input (however the selector list is split) must skip the prompt's box
+  const fallbacks = src.match(/form input[^,'`]*/g) ?? [];
+  assert.ok(fallbacks.length >= 2, 'both focus fallbacks (post-render retry and restore) still exist');
+  assert.ok(fallbacks.every(f => f.includes('form input:not([data-action="agp-mv-dontask"])')), 'each skips the Don\'t ask again box');
 });
