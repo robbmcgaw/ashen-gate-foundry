@@ -1,3 +1,12 @@
+## 0.11.1 — 2026-11-05
+
+Housekeeping only: no fight, setup, setting or saved-data behaviour changes.
+
+- Help (Results) had a broken sentence about the per-creature tables; it now reads properly.
+- README test steps: the old "Sort by token disposition" control no longer exists (the Sides table does that); the step now says so.
+- Removed unused imports, an unused variable, the unused helpers `cellKeys` and `defaultObjective`, and the unused `.bsim-death` style.
+- Tests are mocked Foundry. Check in Forge: open Battle Sim, Run, Results, Help: the Results text reads cleanly; run a fight as usual.
+
 ## 0.11.0 — 2026-11-05
 
 **The creature data now evaluates `marked`, `lastAttacker` and `spellPrefs.opener`** (they were valid data and skipped in 0.10.0). Same flags, nothing to change on creatures; Combat Rolls 0.8.0 evaluates the same three on the GM's turn line. Shared rules revision 3.
