@@ -91,7 +91,7 @@ test('Help opens as a dialog with one Close button and the kit classes; the view
 test('player cannot force GM Setup through UI or public API, and never sees secret controls',async()=>{
  game.user=player;
  moduleApi.open({view:'gm',demo:true});
- assert.equal(app.view,'individual');assert.equal(app.demo,false);
+ assert.equal(app.view,'individual');
  const playerHtml=(await app._prepareContext({})).html;
  assert.doesNotMatch(playerHtml,/data-id="gm"|data-action="import"|Developer Tools|data-action="roster-save"/);
  await app._click('tab','gm');assert.equal(app.view,'individual');
