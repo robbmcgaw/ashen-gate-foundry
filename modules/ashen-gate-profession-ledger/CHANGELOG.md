@@ -1,3 +1,12 @@
+## 0.48.4 — 2026-11-06
+
+**A recipe that makes more than one item now makes them all.** Recipes carry `output_quantity` (the Veilsmoke Phial makes 2, priced per item), but the Ledger ignored it: the card said 1, one phial arrived, and the fee and materials were charged for a batch of one.
+
+- **Now:** the recipe card says "2 ×" beside the result, the Craft dialog says "(Makes 2)", the craft card says "crafted 2 × Veilsmoke Phial", and the crafter receives 2 (added to the stack when they already hold some). Materials and the gp fee are charged once per craft.
+- **Missing or invalid:** a missing, zero, negative, fractional, text or above-99 `output_quantity` is read as 1.
+- **Unchanged:** a failed step still restores the materials and the coins, so a retry never double-charges.
+- Tests are mocked Foundry. Check in Forge: give a character the Veilsmoke Phial recipe, the herb and the fee, press Craft: the dialog says it makes 2, and 2 phials arrive.
+
 ## 0.48.2 — 2026-11-05
 
 **A Craft the character cannot afford is now disabled on the recipe card, with the reason beside it.** Since 0.48.0 the crafting fee is checked when you press Craft, but the card still offered a live Craft button to a character who could not pay and only refused after the click.
