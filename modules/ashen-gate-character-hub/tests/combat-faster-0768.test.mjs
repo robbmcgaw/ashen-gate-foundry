@@ -1,4 +1,4 @@
-/** 0.76.8 Faster Combat: combatData gives exactly the weapons, groups and rows it gave before (same items, order, ties and fields); each item's row is only
+/** 0.76.9 Faster Combat: combatData gives exactly the weapons, groups and rows it gave before (same items, order, ties and fields); each item's row is only
  *  built once per call. Mocked Foundry globals and synthetic [TEST] data; proves the logic, not the live sheet or its timing. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import {combatData, itemRow, combatCategory, activitiesOf} from '../scripts/item
 const num = (v, d = 0) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
 const bySortThenName = (a, b) => (num(a.sort) - num(b.sort)) || String(a.name).localeCompare(String(b.name));
 const ACTIVATION_GROUPS = [['action', 'Actions'], ['bonus', 'Bonus Actions'], ['reaction', 'Reactions']];
-/** combatData as it was before 0.76.8: one filter per group, a row built for every list the item sits in. */
+/** combatData as it was before 0.76.9: one filter per group, a row built for every list the item sits in. */
 function referenceCombatData(actor) {
   const items = [...(actor.items ?? [])].sort(bySortThenName);
   const row = i => ({...itemRow(i), category: combatCategory(i)});
