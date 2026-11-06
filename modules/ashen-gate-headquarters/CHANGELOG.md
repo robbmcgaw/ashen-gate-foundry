@@ -1,6 +1,10 @@
-## 0.17.5 — 2026-11-06
+## 0.17.6 — 2026-11-06
 
 **Facilities: a lighter toolbar.** The toolbar above the facility list had a search box and four drop-downs (Status, Placement, Sort, Group) in one row, and it showed even when there were no facilities to filter. Search, Sort and Group stay in the row; Status and Placement sit behind a "Filters" fold that opens by itself while one of them is set, with a count of how many are. With no facility definitions yet the toolbar and the "Unlock makes a facility eligible" line are left out and the empty state stands alone. No saved data or settings change.
+
+## 0.17.5 — 2026-11-06
+
+Decoration facilities no longer use facility slots. Installing a facility whose category is Decoration never counts against the shared limit (2 per rank in the default table) or the one personal slot, and the "shared facilities" count at the top of the Guildhall and the Facilities tab leaves decorations out. Workbenches and other facilities count as before, and the limits are unchanged. Saved data is untouched; nothing needs to be migrated.
 
 ## 0.17.4 — 2026-11-05
 
