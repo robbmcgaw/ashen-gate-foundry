@@ -243,3 +243,45 @@ test('a window that finishes rendering after the click was handled, with no hook
   await t.toggle(e); app.rendered = true; // no hook fired
   t.poll(); assert.equal(t.isOpen('late'), true); assert.equal(seen.at(-1), true);
 });
+
+// Dock 0.2.13: a foreign window (Monk's Token Bar stand-in) must never be read as, or closed for, Manager / Headquarters.
+const launcher = (id, app) => ({id, moduleId: `ashen-gate-${id}`, label: id, open: async () => { await app.render(); return true; }});
+async function foreignWorld(storage) {
+  const w = world(), bar = w.make('TokenBar', 'tokenbar'); await bar.render(); // open before anything
+  const t = w.tracker({storage});
+  return {w, bar, t, manager: w.make('ManagerApp', 'ag-manager'), hq: w.make('HqApp', 'ag-hq')};
+}
+
+test('foreign window present at load: Manager and Headquarters read as closed; first click opens, never closes the foreign window; second closes', async () => {
+  const {bar, t, manager, hq} = await foreignWorld(fakeStorage());
+  const tracker = t;
+  for (const [id, app] of [['manager', manager], ['headquarters', hq]]) {
+    const e = launcher(id, app);
+    assert.equal(await entryIsOpen(e, tracker), false, `${id} reads closed at load`);
+    assert.equal(await activateEntry(e, tracker), true);
+    assert.equal(bar.closes, 0, `${id}: first click leaves the foreign window alone`);
+    assert.equal(app.rendered, true, `${id} opened`); assert.equal(await entryIsOpen(e, tracker), true);
+    await activateEntry(e, tracker);
+    assert.equal(app.closes, 1, `${id}: second click closes it`); assert.equal(bar.closes, 0); assert.equal(bar.rendered, true);
+  }
+});
+
+test('a foreign window that re-renders while open() runs is not learned: after a reload Manager still reads closed and the click does not close it', async () => {
+  const storage = fakeStorage(); const {w, bar, t, manager} = await foreignWorld(storage);
+  const e = {id: 'manager', moduleId: 'ashen-gate-manager', label: 'Manager', open: async () => { await bar.render(); await manager.render(); return true; }};
+  await t.toggle(e);                         // Token Bar refreshes itself during Manager's open()
+  t.dispose();
+  const reloaded = w.tracker({storage});     // "reload" with the same stored signatures
+  assert.equal(reloaded.isOpen('manager'), true, 'Manager itself (still open) is recognised');
+  await manager.close();
+  assert.equal(reloaded.isOpen('manager'), false, 'with Manager closed, the open Token Bar is not mistaken for it');
+  assert.equal(await reloaded.toggle(e), true); assert.equal(bar.closes, 0);
+});
+
+test('signatures stored by 0.2.12 and earlier (possibly a foreign window) are ignored; a window with no id is never matched by class name', async () => {
+  const w = world(), bar = w.make('TokenBar', 'tokenbar'); await bar.render();
+  const storage = fakeStorage(); storage.setItem('ashen-gate-dock.windowSignatures', JSON.stringify({manager: ['TokenBar|tokenbar']}));
+  assert.equal(w.tracker({storage}).isOpen('manager'), false);
+  const bare = w.make('Plain', ''); bare.constructor.DEFAULT_OPTIONS = {}; bare.id = 'Plain-3';
+  const {signatureOf} = await import('../scripts/window-tracker.js'); assert.equal(signatureOf(bare), null);
+});
