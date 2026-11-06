@@ -11,10 +11,10 @@ export const DEF_STATUS=Object.freeze({draft:'Draft',approved:'Approved',propose
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /** Acquired wins over Unlocked; both need the Guildhall to be active. */
 export function facilityChip({unlocked,owned}){return owned>0?'Acquired':unlocked?'Unlocked':'Locked';}
-export function facilityRow(def,{unlocked=false,owned=0,installed=0,active=true}={}){
+export function facilityRow(def,{unlocked=false,owned=0,installed=0,active=true,manual=unlocked,rankNow=0}={}){
  return {id:def.id,name:def.name||'Unnamed facility',definitionStatus:def.status||'draft',version:def.version||'',scope:def.scope||'',
   category:String(def.category??'').trim(),placements:[...(def.placements??[])],stages:(def.stages??[]).length,owned,installed,active,
-  chip:facilityChip({unlocked,owned}),unlocked,
+  chip:facilityChip({unlocked,owned}),unlocked,manual,rankNow,
   description:typeof def.description==='string'?def.description.trim():'',gmNotes:typeof def.gm_notes==='string'?def.gm_notes.trim():'',
   costs:(def.stages??[]).map((t,i)=>({label:t.label||plainToken(t.key??''),text:costText(t,i)})).filter(c=>c.text)};
 }
@@ -48,7 +48,7 @@ export function listFacilitiesTab(rows,view={}){
 }
 // Actions that author or manage facility content. GM Setup must never offer these.
 // 0.13.0: Guild Rank lives on the Facilities tab (its own row, labelled confirmation), not in GM Setup.
-export const CONTENT_ACTIONS=Object.freeze(['unlock-facility','acquire','set-rank','browse-decoration']);
+export const CONTENT_ACTIONS=Object.freeze(['unlock-facility','lock-facility','acquire','remove-copy','set-rank','browse-decoration']);
 export const CONTENT_FORMS=Object.freeze(['decoration']);
 // 0.13.0: Create missing player rooms is a GM toolbar action on Personal Quarters.
 export const QUARTERS_ACTIONS=Object.freeze(['add-rooms']);
@@ -64,10 +64,16 @@ export const plural=(n,one,many=`${one}s`)=>`${n} ${n===1?one:many}`;
 const opts=(items,v)=>items.map(([value,label])=>`<option value="${esc(value)}" ${value===v?'selected':''}>${esc(label)}</option>`).join('');
 const BADGE={Acquired:'ag-badge ag-badge--ok',Unlocked:'ag-badge ag-badge--accent',Locked:'ag-badge'};
 const PLACE={shared:'Shared',personal:'Personal'};
+/** 0.20.0: take-back controls on an unlocked facility. Remove copy… when a copy is owned; otherwise Lock again…, or a note when the guild rank unlocks it. */
+function takeBack(r){
+ if(r.owned>0)return `<button class="ag-btn ag-btn--sm ag-btn--danger" data-action="remove-copy" data-id="${esc(r.id)}" type="button"><i class="fa-solid fa-trash" aria-hidden="true"></i> Remove copy…</button><span class="aghq-hint">Remove every copy to lock it again.</span>`;
+ if(r.rankNow)return `<span class="aghq-hint">Unlocked by Guild Rank ${r.rankNow}.</span>`;
+ return `<button class="ag-btn ag-btn--sm ag-btn--danger" data-action="lock-facility" data-id="${esc(r.id)}" type="button"><i class="fa-solid fa-lock" aria-hidden="true"></i> Lock again…</button>`;
+}
 export function facilityCard(r){
  const act=!r.active?'<span class="aghq-hint">Activate the Guildhall first</span>'
   :!r.unlocked?`<button class="ag-btn ag-btn--sm" data-action="unlock-facility" data-id="${esc(r.id)}" type="button"><i class="fa-solid fa-lock-open" aria-hidden="true"></i> Unlock</button>`
-  :`<button class="ag-btn ag-btn--sm" data-action="acquire" data-id="${esc(r.id)}" type="button"><i class="fa-solid fa-plus" aria-hidden="true"></i> Acquire +1</button>`;
+  :`<button class="ag-btn ag-btn--sm" data-action="acquire" data-id="${esc(r.id)}" type="button"><i class="fa-solid fa-plus" aria-hidden="true"></i> Acquire +1</button>${takeBack(r)}`;
  return `<li class="ag-row aghq-catalogrow"><span class="ag-row__icon"><i class="fa-solid fa-warehouse" aria-hidden="true"></i></span><div class="ag-row__main"><span class="ag-row__title">${esc(r.name)}</span><span class="ag-row__meta">v${esc(r.version)} · ${esc(DEF_STATUS[r.definitionStatus]??plainToken(r.definitionStatus))} · ${esc(r.placements.map(p=>PLACE[p]??plainToken(p)).join(' / '))} · ${plural(r.stages,'stage')}</span>
 ${r.description?`<span class="aghq-row-text aghq-facdesc">${esc(r.description)}</span>`:''}${r.costs.length?`<ul class="aghq-costs" aria-label="Suggested costs (informational)">${r.costs.map(c=>`<li><span class="aghq-costs__stage">${esc(c.label)}:</span> ${esc(c.text)}</li>`).join('')}</ul>`:''}${r.gmNotes?fold({key:`facility-notes-${r.id}`,title:'GM notes',hint:'GM only',body:`<p class="aghq-row-text aghq-gmnotes">${esc(r.gmNotes)}</p>`}):''}${idDetails(r.id)}<span class="aghq-badges">${r.category?`<span class="ag-badge aghq-category" data-category="${esc(r.category)}">${esc(r.category)}</span>`:''}<span class="${BADGE[r.chip]??'ag-badge'}">${esc(r.chip)}</span><span class="ag-badge">Owned ${r.owned}</span><span class="ag-badge">Installed ${r.installed}</span></span></div><div class="ag-row__end">${act}</div></li>`;
 }
@@ -108,7 +114,7 @@ ${field('Category',`<select data-fac-filter="category">${opts([['all','Any'],...
  const groups=list.groups.map(g=>`<section class="aghq-facgroup"><h4 class="ag-eyebrow">${esc(g.label)} (${g.rows.length})</h4><ul class="ag-rows">${g.rows.map(facilityCard).join('')}</ul></section>`).join('')||empty;
  // Decision HQ-07: the second importer stays, demoted to a labelled fold; General Manager is the primary path.
  const advanced=fold({key:'facility-import',title:'Advanced: import here, or use General Manager',open:Boolean(updatePreview),body:`<p class="aghq-hint">General Manager is the usual place to import facility files. Import adds the facilities in a JSON file that are not in the catalog yet and keeps the ones that are. Update definitions from a file replaces the definition (name, category, placements, description, GM notes, stages with their benefits and costs) of facilities already in the catalog, and keeps their copies, placements, unlocks and rank. It shows what will change first.</p><div class="aghq-toolrow">${importHtml}${updateHtml}${manager?'<button type="button" class="ag-btn" data-action="open-manager"><i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> Open General Manager</button>':''}</div>`});
- const hint=`<p class="aghq-hint">Unlock makes a facility eligible; Acquire +1 creates a copy to place in Guildhall Builder.${active?'':' Nothing can be unlocked or acquired until the Guildhall is activated in the Activation tab.'}</p>`;
+ const hint=`<p class="aghq-hint">Unlock makes a facility eligible; Acquire +1 creates a copy to place in Guildhall Builder. Remove copy… and Lock again… take them back.${active?'':' Nothing can be unlocked or acquired until the Guildhall is activated in the Activation tab.'}</p>`;
  return `<div class="aghq-pane aghq-facpane" data-hq-section="catalog">${guildBar(guild)}${tabs}<section class="aghq-subpanel" ${panel('facilities')}>${updatePreview}${toolbar}${list.total?hint:''}${groups}${advanced}</section></div>`;
 }
 

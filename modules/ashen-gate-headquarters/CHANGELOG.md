@@ -1,3 +1,12 @@
+## 0.20.0 — 2026-11-06
+
+**Facilities: take back an unlock or a copy.** GM only, on the Facilities tab, each behind a confirmation with Cancel as the default.
+
+- **Remove copy…** (on a facility that has copies) removes one owned copy. With several copies it asks which, listing copies that are not placed first and saying where each one is. A copy placed in a room is taken out of that room (like Uninstall): its staffing slots are cleared, stationed hirelings are unassigned and stay on the roster, and the room's layout is saved as changed. The facility definition, its unlock and the other copies are not touched; removing the last copy leaves the facility Unlocked.
+- **Lock again…** (on an unlocked facility with no copies) returns it to Locked. It is refused, with a message, while any copy is owned: remove the copies first. A facility that the current guild rank unlocks cannot be locked here (the row says "Unlocked by Guild Rank N"); lower the rank or take it off that rank's list in GM Setup. If a higher rank also lists the facility, the confirmation says it will unlock again at that rank.
+
+Both are enforced for the GM in the state logic, are safe to repeat (a second run changes nothing) and leave player copies and exports valid. The in-window Help and README describe them.
+
 ## 0.19.0 — 2026-11-06
 
 **Facilities: description, suggested cost and GM notes.** A facility can now carry a player-visible `description`, GM-only `gm_notes` and, per stage, an informational `cost` of `{gp, days, upkeep_gp?}`. The price of a facility and the GM's guidance no longer have to be written as Benefits, so the Benefits tab lists only real benefits. The Facilities tab shows the description and each stage's cost (Build 300 gp, 21 days), with the GM notes in a GM-only fold; the Guildhall Builder and Personal Quarters inspector show the description and cost. Headquarters does not charge the cost. GM notes stay in the private vault: the player-synced copy, the player view, the embed and the backup export never include them. Existing definitions work unchanged; nothing saved is migrated.
