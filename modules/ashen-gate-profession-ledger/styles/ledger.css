@@ -11,10 +11,6 @@
 
 /* Shared text helpers */
 .agl-sub,.agl-reason,.agl-recipe-meta{font-size:var(--ag-text-sm);color:var(--ag-muted);margin:0}
-.agl-id{font-size:var(--ag-text-xs);color:var(--ag-muted);font-family:var(--ag-font-mono)}
-.agl-id-details{font-size:var(--ag-text-xs);color:var(--ag-muted)}
-.agl-id-details summary{cursor:pointer}
-.agl-id-details code{font-family:var(--ag-font-mono);user-select:all}
 .agl-label{display:block;font-size:var(--ag-text-xs);text-transform:uppercase;letter-spacing:.07em;color:var(--ag-muted);margin-bottom:var(--ag-space-1)}
 .agl-who{display:inline-flex;align-items:center;gap:var(--ag-space-2)}
 .agl-avatar{width:var(--ag-icon-chip);height:var(--ag-icon-chip);border-radius:50%;flex:none;border:1px solid var(--ag-border);object-fit:cover;display:inline-grid;place-items:center;background:var(--ag-surface-sunken);color:var(--ag-text)}
@@ -197,11 +193,6 @@
 .agl-sheet{container-type:inline-size;padding:var(--ag-space-2);display:flex;flex-direction:column;gap:var(--ag-space-3);background:transparent;color:inherit}
 .agl-sheet .agl-sheet-head{display:flex;justify-content:space-between;align-items:center}
 .agl-on-sheet{grid-template-columns:minmax(12rem,1fr) minmax(0,2fr)}
-/* Exotic candidates in the ad-hoc gathering form (GM only). */
-.agl-app .agl-exotic-pick{display:grid;gap:var(--ag-space-2);margin-top:var(--ag-space-3)}
-.agl-app .agl-exotic-row{flex-wrap:wrap}
-/* An Exotic that can't be added yet: the kit's disabled look (muted, its Add button disabled), with the reason as text. */
-.agl-app .agl-exotic-filters{flex-wrap:wrap;align-items:end}
 .agl-assign-actor th{padding-top:var(--ag-space-2)}
 /* 0.25.0 Gathering Nodes tab: node editor tables and Cancel-left / Save-right actions. */
 .agl-app .agl-node-table{display:grid;gap:var(--ag-space-2);border:1px solid var(--ag-border);border-radius:var(--ag-radius);padding:var(--ag-space-2) var(--ag-space-3);margin-top:var(--ag-space-3)}

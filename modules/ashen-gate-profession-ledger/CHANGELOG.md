@@ -1,3 +1,12 @@
+## 0.48.3 — 2026-11-05
+
+Housekeeping only: no setting, saved data, window or crafting behaviour changes.
+
+- Removed the retired demo remnants: the stub `demo` action and flag, the demo ledger sample and the old demo-only planner helpers (the Ledger plans crafts with its own crafting code), with the tests that only covered them.
+- Removed unused code: unused imports, the unused `exoticSummary` and `exoticRule` helpers, `bringOf`, `TIER_CHOICES`, `RECIPE_KINDS`, and unused styles.
+- Removed old process files: the v0.4.0 `BETA_CHECKLIST.md` and the `qa` setup, pin and test-case sheets (Git history keeps them); `qa/fixtures` stays.
+- Tests are mocked Foundry. Check in Forge: open Professions as GM and as a player; recipes, crafting, gathering and the GM tabs look and work as before.
+
 ## 0.48.2 — 2026-11-05
 
 **A Craft the character cannot afford is now disabled on the recipe card, with the reason beside it.** Since 0.48.0 the crafting fee is checked when you press Craft, but the card still offered a live Craft button to a character who could not pay and only refused after the click.
