@@ -207,7 +207,7 @@ test('save: writes the checklist only when the choice changed; GM only; plain wo
 // ---------- wiring
 test('wiring: Player screen sub-tab with five labelled groups, old switches gone, Help, changelog, version',()=>{
   const tpl=withoutDock(read('../templates/manager.hbs')),main=read('../scripts/main.js'),man=JSON.parse(read('../module.json')),log=read('../CHANGELOG.md');
-  assert.match(main,/const SETUP_TABS=\[\{id:'general',label:'General'\},\{id:'screen',label:'Player dock'\},\{id:'gmdock',label:'GM dock'\},/);
+  assert.match(main,/const SETUP_TABS=\[\{id:'general',label:'General'\},\{id:'screen',label:'Player Dock'\},\{id:'gmdock',label:'GM Dock'\},/);
   const panel=tpl.slice(tpl.indexOf('{{{setupPanels.screen}}}'),tpl.indexOf('{{{setupPanels.sources}}}'));
   const order=['aria-label="Dock"','data-ag-setup-screen="playerDock"','data-ag-setup-dock-corner','data-ag-setup-screen="dockSceneControls"','data-ag-setup-screen="pullSceneNavigationLeft"','aria-label="Hide Foundry\'s own interface"','<h4>Sidebar tabs</h4>','data-ag-setup-tab="{{id}}"','data-ag-tab-preset="everything"','data-ag-tab-preset="chat"','<h4>Directory filters</h4>','data-ag-setup-handouts-only','data-ag-setup-players-only','<h4>Scene controls</h4>','data-ag-setup-screen="hideSceneTools"','<h4>Players list</h4>','data-ag-setup-screen="hidePlayersList"','<h4>Collapse</h4>','data-ag-setup-screen="collapsePlayerSidebar"','data-ag-setup-autocollapse','aria-label="Launchers"','data-ag-setup-screen="hideLaunchersWithDock"'].map(x=>panel.indexOf(x));
   assert.ok(order.every(i=>i>=0),'every control is in the Player dock panel');assert.deepEqual([...order].sort((a,b)=>a-b),order,'in the three groups, in order');

@@ -5,6 +5,7 @@
 - **Fixed:** counts in messages, confirmation buttons and the windows say "1 record" / "2 records", not "record(s)" (about 200 places in Import, Sync, Items, Folders, Core links, Assets and Scenes). Where a count changed a verb it now agrees ("1 ticked document was left as it is").
 - **Fixed:** Items > Browse: the name of each record is a full-height button (it was 18 px tall, under the 24 px target size).
 - **Fixed:** inline code in hints and tables (`core_ref`, file names) no longer drops below the 13 px text floor.
+- **Text:** GM Setup's sub-tabs are "Player Dock" and "GM Dock", as in Modules and the Dock's own window (they said "Player dock" and "GM dock").
 - **Text:** Modules: a card no longer prints the module's internal id under its name (the Codex card showed `ashen-gate-locations`), and a module without a Player Access control says "This version has no Player Access control." instead of naming a contract.
 
 ## 0.112.1 — 2026-11-06

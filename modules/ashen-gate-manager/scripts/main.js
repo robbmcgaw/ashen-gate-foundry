@@ -94,7 +94,7 @@ const MOOD_VIEWS=[{id:'live',label:'Live',icon:'fa-solid fa-sun'},{id:'library',
 const IMPORT_TABS=[{id:'package',label:'Load and preview'},{id:'history',label:'Import history'}];
 /** 0.109.0: with the Dock's settings hosted here, the Modules area has sub-tabs; the first is today's pane. */
 const MODULES_TABS=[{id:'modules',label:'Modules'},{id:'player',label:'Player Dock'},{id:'gm',label:'GM Dock'}];
-const SETUP_TABS=[{id:'general',label:'General'},{id:'screen',label:'Player dock'},{id:'gmdock',label:'GM dock'},{id:'sources',label:'Core sources'},{id:'developer',label:'Developer Tools'}];
+const SETUP_TABS=[{id:'general',label:'General'},{id:'screen',label:'Player Dock'},{id:'gmdock',label:'GM Dock'},{id:'sources',label:'Core sources'},{id:'developer',label:'Developer Tools'}];
 /** Kit badge tones for History results, check and pre-session rows (0.46.0). */
 const RESULT_TONE=status=>/^(ok|created|updated|linked|pass|done)/i.test(String(status??''))?'ok':/(error|fail)/i.test(String(status??''))?'danger':/(warn|skip|partial)/i.test(String(status??''))?'warn':'';
 const MOOD_TRANSITIONS=[{value:'',label:'Preset default'},{value:0,label:'Instant'},{value:3000,label:'3 s'},{value:10000,label:'10 s'},{value:30000,label:'30 s'}];
