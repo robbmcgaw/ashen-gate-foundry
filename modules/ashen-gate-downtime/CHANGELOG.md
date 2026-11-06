@@ -1,3 +1,7 @@
+## 0.4.7 — 2026-11-06
+
+UI pass: the empty states on the Downtime, Activities, Log and Requests views now show a kit icon above the title, like every other Ashen Gate empty state. Wording and behaviour are unchanged. No settings or saved data change.
+
 ## 0.4.6 — 2026-11-06
 
 Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change.

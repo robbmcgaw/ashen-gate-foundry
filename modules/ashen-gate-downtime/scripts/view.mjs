@@ -14,7 +14,7 @@ export const btn = (action, label, {kind = '', ic = '', data = {}, disabled = fa
 const field = (label, control, hint = '') => `<label class="ag-field"><span>${esc(label)}</span>${control}${hint ? `<span class="ag-field__hint">${esc(hint)}</span>` : ''}</label>`;
 const checkbox = (bind, label, checked, hint = '') => `<label class="ag-field agdt-check"><span><input type="checkbox" data-bind="${esc(bind)}"${checked ? ' checked' : ''}> ${esc(label)}</span>${hint ? `<span class="ag-field__hint">${esc(hint)}</span>` : ''}</label>`;
 const options = (pairs, value) => pairs.map(([k, l]) => `<option value="${esc(k)}"${String(k) === String(value) ? ' selected' : ''}>${esc(l)}</option>`).join('');
-const empty = (title, text) => `<div class="ag-empty"><p class="ag-empty__title">${esc(title)}</p><p class="ag-empty__text">${esc(text)}</p></div>`;
+const empty = (title, text, icon = 'fa-hourglass-half') => `<div class="ag-empty"><i class="fa-solid ${icon}" aria-hidden="true"></i><p class="ag-empty__title">${esc(title)}</p><p class="ag-empty__text">${esc(text)}</p></div>`;
 const notice = (tone, text, ic = 'fa-circle-info') => `<p class="ag-notice ag-notice--${tone}" role="${tone === 'danger' ? 'alert' : 'status'}"><i class="fa-solid ${ic}" aria-hidden="true"></i><span>${esc(text)}</span></p>`;
 /** What a player received with a released result: items and gold, or nothing. */
 export function receivedHtml(o) {
@@ -156,14 +156,14 @@ export function activitiesHtml(c) {
   const toolbar = gm ? `<div class="ag-toolbar"><span class="ag-toolbar__count">${list.length} ${list.length === 1 ? 'activity' : 'activities'}</span><span class="ag-toolbar__end">${c.fileButton}${btn('activity-new', 'New activity…', {ic: 'fa-solid fa-plus'})}</span></div>` : '';
   const problems = gm && c.libraryProblems.length ? notice('danger', `${c.libraryProblems.length} stored ${c.libraryProblems.length === 1 ? 'activity has' : 'activities have'} a problem and ${c.libraryProblems.length === 1 ? 'is' : 'are'} left out: ${c.libraryProblems[0]}`, 'fa-triangle-exclamation') : '';
   const body = list.length ? groups.map(g => `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">${esc(g)}</h3></div><ul class="ag-rows">${list.filter(a => (a.category || 'Other') === g).map(a => activityRow(a, c)).join('')}</ul></div>`).join('')
-    : empty('No activities yet', gm ? 'Create one, or import an activity file.' : 'Your GM has not added any activities.');
+    : empty('No activities yet', gm ? 'Create one, or import an activity file.' : 'Your GM has not added any activities.', 'fa-list-check');
   return `${toolbar}${problems}${body}`;
 }
 
 // ---------- Log ----------
 export function logHtml(c) {
   const rows = c.model.log;
-  if (!rows.length) return empty('Nothing has happened yet', 'Requests, approvals and results appear here.');
+  if (!rows.length) return empty('Nothing has happened yet', 'Requests, approvals and results appear here.', 'fa-scroll');
   const periods = [...new Set(rows.map(r => r.period))];
   return periods.map(p => `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">${esc(p)}</h3></div><ol class="ag-rows agdt-log">${rows.filter(r => r.period === p).map(r => `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(r.text)}</span></span></li>`).join('')}</ol></div>`).join('');
 }
@@ -215,7 +215,7 @@ export function requestsHtml(c) {
   const q = c.model.queue;
   const note = c.unreleased ? notice('info', `${c.unreleased} ${c.unreleased === 1 ? 'result is' : 'results are'} written but not released. Finished requests are in the Log.`) : '';
   const owed = c.model.outstanding ? `<p class="ag-notice ag-notice--warn" role="status"><span>${c.model.outstanding} released ${c.model.outstanding === 1 ? 'result has' : 'results have'} items or gold that did not reach the character.</span></p><div class="ag-card__actions">${btn('deliver', 'Give outstanding items…', {kind: 'sm'})}</div>` : '';
-  if (!q.length && !c.model.toRelease.length) return note + owed + empty('Nothing needs you', c.model.period?.status === 'presented' ? 'Requests from your players appear here. Finished ones are in the Log.' : 'Present a downtime on the Period tab to receive requests.');
+  if (!q.length && !c.model.toRelease.length) return note + owed + empty('Nothing needs you', c.model.period?.status === 'presented' ? 'Requests from your players appear here. Finished ones are in the Log.' : 'Present a downtime on the Period tab to receive requests.', 'fa-inbox');
   const groups = [['Waiting for approval', q.filter(r => r.status === 'pending')], ['Approved, waiting for a result', q.filter(r => r.status === 'approved')], ['Written, not released', c.model.toRelease]];
   return note + owed + groups.filter(([, l]) => l.length).map(([t, l]) => `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">${esc(t)}</h3><span class="ag-badge">${l.length}</span></div><ul class="ag-rows">${l.map(requestRow).join('')}</ul></div>`).join('');
 }
