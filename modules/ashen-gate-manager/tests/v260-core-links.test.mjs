@@ -115,7 +115,7 @@ test('apply adopts img/system, keeps name/type/flags, stores coreLink; re-run is
   assert.equal(ag.flags[M].source.sourceId, 'ITEM-a1');
   const link = ag.flags[M][LINK_FLAG];
   assert.deepEqual([link.uuid, link.confidence, link.adopted, link.source], ['Item.c1', 'HIGH', true, 'Plutonium world item']);
-  assert.ok(w.writes.every(x => x.keys.every(k => ['img', 'system', `flags.${M}.${LINK_FLAG}`].includes(k))), 'only img, system and the link flag are written');
+  assert.ok(w.writes.every(x => x.keys.every(k => ['img', 'system', 'flags', `flags.${M}.${LINK_FLAG}`].includes(k))), 'only img, system, the live flags (0.113.2) and the link flag are written');
   assert.equal(w.writes.find(x => x.keys.includes('system')).options.recursive, false);
   const again = await w.api.preview();
   assert.equal(again.rows[0].status, 'linked');

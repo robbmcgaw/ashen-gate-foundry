@@ -28,6 +28,15 @@ function normalize(value) {
 }
 export const canonical = value => JSON.stringify(normalize(value));
 export const equal = (a, b) => canonical(a) === canonical(b);
+/**
+ * 0.113.2: data for a whole-object write (`update(data, {recursive: false})`) that must not lose the document's flags. Foundry V14
+ * with dnd5e 6 replaces the top-level `flags` object when recursive is false (dnd5e adds its own flags to the change), which dropped
+ * flags[ashen-gate-manager] (the source binding) from every Item written that way. Sending the live flags back keeps them.
+ */
+export function withLiveFlags(doc, data) {
+  const flags = doc?.toObject?.()?.flags ?? doc?.flags ?? {};
+  return {...data, flags: JSON.parse(JSON.stringify(flags))};
+}
 export function getPath(object, path) {
   return path.split(".").reduce((v, k) => v == null ? undefined : v[k], object);
 }

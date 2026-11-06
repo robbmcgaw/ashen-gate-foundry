@@ -18,7 +18,7 @@
  *  Pure logic with the Foundry calls injected, so the Node suite covers it.
  */
 import {plural} from './labels.js';
-import {MODULE_ID, getPath, equal, baselineFields} from './core.js';
+import {MODULE_ID, getPath, equal, baselineFields, withLiveFlags} from './core.js';
 import {isCraftedItem, LINK_FLAG} from './core-links.js';
 
 export const RESTORE_FLAG = 'craftedRestore';
@@ -111,7 +111,7 @@ export async function applyRestoreCrafted(plan, {user, update = (doc, data, opti
           // Snapshot first: an interrupted run leaves the snapshot and the adopted mark, and the next run restores again.
           await update(doc, {[`flags.${MODULE_ID}.${RESTORE_FLAG}`]: {at, sections, prev, link: clone(state.link)}});
           for (const key of sections) system[key] = clone(stored[key]);
-          await update(doc, {system}, {recursive: false});
+          await update(doc, withLiveFlags(doc, {system}), {recursive: false});
           restored++;
         } else cleared++;
         const link = {...state.link, adopted: false, adoptedPaths: (state.link.adoptedPaths ?? []).filter(p => p !== 'system'), restoredAt: at};
@@ -138,7 +138,7 @@ export async function undoRestoreCrafted(docs, {user, update = (doc, data, optio
     try {
       const system = clone((doc.toObject?.() ?? doc).system ?? {});
       for (const key of snap.sections ?? Object.keys(snap.prev)) system[key] = clone(snap.prev[key]);
-      await update(doc, {system}, {recursive: false});
+      await update(doc, withLiveFlags(doc, {system}), {recursive: false});
       if (snap.link) await update(doc, {[`flags.${MODULE_ID}.${LINK_FLAG}`]: clone(snap.link)});
       await doc.unsetFlag?.(MODULE_ID, RESTORE_FLAG);
       undone++;
