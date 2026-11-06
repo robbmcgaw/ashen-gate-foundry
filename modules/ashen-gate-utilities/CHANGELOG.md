@@ -1,3 +1,11 @@
+## 0.49.3 — 2026-11-06
+
+UI pass. No settings or saved data change.
+- **Group rolls:** the two result options' hints (and the "(Custom)" and "(Read only)" notes in the conditions overlay) are no longer smaller than 13 px.
+- **Roll Tables:** a world with no RollTables now says so instead of showing an empty drop-down.
+- **Labels:** **Award Gold…** ends with an ellipsis because it opens a dialog; the Conditions button reads **Apply condition**; the Roll Tables switch reads "Send drawn results automatically".
+- Tests are mocked Foundry; they prove the logic and the markup, not the live Forge.
+
 ## 0.49.2 — 2026-11-05
 
 - **README.** The Party Inventory tab has Items and History only (the purse and Change coins are the Party Fund's), and the embed no longer claims to refresh on the purse or to preselect a character for coin Deposit/Take.

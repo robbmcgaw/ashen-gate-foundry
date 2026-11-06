@@ -4,6 +4,8 @@
 .agdt-pane{flex:1 1 auto;padding:var(--ag-space-3) var(--ag-space-4);display:flex;flex-direction:column;gap:var(--ag-space-3);min-height:0;overflow:auto}
 .agdt-panel{display:flex;flex-direction:column;gap:var(--ag-space-3);padding-top:var(--ag-space-3)}
 .agdt-check{display:flex;align-items:center;gap:var(--ag-space-2)}
+/* A checkbox row that is also a form field (.ag-field is a column): keep the box and its hint at the left, not centred. */
+.ag-field.agdt-check{align-items:flex-start}
 .agdt-check input{margin-right:var(--ag-space-2)}
 .agdt-text{white-space:pre-line;overflow-wrap:anywhere}
 .agdt-result .agdt-text{display:block;margin-top:var(--ag-space-1)}

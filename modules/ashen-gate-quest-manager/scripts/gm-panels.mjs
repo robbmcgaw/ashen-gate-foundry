@@ -87,7 +87,7 @@ export function questsToolbar(view,locations,{shown=0,total=0,filtersOpen=false,
  <div class="ag-toolbar__filters"><button type="button" class="ag-btn ag-btn--sm" data-action="toggle-filters" id="ag-gm-filters-toggle" aria-expanded="${filtersOpen}" aria-controls="ag-gm-filters">${icon('fa-filter')} <span data-filter-label>${filterLabel(n)}</span></button>
  <select id="ag-gm-group" aria-label="Group by">${options(GROUPS.map(([k,n])=>[k,k==='none'?n:`Group: ${n}`]),v.group)}</select>
  <select id="ag-gm-sort" aria-label="Sort">${options(SORTS.map(([k,n])=>[k,`Sort: ${n}`]),v.sort)}</select>
- ${safeButton('Collapse all','collapse-groups',{sm:true,icon:'fa-compress',disabled:!fs.collapse,title:fs.reason||'Close every group header in the list'})}${safeButton('Expand all','expand-groups',{sm:true,icon:'fa-expand',disabled:!fs.expand,title:fs.reason||'Open every group header in the list'})}</div>
+ ${safeButton('Collapse all groups','collapse-groups',{sm:true,iconOnly:true,icon:'fa-compress',disabled:!fs.collapse,title:fs.reason||'Close every group header in the list'})}${safeButton('Expand all groups','expand-groups',{sm:true,iconOnly:true,icon:'fa-expand',disabled:!fs.expand,title:fs.reason||'Open every group header in the list'})}</div>
  <span class="ag-toolbar__count" id="ag-gm-count">${shown} of ${total} quests</span>
  <div class="ag-toolbar__end">${safeButton('New quest','new',{icon:'fa-plus'})}</div></div>
  <div class="ag-toolbar agq-filterrow" id="ag-gm-filters" role="group" aria-label="Filters"${filtersOpen?'':' hidden'}><div class="ag-toolbar__filters"><select id="ag-gm-type" aria-label="Type">${options([['all','All types'],...Object.entries(KIND_LABELS)],v.type)}</select>

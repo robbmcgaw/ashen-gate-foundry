@@ -203,9 +203,9 @@ export function journalDetailHTML(m){
  const book=p&&!p.missing?`<div class="agq-book"><div class="agq-book__pages" id="agq-journal-editor" contenteditable="${canWrite?'true':'false'}" role="textbox" aria-multiline="true" aria-readonly="${canWrite?'false':'true'}" aria-label="${E(`${sessionHeading(s)}: ${label}`)}" spellcheck="true" data-placeholder="${E(canWrite?'Write here…':'Nothing written yet.')}">${sanitizeHtml(p.html)}</div></div>`:'';
  const gmBlock=m.gm&&!m.gm.missing?`<section class="agq-gmnotes" aria-labelledby="agq-gmnotes-title"><h3 class="agq-gmnotes__title" id="agq-gmnotes-title">${icon('fa-eye-slash')} GM-only notes <span class="ag-badge">Players cannot see this</span></h3><div class="agq-book__pages agq-book__pages--single" id="agq-journal-gm" contenteditable="${m.gm.canWrite?'true':'false'}" role="textbox" aria-multiline="true" aria-readonly="${m.gm.canWrite?'false':'true'}" aria-label="${E(`${sessionHeading(s)}: GM-only notes`)}" spellcheck="true" data-placeholder="${E(m.gm.canWrite?'Secrets, prep and reminders for you only…':'Nothing written yet.')}">${sanitizeHtml(m.gm.html)}</div></section>`:'';
  const footer=canEdit?`<footer class="ag-footer agq-footer agq-jfooter">${jbtn('Discard changes','discard',{kind:'ghost'})}<span class="ag-footer__status" role="status" data-journal-status>${m.dirty?'Unsaved changes':'Saved'}</span>${jbtn('Save','save',{kind:'primary',icon:'fa-floppy-disk'})}</footer>`:'';
- return `<section class="ag-split__detail agq-jdetail" data-ag-scroll="journal-page:${E(s.id)}:${E(m.target)}">
+ return `<section class="ag-split__detail agq-jdetail" data-ag-scroll="journal-page:${E(s.id)}:${E(m.target)}"><div class="agq-jpage">
   <header class="agq-jbar"><div class="agq-jbar__title"><h2 class="agq-detail__title">${E(sessionHeading(s))}</h2>${meta?`<p class="agq-jbar__meta">${meta}</p>`:''}</div>
-  <div class="agq-jbar__tools">${whichJournal(m)}${more}</div></header>${tools}${notes}${book}${gmBlock}${footer}</section>`;
+  <div class="agq-jbar__tools">${whichJournal(m)}${more}</div></header>${tools}${notes}${book}${gmBlock}${footer}</div></section>`;
 }
 export function journalPaneHTML(m){return `<div class="ag-split agq-split agq-journal" data-ag-scroll="split:journal">${journalSidebarHTML(m)}${journalDetailHTML(m)}</div>`;}
 

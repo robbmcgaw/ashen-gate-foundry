@@ -63,7 +63,7 @@ export function optionsClass() {
   if (OptionsClass) return OptionsClass;
   const {ApplicationV2} = globalThis.foundry.applications.api;
   OptionsClass = class CombatRollsOptions extends ApplicationV2 {
-    static DEFAULT_OPTIONS = {id: `${ID}-options`, classes: ['ag-app', 'agcr-app'], tag: 'div', window: {title: 'Ashen Gate | Combat Rolls', resizable: true, minimizable: true}, position: {width: 520, height: 600}};
+    static DEFAULT_OPTIONS = {id: `${ID}-options`, classes: ['ag-app', 'agcr-app'], tag: 'div', window: {title: 'Combat Rolls Options', resizable: true, minimizable: true}, position: {width: 520, height: 600}};
     constructor(options = {}) { super({...options, position: {...windowSize(CombatRollsOptions.DEFAULT_OPTIONS.position), ...(options.position ?? {})}}); }
     async _renderHTML() { return optionsHTML(); }
     _replaceHTML(html, content) {

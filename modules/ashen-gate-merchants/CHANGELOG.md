@@ -1,3 +1,12 @@
+## 0.1.5 — 2026-11-06
+
+UI pass. No settings, saved data or API change.
+- **Fixed: the drop zones in the shop editor lost their look when Shops moved out of Utilities.** "Choose Actor…" and "Add item…" now sit in a dashed drop box again, instead of running into the sentence after them (the same rule also covers the merchant-actors box).
+- **Fixed: the "Party purse: approve purchase?" window had lost its padding and button row.** It is laid out as intended again.
+- **Narrow shop editor:** below about 600 px of content each item is a small card (name and remove button, then price, stock and Hidden with their labels, then flavour and cost) instead of a table that scrolls sideways and clips Cost and Hidden.
+- **Labels:** **Choose image…** ends with an ellipsis (it opens the file picker) and never wraps; **Remove all** (Merchant actors) reads **Unlink all**, as its tooltip does.
+- Tests are mocked Foundry; they prove the logic and the markup, not the live Forge.
+
 ## 0.1.4 — 2026-11-06
 
 Docs: Help and the README now say that **Copy from Utilities…** (Shops → Maintenance → Utilities data) shows only while Utilities still holds shop data. In a world without any, that section shows a one-line "Nothing to copy" note instead of leaving the control unexplained. No settings or saved data change.
