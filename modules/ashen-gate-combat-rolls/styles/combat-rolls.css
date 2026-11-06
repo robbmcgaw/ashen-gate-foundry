@@ -83,6 +83,8 @@
 .application.ag-app.agcr-app > .window-content {padding:0;overflow:hidden;}
 .agcr-root {color:var(--ag-text);}
 .agcr-body {padding:var(--ag-space-3);overflow-y:auto;min-height:0;}
+/* The card title ("Options", "Effects to apply") is a heading, not Foundry's page-size h2. */
+.agcr-root .ag-card > h2 {margin:0 0 var(--ag-space-2);font-size:var(--ag-text-lg);}
 .agcr-setting + .agcr-setting {margin-top:var(--ag-space-4);}
 .agcr-setting > .ag-field {margin:0;font-weight:600;}
 .agcr-setting__hint {margin:var(--ag-space-1) 0 0;padding-left:var(--ag-space-6);font-size:var(--ag-text-sm);line-height:1.5;}
