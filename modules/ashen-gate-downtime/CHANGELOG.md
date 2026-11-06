@@ -1,3 +1,7 @@
+## 0.4.5 — 2026-11-06
+
+UI pass: checkbox rows in forms (GM Setup and Period) sit at the left under their label, instead of centred in the row with their hint. No settings or saved data change.
+
 ## 0.4.4 — 2026-11-06
 
 Fix: GM Setup > Periods > Outcomes named the old purse module. The hint under **Pay gold into the party fund** now names the module whose purse is really used: Ashen Gate | Party Fund, or Ashen Gate | Utilities only when it is the one that is active. No settings or saved data change.
