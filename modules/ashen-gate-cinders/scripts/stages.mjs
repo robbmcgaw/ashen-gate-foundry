@@ -70,10 +70,3 @@ export function stageState(stages, unlocked = 0, hold = null) {
   return {index, auto, held, count: list.length, art: list[index].art, next: list[index + 1] ? list[index + 1].at - n : null};
 }
 
-/** Stages for a new editor: the definition's stages if any, else the defaults with the given art on stage 1. */
-export function startingStages(current, art = null) {
-  const list = cleanStages(current);
-  if (list) return list.map(s => ({...s}));
-  const first = cleanArt(art);
-  return [{art: first ?? '', at: DEFAULT_THRESHOLDS[0]}, {art: '', at: DEFAULT_THRESHOLDS[1]}];
-}

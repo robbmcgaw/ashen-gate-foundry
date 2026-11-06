@@ -15,7 +15,6 @@ export const normalizeLockedMode=v=>LOCKED_MODES.includes(v)?v:DEFAULT_LOCKED_MO
 /** One-time carry-over of the 0.24.0 switch: an explicit OFF (everything visible) becomes 'all'; ON or never touched becomes the new default. */
 export const modeFromLegacyHide=hide=>hide===false?'all':DEFAULT_LOCKED_MODE;
 export const UNLOCKS_WHEN_RECRUITED='Unlocks when recruited';
-export const MORE_RANKS_HINT='More ranks unlock when you are recruited.';
 export const MORE_TIERS_HINT='More tiers unlock when you swear a vow.';
 export const GENERIC_RANK_FLAVOR='A further rank, earned through renown.';
 export const GENERIC_TIER_FLAVOR='A further tier, opened by a sworn Vow.';

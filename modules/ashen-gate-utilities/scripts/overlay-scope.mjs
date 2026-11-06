@@ -2,7 +2,6 @@
    decided elsewhere (conditionRole / applyDecision / Foundry permissions) and is not touched here. No Foundry globals. */
 export const OVERLAY_DEFAULT_WIDTH = 240;
 export const OVERLAY_DEFAULT_HEIGHT = 'auto';
-export const OVERLAY_SCOPES = Object.freeze(['party', 'self']);
 export const normalizeScope = v => v === 'self' ? 'self' : 'party';
 
 const isBackup = a => Boolean(a?.flags?.['ashen-gate-character-hub']?.levelBackup);

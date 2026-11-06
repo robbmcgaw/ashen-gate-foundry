@@ -9,7 +9,7 @@
  *   markOut(id, why), focus(id), sleep(ms), markers?() -> [{id,name,cell,w,h}] (optional: the exit and point tokens of objectives)
  * }
  */
-import {chooseAction, chooseLegendary, chooseSelfHeal, pickAttackTarget, targetPool, planMovement, provokedAttacks, shouldFlee, enemiesOf, bestOption, inRange, holdNote} from './ai.mjs';
+import {chooseAction, chooseLegendary, chooseSelfHeal, pickAttackTarget, targetPool, planMovement, provokedAttacks, shouldFlee, bestOption, holdNote} from './ai.mjs';
 import {normalizeSpeed} from './constants.mjs';
 import {reachable, key as cellKey, footprint} from './grid.mjs';
 import {checkObjectives, progressItems, describeObjective, newMemory} from './objectives.mjs';

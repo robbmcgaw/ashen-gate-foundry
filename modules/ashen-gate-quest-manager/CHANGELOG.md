@@ -1,10 +1,18 @@
-## 0.33.5 — 2026-11-05
+## 0.33.7 — 2026-11-06
 
 **Faster Quests tab and import preview.** Drawing the GM quest list, typing in its search box and previewing an import no longer scan every Item in the world once per reward.
 
 - **Measured** (mocked, 250 quests with 3 item rewards each, 2,000 world Items): drawing the list takes 16.7 ms instead of 3.1 ms, about 5 times faster. The more Items the world has, the bigger the difference.
 - **Unchanged:** the same reward names, and the same rule for which Item a reward id means (an active Item bound to that id; none or several means "no Item yet"). A new test compares the one-pass lookup with the old per-id one for retired, superseded, archived, duplicate and invalid ids.
 - Tests are mocked Foundry. Check in Forge: open Quests, type in the search box with quests that have item rewards; the cards should follow your typing without a pause.
+
+## 0.33.5 — 2026-11-05
+
+Housekeeping only: no setting, saved data, window or API behaviour changes.
+
+- Removed unused code: the unhandled-by-any-button `save-source` and `save-state` aliases (Save Changes is `save-quest`), `importSources`, `CARD_STATES`, `isArchived`, an unused store constant and unused imports.
+- Removed unused styles (`.agq-filters`, `.agq-mono`, `.agq-objctls`, `.agq-objctl`, `.agq-jside__archived`).
+- Tests are mocked Foundry. Check in Forge: GM → Quest Log: edit a quest and Save Changes; filters, bulk actions, the Bounty Board and the Journal look and work as before.
 
 ## 0.33.4 — 2026-11-05
 

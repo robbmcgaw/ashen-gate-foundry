@@ -1,3 +1,10 @@
+## 0.1.3 — 2026-11-05
+
+- **Use electrum follows the Party Fund.** With Utilities not running the switch, Merchants now follows the Party Fund's *Use electrum* (read through the Party Fund's `purse.trade.electrumEnabled`, feature-detected) instead of keeping a second switch of its own; GM Setup says so and disables the box. Without the Party Fund it keeps its own setting. No saved value changes and nothing is migrated.
+- **Waiting means waiting.** While Utilities 0.48.x still runs Shops, Merchants no longer registers a Dock entry or offers `api.open`, so nothing can launch a window that cannot serve requests (matches the README).
+- **Cleanup.** Removed leftovers of the extraction that nothing used: `appendFundLog`, `approvalLabel`, `entryCoin`, `PURSE_KINDS`, `SHOP_HISTORY_KINDS`, `FUND_LOG_CAP`, `EP_IN_SP`/`EP_IN_CP`, `shopLine` and `exchangeLine`, the unused `uninstallMerchantTokens` and `__socket` exports, the unused dormant flag, and one CSS rule for the old purse card. Tests that only pinned `shopLine` were trimmed. No behaviour change.
+- Tests are mocked Foundry; they prove the logic and the markup, not the live Forge.
+
 ## 0.1.2 — 2026-11-05
 
 **Fixed: the Bank's "deprecated" notice sent you to "Merchants → Party Fund", a tab that does not exist** (the Party Fund is its own module). It now says the Party Fund module. README: the GM's Shops tab has three sub-tabs (Shops & services, Merchant lists, Maintenance), not two. Text only; no settings, data or API changes. Tests are mocked Foundry; they prove the markup, not the live Forge.

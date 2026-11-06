@@ -7,7 +7,7 @@
  * shows a player (published views; hidden places are never present, unidentified ones carry their generic label and no id),
  * search by name, type and region, sorted by name. Nothing here is saved, and the output holds plain values only.
  */
-import {SORTS, FILTER_CONTROLS, emptyFilters, hasFilters, searchText, matchesQuery, applyFilters, filterOptions, comparator, withNodeInfo} from './list-filter.mjs';
+import {SORTS, FILTER_CONTROLS, emptyFilters, hasFilters, searchText, matchesQuery, applyFilters, filterOptions, comparator, withNodeInfo, unpublishedMemo} from './list-filter.mjs';
 import {buildTree, withAncestors} from './tree.mjs';
 import {buildRegionSections, GM_ACCESS, VIEW_ACCESS} from './region-groups.mjs';
 
@@ -40,8 +40,9 @@ export function buildListModel(records, {gm = false, query = '', filters = {}, s
     if (q) rows = rows.filter(l => matchesQuery(searchText(l, {questName, materialName}), q));
     const searched = rows;
     cmp = comparator(key, desc);
-    rows = applyFilters(rows, f).sort(cmp);
-    fopts = filterOptions(searched, f, questName);
+    const changed = unpublishedMemo();
+    rows = applyFilters(rows, f, null, changed).sort(cmp);
+    fopts = filterOptions(searched, f, questName, changed);
   } else {
     const lq = q.toLowerCase();
     rows = records.filter(l => !lq || [l.name, l.type, l.region].some(s => String(s ?? '').toLowerCase().includes(lq)));

@@ -62,7 +62,6 @@ export const SETTING_DEFS = Object.freeze([
   { key: 'migrationMarker', state: 'migrationMarker', scope: 'world', type: String, default: '', clean: text, name: 'Settings copied from General Manager', hint: 'Written once, after the copy succeeded.' }
 ]);
 export const DEF_BY_KEY = new Map(SETTING_DEFS.map(def => [def.key, def]));
-export const WORLD_PLAYER_KEYS = Object.freeze(SETTING_DEFS.filter(d => d.scope === 'world' && d.key !== 'migrationMarker').map(d => d.key));
 
 /** Registers every setting. onChange(key, value, userId) runs on this client when one changes. */
 export function registerDockSettings({ game, onChange = () => {} }) {

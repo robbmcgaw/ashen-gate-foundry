@@ -1,6 +1,6 @@
 /** Ashen Gate | Party Fund: pure rules for the party purse, coin moves, electrum and coin exchange. No Foundry globals. */
 export const ID = 'ashen-gate-party-fund';
-export const VERSION = '0.1.2';
+export const VERSION = '0.1.3';
 /** The namespace the purse settings and log lived under before the Party Fund became its own module (Ashen Gate | Utilities up to 0.48.1). Read only. */
 export const LEGACY_ID = 'ashen-gate-utilities';
 export const escapeHTML = x => String(x ?? '').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -49,7 +49,6 @@ export const COINS = Object.freeze(['cp', 'sp', 'ep', 'gp', 'pp']);
 export const COIN_LABELS = Object.freeze({cp: 'Copper', sp: 'Silver', ep: 'Electrum', gp: 'Gold', pp: 'Platinum'});
 const coinWord = coin => (coin === 'gp' ? 'gold' : String(COIN_LABELS[coin] ?? coin).toLowerCase());
 /** Coin of a history entry; gold awards from before 0.10.0 have none and were gp. */
-export const entryCoin = entry => (COINS.includes(entry?.coin) ? entry.coin : 'gp');
 /** One coin as dnd5e stores it (blank counts as 0), or null when the dnd5e currency path is missing. */
 export function readCoin(actor, coin) {
   if (!COINS.includes(coin)) return null;
@@ -205,11 +204,9 @@ export function applyConvertUndo(entry, result, {user, realTime = Date.now()} = 
 }
 
 const refuse = (reason, extra = {}) => ({ok: false, reason, ...extra});
-const byValueDesc = list => [...list].sort((a, b) => CP_VALUE[b] - CP_VALUE[a]);
 /** Whole, non-negative counts for `list` (missing, blank, negative or broken counts read as 0). */
 const coinSet = (coins, list) => Object.fromEntries(list.map(c => { const n = Math.floor(Number(coins?.[c])); return [c, Number.isFinite(n) && n > 0 ? n : 0]; }));
 /** "2 gp 5 sp", largest coin first; "nothing" for none. */
-export const coinsText = coins => byValueDesc(COINS).filter(c => Number(coins?.[c]) > 0).map(c => `${coins[c]} ${c}`).join(' ') || 'nothing';
 /*
  * 0.24.0: the shared coin markup. Every place that shows coins (shop and merchant purses, the party purse, the Bank,
  * prices, previews and chat cards) uses these, so styles/party-fund.css gives every coin the same icon, metal glow and
@@ -232,16 +229,14 @@ export function coinStripHTML(coins, electrum = false) {
 }
 /** One inline coin chip ("12 gp"), same icon and glow as the boxes. */
 export const coinChipHTML = (coin, n) => `<span class="agpf-coin-chip agpf-coin--${escapeHTML(coin)}" data-coin="${escapeHTML(coin)}">${coinIcon(coin)}<span>${escapeHTML(n)} ${escapeHTML(coin)}</span></span>`;
-/** An amount text ("1 gp 5 sp", from shopPriceText or coinsText) as coin chips; any other words stay as escaped text. */
+/** An amount text ("1 gp 5 sp") as coin chips; any other words stay as escaped text. */
 export function coinChipsHTML(text) {
   const parts = String(text ?? '').split(/\b(\d+(?:\.\d+)?\s(?:cp|sp|ep|gp|pp))\b/);
   const out = parts.map((p, i) => { if (i % 2) { const [n, c] = p.split(/\s/); return coinChipHTML(c, n); } return escapeHTML(p); }).join('');
   return parts.length > 1 ? `<span class="agpf-coin-chips">${out}</span>` : out;
 }
 /* History (the fund log and the sales log), same style as purseEntry / purseLine. */
-export const SHOP_HISTORY_KINDS = Object.freeze(['shop-purchase', 'shop-sale', 'bank-exchange']);
 const payFromOk = p => { if (!['purse', 'actor'].includes(p)) throw new TypeError("payFrom must be 'purse' or 'actor'."); return p; };
-const coinCopy = c => (c && typeof c === 'object' ? Object.fromEntries(COINS.filter(k => k in c).map(k => [k, num(c[k]) ?? 0])) : null);
 /** A bank exchange. `quote` from bankQuote. */
 export function bankExchangeEntry({id, service, quote, payFrom, payer, user, worldTime = null, realTime = Date.now()} = {}) {
   if (!quote?.ok) throw new TypeError('A bank entry needs a quote.');
@@ -330,4 +325,3 @@ export function bankQuote({hold, from, to, receive, feePercent = 0, electrum = f
 }
 /** "Changed 200 cp into 2 gp for [TEST] Kestrel." (fee named when there is one). */
 export const bankText = (q, whoseName) => `Changed ${q.total} ${q.from} into ${q.receive} ${q.to}${q.fee ? ` (fee ${q.fee} ${q.from})` : ''} for ${whoseName}.`;
-export const NO_CHANGE = "The merchant can't make change for this. Pay with the other purse, or ask the GM.";

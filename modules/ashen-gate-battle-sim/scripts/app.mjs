@@ -1,7 +1,7 @@
 /** The Battle Sim window (ApplicationV2): Setup, Run and Results. GM only. */
 import {MODULE_ID, VERSION, SPEEDS, DEFAULT_SPEED, VIEWS, DEFAULT_VIEW} from './constants.mjs';
 import {assertGM, simFlag, SimRefusal, runBlockedReason} from './guards.mjs';
-import {normalizeSetup, normalizeParams, sideOf, OUT, DISPOSITION_KEYS} from './plan.mjs';
+import {normalizeSetup, normalizeParams, sideOf, OUT} from './plan.mjs';
 import {normalizeObjective, withKind, objectiveProblems} from './objectives.mjs';
 import {groupOfRule, groupFoldKey} from './priorities.mjs';
 import {windowHtml, lineHtml, planHtml, logHtml} from './view.mjs';

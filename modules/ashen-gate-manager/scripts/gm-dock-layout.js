@@ -29,7 +29,7 @@ export const GM_DOCK_ENTRIES = Object.freeze([
   Object.freeze({ id: 'combat', section: 'h-run', label: 'Combat', icon: 'fa-solid fa-swords', kind: 'sidebar', tab: 'combat', prefer: 'popout', tooltip: 'Show or hide the combat tracker' }),
   Object.freeze({ id: 'conditions', section: 'h-run', label: 'Conditions', icon: 'fa-solid fa-heart-pulse', kind: 'conditions', moduleId: 'ashen-gate-utilities', tooltip: 'Show or hide the conditions window' }),
   Object.freeze({ id: 'codex', section: 'h-run', label: 'Codex', icon: 'fa-solid fa-map-location-dot', kind: 'launcher', launcher: 'ashen-gate-locations', tooltip: 'Open the Codex' }),
-  Object.freeze({ id: 'utilities', section: 'h-run', label: 'Utilities', icon: 'fa-solid fa-dice-d20', kind: 'launcher', launcher: 'ashen-gate-utilities', tooltip: 'Open Utilities: party stash, shops and rolls' }),
+  Object.freeze({ id: 'utilities', section: 'h-run', label: 'Utilities', icon: 'fa-solid fa-dice-d20', kind: 'launcher', launcher: 'ashen-gate-utilities', tooltip: 'Open Utilities: party stash, Award Gold, group rolls and conditions' }),
   Object.freeze({ id: 'quest-log', section: 'h-run', label: 'Quest Log', icon: 'fa-solid fa-scroll', kind: 'launcher', launcher: 'ashen-gate-quest-manager', tooltip: 'Open the Quest Log' }),
   Object.freeze({ id: 'renown', section: 'h-run', label: 'Renown', icon: 'fa-solid fa-shield-halved', kind: 'launcher', launcher: 'ashen-gate-factions', tooltip: 'Open Renown' }),
   Object.freeze({ id: 'battle-sim', section: 'h-run', label: 'Battle Sim', icon: 'fa-solid fa-chess-knight', kind: 'launcher', launcher: 'ashen-gate-battle-sim', tooltip: 'Open Battle Sim' }),

@@ -9,7 +9,7 @@ import {electrumOn, electrumFollowsUtilities} from './electrum.mjs';
 import {isGM, accessFor, fundActor, fundEnabled, purseVoteRequired, fundLog, clearFundLog, queuePurse, logFund} from './state.mjs';
 import {fundBody, fundVisible, purseTotals, depositCoins, takeCoins, adjustPurse, undoPurseEntry, adjustPurseDialog, convertElectrum, undoElectrumConvert, convertElectrumDialog, executePurseDeposit, executePurseTake} from './fund.mjs';
 import {exchange, quoteExchange, executeExchange, fundFee, FUND_FEE_MAX, FUND_SLOW, fundRequest, bindExchange} from './party-fund.mjs';
-import {onSocket, SOCKET, gmHandlers, pollHandlers, POLL_HANDLER_CODE, requestGM} from './socket.mjs';
+import {onSocket, SOCKET, gmHandlers, pollHandlers, POLL_HANDLER_CODE} from './socket.mjs';
 import {mountEmbed, EMBED_MODES, refreshEmbeds} from './embed.mjs';
 import {firstLegacyImport, previewLegacyImport, runLegacyImport, hasLegacyData, legacyFundLive} from './legacy-import.mjs';
 import {helpHtml} from './help.mjs';
@@ -19,14 +19,14 @@ import {confirmDialog, confirmDanger, guardDirty, infoDialog} from './ag-dialogs
 import {windowSize, bindTablist, bindRadioGroups, bindFolds, uiState} from './ag-html.mjs';
 import {button, emptyState, focusKey, restoreFocus, refocusSoon, guardKeys, tip} from './ui-parts.mjs';
 
-adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
+// Registers this module's Ashen Gate | Dock entry; nothing when the Dock is absent, and nothing while Utilities 0.48.x still runs the fund (dormant).
+adoptDock(() => (legacyFundLive() ? [] : DOCK_ENTRIES));
 
 const {ApplicationV2} = foundry.applications.api;
 const error = e => { console.error(`[${ID}]`, e); globalThis.ui?.notifications?.error?.(e?.message || String(e)); };
 const permitted = () => isGM() || accessFor();
 const notifyResult = p => p.then(msg => { if (msg) ui.notifications?.info(msg); }, error);
 let windowInstance = null;
-let dormant = false;
 /** Manager's player-safe My Appearance window, or null when Manager (or that API) is absent. */
 const appearanceOpener = () => { const m = game.modules.get('ashen-gate-manager'); const open = m?.active ? m.api?.appearance?.openMyAppearance : null; return typeof open === 'function' ? open : null; };
 
@@ -170,17 +170,16 @@ Hooks.once('init', () => {
   // Coin take-out vote: '' = never saved (follows the stash item vote in Utilities); 'on'/'off' once saved.
   reg('purseVoteRequired', 'Party Purse Take-Out Vote', String, '');
   reg('exchangeFeePercent', 'Coin Exchange Fee', Number, 0);
-  reg('electrumEnabled', 'Use Electrum', Boolean, false);
+  reg('electrumEnabled', 'Use Electrum', Boolean, false, {onChange: on => { refreshWindows(); Hooks.callAll?.(`${ID}.electrumChanged`, on === true); }});
   reg('fundLog', 'Fund Log', Array, []);
   reg('legacyImport', 'Copied From Utilities', Object, {});
 });
 
 Hooks.once('ready', () => {
   const m = game.modules.get(ID);
-  m.api = {version: VERSION, contract: 'ag-party-fund/0.1', open};
   if (legacyFundLive()) {
     // Utilities (0.48.x) still runs its own Party Fund. Two would double every coin move, so this module waits.
-    dormant = true;
+    m.api = {version: VERSION, contract: 'ag-party-fund/0.1'}; // no open(): this module is waiting, so nothing should launch it
     if (isGM()) ui.notifications?.warn('Ashen Gate | Party Fund is waiting: update Ashen Gate | Utilities to 0.49.0 or later, which hands the Party Fund over to this module.', {permanent: true});
     console.warn(`[${ID}] Utilities still runs the Party Fund; this module is inactive until Utilities is updated.`);
     return;
@@ -200,6 +199,8 @@ Hooks.once('ready', () => {
         contract: 'ag-party-fund-trade/1',
         actor: () => (isGM() || (accessFor() && fundEnabled()) ? fundActor() : null),
         isEnabled: fundEnabled, isVoteRequired: purseVoteRequired, queue: queuePurse,
+        /** Whether coins show electrum: Utilities' switch while it runs one, else this module's own. Merchants follows it. */
+        electrumEnabled: () => electrumOn() === true,
         log: entry => { if (!isGM()) return Promise.reject(Error('GM only.')); return logFund(entry); }
       }
     },
@@ -222,4 +223,3 @@ Hooks.once('ready', () => {
   }
   console.info(`${ID} ${VERSION} initialized.`);
 });
-export const __socket = {SOCKET, gmHandlers, pollHandlers, onSocket: (m, s) => onSocket(m, s), requestGM};
