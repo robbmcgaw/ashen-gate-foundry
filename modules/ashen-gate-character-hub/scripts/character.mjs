@@ -294,8 +294,8 @@ function hpHtml(h, off, menu, strain = '') {
     ${menu === 'hp' && !off ? hpEditor(hp) : ''}
     <div class="agch-hp__row">
       <span class="agch-hp__adjust" role="group" aria-label="Damage or heal">${btn('hp-damage', '', {kind: 'sm', icon: 'fa-solid fa-minus', title: 'Damage: subtract the amount (temp HP first, then HP)', disabled: off})}<input type="number" min="0" step="1" class="agch-hp__amount" data-hp-amount placeholder="0" aria-label="Amount to add or subtract"${off ? ' disabled' : ''}>${btn('hp-heal', '', {kind: 'sm', icon: 'fa-solid fa-plus', title: 'Heal: add the amount (up to max HP)', disabled: off})}</span>
-      ${hitDiceHtml(h, off)}${exhaustionHtml(h, off)}${strain}</div>
-    ${hp.value <= 0 ? `<span${off ? '' : configAttrs('death')}>${btn('roll-death', 'Death save', {icon: 'fa-solid fa-dice-d20', title: off ? 'Death save' : 'Death save (right-click to configure)', disabled: off})}</span>` : ''}
+      ${hitDiceHtml(h, off)}${exhaustionHtml(h, off)}${strain}
+      ${hp.value <= 0 ? `<span class="agch-death"${off ? '' : configAttrs('death')}>${btn('roll-death', 'Death save', {kind: 'sm', icon: 'fa-solid fa-dice-d20', title: off ? 'Death save' : 'Death save (right-click to configure)', disabled: off})}</span>` : ''}</div>
   </div>`;
 }
 

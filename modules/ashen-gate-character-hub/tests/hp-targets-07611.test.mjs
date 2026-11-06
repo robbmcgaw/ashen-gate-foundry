@@ -48,3 +48,16 @@ test('wrap rule: the groups are flex items of a wrapping row, nothing is hidden 
   assert.match(rule('.agch-app .agch-hp__row, .agch-app .agch-hp__adjust'), /flex-wrap: wrap/);
   assert.doesNotMatch(rule('.agch-app .agch-rest'), /display: none/);
 });
+
+test('death save at 0 HP sits inside the wrapping HP row, 24px, same action; absent above 0 HP', async () => {
+  installGlobals({user: users.owner, modules: {}, settings: {compactMode: true}});
+  globalThis.document = {documentElement: {dataset: {}}};
+  const zero = makeActor(); zero.system.attributes.hp.value = 0;
+  const html = await new Hub({document: zero})._renderHTML();
+  const row = html.slice(html.indexOf('agch-hp__row">'));
+  const end = row.indexOf('</div>');
+  assert.ok(row.slice(0, end).includes('data-action="roll-death"'), 'inside .agch-hp__row');
+  assert.match(row, /<span class="agch-death"[^>]*><button type="button" class="ag-btn ag-btn--sm"[^>]*data-action="roll-death"/);
+  assert.match(css, /\.agch-app \.agch-death \{ display: inline-flex; \}/);
+  assert.ok(!(await render()).includes('data-action="roll-death"'), 'not shown above 0 HP');
+});

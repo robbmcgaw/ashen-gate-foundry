@@ -298,6 +298,7 @@
 .agch-app .agch-hp__losttext { color: var(--agch-hp-lost-ink); }
 @media (prefers-reduced-motion: reduce) { .agch-app .agch-hp__seg { transition: none; } }
 .agch-app .agch-hp__row, .agch-app .agch-hp__adjust { display: flex; flex-wrap: wrap; gap: var(--ag-space-1); align-items: center; }
+.agch-app .agch-death { display: inline-flex; }
 .agch-app .agch-hp__amount { width: 4.5rem; text-align: center; font-variant-numeric: tabular-nums; }
 .agch-app .agch-hp__adjust .ag-btn { width: var(--ag-control-h-sm); padding: 0; justify-content: center; border-radius: 50%; }
 .agch-app .agch-hpedit { top: calc(var(--ag-control-h) + var(--ag-space-2)); left: 0; width: 17rem; max-width: 100%; }
