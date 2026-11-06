@@ -18,9 +18,9 @@ const SWORD = {documentName: 'Item', uuid: 'Actor.fighter1.Item.sword1', name: '
 async function world() {
   const game = installFoundry();
   game.users = [gm, player, p2, p3]; game.user = gm;
-  const mod = {version: '0.58.8', active: true};
+  const mod = {version: '0.58.9', active: true};
   const playerIds = () => [player.id, p2.id, p3.id];
-  mod.api = createApi({version: '0.58.8', isGM: () => game.user.isGM, playerAccessEnabled: () => true, thingsForPlayers: () => true, setPlayerAccess: async () => {}, readAll, writeAll, readViews, placeNote,
+  mod.api = createApi({version: '0.58.9', isGM: () => game.user.isGM, playerAccessEnabled: () => true, thingsForPlayers: () => true, setPlayerAccess: async () => {}, readAll, writeAll, readViews, placeNote,
     open: () => {}, openLocation: () => {}, playerIds,
     things: {readAll: readThings, writeAll: writeThings, readViews: readThingViews, playerIds, resolveItem: async uuid => (uuid === SWORD.uuid ? SWORD : null),
       canOpen: uuid => itemAccess(uuid, game.user, {fromUuidSync: () => SWORD}), open: async () => {}}});

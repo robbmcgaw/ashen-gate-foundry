@@ -1,6 +1,6 @@
 /* Ashen Gate NPC Sheet (0.74.0). Builds on the Hub's shell classes (agch-*), which apply because the window also carries .agch-app. */
 .agnpc-app .agnpc-vitals { display: grid; grid-template-columns: auto minmax(12rem, 1fr) minmax(14rem, 1.2fr); align-items: center; gap: var(--ag-space-3); }
-.agnpc-app .agnpc-portrait { display: block; width: calc(var(--ag-row-h) * 2.5); height: calc(var(--ag-row-h) * 2.5); object-fit: cover; border-radius: var(--ag-radius); border: 1px solid var(--ag-border); }
+.agnpc-app .agnpc-portrait { display: block; width: calc(var(--ag-row-h) * 2.5); height: calc(var(--ag-row-h) * 2.5); object-fit: cover; border-radius: var(--ag-radius); border: var(--ag-border-w) solid var(--ag-border); }
 .agnpc-app .agnpc-portrait__btn { padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--ag-radius); }
 .agnpc-app .agnpc-portrait__btn:focus-visible { outline: 2px solid var(--ag-accent); outline-offset: 2px; }
 .agnpc-app .agnpc-hp { justify-items: center; }
@@ -15,7 +15,7 @@
    two-column grid here would beat the Hub's narrow rule and leave the rail in a second column drawn over the content. */
 @container (min-width: 901px) { .agnpc-app .agnpc-split { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "pane rail"; } }
 @container (max-width: 900px) { .agnpc-app .agnpc-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: max-content max-content; grid-template-areas: "rail" "pane"; } }
-.agnpc-app .agnpc-multi { margin: 0 0 var(--ag-space-2); padding: var(--ag-space-2) var(--ag-space-3); border-left: 3px solid var(--ag-accent); background: var(--agch-bg-sunken); border-radius: var(--ag-radius-sm); font-size: var(--ag-text-sm); }
+.agnpc-app .agnpc-multi { margin: 0 0 var(--ag-space-2); padding: var(--ag-space-2) var(--ag-space-3); border-left: calc(var(--ag-border-w) * 3) solid var(--ag-accent); background: var(--agch-bg-sunken); border-radius: var(--ag-radius-sm); font-size: var(--ag-text-sm); }
 .agnpc-app .agnpc-boss { display: grid; gap: var(--ag-space-2); margin-bottom: var(--ag-space-3); }
 .agnpc-app .agnpc-boss .agch-heading { margin: 0; }
 .agnpc-app .agnpc-boss__group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-2); }
@@ -41,7 +41,7 @@
 .agnpc-app .agch-cards > li { min-height: 0; }
 .agnpc-app .agch-cards > li > .agch-item__img, .agnpc-app .agch-cards > li > .agch-item__icon { justify-self: start; }
 .agnpc-app .agch-item__name { font-weight: 600; font-size: var(--ag-text-md); }
-.agnpc-app .agch-card__summary { font-size: var(--ag-text-sm); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.agnpc-app .agch-card__summary { font-size: var(--ag-text-sm); line-height: calc(1.3 * var(--ag-line-scale)); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .agnpc-app .agch-card__detail { font-size: var(--ag-text-sm); }
 .agnpc-app .agnpc-kv { display: grid; grid-template-columns: minmax(8rem, 10rem) minmax(0, 1fr); gap: var(--ag-space-1) var(--ag-space-3); margin: 0; font-size: var(--ag-text-md); }
 .agnpc-app .agnpc-kv > dt { color: var(--ag-muted); font-weight: normal; overflow-wrap: anywhere; }
@@ -50,7 +50,7 @@
 .agnpc-app .agnpc-info .agch-overview__col .agch-heading { margin-top: var(--ag-space-3); }
 .agnpc-app .agnpc-info .agch-overview__col .agch-sec__body { margin-bottom: var(--ag-space-1); }
 .agnpc-app .agnpc-foot { margin: var(--ag-space-3) 0 0; font-size: var(--ag-text-sm); }
-.agnpc-app .agnpc-defs { display: grid; gap: var(--ag-space-1); padding: var(--ag-space-1) var(--ag-space-3); border: 1px solid var(--ag-border); border-radius: var(--ag-radius); background: var(--agch-bg-raised); font-size: var(--ag-text-sm); }
+.agnpc-app .agnpc-defs { display: grid; gap: var(--ag-space-1); padding: var(--ag-space-1) var(--ag-space-3); border: var(--ag-border-w) solid var(--ag-border); border-radius: var(--ag-radius); background: var(--agch-bg-raised); font-size: var(--ag-text-sm); }
 .agnpc-app .agnpc-defs__head { margin: 0; font-size: var(--ag-text-sm); }
 .agnpc-app .agnpc-defs__body { display: flex; flex-wrap: wrap; gap: var(--ag-space-1) var(--ag-space-4); }
 .agnpc-app .agnpc-defs__body[hidden] { display: none; }
@@ -58,16 +58,16 @@
 .agnpc-app .agnpc-defs__label { color: var(--ag-muted); font-weight: 600; }
 .agnpc-app .agnpc-readaloud { margin-bottom: var(--ag-space-3); }
 .agnpc-app .agnpc-readaloud .agch-heading { display: flex; align-items: center; gap: var(--ag-space-3); margin-top: 0; }
-.agnpc-app .agnpc-readaloud__text { margin: 0; padding: var(--ag-space-3) var(--ag-space-4); border-left: 3px solid var(--ag-accent); border-radius: var(--ag-radius-sm); background: var(--agch-bg-sunken); font-style: italic; }
+.agnpc-app .agnpc-readaloud__text { margin: 0; padding: var(--ag-space-3) var(--ag-space-4); border-left: calc(var(--ag-border-w) * 3) solid var(--ag-accent); border-radius: var(--ag-radius-sm); background: var(--agch-bg-sunken); font-style: italic; }
 .agnpc-app .agnpc-readaloud__text p, .agnpc-app .agnpc-gmtext { margin: 0 0 var(--ag-space-2); white-space: pre-line; overflow-wrap: anywhere; }
 .agnpc-app .agnpc-gmsec { margin-bottom: var(--ag-space-3); }
 /* 0.74.4: bigger stat numbers; the tiles keep one height (the grid stretches them) and the 2x2 wrap. */
-.agnpc-app .agnpc-tiles .agch-tile__value, .agnpc-app .agnpc-tiles .agch-tile__roll { font-size: calc(var(--ag-text-lg) * 1.5); font-weight: 600; line-height: 1.2; }
+.agnpc-app .agnpc-tiles .agch-tile__value, .agnpc-app .agnpc-tiles .agch-tile__roll { font-size: calc(var(--ag-text-lg) * 1.5); font-weight: 600; line-height: calc(1.2 * var(--ag-line-scale)); }
 .agnpc-app .agnpc-tiles .agch-tile { align-content: center; }
 
 /* 0.75.0: the Conditions section (it was a thin bottom strip). A heading with the count, roomy controls on one wrapping row, and a chip area with
    room for several conditions that wraps onto more lines and scrolls (never clips) if a creature carries many. It stays at the bottom of the sheet. */
-.agnpc-app .agnpc-conds { display: block; padding: var(--ag-space-2) var(--ag-space-3); border: 1px solid var(--ag-border); border-radius: var(--ag-radius); background: var(--ag-surface, transparent); }
+.agnpc-app .agnpc-conds { display: block; padding: var(--ag-space-2) var(--ag-space-3); border: var(--ag-border-w) solid var(--ag-border); border-radius: var(--ag-radius); background: var(--ag-surface, transparent); }
 .agnpc-app .agnpc-conds .agch-conds { display: grid; gap: var(--ag-space-2); }
 .agnpc-app .agnpc-conds__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-space-2) var(--ag-space-3); }
 .agnpc-app .agnpc-conds__title { margin: 0; display: inline-flex; align-items: center; gap: var(--ag-space-2); font-size: var(--ag-text-md); }
@@ -76,7 +76,7 @@
 .agnpc-app .agnpc-conds__pick { width: auto; min-width: 9rem; max-width: 16rem; height: var(--ag-control-h); padding-block: 0; font-size: var(--ag-text-md); }
 .agnpc-app .agnpc-conds .agch-conds__apply { min-height: var(--ag-control-h); padding-inline: var(--ag-space-4); }
 .agnpc-app .agnpc-conds__favourites { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-2); min-width: 0; max-width: 100%; }
-.agnpc-app .agnpc-conds__chips { min-height: 6.5rem; max-height: 12rem; overflow-y: auto; padding: var(--ag-space-2); border: 1px dashed var(--ag-border); border-radius: var(--ag-radius); }
+.agnpc-app .agnpc-conds__chips { min-height: 6.5rem; max-height: 12rem; overflow-y: auto; padding: var(--ag-space-2); border: var(--ag-border-w) dashed var(--ag-border); border-radius: var(--ag-radius); }
 .agnpc-app .agnpc-conds__list { margin: 0; gap: var(--ag-space-2); font-size: var(--ag-text-sm); }
 .agnpc-app .agnpc-conds .agnpc-conds__list > li { padding: var(--ag-space-1) var(--ag-space-1) var(--ag-space-1) var(--ag-space-3); min-height: var(--ag-control-h-sm); white-space: normal; }
 .agnpc-app .agnpc-conds__list .agch-placed__off { min-width: var(--ag-icon-btn); min-height: var(--ag-control-h-sm); }

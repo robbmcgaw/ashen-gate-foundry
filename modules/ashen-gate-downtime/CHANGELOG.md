@@ -1,3 +1,10 @@
+## 0.4.9 — 2026-11-06
+
+**Shared kit 2.6.0: padding, gaps, corners, borders, shadows, text and line sizes now follow personal appearance tokens.**
+
+- Nothing looks different today. Spacing, control height, corner radius, border width, shadow strength, text and heading size, line height and letter spacing are multiplied by scale tokens that stay at 1 until a person changes them in General Manager > My Appearance (a later Manager version). The module's own styles now use those tokens for hairline borders, corners and heading sizes.
+- No settings, saved data or behaviour change. Tests prove the CSS is unchanged at default values; check the look in Forge with the Standard skin at both sizes.
+
 ## 0.4.8 — 2026-11-06
 
 Fix: choosing an MP4 (or any video) as the campsite background in GM Setup > Camp made the whole window show "Downtime could not be drawn: Cannot read properties of undefined (reading 'has')". The window never set up the place where it remembers a video's file size, so the video note failed. It is set up now, and a video already saved in your settings opens without any reset. M4V and OGV videos are accepted too, alongside WebM and MP4. If the video note ever fails, the window still draws without it. No settings or saved data change.

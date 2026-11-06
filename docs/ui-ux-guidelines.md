@@ -9,7 +9,7 @@ where the sources disagree or say nothing. Rules marked *(kit 2.2)* need a share
 
 Scope: Foundry VTT V14 ApplicationV2 windows, DialogV2 dialogs, sidebar launchers, embeds in Character Hub, and chat cards,
 in every skin (four since Manager 0.111.0: Standard, Parchment, High Contrast and the shaped skin Moss Plum) and at both
-sizes (Compact, Comfortable).
+sizes (Compact, Comfortable), with a person's own scales at their defaults.
 
 ---
 
@@ -367,6 +367,47 @@ device to Comfortable.
    documents both in its README; General Manager lists it in My Appearance > Module looks (`scripts/check.mjs` enforces the
    documentation). Modules accept `ag-appearance/1` and the older `ag-appearance/0.1-beta`.
 5. Test new UI in one dark and one light skin and at both sizes before release. [Apple Dark mode]
+
+## 13a. Personal appearance tokens (kit 2.6.0, `ag-appearance/1` additions)
+
+Sizes (Compact, Comfortable) and skins still define the base numbers. On top of them, a person's own settings multiply or shift those
+numbers through a small set of tokens on `<html>`. General Manager writes a token only when a person has changed it (see section 13b);
+with none written, every value is exactly what it was before, so a window that never heard of these tokens looks the same.
+
+| Token | Default | What it multiplies or sets | Range General Manager offers |
+|---|---|---|---|
+| `--ag-font-scale` | `1` | `--ag-text-xs..xl`, `--ag-icon` (so body and UI text) | 100%-150% (text never below the 13px floor) |
+| `--ag-heading-scale` | `1` | `--ag-head-md/lg/xl` (titles), on top of the font scale | 100%-160% |
+| `--ag-line-scale` | `1` | line heights written as `calc(<n> * var(--ag-line-scale))` | 90%-140% |
+| `--ag-letter-spacing` | `normal` | body letter spacing (`.ag-app`) | 0-0.12em |
+| `--ag-space-scale` | `1` | `--ag-space-1..6` and the kit's small paddings and gaps | 50%-200% |
+| `--ag-control-scale` | `1` | `--ag-control-h`, `-h-sm`, `--ag-icon-btn`, `--ag-icon-chip`, `--ag-row-h` (each never below 24px, the target size) | 85%-150% |
+| `--ag-radius-scale` | `1` | `--ag-radius-sm`, `--ag-radius`, `-lg`, `-window`, `-field` | 0%-200% |
+| `--ag-control-round` | `1` | `--ag-radius-control` (the skin's own control corner, a pill in Standard); `calc(999px * var(--ag-control-round))` for pills | 0%-200% |
+| `--ag-border-w` | `1px` | hairline width; emphasis borders are `calc(var(--ag-border-w) * 2)` and `* 3` | 1-4px (2px or more at Maximum contrast) |
+| `--ag-shadow-strength` | `1` | opacity of `--ag-shadow` and `--ag-shadow-sm` | 0%-200% |
+| `--ag-effects` | `1` | `0` while Low effects is on; a skin multiplies its blur and glow by it | on or off |
+| `--ag-head-md/lg/xl` | derived | `--ag-text-md/lg/xl` times `--ag-heading-scale`; use for titles | |
+
+Colour personalization does not add kit tokens: General Manager derives the existing base tokens (`--ag-surface*`, `--ag-text`,
+`--ag-muted`, `--ag-border`, `--ag-accent`, `--ag-accent-contrast`, `--ag-danger/ok/warn`, `--ag-focus`) from the skin and the person's
+accent hue, saturation and lightness, background and text lightness, border strength and contrast boost, and keeps them within the
+contrast promises below. The derived tokens (`-soft`, `-ink`, hover) follow because the kit computes them from the base tokens.
+
+Rules for kit and module CSS:
+
+1. **Hairlines and corners use the tokens.** `1px` borders are `var(--ag-border-w)`, `2px` and `3px` emphasis borders are
+   `calc(var(--ag-border-w) * 2)` and `* 3`, a ring shadow's spread likewise, corners are a radius token or `calc(<n>px * var(--ag-radius-scale))`
+   (`50%` and `0` stay). A pill written as `999px` is `calc(999px * var(--ag-control-round))`. ui-lint (`css-raw-border-width`,
+   `css-raw-radius`) enforces this; `calc(<n>px * var(--ag-*-scale))` is allowed wherever a raw px size would be flagged.
+2. **Line heights above 1.1 are `calc(<n> * var(--ag-line-scale))`;** titles take `--ag-head-*` instead of `--ag-text-*`.
+3. **Skins and size sets write numbers through the scales.** A structural skin sets `--ag-space-3: calc(8px * var(--ag-space-scale))`,
+   not `8px`; a skin that writes a raw number switches that slider off for itself. Moss Plum is the reference.
+4. **`overflow-clip-margin` cannot take `calc()`** (Chrome ignores it), so it stays a plain length.
+5. **Sizes remain.** Compact and Comfortable are unchanged; a slider multiplies the size set that is on.
+
+Contrast promises the guard keeps, at every setting: text 4.5:1 on all three surfaces (7:1 at Boosted, 12:1 at Maximum), control edges
+3:1 (4.5:1, 7:1), status colours 4.5:1, the focus ring 3:1, and `--ag-accent-contrast` text on `--ag-accent` at the text target.
 
 ## 14. Use the kit
 

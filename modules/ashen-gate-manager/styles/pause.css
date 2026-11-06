@@ -19,15 +19,15 @@ html[data-ag-pause="compact"][data-ag-paused="true"] #ag-pause-pill {
   z-index: 40;
   max-width: calc(100vw - 2 * var(--ag-space-5));
   padding: var(--ag-space-1) var(--ag-space-4);
-  border: 1px solid var(--ag-border);
-  border-radius: 999px;
+  border: var(--ag-border-w) solid var(--ag-border);
+  border-radius: calc(999px * var(--ag-control-round));
   background: var(--ag-surface-raised);
   color: var(--ag-text);
   font-family: var(--ag-font-body);
   font-size: var(--ag-text-xs);
   font-weight: 600;
   letter-spacing: .04em;
-  line-height: 1.4;
+  line-height: calc(1.4 * var(--ag-line-scale));
   white-space: nowrap;
   pointer-events: none;
   user-select: none;

@@ -111,7 +111,7 @@ test('the indicator is out of the way, quiet, token-coloured and has no animatio
   assert.doesNotMatch(css,/animation|transition|@keyframes/);
   assert.doesNotMatch(css,/#[0-9a-fA-F]{3,8}\b|\brgba?\(/,'no colour literals');
   for(const t of new Set([...css.matchAll(/var\((--ag-[a-z0-9-]+)\)/g)].map(m=>m[1]))){
-    if(/^--ag-(text|space)-|^--ag-font-body$|^--ag-radius/.test(t))continue;
+    if(/^--ag-(text|space)-|^--ag-font-body$|^--ag-radius|^--ag-border-w$|^--ag-[a-z-]+-scale$|^--ag-control-round$/.test(t))continue;
     assert.ok(SKIN_TOKEN_NAMES.includes(t),`${t} is not a base skin token`);
   }
 });

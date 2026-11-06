@@ -93,6 +93,8 @@ const PLANTED = {
   'css-legacy-alias': {'styles/mod.css': '.agx-a { background: var(--ag-panel); }'},
   'css-viewport-media': {'styles/mod.css': '@media (max-width: 700px) { .agx-a { display: none; } }'},
   'css-raw-px-box': {'styles/mod.css': '.agx-a { padding: 4px; }'},
+  'css-raw-border-width': {'styles/mod.css': '.agx-a { border: 1px solid var(--ag-border); }'},
+  'css-raw-radius': {'styles/mod.css': '.agx-a { border-radius: 8px; }'},
   'css-kit-prefix-class': {'styles/mod.css': '.ag-homemade { display: none; }'},
   'js-dialogv2-direct': {'scripts/a.mjs': 'await foundry.applications.api.DialogV2.confirm({});'},
   'fa-legacy-prefix': {'templates/t.hbs': '<i class="fas fa-trash"></i>'},
@@ -231,4 +233,20 @@ test('the Battle Sim skin file exception is narrow: one module, one file, tokens
   assert.equal(stranger.counts['css-raw-font-size'], 2, 'another module gets no exception, even for a file of the same name');
   assert.equal(stranger.counts['css-colour-literal'], 4);
   assert.equal(skinExempt('ashen-gate-battle-sim', 'styles/battle-sim-skin.css', 'css-legacy-alias', 'x'), false, 'other rules stay strict in the skin file');
+});
+
+// Kit 2.6.0: sizes written as calc(<n>px * var(--ag-*-scale)) follow a person's own scale, so they are not raw px boxes or radii.
+test('scaled px sizes, border-width tokens and radius tokens pass the lint', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-lint-scaled-'));
+  fs.mkdirSync(path.join(dir, 'styles'), {recursive: true});
+  fs.writeFileSync(path.join(dir, 'styles/mod.css'), [
+    '.agx-a { padding: calc(3px * var(--ag-space-scale)) var(--ag-space-3); }',
+    '.agx-b { border: var(--ag-border-w) solid var(--ag-border); border-radius: calc(6px * var(--ag-radius-scale)); }',
+    '.agx-c { border-top: calc(var(--ag-border-w) * 2) solid var(--ag-accent); border-radius: 50%; }',
+  ].join('\n'));
+  const {counts} = lintModule(dir, new Set(['ag-btn']));
+  for (const rule of ['css-raw-px-box', 'css-raw-border-width', 'css-raw-radius']) assert.equal(counts[rule], 0, rule);
+  fs.writeFileSync(path.join(dir, 'styles/mod.css'), '.agx-a { padding: 3px; border-bottom: 2px solid red; border-radius: 4px; }');
+  const bad = lintModule(dir, new Set(['ag-btn'])).counts;
+  assert.equal(bad['css-raw-px-box'], 1); assert.equal(bad['css-raw-border-width'], 1); assert.equal(bad['css-raw-radius'], 1);
 });

@@ -2,7 +2,7 @@
 .agc-window .window-content{padding:0;background:var(--ag-surface);color:var(--ag-text)}
 .agc-content{flex:1 1 auto;padding:var(--ag-space-3) var(--ag-space-4);display:flex;flex-direction:column;gap:var(--ag-space-3)}
 .agc-content > .ag-card,.agc-content > .ag-toolbar{margin:0}
-.agc-content p{margin:var(--ag-space-1) 0;line-height:1.5}
+.agc-content p{margin:var(--ag-space-1) 0;line-height:calc(1.5 * var(--ag-line-scale))}
 .agc-actor > select{width:auto;min-width:12rem;max-width:100%}
 .agc-meta{color:var(--ag-muted);font-size:var(--ag-text-sm)}
 .agc-hint{align-self:center}
@@ -15,13 +15,13 @@
 .agc-strain__chance{color:var(--ag-muted);font-variant-numeric:tabular-nums}
 .agc-strain__chance.is-guaranteed{color:var(--ag-danger);font-weight:600}
 /* Cinder cards: powers and their Push modes. */
-.agc-power{border-top:1px solid var(--ag-border);padding-top:var(--ag-space-2);margin-top:var(--ag-space-2)}
+.agc-power{border-top:var(--ag-border-w) solid var(--ag-border);padding-top:var(--ag-space-2);margin-top:var(--ag-space-2)}
 .agc-power__name{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ag-space-2);margin:0 0 var(--ag-space-1);font-size:var(--ag-text-md);font-weight:650}
 .agc-modes{list-style:none;margin:var(--ag-space-1) 0 0;padding:0;display:flex;flex-direction:column;gap:var(--ag-space-2)}
 .agc-modes li{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--ag-space-2)}
 /* Sockets (Manage → Sockets: one fold per bound Cinder) */
 .agc-socket-list{margin:0 0 var(--ag-space-2)}
-.agc-socket-list > .agc-socket--empty{border:1px dashed var(--ag-border-strong);background:transparent}
+.agc-socket-list > .agc-socket--empty{border:var(--ag-border-w) dashed var(--ag-border-strong);background:transparent}
 .agc-socket-list > .agc-inactive{opacity:.75}
 .agc-drop.agc-drop-over{outline:2px solid var(--ag-accent);outline-offset:-2px}
 /* Cinder sheet (0.6.0): orb stage (Strain ring, sockets on an orbit) beside the sheet column; the column stacks under the orb on a narrow window. */
@@ -64,7 +64,7 @@
 /* Sockets on the orbit: circles sized by the stage, so the layout is the same in both sizes. 0.11.0: a gem and the socket number only;
    the item names are in the chip row under the stage (and in each socket's aria-label and tooltip). */
 .agc-socket{position:absolute;left:calc(var(--agc-x) * 1%);top:calc(var(--agc-y) * 1%);width:24%;aspect-ratio:1;transform:translate(-50%,-50%);box-sizing:border-box;
-  display:grid;place-items:center;padding:5%;margin:0;border-radius:50%;border:2px solid color-mix(in srgb,var(--ag-accent) 70%,var(--ag-border));
+  display:grid;place-items:center;padding:5%;margin:0;border-radius:50%;border:calc(var(--ag-border-w) * 2) solid color-mix(in srgb,var(--ag-accent) 70%,var(--ag-border));
   background:var(--ag-surface-raised);color:var(--ag-text);font:600 var(--ag-text-xs)/1.15 var(--ag-font-body);text-align:center;overflow-wrap:break-word;hyphens:auto;min-height:0}
 .agc-socket__num{display:inline-flex;align-items:center;gap:var(--ag-space-1);white-space:nowrap;font-size:var(--ag-text-sm)}
 button.agc-socket{cursor:pointer}
@@ -72,7 +72,7 @@ button.agc-socket:hover{border-color:var(--ag-accent);background:var(--ag-surfac
 .agc-socket.is-empty{border-style:dashed;border-color:var(--ag-border-strong);background:transparent;color:var(--ag-muted)}
 .agc-socket.agc-drop-over{border-color:var(--ag-focus);box-shadow:0 0 0 var(--ag-space-1) var(--ag-accent-soft)}
 .agc-socket__tag{position:absolute;bottom:calc(var(--ag-space-2) * -1);left:50%;transform:translateX(-50%);padding:0 var(--ag-space-1);border-radius:var(--ag-radius-control);
-  border:1px solid var(--ag-border);background:var(--ag-surface);color:var(--ag-accent);font:600 var(--ag-text-xs)/1.4 var(--ag-font-body);white-space:nowrap}
+  border:var(--ag-border-w) solid var(--ag-border);background:var(--ag-surface);color:var(--ag-accent);font:600 var(--ag-text-xs)/calc(1.4 * var(--ag-line-scale)) var(--ag-font-body);white-space:nowrap}
 .agc-lock{position:absolute;top:0;right:0}
 .agc-legend{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:var(--ag-space-2);margin:0}
 /* Chip rows under the stage: socket items by name, inactive items, the items that fit. */
@@ -81,7 +81,7 @@ button.agc-socket:hover{border-color:var(--ag-accent);background:var(--ag-surfac
 .agc-device{width:100%;box-sizing:border-box}
 .agc-device .ag-field--inline{margin:var(--ag-space-1) 0}
 .agc-inactive{opacity:.75}
-.agc-tray{width:100%;box-sizing:border-box;display:grid;gap:var(--ag-space-2);padding:var(--ag-space-3);border:1px dashed var(--ag-border-strong);border-radius:var(--ag-radius)}
+.agc-tray{width:100%;box-sizing:border-box;display:grid;gap:var(--ag-space-2);padding:var(--ag-space-3);border:var(--ag-border-w) dashed var(--ag-border-strong);border-radius:var(--ag-radius)}
 .agc-tray .ag-section__head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:var(--ag-space-2)}
 .agc-tray .ag-eyebrow{margin:0}
 .agc-chip{cursor:grab}
@@ -114,7 +114,7 @@ button.agc-socket:hover{border-color:var(--ag-accent);background:var(--ag-surfac
    width adds Points (30rem) and Powers (40rem); below 30rem both sit in a small second line under the bearer instead. */
 .agc-manage-table,.agc-manage-table tbody{display:block}
 .agc-manage-table thead{display:none}
-.agc-manage-table tr{display:grid;grid-template-columns:minmax(0,1fr) 7.25rem;align-items:center;column-gap:var(--ag-space-2);padding:var(--ag-space-1) var(--ag-space-3);border-bottom:1px solid var(--ag-border)}
+.agc-manage-table tr{display:grid;grid-template-columns:minmax(0,1fr) 7.25rem;align-items:center;column-gap:var(--ag-space-2);padding:var(--ag-space-1) var(--ag-space-3);border-bottom:var(--ag-border-w) solid var(--ag-border)}
 .ag-table.agc-manage-table td{padding:var(--ag-space-1) 0}
 .agc-manage-table .agc-c-points,.agc-manage-table .agc-c-powers{display:none;white-space:nowrap}
 .agc-manage-table .agc-c-bearer{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:var(--ag-space-2);min-width:0}
@@ -124,7 +124,7 @@ button.agc-socket:hover{border-color:var(--ag-accent);background:var(--ag-surfac
 .agc-manage-table .agc-row-actions{display:flex;flex-wrap:nowrap;justify-content:flex-end;gap:var(--ag-space-1)}
 @container (min-width:30rem){
   .agc-manage-table thead{display:block}
-  .agc-manage-table thead tr{border-bottom:1px solid var(--ag-border-strong)}
+  .agc-manage-table thead tr{border-bottom:var(--ag-border-w) solid var(--ag-border-strong)}
   .agc-manage-table tr{grid-template-columns:minmax(0,1fr) 9.5rem 7.25rem}
   .agc-manage-table .agc-c-points{display:block}
   .agc-manage-table .agc-sub{display:none}
@@ -145,9 +145,9 @@ button.agc-socket:hover{border-color:var(--ag-accent);background:var(--ag-surfac
 
 /* 0.12.0: the Stages… editor */
 .agc-stage-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--ag-space-3)}
-.agc-stage-row{display:flex;flex-wrap:wrap;gap:var(--ag-space-3);align-items:flex-start;padding:var(--ag-space-3);border:1px solid var(--ag-border);border-radius:var(--ag-radius-md,6px)}
+.agc-stage-row{display:flex;flex-wrap:wrap;gap:var(--ag-space-3);align-items:flex-start;padding:var(--ag-space-3);border:var(--ag-border-w) solid var(--ag-border);border-radius:var(--ag-radius-md,calc(calc(6px * var(--ag-radius-scale)) * var(--ag-radius-scale)))}
 .agc-stage__fields{flex:1 1 14rem;min-width:0}
-.agc-stage__thumb{flex:none;width:6rem;height:6rem;display:flex;align-items:center;justify-content:center;border:1px dashed var(--ag-border);border-radius:var(--ag-radius-md,6px);overflow:hidden}
+.agc-stage__thumb{flex:none;width:6rem;height:6rem;display:flex;align-items:center;justify-content:center;border:var(--ag-border-w) dashed var(--ag-border);border-radius:var(--ag-radius-md,calc(6px * var(--ag-radius-scale)));overflow:hidden}
 .agc-stage__thumb img{max-width:100%;max-height:100%;object-fit:contain}
 .agc-stage__empty{font-size:var(--ag-text-sm);color:var(--ag-muted,inherit);text-align:center}
 .agc-stage__title{margin:0 0 var(--ag-space-2)}

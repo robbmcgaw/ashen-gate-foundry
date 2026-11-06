@@ -58,7 +58,7 @@ for(const id of IDS){
 }
 test('Moss Plum takes Moss density and Plum corners/type',()=>{
   const css=id=>readFileSync(new URL(`../${skinStylesheet(id)}`,import.meta.url),'utf8');
-  const mp=css('ag-moss-plum');assert.match(mp,/"Outfit"/);assert.match(mp,/--ag-radius-window: 22px/);assert.match(mp,/--ag-space-4: 11px/);
+  const mp=css('ag-moss-plum');assert.match(mp,/"Outfit"/);assert.match(mp,/--ag-radius-window: calc\(22px \* var\(--ag-radius-scale\)\)/);assert.match(mp,/--ag-space-4: calc\(11px \* var\(--ag-space-scale\)\)/);
 });
 test('unknown or removed skin ids fall back safely, including through a user override',()=>{
   const root={style:{setProperty(){}},dataset:{}};

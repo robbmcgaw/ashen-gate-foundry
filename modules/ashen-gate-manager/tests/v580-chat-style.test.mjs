@@ -30,7 +30,7 @@ test('every rule is scoped to html[data-ag-chat="on"] and to chat markup',()=>{
 test('colours come from tokens that every skin defines',()=>{
   assert.doesNotMatch(css,/#[0-9a-fA-F]{3,8}\b|\brgba?\(/,'no colour literals');
   const used=new Set([...css.matchAll(/var\((--ag-[a-z0-9-]+)\)/g)].map(m=>m[1]));
-  const kitOnly=new Set(['--ag-radius','--ag-radius-sm','--ag-radius-control','--ag-radius-field','--ag-font-body','--ag-font-display','--ag-font-mono','--ag-control-h','--ag-control-h-sm']);
+  const kitOnly=new Set(['--ag-radius','--ag-radius-sm','--ag-radius-control','--ag-radius-field','--ag-font-body','--ag-font-display','--ag-font-mono','--ag-control-h','--ag-control-h-sm','--ag-border-w','--ag-line-scale','--ag-head-md','--ag-head-lg','--ag-head-xl']);
   for(const t of used){if(kitOnly.has(t)||/^--ag-(text|space)-/.test(t))continue;assert.ok(SKIN_TOKEN_NAMES.includes(t),`${t} is not a base skin token`);}
   const kit=read('../styles/ag-ui.css');for(const t of kitOnly)assert.ok(kit.includes(`${t}:`),`${t} missing from kit`);
 });

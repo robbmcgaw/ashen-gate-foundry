@@ -1,3 +1,10 @@
+## 0.58.9 — 2026-11-06
+
+**Shared kit 2.6.0: padding, gaps, corners, borders, shadows, text and line sizes now follow personal appearance tokens.**
+
+- Nothing looks different today. Spacing, control height, corner radius, border width, shadow strength, text and heading size, line height and letter spacing are multiplied by scale tokens that stay at 1 until a person changes them in General Manager > My Appearance (a later Manager version). The module's own styles now use those tokens for hairline borders, corners and heading sizes.
+- No settings, saved data or behaviour change. Tests prove the CSS is unchanged at default values; check the look in Forge with the Standard skin at both sizes.
+
 ## 0.58.8 — 2026-11-06
 
 UI pass: the location editor had two Delete buttons. The one in the header row is gone; **Delete location…** beside Publish stays, and it still shows a preview of what is removed, downloads a backup, then asks for a labelled confirmation (Cancel is the default). The same Delete… is still in a list row's right-click menu and in Select mode. No settings or saved data change.

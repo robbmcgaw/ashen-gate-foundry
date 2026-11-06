@@ -1,3 +1,10 @@
+## 0.115.1 — 2026-11-06
+
+**Shared kit 2.6.0: padding, gaps, corners, borders, shadows, text and line sizes now follow personal appearance tokens.**
+
+- Nothing looks different today. Spacing, control height, corner radius, border width, shadow strength, text and heading size, line height and letter spacing are multiplied by scale tokens that stay at 1 until a person changes them in General Manager > My Appearance (a later Manager version). The module's own styles now use those tokens for hairline borders, corners and heading sizes.
+- No settings, saved data or behaviour change. Tests prove the CSS is unchanged at default values; check the look in Forge with the Standard skin at both sizes.
+
 ## 0.115.0 — 2026-11-06
 
 **Headquarters files can carry Decoration records.** Headquarters 0.21.0 makes decorations a record type of their own (`entity_type: "Decoration"`, id `FAC-DECOR-*`), kept in the same facilities file as the Facility records. Manager now recognises a file whose records are all Facility or Decoration (a bare list, or `records[]` with no `schema_version`) as a Headquarters file, previews each row as Facility or Decoration and hands the file to Headquarters as before. Sync and the result panel list Decoration rows with the other Headquarters records, and the link check finds a decoration through Headquarters' own list. Nothing else changes: Headquarters still adds only ids it does not have yet (an existing id is kept), and an older Headquarters keeps working with a Facility-only file.

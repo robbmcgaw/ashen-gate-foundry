@@ -253,7 +253,7 @@ test('on the GM\'s load the move is saved once to the private vault and the publ
   globalThis.Hooks={once:(k,f)=>{hooks.once[k]=f;},on:(k,f)=>{(hooks.on[k]??=[]).push(f);return k;},off:()=>{}};
   globalThis.ui={notifications:{warn:()=>{},info:m=>infos.push(m),error:()=>{}}};
   globalThis.document={querySelectorAll:()=>[]};
-  const mod={id:'ashen-gate-headquarters',version:'0.21.0'};
+  const mod={id:'ashen-gate-headquarters',version:'0.21.1'};
   globalThis.game={user:gm,users:Object.assign(new Map([['gm',gm]]),{activeGM:gm}),modules:{get:()=>mod},
     settings:{register:()=>{},registerMenu:()=>{},get:(m,k)=>structuredClone(settings.get(`${m}.${k}`)),set:async(m,k,v)=>{settings.set(`${m}.${k}`,v);}},
     keybindings:{register:()=>{}},journal:{get contents(){return vault.flags['ashen-gate-headquarters']?[vault]:[];},get:id=>id==='vault'&&vault.flags['ashen-gate-headquarters']?vault:null},items:{contents:[]},actors:{contents:[]}};

@@ -212,7 +212,7 @@ test('Inventory actions: four fixed slots (Use, Equip toggle, Attune toggle, Mov
   assert.match(ring, /data-action="item-attune" data-id="ring" data-attuned="1" data-tooltip="Attune to \[TEST\] Ring \(attunement optional\)" aria-label="Attune \[TEST\] Ring" aria-pressed="false"/);
   // same size in both states: one fixed width, one font, whatever the word or fill
   assert.match(css56, /\.agch-act--equip, \.agch-app \.agch-crows \.agch-act--attune \{ width: 5\.25rem; \}/);
-  assert.match(css56, /\.agch-crows \.agch-tog\.ag-btn \{ min-height: var\(--ag-control-h-sm\); padding-block: 0; font: 500 var\(--ag-text-sm\)\/1\.25 var\(--ag-font-body\); \}/);
+  assert.match(css56, /\.agch-crows \.agch-tog\.ag-btn \{ min-height: var\(--ag-control-h-sm\); padding-block: 0; font: 500 var\(--ag-text-sm\)\/calc\(1\.25 \* var\(--ag-line-scale\)\) var\(--ag-font-body\); \}/);
   for (const part of [cloak, ring, actionsOf(pot)]) for (const m of part.matchAll(/<button [^>]*>/g)) { assert.match(m[0], /aria-label="[^"]+"/); assert.match(m[0], /data-tooltip="[^"]+"/); }
   // icon mode: the word is visually hidden at the first step; the toggles keep aria-pressed, the label and the tooltip
   const icons = css56.slice(css56.indexOf(`max-width: ${INVENTORY_STEPS[0].width}px`));

@@ -72,7 +72,7 @@ test('very small regions keep their place (2px minimum in CSS, shrinking the oth
   assert.equal((html.match(/class="agch-hp__seg /g) ?? []).length, 3, 'still one element each');
   assert.match(css, /\.agch-hp__bar \{ display: flex; \}/);
   assert.match(css, /\.agch-hp__seg \{[^}]*flex: 0 1 0; min-width: 2px;/, 'min width with flex-shrink, so neighbours give the room back');
-  assert.match(css, /\.agch-hp__seg \+ \.agch-hp__seg \{ border-left: 1px solid var\(--agch-hp-edge\); \}/, '1px divider between neighbours');
+  assert.match(css, /\.agch-hp__seg \+ \.agch-hp__seg \{ border-left: var\(--ag-border-w\) solid var\(--agch-hp-edge\); \}/, '1px divider between neighbours');
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \.agch-app \.agch-hp__seg \{ transition: none; \} \}/);
 });
 
@@ -82,7 +82,7 @@ test('raised max is extra capacity at the far end; HP above the normal max fills
   assert.equal(hpRegions(hp(18, 6, 5)).at(-1).used, 0);
   assert.match(hpBarHtml(hp(33, 6, 5)), /agch-hp__boost" style="flex-basis:12\.2%"><span class="agch-hp__used" style="width:60\.0%"><\/span>/);
   assert.doesNotMatch(hpBarHtml(hp(18, 6, 5)), /agch-hp__used/);
-  assert.match(css, /\.agch-hp__boost \{ background: color-mix\(in srgb, var\(--agch-hp-boost\) 18%, transparent\); box-shadow: inset 0 0 0 2px var\(--agch-hp-boost\); \}/, 'outlined and tinted blue');
+  assert.match(css, /\.agch-hp__boost \{ background: color-mix\(in srgb, var\(--agch-hp-boost\) 18%, transparent\); box-shadow: inset 0 0 0 calc\(var\(--ag-border-w\) \* 2\) var\(--agch-hp-boost\); \}/, 'outlined and tinted blue');
 });
 
 test('markup: one element per region, in order; the numbers on top; tooltip and aria-valuetext in words; meter values', () => {

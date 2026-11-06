@@ -28,7 +28,7 @@
   align-items: stretch;
   gap: var(--ag-space-2);
   padding: var(--ag-space-2);
-  border: 1px solid var(--ag-border);
+  border: var(--ag-border-w) solid var(--ag-border);
   border-radius: var(--ag-radius);
   background: var(--ag-surface-raised);
   color: var(--ag-text);
@@ -60,7 +60,7 @@ body:has(#sidebar-content:not(.expanded)) .agm-dock[data-corner="top-right"] { r
   gap: var(--ag-space-1);
   min-width: 11rem;
   padding: var(--ag-space-2);
-  border: 1px solid var(--ag-border);
+  border: var(--ag-border-w) solid var(--ag-border);
   border-radius: var(--ag-radius);
   background: var(--ag-surface-raised);
   box-shadow: var(--ag-shadow);
@@ -83,7 +83,7 @@ body:has(#sidebar-content:not(.expanded)) .agm-dock[data-corner="top-right"] { r
 .agm-dock[data-minimized="true"] { padding: var(--ag-space-1); }
 .agm-dock__toggle:focus-visible { outline: 2px solid var(--ag-focus); outline-offset: 2px; }
 /* 0.83.0: a pressed toggle (Combat, Conditions, Quest Log, User Settings, Foundry Settings) is marked by more than colour: a heavier border. */
-.agm-dock__btn[aria-pressed="true"] { border-color: var(--ag-focus); border-width: 2px; font-weight: 600; }
+.agm-dock__btn[aria-pressed="true"] { border-color: var(--ag-focus); border-width: calc(var(--ag-border-w) * 2); font-weight: 600; }
 
 /* Players list: the players / latency / FPS panel is hidden (only a class; Foundry keeps updating the element).
    #players is the V13/V14 id of that panel (unconfirmed in a live world). The dock may then sit lower. */
@@ -221,14 +221,14 @@ body[data-agm-gm-dock] .application.dialog { z-index: calc(var(--agm-dock-z, 500
 .agm-dock__section { display: flex; flex-direction: column; gap: var(--ag-space-1); }
 .agm-dock__section-body { display: flex; flex-direction: column; gap: var(--ag-space-2); }
 .agm-dock__heading { margin: var(--ag-space-1) 0 0; color: var(--ag-muted-strong); font-size: var(--ag-text-sm, 0.8125rem); font-weight: 600; }
-.agm-dock__portrait { flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%; object-fit: cover; border: 1px solid var(--ag-border); }
+.agm-dock__portrait { flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%; object-fit: cover; border: var(--ag-border-w) solid var(--ag-border); }
 .agm-dock__btn[disabled] { cursor: default; opacity: 0.8; text-decoration: line-through; }
 
 /* Customize window */
 .agm-cust { display: flex; flex-direction: column; gap: var(--ag-space-3, 0.75rem); max-height: 70vh; overflow-y: auto; padding-right: var(--ag-space-1); }
 .agm-cust__dirty { margin: 0; min-height: 1.25em; font-weight: 600; color: var(--ag-text); }
 .agm-cust__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ag-space-1); }
-.agm-cust__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-2); padding: var(--ag-space-1) var(--ag-space-2); border: 1px solid var(--ag-border); border-radius: var(--ag-radius); background: var(--ag-surface-raised); cursor: grab; }
+.agm-cust__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-2); padding: var(--ag-space-1) var(--ag-space-2); border: var(--ag-border-w) solid var(--ag-border); border-radius: var(--ag-radius); background: var(--ag-surface-raised); cursor: grab; }
 .agm-cust__row--heading { border-style: dashed; font-weight: 600; }
 .agm-cust__name { flex: 1 1 8rem; min-width: 6rem; }
 .agm-cust__kind { color: var(--ag-muted-strong); font-size: var(--ag-text-sm, 0.8125rem); }
@@ -247,7 +247,7 @@ body[data-agm-gm-dock] .application.dialog { z-index: calc(var(--agm-dock-z, 500
    children (the players panel stays in it, overflowing visibly). Removed with body.agm-controls-docked (undocked, GM, setting off). */
 body.agm-controls-docked #ui-left { --control-columns: 0 !important; column-gap: 0 !important; }
 body.agm-controls-docked #ui-left #ui-left-column-1 { width: 0 !important; min-width: 0 !important; }
-.agm-dock__item[aria-checked="true"] { border-color: var(--ag-focus); border-width: 2px; font-weight: 600; }
+.agm-dock__item[aria-checked="true"] { border-color: var(--ag-focus); border-width: calc(var(--ag-border-w) * 2); font-weight: 600; }
 
 /* ---- 0.2.0: the dock can be moved ---- */
 /* The handle (drag it, or focus it and use the arrow keys, or press Enter for the position menu). touch-action none lets a finger drag it. */

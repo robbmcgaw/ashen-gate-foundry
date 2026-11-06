@@ -1,3 +1,10 @@
+## 0.2.1 — 2026-11-06
+
+**Shared kit 2.6.0: padding, gaps, corners, borders, shadows, text and line sizes now follow personal appearance tokens.**
+
+- Nothing looks different today. Spacing, control height, corner radius, border width, shadow strength, text and heading size, line height and letter spacing are multiplied by scale tokens that stay at 1 until a person changes them in General Manager > My Appearance (a later Manager version). The module's own styles now use those tokens for hairline borders, corners and heading sizes.
+- No settings, saved data or behaviour change. Tests prove the CSS is unchanged at default values; check the look in Forge with the Standard skin at both sizes.
+
 ## 0.2.0 — 2026-11-06
 
 The "No party purse yet" empty state (in the Party Fund window and in the Character Hub embed) now has an **Open Utilities…** button for the GM. It opens Ashen Gate | Utilities on Party Inventory, where the party stash is created. The button needs Utilities 0.50.0 or later (it uses `api.openTab`, feature-detected); with an older Utilities, or for a player, there is no button and nothing else changes. Paired with Utilities 0.50.0. No settings or saved data change.

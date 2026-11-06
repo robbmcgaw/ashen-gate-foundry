@@ -8,7 +8,7 @@ import {bindSkinPicker} from '../scripts/skin-picker.js';
 import {windowSize,COMFORTABLE_SCALE} from '../scripts/ag-html.mjs';
 
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
-const VERSION='0.115.0';
+const VERSION='0.115.1';
 
 // One browser: client settings live per device, world/user settings are shared.
 function device(user,{world=new Map([['worldSkin','ag-default']]),client=new Map()}={}){
@@ -122,17 +122,18 @@ test('windowSize scales by 1.2 at Comfortable, is unchanged at Compact, and fits
 
 test('kit 2: both size sets carry the same tokens; skins set the shape tokens; Manager rarity moved to the kit',()=>{
   const kit=read('../styles/ag-ui.css');
-  assert.match(kit,/^\/\* ag-ui kit 2\.5\.1 \*\/\n/);
+  assert.match(kit,/^\/\* ag-ui kit 2\.6\.0 \*\/\n/);
   const names=block=>[...block.matchAll(/(--ag-[a-z0-9-]+):/g)].map(m=>m[1]);
   const comfy=names(kit.match(/html\[data-ag-size="comfortable"\] \{([^}]*)\}/)[1]);
   const root=names(kit.match(/:root \{([^}]*)\}/)[1]);
   assert.ok(comfy.length>=19);for(const n of comfy)assert.ok(root.includes(n),n);
   assert.ok(!comfy.some(n=>n.includes('radius')),'shape is not size');
-  for(const [token,value] of [['--ag-control-h','28px'],['--ag-radius-control','999px'],['--ag-radius-window','16px'],['--ag-radius-field','10px'],['--ag-row-h','32px']])
-    assert.match(kit,new RegExp(`${token}: ${value};`));
-  for(const [file,values] of [['moss-plum',{'--ag-radius-control':'10px','--ag-radius-window':'22px'}]]){
+  // 2.6.0: the same numbers, written as calc(<n>px * var(--ag-*-scale)) so a person's scale multiplies them (1 by default)
+  for(const [token,value] of [['--ag-control-h','max(24px, calc(28px * var(--ag-control-scale)))'],['--ag-radius-control','calc(999px * var(--ag-control-round))'],['--ag-radius-window','calc(16px * var(--ag-radius-scale))'],['--ag-radius-field','calc(10px * var(--ag-radius-scale))'],['--ag-row-h','calc(32px * var(--ag-control-scale))']])
+    assert.ok(kit.includes(`${token}: ${value};`),token);
+  for(const [file,values] of [['moss-plum',{'--ag-radius-control':'calc(10px * var(--ag-control-round))','--ag-radius-window':'calc(22px * var(--ag-radius-scale))'}]]){
     const css=read(`../styles/skins/${file}.css`);
-    for(const [t,value] of Object.entries(values))assert.match(css,new RegExp(`${t}: ${value};`),`${file} ${t}`);
+    for(const [t,value] of Object.entries(values))assert.ok(css.includes(`${t}: ${value};`),`${file} ${t}`);
     assert.doesNotMatch(css,/\.ag-slot[^{]*\{[^}]*border-radius/,`${file}: slots stay circles`);
   }
   assert.match(kit,/\.ag-slot \{[^}]*border-radius: 50%/);
@@ -152,7 +153,7 @@ test(`docs and version ${VERSION} are consistent`,()=>{
 });
 test('kit 2.5.0: no text token is smaller than 13px in Compact, and Comfortable is never smaller than Compact',()=>{
   const kit=read('../styles/ag-ui.css');
-  const sizes=block=>Object.fromEntries([...block.matchAll(/(--ag-text-(?:xs|sm|md|lg|xl)):\s*([\d.]+)px/g)].map(m=>[m[1],Number(m[2])]));
+  const sizes=block=>Object.fromEntries([...block.matchAll(/(--ag-text-(?:xs|sm|md|lg|xl)):\s*calc\(([\d.]+)px \* var\(--ag-font-scale\)\)/g)].map(m=>[m[1],Number(m[2])]));
   const compact=sizes(kit.match(/:root \{([^}]*)\}/)[1]),comfy=sizes(kit.match(/html\[data-ag-size="comfortable"\] \{([^}]*)\}/)[1]);
   assert.equal(Object.keys(compact).length,5);
   for(const [t,px] of Object.entries(compact)){assert.ok(px>=13,`${t} ${px}px is below 13px`);assert.ok(comfy[t]>=px,`${t} Comfortable is not smaller`);}
@@ -164,5 +165,5 @@ test('kit 2.5.1: inline code keeps the 13px floor, segmented buttons are 24px, t
   assert.match(kit,/\.ag-window \{[^}]*container-name: ag-window/);
   assert.match(kit,/@container ag-window \(max-width: 40rem\) \{\s*\.ag-split \{/);
   assert.doesNotMatch(kit,/@container \(max-width: 40rem\)/);
-  assert.match(kit,/\.ag-app input\[type="radio"\] \{[^}]*border: 2px solid var\(--ag-muted\)/);
+  assert.match(kit,/\.ag-app input\[type="radio"\] \{[^}]*border: calc\(var\(--ag-border-w\) \* 2\) solid var\(--ag-muted\)/);
 });

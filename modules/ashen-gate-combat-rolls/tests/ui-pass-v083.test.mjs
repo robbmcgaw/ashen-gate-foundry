@@ -11,7 +11,7 @@ test('each Combat Rolls window has its own title bar', () => {
   assert.match(read('../scripts/attack-panel.mjs'), /title: 'Combat Rolls'/);
 });
 test('the options and effects card titles use the kit heading size', () => {
-  assert.match(read('../styles/combat-rolls.css'), /\.agcr-root \.ag-card > h2 \{[^}]*font-size:var\(--ag-text-lg\)/);
+  assert.match(read('../styles/combat-rolls.css'), /\.agcr-root \.ag-card > h2 \{[^}]*font-size:var\(--ag-head-lg\)/);
 });
 test('Clear finished is disabled while no row is finished', () => {
   const src = read('../scripts/effects-tray.mjs');

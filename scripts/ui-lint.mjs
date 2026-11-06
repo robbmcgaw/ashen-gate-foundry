@@ -93,6 +93,7 @@ export function idsInTemplate(text) {
 }
 const stripHbsComments = t => t.replace(/\{\{!--[\s\S]*?--\}\}|\{\{![\s\S]*?\}\}/g, ' ');
 
+const SCALED_PX = /calc\(\s*-?[\d.]+px\s*\*\s*var\(--ag-[a-z-]*(?:scale|round)\)\s*\)/g;
 // ---------- Rules over one module's own files ----------
 // Each returns a count for a module (module CSS = styles/**/*.css except the kit and Manager's skins).
 export const RULES = {
@@ -100,7 +101,13 @@ export const RULES = {
   'css-raw-font-size': {css: line => (line.match(/font-size\s*:\s*[\d.]+(?:px|rem|em)\b/g) ?? []).length + (line.match(/\bfont\s*:[^;]*?\b[\d.]+(?:px|rem|em)\b/g) ?? []).length},
   'css-legacy-alias': {css: line => (line.match(/var\(--ag-(?:bg|panel)\)/g) ?? []).length},
   'css-viewport-media': {css: line => (line.match(/@media[^{]*\((?:max|min)-width/g) ?? []).length},
-  'css-raw-px-box': {allow: true, css: line => (line.match(/(?:^|[;{\s])(?:padding|gap|margin|height|width|min-height|min-width|max-height|max-width|row-gap|column-gap)(?:-(?:top|right|bottom|left|inline|block))?\s*:[^;}]*?\b\d*\.?\d+px\b/g) ?? []).length},
+  // A px size written as calc(<n>px * var(--ag-*-scale)) follows the person's own scale (kit 2.6.0), so it is not a raw px box.
+  'css-raw-px-box': {allow: true, css: line => (line.replace(SCALED_PX, '0').match(/(?:^|[;{\s])(?:padding|gap|margin|height|width|min-height|min-width|max-height|max-width|row-gap|column-gap)(?:-(?:top|right|bottom|left|inline|block))?\s*:[^;}]*?\b\d*\.?\d+px\b/g) ?? []).length},
+  // Personal appearance (kit 2.6.0): hairlines and corners follow --ag-border-w and the radius scale, so a person's border width and
+  // corner choices reach every window. Write 1px/2px/3px borders as var(--ag-border-w) (or calc(var(--ag-border-w) * 2)), and corners as
+  // a radius token or calc(<n>px * var(--ag-radius-scale)). 50% and 0 are fine.
+  'css-raw-border-width': {allow: true, css: line => (line.match(/(?:^|[;{\s])border(?:-(?:top|right|bottom|left))?(?:-width)?\s*:[^;}]*?(?<![\w.#-])\d+px\b/g) ?? []).length},
+  'css-raw-radius': {allow: true, css: line => (line.replace(SCALED_PX, '0').match(/(?:^|[;{\s])border-radius\s*:[^;}]*?(?<![\w.#-])[1-9]\d*px\b/g) ?? []).length},
   'css-kit-prefix-class': {}, // counted in lintModule from selectors
   'js-dialogv2-direct': {code: directDialogs},
   'fa-legacy-prefix': {code: text => (text.match(/class=["'`](?:fas|far) /g) ?? []).length + (text.match(/class=["'`][^"'`]*\s(?:fas|far)\s/g) ?? []).length},
@@ -162,7 +169,7 @@ export function checkExceptions(moduleIds, exceptions = STRICT_EXCEPTIONS) {
  * Every other file, and every other rule, stays strict. The file's rules must all start with its scope attribute
  * (checked by Battle Sim's own tests).
  */
-export const SKIN_FILE_EXCEPTIONS = {'ashen-gate-battle-sim': {file: 'styles/battle-sim-skin.css', rules: ['css-raw-font-size', 'css-raw-px-box']}};
+export const SKIN_FILE_EXCEPTIONS = {'ashen-gate-battle-sim': {file: 'styles/battle-sim-skin.css', rules: ['css-raw-font-size', 'css-raw-px-box', 'css-raw-border-width', 'css-raw-radius']}};
 export function skinExempt(moduleId, file, rule, line, exceptions = SKIN_FILE_EXCEPTIONS) {
   const ex = exceptions[moduleId];
   if (!ex || ex.file !== file) return false;
