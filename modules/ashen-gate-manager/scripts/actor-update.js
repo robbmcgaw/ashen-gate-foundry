@@ -46,8 +46,11 @@ export function ownedActorFields(data) {
   return flatten(owned);
 }
 
-/** World Actors bound to this record's canonical id. Name is never used. */
-export function matchActors(record, actors, read = a => a.toObject?.() ?? a) {
+/**
+ * World Actors bound to this record's canonical id. Name is never used. Only the flags are read, so a live Actor is read as it is:
+ * toObject() deep-copies the whole Actor (items, effects, system), and this runs once per Actor per record.
+ */
+export function matchActors(record, actors, read = a => a.flags !== undefined ? a : a.toObject?.() ?? a) {
   return actors.filter(actor => read(actor)?.flags?.[MODULE_ID]?.source?.sourceId === record.id);
 }
 
