@@ -18,6 +18,7 @@ export const isFighter = actor => all(actor?.items).some(i => i?.type === 'class
 export function isManeuver(item, actor, fighter = false) {
   try {
     if (!item || item.type !== 'feat') return false;
+    if (idOf(item) === OPTIONS_ID) return false; // the granting feature is not itself a maneuver, even though dnd5e types it class/maneuver
     const t = item.system?.type;
     if (t?.value === 'class' && t?.subtype === 'maneuver') return true;
     const origin = item.flags?.dnd5e?.advancementOrigin, granter = origin ? actor?.items?.get?.(String(origin).split('.')[0]) : null;
@@ -118,7 +119,8 @@ export function maneuverOffer({actor, owner = false, enabled = true, snoozed = f
     const options = [], reactions = [];
     for (const m of found) {
       const name = maneuverName(m), tag = timingOf(name);
-      if (activationTag(m) === 'Reaction' || tag === T.reaction) { reactions.push(name); continue; }
+      if (tag === T.reaction || (tag === T.other && activationTag(m) === 'Reaction')) { // a known name's table timing wins: dnd5e marks Precision Attack's activation as a reaction
+        reactions.push(name); continue; }
       const cost = costOf(m, name);
       options.push({id: m.id, name, tag, cost: cost === tag ? '' : cost, group: groupOf(tag)});
     }

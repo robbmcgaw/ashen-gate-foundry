@@ -50,3 +50,18 @@ test('markup: On hit row with No maneuver, labelled Also available row, tags are
   assert.doesNotMatch(maneuverHTML({offer: maneuverOffer({actor: withFighter([feat('1', 'Trip Attack')]), owner: true}), state: 'open'}), /Also available/, 'no empty second row');
   assert.match(maneuverHTML({offer: {...o, disabled: true, reason: 'x'}, state: 'open'}).match(/Use Precision[^>]*>/) ? maneuverHTML({offer: {...o, disabled: true, reason: 'x'}, state: 'open'}) : '', /disabled/);
 });
+
+test('real Robb fighter items: Maneuver Options and Combat Superiority are never listed; Precision Attack (reaction in the data) is Before the hit', () => {
+  const mk = (id, name, identifier, type, act) => ({id, name, type: 'feat', system: {identifier, type: type ?? {value: 'class', subtype: ''}, activities: {contents: act ? [{activation: {type: act}}] : []}}});
+  const items = [
+    mk('cs', 'Combat Superiority', 'combat-superiority'),
+    mk('mo', 'Maneuver Options', 'maneuver-options', {value: 'class', subtype: 'maneuver'}),
+    mk('rip', 'Maneuver: Riposte', 'maneuver-riposte', {value: 'class', subtype: 'maneuver'}, 'reaction'),
+    mk('pre', 'Maneuver: Precision Attack', 'maneuver-precision-attack', {value: 'class', subtype: 'maneuver'}, 'reaction'),
+    mk('trip', 'Maneuver: Trip Attack', 'maneuver-trip-attack', {value: 'class', subtype: 'maneuver'}, 'special')
+  ];
+  const o = maneuverOffer({actor: withFighter(items), owner: true});
+  assert.deepEqual(o.options.map(x => [x.name, x.tag]), [['Trip Attack', 'On hit'], ['Precision Attack', 'Before the hit']]);
+  assert.deepEqual(o.reactions, ['Riposte']);
+  assert.ok(![...o.options.map(x => x.name), ...o.reactions].some(n => /Maneuver Options|Combat Superiority/.test(n)));
+});
