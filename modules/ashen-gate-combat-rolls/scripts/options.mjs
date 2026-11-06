@@ -53,7 +53,7 @@ export function optionsHTML() {
   + (gm ? `<fieldset class="agcr-panel-options"><legend>NPC turns <span class="ag-gm-flag">GM</span></legend>${box(TURN_LINES, get(TURN_LINES) !== false, 'GM turn line for NPCs', 'On (default): at the start of an NPC\'s turn, a creature that has combat data (a recharge or limited-use hint, a targeting order, spell preferences) whispers you one short card: which abilities are ready, who it would rather target with a Target it button, and which spells it opens with or avoids. It only reminds: nothing is rolled or changed, and Target it sets your own targets. Creatures without combat data get no card. This is a world setting for the whole table.').replace('data-agp-setting', 'data-agp-world-box')}</fieldset>` : '')
   + (gm ? `<fieldset class="agcr-panel-options"><legend>Effects to apply <span class="ag-gm-flag">GM</span></legend>${box(AUTO_APPLY, get(AUTO_APPLY) === true, 'Apply effects automatically from Combat Rolls', 'Off (default): after a hit or a failed save you confirm each effect in the Effects to apply tray. On: effects that pass every check (no immunity, valid data) are applied without asking. Immune and doubtful rows still wait for you. This is a world setting for the whole table.').replace('data-agp-setting', 'data-agp-world-box')}${box(FAIL_AUTO, get(FAIL_AUTO) === true, 'Fail automatically without asking', 'Off (default): when a paralyzed, stunned, unconscious or petrified creature rolls a Strength or Dexterity save, the roll step says it automatically fails and asks. On: it fails at once with a chat line. A roll is never dropped without one.').replace('data-agp-setting', 'data-agp-world-box')}</fieldset>` : '')
     + group
-    + `</section></div><footer class="ag-footer">${button('agp-history', 'Open history…', {kind: 'ghost', ic: 'fa-clock-rotate-left'})}<span class="ag-footer__status"></span>${button('close', 'Close')}</footer></div>`;
+    + `</section></div><footer class="ag-footer">${button('agp-history', 'Open history…', {kind: 'ghost', ic: 'fa-clock-rotate-left'})}<span class="ag-footer__status"></span>${button('agcr-close', 'Close')}</footer></div>`;
 }
 
 let OptionsClass = null;
@@ -97,7 +97,7 @@ export function optionsClass() {
         const a = b.dataset.action;
         if (a === 'help') infoDialog('Combat Rolls Help', helpHtml()).catch?.(fail);
         else if (a === 'agp-history') openHistory().catch?.(fail);
-        else if (a === 'close') this.close();
+        else if (a === 'agcr-close') this.close();
       });
     }
     _onClose(options) { super._onClose?.(options); if (instance === this) instance = null; }

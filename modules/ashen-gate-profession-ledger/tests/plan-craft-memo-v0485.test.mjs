@@ -1,4 +1,4 @@
-// 0.48.3: the character's recipe list plans every recipe against the same party stock, so it reads each Actor's Items once.
+// 0.48.5: the character's recipe list plans every recipe against the same party stock, so it reads each Actor's Items once.
 // The plan must be what the per-recipe read gave: same allocations, same order, same counts. Mocked Foundry: logic only.
 import assert from 'node:assert/strict';
 import test from 'node:test';

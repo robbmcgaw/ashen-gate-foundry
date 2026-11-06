@@ -8,7 +8,6 @@ import {renderPitch,POSTING_TEXT_FIELDS} from './board-posting.mjs';
 import {sanitizeHtml} from './journal-core.mjs';
 
 export const BOARD_CONTRACT = 'ag-bounty-board/1';
-export const CARD_STATES = Object.freeze(['Open', 'Accepted', 'Completed', 'Failed']);
 export const UNTAGGED = 'Other';
 /** The only fields a player is ever given for a posting (plus the derived `status`, `accepted`, `canOpen`). */
 export const PLAYER_CARD_FIELDS = Object.freeze(['questId', 'kind', 'title', 'pitch', 'poster', 'reward', 'tags', 'difficulty', 'expiry', 'order', 'state', 'scope', 'actorId']);

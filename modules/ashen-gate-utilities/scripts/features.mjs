@@ -36,7 +36,6 @@ export const FEATURE_DEFS = Object.freeze([
 const DEF_BY_ID = new Map(FEATURE_DEFS.map(def => [def.id, def]));
 export const FEATURE_IDS = Object.freeze(FEATURE_DEFS.map(def => def.id));
 export const isFeatureId = id => typeof id === 'string' && DEF_BY_ID.has(id);
-export const featureDef = id => DEF_BY_ID.get(id) ?? null;
 
 /** The saved map reduced to known ids with real booleans (anything else is a missing key). Never throws, never mutates. */
 export function cleanFeatureMap(raw) {

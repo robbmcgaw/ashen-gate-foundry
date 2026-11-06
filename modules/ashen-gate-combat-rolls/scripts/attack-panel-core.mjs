@@ -5,13 +5,12 @@
    Everything below rebuilds rolls the way dnd5e 6.0.6's RollConfigurationDialog does (module/applications/dice/
    roll-configuration-dialog.mjs `#buildRolls`, `#buildConfig`, `_finalizeRolls`), so a roll made through the panel is the
    same roll dnd5e would have made. */
-import {ID, escapeHTML as E} from './constants.mjs';
+import {ID} from './constants.mjs';
 
 export const SETTING = Object.freeze({ENABLED: 'attackPanelEnabled', AUTO: 'attackPanelAutoAdvance', MODE: 'attackPanelRollMode', POSITION: 'attackPanelPosition',
   HIDDEN: 'attackPanelHiddenOptions', DICE: 'attackPanelBonusDice', AUTO_MODE: 'attackPanelAutoMode', CAST: 'attackPanelCastStep',
   VISIBILITY: 'targetVisibility', AUTO_REVEAL: 'autoRevealAc', AUTO_CLOSE: 'attackPanelAutoClose', ROLL_CHOICE: 'attackPanelRollChoice', REROLL_OFFER: 'attackPanelRerollOffer'});
-export const PANEL_ID = 'ashen-gate-utilities-attack-panel';
-export const STEPS = Object.freeze(['attack', 'rolling', 'result', 'damage', 'rolled']);
+export const PANEL_ID = 'ashen-gate-combat-rolls-attack-panel';
 /** Fallback for CONFIG.Dice.D20Roll.ADV_MODE (dnd5e 6.0.6 d20-roll.mjs). */
 export const ADV = Object.freeze({NORMAL: 0, ADVANTAGE: 1, DISADVANTAGE: -1});
 export const PANEL_MIN_WIDTH = 280;
@@ -212,7 +211,6 @@ export function critDecision({attackCritical = false, attackHit = null, targets 
 }
 
 /* ---------- effects contributing ---------- */
-const ACTION_TYPES = ['mwak', 'rwak', 'msak', 'rsak'];
 const label = (v) => (typeof v === 'string' ? v : '');
 const fmtBonus = v => { const s = String(v ?? '').trim(); if (!s || /^0+$/.test(s)) return ''; return /^[+-]/.test(s) ? s : `+${s}`; };
 /** What a roll-mode change says (AdvantageModeField change types, dnd5e 6.0.6 advantage-mode-field.mjs and applied-rules.mjs `toAdvantageCounts`). */
@@ -499,5 +497,3 @@ export function damageRows(rolls, allTypes = {}) {
     };
   });
 }
-
-export const panelEscape = E;

@@ -13,14 +13,12 @@
 .agp-formula code {font-size:calc(var(--ag-text-xl) * 1.2);font-weight:700;}
 .agp-label {color:var(--ag-muted);font-size:var(--ag-text-sm);}
 
-.agp-total,.agp-dice {display:flex;align-items:center;gap:var(--ag-space-2);margin:0;flex-wrap:wrap;}
+.agp-dice {display:flex;align-items:center;gap:var(--ag-space-2);margin:0;flex-wrap:wrap;}
 .agp-notes,.agp-hints {margin:0;padding-left:var(--ag-space-5);font-size:var(--ag-text-sm);}
-.agp-drows {margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--ag-space-2);}
 .agp-effects h3 {margin:0 0 var(--ag-space-1);font-size:var(--ag-text-md);}
 .agp-effect-list {margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--ag-space-1);font-size:var(--ag-text-sm);}
 .agp-effect-name {font-weight:700;}
 .agp .ag-footer {flex:none;}
-.agp-summary {margin:0;color:var(--ag-muted);font-size:var(--ag-text-sm);}
 
 /* ---- 0.41.0 Combat Rolls panel extras: lines, actions, option switches ---- */
 .agp-lines {margin:0;padding-left:var(--ag-space-5);font-size:var(--ag-text-sm);color:var(--ag-text);}
@@ -35,26 +33,17 @@
 .agp-banner--crit {background:var(--ag-warn-soft);color:var(--ag-warn-ink);}
 .agp-banner--miss,.agp-banner--fumble {background:var(--ag-danger-soft);color:var(--ag-danger-ink);}
 .agp-banner--mixed,.agp-banner--unknown {background:var(--ag-warn-soft);color:var(--ag-warn-ink);}
-.agp-readout {display:flex;align-items:center;justify-content:space-between;gap:var(--ag-space-3);flex-wrap:wrap;}
 .agp-dice {display:flex;gap:var(--ag-space-2);align-items:center;flex-wrap:wrap;}
 .agp-die {display:inline-flex;align-items:center;justify-content:center;min-width:calc(var(--ag-space-6) * 1.5);padding:var(--ag-space-1) var(--ag-space-2);border:medium solid var(--ag-muted);border-radius:var(--ag-radius);font-size:calc(var(--ag-text-xl) * 1.3);font-weight:800;}
 .agp-die.is-kept {border-color:var(--ag-text);}
 .agp-die.is-dropped {opacity:.6;font-weight:400;}
-.agp-totalbox {display:flex;flex-direction:column;align-items:flex-end;}
 .agp-big {font-size:calc(var(--ag-text-xl) * 1.6);line-height:1.1;font-weight:800;}
-.agp-formula-line {margin:0;color:var(--ag-muted);font-size:var(--ag-text-sm);}
-.agp-type-icon {vertical-align:middle;}
 /* ---- 0.41.1 Why list, attack recap on the damage steps ---- */
 .agp-why {display:flex;flex-direction:column;gap:var(--ag-space-1);}
 .agp-why-line {margin:0;}
-.agp-recap {display:flex;flex-direction:column;gap:var(--ag-space-2);}
-.agp-recap-line {margin:0;color:var(--ag-muted);font-size:var(--ag-text-sm);}
-.agp-d20 {display:inline-flex;align-items:center;font-size:calc(var(--ag-text-xl) * 1.4);}
 
 /* ---- 0.42.0 healing, save spells and the action history ---- */
 .agp-top-end {display:flex;align-items:center;gap:var(--ag-space-2);flex:none;}
-.agp-recap--solo {gap:var(--ag-space-1);}
-.agp-saveline,.agp-targets-line {margin:0;font-size:var(--ag-text-sm);}
 .agh {display:flex;flex-direction:column;min-height:0;height:100%;color:var(--ag-text);}
 .application.ag-app.agh-app > .window-content {padding:0;overflow:hidden;}
 .agh-scroll {flex:1 1 auto;min-height:0;overflow-y:auto;padding:var(--ag-space-2) var(--ag-space-3);}
@@ -197,8 +186,7 @@
 
 /* ---- 0.6.0 Readable panel: no text below the kit body size, one look for labels, less dead space. Kit tokens only. ---- */
 .agp .ag-field, .agp .ag-field__hint, .agp .ag-badge, .agp .ag-gm-flag, .agp .ag-segmented > button, .agp .ag-chip, .agp .agp-label, .agp .agp-steps,
-.agp .agp-castline, .agp .agp-notice, .agp .agp-notes, .agp .agp-hints, .agp .agp-lines, .agp .agp-line, .agp .agp-summary, .agp .agp-saveline,
-.agp .agp-targets-line, .agp .agp-recap-line, .agp .agp-formula-line, .agp .agp-effect-list, .agp .agp-fxrow {font-size: var(--ag-text-md);}
+.agp .agp-castline, .agp .agp-notice, .agp .agp-notes, .agp .agp-hints, .agp .agp-lines, .agp .agp-line, .agp .agp-effect-list, .agp .agp-fxrow {font-size: var(--ag-text-md);}
 .agp legend {font-size: var(--ag-text-md); font-weight: 700; color: var(--ag-text); padding: 0;}
 .agp .ag-field__hint {margin: 0;}
 .agp .ag-field {margin-bottom: var(--ag-space-2);}

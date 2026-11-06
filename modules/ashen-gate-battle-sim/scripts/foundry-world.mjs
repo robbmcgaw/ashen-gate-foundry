@@ -5,12 +5,12 @@
  * against the V14 build 367 client source; dnd5e names against release 6.0.6. Lines marked UNVERIFIED were not run live.
  */
 import {MODULE_ID, FLAG_RUN, AG_PANEL, normalizeSpeed} from './constants.mjs';
-import {key as cellKey, footprint, gapFt} from './grid.mjs';
+import {footprint, gapFt} from './grid.mjs';
 import {isolateActor, clearLeftovers} from './isolate.mjs';
 import {AREA_SHAPES} from './area.mjs';
 import {validMultiattack, saveEndsProblems, validSaveEnds, MAX_VARIANTS, useHintProblems, useHintFor, targetingProblems, targetingFor, spellPrefsProblems, spellPrefsFor, isSpellcastingFeat, markedBy, spellOpenerCategory} from './ag-rules-contracts.mjs';
 import {expandMultiattack} from './ag-rules-multiattack.mjs';
-import {readFeatures, activitiesOf, decideReaction, surviveApplies, sneakApplies} from './combat-flags.mjs';
+import {readFeatures, decideReaction, surviveApplies, sneakApplies} from './combat-flags.mjs';
 import {notCombat, activationSkip} from './skips.mjs';
 import {readEffects, hasValue} from './effect-rule.mjs';
 import {attackMods, autoFailSave, effectLinks, escapeInfo, expiryOf, conditionImmunities, effectDue, planEffectApplication, saveOutcome, deathDamageOutcome, ESCAPABLE, INCAPACITATING} from './ag-rules-conditions.mjs';
@@ -363,7 +363,7 @@ export function createFoundryWorld({scene, parts, rules, speed = () => '1x', cha
   const rect = scene.dimensions?.sceneRect;
   const out = new Map();
   let combat = null;
-  const sneakUsed = new Set(), survivedOnce = new Set(), reactLog = [], surviveLog = [];
+  const sneakUsed = new Set(), survivedOnce = new Set(), surviveLog = [];
   const featsOf = actor => readFeatures(asArray(actor.items));
   const cellOf = td => grid.getOffset({x: td.x + 1, y: td.y + 1});
   const topLeft = cell => grid.getTopLeftPoint(cell);

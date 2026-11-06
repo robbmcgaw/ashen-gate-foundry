@@ -1,3 +1,7 @@
+## 0.4.3 — 2026-11-05
+
+Internal: removed the unused `PERIOD_STATUSES` export and the unused `REQUEST_STATUSES` list (the states are named in a comment; checked across all modules' source and tests). No behaviour, settings or saved data change.
+
 # Changelog
 
 ## 0.4.2

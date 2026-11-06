@@ -41,8 +41,6 @@ export const AI_SWITCH_HINT = Object.freeze({
 
 const clampInt = (v, lo, hi, fb) => { const n = Math.round(Number(v)); return Number.isFinite(n) && v !== '' && v !== null ? Math.min(hi, Math.max(lo, n)) : fb; };
 
-export const defaultObjective = () => ({kind: 'defeat', targetId: '', markerId: '', radius: 10, rounds: 5, count: 1, ai: true});
-
 /**
  * A complete, valid objective from partial or saved data. With tokenIds, a creature or marker that is no longer on the scene
  * is cleared (so Setup asks for it again) instead of being kept.

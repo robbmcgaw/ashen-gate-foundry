@@ -1,10 +1,19 @@
-## 0.48.3 — 2026-11-05
+## 0.48.5 — 2026-11-06
 
 **Faster character recipe list.** The list of a character's known recipes opens about 25 to 40 times faster in a big world.
 
 - **Why it was slow.** Every recipe card worked out "who has what" by reading every Item of every party member again, so 99 known recipes read the party's Items 99 times. The list now reads each character's Items once for the whole pass (and only for that pass), and works out the name an ingredient looks for once per ingredient instead of once per Item.
 - **Measured** (mocked, 6 characters with 120 Items each, 99 recipes of 4 ingredients, 400 materials): 855 ms before, 22 ms after. Nothing else changes: the same recipes, the same "own" and "party" counts, the same allocations in the same order (a new test compares the plan with the old rule for every recipe and crafter).
 - Tests are mocked Foundry. Check in Forge: open the Individual tab of a character who knows many recipes and press Refresh or switch characters; the list should appear at once.
+
+## 0.48.3 — 2026-11-05
+
+Housekeeping only: no setting, saved data, window or crafting behaviour changes.
+
+- Removed the retired demo remnants: the stub `demo` action and flag, the demo ledger sample and the old demo-only planner helpers (the Ledger plans crafts with its own crafting code), with the tests that only covered them.
+- Removed unused code: unused imports, the unused `exoticSummary` and `exoticRule` helpers, `bringOf`, `TIER_CHOICES`, `RECIPE_KINDS`, and unused styles.
+- Removed old process files: the v0.4.0 `BETA_CHECKLIST.md` and the `qa` setup, pin and test-case sheets (Git history keeps them); `qa/fixtures` stays.
+- Tests are mocked Foundry. Check in Forge: open Professions as GM and as a player; recipes, crafting, gathering and the GM tabs look and work as before.
 
 ## 0.48.2 — 2026-11-05
 

@@ -49,10 +49,14 @@ test('while Utilities 0.48.x still runs Shops, Merchants is dormant: no shops ap
   registered.set('ashen-gate-utilities.shopsEnabled', {}); modules.set('ashen-gate-utilities', {id: 'ashen-gate-utilities', active: true});
   handlers.once.get('init')(); handlers.once.get('ready')();
   const api = game.modules.get(ID).api;
-  assert.equal(api.shops, undefined); assert.equal(api.playerAccess, undefined); assert.equal(typeof api.open, 'function');
+  assert.equal(api.shops, undefined); assert.equal(api.playerAccess, undefined); assert.equal(api.open, undefined, 'a waiting module offers nothing to launch');
+  const dock = {contract: 'ag-dock/1', registered: [], register(e) { this.registered.push(e.id); }};
+  handlers.on.get('ag-dock.ready')(dock); assert.deepEqual(dock.registered, [], 'no Dock entry while waiting');
   assert.equal(warnings.length, 1); assert.match(warnings[0], /update Ashen Gate \| Utilities to 0\.49\.0/);
   for (const hook of ['renderTokenHUD', 'createJournalEntryPage', 'updateUser']) assert.equal(handlers.on.has(hook), false, hook);
   registered.delete('ashen-gate-utilities.shopsEnabled'); modules.delete('ashen-gate-utilities');
+  const live = {contract: 'ag-dock/1', registered: [], register(e) { this.registered.push(e.id); }};
+  handlers.on.get('ag-dock.ready')(live); assert.deepEqual(live.registered, ['merchants'], 'the entry is back once Utilities no longer runs Shops');
 });
 test('the Dock entry is valid, opens through the module api, and does nothing without the module', async () => {
   assert.deepEqual(DOCK_ENTRIES.map(e => e.id), ['merchants']);
@@ -79,9 +83,9 @@ test('no script reaches into another Ashen Gate module: only its public api, and
 test('docs: module.json, CHANGELOG and README agree on 0.1.0', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   const mod = JSON.parse(read('../module.json'));
-  assert.equal(mod.id, ID); assert.equal(mod.version, '0.1.2'); assert.equal(mod.socket, true); assert.equal(VERSION, '0.1.2');
-  assert.match(mod.download, /ashen-gate-merchants-v0\.1\.2\/ashen-gate-merchants\.zip$/);
-  assert.match(read('../CHANGELOG.md'), /^## 0\.1\.2/); assert.match(read('../README.md'), /ag-merchants\/0\.1/);
+  assert.equal(mod.id, ID); assert.equal(mod.version, '0.1.3'); assert.equal(mod.socket, true); assert.equal(VERSION, '0.1.3');
+  assert.match(mod.download, /ashen-gate-merchants-v0\.1\.3\/ashen-gate-merchants\.zip$/);
+  assert.match(read('../CHANGELOG.md'), /^## 0\.1\.3/); assert.match(read('../README.md'), /ag-merchants\/0\.1/);
   assert.equal(mod.relationships.requires, undefined, 'no required modules: the Party Fund, Locations and Manager are optional');
 });
 console.warn = origWarn;

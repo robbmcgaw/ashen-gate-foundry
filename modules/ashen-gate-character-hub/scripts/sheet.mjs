@@ -94,7 +94,6 @@ export const ACTIONS = {
   'bio-cancel': s => { bio.clearDraft(s); bioGuard(s).markClean(); return s.render(); },
   'ag-subtab': (s, t) => { s.agTab = t.dataset.tab ?? t.dataset.partner; return s.render(); },
   'st-tree-tab': (s, t) => pickTreeTab(t),
-  'trees-open': (s, t) => vis.requirePart('perks') ?? openSkillTree(s.document, null, {tab: t.dataset.tab === 'cinders' ? 'cinders' : 'professions'}),
   'inv-view': (s, t) => { s.invView = t.dataset.view === 'party' ? 'party' : 'character'; return s.render(); },
   'slot-menu': (s, t) => toggleMenu(s, `slot:${t.dataset.slot}`),
   'other-menu': (s, t) => toggleMenu(s, `other:${t.dataset.id}`),

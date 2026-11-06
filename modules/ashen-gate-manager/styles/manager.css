@@ -19,7 +19,7 @@
 .agm-tech{display:inline-block;margin-top:.15rem;font-size:var(--ag-text-sm)}
 .agm-tech>summary{cursor:pointer;color:var(--ag-ink-muted,inherit)}
 .agm-tech[open]{display:block}
-.agm-details>summary,.agmanager-org-group>summary{cursor:pointer;margin:var(--ag-space-2) 0}
+.agmanager-org-group>summary{cursor:pointer;margin:var(--ag-space-2) 0}
 .agmanager-tiny{color:var(--ag-muted);font-size:var(--ag-text-sm);margin:var(--ag-space-1) 0}
 .agmanager-toggle{margin:var(--ag-space-1) 0}
 .agmanager-search-label{display:inline-flex;align-items:center;gap:var(--ag-space-2)}
@@ -65,6 +65,10 @@
 .agm-subpanel{display:flex;flex-direction:column;gap:var(--ag-space-4);min-width:0}
 .agm-subpanel:focus-visible{outline-offset:var(--ag-space-1)}
 .agm-subpanel[hidden]{display:none}
+/* Modules > Player Dock / GM Dock: the Dock's form (ag-dock-setup/1) gets a bounded height and scrolls inside it with its own footer pinned. */
+.agm-pane:has(>.agm-subpanel:not([hidden])>[data-agm-dock-host]){overflow:hidden}
+.agm-pane>.agm-subpanel:not([hidden]):has(>[data-agm-dock-host]){flex:1 1 auto;min-height:0}
+[data-agm-dock-host]{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;min-width:0}
 
 /* ---------- Items: one toolbar row, Filters (n) opens the second row ---------- */
 .agitems{display:flex;flex-direction:column;min-width:0;container-type:inline-size}

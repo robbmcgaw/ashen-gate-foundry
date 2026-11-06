@@ -15,14 +15,10 @@
 @container agpf-window (max-width:38rem) {.ag-party-fund .agpf-main {padding:var(--ag-space-2);}.ag-party-fund .agpf-card {padding:var(--ag-space-3);}}
 
 /* ---------- Shared bits ---------- */
-.ag-party-fund .agpf-line {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--ag-space-3);margin:var(--ag-space-3) 0;}
-.ag-party-fund .agpf-line h2 {margin:0;}
 .ag-party-fund .agpf-note {color:var(--ag-muted);font-size:var(--ag-text-sm);line-height:1.5;margin:var(--ag-space-2) 0 var(--ag-space-3);}
 .ag-party-fund .agpf-actions {display:flex;justify-content:flex-end;gap:var(--ag-space-2);flex-wrap:wrap;margin-top:var(--ag-space-4);}
 .ag-party-fund textarea {min-height:calc(var(--ag-control-h) * 2.5);}
 /* 0.26.0: a sub-tab's panel sits a little below its tab row; kit rows used by Rolls, History, Conditions and the logs. */
-.ag-party-fund .agpf-subpanel {margin-top:var(--ag-space-3);}
-.ag-party-fund .agpf-subpanel:focus-visible {outline-offset:calc(var(--ag-space-1) * -1);}
 .ag-party-fund .agpf-log-row {align-items:flex-start;}
 .ag-party-fund .agpf-log-line {display:block;}
 .ag-party-fund .agpf-log-line--note {font-style:italic;}
@@ -103,4 +99,3 @@
 .ag-party-fund .agpf-fund-actions {margin:0 0 var(--ag-space-3);}
 .ag-party-fund .agpf-fund-exchange h3 {margin:0 0 var(--ag-space-2);}
 .ag-party-fund .agpf-fund-log {margin:var(--ag-space-3) 0;}
-.ag-party-fund .agpf-purse-line {flex-wrap:wrap;gap:var(--ag-space-2);margin:0 0 var(--ag-space-3);}

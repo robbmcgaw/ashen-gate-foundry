@@ -5,7 +5,7 @@ import {TARGETS, STANCES, SPELLS, PREFER, DOWNED, DEFAULT_PARAMS, DEFAULT_RULES,
 import {OBJECTIVES, OBJECTIVE_FIELDS, MARKER_WORD, AI_SWITCH_HINT} from './objectives.mjs';
 import {skipLabel} from './skips.mjs';
 import {AI_GROUPS, groupFoldKey, groupDiffers} from './priorities.mjs';
-import {MAX_SIDES, SIDE_KEYS} from './constants.mjs';
+import {MAX_SIDES} from './constants.mjs';
 import {skinStatusText} from './skin.mjs';
 import {icon, crestHtml, iconHtml, btn, lineHtml, planHtml, logHtml, hpBar} from './run-parts.mjs';
 import {statusLabel, hpBand, sideScores, objectiveRows} from './run-model.mjs';
