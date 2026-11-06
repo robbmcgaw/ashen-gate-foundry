@@ -15,7 +15,7 @@ The purse is the `system.currency` of the **party stash** character, an NPC Acto
 
 ## Coming from Ashen Gate | Utilities
 
-- **What is copied:** the coin log (purse moves, coin exchanges, and the shop and bank entries paid from or into the purse; the stash's item and gold-award entries stay in Utilities) and the settings *Player Access*, *Party Fund on for players* (from the stash switch, so exactly the people who saw the purse still do), the coin vote (an unsaved one keeps following the stash item vote, now as a saved value), the exchange fee and *Use electrum*. The purse itself needs no copy: it is still the stash's coins.
+- **What is copied:** the coin log (purse moves, coin exchanges, and the shop entries (and any exchange a retired Bank service logged) paid from or into the purse; the stash's item and gold-award entries stay in Utilities) and the settings *Player Access*, *Party Fund on for players* (from the stash switch, so exactly the people who saw the purse still do), the coin vote (an unsaved one keeps following the stash item vote, now as a saved value), the exchange fee and *Use electrum*. The purse itself needs no copy: it is still the stash's coins.
 - **When:** the first time the Party Fund starts after Utilities was updated to 0.49.0. While Utilities 0.48.x still runs the Party Fund, this module stays quiet (no sockets, no Dock entry, no `api.open`, no purse api) and the GM sees one notice, so a coin move never happens twice.
 - **Again:** the **Utilities data** section under the GM's Log previews and runs the same copy. It adds only entries the Party Fund does not have (matched by id) and never overwrites one. Utilities' data is never changed.
 

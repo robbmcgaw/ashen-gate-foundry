@@ -45,7 +45,7 @@ export const rawLog = () => { const v = game.settings.get(ID, 'fundLog'); return
 export const logFund = entry => queueLog(async () => { await game.settings.set(ID, 'fundLog', appendFundLog(rawLog(), entry, FUND_LOG_CAP)); return entry; });
 /**
  * The fund log as `user` may see it. The GM sees all of it. A player sees coin moves of the party purse without any character's own
- * coin totals, and a bank or Party Fund exchange only when it was theirs or the party purse's.
+ * coin totals, and a coin exchange (Party Fund, or one an older Bank service logged) only when it was theirs or the party purse's.
  */
 export function fundLog() {
   const list = structuredClone(rawLog());

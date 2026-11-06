@@ -1,3 +1,11 @@
+## 0.1.4 — 2026-11-06
+
+The Bank service is retired in Merchants 0.2.0; **Change coins** here is the one way to change coins.
+
+- Internal names no longer say Bank: `bankQuote` and `bankText` are `exchangeQuote` and `exchangeText`, and the exchange refusal reads "The exchange fee must be a whole number from 0 to 50." The Settings note no longer points to a Bank's own fee.
+- Old log rows from a retired Bank service stay readable in the Party Fund log (shown as an Exchange) and are still copied from Utilities. Saved data is not changed.
+- Tests are mocked Foundry; they prove the logic and the markup, not the live Forge.
+
 ## 0.1.3 — 2026-11-05
 
 - **Merchants can follow Use electrum.** The trade api (`purse.trade`, still `ag-party-fund-trade/1`) gains `electrumEnabled()`, and the Party Fund fires `ashen-gate-party-fund.electrumChanged` when its switch changes, so Merchants shows the same coins without a second switch. Additive; no saved value changes.

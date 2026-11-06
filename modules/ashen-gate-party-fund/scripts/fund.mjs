@@ -282,7 +282,7 @@ function logActions(h) {
 }
 export const logRow = h => rowHTML({cls: 'agpf-log-row', title: E(logEntryLine(h)),
   meta: `${purseDetail(h)}${logLine(`${new Date(h.realTime).toLocaleString()}${Number.isFinite(h.worldTime) ? ` · ${worldClock(h.worldTime)}` : ''}`)}`,
-  end: `<span class="ag-badge ${historyTone(h.approval)}">${E((PURSE_KINDS.includes(h.kind) || h.kind === 'purse-convert') && h.approval === 'gm' ? 'Purse · GM' : h.kind === 'bank-exchange' ? 'Bank' : h.kind === COIN_EXCHANGE ? 'Exchange' : approvalLabel(h))}</span>${logActions(h)}`});
+  end: `<span class="ag-badge ${historyTone(h.approval)}">${E((PURSE_KINDS.includes(h.kind) || h.kind === 'purse-convert') && h.approval === 'gm' ? 'Purse · GM' : (h.kind === 'bank-exchange' || h.kind === COIN_EXCHANGE) ? 'Exchange' : approvalLabel(h))}</span>${logActions(h)}`});
 /** The Party Fund tab: the purse, Deposit / Take / Change coins, and the fund log. One Character picker at the top drives every form. */
 export function fundBody(app) {
   const stash = fundActor();
