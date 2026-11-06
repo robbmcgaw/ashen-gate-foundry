@@ -1,3 +1,7 @@
+## 0.2.0 — 2026-11-06
+
+The "No party purse yet" empty state (in the Party Fund window and in the Character Hub embed) now has an **Open Utilities…** button for the GM. It opens Ashen Gate | Utilities on Party Inventory, where the party stash is created. The button needs Utilities 0.50.0 or later (it uses `api.openTab`, feature-detected); with an older Utilities, or for a player, there is no button and nothing else changes. Paired with Utilities 0.50.0. No settings or saved data change.
+
 ## 0.1.6 — 2026-11-06
 
 Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change.

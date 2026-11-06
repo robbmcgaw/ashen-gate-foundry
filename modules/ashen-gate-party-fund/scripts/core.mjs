@@ -1,6 +1,6 @@
 /** Ashen Gate | Party Fund: pure rules for the party purse, coin moves, electrum and coin exchange. No Foundry globals. */
 export const ID = 'ashen-gate-party-fund';
-export const VERSION = '0.1.6';
+export const VERSION = '0.2.0';
 /** The namespace the purse settings and log lived under before the Party Fund became its own module (Ashen Gate | Utilities up to 0.48.1). Read only. */
 export const LEGACY_ID = 'ashen-gate-utilities';
 export const escapeHTML = x => String(x ?? '').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));

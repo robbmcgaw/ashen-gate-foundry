@@ -5,13 +5,13 @@
  * taking coins out keeps the party vote.
  */
 import {ID} from './core.mjs';
-import {fundActor, fundEnabled, fundGate, purseStrip, takers, depositCoins, takeCoins, adjustPurseDialog, convertElectrumDialog} from './fund.mjs';
+import {fundActor, fundEnabled, fundGate, purseStrip, takers, depositCoins, takeCoins, adjustPurseDialog, convertElectrumDialog, openUtilities, openUtilitiesAction} from './fund.mjs';
 import {accessFor} from './state.mjs';
 import {isGM} from './socket.mjs';
 import {emptyState, stopActivationKeys} from './ui-parts.mjs';
 
 export const EMBED_MODES = ['fund'];
-const EMBED_ACTIONS = new Set(['purse-deposit', 'purse-take', 'purse-adjust', 'purse-convert']);
+const EMBED_ACTIONS = new Set(['purse-deposit', 'purse-take', 'purse-adjust', 'purse-convert', 'open-utilities']);
 const embeds = new Set();
 const error = e => { console.error(`[${ID}]`, e); globalThis.ui?.notifications?.error?.(e?.message || String(e)); };
 
@@ -19,7 +19,7 @@ const error = e => { console.error(`[${ID}]`, e); globalThis.ui?.notifications?.
 export function embedHTML(state) {
   if (!isGM() && !accessFor()) return emptyState('Party Fund unavailable', 'Party Fund is hidden by the GM for now.');
   if (!isGM() && !fundEnabled()) return fundActor() ? emptyState('The Party Fund is off', 'Your GM has turned the Party Fund off for now.') : emptyState('No party purse yet', 'Your GM has not set up a party purse yet.');
-  if (!fundActor()) return emptyState('No party purse yet', isGM() ? 'Create the party stash in Ashen Gate | Utilities first.' : 'Your GM has not set up a party purse yet.');
+  if (!fundActor()) return emptyState('No party purse yet', isGM() ? 'Create the party stash in Ashen Gate | Utilities first.' : 'Your GM has not set up a party purse yet.', {action: isGM() ? openUtilitiesAction() : ''});
   const list = takers(), target = list.some(a => a.id === state.takeActorId) ? state.takeActorId : list[0]?.id;
   return purseStrip(state, list, target);
 }
@@ -65,6 +65,7 @@ async function runAction(ctrl, action, root) {
     await notify((action === 'purse-deposit' ? depositCoins : takeCoins)(args));
   } else if (action === 'purse-adjust') await adjustPurseDialog();
   else if (action === 'purse-convert') await convertElectrumDialog();
+  else if (action === 'open-utilities') { await openUtilities(); return; }
   await ctrl.render();
 }
 export const refreshEmbeds = () => { for (const e of [...embeds]) e.render().catch(error); };

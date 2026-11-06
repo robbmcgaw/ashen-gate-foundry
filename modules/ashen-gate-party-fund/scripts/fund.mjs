@@ -212,6 +212,12 @@ export async function convertElectrumDialog() {
 /* ---------- Views ---------- */
 const option = (id, title, selected) => `<option value="${E(id)}" ${id === selected ? 'selected' : ''}>${E(title)}</option>`;
 const empty = (title, text = '', opts) => emptyState(title, text, opts);
+/** Utilities' optional GM-only api.openTab / api.canOpenTab (0.50.0), feature-detected. Missing or not usable (a player, an older Utilities, the Party Inventory tab off) means no button, never an error. */
+const utilitiesApi = () => { try { return game.modules?.get?.('ashen-gate-utilities')?.api ?? null; } catch { return null; } };
+export const canOpenUtilities = () => { const u = utilitiesApi(); try { return isGM() && typeof u?.openTab === 'function' && typeof u?.canOpenTab === 'function' && u.canOpenTab('inventory') === true; } catch { return false; } };
+export const openUtilities = async () => { if (!canOpenUtilities()) throw Error('Utilities cannot be opened from here.'); return utilitiesApi().openTab('inventory'); };
+/** The empty-state action: an Open Utilities… button, only when the GM can use it. */
+export const openUtilitiesAction = () => canOpenUtilities() ? `<div class="ag-empty__actions">${button('open-utilities', 'Open Utilities…', {kind: 'sm', icon: 'fa-up-right-from-square'})}</div>` : '';
 /**
  * The purse card: title, coins, the electrum note, (embed) the Character/Coin/Amount/Deposit/Take form (`move`), (GM) Adjust /
  * Convert and a one-line caption. In the markup the GM tools come after the form, so Tab goes Character, Coin, Amount, Deposit,
@@ -287,7 +293,7 @@ export const logRow = h => rowHTML({cls: 'agpf-log-row', title: E(logEntryLine(h
 export function fundBody(app) {
   const stash = fundActor();
   if (!stash) return isGM()
-    ? empty('No party purse yet', 'The purse is the coins of the party stash. Create the party stash in Ashen Gate | Utilities (Party Inventory), then it appears here.', {icon: 'fa-sack-dollar'})
+    ? empty('No party purse yet', 'The purse is the coins of the party stash. Create the party stash in Ashen Gate | Utilities (Party Inventory), then it appears here.', {icon: 'fa-sack-dollar', action: openUtilitiesAction()})
     : empty('No party purse yet', 'Your GM has not set up a party purse yet.', {icon: 'fa-sack-dollar'});
   const list = takers(), target = list.some(a => a.id === app.takeActorId) ? app.takeActorId : list[0]?.id;
   if (target && app.fund?.actorId !== target) app.fund = {...(app.fund ?? {}), actorId: target};

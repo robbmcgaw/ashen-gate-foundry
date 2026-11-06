@@ -13,6 +13,8 @@ The purse is the `system.currency` of the **party stash** character, an NPC Acto
 - **Log:** newest first. A player sees purse moves without any character's own coin totals, and exchanges only when they were theirs or the purse's. The latest 500 entries are kept (setting `fundLog`). Chat cards for deposits, takes and exchanges are whispered to the player and the GM, never public.
 - **GM Setup:** *Player Access*, *Party Fund on for players* (off by default), *Party must accept when a player takes coins out*, *Use electrum* (follows Utilities while it is active), and the *Coin exchange fee* (0 to 50 %). Nothing changes until Save Changes.
 
+**No purse yet:** the empty state (window and Character Hub embed) shows **Open Utilities…** to the GM when Utilities' `api.openTab` and `api.canOpenTab('inventory')` exist (Utilities 0.50.0+, feature-detected, GM only). It opens Utilities on Party Inventory, where the stash is created. Without that API there is no button.
+
 ## Coming from Ashen Gate | Utilities
 
 - **What is copied:** the coin log (purse moves, coin exchanges, and the shop entries (and any exchange a retired Bank service logged) paid from or into the purse; the stash's item and gold-award entries stay in Utilities) and the settings *Player Access*, *Party Fund on for players* (from the stash switch, so exactly the people who saw the purse still do), the coin vote (an unsaved one keeps following the stash item vote, now as a saved value), the exchange fee and *Use electrum*. The purse itself needs no copy: it is still the stash's coins.
