@@ -173,6 +173,6 @@ test('create path unchanged: a new Actor gets the embedded flag from the package
 
 test('version 0.110.1, 0.x only, download URL, changelog entry, README and Help mention', () => {
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.112.1'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.112.1/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
+  assert.equal(m.version, '0.113.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.113.0/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
   assert.match(read('../CHANGELOG.md'), /^## 0\.108\.2/m); assert.match(read('../README.md'), /Added Battle Sim data/); assert.match(read('../scripts/main.js'), /Added Battle Sim data/);
 });

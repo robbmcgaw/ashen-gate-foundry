@@ -9,7 +9,7 @@ import {validatePackage, planRecord} from '../scripts/core.js';
 import {checkContractGraph} from '../scripts/contract.js';
 import {compilePackage, dependencyOrder} from '../scripts/workflows.js';
 import {sourceMetadata, readStoredDefinition} from '../scripts/source-projection.mjs';
-import {buildWorldExport} from '../scripts/world-export.js';
+import {collectWorldRecords} from '../scripts/world-export.js';
 import {readImportBundle} from '../scripts/zip-import.js';
 import {createBrowse, detailOf} from '../scripts/browse.js';
 import {professionFacts, professionCategory, recipeKind, isActivityRecipe, PROFESSION_CATEGORIES, RECIPE_KINDS} from '../scripts/profession-records.js';
@@ -144,8 +144,8 @@ test('0.48.0: kind, access and the creative category round-trip through the sour
   const game = {user: {isGM: true}, world: {id: 'w', title: '[TEST] World'}, version: '14.367', system: {version: '6.0.6'},
     items: {contents: docs}, journal: {contents: []}, actors: {contents: []}, tables: {contents: []}, macros: {contents: []}, folders: {contents: []},
     modules: new Map(), settings: {get() {}, async set() {}}};
-  const {file} = buildWorldExport(game, {now: new Date('2026-10-22T12:00:00Z')});
-  const byId = new Map(file.world.map(r => [r.id, r.flags[M].source.definition]));
+  const world = collectWorldRecords(game);
+  const byId = new Map(world.map(r => [r.id, r.flags[M].source.definition]));
   assert.deepEqual(byId.get('REC-TEST-ARTISTRY-BALLAD'), JSON.parse(JSON.stringify({...ballad, foundry: undefined})));
   assert.deepEqual(byId.get('PROF-ARTISTRY').access, prof.access);
   assert.equal(byId.get('PROF-ARTISTRY').profession_kind, 'creative');

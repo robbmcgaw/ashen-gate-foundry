@@ -35,7 +35,7 @@ test('destructive confirms use the kit confirmDanger (Cancel is the default) wit
   for (const [title, yes] of [
     ['Delete managed content permanently?', 'Delete ${accepted.length} archived record(s)'],
     ['Replace fields from the source?', 'Replace fields'],
-    ['Hide all player windows?', 'Hide all'],
+    ['Turn off all player windows?', 'Turn off all'],
     ['Reset organize rules?', 'Reset rules to defaults'],
     ['Reset scene moods and layers?', 'Reset moods to defaults'],
     ['Undo the last organize?', 'Undo last organize'],

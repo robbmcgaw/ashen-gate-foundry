@@ -1,5 +1,6 @@
 /**
- * Hide / release world Items by folder or record (0.72.0). Pure logic with the Foundry calls injected, so the Node suite covers it.
+ * Player access: hide / release world records by folder or record (0.72.0; kind filter 0.113.0). Pure logic with the Foundry calls
+ * injected, so the Node suite covers it. One kind at a time: Items (hide or release), Journal entries and Actors (release only).
  *
  *  - Hide: Manager-bound world Items whose DEFAULT ownership is above None become None. Handout Items (player-facing by design)
  *    are never offered. Only `ownership.default` changes (a per-user entry the GM set is never touched), plus the baseline flag
@@ -7,11 +8,18 @@
  *    separate documents and are never touched.
  *  - Release: Manager-bound world Items that are approved and player-visible in their source but whose default is None become
  *    Observer, by the GM's explicit choice (this ignores the "hidden on purpose" baseline: picking them IS the choice).
+ *  - Journal entries and Actors (0.113.0, replacing the old "Release player-visible records" scan): release only. A record is offered
+ *    by the 0.55.0 rule in release.js (approved + player visibility, not archived, default None, not lowered on purpose), so the same
+ *    records are listed as before, now by folder with the GM choosing which to release.
  *  - GM only, checked here. Re-checks each Item at Apply, so one changed after the preview is skipped; running it again does nothing.
  */
-import {MODULE_ID, BASELINE_FLAG, LEVEL, approvedPlayerSource, PLAYER_FACING_ITEM_TYPES} from './release.js';
+import {MODULE_ID, BASELINE_FLAG, LEVEL, approvedPlayerSource, releasable, PLAYER_FACING_ITEM_TYPES, KIND_LABEL} from './release.js';
 
 export const VISIBILITY_MODES = Object.freeze(['hide', 'release']);
+/** The kind filter: the world document kinds this tool can change. Hide is Items only. */
+export const VISIBILITY_KINDS = Object.freeze(['Item', 'JournalEntry', 'Actor']);
+export const KIND_CHOICES = Object.freeze(VISIBILITY_KINDS.map(kind => ({value: kind, label: KIND_LABEL[kind]})));
+export const HIDE_KINDS = Object.freeze(['Item']);
 export const CHUNK = 50;
 export const NO_FOLDER = '(no folder)';
 
@@ -35,7 +43,10 @@ export function releasableByChoice(doc, source, levels = LEVEL) {
   if (doc?.flags?.[MODULE_ID]?.lifecycle?.archived) return false;
   return (doc.ownership?.default ?? levels.NONE) <= levels.NONE;
 }
-const test = (mode, doc, source, levels) => mode === 'hide' ? hideable(doc, source, levels) : releasableByChoice(doc, source, levels);
+const test = (mode, doc, source, levels) => {
+  if (doc?.documentName !== 'Item') return mode === 'release' && Boolean(source?.sourceId) && releasable(doc, source, levels);
+  return mode === 'hide' ? hideable(doc, source, levels) : releasableByChoice(doc, source, levels);
+};
 
 export function visibilityUpdate(mode, doc, levels = LEVEL) {
   const to = mode === 'hide' ? levels.NONE : levels.OBSERVER;
@@ -46,12 +57,14 @@ export function visibilityUpdate(mode, doc, levels = LEVEL) {
  * Preview: {mode, total, groups:[{key, label, items:[{uuid, id, name, sourceId, doc}]}], keptHandouts}. Groups are folders, sorted by
  * path; items by name. Nothing is written. `docs` is every Manager-bound world document.
  */
-export function planVisibility(mode, docs, sourceOf, levels = LEVEL) {
+export function planVisibility(mode, docs, sourceOf, levels = LEVEL, kind = 'Item') {
   if (!VISIBILITY_MODES.includes(mode)) throw new Error(`Unknown mode ${mode}`);
+  if (!VISIBILITY_KINDS.includes(kind)) throw new Error(`Unknown kind ${kind}`);
+  if (mode === 'hide' && !HIDE_KINDS.includes(kind)) throw new Error('Hide works on Items only.');
   const byFolder = new Map();
   let keptHandouts = 0, total = 0;
   for (const doc of docs ?? []) {
-    if (doc?.documentName !== 'Item') continue;
+    if (doc?.documentName !== kind) continue;
     const source = sourceOf(doc);
     if (mode === 'hide' && source?.sourceId && isPlayerFacing(source) && (doc.ownership?.default ?? levels.NONE) > levels.NONE) { keptHandouts++; continue; }
     if (!test(mode, doc, source, levels)) continue;
@@ -61,11 +74,11 @@ export function planVisibility(mode, docs, sourceOf, levels = LEVEL) {
     total++;
   }
   const groups = [...byFolder].sort((a, b) => a[0].localeCompare(b[0])).map(([label, items]) => ({key: label, label, items: items.sort((a, b) => a.name.localeCompare(b.name))}));
-  return {mode, total, groups, keptHandouts};
+  return {mode, kind, total, groups, keptHandouts};
 }
 
 /**
- * Applies the chosen Items (`selected`: a Set of uuids). GM only. `write(updates)` does the Foundry update of world Items.
+ * Applies the chosen records (`selected`: a Set of uuids). GM only. `write(updates, kind)` does the Foundry update of that kind of world document.
  * Returns {ok, changed, skipped, cancelled, message}.
  */
 export async function applyVisibility(plan, selected, {user, sourceOf, write, onProgress = () => {}, signal = null, yieldToUI = () => new Promise(r => setTimeout(r, 0)), levels = LEVEL} = {}) {
@@ -77,15 +90,16 @@ export async function applyVisibility(plan, selected, {user, sourceOf, write, on
   for (let n = 0; n < live.length; n += CHUNK) {
     if (signal?.aborted) { cancelled = true; break; }
     const part = live.slice(n, n + CHUNK);
-    await write(part.map(i => visibilityUpdate(plan.mode, i.doc, levels)));
+    await write(part.map(i => visibilityUpdate(plan.mode, i.doc, levels)), plan.kind);
     changed += part.length;
     onProgress({done: changed, total: live.length});
     await yieldToUI();
   }
   const verb = plan.mode === 'hide' ? 'Hid' : 'Released';
   const to = plan.mode === 'hide' ? 'from players' : 'to players';
-  const message = cancelled ? `Stopped after ${changed} of ${live.length} Item(s). Those are done; run it again to finish.`
-    : live.length ? `${verb} ${changed} Item(s) ${to}${skipped ? `; ${skipped} changed since the preview and were left alone` : ''}.`
-      : skipped ? `Nothing changed: ${skipped} Item(s) changed since the preview and were left alone.` : 'Nothing to change.';
+  const what = plan.kind === 'JournalEntry' ? 'Journal entry(ies)' : plan.kind === 'Actor' ? 'Actor(s)' : 'Item(s)';
+  const message = cancelled ? `Stopped after ${changed} of ${live.length} ${what}. Those are done; run it again to finish.`
+    : live.length ? `${verb} ${changed} ${what} ${to}${skipped ? `; ${skipped} changed since the preview and were left alone` : ''}.`
+      : skipped ? `Nothing changed: ${skipped} ${what} changed since the preview and were left alone.` : 'Nothing to change.';
   return {ok: true, changed, skipped, cancelled, message};
 }

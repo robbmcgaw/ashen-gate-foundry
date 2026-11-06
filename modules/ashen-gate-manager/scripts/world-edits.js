@@ -243,10 +243,14 @@ const sourceOf = doc => doc.getFlag?.(MODULE_ID, 'source') ?? doc.flags?.[MODULE
 /**
  * Looks through the world and returns what the export would contain, without writing anything. GM-only: it rejects anyone else
  * here, not just in the UI.
- * options: {types: [Item|JournalEntry|Actor|RollTable|Macro] (default all), includeUnchanged, includeWorldOnly}.
+ * options: {types: [Item|JournalEntry|Actor|RollTable|Macro] (default all), includeUnchanged, includeWorldOnly, onlyUuids (0.113.0: just
+ * these managed documents by world uuid, edited or not; replaces the old "Export selected / local edits")}.
  */
-export function scanWorldEdits(game, {types = EDIT_TYPES, includeUnchanged = false, includeWorldOnly = false} = {}) {
+export function scanWorldEdits(game, {types = EDIT_TYPES, includeUnchanged = false, includeWorldOnly = false, onlyUuids = null} = {}) {
   if (!game?.user?.isGM) throw new Error('Only the GM can export edited records.');
+  // 0.113.0 "selected only": just the managed documents with these world uuids, edited or not. Documents not in any package never match.
+  const only = onlyUuids ? new Set(onlyUuids) : null;
+  if (only) { includeUnchanged = true; includeWorldOnly = false; }
   const chosen = EDIT_TYPES.filter(t => types.includes(t));
   const counts = Object.fromEntries(chosen.map(t => [t, {managed: 0, edited: 0, unchanged: 0, worldOnly: 0}]));
   const skipped = {characters: 0};
@@ -257,6 +261,7 @@ export function scanWorldEdits(game, {types = EDIT_TYPES, includeUnchanged = fal
   for (const type of chosen) {
     for (const doc of asList(game[COLLECTIONS[type]])) {
       if (type === 'Actor' && PC_ACTOR_TYPES.has(doc.type)) { if (doc.type === 'character') skipped.characters++; continue; }
+      if (only && !only.has(doc.uuid)) continue;
       if (hasSource(doc)) {
         counts[type].managed++;
         const entry = managedEntry(doc, idOfUuid);
@@ -272,7 +277,7 @@ export function scanWorldEdits(game, {types = EDIT_TYPES, includeUnchanged = fal
   const byId = (a, b) => a.document_type < b.document_type ? -1 : a.document_type > b.document_type ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   records.sort(byId);
   worldOnly.sort((a, b) => a.document_type < b.document_type ? -1 : a.document_type > b.document_type ? 1 : a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
-  return {types: chosen, includeUnchanged, includeWorldOnly, counts, skipped, records, worldOnly,
+  return {types: chosen, includeUnchanged, includeWorldOnly, selectedOnly: Boolean(only), counts, skipped, records, worldOnly,
     editedCount: Object.values(counts).reduce((n, c) => n + c.edited, 0)};
 }
 
@@ -308,12 +313,13 @@ export function previewHtml(scan) {
   const items = shown.map(r => `<li><strong>${esc(r.name)}</strong> <span class="agmanager-tiny">(${esc(TYPE_LABELS[r.document_type] ?? r.document_type)})</span>: ${r.changed_fields.map(f => `<code>${esc(f)}</code>`).join(', ')}</li>`).join('');
   const note = [];
   if (scan.skipped.characters) note.push(`${plural(scan.skipped.characters, 'player character')} left out (characters are never exported).`);
-  if (scan.includeUnchanged) note.push('Records you did not edit are included.');
+  if (scan.selectedOnly) note.push('Only the records you ticked under Records are included, edited or not.');
+  else if (scan.includeUnchanged) note.push('Records you did not edit are included.');
   if (scan.includeWorldOnly) note.push(`${plural(scan.worldOnly.length, 'document')} not in any package will be listed separately.`);
   return `<p>Nothing is changed in your world. The file holds only content (names, descriptions, stats as the package defines them), never play state.</p>
 <table class="ag-table"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>
 ${list.length ? `<p><strong>${plural(list.length, 'edited record')}</strong></p><ul>${items}</ul>${list.length > shown.length ? `<p class="agmanager-tiny">and ${list.length - shown.length} more in the file.</p>` : ''}`
-  : '<p><strong>No edited records.</strong> Every imported record still matches its import.</p>'}
+  : scan.selectedOnly ? `<p><strong>${plural(scan.records.length, 'ticked record')}</strong> in the file; none of them was edited.</p>` : '<p><strong>No edited records.</strong> Every imported record still matches its import.</p>'}
 ${note.map(n => `<p class="agmanager-tiny">${esc(n)}</p>`).join('')}`;
 }
 
