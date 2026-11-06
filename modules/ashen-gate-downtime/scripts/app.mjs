@@ -54,6 +54,7 @@ export class DowntimeApp extends Base {
     this.periodError = '';
     this.setupDraft = null;
     this.setupErrors = [];
+    this.videoBytes = new Map(); // file size per chosen video, read once (GM Setup note)
     this.openOutcome = deps.openOutcome ?? null;
     this.gm = createGmActions({service: this.service, notify: (kind, msg) => this.notify(kind, msg), openOutcome: this.openOutcome});
     this.guard = guardDirty({status: () => this.element?.querySelector?.('.ag-footer__status'), message: 'Your changes have not been saved.'});
@@ -92,15 +93,17 @@ export class DowntimeApp extends Base {
       version: VERSION, model, tab: this.tab, subtab: this.subtab, actorId: this.actorId, form: this.planForm, drafts: this.drafts, planError: this.planError, planCost, planLevelInvalid,
       periodDraft: this.periodDraft, periodError: this.periodError, setupDraft: this.setupDraft, setupErrors: this.setupErrors, settings: this.cfg, dirty,
       library: model.activities, candidates: this.isGM ? this.service.candidates() : [], libraryProblems: this.isGM ? this.service.libraryProblems() : [],
-      unreleased: model.unreleased, mediaNote: this.mediaNote(),
+      unreleased: model.unreleased, mediaNote: this.safeMediaNote(),
       fileButton: this.isGM ? fileButton({label: 'Import file…', accept: '.json,application/json', icon: 'fa-solid fa-file-import'}) : '',
     };
   }
 
   /** The GM Setup note about the chosen video. The size is read once per file (a HEAD request); when it cannot be, the note says so. */
+  /** The note is only advice: if it cannot be worked out, the window still draws without it. */
+  safeMediaNote() { try { return this.mediaNote(); } catch (err) { console.error(`${MODULE_ID} | video note failed`, err); return null; } }
   mediaNote() {
     const path = this.setupDraft?.camp?.image;
-    if (!this.isGM || this.tab !== 'setup' || !isVideoPath(path)) return null;
+    if (!this.isGM || this.tab !== 'setup' || typeof path !== 'string' || !isVideoPath(path)) return null;
     if (!this.videoBytes.has(path)) { this.videoBytes.set(path, null); this.probeSize(path); }
     return videoNote({image: path, bytes: this.videoBytes.get(path)});
   }
