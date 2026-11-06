@@ -13,7 +13,9 @@ import {pathToFileURL} from 'node:url';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const modulesDir = path.join(root, 'modules');
 const MANAGER = 'ashen-gate-manager';
-const SKIN_FILES = ['moss-plum'].map(n => `styles/skins/${n}.css`);
+// Every skin stylesheet in styles/skins (not the -fonts sheets): skins may use px sizes and their own --agx-* tokens, like the kit.
+const SKIN_DIR = path.join(modulesDir, MANAGER, 'styles', 'skins');
+const SKIN_FILES = fs.existsSync(SKIN_DIR) ? fs.readdirSync(SKIN_DIR).filter(n => n.endsWith('.css') && !n.endsWith('-fonts.css')).map(n => `styles/skins/${n}`) : [];
 
 function walk(dir, out = []) {
   if (!fs.existsSync(dir)) return out;

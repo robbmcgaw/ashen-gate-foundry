@@ -26,7 +26,7 @@ const items=[{id:'iRoot',folder:{id:'fH'}},{id:'iSub',folder:'fSub'},{id:'iDeep'
 function ctl({isGM=true,value}={}){
   const store=new Map(value===undefined?[]:[[PLAYER_HANDOUTS_KEY,value]]),writes=[];
   const c=createAppearanceController({currentUser:()=>({id:'u',isGM}),
-    getSetting:k=>k==='worldSkin'?'ag-default':store.get(k),
+    getSetting:k=>k==='worldSkin'?'ag-tiles':store.get(k),
     setSetting:async(k,v)=>{writes.push([k,v]);store.set(k,v);}});
   return {c,writes};
 }
@@ -116,7 +116,7 @@ test('GM Setup form, save and wiring',async()=>{
   assert.equal(readGmSetupForm(form({checked:true})).playerHandoutsOnly,true);
   assert.equal(readGmSetupForm(form(null)).playerHandoutsOnly,undefined);
   const mk=(isGM,cur)=>{const w=[];return {w,ctx:{game:{user:{isGM},settings:{get:()=>false}},moduleId:'m',codexAccessKey:'k',
-    appearance:{listSkins:()=>[],getState:()=>({playerHandoutsOnly:cur,worldDefault:'ag-default'}),setPlayerHandoutsOnly:async v=>w.push(v)}}};};
+    appearance:{listSkins:()=>[],getState:()=>({playerHandoutsOnly:cur,worldDefault:'ag-tiles'}),setPlayerHandoutsOnly:async v=>w.push(v)}}};};
   let t=mk(true,false);await saveGmSetup({playerHandoutsOnly:true},t.ctx);assert.deepEqual(t.w,[true]);
   t=mk(true,true);await saveGmSetup({playerHandoutsOnly:true},t.ctx);assert.deepEqual(t.w,[]);
   t=mk(false,false);await assert.rejects(()=>saveGmSetup({playerHandoutsOnly:true},t.ctx),/Only the GM/);assert.deepEqual(t.w,[]);

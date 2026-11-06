@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {createAppearanceController, registerAppearanceSettings, USER_OVERRIDES_KEY, WORLD_OVERRIDES_KEY, SKIN_TOKEN_NAMES} from '../scripts/appearance.js';
 
 function world() {
-  const shared = new Map([['worldSkin', 'ag-default']]), users = new Map(), listeners = new Set();
+  const shared = new Map([['worldSkin', 'ag-tiles']]), users = new Map(), listeners = new Set();
   const WORLD_KEYS = new Set(['worldSkin', WORLD_OVERRIDES_KEY]);
   function session(id, isGM = false) {
     const u = {id, isGM}, store = users.get(id) ?? new Map(); users.set(id, store);
@@ -21,7 +21,7 @@ const fakeRoot = () => ({style: {values: new Map(), setProperty(k, v) { this.val
 
 test('by default applyTo writes only the skin tokens and no data-ag-motion/effects/contrast: today\'s look (neutral)', () => {
   const w = world();
-  for (const skin of ['ag-default', 'ag-parchment', 'ag-high-contrast', 'ag-moss-plum']) {
+  for (const skin of ['ag-tiles', 'ag-hairline', 'ag-broadsheet', 'ag-pane']) {
     const root = fakeRoot(); w.session('alice', false);
     const c = createAppearanceController({currentUser: () => ({id: 'a'}), getSetting: k => k === 'worldSkin' ? skin : '', setSetting: async () => {}});
     c.applyTo(root);
@@ -103,7 +103,7 @@ test('applyTo removes what a reset took away and sets the motion, effects and co
   assert.equal(root.dataset.agMotion, undefined); assert.equal(root.dataset.agEffects, undefined); assert.equal(root.dataset.agContrast, undefined);
   const base = fakeRoot(); a.applyTo(base);
   assert.deepEqual([...root.style.values.entries()].sort(), [...base.style.values.entries()].sort(), 'back to the skin exactly');
-  assert.equal(root.style.values.get('--ag-surface'), '#17191d', 'a shifted colour went back too');
+  assert.equal(root.style.values.get('--ag-surface'), '#0e0e10', 'a shifted colour went back too');
 });
 
 test('getAdjustments reports what the guard limited and the contrast readout', async () => {
@@ -117,15 +117,15 @@ test('getAdjustments reports what the guard limited and the contrast readout', a
 
 test('presets: copy what you have, paste it back, reject junk, keep your skin if the preset names none', async () => {
   const w = world(), a = w.session('alice'), b = w.session('bob');
-  await a.setUserOverride('ag-parchment'); await a.setOverrides({fontScale: 125, accentHue: 20});
+  await a.setUserOverride('ag-hairline'); await a.setOverrides({fontScale: 125, accentHue: 20});
   const text = a.exportPreset(); assert.ok(text.length < 300);
   const r = await b.importPreset(text);
-  assert.equal(r.ok, true); assert.deepEqual(b.getOverrides(), {fontScale: 125, accentHue: 20}); assert.equal(b.getState().userOverride, 'ag-parchment');
+  assert.equal(r.ok, true); assert.deepEqual(b.getOverrides(), {fontScale: 125, accentHue: 20}); assert.equal(b.getState().userOverride, 'ag-hairline');
   const peek = await w.session('carol').importPreset(text, {apply: false});
   assert.equal(peek.ok, true); assert.deepEqual(w.session('carol').getOverrides(), {}, 'apply:false saves nothing');
   const junk = await b.importPreset('hello'); assert.equal(junk.ok, false); assert.deepEqual(b.getOverrides(), {fontScale: 125, accentHue: 20}, 'a bad paste changes nothing');
-  const plain = w.session('dan'); await plain.setUserOverride('ag-moss-plum'); await plain.importPreset(JSON.stringify({ag: 'appearance-preset', v: 1, values: {fontScale: 110}}));
-  assert.equal(plain.getState().userOverride, 'ag-moss-plum');
+  const plain = w.session('dan'); await plain.setUserOverride('ag-pane'); await plain.importPreset(JSON.stringify({ag: 'appearance-preset', v: 1, values: {fontScale: 110}}));
+  assert.equal(plain.getState().userOverride, 'ag-pane');
   const failing = createAppearanceController({currentUser: () => ({id: 'a'}), getSetting: () => '', setSetting: async () => { throw new Error('storage full'); }});
   const res = await failing.importPreset(text); assert.equal(res.ok, false); assert.match(res.error, /could not be saved/);
 });

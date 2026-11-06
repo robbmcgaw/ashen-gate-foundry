@@ -16,7 +16,7 @@ import {DOCK_ID,DOCK_SLOTS,DOCK_LAUNCHERS,listDockLaunchers,applyPlayerDock,inst
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 function ctl({isGM=true,values={}}={}){
   const store=new Map(Object.entries(values)),writes=[];
-  const c=createAppearanceController({currentUser:()=>({id:'u',isGM}),getSetting:k=>k==='worldSkin'?'ag-default':store.get(k),
+  const c=createAppearanceController({currentUser:()=>({id:'u',isGM}),getSetting:k=>k==='worldSkin'?'ag-tiles':store.get(k),
     setSetting:async(k,v)=>{writes.push([k,v]);store.set(k,v);}});
   return {c,writes,store};
 }

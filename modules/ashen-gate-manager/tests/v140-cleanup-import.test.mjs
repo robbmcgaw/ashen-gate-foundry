@@ -82,31 +82,31 @@ test('Manager UI: no Export or Player Access tab, export lives in Items (was Lib
 });
 
 test('a player client that reads the old value inside onChange still gets the new skin',()=>{
-  let stale='ag-default';
+  let stale='ag-tiles';
   const c=createAppearanceController({currentUser:()=>({id:'p'}),getSetting:k=>k==='worldSkin'?stale:'',setSetting:async()=>{},subscribeSettings:()=>()=>{}});
   const seen=[];c.subscribe(s=>seen.push(s.effective));
-  c.noteChange('worldSkin','ag-moss-plum');          // Foundry onChange(value) while game.settings.get is still stale
-  assert.equal(c.getState().effective,'ag-moss-plum');
-  assert.deepEqual(seen,['ag-moss-plum']);
-  c.noteChange('userSkin','ag-parchment','p');      // this user's own change
-  assert.equal(c.getState().effective,'ag-parchment');
+  c.noteChange('worldSkin','ag-pane');          // Foundry onChange(value) while game.settings.get is still stale
+  assert.equal(c.getState().effective,'ag-pane');
+  assert.deepEqual(seen,['ag-pane']);
+  c.noteChange('userSkin','ag-hairline','p');      // this user's own change
+  assert.equal(c.getState().effective,'ag-hairline');
   c.noteChange('userSkin','','p');
-  assert.equal(c.getState().effective,'ag-moss-plum');
+  assert.equal(c.getState().effective,'ag-pane');
 });
 
 test('0.54.1: another user\'s My Appearance change does not change this client',()=>{
   let mine='';
-  const c=createAppearanceController({currentUser:()=>({id:'gm'}),getSetting:k=>k==='worldSkin'?'ag-default':mine,setSetting:async()=>{},subscribeSettings:()=>()=>{}});
+  const c=createAppearanceController({currentUser:()=>({id:'gm'}),getSetting:k=>k==='worldSkin'?'ag-tiles':mine,setSetting:async()=>{},subscribeSettings:()=>()=>{}});
   const seen=[];c.subscribe(s=>seen.push(s.effective));
-  c.noteChange('userSkin','ag-parchment','player1');   // a player saved My Appearance; Foundry calls onChange here too
-  assert.equal(c.getState().effective,'ag-default');
+  c.noteChange('userSkin','ag-hairline','player1');   // a player saved My Appearance; Foundry calls onChange here too
+  assert.equal(c.getState().effective,'ag-tiles');
   assert.deepEqual(seen,[],'no redraw for someone else\'s choice');
-  c.noteChange('userSkin','ag-parchment');              // no user id given: this client's own stored value is read, not the handed value
-  assert.equal(c.getState().effective,'ag-default');
-  mine='ag-moss-plum';c.noteChange('userSkin','ag-parchment');
-  assert.equal(c.getState().effective,'ag-moss-plum','reads its own stored value');
-  c.noteChange('userSkin','ag-parchment','gm');         // own change from another tab/device
-  assert.equal(c.getState().effective,'ag-parchment');
+  c.noteChange('userSkin','ag-hairline');              // no user id given: this client's own stored value is read, not the handed value
+  assert.equal(c.getState().effective,'ag-tiles');
+  mine='ag-pane';c.noteChange('userSkin','ag-hairline');
+  assert.equal(c.getState().effective,'ag-pane','reads its own stored value');
+  c.noteChange('userSkin','ag-hairline','gm');         // own change from another tab/device
+  assert.equal(c.getState().effective,'ag-hairline');
 });
 
 test('0.15: no Templates or Audit tab; samples under Import; Check library in Items (was Library); no bundled macros',()=>{

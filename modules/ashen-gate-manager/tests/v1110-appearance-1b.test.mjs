@@ -14,20 +14,20 @@ test('contract is ag-appearance/1 and the old string is kept as a legacy alias o
   assert.match(read('../scripts/main.js'),/contract:APPEARANCE_CONTRACT,\s*\/\/[^\n]*\n\s*legacyContract:LEGACY_APPEARANCE_CONTRACT/);
 });
 
-test('applyTo writes data-ag-scheme beside data-ag-skin for each kept skin',()=>{
-  for(const [id,scheme] of [['ag-default','dark'],['ag-parchment','light'],['ag-high-contrast','dark'],['ag-moss-plum','dark']]){
+test('applyTo writes data-ag-scheme beside data-ag-skin for each skin (Match system, no system answer: the skin default mode)',()=>{
+  for(const [id,scheme] of [['ag-tiles','dark'],['ag-hairline','dark'],['ag-broadsheet','light'],['ag-pane','dark']]){
     const root={style:{setProperty(){}},dataset:{}};
     ctl(id).applyTo(root);
     assert.equal(root.dataset.agSkin,id);assert.equal(root.dataset.agScheme,scheme,id);
   }
   const root={style:{setProperty(){}},dataset:{}};ctl('ag-gone').applyTo(root);
-  assert.deepEqual([root.dataset.agSkin,root.dataset.agScheme],['ag-default','dark']);
+  assert.deepEqual([root.dataset.agSkin,root.dataset.agScheme],['ag-tiles','dark']);
 });
 
 test('the public snapshot is appearance only; the internal state still feeds Manager\'s own player-screen code',()=>{
-  const c=ctl('ag-parchment');const pub=c.getAppearanceState();
-  assert.deepEqual(Object.keys(pub).sort(),['adjustments','chat','compactPause','contract','effective','invalidUser','invalidWorld','overrides','scheme','size','skin','source','userOverride','worldDefault'].sort());
-  assert.equal(pub.contract,'ag-appearance/1');assert.equal(pub.skin,'ag-parchment');assert.equal(pub.scheme,'light');
+  const c=ctl('ag-hairline');const pub=c.getAppearanceState();
+  assert.deepEqual(Object.keys(pub).sort(),['adjustments','chat','compactPause','contract','effective','invalidUser','invalidWorld','mode','overrides','scheme','size','skin','source','userOverride','worldDefault'].sort());
+  assert.equal(pub.contract,'ag-appearance/1');assert.equal(pub.skin,'ag-hairline');assert.equal(pub.scheme,'dark');assert.equal(pub.mode,'system');
   for(const k of ['playerSidebarTabs','playerSidebarTabsSaved','playerHandoutsOnly','playersFolderOnly','playerDockCorner','autoCollapseSeconds','playerDock','hidePlayersList'])assert.equal(k in pub,false,k);
   assert.ok('playerSidebarTabs' in c.getState()&&'autoCollapseSeconds' in c.getState(),'internal state unchanged');
   const main=read('../scripts/main.js');

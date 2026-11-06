@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {bindSkinPicker,nextRadioIndex} from '../scripts/skin-picker.js';
 
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
-const SKINS=['ag-default','ag-parchment','ag-high-contrast','ag-moss-plum'];
+const SKINS=['ag-tiles','ag-hairline','ag-broadsheet','ag-pane'];
 
 function fakePicker(values,selected){
   const listeners={};
@@ -18,14 +18,14 @@ function fakePicker(values,selected){
 }
 
 test('clicking a card selects it, only one stays checked, and the value is reported',()=>{
-  const p=fakePicker(['',...SKINS],'ag-parchment');let got;bindSkinPicker(p.group,v=>{got=v;});
-  const at=SKINS.indexOf('ag-moss-plum')+1;p.fire('click',p.radios[at]);
-  assert.equal(got,'ag-moss-plum');assert.deepEqual(p.checked(),['ag-moss-plum']);
+  const p=fakePicker(['',...SKINS],'ag-hairline');let got;bindSkinPicker(p.group,v=>{got=v;});
+  const at=SKINS.indexOf('ag-pane')+1;p.fire('click',p.radios[at]);
+  assert.equal(got,'ag-pane');assert.deepEqual(p.checked(),['ag-pane']);
   assert.equal(p.radios[at].getAttribute('tabindex'),'0');assert.equal(p.radios[2].getAttribute('tabindex'),'-1');
   assert.equal(p.radios[at].classList.has('is-selected'),true);assert.equal(p.radios[2].classList.has('is-selected'),false);
 });
 test('the Inherit card reports an empty value',()=>{
-  const p=fakePicker(['',...SKINS],'ag-high-contrast');let got='unset';bindSkinPicker(p.group,v=>{got=v;});
+  const p=fakePicker(['',...SKINS],'ag-broadsheet');let got='unset';bindSkinPicker(p.group,v=>{got=v;});
   p.fire('click',p.radios[0]);assert.equal(got,'');assert.deepEqual(p.checked(),['']);
 });
 test('arrow keys move and select with wrap, move focus, and ignore other keys',()=>{
@@ -35,7 +35,7 @@ test('arrow keys move and select with wrap, move focus, and ignore other keys',(
   assert.equal(nextRadioIndex('a',1,8),null);assert.equal(nextRadioIndex('ArrowRight',0,0),null);
   const p=fakePicker(['',...SKINS],'');let got;bindSkinPicker(p.group,v=>{got=v;});
   const e=p.fire('keydown',p.radios[0],{key:'ArrowRight'});
-  assert.equal(e.prevented,true);assert.equal(got,'ag-default');assert.equal(p.radios[1].focused,true);assert.deepEqual(p.checked(),['ag-default']);
+  assert.equal(e.prevented,true);assert.equal(got,'ag-tiles');assert.equal(p.radios[1].focused,true);assert.deepEqual(p.checked(),['ag-tiles']);
   const tab=p.fire('keydown',p.radios[1],{key:'Tab'});assert.equal(tab.prevented,false);
 });
 

@@ -1,0 +1,8 @@
+/*
+ * Ashen Gate skin Broadsheet (ag-broadsheet): font faces. Loaded by General Manager only while Broadsheet is the effective skin.
+ * Instrument Serif (headings) and Instrument Sans (body), both SIL Open Font License 1.1, latin subset, woff2; licence texts in fonts/broadsheet/OFL.txt.
+ * Family names carry the "AG " prefix so they never shadow an installed font.
+ */
+@font-face { font-family: "AG Instrument Serif"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/broadsheet/InstrumentSerif-Regular.woff2") format("woff2"); }
+@font-face { font-family: "AG Instrument Serif"; font-style: italic; font-weight: 400; font-display: swap; src: url("fonts/broadsheet/InstrumentSerif-Italic.woff2") format("woff2"); }
+@font-face { font-family: "AG Instrument Sans"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("fonts/broadsheet/InstrumentSans-Variable.woff2") format("woff2"); }

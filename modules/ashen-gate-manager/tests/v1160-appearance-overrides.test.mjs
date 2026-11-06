@@ -167,18 +167,18 @@ test('border strength cannot fade control edges below the edge target', () => {
 
 test('presets: export, import, round trip, rejection of everything that is not one', () => {
   const values = {fontScale: 120, accentHue: 30, lowEffects: true};
-  const text = exportPreset(values, {skin: 'ag-parchment'});
+  const text = exportPreset(values, {skin: 'ag-hairline'});
   assert.ok(text.length < PRESET_MAX_LENGTH && text.length < 400, 'small enough to paste');
-  const back = importPreset(text, {knownSkins: ['ag-default', 'ag-parchment']});
-  assert.equal(back.ok, true); assert.deepEqual(back.values, values); assert.equal(back.skin, 'ag-parchment'); assert.deepEqual(back.warnings, []);
-  assert.equal(importPreset(text, {knownSkins: ['ag-default']}).skin, null, 'a skin this world does not have is skipped');
-  assert.ok(importPreset(text, {knownSkins: ['ag-default']}).warnings.length > 0);
+  const back = importPreset(text, {knownSkins: ['ag-tiles', 'ag-hairline']});
+  assert.equal(back.ok, true); assert.deepEqual(back.values, values); assert.equal(back.skin, 'ag-hairline'); assert.deepEqual(back.warnings, []);
+  assert.equal(importPreset(text, {knownSkins: ['ag-tiles']}).skin, null, 'a skin this world does not have is skipped');
+  assert.ok(importPreset(text, {knownSkins: ['ag-tiles']}).warnings.length > 0);
   assert.equal(importPreset(exportPreset({fontScale: 120})).skin, null);
   for (const bad of [undefined, null, '', '   ', 'hello', '{', '[]', 'null', '{"ag":"other","v":1,"values":{}}', '{"ag":"appearance-preset","v":2,"values":{}}',
     '{"ag":"appearance-preset","v":1}', '{"ag":"appearance-preset","v":1,"values":[]}', 'x'.repeat(PRESET_MAX_LENGTH + 1), 12, {}]) {
     const r = importPreset(bad); assert.equal(r.ok, false, String(bad).slice(0, 30)); assert.equal(typeof r.error, 'string'); assert.deepEqual(r.values, {});
   }
-  const messy = importPreset('{"ag":"appearance-preset","v":1,"values":{"fontScale":999,"hax":1,"spaceScale":"x","reduceMotion":true},"skin":"<script>"}', {knownSkins: ['ag-default']});
+  const messy = importPreset('{"ag":"appearance-preset","v":1,"values":{"fontScale":999,"hax":1,"spaceScale":"x","reduceMotion":true},"skin":"<script>"}', {knownSkins: ['ag-tiles']});
   assert.equal(messy.ok, true); assert.deepEqual(messy.values, {fontScale: 150, reduceMotion: true}); assert.ok(messy.warnings.length >= 2); assert.equal(messy.skin, null);
   assert.equal(importPreset(exportPreset({}, {skin: 'bad skin id!'})).skin, null, 'a malformed skin id is never exported');
 });

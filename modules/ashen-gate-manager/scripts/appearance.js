@@ -3,6 +3,7 @@
  * ag-appearance/1 (0.111.0; the provisional ag-appearance/0.1-beta before). The <html> data-ag-* attributes are the contract; the API is a
  * convenience. Only UI tokens are changed.
  */
+import { SKIN_DATA, DEFAULT_SKIN_ID } from './skins/index.js';
 import { parseStoredPolicy, serializePolicy, policyFromLegacy, isEverything } from './sidebar-policy.js';
 import { listSliders, sanitizeOverrides, parseStored as parseOverrides, serializeOverrides, mergeOverrides, computeAppearance, exportPreset as exportPresetText, importPreset as importPresetText } from './appearance-overrides.js';
 export const APPEARANCE_CONTRACT = 'ag-appearance/1';
@@ -99,47 +100,31 @@ const skinTokens=t=>Object.freeze({
 });
 export const SKIN_TOKEN_NAMES=Object.freeze(['--ag-surface','--ag-surface-sunken','--ag-surface-raised','--ag-text','--ag-muted',
   '--ag-border','--ag-accent','--ag-accent-contrast','--ag-danger','--ag-ok','--ag-warn','--ag-focus','--ag-bg','--ag-panel']);
-const DEFAULT_TOKENS=skinTokens({surface:'#17191d',sunken:'#111316',raised:'#1f2227',text:'#ece6dc',muted:'#a7a197',
-  border:'#6e727a',accent:'#d2a86a',onAccent:'#1a1408',danger:'#e0817a',ok:'#7cc19a',warn:'#e5b85c',focus:'#f0cf94'});
-// --ag-border is the resting edge of every button, input and select (styles/ag-ui.css), so Parchment carries it at 3:1 or more against all three
-// surfaces (0.111.3, WCAG 1.4.11; v540-skin-contrast.test.mjs). High Contrast and Moss Plum (whose sheet paints controls with --ag-border-strong) already did.
-// Standard carries the kit's default border (identical in every module's styles/ag-ui.css), now #6e727a at 3:1 or more (kit 2.5.0); changing it is a kit-wide change.
-// Four skins shipped in 0.111.0, with Tiles and Hairline after them. Ids are permanent. A saved choice naming a retired skin is never rewritten or deleted: readers treat it as unknown and
-// fall back (see getState), so it comes back to life if the id is ever restored. Each skin declares its scheme ('dark' | 'light'), which is
-// written to html[data-ag-scheme] next to data-ag-skin; v540-skin-contrast.test.mjs checks the declared scheme against the tokens.
-const SKINS = Object.freeze([
-  Object.freeze({id:'ag-default',label:'Ashen Gate — Standard',description:'Warm gold on charcoal',scheme:'dark',tokens:DEFAULT_TOKENS}),
-  Object.freeze({id:'ag-parchment',label:'Ashen Gate — Parchment',description:'Light parchment with ink and bronze',scheme:'light',tokens:skinTokens({
-    surface:'#f4efe6',sunken:'#fbf8f2',raised:'#ebe3d6',text:'#2a241d',muted:'#6a5f52',border:'#857860',
-    accent:'#734e21',onAccent:'#ffffff',danger:'#94352e',ok:'#25603b',warn:'#734f0c',focus:'#a5772b'})}),
-  Object.freeze({id:'ag-high-contrast',label:'Ashen Gate — High Contrast',description:'Pure black and white with a bold yellow focus ring, for accessibility',scheme:'dark',tokens:skinTokens({
-    surface:'#000000',sunken:'#000000',raised:'#141414',text:'#ffffff',muted:'#e2e2e2',border:'#a6a6a6',
-    accent:'#ffffff',onAccent:'#000000',danger:'#ffb0a8',ok:'#a6ffbc',warn:'#ffd77a',focus:'#ffe600'})}),
-  // Structural skin: tokens as above plus a stylesheet (scoped by html[data-ag-skin]) that reshapes the kit components.
-  Object.freeze({id:'ag-moss-plum',label:'Ashen Gate — Moss Plum',description:'Deep forest green with antler-bone text, rounded corners and soft lamplight depth',scheme:'dark',
-    stylesheet:'styles/skins/moss-plum.css',tokens:skinTokens({
-    surface:'#17201a',sunken:'#0f1611',raised:'#1f2b23',text:'#ece8d8',muted:'#a9b5a2',border:'#587063',
-    accent:'#d8cba4',onAccent:'#1a1d10',danger:'#f29a82',ok:'#8fd6a0',warn:'#e8bf5e',focus:'#f0e3b8'})}),
-  // Structural skins with their own web fonts (docs/skin-contract.md section 4): `fonts` is the @font-face sheet, loaded only while the skin is effective.
-  Object.freeze({id:'ag-tiles',label:'Ashen Gate — Tiles',description:'Dark slate with teal tiles, thick edges and flat offset shadows',scheme:'dark',
-    stylesheet:'styles/skins/tiles.css',fonts:'styles/skins/tiles-fonts.css',tokens:skinTokens({
-    surface:'#1b1f2b',sunken:'#141722',raised:'#252a3a',text:'#eceff7',muted:'#aab1c8',border:'#68718f',
-    accent:'#6fd0c2',onAccent:'#0c1f1c',danger:'#ff9a92',ok:'#8fdba6',warn:'#f0c365',focus:'#a8f0e4'})}),
-  Object.freeze({id:'ag-hairline',label:'Ashen Gate — Hairline',description:'Light and quiet: thin rules, no shadows, ink blue accent',scheme:'light',
-    stylesheet:'styles/skins/hairline.css',fonts:'styles/skins/hairline-fonts.css',tokens:skinTokens({
-    surface:'#fbfbf9',sunken:'#ffffff',raised:'#f0f0eb',text:'#1c1d1f',muted:'#585b61',border:'#85888e',
-    accent:'#1f4fa3',onAccent:'#ffffff',danger:'#a6302a',ok:'#1f6a3c',warn:'#7a5200',focus:'#2a62c9'})})
-]);
-export const DEFAULT_SKIN_ID = 'ag-default';
+export const SKIN_ROLES=Object.freeze(['surface','sunken','raised','text','muted','border','accent','onAccent','danger','ok','warn','focus']);
+// Skins live one per file in scripts/skins/ (docs/skin-contract.md). Each has a light and a dark mode; the colour roles of both are turned into kit tokens here.
+// Ids are permanent. A saved choice naming a retired skin (0.117.0: Standard, Parchment, High Contrast, Moss Plum) is never rewritten or deleted:
+// readers treat it as unset and fall back to the default, so it comes back to life if the id is ever restored. Contrast boost (My Appearance) replaced High Contrast.
+export const RETIRED_SKIN_IDS = Object.freeze(['ag-default','ag-parchment','ag-high-contrast','ag-moss-plum']);
+const SKINS = Object.freeze(SKIN_DATA.map(d=>Object.freeze({...d,tokensByMode:Object.freeze({light:skinTokens(d.modes.light),dark:skinTokens(d.modes.dark)})})));
+export {DEFAULT_SKIN_ID};
 const findSkin = id => SKINS.find(s=>s.id===id);
-// swatch: four display colours for previews (surface, raised, accent, text); not the token map.
-const publicSkin = skin => ({id:skin.id,label:skin.label,description:skin.description,scheme:skin.scheme,structural:Boolean(skin.stylesheet),fonts:Boolean(skin.fonts),
-  swatch:['--ag-surface','--ag-surface-raised','--ag-accent','--ag-text'].map(k=>skin.tokens[k])});
+// Light / Dark / Match system, per device (client scope). Match system follows prefers-color-scheme and, when the browser cannot say, the skin's defaultMode.
+export const MODE_KEY = 'colourMode';
+export const MODES = Object.freeze(['system','light','dark']);
+export const DEFAULT_MODE = 'system';
+const MODE_LABELS = Object.freeze({system:'Match system',light:'Light',dark:'Dark'});
+const knownMode = value => MODES.includes(value) ? value : DEFAULT_MODE;
+export const listModes = (current=DEFAULT_MODE) => MODES.map(id=>({id,label:MODE_LABELS[id],selected:id===knownMode(current)}));
+const resolveScheme = (skin,mode,system) => mode==='light'||mode==='dark' ? mode : (system==='light'||system==='dark' ? system : skin.defaultMode);
+const swatchOf = t => ['--ag-surface','--ag-surface-raised','--ag-accent','--ag-text'].map(k=>t[k]);
+// swatch: four display colours for previews (surface, raised, accent, text) per mode; not the token map.
+const publicSkin = skin => ({id:skin.id,label:skin.label,description:skin.description,note:skin.note,defaultMode:skin.defaultMode,structural:true,fonts:skin.fonts.length>0,scales:skin.scales,
+  swatches:{light:swatchOf(skin.tokensByMode.light),dark:swatchOf(skin.tokensByMode.dark)},swatch:swatchOf(skin.tokensByMode[skin.defaultMode])});
 
 /** Module-relative stylesheet path of a structural skin, or null (colour-only or unknown skin). */
 export const skinStylesheet = id => findSkin(id)?.stylesheet ?? null;
 /** Module-relative path of a skin's font sheet (@font-face only), or null when the skin ships no web fonts. */
-export const skinFontsheet = id => findSkin(id)?.fonts ?? null;
+export const skinFontsheet = id => findSkin(id)?.fontSheet ?? null;
 export const SKIN_STYLESHEET_ID = 'ashen-gate-skin-stylesheet';
 export const SKIN_FONTS_ID = 'ashen-gate-skin-fonts';
 /**
@@ -167,7 +152,7 @@ export function syncSkinStylesheet(doc,skinId,{basePath,version=''}={}){
 }
 
 /** Injectable settings facade, so permissions and preference precedence can be unit-tested. */
-export function createAppearanceController({getSetting,setSetting,currentUser,subscribeSettings=()=>()=>{}}={}) {
+export function createAppearanceController({getSetting,setSetting,currentUser,subscribeSettings=()=>()=>{},systemScheme=()=>null}={}) {
   if (![getSetting,setSetting,currentUser,subscribeSettings].every(x=>typeof x==='function'))
     throw new TypeError('Appearance settings/current user callbacks are required');
   const listeners=new Set();
@@ -180,6 +165,8 @@ export function createAppearanceController({getSetting,setSetting,currentUser,su
   const emit=()=>{if(closed)return;const state=getState();for(const fn of [...listeners]){try{fn(state);}catch(error){console.warn('[ashen-gate-manager] Appearance subscriber failed',error);}}};
   const disposeSettings=subscribeSettings(emit);
   // Size is optional for older callers: a missing or unregistered setting reads as compact.
+  function readMode(){try{return knownMode(read(MODE_KEY));}catch{return DEFAULT_MODE;}}
+  function readSystem(){try{const v=systemScheme();return v==='light'||v==='dark'?v:null;}catch{return null;}}
   function readSize(){try{return knownSize(read(SIZE_KEY));}catch{return DEFAULT_SIZE;}}
   function readChat(){try{const v=read(CHAT_KEY);return v===undefined||v===null?DEFAULT_CHAT:Boolean(v);}catch{return DEFAULT_CHAT;}}
   function readPause(){try{const v=read(PAUSE_KEY);return v===undefined||v===null?DEFAULT_PAUSE:Boolean(v);}catch{return DEFAULT_PAUSE;}}
@@ -206,10 +193,12 @@ export function createAppearanceController({getSetting,setSetting,currentUser,su
     const worldDefault=findSkin(rawWorld)?rawWorld:DEFAULT_SKIN_ID;
     const userOverride=rawOverride && findSkin(rawOverride) ? rawOverride : null;
     const effective=userOverride??worldDefault;
+    const mode=readMode(),scheme=resolveScheme(findSkin(effective),mode,readSystem());
+    const retired=id=>RETIRED_SKIN_IDS.includes(id);
     const overrides=readOverrides(USER_OVERRIDES_KEY),worldOverrides=readOverrides(WORLD_OVERRIDES_KEY),effectiveOverrides=mergeOverrides(worldOverrides,overrides);
     return {contract:APPEARANCE_CONTRACT,worldDefault,userOverride,overrides,worldOverrides,effectiveOverrides,
-      effective,skin:effective,scheme:findSkin(effective)?.scheme??findSkin(DEFAULT_SKIN_ID).scheme,source:userOverride?'user':(findSkin(rawWorld)?'world':'fallback'),
-      invalidWorld:Boolean(rawWorld&&!findSkin(rawWorld)),invalidUser:Boolean(rawOverride&&!findSkin(rawOverride)),
+      effective,skin:effective,mode,scheme,source:userOverride?'user':(findSkin(rawWorld)?'world':'fallback'),
+      invalidWorld:Boolean(rawWorld&&!findSkin(rawWorld)&&!retired(rawWorld)),invalidUser:Boolean(rawOverride&&!findSkin(rawOverride)&&!retired(rawOverride)),
       size:readSize(),chat:readChat(),compactPause:readPause(),playerSidebarTabs:readTabs(),playerSidebarTabsSaved:readStoredTabs()!==null,playerHandoutsOnly:readHandouts(),playersFolderOnly:readPlayersFolder(),
       ...Object.fromEntries(PLAYER_SCREEN_FLAGS.map(flag=>[flag.state,readFlag(flag)])),playerDockCorner:readDockCorner(),autoCollapseSeconds:readAutoCollapse()};
   }
@@ -217,6 +206,12 @@ export function createAppearanceController({getSetting,setSetting,currentUser,su
     if(!user().isGM)throw new Error('Only GMs may set the Ashen Gate world appearance');
     if(!findSkin(id))throw new TypeError('Unknown Ashen Gate skin');
     await setSetting(WORLD_SKIN_KEY,id);observed.set(WORLD_SKIN_KEY,id);emit();return getState();
+  }
+  /** Any signed-in user may choose Light, Dark or Match system for this device. */
+  async function setMode(value){
+    user();
+    if(!MODES.includes(value))throw new TypeError('Unknown Ashen Gate colour mode');
+    await setSetting(MODE_KEY,value);observed.set(MODE_KEY,value);emit();return getState();
   }
   async function setUserOverride(id=null){
     user();
@@ -291,11 +286,11 @@ export function createAppearanceController({getSetting,setSetting,currentUser,su
   }
   /** The skin that is showing, with the computation of the person's overrides on top of it (what applyTo writes). */
   function computeFor(state=getState()){
-    const skin=findSkin(state.effective)||SKINS[0];
-    return {skin,result:computeAppearance({tokens:skin.tokens,overrides:state.effectiveOverrides})};
+    const skin=findSkin(state.effective)||findSkin(DEFAULT_SKIN_ID);const tokens=skin.tokensByMode[state.scheme]??skin.tokensByMode[skin.defaultMode];
+    return {skin,tokens,result:computeAppearance({tokens,overrides:state.effectiveOverrides})};
   }
   /** Slider metadata for the skin that is showing: id, label, group, kind, min, max, step, unit, default, hint (choices for a choice). */
-  function listOverrideSliders(){const {skin}=computeFor();return listSliders({tokens:skin.tokens});}
+  function listOverrideSliders(){const {tokens}=computeFor();return listSliders({tokens});}
   /** The contrast guard's view of what is on screen: effective values, the reasons for any limit, and the contrast readout. */
   function getAdjustments(){const {result}=computeFor();return {effective:result.effective,notes:result.notes,report:result.report,level:result.level,colours:result.colours};}
   /**
@@ -365,6 +360,7 @@ export function createAppearanceController({getSetting,setSetting,currentUser,su
       emit();return;
     }
     if(key===WORLD_OVERRIDES_KEY){if(typeof value==='string')observed.set(key,value);else observed.delete(key);emit();return;}
+    if(key===MODE_KEY){if(typeof value==='string')observed.set(key,value);else observed.delete(key);emit();return;}
     if(key===CHAT_KEY){if(typeof value==='boolean')observed.set(key,value);else observed.delete(key);emit();return;}
     if(key===PLAYER_TABS_KEY){if(typeof value==='string')observed.set(key,value);else observed.delete(key);emit();return;}
     if(key===PAUSE_KEY||key===HIDE_JOURNALS_KEY||key===CHAT_ONLY_KEY||key===PLAYER_HANDOUTS_KEY||key===PLAYERS_FOLDER_KEY||key===HIDE_COMPENDIUMS_KEY){if(typeof value==='boolean')observed.set(key,value);else observed.delete(key);emit();return;}
@@ -379,20 +375,20 @@ export function createAppearanceController({getSetting,setSetting,currentUser,su
    */
   function getAppearanceState(){
     const state=getState();
-    const {contract,skin,scheme,size,chat,compactPause,worldDefault,userOverride,effective,source,invalidWorld,invalidUser,effectiveOverrides}=state;
+    const {contract,skin,scheme,mode,size,chat,compactPause,worldDefault,userOverride,effective,source,invalidWorld,invalidUser,effectiveOverrides}=state;
     // 0.116.0: overrides = the person's values over the world's defaults (as saved); adjustments = what the contrast guard limited, in words.
-    return {contract,skin,scheme,size,chat,compactPause,worldDefault,userOverride,effective,source,invalidWorld,invalidUser,
+    return {contract,skin,scheme,mode,size,chat,compactPause,worldDefault,userOverride,effective,source,invalidWorld,invalidUser,
       overrides:effectiveOverrides,adjustments:computeFor(state).result.notes.map(n=>n.message)};
   }
   function applyTo(root){
     if(!root?.style || typeof root.style.setProperty!=='function')throw new TypeError('Appearance target must be an application root');
-    const state=getState();const skin=findSkin(state.effective)||SKINS[0];
-    for(const [key,value] of Object.entries(skin.tokens))root.style.setProperty(key,value);
+    const state=getState();const {skin,tokens}=computeFor(state);
+    for(const [key,value] of Object.entries(tokens))root.style.setProperty(key,value);
     // Personal overrides (0.116.0): written on top of the skin, only the values that differ from the defaults; a value that went away is removed again.
     const {result}=computeFor(state);
     for(const [key,value] of Object.entries(result.vars))root.style.setProperty(key,value);
     const before=appliedVars.get(root);
-    if(before&&typeof root.style.removeProperty==='function')for(const key of before)if(!(key in result.vars)&&!(key in skin.tokens))root.style.removeProperty(key);
+    if(before&&typeof root.style.removeProperty==='function')for(const key of before)if(!(key in result.vars)&&!(key in tokens))root.style.removeProperty(key);
     appliedVars.set(root,new Set(Object.keys(result.vars)));
     if(root.dataset){
       const setAttr=(name,value)=>{if(value)root.dataset[name]=value;else delete root.dataset[name];};
@@ -400,7 +396,7 @@ export function createAppearanceController({getSetting,setSetting,currentUser,su
       setAttr('agMotion',result.attrs.motion);setAttr('agEffects',result.attrs.effects);setAttr('agContrast',result.attrs.contrast);
       root.dataset.agSkin=skin.id;
       // html[data-ag-scheme="dark|light"] is the skin's declared scheme, so a module's own look can follow Manager instead of the OS.
-      root.dataset.agScheme=skin.scheme;
+      root.dataset.agScheme=state.scheme;
       // html[data-ag-size="comfortable"] switches the kit's size tokens; compact is the default, so no attribute.
       if(state.size===DEFAULT_SIZE)delete root.dataset.agSize;else root.dataset.agSize=state.size;
       // html[data-ag-chat="on"] turns on styles/chat.css (the chat sidebar and messages); absent when the user switches it off.
@@ -415,7 +411,7 @@ export function createAppearanceController({getSetting,setSetting,currentUser,su
   function dispose(){closed=true;listeners.clear();if(typeof disposeSettings==='function')disposeSettings();}
   return Object.freeze({contract:APPEARANCE_CONTRACT,listSkins,getState,getAppearanceState,setWorldDefault,setUserOverride,
     listSliders:listOverrideSliders,getAdjustments,getOverrides:()=>getState().overrides,getWorldOverrides:()=>getState().worldOverrides,setOverrides,setOverride,resetOverride,resetOverrides,setWorldOverrides,resetWorldOverrides,exportPreset,importPreset,
-    listSizes:()=>listSizes(getState().size),setSize,setChat,setCompactPause,setPlayerSidebarTabs,migrateSidebarTabs,setPlayerHandoutsOnly,setPlayersFolderOnly,...flagSetters,setPlayerDockCorner,setAutoCollapseSeconds,applyTo,subscribe,refresh:emit,noteChange,dispose});
+    listSizes:()=>listSizes(getState().size),listModes:()=>listModes(getState().mode),setMode,setSize,setChat,setCompactPause,setPlayerSidebarTabs,migrateSidebarTabs,setPlayerHandoutsOnly,setPlayersFolderOnly,...flagSetters,setPlayerDockCorner,setAutoCollapseSeconds,applyTo,subscribe,refresh:emit,noteChange,dispose});
 }
 
 /** Foundry is the only settings authority. No client-storage or unregistered namespaces. */
@@ -428,6 +424,11 @@ export function registerAppearanceSettings({game,namespace,onSettingChange=()=>{
   game.settings.register(namespace,USER_SKIN_KEY,{
     name:'My Ashen Gate appearance',scope:'user',config:false,type:String,
     default:'',onChange:(value,options,userId)=>onSettingChange(USER_SKIN_KEY,value,typeof userId==='string'?userId:options?.userId)
+  });
+  game.settings.register(namespace,MODE_KEY,{
+    name:'Ashen Gate light or dark',hint:'Light, Dark, or Match system, on this device only.',
+    scope:'client',config:false,type:String,choices:{system:'Match system',light:'Light',dark:'Dark'},
+    default:DEFAULT_MODE,onChange:value=>onSettingChange(MODE_KEY,value)
   });
   game.settings.register(namespace,SIZE_KEY,{
     name:'Ashen Gate size',hint:'Comfortable makes text and controls larger on this device only.',
@@ -497,6 +498,7 @@ export function makeFoundryAppearanceController({game,namespace}){
   return createAppearanceController({
     currentUser:()=>game.user,
     getSetting:key=>game.settings.get(namespace,key),
+    systemScheme:()=>globalThis.matchMedia?.('(prefers-color-scheme: dark)')?.matches?'dark':(globalThis.matchMedia?.('(prefers-color-scheme: light)')?.matches?'light':null),
     setSetting:(key,value)=>game.settings.set(namespace,key,value),
     // Registered world/user Foundry settings invoke controller.refresh() on change.
     subscribeSettings:()=>()=>{}

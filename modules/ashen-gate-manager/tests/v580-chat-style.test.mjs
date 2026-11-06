@@ -10,7 +10,7 @@ const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const css=read('../styles/chat.css').replace(/\/\*[\s\S]*?\*\//g,'');
 const root=()=>({style:{setProperty(){}},dataset:{}});
 const ctl=(chat)=>createAppearanceController({currentUser:()=>({id:'u',isGM:false}),
-  getSetting:k=>k==='styleChat'?chat:(k==='worldSkin'?'ag-default':''),setSetting:async()=>{}});
+  getSetting:k=>k==='styleChat'?chat:(k==='worldSkin'?'ag-tiles':''),setSetting:async()=>{}});
 
 test('chat.css is listed in module.json after the kit',()=>{
   const m=JSON.parse(read('../module.json'));
@@ -47,7 +47,7 @@ test('styleChat is a client boolean, on by default, written as data-ag-chat, no 
   let r=root();ctl(true).applyTo(r);assert.equal(r.dataset.agChat,'on');
   r=root();ctl(undefined).applyTo(r);assert.equal(r.dataset.agChat,'on','unset reads as on');
   r=root();r.dataset.agChat='on';ctl(false).applyTo(r);assert.equal('agChat' in r.dataset,false);
-  assert.equal(r.dataset.agSkin,'ag-default');
+  assert.equal(r.dataset.agSkin,'ag-tiles');
 });
 test('collapseItemDescriptions closes only dnd5e collapsibles, only while chat styling is on',()=>{
   const el=()=>{const c=new Set();return {classList:{add:x=>c.add(x),has:x=>c.has(x)}};};

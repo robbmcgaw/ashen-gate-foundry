@@ -1,3 +1,3 @@
-/* Ashen Gate skin fonts: Tiles (ag-tiles). Lexend, SIL OFL 1.1 (fonts/tiles/OFL.txt), latin subset. Loaded by General Manager only while Tiles is the effective skin. */
-@font-face { font-family: "AG Lexend"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/tiles/lexend-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "AG Lexend"; font-style: normal; font-weight: 600; font-display: swap; src: url("fonts/tiles/lexend-latin-600-normal.woff2") format("woff2"); }
+/* Ashen Gate skin fonts: Tiles (ag-tiles). Onest and Albert Sans, SIL OFL 1.1 (fonts/tiles/OFL-*.txt), variable weight, latin subset. Loaded by General Manager only while Tiles is the effective skin. */
+@font-face { font-family: "AG Onest"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("fonts/tiles/onest-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "AG Albert Sans"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("fonts/tiles/albert-sans-latin-wght-normal.woff2") format("woff2"); }

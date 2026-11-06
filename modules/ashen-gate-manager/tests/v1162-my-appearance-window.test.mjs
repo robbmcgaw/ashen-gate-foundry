@@ -9,7 +9,7 @@ import {AP_TABS, tabsFor, knownTab, buildRows, buildContext, reportHtml, adjustH
 
 const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
 const settings = (isGM = false) => {
-  const store = new Map([['worldSkin', 'ag-default']]);
+  const store = new Map([['worldSkin', 'ag-tiles']]);
   const c = createAppearanceController({currentUser: () => ({id: 'u', isGM}), getSetting: k => store.get(k) ?? '', setSetting: async (k, v) => { store.set(k, v); }});
   return {c, store};
 };
@@ -26,7 +26,7 @@ test('rows: each section lists its own controls, a set value shows as changed, d
   const colours = buildRows(c, {tab: 'colours'});
   assert.deepEqual(colours.map(r => r.id), ['accentHue', 'accentSat', 'accentLight', 'surfaceShift', 'textShift']);
   assert.ok(colours.every(r => r.changed === false && r.isRange));
-  assert.equal(colours[0].value, 36, 'the Standard accent hue');
+  assert.equal(colours[0].value, 172, 'the Tiles accent hue (dark, the default mode)');
   assert.deepEqual(buildRows(c, {tab: 'type'}).map(r => r.id), ['fontScale', 'headingScale', 'lineScale', 'letterSpacing']);
   assert.deepEqual(buildRows(c, {tab: 'spacing'}).map(r => r.id), ['spaceScale', 'controlScale', 'radiusScale', 'controlRound', 'borderWidth', 'borderStrength', 'shadowStrength']);
   const acc = buildRows(c, {tab: 'accessibility'});

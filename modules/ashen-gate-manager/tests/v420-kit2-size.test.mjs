@@ -11,7 +11,7 @@ const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const VERSION='0.116.0';
 
 // One browser: client settings live per device, world/user settings are shared.
-function device(user,{world=new Map([['worldSkin','ag-default']]),client=new Map()}={}){
+function device(user,{world=new Map([['worldSkin','ag-tiles']]),client=new Map()}={}){
   const writes=[];
   const c=createAppearanceController({currentUser:()=>user,
     getSetting:k=>k===SIZE_KEY?client.get(k)??DEFAULT_SIZE:world.get(k)??'',
@@ -37,11 +37,11 @@ test('applyTo writes data-ag-size for comfortable and removes it for compact',as
   c.applyTo(r);assert.equal('agSize' in r.dataset,false,'compact is the kit default: no attribute');
   await c.setSize('comfortable');c.applyTo(r);assert.equal(r.dataset.agSize,'comfortable');
   await c.setSize('compact');c.applyTo(r);assert.equal('agSize' in r.dataset,false);
-  assert.equal(r.dataset.agSkin,'ag-default','skin attribute still written');
+  assert.equal(r.dataset.agSkin,'ag-tiles','skin attribute still written');
 });
 
 test('size is per device: a client setting, not shared through world or user settings',async()=>{
-  const world=new Map([['worldSkin','ag-default']]);
+  const world=new Map([['worldSkin','ag-tiles']]);
   const laptop=device({id:'robb',isGM:true},{world}),phone=device({id:'robb',isGM:true},{world});
   await phone.c.setSize('comfortable');
   assert.equal(phone.c.getState().size,'comfortable');assert.equal(laptop.c.getState().size,'compact');
@@ -131,10 +131,15 @@ test('kit 2: both size sets carry the same tokens; skins set the shape tokens; M
   // 2.6.0: the same numbers, written as calc(<n>px * var(--ag-*-scale)) so a person's scale multiplies them (1 by default)
   for(const [token,value] of [['--ag-control-h','max(24px, calc(28px * var(--ag-control-scale)))'],['--ag-radius-control','calc(999px * var(--ag-control-round))'],['--ag-radius-window','calc(16px * var(--ag-radius-scale))'],['--ag-radius-field','calc(10px * var(--ag-radius-scale))'],['--ag-row-h','calc(32px * var(--ag-control-scale))']])
     assert.ok(kit.includes(`${token}: ${value};`),token);
-  for(const [file,values] of [['moss-plum',{'--ag-radius-control':'calc(10px * var(--ag-control-round))','--ag-radius-window':'calc(22px * var(--ag-radius-scale))'}]]){
+  for(const [file,values] of [['tiles',{'--ag-radius-control':'calc(10px * var(--ag-control-round))','--ag-radius-window':'calc(18px * var(--ag-radius-scale))'}],['hairline',{'--ag-radius-control':'calc(6px * var(--ag-control-round))'}]]){
     const css=read(`../styles/skins/${file}.css`);
     for(const [t,value] of Object.entries(values))assert.ok(css.includes(`${t}: ${value};`),`${file} ${t}`);
-    assert.doesNotMatch(css,/\.ag-slot[^{]*\{[^}]*border-radius/,`${file}: slots stay circles`);
+  }
+  for(const file of ['tiles','pane','hairline','chrome-98','slab','broadsheet']){
+    const css=read(`../styles/skins/${file}.css`);
+    assert.ok(css.includes('--ag-radius-window:'),`${file} sets the window corner`);assert.ok(css.includes('--ag-radius-control:')||css.includes('--ag-radius:'),`${file} sets a control corner`);
+    // Slots stay circles in the rounded skins; Slab and Chrome 98 draw every control square on purpose.
+    if(!['slab','chrome-98'].includes(file))assert.doesNotMatch(css,/\.ag-slot[^{]*\{[^}]*border-radius/,`${file}: slots stay circles`);
   }
   assert.match(kit,/\.ag-slot \{[^}]*border-radius: 50%/);
   assert.doesNotMatch(read('../styles/manager.css'),/:root\{--ag-rarity/);

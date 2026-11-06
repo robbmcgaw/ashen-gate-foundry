@@ -56,11 +56,11 @@ test('0.104.0: api.playerAccess is gone, api.codex is the forwarder, and the sto
 // ---- GM-NV-06: GM Setup reads the world skin from its skin cards ----
 test('GM-NV-06: readGmSetupForm reads the checked skin card (and a plain select still works)', () => {
   const card = (id, on) => ({dataset: {agSkinValue: id}, on});
-  const cards = [card('ag-default', false), card('ag-parchment', true)];
+  const cards = [card('ag-tiles', false), card('ag-hairline', true)];
   const group = {querySelector: s => s === '[role="radio"][aria-checked="true"]' ? cards.find(c => c.on) ?? null : null};
   const form = {querySelector: s => s === '[data-ag-setup-skin]' ? group : null, querySelectorAll: () => []};
-  assert.equal(readGmSetupForm(form).worldSkin, 'ag-parchment');
-  assert.equal(readGmSetupForm({querySelector: s => s === '[data-ag-setup-skin]' ? {value: 'ag-moss-plum'} : null, querySelectorAll: () => []}).worldSkin, 'ag-moss-plum');
+  assert.equal(readGmSetupForm(form).worldSkin, 'ag-hairline');
+  assert.equal(readGmSetupForm({querySelector: s => s === '[data-ag-setup-skin]' ? {value: 'ag-pane'} : null, querySelectorAll: () => []}).worldSkin, 'ag-pane');
   assert.equal(readGmSetupForm({querySelector: () => null, querySelectorAll: () => []}).worldSkin, undefined, 'no control: the setting is left alone');
   assert.equal('codexAccess' in readGmSetupForm(form), false, 'GM Setup no longer holds the Codex switch');
 });
