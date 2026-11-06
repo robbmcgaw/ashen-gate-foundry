@@ -36,7 +36,7 @@ adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; doe
 
 /** Skill Trees: perk-assigned nodes, private GM definitions, GM-side unlocks that add the perk Item to the sheet. */
 const MODULE='ashen-gate-skill-trees';
-const VERSION='0.28.5';
+const VERSION='0.29.0';
 const SOCKET=`module.${MODULE}`;
 const {ApplicationV2,HandlebarsApplicationMixin,DialogV2}=foundry.applications.api;
 const STORAGE_FLAG='privateStore';
@@ -49,8 +49,6 @@ const REVEAL_FLAG='revealV1'; // per-character text of the progressive-tree node
 const ACCOUNTS_CONTRACT='ag-tree-accounts/1';
 const PROGRESS_HOOK='ashenGateSkillTrees.progressChanged';
 const CHECK_HOOK='ashenGateSkillTrees.checkProgress';
-/** Settings and records written by 0.15.0/0.16.0 (Strain and Cinders, now Ashen Gate | Cinders), kept readable for a one-time adopt. */
-const LEGACY_SETTINGS=['strainConfig','maxCindersPerActor','initialCinderPoints'];
 let instance=null;
 const openTreeWindows=new Set();
 const canOpenTrees=()=>playerAccessAllowed(game,MODULE);
@@ -763,12 +761,7 @@ function accountsApi(){
     setAccount:(actor,treeId,account)=>setAccountFor(actor,treeId,account),
     /** Perk Items a tree gave this character: [{itemId, perkId, treeId, nodeId, wallet}]. GM or the Actor's owner. */
     grants:actor=>{if(!actor)throw Error('No Actor');if(!game.user.isGM&&!actor.isOwner)throw Error('Actor access denied');
-      return Array.from(actor.items??[]).map(i=>({item:i,tag:grantOf(i)})).filter(x=>x.tag?.treeId).map(({item,tag})=>({itemId:item.id,perkId:tag.perkId??null,treeId:tag.treeId,nodeId:tag.nodeId,wallet:tag.wallet??null}));},
-    /** GM, read-only: what Skill Trees 0.15.0/0.16.0 saved for Strain and Cinders, for a one-time adopt by the module that owns them now. */
-    legacyData:()=>{gmOnly();
-      const settings=Object.fromEntries(LEGACY_SETTINGS.map(k=>[k,game.settings.get(MODULE,k)??null]));
-      return {registry:copy(gmPrivate()?.flags?.[MODULE]?.cinders??null),settings,
-        pointers:(game.actors?.contents??[]).filter(a=>Array.isArray(safeFlag(a,'cinders'))&&safeFlag(a,'cinders').length).map(a=>({actorId:a.id,pointers:copy(safeFlag(a,'cinders'))}))};}
+      return Array.from(actor.items??[]).map(i=>({item:i,tag:grantOf(i)})).filter(x=>x.tag?.treeId).map(({item,tag})=>({itemId:item.id,perkId:tag.perkId??null,treeId:tag.treeId,nodeId:tag.nodeId,wallet:tag.wallet??null}));}
   };
 }
 // Player unlocks: the active GM's client does the checks and the writes (players cannot be trusted to).
@@ -2163,8 +2156,6 @@ function open({treeId=null,actorId=null,resolve=false,tab=null}={}){
   return instance;
 }
 Hooks.once('init',()=>{
-  // 0.15.0/0.16.0 settings (Strain, Cinders): still registered, hidden, so their values stay readable for Ashen Gate | Cinders' adopt.
-  for(const key of LEGACY_SETTINGS)game.settings.register(MODULE,key,{scope:'world',config:false,type:key==='strainConfig'?Object:Number,default:null});
   Hooks.on('renderActorDirectory',addDirectoryLauncher);
   Hooks.on('closeApplicationV2',app=>{openTreeWindows.delete(app);if(instance===app)instance=null;});
   // Existing player-facing Skill Trees retains player access on upgrade.
