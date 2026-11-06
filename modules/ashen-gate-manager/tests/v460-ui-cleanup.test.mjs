@@ -160,13 +160,13 @@ test('GM-CO-01/02/05: kit split, kv, rows and cards replace the hand-rolled copi
   assert.doesNotMatch(css.replace(/\.agmanager-emblem\{[^}]*\}/, ''), /[^-]color:var\(--ag-(ok|danger|accent)\)/, 'no base tone colour as text (the header emblem icon aside)');
 });
 
-test('GM-NV-07: My Appearance has a standard header with Help; My Appearance saves Size with Save', () => {
+test('GM-NV-07: My Appearance has a standard header with Help; since 0.116.0 it applies at once, with Done and no Save or Cancel', () => {
   const my = read('../templates/my-appearance.hbs');
   const header = my.slice(0, my.indexOf('</header>'));
   assert.doesNotMatch(header, /<p>/, 'no subtitle');
-  assert.ok(header.indexOf('ag-version') < header.indexOf('data-ag-my-help'));
-  assert.match(my, /data-ag-my-cancel>Cancel<\/button><span class="ag-footer__status/);
-  assert.match(main, /async close\(options\)\{\s*if\(!\(await this\.guard\.confirm\(\)\)\)return this;/, 'My Appearance asks before dropping a pick');
+  assert.ok(header.indexOf('ag-version') < header.indexOf('data-ap-help'));
+  assert.match(my, /data-ap-done>Done<\/button>/); assert.doesNotMatch(my, /Save My Appearance|data-ag-my-cancel|data-ag-my-save/);
+  assert.match(my, /class="ag-footer__status[^"]*" role="status" data-ag-my-appearance-status/);
 });
 
 test('GM-NV-10: preview → apply flows say Apply (n)…, imports say Import (n)', () => {

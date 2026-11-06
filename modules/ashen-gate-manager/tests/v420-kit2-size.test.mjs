@@ -8,7 +8,7 @@ import {bindSkinPicker} from '../scripts/skin-picker.js';
 import {windowSize,COMFORTABLE_SCALE} from '../scripts/ag-html.mjs';
 
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
-const VERSION='0.115.1';
+const VERSION='0.116.0';
 
 // One browser: client settings live per device, world/user settings are shared.
 function device(user,{world=new Map([['worldSkin','ag-default']]),client=new Map()}={}){
@@ -86,13 +86,13 @@ test('Size switch: a two-option radiogroup in My Appearance with the agreed copy
     assert.match(t,new RegExp(`class="ag-segmented" role="radiogroup" aria-labelledby="ag-size-label-${key}"[^>]*data-ag-size-picker="${key}"`));
     assert.match(t,new RegExp(`\\{\\{#each ${list}\\}\\}<button type="button" role="radio" aria-checked=`));
     assert.match(t,/data-ag-size-value="\{\{id\}\}">\{\{label\}\}<\/button>/);
-    assert.match(t,/Comfortable makes text and controls larger on this device only\./);
+    assert.match(t,/Comfortable makes text and controls larger on this device\. The sliders below multiply on top of it\./);
   }
   const my=read('../templates/my-appearance.hbs');
   assert.ok(my.indexOf('data-ag-size-picker')>my.indexOf('data-ag-skin-picker="my"'),'under the skin cards');
   const main=read('../scripts/main.js');
-  assert.match(main,/bindSkinPicker\(root\.querySelector\('\[data-ag-size-picker="my"\]'\),value=>\{this\.sizeSelection=value;this\.guard\.markDirty\(\);\},\{valueKey:'agSizeValue'\}\)/);
-  assert.match(main,/if\(this\.sizeSelection&&this\.sizeSelection!==state\.size\)await appearanceController\.setSize\(this\.sizeSelection\);/);
+  assert.match(main,/bindSkinPicker\(root\.querySelector\('\[data-ag-size-picker="my"\]'\),value=>void this\.#setSize\(value\),\{valueKey:'agSizeValue'\}\)/);
+  assert.match(main,/await appearanceController\.setSize\(value\)/);
   assert.match(main,/listSizes:\(\)=>appearanceController\.listSizes\(\),\s*setSize:value=>appearanceController\.setSize\(value\)/);
 });
 

@@ -4,11 +4,16 @@
  * convenience. Only UI tokens are changed.
  */
 import { parseStoredPolicy, serializePolicy, policyFromLegacy, isEverything } from './sidebar-policy.js';
+import { listSliders, sanitizeOverrides, parseStored as parseOverrides, serializeOverrides, mergeOverrides, computeAppearance, exportPreset as exportPresetText, importPreset as importPresetText } from './appearance-overrides.js';
 export const APPEARANCE_CONTRACT = 'ag-appearance/1';
 // The provisional string Manager used before 0.111.0. Hub 0.76.2+ and Utilities 0.46.0+ accept both strings; this alias is exposed as
 // api.appearance.legacyContract for any older or third-party consumer that still matches the old string exactly.
 export const LEGACY_APPEARANCE_CONTRACT = 'ag-appearance/0.1-beta';
 export const WORLD_SKIN_KEY = 'worldSkin';
+// Personal appearance (0.116.0): a person's own slider and colour values as a JSON string, per device (client scope), and the GM's optional
+// world defaults for the same keys (world scope, GM only). A person's value wins over the world's, key by key. See appearance-overrides.js.
+export const USER_OVERRIDES_KEY = 'appearanceOverrides';
+export const WORLD_OVERRIDES_KEY = 'worldAppearanceOverrides';
 export const USER_SKIN_KEY = 'userSkin';
 // Kit 2 size set, per device (client scope). 'compact' is the kit default and writes no attribute.
 export const SIZE_KEY = 'uiSize';
@@ -149,6 +154,7 @@ export function createAppearanceController({getSetting,setSetting,currentUser,su
   if (![getSetting,setSetting,currentUser,subscribeSettings].every(x=>typeof x==='function'))
     throw new TypeError('Appearance settings/current user callbacks are required');
   const listeners=new Set();
+  const appliedVars=new WeakMap();
   // Values Foundry hands to a setting's onChange. On other clients game.settings.get can still return the previous
   // value at that moment, so a change is read from here first (this is what made players lag a change behind).
   const observed=new Map();
@@ -172,6 +178,8 @@ export function createAppearanceController({getSetting,setSetting,currentUser,su
   function readFlag(flag){const fallback=flag.default===true;try{const v=read(flag.key);return v===undefined||v===null?fallback:Boolean(v);}catch{return fallback;}}
   function readAutoCollapse(){try{const v=read(AUTO_COLLAPSE_KEY);return v===undefined||v===null||v===''?DEFAULT_AUTO_COLLAPSE_SECONDS:cleanAutoCollapse(v);}catch{return DEFAULT_AUTO_COLLAPSE_SECONDS;}}
   function readDockCorner(){try{const v=read(DOCK_CORNER_KEY);return Object.hasOwn(DOCK_CORNERS,v)?v:DEFAULT_DOCK_CORNER;}catch{return DEFAULT_DOCK_CORNER;}}
+  /** Unreadable or missing stored text is no overrides; reading never throws. */
+  function readOverrides(key){try{return parseOverrides(read(key));}catch{return {};}}
   function user(){const u=currentUser();if(!u?.id)throw new Error('Appearance requires an authenticated Foundry user');return u;}
   function listSkins(){return SKINS.map(publicSkin);}
   function getState(){
@@ -181,7 +189,8 @@ export function createAppearanceController({getSetting,setSetting,currentUser,su
     const worldDefault=findSkin(rawWorld)?rawWorld:DEFAULT_SKIN_ID;
     const userOverride=rawOverride && findSkin(rawOverride) ? rawOverride : null;
     const effective=userOverride??worldDefault;
-    return {contract:APPEARANCE_CONTRACT,worldDefault,userOverride,
+    const overrides=readOverrides(USER_OVERRIDES_KEY),worldOverrides=readOverrides(WORLD_OVERRIDES_KEY),effectiveOverrides=mergeOverrides(worldOverrides,overrides);
+    return {contract:APPEARANCE_CONTRACT,worldDefault,userOverride,overrides,worldOverrides,effectiveOverrides,
       effective,skin:effective,scheme:findSkin(effective)?.scheme??findSkin(DEFAULT_SKIN_ID).scheme,source:userOverride?'user':(findSkin(rawWorld)?'world':'fallback'),
       invalidWorld:Boolean(rawWorld&&!findSkin(rawWorld)),invalidUser:Boolean(rawOverride&&!findSkin(rawOverride)),
       size:readSize(),chat:readChat(),compactPause:readPause(),playerSidebarTabs:readTabs(),playerSidebarTabsSaved:readStoredTabs()!==null,playerHandoutsOnly:readHandouts(),playersFolderOnly:readPlayersFolder(),
@@ -263,6 +272,61 @@ export function createAppearanceController({getSetting,setSetting,currentUser,su
     if(!SIZES.includes(value))throw new TypeError('Unknown Ashen Gate size');
     await setSetting(SIZE_KEY,value);observed.set(SIZE_KEY,value);emit();return getState();
   }
+  /** The skin that is showing, with the computation of the person's overrides on top of it (what applyTo writes). */
+  function computeFor(state=getState()){
+    const skin=findSkin(state.effective)||SKINS[0];
+    return {skin,result:computeAppearance({tokens:skin.tokens,overrides:state.effectiveOverrides})};
+  }
+  /** Slider metadata for the skin that is showing: id, label, group, kind, min, max, step, unit, default, hint (choices for a choice). */
+  function listOverrideSliders(){const {skin}=computeFor();return listSliders({tokens:skin.tokens});}
+  /** The contrast guard's view of what is on screen: effective values, the reasons for any limit, and the contrast readout. */
+  function getAdjustments(){const {result}=computeFor();return {effective:result.effective,notes:result.notes,report:result.report,level:result.level,colours:result.colours};}
+  /**
+   * Any signed-in user may set their own values (per device). `patch` maps ids to values; null (or '') removes one. Unknown ids and bad values are dropped,
+   * numbers are clamped. persist:false only previews (every window updates, nothing is saved) so a slider can follow the pointer.
+   */
+  async function setOverrides(patch={},{persist=true}={}){
+    user();
+    const next={...readOverrides(USER_OVERRIDES_KEY)};
+    if(patch&&typeof patch==='object')for(const [id,value] of Object.entries(patch)){
+      if(value===null||value===undefined||value==='')delete next[id];else next[id]=value;
+    }
+    const text=serializeOverrides(next);
+    observed.set(USER_OVERRIDES_KEY,text);
+    if(persist)await setSetting(USER_OVERRIDES_KEY,text);
+    emit();return getState();
+  }
+  const setOverride=(id,value,options)=>setOverrides({[id]:value},options);
+  const resetOverride=(id,options)=>setOverrides({[id]:null},options);
+  async function resetOverrides(){user();observed.set(USER_OVERRIDES_KEY,'');await setSetting(USER_OVERRIDES_KEY,'');emit();return getState();}
+  /** GM only, enforced here (the setting is also restricted): the world's default values, which a person's own values override. */
+  async function setWorldOverrides(patch={},{persist=true}={}){
+    if(!user().isGM)throw new Error('Only GMs may set the Ashen Gate world appearance defaults');
+    const next={...readOverrides(WORLD_OVERRIDES_KEY)};
+    if(patch&&typeof patch==='object')for(const [id,value] of Object.entries(patch)){
+      if(value===null||value===undefined||value==='')delete next[id];else next[id]=value;
+    }
+    const text=serializeOverrides(next);
+    if(persist)await setSetting(WORLD_OVERRIDES_KEY,text);
+    observed.set(WORLD_OVERRIDES_KEY,text);emit();return getState();
+  }
+  async function resetWorldOverrides(){
+    if(!user().isGM)throw new Error('Only GMs may set the Ashen Gate world appearance defaults');
+    await setSetting(WORLD_OVERRIDES_KEY,'');observed.set(WORLD_OVERRIDES_KEY,'');emit();return getState();
+  }
+  /** A short JSON string a player can copy: their own values and the skin they chose (if they chose one). */
+  function exportPreset(){const state=getState();return exportPresetText(state.overrides,{skin:state.userOverride??undefined});}
+  /** Reads a pasted preset. apply:true (the default) saves its values and skin as this person's own; apply:false only validates it. Never throws. */
+  async function importPreset(text,{apply=true}={}){
+    const parsed=importPresetText(text,{knownSkins:SKINS.map(s=>s.id)});
+    if(!parsed.ok||!apply)return parsed;
+    try{
+      await setSetting(USER_OVERRIDES_KEY,serializeOverrides(parsed.values));observed.set(USER_OVERRIDES_KEY,serializeOverrides(parsed.values));
+      if(parsed.skin){await setSetting(USER_SKIN_KEY,parsed.skin);observed.set(USER_SKIN_KEY,parsed.skin);}
+      emit();
+    }catch(error){return {...parsed,ok:false,error:`The preset could not be saved: ${error?.message??error}`};}
+    return parsed;
+  }
   /**
    * Foundry calls a setting's onChange on every client. The world skin is the same for everyone, so its value is taken
    * as handed over (game.settings.get can still be stale then). The per-user skin is not: a change another user made
@@ -277,6 +341,13 @@ export function createAppearanceController({getSetting,setSetting,currentUser,su
       else observed.delete(key);
       emit();return;
     }
+    if(key===USER_OVERRIDES_KEY){
+      const me=currentUser()?.id;
+      if(userId&&me&&userId!==me)return;
+      if(typeof value==='string')observed.set(key,value);else observed.delete(key);
+      emit();return;
+    }
+    if(key===WORLD_OVERRIDES_KEY){if(typeof value==='string')observed.set(key,value);else observed.delete(key);emit();return;}
     if(key===CHAT_KEY){if(typeof value==='boolean')observed.set(key,value);else observed.delete(key);emit();return;}
     if(key===PLAYER_TABS_KEY){if(typeof value==='string')observed.set(key,value);else observed.delete(key);emit();return;}
     if(key===PAUSE_KEY||key===HIDE_JOURNALS_KEY||key===CHAT_ONLY_KEY||key===PLAYER_HANDOUTS_KEY||key===PLAYERS_FOLDER_KEY||key===HIDE_COMPENDIUMS_KEY){if(typeof value==='boolean')observed.set(key,value);else observed.delete(key);emit();return;}
@@ -290,14 +361,26 @@ export function createAppearanceController({getSetting,setSetting,currentUser,su
    * Dock owns (sidebar tabs, dock corner, auto-collapse, handouts filter, ...) stay in getState(), which Manager's own code uses.
    */
   function getAppearanceState(){
-    const {contract,skin,scheme,size,chat,compactPause,worldDefault,userOverride,effective,source,invalidWorld,invalidUser}=getState();
-    return {contract,skin,scheme,size,chat,compactPause,worldDefault,userOverride,effective,source,invalidWorld,invalidUser};
+    const state=getState();
+    const {contract,skin,scheme,size,chat,compactPause,worldDefault,userOverride,effective,source,invalidWorld,invalidUser,effectiveOverrides}=state;
+    // 0.116.0: overrides = the person's values over the world's defaults (as saved); adjustments = what the contrast guard limited, in words.
+    return {contract,skin,scheme,size,chat,compactPause,worldDefault,userOverride,effective,source,invalidWorld,invalidUser,
+      overrides:effectiveOverrides,adjustments:computeFor(state).result.notes.map(n=>n.message)};
   }
   function applyTo(root){
     if(!root?.style || typeof root.style.setProperty!=='function')throw new TypeError('Appearance target must be an application root');
     const state=getState();const skin=findSkin(state.effective)||SKINS[0];
     for(const [key,value] of Object.entries(skin.tokens))root.style.setProperty(key,value);
+    // Personal overrides (0.116.0): written on top of the skin, only the values that differ from the defaults; a value that went away is removed again.
+    const {result}=computeFor(state);
+    for(const [key,value] of Object.entries(result.vars))root.style.setProperty(key,value);
+    const before=appliedVars.get(root);
+    if(before&&typeof root.style.removeProperty==='function')for(const key of before)if(!(key in result.vars)&&!(key in skin.tokens))root.style.removeProperty(key);
+    appliedVars.set(root,new Set(Object.keys(result.vars)));
     if(root.dataset){
+      const setAttr=(name,value)=>{if(value)root.dataset[name]=value;else delete root.dataset[name];};
+      // html[data-ag-motion="reduce"], html[data-ag-effects="low"], html[data-ag-contrast="enhanced|maximum"]: present only while a person asked for them.
+      setAttr('agMotion',result.attrs.motion);setAttr('agEffects',result.attrs.effects);setAttr('agContrast',result.attrs.contrast);
       root.dataset.agSkin=skin.id;
       // html[data-ag-scheme="dark|light"] is the skin's declared scheme, so a module's own look can follow Manager instead of the OS.
       root.dataset.agScheme=skin.scheme;
@@ -314,6 +397,7 @@ export function createAppearanceController({getSetting,setSetting,currentUser,su
     if(closed)throw new Error('Appearance controller disposed');listeners.add(fn);return ()=>listeners.delete(fn);}
   function dispose(){closed=true;listeners.clear();if(typeof disposeSettings==='function')disposeSettings();}
   return Object.freeze({contract:APPEARANCE_CONTRACT,listSkins,getState,getAppearanceState,setWorldDefault,setUserOverride,
+    listSliders:listOverrideSliders,getAdjustments,getOverrides:()=>getState().overrides,getWorldOverrides:()=>getState().worldOverrides,setOverrides,setOverride,resetOverride,resetOverrides,setWorldOverrides,resetWorldOverrides,exportPreset,importPreset,
     listSizes:()=>listSizes(getState().size),setSize,setChat,setCompactPause,setPlayerSidebarTabs,migrateSidebarTabs,setPlayerHandoutsOnly,setPlayersFolderOnly,...flagSetters,setPlayerDockCorner,setAutoCollapseSeconds,applyTo,subscribe,refresh:emit,noteChange,dispose});
 }
 
@@ -336,6 +420,15 @@ export function registerAppearanceSettings({game,namespace,onSettingChange=()=>{
   game.settings.register(namespace,CHAT_KEY,{
     name:'Style chat with the Ashen Gate skin',
     scope:'client',config:false,type:Boolean,default:DEFAULT_CHAT,onChange:value=>onSettingChange(CHAT_KEY,value)
+  });
+  // Personal appearance values (0.116.0). A JSON string; the module validates it on every read, so a hand-edited value never breaks a window.
+  game.settings.register(namespace,USER_OVERRIDES_KEY,{
+    name:'My Ashen Gate appearance values',scope:'client',config:false,type:String,
+    default:'',onChange:(value,options,userId)=>onSettingChange(USER_OVERRIDES_KEY,value,typeof userId==='string'?userId:options?.userId)
+  });
+  game.settings.register(namespace,WORLD_OVERRIDES_KEY,{
+    name:'Ashen Gate world appearance defaults',scope:'world',config:false,restricted:true,type:String,
+    default:'',onChange:value=>onSettingChange(WORLD_OVERRIDES_KEY,value)
   });
   // Set in GM Setup, not Game Settings. restricted: Foundry itself also refuses a non-GM write.
   game.settings.register(namespace,PAUSE_KEY,{

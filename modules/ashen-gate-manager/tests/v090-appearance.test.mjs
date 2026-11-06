@@ -77,15 +77,17 @@ test('live settings change publishes updates; disposed controller unsubscribes',
 });
 test('registers world default as GM restricted and override as user scoped',()=>{
   const registered=[];registerAppearanceSettings({game:{settings:{register:(n,k,v)=>registered.push({n,k,v})}},namespace:'ashen-gate-manager'});
-  assert.equal(registered.length,21,'5 appearance + 4 sidebar tab (checklist and the three it replaced) + 2 directory filters + 8 player screen switches (0.107.0: + hideLaunchersWithDock) + dock corner + auto-collapse seconds');
+  assert.equal(registered.length,23,'5 appearance + 2 personal appearance values (0.116.0) + 4 sidebar tab (checklist and the three it replaced) + 2 directory filters + 8 player screen switches (0.107.0: + hideLaunchersWithDock) + dock corner + auto-collapse seconds');
   assert.equal(registered[0].v.scope,'world');assert.equal(registered[0].v.restricted,true);
   assert.equal(registered[1].v.scope,'user');assert.equal(registered[1].v.config,false);
   assert.equal(registered[2].k,'uiSize');assert.equal(registered[2].v.scope,'client');
+  const own=registered.find(r=>r.k==='appearanceOverrides'),world=registered.find(r=>r.k==='worldAppearanceOverrides');
+  assert.equal(own.v.scope,'client');assert.equal(own.v.config,false);assert.equal(world.v.scope,'world');assert.equal(world.v.restricted,true);
 });
 test('player-safe appearance template cannot reach Import, Library or Player Access controls',()=>{
   const text=readFileSync(new URL('../templates/my-appearance.hbs',import.meta.url),'utf8');
   const source=readFileSync(new URL('../scripts/main.js',import.meta.url),'utf8');
-  assert.match(text,/data-ag-my-save/);assert.doesNotMatch(text,/data-ag-action="apply"|data-ag-tab="import"|data-ag-tab="player-access"/);
+  assert.match(text,/data-ap-done/);assert.doesNotMatch(text,/data-ag-action="apply"|data-ag-tab="import"|data-ag-tab="player-access"/);
   // 0.45.0: every Manager menu is GM-only in Game Settings (players open My Appearance from Utilities).
   assert.doesNotMatch(source,/restricted:false/);assert.match(source,/restricted:true/);
   assert.match(source,/if\(!game\.user\?\.isGM\)throw new Error\('Only GMs can open the General Manager/);

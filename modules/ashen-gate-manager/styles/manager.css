@@ -243,7 +243,34 @@
 
 /* ---------- My Appearance (player-safe window) ---------- */
 .agm-my-appearance .window-content{padding:0;overflow:hidden}
-.agm-my-appearance-main{display:grid;align-content:start;gap:var(--ag-space-3);padding:var(--ag-space-4)}
+.agm-ap-body{padding:var(--ag-space-4)}
+.agm-ap-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(15rem,20rem);gap:var(--ag-space-4);align-items:start}
+.agm-ap-controls{display:grid;gap:var(--ag-space-3);align-content:start;min-width:0}
+.agm-ap-side{display:grid;gap:var(--ag-space-3);position:sticky;top:0;min-width:0}
+@container ag-window (max-width:40rem){.agm-ap-grid{grid-template-columns:minmax(0,1fr)}.agm-ap-side{position:static;order:-1}}
+.agm-ap-row{margin:0;gap:var(--ag-space-1)}
+.agm-ap-row > label{color:var(--ag-text)}
+.agm-ap-ctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(4.5rem,6rem) auto auto;align-items:center;gap:var(--ag-space-2)}
+.agm-ap-ctl > input[type="range"]{width:100%;min-width:0;min-height:var(--ag-control-h-sm)}
+.agm-ap-ctl--switch{display:flex;flex-wrap:wrap;justify-content:space-between}
+.agm-ap-num{width:100%}
+.agm-ap-unit{min-width:2ch;color:var(--ag-muted);font-size:var(--ag-text-sm)}
+.agm-ap-limit{padding-left:var(--ag-space-2);border-left:calc(var(--ag-border-w) * 3) solid var(--ag-info);color:var(--ag-text)}
+.agm-ap-choice{display:grid;gap:var(--ag-space-1);margin:0;padding:0;border:0}
+.agm-ap-choice > legend{padding:0;color:var(--ag-text);font-weight:600}
+.agm-ap-choice__item{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--ag-space-2);align-items:baseline;color:var(--ag-text);font-weight:400}
+.agm-ap-choice__item > small{grid-column:2}
+.agm-ap-hex{display:flex;flex-wrap:wrap;gap:var(--ag-space-3)}
+.agm-ap-hex__item{display:inline-flex;align-items:center;gap:var(--ag-space-2);font-size:var(--ag-text-sm)}
+.agm-ap-hex__swatch{display:inline-block;flex:none;width:var(--ag-icon-chip);height:var(--ag-icon-chip);border:var(--ag-border-w) solid var(--ag-border-strong);border-radius:50%;background:var(--ap-swatch)}
+.agm-ap-preview__body{display:grid;gap:var(--ag-space-3);min-width:0}
+.agm-ap-checks{display:grid;gap:var(--ag-space-1);margin:0;padding:0;list-style:none}
+.agm-ap-check{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--ag-space-1) var(--ag-space-2);align-items:center;font-size:var(--ag-text-sm)}
+.agm-ap-check__name{grid-column:1;grid-row:1}
+.agm-ap-check__ratio{grid-column:1;grid-row:2;font-variant-numeric:tabular-nums;white-space:nowrap}
+.agm-ap-check__need{color:var(--ag-muted)}
+.agm-ap-check .ag-badge{grid-column:2;grid-row:1 / span 2;align-self:center}
+.agm-ap-notes{margin:0;padding-left:var(--ag-space-4)}
 .agm-my-appearance-note{margin:0;color:var(--ag-muted);font-size:var(--ag-text-sm)}
 
 /* ---------- 0.45.0: Import tab folds, capped lists and the bottom message drawer ---------- */

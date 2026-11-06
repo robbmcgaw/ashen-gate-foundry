@@ -1,35 +1,105 @@
-<section class="agm-my-appearance-body ag-window">
+<section class="agm-my-appearance-body ag-window agm-ap" data-ap-mode="{{mode}}">
   <header class="ag-header">
-    <div class="ag-header__title"><h1><span class="ag-header__brand">Ashen Gate</span> | My Appearance</h1></div>
-    <div class="ag-header__meta"><span class="ag-version">v{{version}}</span><button type="button" class="ag-btn ag-btn--ghost ag-btn--sm" data-ag-my-help><i class="fa-solid fa-circle-question" aria-hidden="true"></i> Help</button></div>
+    <div class="ag-header__title"><h1><span class="ag-header__brand">Ashen Gate</span> | {{title}}</h1></div>
+    <div class="ag-header__meta"><span class="ag-version">v{{version}}</span><button type="button" class="ag-btn ag-btn--ghost ag-btn--sm" data-ap-help><i class="fa-solid fa-circle-question" aria-hidden="true"></i> Help</button></div>
   </header>
-  <div class="ag-scroll agm-my-appearance-main">
-    <div class="agm-skin-picker" role="radiogroup" aria-label="My appearance" data-ag-skin-picker="my">
-      <button type="button" role="radio" class="agm-skin-card agm-skin-card--inherit{{#if isInherit}} is-selected{{/if}}" aria-checked="{{#if isInherit}}true{{else}}false{{/if}}" tabindex="{{#if isInherit}}0{{else}}-1{{/if}}" data-ag-skin-value="" aria-describedby="ag-skin-inherit-desc">
-        <span class="agm-skin-card__name">Inherit world default</span>
-        <small id="ag-skin-inherit-desc" class="agm-skin-card__desc">Follow whatever the GM sets as the world default ({{worldDefault}}).</small>
-      </button>
-      {{#each skins}}<button type="button" role="radio" class="agm-skin-card{{#if selected}} is-selected{{/if}}{{#if current}} is-current{{/if}}" aria-checked="{{#if selected}}true{{else}}false{{/if}}" tabindex="{{#if selected}}0{{else}}-1{{/if}}" data-ag-skin-value="{{id}}" aria-describedby="ag-skin-desc-{{id}}"><span class="agm-swatch" aria-hidden="true">{{#each swatch}}<i style="background:{{this}}"></i>{{/each}}</span><span class="agm-skin-card__text"><span class="agm-skin-card__name">{{label}}</span><small id="ag-skin-desc-{{id}}" class="agm-skin-card__desc">{{description}}</small>{{#if current}}<small class="agm-skin-card__now">Showing now</small>{{/if}}</span></button>{{/each}}
+  <nav class="ag-tabs" role="tablist" aria-label="Appearance sections">
+    {{#each tabs}}<button type="button" role="tab" id="agm-ap-tab-{{id}}" class="{{#if selected}}is-active{{/if}}" aria-selected="{{#if selected}}true{{else}}false{{/if}}" aria-controls="agm-ap-panel" tabindex="{{tabindex}}" data-ap-tab="{{id}}">{{label}}</button>{{/each}}
+  </nav>
+  <div class="agm-ap-body ag-scroll" data-ap-scroll>
+    <div class="agm-ap-grid">
+      <section id="agm-ap-panel" class="agm-ap-controls" role="tabpanel" aria-labelledby="agm-ap-tab-{{tab}}" tabindex="-1">
+        {{#if isSkinTab}}
+        <div class="agm-skin-picker" role="radiogroup" aria-label="My appearance" data-ag-skin-picker="my">
+          <button type="button" role="radio" class="agm-skin-card agm-skin-card--inherit{{#if isInherit}} is-selected{{/if}}" aria-checked="{{#if isInherit}}true{{else}}false{{/if}}" tabindex="{{#if isInherit}}0{{else}}-1{{/if}}" data-ag-skin-value="" aria-describedby="ag-skin-inherit-desc">
+            <span class="agm-skin-card__name">Inherit world default</span>
+            <small id="ag-skin-inherit-desc" class="agm-skin-card__desc">Follow whatever the GM sets as the world default ({{worldDefault}}).</small>
+          </button>
+          {{#each skins}}<button type="button" role="radio" class="agm-skin-card{{#if selected}} is-selected{{/if}}{{#if current}} is-current{{/if}}" aria-checked="{{#if selected}}true{{else}}false{{/if}}" tabindex="{{#if selected}}0{{else}}-1{{/if}}" data-ag-skin-value="{{id}}" aria-describedby="ag-skin-desc-{{id}}"><span class="agm-swatch" aria-hidden="true">{{#each swatch}}<i style="background:{{this}}"></i>{{/each}}</span><span class="agm-skin-card__text"><span class="agm-skin-card__name">{{label}}</span><small id="ag-skin-desc-{{id}}" class="agm-skin-card__desc">{{description}}</small>{{#if current}}<small class="agm-skin-card__now">Showing now</small>{{/if}}</span></button>{{/each}}
+        </div>
+        <p class="agm-my-appearance-note">GM world default: <strong>{{worldDefault}}</strong> · Currently displayed: <strong data-ap-current-skin>{{effective}}</strong></p>
+        <div class="ag-field">
+          <label><input type="checkbox" data-ap-chat{{#if styleChat}} checked{{/if}}> Style the chat panel with this skin</label>
+          <small class="ag-field__hint">Restyles chat, roll cards and item cards on this device. Messages and buttons work as before.</small>
+        </div>
+        <fieldset class="ag-field" data-ag-module-looks>
+          <legend>Module looks</legend>
+          {{#each looks}}<div>
+            <label><input type="checkbox" data-ap-look="{{moduleId}}"{{#if checked}} checked{{/if}}{{#if disabled}} disabled{{/if}} aria-describedby="ag-look-hint-{{moduleId}}"> Use the {{label}} look</label>
+            <small id="ag-look-hint-{{moduleId}}" class="ag-field__hint">{{description}}{{#if reason}} {{reason}}{{/if}}</small>
+          </div>{{else}}<small class="ag-field__hint">No module offers its own look. A module that does will appear here.</small>{{/each}}
+        </fieldset>
+        {{else}}
+        {{#if isTypeTab}}
+        <div class="ag-field" data-ag-size-field="my">
+          <span id="ag-size-label-my">Size</span>
+          <div><div class="ag-segmented" role="radiogroup" aria-labelledby="ag-size-label-my" aria-describedby="ag-size-hint-my" data-ag-size-picker="my">{{#each sizes}}<button type="button" role="radio" aria-checked="{{#if selected}}true{{else}}false{{/if}}" tabindex="{{#if selected}}0{{else}}-1{{/if}}" data-ag-size-value="{{id}}">{{label}}</button>{{/each}}</div></div>
+          <small id="ag-size-hint-my" class="ag-field__hint">Comfortable makes text and controls larger on this device. The sliders below multiply on top of it.</small>
+        </div>
+        {{/if}}
+        {{#if isColoursTab}}
+        <div class="agm-ap-hex" aria-label="Colours in use">
+          <span class="agm-ap-hex__item"><i class="agm-ap-hex__swatch" data-ap-swatch="accent" style="--ap-swatch:{{colours.accent}}" aria-hidden="true"></i> Accent <code data-ap-hex="accent">{{colours.accent}}</code></span>
+          <span class="agm-ap-hex__item"><i class="agm-ap-hex__swatch" data-ap-swatch="surface" style="--ap-swatch:{{colours.surface}}" aria-hidden="true"></i> Background <code data-ap-hex="surface">{{colours.surface}}</code></span>
+          <span class="agm-ap-hex__item"><i class="agm-ap-hex__swatch" data-ap-swatch="text" style="--ap-swatch:{{colours.text}}" aria-hidden="true"></i> Text <code data-ap-hex="text">{{colours.text}}</code></span>
+        </div>
+        {{/if}}
+        {{#each rows}}
+        <div class="ag-field agm-ap-row" data-ap-row="{{id}}">
+          {{#if isRange}}
+          <label for="agm-ap-range-{{id}}">{{label}}</label>
+          <div class="agm-ap-ctl">
+            <input type="range" id="agm-ap-range-{{id}}" data-ap-range="{{id}}" min="{{min}}" max="{{max}}" step="{{step}}" value="{{value}}" aria-describedby="agm-ap-hint-{{id}}">
+            <input type="number" class="agm-ap-num" data-ap-number="{{id}}" min="{{min}}" max="{{max}}" step="{{step}}" value="{{valueText}}" inputmode="decimal" aria-label="{{label}} value">
+            <span class="agm-ap-unit" aria-hidden="true">{{unit}}</span>
+            <button type="button" class="ag-btn ag-btn--icon ag-btn--sm" data-ap-reset="{{id}}" aria-label="{{resetLabel}}" data-tooltip="{{resetLabel}}"{{#unless changed}} disabled{{/unless}}><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button>
+          </div>
+          {{/if}}
+          {{#if isChoice}}
+          <fieldset class="agm-ap-choice" aria-describedby="agm-ap-hint-{{id}}">
+            <legend>{{label}}</legend>
+            {{#each choices}}<label class="agm-ap-choice__item"><input type="radio" name="agm-ap-{{name}}" value="{{id}}" data-ap-choice="{{name}}"{{#if checked}} checked{{/if}}> <span>{{label}}</span><small class="ag-field__hint">{{hint}}</small></label>{{/each}}
+            <button type="button" class="ag-btn ag-btn--icon ag-btn--sm" data-ap-reset="{{id}}" aria-label="{{resetLabel}}" data-tooltip="{{resetLabel}}"{{#unless changed}} disabled{{/unless}}><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button>
+          </fieldset>
+          {{/if}}
+          {{#if isSwitch}}
+          <div class="agm-ap-ctl agm-ap-ctl--switch">
+            <label><input type="checkbox" data-ap-switch="{{id}}"{{#if checked}} checked{{/if}} aria-describedby="agm-ap-hint-{{id}}"> {{label}}</label>
+            <button type="button" class="ag-btn ag-btn--icon ag-btn--sm" data-ap-reset="{{id}}" aria-label="{{resetLabel}}" data-tooltip="{{resetLabel}}"{{#unless changed}} disabled{{/unless}}><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button>
+          </div>
+          {{/if}}
+          {{#if hint}}<small id="agm-ap-hint-{{id}}" class="ag-field__hint">{{hint}}</small>{{/if}}
+          <small class="ag-field__hint agm-ap-limit" data-ap-note="{{id}}"{{#unless note}} hidden{{/unless}}>{{note}}</small>
+        </div>
+        {{/each}}
+        {{/if}}
+      </section>
+      <aside class="agm-ap-side" aria-label="Preview and contrast">
+        <div class="ag-card ag-card--compact agm-ap-preview">
+          <div class="ag-card__head"><h2 class="ag-card__title">Preview</h2><span class="ag-badge ag-badge--accent">{{#if isWorld}}Applies to everyone now{{else}}Applies now{{/if}}</span></div>
+          <div class="agm-ap-preview__body" inert>
+            <div class="ag-tabs ag-tabs--sub" role="presentation"><span class="ag-tab is-active" aria-selected="true">Ledger</span><span class="ag-tab">Recipes</span><span class="ag-tab ag-tab--gm">Setup</span></div>
+            <div class="ag-btn-group"><span class="ag-btn ag-btn--primary">Save</span><span class="ag-btn">Cancel</span><span class="ag-btn ag-btn--ghost">Help</span><span class="ag-btn ag-btn--danger">Delete</span></div>
+            <div class="ag-form-grid"><div class="ag-field"><span>Name</span><input type="text" value="Sample" tabindex="-1" readonly></div><div class="ag-field"><span>Kind</span><select tabindex="-1"><option>First</option></select></div></div>
+            <div class="ag-cluster"><span class="ag-chip" aria-pressed="true">Ready</span><span class="ag-chip">All</span><span class="ag-badge ag-badge--ok">Ok</span><span class="ag-badge ag-badge--warn">Short</span><span class="ag-badge ag-badge--danger">Locked</span></div>
+            <ul class="ag-rows"><li class="ag-row is-selected"><span class="ag-row__main"><span class="ag-row__title">Selected row</span><span class="ag-row__meta">Secondary text</span></span></li><li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">Another row</span><span class="ag-row__meta">Secondary text</span></span></li></ul>
+            <div class="ag-meter" role="presentation"><span class="ag-meter__label">Progress</span><span class="ag-meter__value">60%</span><span class="ag-meter__track"><span class="ag-meter__fill" style="--ag-meter:60%"></span></span></div>
+          </div>
+        </div>
+        <div class="ag-card ag-card--compact">
+          <div class="ag-card__head"><h2 class="ag-card__title">Contrast</h2></div>
+          <div data-ap-report>{{{reportHtml}}}</div>
+          <div data-ap-adjust>{{{adjustHtml}}}</div>
+        </div>
+      </aside>
     </div>
-    <p class="agm-my-appearance-note">Your own look for every Ashen Gate window. It never changes GM tools or gameplay.</p>
-    <div class="ag-field" data-ag-size-field="my">
-      <span id="ag-size-label-my">Size</span>
-      <div><div class="ag-segmented" role="radiogroup" aria-labelledby="ag-size-label-my" aria-describedby="ag-size-hint-my" data-ag-size-picker="my">{{#each sizes}}<button type="button" role="radio" aria-checked="{{#if selected}}true{{else}}false{{/if}}" tabindex="{{#if selected}}0{{else}}-1{{/if}}" data-ag-size-value="{{id}}">{{label}}</button>{{/each}}</div></div>
-      <small id="ag-size-hint-my" class="ag-field__hint">Comfortable makes text and controls larger on this device only. Saved with Save My Appearance.</small>
-    </div>
-    <div class="ag-field">
-      <label><input type="checkbox" data-ag-chat-style{{#if styleChat}} checked{{/if}}> Style the chat panel with this skin</label>
-      <small class="ag-field__hint">Restyles chat, roll cards and item cards on this device. Messages and buttons work as before. Saved with Save My Appearance.</small>
-    </div>
-    <fieldset class="ag-field" data-ag-module-looks>
-      <legend>Module looks</legend>
-      {{#each looks}}<div>
-        <label><input type="checkbox" data-ag-module-look="{{moduleId}}"{{#if checked}} checked{{/if}}{{#if disabled}} disabled{{/if}} aria-describedby="ag-look-hint-{{moduleId}}"> Use the {{label}} look</label>
-        <small id="ag-look-hint-{{moduleId}}" class="ag-field__hint">{{description}}{{#if reason}} {{reason}}{{/if}}</small>
-      </div>{{else}}<small class="ag-field__hint">No module offers its own look. A module that does will appear here.</small>{{/each}}
-      <small class="ag-field__hint">On this device only. Saved with Save My Appearance.</small>
-    </fieldset>
-    <p class="agm-my-appearance-note">GM world default: <strong>{{worldDefault}}</strong> · Currently displayed: <strong>{{effective}}</strong></p>
   </div>
-  <footer class="ag-footer"><button type="button" class="ag-btn ag-btn--ghost" data-ag-my-cancel>Cancel</button><span class="ag-footer__status agm-my-appearance-note" role="status" data-ag-my-appearance-status>{{status}}</span><button type="button" class="ag-btn ag-btn--primary" data-ag-my-save>Save My Appearance</button></footer>
+  <footer class="ag-footer">
+    <button type="button" class="ag-btn ag-btn--danger" data-ap-reset-all{{#unless hasChanges}} disabled{{/unless}}>Reset all…</button>
+    <span class="ag-footer__status agm-my-appearance-note" role="status" data-ag-my-appearance-status>{{status}}</span>
+    <span class="ag-btn-group">
+      {{#if isPersonal}}<button type="button" class="ag-btn" data-ap-copy>Copy preset</button><button type="button" class="ag-btn" data-ap-paste>Paste preset…</button>{{/if}}
+      <button type="button" class="ag-btn ag-btn--primary" data-ap-done>Done</button>
+    </span>
+  </footer>
 </section>

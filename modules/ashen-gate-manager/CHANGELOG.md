@@ -1,3 +1,15 @@
+## 0.116.0 — 2026-11-06
+
+**My Appearance: make the look your own (sliders, colours, accessibility), applied at once.**
+
+- New sections in My Appearance: **Skin**, **Colours** (accent hue, saturation and lightness, background and text lightness), **Type & size** (text size, heading size, line height, letter spacing, plus the existing Compact and Comfortable size), **Spacing & shape** (padding and gaps, control height, corner radius, control corners, border width and strength, shadow strength) and **Accessibility** (Contrast boost, Reduce motion, Low effects). Every control has a number box, a reset arrow, and a live preview strip and contrast readout beside it. **Reset all…**, **Copy preset** and **Paste preset…** move your settings to another browser or to a friend.
+- Everything applies as you make it and is saved on this device; there is no Save or Cancel any more (skin, size, chat style and module looks included). Done closes the window.
+- Text stays readable: a setting that would drop text below 4.5:1 or control edges below 3:1 is limited, and the Contrast box and the slider say why. **Contrast boost** raises the targets in any skin (Boosted: text 7:1, edges 4.5:1; Maximum: 12:1 and 7:1 with 2px borders). **Low effects** turns off backdrop blur and glow and softens shadows.
+- GM Setup > General: **Set default look…** opens the same window for everyone's default values (text size, spacing, colours and so on); **Clear default look…** removes them. A player's own value always wins, key by key; the world skin is still chosen in the skin cards.
+- `api.appearance` gains `listSliders`, `getOverrides`, `setOverride(s)`, `resetOverride(s)`, `getAdjustments`, `exportPreset`, `importPreset` and the GM-only `getWorldOverrides`, `setWorldOverrides`, `resetWorldOverrides`; `getState()` adds `overrides` and `adjustments`. The contract stays `ag-appearance/1`; `<html>` gains `data-ag-motion`, `data-ag-effects` and `data-ag-contrast` while a person has asked for them. Details in docs/ui-ux-guidelines.md section 13b.
+- Two new settings: `appearanceOverrides` (client, one JSON string, validated on every read) and `worldAppearanceOverrides` (world, GM only). Nothing existing is changed or migrated; with no values set every window looks as before.
+- Tests are mocked: open My Appearance in Forge, drag a slider and watch a window change.
+
 ## 0.115.1 — 2026-11-06
 
 **Shared kit 2.6.0: padding, gaps, corners, borders, shadows, text and line sizes now follow personal appearance tokens.**

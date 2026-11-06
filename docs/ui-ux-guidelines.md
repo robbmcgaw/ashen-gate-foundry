@@ -365,7 +365,7 @@ device to Comfortable.
    OS preference or a list of ids), `data-ag-size`, `data-ag-chat`, `data-ag-pause`. A module with an optional look of its own
    declares `flags.ashen-gate.appearance.ownLook` in `module.json`, exposes `api.appearanceLook = {isOn, wants, setOn}`, and
    documents both in its README; General Manager lists it in My Appearance > Module looks (`scripts/check.mjs` enforces the
-   documentation). Modules accept `ag-appearance/1` and the older `ag-appearance/0.1-beta`.
+   documentation). Modules accept `ag-appearance/1` and the older `ag-appearance/0.1-beta`. Personal scales and settings are additions to the same contract (sections 13a and 13b).
 5. Test new UI in one dark and one light skin and at both sizes before release. [Apple Dark mode]
 
 ## 13a. Personal appearance tokens (kit 2.6.0, `ag-appearance/1` additions)
@@ -408,6 +408,30 @@ Rules for kit and module CSS:
 
 Contrast promises the guard keeps, at every setting: text 4.5:1 on all three surfaces (7:1 at Boosted, 12:1 at Maximum), control edges
 3:1 (4.5:1, 7:1), status colours 4.5:1, the focus ring 3:1, and `--ag-accent-contrast` text on `--ag-accent` at the text target.
+
+## 13b. Personal appearance in General Manager (0.116.0, `ag-appearance/1` additions)
+
+Contract: still `ag-appearance/1` (older modules keep working: the additions are optional attributes and API functions a module may ignore).
+
+- **Who and where.** Any user sets their own values in **My Appearance** (per device, client setting `appearanceOverrides`, one JSON string validated on every read).
+  The GM may also set **world defaults** for the same keys (world setting `worldAppearanceOverrides`, GM only, rejected in the controller and restricted in Foundry),
+  opened from GM Setup > General (**Set default look…**). A person's own value wins over the world's, key by key, and the world's wins over the skin's.
+- **What reaches `<html>`.** Only values that differ from the default: the scale tokens of section 13a, colour tokens derived from the skin, and the attributes
+  `data-ag-motion="reduce"`, `data-ag-effects="low"`, `data-ag-contrast="enhanced|maximum"` (absent otherwise). Nothing is copied onto module content.
+- **Contrast guard.** A value that would drop text below its target or control edges below theirs is limited (the stored request is kept), and the window says why in the
+  slider's own note and in the **Contrast** box. Targets: Standard text 4.5:1, edges 3:1; **Contrast boost** Boosted 7:1 and 4.5:1; Maximum 12:1 and 7:1 with 2px borders.
+  Status colours stay 4.5:1, the focus ring 3:1 (never below the target of the level).
+- **Reduce motion** sets `data-ag-motion="reduce"` and zero `--ag-dur*`; the system `prefers-reduced-motion` is always respected as well. **Low effects** sets
+  `data-ag-effects="low"` and `--ag-effects: 0` (a skin multiplies backdrop blur and glow by it) and caps shadow strength.
+- **Decisions this serves (Robb, 2026-11-06).** The skin set will become Tiles (default, compact), Pane, Hairline, Chrome 98, Slab and Broadsheet; Standard, Parchment,
+  High Contrast and Moss Plum retire later and a saved id for a retired skin already reads as the default. **Contrast boost** replaces the High Contrast skin as the
+  accessible option, in every skin. **Low effects** is how Pane (glass) stays usable on slow machines. Fonts bundled with a skin are approved: they ship in the module
+  with their OFL licence texts (check.mjs already requires the licence beside any font file). The skins themselves are a later phase; the settings and tokens above are ready for them.
+- **API** (`api.appearance`): `listSliders`, `getOverrides`, `setOverride(s)`, `resetOverride(s)`, `getAdjustments`, `exportPreset`, `importPreset`, and GM-only
+  `getWorldOverrides`, `setWorldOverrides`, `resetWorldOverrides`. `getState()` also carries `overrides` and `adjustments`. Presets are a small JSON string
+  (`{"ag":"appearance-preset","v":1,"skin"?,"values":{...}}`) that import validates: unknown keys are skipped with a warning, numbers clamped, junk refused.
+- **Window rules.** My Appearance applies at once: every control carries the "Applies now" badge in the preview card, there is no Save or Cancel, sliders preview while
+  they move and save when released, a re-render keeps the scroll position and the focused control, and Reset all asks first. It is not a draft form (section 6.8).
 
 ## 14. Use the kit
 
