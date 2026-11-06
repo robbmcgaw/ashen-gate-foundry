@@ -192,7 +192,7 @@ const bard=makeActor('bard','[TEST] Bard','u1',[profItem('bart','[TEST] Artistry
 const smith=makeActor('smith','[TEST] Smith','u2',[profItem('salch','[TEST] Alchemy','PROF-TEST-ALCHEMY'),held('sherb','[TEST] Herb',src('MAT-TEST-HERB','Material'),2)],['REC-TEST-SALVE'],
   {skills:{},tools:{alchemist:{value:1,total:4}},abilities:{int:{mod:2}}});
 const actors=[bard,smith];
-const mod={active:true,version:'0.48.8',get api(){return api},set api(v){api=v}};
+const mod={active:true,version:'0.49.0',get api(){return api},set api(v){api=v}};
 globalThis.game={user:gm,users:{contents:users,get:id=>users.find(u=>u.id===id)},items:{contents:world,get:world.get},actors:{contents:actors,get:id=>actors.find(a=>a.id===id)},
   socket:{emit(){},on(){}},modules:{get:id=>id==='ashen-gate-profession-ledger'?mod:undefined},
   settings:{register(){},registerMenu(){},get:(i,k)=>values[k],set:async(i,k,v)=>{values[k]=v;}}};
@@ -314,7 +314,7 @@ test('Complete activity is disabled and refused without the tool; owned tool or 
     game.user=alice;
     // Missing: a real disabled button, the reason as visible text, linked by aria-describedby; the existing badge stays.
     let row=await card('Letter Home');
-    assert.match(row,/<button type="button" class="ag-btn" disabled aria-describedby="(agl-need-[a-z0-9]+)"><i[^>]*><\/i> Complete activity<\/button><span class="agl-reason" id="\1">Needs Calligrapher’s Supplies<\/span>/);
+    assert.match(row,/<button type="button" class="ag-btn is-blocked" aria-disabled="true" aria-describedby="(agl-need-[a-z0-9]+)" data-tooltip="Needs Calligrapher’s Supplies"[^>]*><i[^>]*><\/i> Complete activity<\/button><span class="agl-reason" id="\1">Needs Calligrapher’s Supplies<\/span>/);
     assert.doesNotMatch(row,/data-action="complete-activity"/);assert.match(row,/doesn’t have this/);
     const before=chats.length;
     await assert.rejects(()=>_test.performAction('complete-activity',{id:'REC-TEST-LETTER',actorId:'scribe'}),/Needs Calligrapher’s Supplies \(\[TEST\] Scribe doesn’t have it\)\./);
@@ -323,7 +323,7 @@ test('Complete activity is disabled and refused without the tool; owned tool or 
     // The GM is blocked the same way (there is no GM override).
     game.user=gm;await assert.rejects(()=>_test.performAction('complete-activity',{id:'REC-TEST-LETTER',actorId:'scribe'}),/Needs Calligrapher’s Supplies/);game.user=alice;
     // Instrument group: any one instrument, said as a list.
-    row=await card('Anthem');assert.match(row,/disabled aria-describedby[\s\S]*?class="agl-reason" id="[^"]+">Needs one of: Any musical instrument|Needs Any musical instrument/);
+    row=await card('Anthem');assert.match(row,/aria-disabled="true" aria-describedby[\s\S]*?class="agl-reason" id="[^"]+">Needs one of: Any musical instrument|Needs Any musical instrument/);
     // Owned tool Item enables it, and it works.
     scribe.items.push(held('scal','Calligrapher’s Supplies',{},1,{type:'tool'}));
     row=await card('Letter Home');assert.match(row,/data-action="complete-activity" data-id="REC-TEST-LETTER" data-actor="scribe"/);assert.doesNotMatch(row,/Needs Calligrapher/);

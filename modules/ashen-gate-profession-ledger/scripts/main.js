@@ -42,7 +42,7 @@ import {adoptDock} from './ag-dock-register.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const ID='ashen-gate-profession-ledger';
-const VERSION='0.48.8';
+const VERSION='0.49.0';
 const MAX_PROFESSION_LEVEL=16;
 /** Called on the GM client whenever a gather or craft chat card offers an XP award. Nothing listens yet:
  * this is the seam for later automation. Payload: {kind, actorId, professionId, professionName, suggested, messageId, ...};
@@ -1493,6 +1493,12 @@ function recipeToggleClick(button){
   setRecipeCards([[card.dataset.recipeCard,open]]);
   return true;
 }
+/** 0.49.0: a Craft-style button that cannot be used. aria-disabled (not disabled) so it keeps focus and its tooltip; it has no data-action, so a click does nothing.
+ * `reason` is its accessible description and tooltip; `visible` (default true) also prints it beside the button. */
+function blockedButton(icon,label,reason,id,{visible=true}={}){
+  return `<button type="button" class="ag-btn is-blocked" aria-disabled="true" aria-describedby="${id}" ${tip(reason)}><i class="fa-solid ${icon}" aria-hidden="true"></i> ${label}</button>`
+    +(visible?`<span class="agl-reason" id="${id}">${esc(reason)}</span>`:`<span class="ag-sr-only" id="${id}">${esc(reason)}</span>`);
+}
 function recipeRow(recipe,lib,{actor=null,craft=null,knownBy=[],foundBy=[],showStatus=true,learnItem=null,available=true,favorite=null,knownCount=false,collapsible=false}={}){
   const gm=game.user.isGM;
   const result=craft?.result??resultDocument(recipe);
@@ -1519,28 +1525,30 @@ function recipeRow(recipe,lib,{actor=null,craft=null,knownBy=[],foundBy=[],showS
   if(craft&&actor&&gmApplied){
     const missingOwn=craft.plan.requirements.filter(r=>r.own<r.required).map(r=>`${r.required-r.own} × ${r.name}`).join(', ');
     const itemBlock=bringBlocker(recipe.bring,bringCandidates(actor,recipe.bring),actor.name),needId=`agl-need-${ctxKey(`${recipe.id}:${actor.id}`)}`;
-    const button=(attrs='disabled')=>`<button type="button" class="ag-btn" ${attrs}><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Request enchanting…</button>`;
     const why=craft.blockers[0]||(missingOwn?`Missing ${missingOwn}`:'')||itemBlock;
+    // 0.49.0: "Missing …" is told by the Needs list when the card is open, so it is only the button's description.
     if(!owned(actor))actions='';
-    else if(why)actions=`${button(`disabled aria-describedby="${needId}"`)}<span class="agl-reason" id="${needId}">${esc(why)}</span>`;
-    else actions=button(`data-action="request-enchanting" data-id="${esc(recipe.id)}" data-actor="${esc(actor.id)}"`);
+    else if(why)actions=blockedButton('fa-wand-magic-sparkles','Request enchanting…',why,needId,{visible:!craft.blockers[0]&&!missingOwn});
+    else actions=`<button type="button" class="ag-btn" data-action="request-enchanting" data-id="${esc(recipe.id)}" data-actor="${esc(actor.id)}"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Request enchanting…</button>`;
   }
   // 0.28.0: an activity has Complete activity in place of Craft (no materials to check).
   else if(craft&&actor&&activity){
     const toolBlock=activityToolBlocker(recipe,actor),needId=`agl-need-${ctxKey(`${recipe.id}:${actor.id}`)}`;
-    const button=(attrs='disabled')=>`<button type="button" class="ag-btn" ${attrs}><i class="fa-solid fa-masks-theater" aria-hidden="true"></i> Complete activity</button>`;
-    if(craft.blockers.length)actions=`${owned(actor)?button():''}<span class="agl-reason">${esc(craft.blockers[0])}</span>`;
-    else if(toolBlock)actions=`${owned(actor)?button(`disabled aria-describedby="${needId}"`):''}<span class="agl-reason" id="${needId}">${esc(toolBlock)}</span>`;
-    else if(owned(actor))actions=button(`data-action="complete-activity" data-id="${esc(recipe.id)}" data-actor="${esc(actor.id)}"`);
+    const label='Complete activity',icon='fa-masks-theater';
+    if(craft.blockers.length)actions=owned(actor)?blockedButton(icon,label,craft.blockers[0],needId):`<span class="agl-reason">${esc(craft.blockers[0])}</span>`;
+    else if(toolBlock)actions=owned(actor)?blockedButton(icon,label,toolBlock,needId):`<span class="agl-reason" id="${needId}">${esc(toolBlock)}</span>`;
+    else if(owned(actor))actions=`<button type="button" class="ag-btn" data-action="complete-activity" data-id="${esc(recipe.id)}" data-actor="${esc(actor.id)}"><i class="fa-solid ${icon}" aria-hidden="true"></i> ${label}</button>`;
   }else if(craft&&actor){
     const {blockers,plan}=craft;
     const missing=plan.missing.map(m=>`${m.missing} × ${m.name}`).join(', ');
     // 0.26.2: a blocked recipe still shows its (disabled) Craft button beside the reason, like a recipe missing materials.
-    if(blockers.length)actions=`${owned(actor)?'<button type="button" class="ag-btn" disabled><i class="fa-solid fa-hammer" aria-hidden="true"></i> Craft</button>':''}<span class="agl-reason">${esc(blockers[0])}</span>`;
+    const needId=`agl-need-${ctxKey(`${recipe.id}:${actor.id}`)}`;
+    if(blockers.length)actions=owned(actor)?blockedButton('fa-hammer','Craft',blockers[0],needId):`<span class="agl-reason">${esc(blockers[0])}</span>`;
     else if(!owned(actor))actions='';
     else if(plan.ownReady)actions=`<button type="button" class="ag-btn" data-action="craft" data-id="${esc(recipe.id)}" data-actor="${esc(actor.id)}"><i class="fa-solid fa-hammer" aria-hidden="true"></i> Craft</button>`;
     else if(plan.ready)actions=`<button type="button" class="ag-btn" data-action="craft" data-id="${esc(recipe.id)}" data-actor="${esc(actor.id)}"><i class="fa-solid fa-hand-holding" aria-hidden="true"></i> Craft — ask the party</button><span class="agl-reason">Uses ${esc([...new Set(plan.foreign.map(a=>a.actorName))].join(', '))}’s materials</span>`;
-    else actions=`<button type="button" class="ag-btn" disabled><i class="fa-solid fa-hammer" aria-hidden="true"></i> Craft</button><span class="agl-reason">Missing ${esc(missing)}</span>`;
+    // 0.49.0: "Missing …" is not printed on the card (the open card lists each ingredient with what is on hand); it is the button's description and tooltip.
+    else actions=blockedButton('fa-hammer','Craft',`Missing ${missing}`,needId,{visible:false});
   }
   if(learnItem&&actor)actions=learnControl(actor,learnItem,{available});
   const gp=extraCostText(recipe);
@@ -1583,7 +1591,7 @@ function recipeRow(recipe,lib,{actor=null,craft=null,knownBy=[],foundBy=[],showS
     ${recipeTextHtml(recipe,{gmNote:Boolean(craft)&&!gmApplied})}`;
   // 0.37.2: on the Individual tab the details fold like the Party's, but the tool or station line (with any "missing" warning) stays visible beside the head.
   const requirementLine=fx?'':craft||learnItem?requirementHTML(craftRequirement(recipe,craft?actor:null),craft?actor:null):'';
-  const tags=`<span class="agl-recipe-badges">${gmApplied?badge('Enchantment'):activity?badge('Activity'):''}${tierBadge(tierLabel(recipe.tier),esc)}${fx?.family?badge(EFFECT_FAMILIES[fx.family]).replace('class="ag-badge','class="ag-badge agl-family'):''}${effort?`<span class="ag-badge agl-effort"><i class="fa-regular fa-clock" aria-hidden="true"></i> ${esc(effort)}</span>`:''}</span>`;
+  const tags=`<div class="agl-recipe-badges">${gmApplied?badge('Enchantment'):activity?badge('Activity'):''}${tierBadge(tierLabel(recipe.tier),esc)}${fx?.family?badge(EFFECT_FAMILIES[fx.family]).replace('class="ag-badge','class="ag-badge agl-family'):''}${effort?`<span class="ag-badge agl-effort"><i class="fa-regular fa-clock" aria-hidden="true"></i> ${esc(effort)}</span>`:''}</div>`;
   const star=favorite&&actor?favButton({kind:'recipe',id:recipe.id,actor,name:recipe.name,on:favorite.on}):'';
   const detailsHtml=fx&&!compact?`${fxHtml}${fxExtra?`<details class="agl-recipe-more"><summary>Details</summary><div class="agl-recipe-body">${fxExtra}</div></details>`:''}`
     :compact?`<details class="agl-recipe-more"><summary>Details</summary><div class="agl-recipe-body">${bodyHtml}</div></details>`
@@ -1593,18 +1601,18 @@ function recipeRow(recipe,lib,{actor=null,craft=null,knownBy=[],foundBy=[],showS
     const ck=recipeCardKey(actor.id,recipe.id),open=recipeCardOpen(actor.id,recipe.id),fid=`agl-rc-${ck.replace(/\./g,'-')}`;
     return `<article class="ag-card agl-recipe-row agl-recipe-card${open?'':' is-collapsed'}" data-recipe-search="${esc(search)}" data-recipe-card="${ck}" data-stored-open="${open?1:0}">
     <div class="agl-recipe-head">
-      <div class="agl-recipe-title">${star}<button type="button" class="agl-recipe-toggle" data-action="recipe-toggle" aria-expanded="${open}" aria-controls="${fid}"><i class="fa-solid fa-chevron-down agl-recipe-chev" aria-hidden="true"></i><strong>${esc(recipe.name)}</strong></button>
-        ${tags}</div>
-      <div class="agl-recipe-actions">${actions}</div>
+      <div class="agl-recipe-title">${star}<button type="button" class="agl-recipe-toggle" data-action="recipe-toggle" aria-expanded="${open}" aria-controls="${fid}"><i class="fa-solid fa-chevron-down agl-recipe-chev" aria-hidden="true"></i><strong>${esc(recipe.name)}</strong></button></div>
+      ${tags}
+      ${actions?`<div class="agl-recipe-actions">${actions}</div>`:''}
     </div>
     <div class="agl-recipe-full" id="${fid}"${open?'':' hidden'}>${detailsHtml}${statusHtml}</div>
   </article>`;
   }
   return `<article class="ag-card agl-recipe-row" data-recipe-search="${esc(search)}">
     <div class="agl-recipe-head">
-      <div class="agl-recipe-title">${star}${learnItem?'<i class="fa-solid fa-scroll agl-recipe-mark" aria-hidden="true"></i>':''}<strong>${esc(recipe.name)}</strong>
-        ${tags}</div>
-      <div class="agl-recipe-actions">${actions}</div>
+      <div class="agl-recipe-title">${star}${learnItem?'<i class="fa-solid fa-scroll agl-recipe-mark" aria-hidden="true"></i>':''}<strong>${esc(recipe.name)}</strong></div>
+      ${tags}
+      ${actions?`<div class="agl-recipe-actions">${actions}</div>`:''}
     </div>
     ${detailsHtml}
     ${statusHtml}
@@ -1784,11 +1792,13 @@ function favJumpClick(button){
 function professionCard(actor,p,{lastAward=null,favorite=null}={}){
   const gm=game.user.isGM;
   const flash=lastAward&&lastAward.actorId===actor.id&&lastAward.profId===p.sourceId;
-  const value=`${p.xp} XP${p.toNext!==null?` · ${p.toNext} XP to level ${p.level+1}`:' · maximum level'}`;
+  // 0.49.0: the bar reads "current XP | bar | target XP" (or the total and "Max level"); the old "N XP to level N+1" text and the
+  // "No XP awarded yet." line are gone, because the numbers beside the bar already say both. The fill matches those two numbers.
+  const target=p.toNext===null?null:p.xp+p.toNext,fill=target===null?100:Math.min(100,Math.round(100*p.xp/Math.max(1,target)));
+  const label=target===null?`${p.name} XP: ${p.xp}, maximum level`:`${p.name} XP: ${p.xp} of ${target} toward level ${p.level+1}`;
   return `<div class="ag-card agl-prof ${flash?'agl-flash':''}">
-    <div class="agl-prof-head">${favorite?favButton({kind:'profession',id:p.sourceId,actor,name:p.name,on:favorite.on}):''}<strong class="agl-prof-name" data-tooltip="${esc(p.name)}">${esc(p.name)}</strong><span class="agl-prof-badges">${badge(`Level ${p.level}`,'ok')}${gm&&p.draft?badge('Draft','warn'):''}${flash?badge(`+${lastAward.points} XP`,'recipe'):''}</span></div>
-    <div class="ag-meter ag-meter--ok"><span class="ag-meter__label">${tierBadge(p.tier,esc)}</span><span class="ag-meter__value">${esc(value)}</span><span class="ag-meter__track" role="progressbar" aria-label="${esc(p.name)} XP" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.percent}" aria-valuetext="${esc(value)}" style="--ag-meter:${p.percent}%"><span class="ag-meter__fill"></span></span></div>
-    ${p.tracked?'':'<div class="agl-sub">No XP awarded yet.</div>'}
+    <div class="agl-prof-head">${favorite?favButton({kind:'profession',id:p.sourceId,actor,name:p.name,on:favorite.on}):''}<strong class="agl-prof-name" data-tooltip="${esc(p.name)}">${esc(p.name)}</strong><span class="agl-prof-badges">${badge(`Level ${p.level}`,'ok')}${tierBadge(p.tier,esc)}${gm&&p.draft?badge('Draft','warn'):''}${flash?badge(`+${lastAward.points} XP`,'recipe'):''}</span></div>
+    <div class="ag-meter ag-meter--ok agl-xp"><span class="ag-meter__value agl-xp__now" aria-hidden="true">${p.xp} XP</span><span class="ag-meter__track agl-xp__track" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${target===null?Math.max(1,p.xp):target}" aria-valuenow="${p.xp}" aria-valuetext="${esc(label)}" style="--ag-meter:${fill}%"><span class="ag-meter__fill"></span></span><span class="ag-meter__value agl-xp__goal" aria-hidden="true">${target===null?'Max level':`${target} XP`}</span></div>
     ${skillTreesApi()&&owned(actor)?`<div class="agl-prof-actions"><button type="button" class="ag-btn ag-btn--sm" data-action="skilltree" data-id="${esc(p.sourceId)}" data-actor="${esc(actor.id)}"><i class="fa-solid fa-diagram-project" aria-hidden="true"></i> Open skill tree…</button></div>`:''}
     ${gm?xpPanel(actor,p):''}
   </div>`;
@@ -4030,7 +4040,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
       ${body}</section>`;
   }
   _help(){return `
-    <p><strong>Individual:</strong> your character’s crafting bench: professions with level and XP, materials, recipe items you can learn, and known recipes. <em>Craft</em> checks you know the recipe and have the materials, uses them up and puts the crafted item in your inventory, with a chat card. If a party member has what you’re missing, <em>Craft — ask the party</em> asks their owner on their screen; any decline cancels and nothing is used.</p>
+    <p><strong>Individual:</strong> your character’s crafting bench: professions with level and XP, materials, recipe items you can learn, and known recipes. <em>Craft</em> checks you know the recipe and have the materials, uses them up and puts the crafted item in your inventory, with a chat card. If a party member has what you’re missing, <em>Craft — ask the party</em> asks their owner on their screen; any decline cancels and nothing is used. A greyed-out <em>Craft</em> says why when you hover or focus it; open the card to see each ingredient and how many you have. Each profession shows a bar with your XP on the left and the XP for the next level on the right (<em>Max level</em> at the top).</p>
     <p><strong>Favorites:</strong> the star on a profession pins it to the top of your list; the star on a known recipe moves it to the top of its profession and adds it to <em>Favorite recipes</em> under your professions (select a name there to jump to the card). <em>Favorites only</em> above Known recipes hides every other recipe. Favorites belong to each character; only that character’s owners and the GM can change them. Nothing else changes.</p>
     <p><strong>Learn:</strong> a recipe item in your inventory has a Learn button. Learning uses up one recipe item and the recipe stays known.</p>
     <p><strong>Party:</strong> every party member’s materials and recipes, by player or by profession.</p>

@@ -1,3 +1,12 @@
+## 0.49.0 — 2026-11-06
+
+Recipe and profession cards: calmer layout, less repeated text.
+- **Recipe cards** (Individual, Tidy5e sheet tab, Character Hub embed, Party and Catalog): the same layout open or shut, from a narrow Hub column to a wide window. Row 1 is the star, the expand arrow and the name (the name wraps, it is never cut off); row 2 is the chips (tier, effort, kind) on their own line, wrapping among themselves; row 3 is the action, on the right at a steady height. In a very narrow card the button fills the row.
+- **"Missing 1 × Iron Ore Bundle" is gone from the collapsed card.** The open card already lists each ingredient with how many are on hand. A Craft that cannot be used is now an aria-disabled button (it keeps keyboard focus) that carries the reason as its tooltip and as a description read out by screen readers. Other reasons (tier, tool, fee, "Uses ...'s materials") are still printed beside the button, and are also its description.
+- **Profession cards:** the XP bar is taller, with the current XP on its left and the XP for the next level on its right (the total and "Max level" at the top). It is a named progress bar ("Archaeology XP: 0 of 5 toward level 2"), and the fill now matches the two numbers beside it. "5 XP to level 2" and "No XP awarded yet." are removed, and the tier chip sits with the Level badge instead of on a line of its own.
+- XP history and the GM: XP fold are unchanged. The Help tab describes the greyed Craft and the bar.
+- Tests are mocked Foundry; they prove the markup and logic, not the live Forge layout.
+
 ## 0.48.8 — 2026-11-06
 
 Recipe Catalog toolbar: one row at the default width. **Expand all** and **Collapse all** are one toggle button whose label says what a click does and flips with the state (it reads **Collapse all** while every folder is open, otherwise **Expand all**); the same toggle is on the Party tab's by-profession view and the player Catalog. **Filters (n)** still shows the number of filters in use, and **Open General Manager** stays at the right end. No settings or saved data change.

@@ -37,12 +37,14 @@
  * the name would not fit, the whole group drops to its own row, right-aligned, just above the tier line. */
 .agl-prof-actions{display:flex;margin-top:var(--ag-space-1)}
 .agl-prof-head{display:flex;align-items:center;gap:var(--ag-space-1) var(--ag-space-2);flex-wrap:wrap}
-.agl-prof-name{flex:1 1 0;min-width:min(100%,4.5em);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--ag-text-lg)}
-.agl-prof-badges{display:inline-flex;flex:none;align-items:center;gap:var(--ag-space-1);margin-left:auto;white-space:nowrap}
+.agl-prof-name{flex:1 1 0;min-width:min(100%,9em);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--ag-text-lg)}
+.agl-prof-badges{display:inline-flex;flex:none;max-width:100%;align-items:center;gap:var(--ag-space-1);margin-left:auto;white-space:nowrap;flex-wrap:wrap;justify-content:flex-end}
 .agl-prof-badges .ag-badge{padding:0 var(--ag-space-1);gap:var(--ag-space-1);line-height:1.45}
 /* The tier and its XP value share the line; the value wraps under itself (right-aligned) rather than overlapping the tier. */
-.agl-prof .ag-meter{grid-template-columns:auto minmax(0,1fr)}
-.agl-prof .ag-meter__value{text-align:right}
+/* 0.49.0: XP bar: current XP, the bar, then the target (or "Max level"). Taller than the kit's 8px meter; the numbers never wrap or overlap the bar. */
+.agl-prof .agl-xp{grid-template-columns:auto minmax(4rem,1fr) auto;column-gap:var(--ag-space-2)}
+.agl-prof .agl-xp .ag-meter__track{grid-column:auto;height:calc(var(--ag-space-4) + var(--ag-space-1))}
+.agl-prof .agl-xp .ag-meter__value{color:var(--ag-text);font-weight:600;white-space:nowrap}
 .agl-xp-award{display:flex;align-items:flex-end;gap:var(--ag-space-2);flex-wrap:wrap}
 .agl-xp-award input{width:5rem}
 .agl-xp-award input[type=text]{width:12rem}
@@ -54,13 +56,22 @@
 
 /* Recipe rows: one format for Individual, Party, Catalog and the sheet tab */
 .agl-recipe-row{display:flex;flex-direction:column;gap:var(--ag-space-2);margin-bottom:var(--ag-space-2)}
-.agl-recipe-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--ag-space-2);flex-wrap:wrap}
-.agl-recipe-title{display:flex;align-items:baseline;gap:var(--ag-space-2);flex-wrap:wrap;min-width:0}
+/* 0.49.0: one stable layout, collapsed or open, from ~280px up: row 1 star + chevron + name (the name wraps, never truncates);
+ * row 2 the chips on their own line (they wrap among themselves); row 3 the action, right-aligned with a fixed control height. */
+.agl-recipe-head{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ag-space-1) var(--ag-space-2);align-items:center}
+.agl-recipe-title{display:flex;align-items:center;gap:var(--ag-space-2);min-width:0}
+.agl-recipe-title>strong{min-width:0;overflow-wrap:anywhere}
 .agl-recipe-title strong{font-size:var(--ag-text-lg)}
 .agl-recipe-mark{color:var(--ag-accent)}
-.agl-recipe-actions{display:flex;align-items:center;gap:var(--ag-space-2);flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+.agl-recipe-actions{display:flex;align-items:center;gap:var(--ag-space-2);flex-wrap:wrap;justify-content:flex-end}
+.agl-recipe-actions .agl-reason{flex:1 1 10rem;min-width:0;text-align:end;overflow-wrap:anywhere}
+.agl-recipe-actions .ag-btn{flex:none;min-height:var(--ag-control-h);max-width:100%;white-space:normal}
+/* A button that cannot be used: aria-disabled keeps it focusable (so its reason can be read and hovered); no data-action, so a click does nothing. */
+.ag-btn.is-blocked{opacity:.5;cursor:not-allowed}
+.ag-btn.is-blocked:hover{background:var(--ag-surface-raised);border-color:var(--ag-border)}
+@container (max-width:22rem){.agl-recipe-actions .agl-reason{flex-basis:100%;text-align:start}.agl-recipe-actions .ag-btn{flex:1 1 auto}}
 /* 0.32.0: header badges, then Needs → Makes, then the tool or station, then the quieter text. Kit tokens only. */
-.agl-recipe-badges{display:inline-flex;align-items:center;gap:var(--ag-space-1);flex-wrap:wrap}
+.agl-recipe-badges{display:flex;align-items:center;gap:var(--ag-space-1);flex-wrap:wrap}
 .agl-recipe-flow{display:grid;grid-template-columns:minmax(0,1.4fr) auto minmax(0,1fr);gap:var(--ag-space-3);align-items:start;font-size:var(--ag-text-md);padding:var(--ag-space-2);border:1px solid var(--ag-border);border-radius:var(--ag-radius);background:var(--ag-surface-sunken)}
 .agl-recipe-arrow{color:var(--ag-muted);align-self:center}
 .agl-recipe-needs,.agl-recipe-makes{min-width:0;overflow-wrap:anywhere}
@@ -281,7 +292,7 @@
 .agl-no-matches .ag-btn{margin-top:var(--ag-space-2)}
 
 /* 0.46.0: Known-recipes cards fold: the expand button holds the name; the head keeps the star, tags and main button. */
-.agl-recipe-toggle{display:inline-flex;align-items:center;gap:var(--ag-space-2);justify-content:flex-start;min-height:var(--ag-row-h);padding:0 var(--ag-space-1);border:0;border-radius:var(--ag-radius);background:transparent;color:var(--ag-text);font:inherit;text-align:start;cursor:pointer}
+.agl-recipe-toggle{display:flex;flex:1 1 0;min-width:0;align-items:center;gap:var(--ag-space-2);justify-content:flex-start;min-height:var(--ag-row-h);padding:0 var(--ag-space-1);border:0;border-radius:var(--ag-radius);background:transparent;color:var(--ag-text);font:inherit;text-align:start;cursor:pointer}
 .agl-recipe-toggle:hover:not(:disabled){background:var(--ag-surface-hover)}
 .agl-recipe-toggle:focus-visible{outline:2px solid var(--ag-focus);outline-offset:2px}
 .agl-recipe-chev{flex:none;color:var(--ag-muted);transition:transform var(--ag-dur-fast) var(--ag-ease)}

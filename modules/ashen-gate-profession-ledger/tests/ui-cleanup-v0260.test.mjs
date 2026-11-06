@@ -20,7 +20,7 @@ globalThis.foundry={applications:{api:{ApplicationV2:FakeApp,HandlebarsApplicati
   DialogV2:{wait:async opts=>{prompts.push(opts);const b=opts.buttons?.find(x=>x.action===(answer?'confirm':'cancel'));return b?.callback?.()??answer;},prompt:async opts=>{prompts.push(opts);}}}},utils:{escapeHTML:esc}};
 globalThis.Hooks={once:(n,f)=>hooks[n]=f,on:()=>{},callAll:()=>{}};
 globalThis.ui={notifications:{info:()=>{},error:x=>errors.push(x)}};
-const moduleObj={get api(){return moduleApi},set api(v){moduleApi=v},active:true,version:'0.48.8'};
+const moduleObj={get api(){return moduleApi},set api(v){moduleApi=v},active:true,version:'0.49.0'};
 globalThis.game={user:gm,users:{contents:[gm,player]},actors:{contents:actors,get:id=>actors.find(a=>a.id===id)},items:{contents:[]},
   modules:{get:id=>id==='ashen-gate-profession-ledger'?moduleObj:undefined},
   settings:{register:()=>{},registerMenu:()=>{},get:(id,key)=>values[key],set:async(id,key,v)=>{values[key]=v;}}};
@@ -98,7 +98,7 @@ test('PL-13: Cancel discards GM Setup drafts and stays on GM Setup; the discard 
 
 test('PL-07/PL-08: one "GM: XP" fold per profession card (Award / Adjust switch, history); the XP meter has a name',async()=>{
   const h=main(await html('individual'));
-  assert.match(h,/<span class="ag-meter__track" role="progressbar" aria-label="\[TEST\] Alchemy XP" aria-valuemin="0" aria-valuemax="100"/);
+  assert.match(h,/<span class="ag-meter__track agl-xp__track" role="progressbar" aria-label="\[TEST\] Alchemy XP: 0 of 5 toward level 2" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"/);
   assert.doesNotMatch(h,/agl-xpbar|agl-xp-adjust/);
   assert.equal((h.match(/<span class="ag-fold__title">GM: XP<\/span>/g)??[]).length,1);
   assert.match(h,/<div class="ag-segmented" role="radiogroup" aria-label="\[TEST\] Alchemy XP change"><button type="button" role="radio" aria-checked="true" data-action="xp-mode" data-mode="award"/);
@@ -106,7 +106,7 @@ test('PL-07/PL-08: one "GM: XP" fold per profession card (Award / Adjust switch,
   game.user=player;
   const p=main(await html('individual'));
   assert.doesNotMatch(p,/GM: XP|data-action="award-xp"|data-action="adjust-xp"/,'players never get the GM controls');
-  assert.match(p,/role="progressbar" aria-label="\[TEST\] Alchemy XP"/);
+  assert.match(p,/role="progressbar" aria-label="\[TEST\] Alchemy XP: 0 of 5 toward level 2"/);
   game.user=gm;
 });
 

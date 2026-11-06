@@ -90,7 +90,7 @@ function professions(actor, api) {
   const ids = knownRecipeIds(actor, api);
   const counts = typeof api.recipeLabel === 'function' && ids ? recipeCounts(actor, ids) : null;
   if (typeof api.getProfessions === 'function') {
-    const rows = (api.getProfessions(actor) ?? []).map(p => `<li><strong>${esc(displayProfessionName(p.name || 'Profession'))}</strong> <span class="ag-badge">Level ${num(p.level)}</span> <span class="agch-muted">${num(p.xp)} XP · ${p.xpToNext === null || p.xpToNext === undefined ? 'maximum level' : `${num(p.xpToNext)} XP to level ${num(p.level) + 1}`}${recipeCountHtml(api, p.professionId, counts)}</span>${perkBadge(p.unspentPerkChoices)}</li>`);
+    const rows = (api.getProfessions(actor) ?? []).map(p => `<li><strong>${esc(displayProfessionName(p.name || 'Profession'))}</strong> <span class="ag-badge">Level ${num(p.level)}</span> <span class="agch-muted">${num(p.xp)} XP${p.xpToNext === null || p.xpToNext === undefined ? ' · maximum level' : ''}${recipeCountHtml(api, p.professionId, counts)}</span>${perkBadge(p.unspentPerkChoices)}</li>`);
     return list(rows, 'No professions yet.') + knownRecipes(actor, api, ids);
   }
   const trees = partnerApi('ashen-gate-skill-trees');

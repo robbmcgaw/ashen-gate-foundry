@@ -34,7 +34,7 @@ world.get=id=>world.find(x=>x.id===id);
 const belwar={id:'belwar',name:'[TEST] Belwar',type:'character',hasPlayerOwner:true,items:[{id:'bprof',name:'[TEST] Alchemy — Profession',type:'feat',system:{quantity:1,description:{value:''}},flags:src('PROF-TEST-ALCHEMY','Profession',{definition:def('PROF-TEST-ALCHEMY','Profession',{name:'[TEST] Alchemy'})})}],flags:{'ashen-gate-profession-ledger':{knownRecipes:['REC-TEST-SALVE','REC-TEST-JEST']}},
   testUserPermission:(u,role)=>u.isGM||u.id==='u1'||role==='LIMITED'};
 belwar.items.get=id=>belwar.items.find(i=>i.id===id)??null;
-const moduleObj={active:true,version:'0.48.8',set api(v){api=v},get api(){return api}};
+const moduleObj={active:true,version:'0.49.0',set api(v){api=v},get api(){return api}};
 globalThis.game={user:alice,users:{contents:users,get:id=>users.find(u=>u.id===id)},items:{contents:world,get:world.get},actors:{contents:[belwar],get:id=>id==='belwar'?belwar:undefined},
   socket:{emit:()=>{},on:()=>{}},modules:{get:id=>id==='ashen-gate-profession-ledger'?moduleObj:undefined},
   settings:{register:()=>{},registerMenu:()=>{},get:(id,k)=>values[k],set:async(id,k,v)=>{values[k]=v;}}};
@@ -54,7 +54,7 @@ test('tier colours: rarity by tier (Apprentice common, Journeyman uncommon, Arti
 
 test('standard recipe card: header badges, Needs → Makes, effort, station, summary, no raw ids (player)',async()=>{
   const h=card(await html('individual'),'[TEST] Salve');
-  assert.match(h,/<span class="agl-recipe-badges">.*data-rarity="veryRare">Expert<\/span>.*Long effort<\/span><\/span>/s,'tier badge in the kit rarity colour, effort badge');
+  assert.match(h,/<div class="agl-recipe-badges">.*data-rarity="veryRare">Expert<\/span>.*Long effort<\/span><\/div>/s,'tier badge in the kit rarity colour, effort badge');
   assert.match(h,/<span class="agl-label">Needs<\/span><ul class="agl-ings">/);assert.match(h,/<span class="agl-label">Makes<\/span>/);
   assert.ok(h.indexOf('Station')<h.indexOf('Needs')&&h.indexOf('Needs')<h.indexOf('Makes')&&h.indexOf('Makes')<h.indexOf('Heals a little'),'0.37.2: the tool or station line stays above the folding details; inside them Needs, Makes, then the summary');
   assert.match(h,/<span class="agl-qty">2 ×<\/span>/);
@@ -107,7 +107,7 @@ test('activity card: Uses / Station / Effect in the same style, no Needs or Make
 
 test('the Professions box and the Party tab use the tier colours too; the tier text is always there',async()=>{
   const ind=await html('individual');
-  assert.match(ind,/<span class="ag-meter__label"><span class="ag-rarity-badge agl-tier" data-rarity="[a-zA-Z]+">[A-Za-z]+<\/span><\/span>/);
+  assert.match(ind,/<span class="agl-prof-badges">.*<span class="ag-rarity-badge agl-tier" data-rarity="[a-zA-Z]+">[A-Za-z]+<\/span>/);
   const party=await html('party');
   assert.match(party,/data-rarity="veryRare">Expert<\/span>/);
 });

@@ -1,3 +1,8 @@
+## 0.76.13 — 2026-11-06
+
+Professions panel (the summary shown when the Profession Ledger offers no embedded view): a profession reads "Level 3 · 20 XP" and no longer adds "5 XP to level 4", which the Ledger's own cards show beside the XP bar. At the top level it still says "maximum level". The Ledger's recipe and profession cards (0.49.0) show in the Hub embed unchanged.
+- Tests are mocked Foundry; they prove the logic, not the live Forge.
+
 ## 0.76.12 — 2026-11-06
 
 Fix: the ✕ on a Concentrating chip (the NPC sheet's Conditions section, and a target's chip) now ends concentration. Before, it said "Concentrating taken off <name>" while the character kept concentrating.
