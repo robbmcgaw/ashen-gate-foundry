@@ -356,14 +356,14 @@ registerOptionToggle({
 /* =================== 6. reminders =================== */
 /** One-line paraphrases of the 2024 weapon mastery properties (dnd5e's CONFIG.DND5E.weaponMasteries holds only the name and a link). */
 export const MASTERY_TEXT = Object.freeze({
-  cleave: 'On a melee hit, you can make a second attack roll against another creature within 5 feet of the target (no ability modifier to its damage).',
+  cleave: 'On a melee hit, once per turn, you can make a melee attack against a second creature within 5 feet of the target and in your reach. On a hit it takes the weapon\'s damage without your ability modifier (unless that is negative).',
   graze: 'If you miss with this weapon, the target still takes damage equal to your ability modifier.',
-  nick: 'The extra attack of the Light property can be made as part of the Attack action instead of as a Bonus Action.',
+  nick: 'Once per turn, the extra attack of the Light property is part of the Attack action instead of a Bonus Action.',
   push: 'On a hit against a Large or smaller creature, you can push it up to 10 feet straight away from you.',
   sap: 'On a hit, the target has Disadvantage on its next attack roll before the start of your next turn.',
-  slow: 'On a hit, the target\'s Speed drops by 10 feet until the start of your next turn.',
-  topple: 'On a hit, the target makes a Constitution save or falls Prone.',
-  vex: 'On a hit, you have Advantage on your next attack roll against that target before the end of your next turn.'
+  slow: 'On a hit that deals damage, you can reduce the target\'s Speed by 10 feet until the start of your next turn. It does not stack.',
+  topple: 'On a hit, you can force the target to make a Constitution saving throw (DC 8 + your Proficiency Bonus + the ability modifier you attacked with). On a failure it has the Prone condition.',
+  vex: 'On a hit that deals damage, you have Advantage on your next attack roll against that target before the end of your next turn.'
 });
 /** Distance between two token rectangles in feet on a square grid with the usual 5-foot squares (touching tokens are 5), or null when it cannot be told. Rects in pixels. */
 export function tokenDistanceFeet(a, b, grid) {

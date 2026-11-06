@@ -151,7 +151,7 @@ export function footerModel({step, hasDamage = true, overall = 'unknown', choice
       const both = hasDamage && normalizeChoice(choice) === 'both';
       const menu = [];
       if (hasDamage) menu.push(both ? item('agp-roll-attack', 'Roll attack only') : item('agp-roll-both', 'Roll attack and damage'));
-      if (mode !== MODE.NORMAL) menu.push(item('agp-roll-normal', 'Roll at normal (ignore advantage)'));
+      if (mode !== MODE.NORMAL) menu.push(item('agp-roll-normal', `Roll at normal (ignore ${mode === MODE.ADVANTAGE ? 'Advantage' : 'Disadvantage'})`));
       return {left: item('agp-cancel', 'Cancel'), primary: item(both ? 'agp-roll-both' : 'agp-roll-attack', both ? 'Roll attack and damage' : 'Roll attack'), menu, submit: false};
     }
     case 'rolling': return {left: item('agp-cancel', 'Close'), primary: {...item('agp-none', 'Rolling…'), disabled: true}, menu: []};

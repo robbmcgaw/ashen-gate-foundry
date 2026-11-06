@@ -217,13 +217,13 @@ const fmtBonus = v => { const s = String(v ?? '').trim(); if (!s || /^0+$/.test(
 export function describeMode(value, type = 'add') {
   const v = String(value ?? '').trim();
   const t = String(type ?? 'add').replace(/^dnd5e\./, '');
-  if (t === 'override') return v === '1' || v === '+1' ? {adv: 1, what: 'Always advantage'} : v === '-1' ? {adv: -1, what: 'Always disadvantage'} : null;
-  if (t === 'upgrade') return v === '1' || v === '+1' ? {adv: 1, what: 'Advantage, ignoring disadvantage'} : v === '0' ? {adv: 0, what: 'Cannot have disadvantage'} : null;
-  if (t === 'downgrade') return v === '-1' ? {adv: -1, what: 'Disadvantage, ignoring advantage'} : v === '0' ? {adv: 0, what: 'Cannot have advantage'} : null;
-  if (v === '=1' || v === '=+1') return {adv: 1, what: 'Always advantage'};
-  if (v === '=-1') return {adv: -1, what: 'Always disadvantage'};
-  if (v === '>=0') return {adv: 0, what: 'Cannot have disadvantage'};
-  if (v === '<=0') return {adv: 0, what: 'Cannot have advantage'};
+  if (t === 'override') return v === '1' || v === '+1' ? {adv: 1, what: 'Always Advantage'} : v === '-1' ? {adv: -1, what: 'Always Disadvantage'} : null;
+  if (t === 'upgrade') return v === '1' || v === '+1' ? {adv: 1, what: 'Advantage, ignoring Disadvantage'} : v === '0' ? {adv: 0, what: 'Cannot have Disadvantage'} : null;
+  if (t === 'downgrade') return v === '-1' ? {adv: -1, what: 'Disadvantage, ignoring Advantage'} : v === '0' ? {adv: 0, what: 'Cannot have Advantage'} : null;
+  if (v === '=1' || v === '=+1') return {adv: 1, what: 'Always Advantage'};
+  if (v === '=-1') return {adv: -1, what: 'Always Disadvantage'};
+  if (v === '>=0') return {adv: 0, what: 'Cannot have Disadvantage'};
+  if (v === '<=0') return {adv: 0, what: 'Cannot have Advantage'};
   if (v === '1' || v === '+1') return {adv: 1, what: 'Advantage'};
   if (v === '-1') return {adv: -1, what: 'Disadvantage'};
   return null;
@@ -257,14 +257,15 @@ export const ATTACKER_REMINDERS = Object.freeze({
   blinded: {adv: -1, what: 'Disadvantage on attack rolls'}, poisoned: {adv: -1, what: 'Disadvantage on attack rolls'},
   prone: {adv: -1, what: 'Disadvantage on attack rolls'}, restrained: {adv: -1, what: 'Disadvantage on attack rolls'},
   frightened: {adv: -1, what: 'Disadvantage on attack rolls while the source of fear is in line of sight'},
+  grappled: {adv: -1, what: 'Disadvantage on attack rolls against anyone but the grappler'},
   invisible: {adv: 1, what: 'Advantage on attack rolls'}
 });
 export const TARGET_REMINDERS = Object.freeze({
-  blinded: {adv: 1, what: 'Attacks against it have advantage'}, paralyzed: {adv: 1, what: 'Attacks against it have advantage'},
-  restrained: {adv: 1, what: 'Attacks against it have advantage'}, stunned: {adv: 1, what: 'Attacks against it have advantage'},
-  unconscious: {adv: 1, what: 'Attacks against it have advantage'},
-  prone: {adv: 0, what: 'Advantage on attacks from within 5 feet, disadvantage from farther away'},
-  invisible: {adv: -1, what: 'Attacks against it have disadvantage unless the attacker can see invisible'}
+  blinded: {adv: 1, what: 'Attacks against it have Advantage'}, paralyzed: {adv: 1, what: 'Attacks against it have Advantage'},
+  restrained: {adv: 1, what: 'Attacks against it have Advantage'}, stunned: {adv: 1, what: 'Attacks against it have Advantage'},
+  unconscious: {adv: 1, what: 'Attacks against it have Advantage'}, petrified: {adv: 1, what: 'Attacks against it have Advantage'},
+  prone: {adv: 0, what: 'Advantage on attacks from within 5 feet, Disadvantage from farther away'},
+  invisible: {adv: -1, what: 'Attacks against it have Disadvantage unless the attacker can see it'}
 });
 
 /**
@@ -310,7 +311,7 @@ export function buildEffects({kind = 'attack', actor, item, activity, actionType
     const red = safe(() => actor?.conditionRollReductions) ?? {};
     for (const [status, n] of Object.entries(red)) if (n) add({name: statusName(status), what: `${n > 0 ? '+' : ''}${n}`, source: 'condition'});
     const flags = actor?.flags?.dnd5e ?? {};
-    if (flags.elvenAccuracy) add({name: 'Elven Accuracy', what: 'Third d20 when rolling with advantage', source: 'feature'});
+    if (flags.elvenAccuracy) add({name: 'Elven Accuracy', what: 'Third d20 when rolling with Advantage', source: 'feature'});
     if (flags.halflingLucky) add({name: 'Halfling Lucky', what: 'Rerolls a natural 1 once', source: 'feature'});
     const ab = safe(() => activity?.attack?.bonus); const fb = fmtBonus(ab); if (fb) add({name: 'Activity attack bonus', what: fb, source: 'item'});
     const mb = item?.system?.magicAvailable ? fmtBonus(item.system.magicalBonus) : ''; if (mb) add({name: `${item?.name ?? 'Item'} (magical bonus)`, what: mb, source: 'item'});

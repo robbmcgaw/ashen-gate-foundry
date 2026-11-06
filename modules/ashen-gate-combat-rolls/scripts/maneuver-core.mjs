@@ -30,12 +30,12 @@ export function isManeuver(item, actor, fighter = false) {
 
 const activitiesOf = item => { try { const a = item?.system?.activities; return a ? (typeof a.contents !== 'undefined' ? [...a.contents] : [...a]) : []; } catch { return []; } };
 
-/** Short tag for when a maneuver is used, from the Item's first activity: 'reaction', 'bonus action', 'action', else 'on hit' (special, none or not set). */
+/** Short tag for when a maneuver is used, from the Item's first activity: 'Reaction', 'Bonus Action', 'Action', else 'on hit' (special, none or not set). */
 export function activationTag(item) {
   const type = String(activitiesOf(item).find(a => a?.activation)?.activation?.type ?? '').toLowerCase();
-  if (type === 'reaction') return 'reaction';
-  if (type === 'bonus') return 'bonus action';
-  if (type === 'action') return 'action';
+  if (type === 'reaction') return 'Reaction';
+  if (type === 'bonus') return 'Bonus Action';
+  if (type === 'action') return 'Action';
   return 'on hit';
 }
 
@@ -84,7 +84,7 @@ export function maneuverOffer({actor, owner = false, enabled = true, snoozed = f
     const options = [], reactions = [];
     for (const m of found) {
       const tag = activationTag(m);
-      if (tag === 'reaction') reactions.push(maneuverName(m)); else options.push({id: m.id, name: maneuverName(m), tag});
+      if (tag === 'Reaction') reactions.push(maneuverName(m)); else options.push({id: m.id, name: maneuverName(m), tag});
     }
     if (!options.length) return null; // only reactions: they are used on the enemy's turn, nothing to offer on a hit
     options.sort((a, b) => a.name.localeCompare(b.name));

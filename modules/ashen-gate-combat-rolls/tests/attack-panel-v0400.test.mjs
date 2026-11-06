@@ -109,8 +109,8 @@ test('state machine and auto-advance', () => {
 });
 test('describeMode and changeAppliesTo', () => {
   assert.equal(C.describeMode('1').adv, 1); assert.equal(C.describeMode('-1').adv, -1);
-  assert.equal(C.describeMode('=1').what, 'Always advantage'); assert.equal(C.describeMode('<=0').what, 'Cannot have advantage');
-  assert.equal(C.describeMode('1', 'override').what, 'Always advantage'); assert.equal(C.describeMode('7'), null);
+  assert.equal(C.describeMode('=1').what, 'Always Advantage'); assert.equal(C.describeMode('<=0').what, 'Cannot have Advantage');
+  assert.equal(C.describeMode('1', 'override').what, 'Always Advantage'); assert.equal(C.describeMode('7'), null);
   const ctx = {actionType: 'mwak', ability: 'str'};
   assert.deepEqual(C.changeAppliesTo('system.rolls.attack.mode', 'attack', ctx), {field: 'mode'});
   assert.deepEqual(C.changeAppliesTo('system.rolls.attack.mwak.bonus', 'attack', ctx), {field: 'bonus'});
@@ -136,7 +136,7 @@ test('buildEffects on a fake actor: applied effects, bonuses, conditions, remind
   const rows = C.buildEffects({kind: 'attack', actor, actionType: 'mwak', ability: 'str', targets: [{name: 'Orc', statuses: new Set(['prone', 'paralyzed'])}], statusName: s => s.toUpperCase()});
   const has = (n, w) => rows.some(r => r.name === n && r.what === w);
   assert.ok(has('Bless', '+1d4')); assert.ok(has('Reckless', 'Advantage')); assert.ok(has('Rule', 'Disadvantage')); assert.ok(has('Rule', '+2'));
-  assert.ok(has('Attack bonus (character)', '+2')); assert.ok(has('EXHAUSTION', '-2')); assert.ok(has('Elven Accuracy', 'Third d20 when rolling with advantage'));
+  assert.ok(has('Attack bonus (character)', '+2')); assert.ok(has('EXHAUSTION', '-2')); assert.ok(has('Elven Accuracy', 'Third d20 when rolling with Advantage'));
   assert.ok(!rows.some(r => r.name === 'Off' || r.name === 'Ranged only'));
   const rem = rows.filter(r => r.source === 'reminder'); assert.ok(rem.some(r => /POISONED/.test(r.name)) && rem.some(r => /Orc: PARALYZED/.test(r.name)));
   assert.ok(rem.every(r => r.adv === undefined), 'reminders never count as applied advantage');
