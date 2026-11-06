@@ -68,7 +68,7 @@ export function makeActor({perms = {owner: 'OWNER', observer: 'OBSERVER'}, items
     async update(diff) { actor.calls.push(['update', diff]); applyDiff(actor, diff); return actor; },
     async updateEmbeddedDocuments(type, rows) { actor.calls.push(['updateEmbedded', type, rows]); for (const r of rows) applyDiff(actor.items.get(r._id), Object.fromEntries(Object.entries(r).filter(([k]) => k !== '_id'))); return rows; },
     async createEmbeddedDocuments(type, rows) { actor.calls.push(['createEmbedded', type, rows]); const made = rows.map((r, n) => makeItem({...r, id: r._id ?? `new${list.length + n}`}, actor)); list.push(...made); return made; },
-    async toggleStatusEffect(id, options) { actor.calls.push(['toggleStatusEffect', id, options]); return true; },
+    async toggleStatusEffect(id, options) { actor.calls.push(['toggleStatusEffect', id, options]); if (options?.active === false) actor.statuses.delete(id); else if (options?.active === true) actor.statuses.add(id); return true; }, // 0.76.12: like Foundry, a toggle with `active` changes the status
     async rollSkill(...a) { actor.calls.push(['rollSkill', ...a]); return []; },
     async rollAbilityCheck(...a) { actor.calls.push(['rollAbilityCheck', ...a]); return []; },
     async rollSavingThrow(...a) { actor.calls.push(['rollSavingThrow', ...a]); return []; },

@@ -112,8 +112,24 @@ export function statusErrorReason(err) {
   const clean = raw.split('\n')[0].replace(/\s*["'][^"']*["']/g, '').replace(/\s+/g, ' ').trim().replace(/[.\s]+$/, '');
   return clean && clean.length <= 140 ? clean : 'Foundry refused the change';
 }
+/**
+ * 0.76.12: Concentration comes off through dnd5e's own Actor#endConcentration (every concentration effect and the effects it
+ * keeps going, as the token HUD does). Foundry's toggleStatusEffect only finds an effect with the status's fixed id, and the
+ * effect dnd5e makes when a spell is cast has a random one, so toggling it off changed nothing. Any other status, and what is
+ * left of concentration, goes through the toggle. A removal is only reported when the Actor no longer has the status.
+ */
 async function toggle(actor, statusId, active) {
-  try { return await actor.toggleStatusEffect(statusId, {active}); } catch (err) { throw new Error(statusErrorReason(err)); }
+  try {
+    let done = false, result;
+    if (!active && statusId === 'concentrating' && typeof actor?.endConcentration === 'function' && hasStatus(actor, statusId)) {
+      await actor.endConcentration();
+      done = !hasStatus(actor, statusId);
+      result = done;
+    }
+    if (!done) result = await actor.toggleStatusEffect(statusId, {active});
+    if (!active && hasStatus(actor, statusId)) throw new Error('another effect or module keeps it, check its source');
+    return result;
+  } catch (err) { throw new Error(statusErrorReason(err)); }
 }
 async function change(decision, actor, statusId, active, {self = null, token = null} = {}) {
   if (decision.route === 'gm') {

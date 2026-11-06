@@ -1,3 +1,11 @@
+## 0.76.12 — 2026-11-06
+
+Fix: the ✕ on a Concentrating chip (the NPC sheet's Conditions section, and a target's chip) now ends concentration. Before, it said "Concentrating taken off <name>" while the character kept concentrating.
+- **Cause:** the effect dnd5e creates when a concentration spell is cast has a random id, and Foundry's condition toggle only looks for the status's fixed id, so it removed nothing and the Hub did not check.
+- **Now:** Concentrating is ended with dnd5e's own `endConcentration()`, the same call the token HUD makes (every concentration effect, and the effects the spell put on others, end). Other conditions use the toggle as before. A removal is only reported when the Actor no longer has the condition; otherwise the line says another effect or module keeps it.
+- Who may change what is unchanged.
+- Tests are mocked Foundry; they prove the logic, not the live Forge.
+
 ## 0.76.11 — 2026-11-06
 
 Hit point block: the Short and Long rest buttons and the exhaustion minus and plus buttons are now 24 px targets (they were 14 to 18 px tall). Rests are one labelled group (Short, Long) beside the hit dice, exhaustion shows its word and a compact minus, level, plus stepper, and either group wraps to its own row when the window is narrow. Nothing is hidden in a menu. Behaviour, permissions and saved data are unchanged.
