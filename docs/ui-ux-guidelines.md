@@ -8,7 +8,7 @@ where the sources disagree or say nothing. Rules marked *(kit 2.2)* need a share
 [Kit gaps](#15-kit-gaps-proposed-kit-22)).
 
 Scope: Foundry VTT V14 ApplicationV2 windows, DialogV2 dialogs, sidebar launchers, embeds in Character Hub, and chat cards,
-in every skin (four since Manager 0.111.0: Standard, Parchment, High Contrast and the shaped skin Moss Plum) and at both
+in every skin (six since Manager 0.117.0: Tiles, Pane, Hairline, Chrome 98, Slab and Broadsheet, each in Light and Dark) and at both
 sizes (Compact, Comfortable), with a person's own scales at their defaults.
 
 ---
@@ -355,18 +355,18 @@ device to Comfortable.
    (`styles/battle-sim-skin.css`). Its conditions: every rule starts with `.bsim-app[data-bsim-skin="ledger"]`; colours are
    written only as `--bsim-*` tokens (light and dark, text 4.5:1, borders and focus 3:1, checked by the module's tests); the
    kit CSS stays untouched and is the fallback; the attribute is set only when `<html data-ag-skin>` is absent or
-   `ag-default` AND the per-device setting "Use the default look" is off, so any other Manager skin wins; colour is never
+   `ag-tiles` (Manager's default skin since 0.117.0) AND the per-device setting "Use the default look" is off, so any other Manager skin wins; colour is never
    the only signal; nothing animates under reduced motion; fonts ship in the module with their OFL texts. ui-lint
    (`SKIN_FILE_EXCEPTIONS`) allows px sizes and token colours in that one file and nothing else.
-4. Structural skins reshape **kit classes only**, so a hand-rolled copy of a kit component won't follow Moss Plum. That's one
+4. Structural skins reshape **kit classes only**, so a hand-rolled copy of a kit component won't follow a skin. That's one
    more reason to use the kit (section 14). **Ours**
    **Contract `ag-appearance/1` (Manager 0.111.0).** The `<html>` attributes are the contract: `data-ag-skin` (permanent
-   skin id; an unknown id means Standard), `data-ag-scheme` (`dark` or `light`, declared by each skin; use it instead of the
+   skin id; an unknown or retired id means Tiles), `data-ag-scheme` (`dark` or `light`, the mode in use: the person's Light / Dark / Match system setting resolved for the skin; use it instead of the
    OS preference or a list of ids), `data-ag-size`, `data-ag-chat`, `data-ag-pause`. A module with an optional look of its own
    declares `flags.ashen-gate.appearance.ownLook` in `module.json`, exposes `api.appearanceLook = {isOn, wants, setOn}`, and
    documents both in its README; General Manager lists it in My Appearance > Module looks (`scripts/check.mjs` enforces the
    documentation). Modules accept `ag-appearance/1` and the older `ag-appearance/0.1-beta`. Personal scales and settings are additions to the same contract (sections 13a and 13b).
-5. Test new UI in one dark and one light skin and at both sizes before release. [Apple Dark mode]
+5. Test new UI in Light and Dark, in at least two skins (for example Tiles and Slab) and at both sizes before release. [Apple Dark mode]
 
 ## 13a. Personal appearance tokens (kit 2.6.0, `ag-appearance/1` additions)
 
@@ -383,7 +383,7 @@ with none written, every value is exactly what it was before, so a window that n
 | `--ag-space-scale` | `1` | `--ag-space-1..6` and the kit's small paddings and gaps | 50%-200% |
 | `--ag-control-scale` | `1` | `--ag-control-h`, `-h-sm`, `--ag-icon-btn`, `--ag-icon-chip`, `--ag-row-h` (each never below 24px, the target size) | 85%-150% |
 | `--ag-radius-scale` | `1` | `--ag-radius-sm`, `--ag-radius`, `-lg`, `-window`, `-field` | 0%-200% |
-| `--ag-control-round` | `1` | `--ag-radius-control` (the skin's own control corner, a pill in Standard); `calc(999px * var(--ag-control-round))` for pills | 0%-200% |
+| `--ag-control-round` | `1` | `--ag-radius-control` (the skin's own control corner, a pill in Pane); `calc(999px * var(--ag-control-round))` for pills | 0%-200% |
 | `--ag-border-w` | `1px` | hairline width; emphasis borders are `calc(var(--ag-border-w) * 2)` and `* 3` | 1-4px (2px or more at Maximum contrast) |
 | `--ag-shadow-strength` | `1` | opacity of `--ag-shadow` and `--ag-shadow-sm` | 0%-200% |
 | `--ag-effects` | `1` | `0` while Low effects is on; a skin multiplies its blur and glow by it | on or off |
@@ -402,7 +402,7 @@ Rules for kit and module CSS:
    `css-raw-radius`) enforces this; `calc(<n>px * var(--ag-*-scale))` is allowed wherever a raw px size would be flagged.
 2. **Line heights above 1.1 are `calc(<n> * var(--ag-line-scale))`;** titles take `--ag-head-*` instead of `--ag-text-*`.
 3. **Skins and size sets write numbers through the scales.** A structural skin sets `--ag-space-3: calc(8px * var(--ag-space-scale))`,
-   not `8px`; a skin that writes a raw number switches that slider off for itself. Moss Plum is the reference.
+   not `8px`; a skin that writes a raw number switches that slider off for itself. Tiles is the reference (`docs/skin-contract.md`).
 4. **`overflow-clip-margin` cannot take `calc()`** (Chrome ignores it), so it stays a plain length.
 5. **Sizes remain.** Compact and Comfortable are unchanged; a slider multiplies the size set that is on.
 
@@ -419,14 +419,14 @@ Contract: still `ag-appearance/1` (older modules keep working: the additions are
 - **What reaches `<html>`.** Only values that differ from the default: the scale tokens of section 13a, colour tokens derived from the skin, and the attributes
   `data-ag-motion="reduce"`, `data-ag-effects="low"`, `data-ag-contrast="enhanced|maximum"` (absent otherwise). Nothing is copied onto module content.
 - **Contrast guard.** A value that would drop text below its target or control edges below theirs is limited (the stored request is kept), and the window says why in the
-  slider's own note and in the **Contrast** box. Targets: Standard text 4.5:1, edges 3:1; **Contrast boost** Boosted 7:1 and 4.5:1; Maximum 12:1 and 7:1 with 2px borders.
+  slider's own note and in the **Contrast** box. Targets: Standard (every skin as built) text 4.5:1, edges 3:1; **Contrast boost** Boosted 7:1 and 4.5:1; Maximum 12:1 and 7:1 with 2px borders.
   Status colours stay 4.5:1, the focus ring 3:1 (never below the target of the level).
 - **Reduce motion** sets `data-ag-motion="reduce"` and zero `--ag-dur*`; the system `prefers-reduced-motion` is always respected as well. **Low effects** sets
   `data-ag-effects="low"` and `--ag-effects: 0` (a skin multiplies backdrop blur and glow by it) and caps shadow strength.
 - **Decisions this serves (Robb, 2026-11-06).** The skin set will become Tiles (default, compact), Pane, Hairline, Chrome 98, Slab and Broadsheet; Standard, Parchment,
-  High Contrast and Moss Plum retire later and a saved id for a retired skin already reads as the default. **Contrast boost** replaces the High Contrast skin as the
+  High Contrast and Moss Plum retired in Manager 0.117.0, when the six new skins shipped (each in Light and Dark, with a per-device Light / Dark / Match system setting); a saved id for a retired skin reads as the default, Tiles, and is never rewritten. **Contrast boost** replaces the High Contrast skin as the
   accessible option, in every skin. **Low effects** is how Pane (glass) stays usable on slow machines. Fonts bundled with a skin are approved: they ship in the module
-  with their OFL licence texts (check.mjs already requires the licence beside any font file). The skins themselves are a later phase; the settings and tokens above are ready for them.
+  with their OFL licence texts (check.mjs already requires the licence beside any font file). The skins are built to `docs/skin-contract.md`; one test (`tests/skins-contract.test.mjs`) checks every skin in both modes.
 - **API** (`api.appearance`): `listSliders`, `getOverrides`, `setOverride(s)`, `resetOverride(s)`, `getAdjustments`, `exportPreset`, `importPreset`, and GM-only
   `getWorldOverrides`, `setWorldOverrides`, `resetWorldOverrides`. `getState()` also carries `overrides` and `adjustments`. Presets are a small JSON string
   (`{"ag":"appearance-preset","v":1,"skin"?,"values":{...}}`) that import validates: unknown keys are skipped with a warning, numbers clamped, junk refused.

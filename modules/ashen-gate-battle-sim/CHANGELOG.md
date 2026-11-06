@@ -1,3 +1,7 @@
+## 0.11.5 — 2026-11-06
+
+**The Battle Ledger look follows Manager's new default skin.** General Manager 0.117.0 makes Tiles its default skin, so the Ledger look now shows when Manager is absent or on Tiles (and the per-device "Use the default look" setting is off); any other Manager skin still wins. Tests are mocked: in Forge, with Manager on Tiles, open Battle Sim and check the Ledger look, then pick Slab in My Appearance and check it yields.
+
 ## 0.11.4 — 2026-11-06
 
 **Shared kit 2.6.0: padding, gaps, corners, borders, shadows, text and line sizes now follow personal appearance tokens.**

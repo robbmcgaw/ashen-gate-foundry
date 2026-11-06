@@ -18,7 +18,7 @@ const world = (useDefault = false, managerSkin = '') => {
 };
 
 test('version is 0.x only and the download URL agrees', () => {
-  assert.equal(VERSION, '0.11.4'); assert.equal(manifest.version, VERSION); assert.match(manifest.version, /^0\./);
+  assert.equal(VERSION, '0.11.5'); assert.equal(manifest.version, VERSION); assert.match(manifest.version, /^0\./);
   assert.ok(manifest.download.endsWith(`/ashen-gate-battle-sim-v${VERSION}/ashen-gate-battle-sim.zip`));
   assert.match(read('../CHANGELOG.md'), /^## \d+\.\d+\.\d+ /);
 });
@@ -33,8 +33,8 @@ test('wants() is the choice and isOn() is whether it shows (Manager yields)', ()
   assert.equal(look.contract, 'ag-appearance-look/1'); assert.equal(LOOK_CONTRACT, look.contract);
   assert.deepEqual([look.wants(), look.isOn()], [true, true]);
   w = world(true); look = createAppearanceLook(w); assert.deepEqual([look.wants(), look.isOn()], [false, false]);
-  w = world(false, 'ag-default'); look = createAppearanceLook(w); assert.deepEqual([look.wants(), look.isOn()], [true, true]);
-  w = world(false, 'ag-parchment'); look = createAppearanceLook(w); assert.deepEqual([look.wants(), look.isOn()], [true, false]);
+  w = world(false, 'ag-tiles'); look = createAppearanceLook(w); assert.deepEqual([look.wants(), look.isOn()], [true, true]);
+  w = world(false, 'ag-hairline'); look = createAppearanceLook(w); assert.deepEqual([look.wants(), look.isOn()], [true, false]);
 });
 test('setOn writes the per-device setting the other way round, and tells an open window', async () => {
   const w = world(false); let calls = 0;

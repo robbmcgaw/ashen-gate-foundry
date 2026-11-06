@@ -10,12 +10,17 @@
     <div class="agm-ap-grid">
       <section id="agm-ap-panel" class="agm-ap-controls" role="tabpanel" aria-labelledby="agm-ap-tab-{{tab}}" tabindex="-1">
         {{#if isSkinTab}}
+        <div class="ag-field" data-ag-mode-field="my">
+          <span id="ag-mode-label-my">Light or dark</span>
+          <div><div class="ag-segmented" role="radiogroup" aria-labelledby="ag-mode-label-my" aria-describedby="ag-mode-hint-my" data-ag-mode-picker="my">{{#each modes}}<button type="button" role="radio" aria-checked="{{#if selected}}true{{else}}false{{/if}}" tabindex="{{#if selected}}0{{else}}-1{{/if}}" class="{{#if selected}}is-selected{{/if}}" data-ag-mode-value="{{id}}">{{label}}</button>{{/each}}</div></div>
+          <small id="ag-mode-hint-my" class="ag-field__hint">Each skin has a light and a dark look. Match system follows your computer. Saved on this device and applied at once. Showing now: <strong data-ap-current-mode>{{schemeLabel}}</strong>.</small>
+        </div>
         <div class="agm-skin-picker" role="radiogroup" aria-label="My appearance" data-ag-skin-picker="my">
           <button type="button" role="radio" class="agm-skin-card agm-skin-card--inherit{{#if isInherit}} is-selected{{/if}}" aria-checked="{{#if isInherit}}true{{else}}false{{/if}}" tabindex="{{#if isInherit}}0{{else}}-1{{/if}}" data-ag-skin-value="" aria-describedby="ag-skin-inherit-desc">
             <span class="agm-skin-card__name">Inherit world default</span>
             <small id="ag-skin-inherit-desc" class="agm-skin-card__desc">Follow whatever the GM sets as the world default ({{worldDefault}}).</small>
           </button>
-          {{#each skins}}<button type="button" role="radio" class="agm-skin-card{{#if selected}} is-selected{{/if}}{{#if current}} is-current{{/if}}" aria-checked="{{#if selected}}true{{else}}false{{/if}}" tabindex="{{#if selected}}0{{else}}-1{{/if}}" data-ag-skin-value="{{id}}" aria-describedby="ag-skin-desc-{{id}}"><span class="agm-swatch" aria-hidden="true">{{#each swatch}}<i style="background:{{this}}"></i>{{/each}}</span><span class="agm-skin-card__text"><span class="agm-skin-card__name">{{label}}</span><small id="ag-skin-desc-{{id}}" class="agm-skin-card__desc">{{description}}</small>{{#if current}}<small class="agm-skin-card__now">Showing now</small>{{/if}}</span></button>{{/each}}
+          {{#each skins}}<button type="button" role="radio" class="agm-skin-card{{#if selected}} is-selected{{/if}}{{#if current}} is-current{{/if}}" aria-checked="{{#if selected}}true{{else}}false{{/if}}" tabindex="{{#if selected}}0{{else}}-1{{/if}}" data-ag-skin-value="{{id}}" aria-describedby="ag-skin-desc-{{id}}"><span class="agm-swatch" aria-hidden="true">{{#each swatches.light}}<i style="background:{{this}}"></i>{{/each}}</span><span class="agm-swatch agm-swatch--dark" aria-hidden="true">{{#each swatches.dark}}<i style="background:{{this}}"></i>{{/each}}</span><span class="agm-skin-card__text"><span class="agm-skin-card__name">{{label}}</span><small id="ag-skin-desc-{{id}}" class="agm-skin-card__desc">{{description}} {{note}}</small>{{#if current}}<small class="agm-skin-card__now">Showing now</small>{{/if}}</span></button>{{/each}}
         </div>
         <p class="agm-my-appearance-note">GM world default: <strong>{{worldDefault}}</strong> · Currently displayed: <strong data-ap-current-skin>{{effective}}</strong></p>
         <div class="ag-field">

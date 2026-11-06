@@ -3,7 +3,7 @@
  *
  * The window root gets data-bsim-skin="ledger" (styles/battle-sim-skin.css styles only that). It is set when BOTH
  *   1. General Manager's appearance controller is not applying a structural or colour skin of its own: <html data-ag-skin>
- *      is absent (Manager not installed or not yet applied) or equals "ag-default", and
+ *      is absent (Manager not installed or not yet applied) or equals "ag-tiles" (Manager's default skin since 0.117.0; its retired ids resolve to it), and
  *   2. this client's setting "Use the default look" is off.
  * Otherwise the window keeps the shared kit look, which is also the fallback when this file or Manager is missing.
  */
@@ -12,7 +12,7 @@ import {MODULE_ID} from './constants.mjs';
 export const SKIN = 'ledger';
 export const USE_DEFAULT_SETTING = 'useDefaultLook';
 /** The id General Manager writes to <html data-ag-skin> for its standard skin. */
-export const MANAGER_DEFAULT_SKIN = 'ag-default';
+export const MANAGER_DEFAULT_SKIN = 'ag-tiles';
 
 /** The skin id Manager has written to <html>, or '' when there is none. */
 export function readManagerSkin(doc) {

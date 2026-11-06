@@ -40,6 +40,7 @@
 .agm-skin-card__now{color:var(--ag-accent-ink);font-size:var(--ag-text-xs);font-weight:600}
 .agm-swatch{display:inline-flex;flex:none;width:calc(var(--ag-icon-chip) * 1.4);height:calc(var(--ag-icon-chip) * .8);overflow:hidden;border:var(--ag-border-w) solid var(--ag-border-strong);border-radius:var(--ag-radius-sm)}
 .agm-swatch i{flex:1}
+.agm-swatch+.agm-swatch{margin-left:calc(var(--ag-space-1) * -1)}
 
 /* ---------- Import ---------- */
 .agmanager-package{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:var(--ag-space-2);margin:var(--ag-space-3) 0}

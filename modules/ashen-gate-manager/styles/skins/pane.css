@@ -182,6 +182,6 @@ html[data-ag-skin="ag-pane"] :is(#ashen-gate-launchers > .ag-launcher, .ag-sideb
 html[data-ag-skin="ag-pane"] .application.ag-dialog .form-footer { border-top: var(--ag-border-w) solid var(--agx-glassline); padding-top: var(--ag-space-3); }
 
 /* ---------- Kit parts that keep the kit look in this skin ----------
- * .ag-app .ag-btn-group .ag-card-grid .ag-cluster .ag-dialog .ag-eyebrow .ag-file .ag-form-grid .ag-gm-flag .ag-hotbar .ag-icon-chip .ag-kv .ag-link .ag-list .ag-orb .ag-pad .ag-picker .ag-pips .ag-portrait .ag-rarity-edge .ag-reflist .ag-scroll .ag-search .ag-slot .ag-split .ag-sr-only .ag-stack .ag-steps .ag-version .ag-window
+ * .ag-app .ag-btn-group .ag-card-grid .ag-cluster .ag-dialog .ag-eyebrow .ag-file .ag-form-grid .ag-gm-flag .ag-hotbar .ag-icon-chip .ag-kv .ag-link .ag-list .ag-orb .ag-pad .ag-picker .ag-pips .ag-portrait .ag-rarity-edge .ag-reflist .ag-scroll .ag-search .ag-slot .ag-split .ag-sr-only .ag-stack .ag-steps .ag-version .ag-window .ag-toolbar .ag-chip-group
  * (the parts listed above read the skin tokens; only the rules in this file differ)
  */

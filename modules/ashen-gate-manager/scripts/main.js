@@ -4583,6 +4583,7 @@ class AshenGateMyAppearance extends HandlebarsApplicationMixin(ApplicationV2) {
       isInherit:selected==='',
       skins:skins.map(s=>({...s,current:s.id===state.effective,selected:s.id===selected})),
       sizes:appearanceController.listSizes(),
+      modes:appearanceController.listModes(),schemeLabel:state.scheme==='dark'?'Dark':'Light',
       styleChat:state.chat,
       looks:listModuleLooks(game).map(row=>({...row,checked:row.wants,disabled:!row.available}))};
     if(this.mode==='world')extras.sizes=[];
@@ -4605,6 +4606,7 @@ class AshenGateMyAppearance extends HandlebarsApplicationMixin(ApplicationV2) {
     const root=this.element;
     bindSkinPicker(root.querySelector('[data-ag-skin-picker="my"]'),value=>void this.#setSkin(value));
     bindSkinPicker(root.querySelector('[data-ag-size-picker="my"]'),value=>void this.#setSize(value),{valueKey:'agSizeValue'});
+    bindSkinPicker(root.querySelector('[data-ag-mode-picker="my"]'),value=>void this.#setMode(value),{valueKey:'agModeValue'});
     bindTablist(root.querySelector('nav.ag-tabs'));
     const keep=this.keep;
     if(keep){
@@ -4619,6 +4621,7 @@ class AshenGateMyAppearance extends HandlebarsApplicationMixin(ApplicationV2) {
     try{await appearanceController.setUserOverride(value||null);this.#say(value?'Skin saved on this device.':'You now inherit the GM world default.');await this.render();}
     catch(error){this.#say(`Not saved: ${error.message}`);}
   }
+  async #setMode(value){try{await appearanceController.setMode(value);this.#say('Light or dark saved on this device.');this.#refresh();const now=this.element?.querySelector?.('[data-ap-current-mode]');if(now)now.textContent=appearanceController.getState().scheme==='dark'?'Dark':'Light';}catch(error){this.#say(`Not saved: ${error.message}`);}}
   async #setSize(value){try{await appearanceController.setSize(value);this.#say('Size saved on this device.');this.#refresh();}catch(error){this.#say(`Not saved: ${error.message}`);}}
   #handlers(){
     return {
@@ -4957,7 +4960,7 @@ Hooks.once("ready",()=>{
   // Every Ashen Gate window and launcher inherits the kit's --ag-* tokens from <html>, so
   // writing the effective skin there re-themes all modules live, with no per-app wiring.
   // Presentation only: no Actor/Item/source or specialist-state writes.
-  // A structural skin (Moss Plum) also loads its own stylesheet, only while active.
+  // Every skin loads its own stylesheet and font sheet, only while active.
   const applyDocumentSkin=()=>{try{
     appearanceController.applyTo(document.documentElement);
     syncSkinStylesheet(document,document.documentElement.dataset.agSkin,{basePath:globalThis.foundry?.utils?.getRoute?.(`modules/${MODULE_ID}`)??`modules/${MODULE_ID}`,version:game.modules.get(MODULE_ID)?.version});
@@ -4966,6 +4969,8 @@ Hooks.once("ready",()=>{
   }catch(error){console.warn(`[${MODULE_ID}] Appearance not applied`,error);}};
   applyDocumentSkin();
   appearanceController.subscribe(applyDocumentSkin);
+  // Match system: follow the computer's light or dark preference live (0.117.0). Only matters while the person's setting is Match system.
+  try{globalThis.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change',()=>appearanceController.refresh());}catch{/* optional */}
   // Compact pause: mirror Foundry's paused state to html[data-ag-paused]; styles/pause.css only acts when the GM setting is on.
   try{installPauseMirror({game,hooks:Hooks,doc:document});}catch(error){console.warn(`[${MODULE_ID}] Pause indicator not installed`,error);}
   // 0.108.0: when the Dock module is active it draws the docks and the player-screen chrome, so none of that is installed here (the directory

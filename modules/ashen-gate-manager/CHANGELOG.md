@@ -1,3 +1,14 @@
+## 0.117.0 — 2026-11-06
+
+**Six new skins, each in Light and Dark. Tiles is the new default.**
+
+- The skins are **Tiles** (the default: a calm canvas with content in rounded tiles), **Pane** (restrained frosted glass), **Hairline** (quiet one-pixel rules, dark by default), **Chrome 98** (grey bevelled desktop), **Slab** (flat, bold, thick borders) and **Broadsheet** (editorial print). Standard, Parchment, High Contrast and Moss Plum are retired: **Contrast boost** (My Appearance > Accessibility) replaces High Contrast on every skin, and a saved choice of a retired skin simply shows Tiles. Nothing saved is rewritten.
+- My Appearance > Skin has a new **Light or dark** setting (Light, Dark or Match system; default Match system, saved on this device and applied at once). Each skin card previews both looks. `html[data-ag-scheme]` now follows the mode in use, and `api.appearance` state gains `mode`.
+- Each skin ships its own fonts (OFL licence texts beside them), loaded only while that skin is in use. Pane has a Low effects fallback (no blur).
+- A skin is now one data file in `scripts/skins/` plus one stylesheet; `docs/skin-contract.md` says how, and one test (`skins-contract.test.mjs`) checks every skin in both modes (contrast, scoping, fonts, licences).
+- Windows of modules without Manager keep the shared kit look (warm gold on charcoal); Battle Sim's Battle Ledger look now yields to any Manager skin except Tiles (Battle Sim 0.11.5).
+- Tests are mocked: in Forge open My Appearance > Skin, try each skin in Light, Dark and Match system, then open a few Ashen Gate windows.
+
 ## 0.116.0 — 2026-11-06
 
 **My Appearance: make the look your own (sliders, colours, accessibility), applied at once.**
