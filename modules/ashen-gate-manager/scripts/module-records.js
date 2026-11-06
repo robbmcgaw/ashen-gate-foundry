@@ -21,7 +21,8 @@ const READERS = {
   },
   'ashen-gate-quest-manager': api => typeof api.listQuests === 'function'
     ? [...idsOf(tryList(() => api.listQuests())), ...idsOf(typeof api.assignments?.list === 'function' ? tryList(() => api.assignments.list()) : [])] : null,
-  'ashen-gate-headquarters': api => typeof api.getState === 'function' ? idsOf(tryList(() => api.getState()?.catalog)) : null,
+  // Facilities and decorations (Headquarters 0.21.0+) both live in the FAC- id family.
+  'ashen-gate-headquarters': api => typeof api.getState === 'function' ? idsOf(tryList(() => { const s = api.getState(); return [...(s?.catalog ?? []), ...(s?.decor_catalog ?? [])]; })) : null,
   'ashen-gate-merchants': api => { const ids = shopIds(typeof api.shops?.importShops === 'function' ? api.shops : null); return ids ? [...ids] : null; },
   // Utilities' older shops api (up to 0.48.1): the fallback holder of SHOP- records (see contract.js).
   'ashen-gate-utilities': api => { const ids = shopIds(typeof api.shops?.importShops === 'function' ? api.shops : null); return ids ? [...ids] : null; }

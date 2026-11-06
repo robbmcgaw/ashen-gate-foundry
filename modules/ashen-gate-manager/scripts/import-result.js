@@ -7,6 +7,7 @@ const MODULES = Object.freeze({
   Quest: {label: 'Quest Log', where: 'Quest Log > GM Setup (Actors sidebar launcher)'},
   'Skill Tree': {label: 'Skill Trees', where: 'Skill Trees > Skill Trees tab (Actors sidebar launcher)'},
   Facility: {label: 'Headquarters', where: 'Headquarters > Facility library (shown until the Guildhall is activated), then GM Setup > Facility Catalog'},
+  Decoration: {label: 'Headquarters', where: 'Headquarters > Facilities > Decorations (GM)'},
   Faction: {label: 'Renown', where: 'Renown > GM Setup (Actors sidebar launcher)'},
   Location: {label: 'Codex', where: 'Codex > Places tab (Scenes sidebar launcher)'},
   Route: {label: 'Codex: routes', where: 'Routes are retired in Codex 0.20.0: make a location with type Route (Codex > Places tab, Scenes sidebar launcher)'}
