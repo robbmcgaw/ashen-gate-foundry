@@ -1,5 +1,6 @@
 import {bindSkinPicker} from "./skin-picker.js";
 import {windowSize, uiState, subTabs, tabPanelAttrs, bindTablist, bindSplitNav, bindFolds, fileButton, bindFileButtons, linkButton} from "./ag-html.mjs";
+import {focusSelector, restoreFocus} from "./focus-key.js";
 import {confirmDialog, confirmDanger, guardDirty, infoDialog, promptText, formDialog, choiceDialog} from "./ag-dialogs.mjs";
 import {collapseItemDescriptions} from "./chat-style.js";
 import {installPauseMirror} from "./pause-indicator.js";
@@ -123,6 +124,8 @@ function allCaptureRows() {
     capture:captureOf(doc), source:sourceFlag(doc)
   }));
 }
+/** An expected refusal (nothing to do, a missing choice): a warning in the notification area, never a console error with a stack. */
+const refuse = message => ui.notifications.warn(message,{console:false});
 const toast = (message, error=false) => error ? ui.notifications.error(message) : ui.notifications.info(message);
 const escapeHtml = value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
@@ -148,16 +151,18 @@ function docWrapper(doc) {
     get: path => path === "img" ? plannerIcon(doc.img, doc.flags?.[MODULE_ID], sourceFlag(doc)?.managedFields?.img) : getPath(doc, path)
   };
 }
+/** The permanent id on a document's source flag. Reads the flag as stored: sourceFlag() also rebuilds the managed-field baseline, which these id lookups never use. */
+const boundSourceId = doc => doc.getFlag(MODULE_ID, "source")?.sourceId;
 function allBoundDocuments() {
   return [...game.items.contents,...game.journal.contents,...(game.actors?.contents??[]),
-    ...(game.tables?.contents??[]),...(game.macros?.contents??[])].filter(doc => sourceFlag(doc)?.sourceId);
+    ...(game.tables?.contents??[]),...(game.macros?.contents??[])].filter(doc => boundSourceId(doc));
 }
-function foundDocuments(id) { return allBoundDocuments().filter(doc => sourceFlag(doc)?.sourceId === id); }
+function foundDocuments(id) { return allBoundDocuments().filter(doc => boundSourceId(doc) === id); }
 function existingSourceIndex() {
   const map=new Map();
   for (const doc of allBoundDocuments()) {
     if (doc.getFlag(MODULE_ID,'lifecycle')?.archived) continue;
-    const f=sourceFlag(doc);
+    const f=doc.getFlag(MODULE_ID, "source");
     map.set(f.sourceId,{entity_type:f.entityType,scope:f.scope,document_type:doc.documentName});
     for (const id of f.ownedResourceIds??[]) map.set(id,{entity_type:'ResourceOpportunity',scope:f.scope});
   }
@@ -166,7 +171,30 @@ function existingSourceIndex() {
 function findSameNameUnmanaged(record) {
   if (!record.foundry?.data) return false;
   const {document_type: type, data} = record.foundry;
-  return documentsOfType(type).some(d => d.name === data.name && !sourceFlag(d)?.sourceId);
+  return documentsOfType(type).some(d => d.name === data.name && !boundSourceId(d));
+}
+/**
+ * One read of the world for a pass that writes nothing (the import preview), so each record is looked up in a Map instead of
+ * by scanning every document again. Built per pass and dropped with it: nothing is kept between passes, so it cannot go stale.
+ * Every answer matches the scanning functions above: foundDocuments(id), findSameNameUnmanaged(record), worldUuidSourceIds()
+ * and existingSourceIndex().
+ */
+function worldPassIndex() {
+  const bound=new Map();
+  for(const doc of allBoundDocuments()){const id=boundSourceId(doc);(bound.get(id)??bound.set(id,[]).get(id)).push(doc);}
+  const unmanaged=new Map();
+  return {
+    found:id=>bound.get(id)??[],
+    sameNameUnmanaged(record){
+      if(!record.foundry?.data) return false;
+      const {document_type:type,data}=record.foundry;
+      let names=unmanaged.get(type);
+      if(!names){names=new Set();for(const d of documentsOfType(type))if(!boundSourceId(d))names.add(d.name);unmanaged.set(type,names);}
+      return names.has(data.name);
+    },
+    uuids:worldUuidSourceIds(),
+    available:new Set(existingSourceIndex().keys())
+  };
 }
 function getRefs(record) { return record.refs.map(normalizeRef); }
 const folderCache=new Map();
@@ -265,11 +293,11 @@ function worldUuidSourceIds() {
     for(const d of collection?.contents??[]){const id=d.getFlag?.(MODULE_ID,'source')?.sourceId??d.flags?.[MODULE_ID]?.source?.sourceId; if(id&&d.uuid)map.set(d.uuid,id);}
   return map;
 }
-function planWithMetadata(record,matches,unmanaged,includeDrafts,pkg) {
-  const planned=planRecord(record,matches,unmanaged,includeDrafts,{idOfUuid:worldUuidSourceIds()});
+function planWithMetadata(record,matches,unmanaged,includeDrafts,pkg,world=null) {
+  const planned=planRecord(record,matches,unmanaged,includeDrafts,{idOfUuid:world?.uuids??worldUuidSourceIds()});
   if (!['unchanged','local'].includes(planned.action) || matches.length !== 1) return planned;
   const f=matches[0].flag;
-  const available=new Set(existingSourceIndex().keys());
+  const available=world?.available??new Set(existingSourceIndex().keys()); // the pass's own set: this record is bound, so it is already in it
   available.add(record.id);
   const expected=sourceMetadata(record,pkg,available);
   const keys=['entityType','status','visibility','version','provenance','refs','scope','schemaVersion','ownedResourceIds','ownerSystemId','objectiveKind','definition','sourceVersion'];
@@ -288,18 +316,18 @@ function planWithMetadata(record,matches,unmanaged,includeDrafts,pkg) {
 }
 
 /** Preview/apply decision for one document record. Actors use the opt-in actor updater. */
-function planDocument(record,pkg,{includeDrafts,updateActors,zipMedia}) {
+function planDocument(record,pkg,{includeDrafts,updateActors,zipMedia},world=null) {
   if(record.foundry?.document_type==='Actor') {
     const docs=matchActors(record,game.actors?.contents??[]);
     if(docs.some(d=>d.getFlag(MODULE_ID,'lifecycle')?.archived)) return {plan:{action:'blocked',reason:'Existing record is archived; restore it before reimport.'},docs};
     const isBundled=path=>Boolean(zipMedia?.size&&zipMedia.has(mediaFilename(path)));
     // 0.47.0: an icon Manager picked reads as the last imported one, never as a GM edit.
     const raws=docs.map(d=>{const raw=d.toObject();raw.img=plannerIcon(raw.img,raw.flags?.[MODULE_ID],raw.flags?.[MODULE_ID]?.source?.managedFields?.img);return raw;});
-    return {plan:planActor(record,raws,{updateExisting:updateActors,includeDrafts,sameNameUnmanaged:findSameNameUnmanaged(record),isBundled}),docs};
+    return {plan:planActor(record,raws,{updateExisting:updateActors,includeDrafts,sameNameUnmanaged:world?world.sameNameUnmanaged(record):findSameNameUnmanaged(record),isBundled}),docs};
   }
-  const matches=foundDocuments(record.id).map(docWrapper);
+  const matches=(world?world.found(record.id):foundDocuments(record.id)).map(docWrapper);
   if(matches.some(m=>m.doc.getFlag(MODULE_ID,'lifecycle')?.archived)) return {plan:{action:'blocked',reason:'Existing record is archived; restore it before reimport.'},docs:matches.map(m=>m.doc)};
-  const plan=planWithMetadata(record,matches,findSameNameUnmanaged(record),includeDrafts,pkg);
+  const plan=planWithMetadata(record,matches,world?world.sameNameUnmanaged(record):findSameNameUnmanaged(record),includeDrafts,pkg,world);
   return {plan:withItemEffects(record,plan,matches),docs:matches.map(m=>m.doc)};
 }
 /** Item effects (0.37.0): new ones are created, Manager-made ones updated field-wise, the rest kept. Effects alone can make an Item an update. */
@@ -348,7 +376,7 @@ const MANAGER_HELP=['<p><strong>Import</strong> (<em>Load and preview</em>): cho
   '<p><strong>GM Setup:</strong> <em>General</em> sets the world default skin (players who have not picked their own see it live), whether the game pause shows as a small indicator, and who can read new Items. <em>Player dock</em> (called Player screen before 0.107.0) holds the player dock and everything about what players see on their own screen, in three groups; it is all visual only, you always see the normal screen, and nothing is locked, removed or re-permissioned. <strong>Dock</strong>: <em>Show the player dock</em>, <em>Player dock corner</em> (top left, top right, bottom left or bottom right; the dock, the token controls under it and anything docked to it all move with the corner), <em>Move players\' scene controls under the player dock</em> (needs the dock; the tools then show as one row of Select, Select Targets, Measure and Find My Token) and <em>Pull the scene navigation to the left</em>. The dock has Combat, <em>Conditions</em> and <em>Quest Log</em> buttons, a <em>User Settings</em> button, a <em>Foundry Settings</em> button, an Ashen Gate menu of the windows that player may open, and on the top row two small round buttons beside the character portrait: <em>Music</em> (shows or hides Foundry\'s Playlists tab, where players see what is playing and set their own volume) and <em>Macros</em> (shows or hides Foundry\'s Macros tab), then the minimize button. They sit in the same place with or without a portrait. Since 0.94.0 the dock stays in front of Ashen Gate and Foundry windows (Character Hub, Skill Trees, Codex, Quest Log, sheets), so a window dragged over it no longer hides it and its buttons keep working; Foundry dialogs, tooltips, notifications and menus still appear above it, and a minimized dock can still be covered; top to bottom: Combat, Conditions, Quest Log, User Settings, Foundry Settings, Ashen Gate. Combat, Conditions, Quest Log, User Settings and Foundry Settings open on the first press and close on the second, and so do Macros and Music (they return to the tab that was open); the Codex entry in the Ashen Gate menu opens the Codex window itself, not the Character Hub (closing User Settings with its own X also resets the button). The combat tracker the dock opens returns to the spot and size you left it (kept per user in this browser, always inside the current window). Each module button, and each window in the Ashen Gate menu, is shown only while its module is active and its Player Access is on, and appears or disappears as soon as you change Player Access, with no reload. The scene navigation always stays in its normal top left place; only when the player dock is in the top left corner is it slid to the right of the dock (and of the token controls under it) so nothing overlaps, with no space reserved for its scene list. In any other corner it is not touched. <strong>Hide Foundry\'s own interface</strong>: <em>Tabs players keep</em> is one checklist: untick a tab to hide it from players (Chat is always kept; tabs other modules add are listed too), and the remaining tabs close up with no gap; <em>Keep everything</em> and <em>Keep Chat only</em> tick or untick the whole list for you, and nothing changes until Save Changes. A player who had a hidden tab open lands on Chat, and with the player dock on they can still open Combat and Foundry Settings from it. This list replaces the old Hide the Journals tab, Hide the Compendiums tab and Show players only the Chat tab switches: the first time you open the world as GM your old choices are copied into the checklist (nothing else is changed). <em>Show players only Player Handouts in the Items tab</em> (the folder named Player Handouts and its subfolders; an empty list if there is none) and <em>Show players only the Players folder in the Actors tab</em> (the same for a folder named Players; the Ashen Gate launcher buttons in that tab stay unless the dock hides them, see Launchers); Item and Actor access is unchanged. <em>Hide Region Controls and Journal Notes from players\' scene controls</em>. <em>Hide the players list from players</em>. <em>Start players with the sidebar collapsed</em> (applied once when a player loads the game; they can expand it afterwards) and <em>Auto-collapse chat and Settings after (seconds)</em> (default 8, 0 is off; the sidebar chat or Settings panel a player opened closes after that long unused, never while they type, hover or have a window open from it; you are never collapsed). <strong>Launchers</strong> (0.107.0): <em>Hide the Actors sidebar launchers while the dock is showing</em> (on by default). A player who has the dock no longer also sees the Ashen Gate launcher buttons at the top of the Actors tab, because the dock\'s Ashen Gate menu opens the same windows. A minimized dock still counts as showing. Turn the dock off, or this switch off, and the launchers are back at once; with the dock off, or in a world without Manager, nothing changes. Only the buttons are hidden: Player Access and permissions are unchanged, and GMs always see their launchers. <em>GM dock</em> holds Show the GM dock and Customize the GM dock&hellip; (see the GM dock paragraph). <em>Core sources</em> tells Core links where to look, and <em>Developer Tools</em> holds the example package, sample files and the Adopt &amp; tag review workflow. Settings save only with <strong>Save Changes</strong>; Cancel drops them. <strong>My Appearance</strong> in the header is your own skin and size.</p>',
   '<p><strong>Pull from GitHub</strong> (Import, above the sync switch): reads your content pack straight from a GitHub repository instead of ZIP files. Enter the repository (owner/name), branch and the folder or manifest file of the pack, paste a read-only token (a fine-grained token for that one repository with Contents set to read), press <strong>Find packs</strong>, tick the packs and press <strong>Pull selected packs</strong>. The token is kept on this device only, never in the world and never visible to players; <strong>Remove token…</strong> deletes it. <strong>Check for updates</strong> says whether the files changed since your last pull. Pulled files go to Sync from package for its full preview (or, if you prefer, to the normal import); nothing changes before you confirm. Pulling again does not replace the files Sync already holds: press <strong>Preview in Sync from package</strong> again to load the new pull (Sync says so while it still holds an older one). If any file cannot be read, nothing is sent on. A folder with no manifest is offered as a pack of its JSON files in name order, but starts unticked: tick it only if you want it. Gathering node files are left for the Profession Ledger\u2019s own import.</p>',
   '<p><strong>Back up world to GitHub</strong> (Items &gt; Export, <em>Back up world now…</em>): copies the current state of your content to a branch of a <em>private</em> GitHub repository so it can be read from GitHub without pasting exports. A confirmation lists one tick box per type and writes only the ones you tick: <em>Edited Items</em>, <em>Edited Journals</em>, <em>Edited Actors</em>, <em>Edited Roll Tables</em> and <em>Edited Macros</em> (together the file <code>manager-edits.json</code>, the same bundle as Export edited records, including records made by hand), <em>Locations</em> (<code>locations.json</code>), <em>Quests, Orders and Contracts</em> (<code>quests.json</code>, Quest Log\u2019s own Export JSON), <em>Factions and deities</em> (<code>factions.json</code>, Renown\u2019s own Export, definitions only) <em>Shops</em> (<code>shops.json</code>) and <em>Renown standings and claims</em> (<code>standings.json</code>, from Renown\u2019s <code>exportState</code>, schema <code>ag-factions-state-export/0.1</code>: <strong>play state</strong> such as each faction\u2019s and character\u2019s standing, claims, requests, reveals, membership and Vows, not content; it needs Renown 0.27.0 or later) and <em>Portrait and token art</em> (<code>art.json</code>, schema <code>ag-art-export/0.1</code>: the portrait and prototype-token image paths, token size and ring you set on imported Actors, Items and Journals, only where they differ from the record; paths only, no images; scene tokens and player characters are left out) and <em>Party characters</em> (<code>party.json</code>, schema <code>ag-party-sheets-export/0.1</code>: <strong>play state</strong>, a slim readable copy of each player\u2019s character sheet: class, abilities, HP, AC, proficiencies, features, spells, inventory and, when those modules are active, Ledger professions, Cinders and Skill Trees points; no biography, notes or effects; only characters a player owns), then <em>Skill Trees layouts and progress</em> (<code>skill-trees.json</code>, <code>ag-skill-trees-state-export/0.1</code>), <em>Cinders instances and Strain</em> (<code>cinders.json</code>, <code>ag-cinders-state-export/0.1</code>), <em>Profession Ledger state</em> (<code>ledger.json</code>, <code>ag-ledger-state-export/0.1</code>) and <em>Headquarters state</em> (<code>headquarters.json</code>, <code>ag-headquarters-state-export/0.1</code>): each is that module\u2019s own GM-only state export and is <strong>play state</strong>, not content, and each needs a version of its module that offers the export (Skill Trees 0.25.0, Cinders 0.17.0, Profession Ledger 0.44.0, Headquarters 0.16.0). All are ticked the first time; your last choice is remembered on this device. A type you leave unticked is <strong>not written and not removed</strong>: its earlier file stays on the branch as it was. A module that is missing, inactive or too old to offer its export is not offered and the dialog says why (update Quest Log or Renown if their types are missing; standings need Renown 0.27.0 or later). Quest progress is not included, and a backup changes nothing in your world. Before anything is written, GitHub is asked whether the repository is private, and a public repository or the default branch is refused. The repository, branch (default <em>world-backup</em>, created if missing) and token are set in <strong>GM Setup &gt; General &gt; World backup</strong> and saved with Save Changes; the token stays on this device only and <em>Clear token…</em> removes it. To make the token: (1) on GitHub open Settings, Developer settings, Fine-grained tokens and choose Generate new token; (2) under Repository access choose Only select repositories and pick the backup repository; (3) under Repository permissions set Contents to Read and write.</p>',
-  '<p><strong>Sync from package</strong> (Import, switch at the top; off by default): makes the world match the files you choose, as if they were literally the old files. Tick the switch, choose every file of the sync in one go (for the two-ZIP pack, both the main and the sandbox ZIP; a ZIP with an import-order manifest holds a whole pack), press <strong>Preview sync</strong> and read it: <em>Create</em>, <em>Overwrite</em> (open a record for its field-by-field differences), <em>Kept: edited in your world</em>, <em>Delete</em> (every record by name and kind) and <em>Untouched</em>. A record matches by its permanent id, never its name, and a record you have not edited is updated to the package, while one you edited since the import is kept as it is (listed under <em>Kept: edited in your world</em> with what would differ) unless you tick <strong>Also overwrite records I edited</strong>, which lets the package win, your edits included (but never your art: a portrait, token image or token ring you set yourself, for example with Link files to records, is always kept, never makes a record count as edited, and is listed under <em>Keeping your art</em>; only the separate, off-by-default <strong>Also replace art I set</strong> replaces it), and also deletes edited records the files no longer carry (otherwise those are kept too, under <em>Kept: edited in your world, no longer in the package</em>). NPC Actors take the package\u2019s abilities, AC, max HP, items, image and token but keep current and temporary HP, item quantities and uses, and the biography. A record the package <strong>renamed</strong> is renamed in your world too, under <em>Renames</em> (Old name \u2192 New name; the same document, so its id, links, folder, ownership and sheets stay), and when renames are all a run does there is no phrase to type; a name you changed by hand is not renamed unless you tick <em>Also overwrite records I edited</em>. <strong>Also update Actors from the package</strong> (Advanced, off by default) brings an NPC\u2019s new stat block: ability scores, skills, traits, AC, max HP, name and the items, features and spells that came from the package follow the package where it changed since the last import; your art, token settings, ownership, folder, biography notes, items you added, current HP (until the NPC is back at its imported HP), item uses and quantities are kept. They are listed under <em>Actor updates</em>. A field you changed that the package did not change since the last import (for example a token disposition set to Neutral while the package says Hostile) is kept and listed under <em>Kept: your Actor edits</em> with your value and the package\u2019s; tick <em>Use the package value</em> on a field, or use the button for every kept edit of one kind, to replace it. Nothing is replaced unless you tick it, running asks for a separate confirmation (<em>Replace my edits</em>), art is never offered, and tokens already placed on scenes are not changed. Battle Sim multiattack data on an Actor\u2019s Multiattack items is carried too: missing data is added (<em>Added Battle Sim data</em>), and your own edit of it is kept and listed the same way. The same goes for the Active Effects the package puts on an Actor\u2019s own items (a creature feature that applies a condition): a missing effect is added (<em>Added effects</em>) and the activity that uses it is linked, an effect the package changed is updated, an effect you edited is kept and listed, and no effect is ever deleted. Only documents Manager imported from the package lines in this sync, and that no chosen file mentions, are deleted; documents Manager did not import are never touched, and neither are Keep here, protected-folder, player-owned, placed-on-a-scene or hotbar documents (listed as <em>Not removed</em>). Character sheets (player characters, their Items, effects and flags, hotbars) are never touched, and an Item that is also on a sheet stays there as it is. <strong>Clear inputs…</strong> empties the Import page (files, preview, ticks, the typed confirmation) without touching your world, backups or settings; after a sync that did not finish it is <strong>Discard the unfinished sync…</strong>, a separate confirmation. The page is three steps (Choose, Preview, Confirm and run) with rarely used options under <strong>Advanced</strong>. An Item activity can link to its effect with <code>effects: [{"eff_id": …}]</code>; Manager points it at the live effect after the effects exist, on every import and sync, and warns about an eff_id it cannot find. Creatures imported earlier into the old Actor folders <em>Draft Frontier Creatures</em> and <em>Draft Ashen Additions</em> are moved once into <em>Ashen Gate/Bestiary</em>; no folder is deleted. <strong>Folder moves</strong> (0.110.3): when a pack files its records in new folders, the preview lists each old folder, the new one and a count under <em>Folder moves</em>, and running the Sync moves the documents Manager imported that still sit in the exact old folder (the Sandbox, Development, Hunting-Skinning, Artistry definition and Approved Creatures folders of the earlier packs); documents you moved elsewhere are left alone and nothing is deleted. <strong>Links that cannot bind</strong> (0.111.1): when a record needs another record that the Sync does not write (a retired id, an unmanaged document with the same name, one archived by hand), the preview says so in its notes and a failed link names the reason; fix that record and run the same Sync again. A recipe shows one requirement: <em>Workstation</em> for a station recipe, <em>Tools</em> (any one of them) for a tool recipe, or <em>Tools: Profession default</em>. The progress line names the step, the record and the time; if nothing moves for 60 s it says so, <strong>Cancel sync</strong> stops between chunks, and if your connection drops Sync stops with a message: reload the page and run the same Sync again, it resumes without repeating what is done. Quests, trees, factions, deities and the like go to their own modules in update mode (Renown shows what it will update per record, saves a snapshot of the old definitions first, keeps standings, claims, requests, choices and what the party learned, and keeps a definition you edited in Renown unless you tick <strong>Also overwrite records I edited</strong>; an older Renown only adds new ones and the preview says it needs an update); ones a newer package drops are listed as <em>Not removed: remove it in</em> that module. <strong>Locations, routes and shops</strong> (handed to Codex and Utilities) are different: with <strong>Also update existing locations, routes and shops</strong> off (Advanced, the default) Sync never replaces one that Codex or Utilities already holds. It lists them under <em>Kept: update switch off</em> and still creates the new ones; tick the switch to replace their definitions (reveal and play state, shop stock, coins and sales are always kept). <strong>Where the update switches live:</strong> in a plain Import, <em>Update existing locations, routes and shops</em> appears in the file options only when the loaded file has location, route or shop records; in Sync it is the Advanced switch above (it is not remembered between sessions). Quest Log and Renown records are not affected by either: they have their own update mode. Manager remembers what it handed each module, so a record that has not changed since is listed as <em>Already matches the package</em> and is not passed on again; the first Sync after this feature says <em>No earlier import is recorded for this record</em> and passes it on once. A record you edited in that module&rsquo;s own window shows <em>Kept: edited in</em> that module and is replaced only when you tick <strong>Also overwrite records I edited</strong>. Type <strong>Replace content from package</strong> and press the red button; a JSON backup of everything overwritten or deleted downloads first (if it cannot be saved nothing is written). It works in small chunks with <strong>Cancel sync</strong>; running the same files again finishes a cancelled run and changes nothing once done. A deleted id stays retired and is not reused. Records imported by an older Manager have no package line and are kept unless you tick <strong>Also delete records not in these files</strong>.</p>',
+  '<p><strong>Sync from package</strong> (Import, switch at the top; off by default): makes the world match the files you choose, as if they were literally the old files. Tick the switch, choose every file of the sync in one go (for a pack split over several ZIPs, all of them; a ZIP with an import-order manifest holds a whole pack), press <strong>Preview sync</strong> and read it: <em>Create</em>, <em>Overwrite</em> (open a record for its field-by-field differences), <em>Kept: edited in your world</em>, <em>Delete</em> (every record by name and kind) and <em>Untouched</em>. A record matches by its permanent id, never its name, and a record you have not edited is updated to the package, while one you edited since the import is kept as it is (listed under <em>Kept: edited in your world</em> with what would differ) unless you tick <strong>Also overwrite records I edited</strong>, which lets the package win, your edits included (but never your art: a portrait, token image or token ring you set yourself, for example with Link files to records, is always kept, never makes a record count as edited, and is listed under <em>Keeping your art</em>; only the separate, off-by-default <strong>Also replace art I set</strong> replaces it), and also deletes edited records the files no longer carry (otherwise those are kept too, under <em>Kept: edited in your world, no longer in the package</em>). NPC Actors take the package\u2019s abilities, AC, max HP, items, image and token but keep current and temporary HP, item quantities and uses, and the biography. A record the package <strong>renamed</strong> is renamed in your world too, under <em>Renames</em> (Old name \u2192 New name; the same document, so its id, links, folder, ownership and sheets stay), and when renames are all a run does there is no phrase to type; a name you changed by hand is not renamed unless you tick <em>Also overwrite records I edited</em>. <strong>Also update Actors from the package</strong> (Advanced, off by default) brings an NPC\u2019s new stat block: ability scores, skills, traits, AC, max HP, name and the items, features and spells that came from the package follow the package where it changed since the last import; your art, token settings, ownership, folder, biography notes, items you added, current HP (until the NPC is back at its imported HP), item uses and quantities are kept. They are listed under <em>Actor updates</em>. A field you changed that the package did not change since the last import (for example a token disposition set to Neutral while the package says Hostile) is kept and listed under <em>Kept: your Actor edits</em> with your value and the package\u2019s; tick <em>Use the package value</em> on a field, or use the button for every kept edit of one kind, to replace it. Nothing is replaced unless you tick it, running asks for a separate confirmation (<em>Replace my edits</em>), art is never offered, and tokens already placed on scenes are not changed. Battle Sim multiattack data on an Actor\u2019s Multiattack items is carried too: missing data is added (<em>Added Battle Sim data</em>), and your own edit of it is kept and listed the same way. The same goes for the Active Effects the package puts on an Actor\u2019s own items (a creature feature that applies a condition): a missing effect is added (<em>Added effects</em>) and the activity that uses it is linked, an effect the package changed is updated, an effect you edited is kept and listed, and no effect is ever deleted. Only documents Manager imported from the package lines in this sync, and that no chosen file mentions, are deleted; documents Manager did not import are never touched, and neither are Keep here, protected-folder, player-owned, placed-on-a-scene or hotbar documents (listed as <em>Not removed</em>). Character sheets (player characters, their Items, effects and flags, hotbars) are never touched, and an Item that is also on a sheet stays there as it is. <strong>Clear inputs…</strong> empties the Import page (files, preview, ticks, the typed confirmation) without touching your world, backups or settings; after a sync that did not finish it is <strong>Discard the unfinished sync…</strong>, a separate confirmation. The page is three steps (Choose, Preview, Confirm and run) with rarely used options under <strong>Advanced</strong>. An Item activity can link to its effect with <code>effects: [{"eff_id": …}]</code>; Manager points it at the live effect after the effects exist, on every import and sync, and warns about an eff_id it cannot find. Creatures imported earlier into the old Actor folders <em>Draft Frontier Creatures</em> and <em>Draft Ashen Additions</em> are moved once into <em>Ashen Gate/Bestiary</em>; no folder is deleted. <strong>Folder moves</strong> (0.110.3): when a pack files its records in new folders, the preview lists each old folder, the new one and a count under <em>Folder moves</em>, and running the Sync moves the documents Manager imported that still sit in the exact old folder (the Sandbox, Development, Hunting-Skinning, Artistry definition and Approved Creatures folders of the earlier packs); documents you moved elsewhere are left alone and nothing is deleted. <strong>Links that cannot bind</strong> (0.111.1): when a record needs another record that the Sync does not write (a retired id, an unmanaged document with the same name, one archived by hand), the preview says so in its notes and a failed link names the reason; fix that record and run the same Sync again. A recipe shows one requirement: <em>Workstation</em> for a station recipe, <em>Tools</em> (any one of them) for a tool recipe, or <em>Tools: Profession default</em>. The progress line names the step, the record and the time; if nothing moves for 60 s it says so, <strong>Cancel sync</strong> stops between chunks, and if your connection drops Sync stops with a message: reload the page and run the same Sync again, it resumes without repeating what is done. Quests, trees, factions, deities and the like go to their own modules in update mode (Renown shows what it will update per record, saves a snapshot of the old definitions first, keeps standings, claims, requests, choices and what the party learned, and keeps a definition you edited in Renown unless you tick <strong>Also overwrite records I edited</strong>; an older Renown only adds new ones and the preview says it needs an update); ones a newer package drops are listed as <em>Not removed: remove it in</em> that module. <strong>Locations, routes and shops</strong> (handed to Codex and Utilities) are different: with <strong>Also update existing locations, routes and shops</strong> off (Advanced, the default) Sync never replaces one that Codex or Utilities already holds. It lists them under <em>Kept: update switch off</em> and still creates the new ones; tick the switch to replace their definitions (reveal and play state, shop stock, coins and sales are always kept). <strong>Where the update switches live:</strong> in a plain Import, <em>Update existing locations, routes and shops</em> appears in the file options only when the loaded file has location, route or shop records; in Sync it is the Advanced switch above (it is not remembered between sessions). Quest Log and Renown records are not affected by either: they have their own update mode. Manager remembers what it handed each module, so a record that has not changed since is listed as <em>Already matches the package</em> and is not passed on again; the first Sync after this feature says <em>No earlier import is recorded for this record</em> and passes it on once. A record you edited in that module&rsquo;s own window shows <em>Kept: edited in</em> that module and is replaced only when you tick <strong>Also overwrite records I edited</strong>. Type <strong>Replace content from package</strong> and press the red button; a JSON backup of everything overwritten or deleted downloads first (if it cannot be saved nothing is written). It works in small chunks with <strong>Cancel sync</strong>; running the same files again finishes a cancelled run and changes nothing once done. A deleted id stays retired and is not reused. Records imported by an older Manager have no package line and are kept unless you tick <strong>Also delete records not in these files</strong>.</p>',
   '<p><strong>Allow ids again</strong> (Sync preview, <em>Refused</em>, GM only): a record refused because an earlier Sync deleted its id has <strong>Allow these ids again\u2026</strong> (or <strong>Allow again\u2026</strong> on one row). After you confirm, only those ids come off the retired list and the next Sync can create the records from the pack; no document changes. An id that a newer record replaced (<code>supersedes</code>) always stays retired.</p>',
   '<p><strong>Replacing a record</strong> (<code>supersedes</code>): when a new record says it replaces an old permanent id and that old document is in your world, the preview shows <em>Replaces &lt;old name&gt;</em> with <strong>Yes, replace it</strong>, <strong>No, add separately</strong> or <strong>Skip</strong>. Yes keeps the same document (tokens, ownership, folder, links, People notes) and gives it the new name and content; items and pages you added, current HP and a token ring that is already on stay. A backup of the old documents downloads first; Sync also never deletes a document whose id is replaced. Renown and Quest Log are asked to move their saved ids to the new ones, keeping progress.</p>',
   '<p><strong>Reference links</strong> (<code>@AGRef[id]{Label}</code>): a reference to a person or a handout in any description, journal page or biography shows the record&rsquo;s name with an icon, never its id. A handout opens its Item twin when there is one and you may see it. Players only get links to what they may open (a person opens in Codex &gt; People once it reveals them); otherwise it is plain text. For the GM a person opens the Actor sheet, also inside Monk&rsquo;s Enhanced Journal.</p>',
@@ -510,7 +538,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       ],{ok:'Preview…'});
       if(!form)return;
       const types=form.types??[];
-      if(!types.length)return toast('Tick at least one record type.',true);
+      if(!types.length)return refuse('Tick at least one record type.');
       const scan=scanWorldEdits(game,{types,includeUnchanged:Boolean(form.unchanged?.length),includeWorldOnly:Boolean(form.worldOnly?.length)});
       for(;;){
         const pick=await choiceDialog('Edited records',editsPreviewHtml(scan),[
@@ -602,6 +630,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       if(!draft||draft.sceneId!==state.scene?.id) draft={sceneId:state.scene?.id??null,values:{},touched:[]};
       for(const [path,value] of Object.entries(values)) if(!draft.touched.includes(path)) draft.values[path]=value;
       this.moodDraft=draft;
+      ctx.draftTouched=draft.touched.length>0;
       ctx.draftGroups=FIELD_GROUPS.map(g=>({...g,fields:MOOD_FIELDS.filter(f=>f.group===g.id&&Object.hasOwn(values,f.path))
         .map(f=>fieldView(f,draft.values[f.path],{touched:draft.touched.includes(f.path)}))})).filter(g=>g.fields.length);
       ctx.missingFields=state.scene?MOOD_FIELDS.filter(f=>!Object.hasOwn(values,f.path)).map(f=>f.label).join(', '):'';
@@ -674,7 +703,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     const lk=sceneLooks();
     if(name==='look-save'){
       const base=lk.lookFromScene(this.moodSceneId||undefined);
-      if(!base.ok){toast(base.message,true);this.moodMessage=base.message;return this.render();}
+      if(!base.ok){refuse(base.message);this.moodMessage=base.message;return this.render();}
       const label=await promptText('Save this look',`Name for the look on ${base.sceneName}`,'',{ok:'Save look'});
       if(!label||!String(label).trim())return;
       const playlist=this.lookSave.playlistId?{id:this.lookSave.playlistId,action:this.lookSave.action}:null;
@@ -766,7 +795,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
   async #editMood(ref,{duplicate=false}={}) {
     const [kind,id]=ref.split(':');
     const preset=this.#findPreset(kind,id);
-    if(!preset)return toast(`${kind==='layer'?'Layer':'Mood'} ${id} not found.`,true);
+    if(!preset)return refuse(`${kind==='layer'?'Layer':'Mood'} ${id} not found.`);
     this.moodEdit=duplicate?{isNew:true,kind,id:'',label:`${preset.label} (copy)`,set:{...preset.set},transitionMs:preset.transitionMs??0,flashing:Boolean(preset.flashing)}
       :{isNew:false,kind,id:preset.id,label:preset.label,set:{...preset.set},transitionMs:preset.transitionMs??0,flashing:Boolean(preset.flashing)};
     await this.render();
@@ -787,7 +816,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       set[f.path]=f.kind==='number'?Number(input?.value):f.kind==='boolean'?Boolean(input?.checked)
         :f.kind==='color'?(root.querySelector(`[data-ag-mood-none="${f.path}"]`)?.checked?null:String(input?.value??'').toLowerCase()):String(input?.value??'');
     }
-    if(edit.isNew&&this.#findPreset(edit.kind,id))return toast(`The id you set is already used by another ${edit.kind}. Clear it to make one from the label.`,true);
+    if(edit.isNew&&this.#findPreset(edit.kind,id))return refuse(`The id you set is already used by another ${edit.kind}. Clear it to make one from the label.`);
     const flashing=Boolean(root.querySelector('[data-ag-mood-flashing]')?.checked);
     this.moodEdit={...edit,id,label,set,transitionMs,flashing};
     const out=await this.#moodResult(sceneMoods().savePreset({id,label,kind:edit.kind,set,...(transitionMs?{transitionMs}:{}),...(flashing?{flashing:true}:{})}),`${edit.kind==='layer'?'Layer':'Mood'} "${label}" saved.`);
@@ -813,6 +842,9 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       :f.kind==='color'?(root.querySelector(`[data-ag-draft-none="${path}"]`)?.checked?null:String(input?.value??'').toLowerCase()):String(input?.value??'');
     draft.values[path]=value;
     if(!draft.touched.includes(path))draft.touched.push(path);
+    // B8: the buttons that need a change turn on in place (no re-render, so a drag in progress is not interrupted).
+    root.querySelectorAll('[data-ag-draft-needs]').forEach(b=>{b.disabled=false;});
+    root.querySelector('[data-ag-draft-hint]')?.setAttribute('hidden','');
     input?.closest('.agscenes-field')?.classList.add('is-touched');
     const out=root.querySelector(`[data-ag-draft-out="${path}"]`);
     if(out&&typeof value==='number')out.textContent=value.toFixed(2);
@@ -824,7 +856,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
   async #draftAction(name) {
     if(name==='draft-cancel'){this.moodDraft=null;this.moodMessage='Fine-tune reset to what the scene shows now.';await this.render();return;}
     const set=this.#draftSet();
-    if(!Object.keys(set).length)return toast('Move a fine-tune control first.',true);
+    if(!Object.keys(set).length)return refuse('Move a fine-tune control first.');
     if(name==='draft-apply'){
       const out=await this.#moodResult(sceneMoods().applyDraft(set,{sceneId:this.moodSceneId||undefined,animate:this.#moodAnimate()}));
       if(out.ok){this.moodDraft=null;await this.render();}
@@ -848,7 +880,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     const api=sceneMoods();
     if(name==='mood-export'){
       const out=api.exportPresets(this.moodExport);
-      if(!out.ok)return toast(out.message,true);
+      if(!out.ok)return refuse(out.message);
       downloadJson(out.filename,out.data);
       this.moodMessage=`Saved ${out.filename} with ${out.data.presets.length} preset(s).`;toast(this.moodMessage);await this.render();return;
     }
@@ -1184,12 +1216,17 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
   }
   async _preRender(context, options) {
     try{this.dockHandle?.detach?.();}catch{/* the Dock keeps the draft whatever happens here */}
+    // B12: remember which control has focus, by its stable data-* attributes, so a chip or button that re-renders the window keeps it.
+    try{const active=globalThis.document?.activeElement;this.#focusedControl=this.element?.contains?.(active)?focusSelector(active,this.element):null;}catch{this.#focusedControl=null;}
     return super._preRender(context, options);
   }
+  #focusedControl=null;
   /** Focus survives a re-render (guidelines §9.6): the control that asked for it is matched again by selector. */
   #restoreFocus(root) {
-    const selector=this.focusAfterRender;this.focusAfterRender=null;
-    if(selector)root.querySelector(selector)?.focus?.();
+    const selector=this.focusAfterRender, remembered=this.#focusedControl;this.focusAfterRender=null;this.#focusedControl=null;
+    if(selector){root.querySelector(selector)?.focus?.();return;}
+    // No control asked for focus: put it back on the one that had it, unless focus is already inside the window.
+    if(remembered&&!root.contains(globalThis.document?.activeElement))restoreFocus(root,remembered);
   }
   /** Leaving with unsaved GM Setup changes asks first (kit guardDirty). Resolves true to go on. */
   async #confirmDiscard() {
@@ -1568,7 +1605,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       case "backup-token-clear": await this.#backupTokenClear(); break;
       case "setup-save": await this.#saveSetup(); break;
       case "gmdock-customize": await openGmDockCustomizer(); break;
-      case "dock-open-settings": if(!game.user.isGM)return toast("Only GMs can open the Dock settings.",true); if(!(await openDockSettings(game).catch(error=>{toast(error?.message??String(error),true);return true;})))toast("The Dock settings could not be opened.",true); break;
+      case "dock-open-settings": if(!game.user.isGM)return refuse("Only GMs can open the Dock settings."); if(!(await openDockSettings(game).catch(error=>{toast(error?.message??String(error),true);return true;})))toast("The Dock settings could not be opened.",true); break;
       case "setup-cancel": this.setupDraft=null; this.setupGuard.markClean(); this.setupMessage="Changes discarded."; await this.render(); break;
       case "release-scan": case "release-cancel": case "release-commit": await this.#releaseAction(name); break;
       case "matvis-run": await this.#materialVisAction(); break;
@@ -1947,8 +1984,11 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     // 0.64.0 `supersedes`: Manager-bound world documents by permanent id, so a record can offer to replace an old one in place.
     const boundIndex=new Map();
     for(const doc of allBoundDocuments()){const sid=sourceFlag(doc).sourceId;(boundIndex.get(sid)??boundIndex.set(sid,[]).get(sid)).push(makeSnapshot(doc));}
+    // Nothing is written during this loop, so the world is read once for all records (see worldPassIndex).
+    const world=worldPassIndex(), recordById=new Map();
+    for(const r of records) if(!recordById.has(r.id)) recordById.set(r.id,r);
     for (const id of graph.order) {
-      const record=records.find(r=>r.id===id);
+      const record=recordById.get(id);
       if (isLocationRecord(record)) {
         const {action,reason}=planLocation(record,{existingIds:locationIds,includeDrafts:this.includeDrafts,updateExisting:this.updateExisting});
         this.preview.push({id:record.id, name:record.location?.name ?? record.name ?? 'Unnamed location', kind:'Location', lifecycle:record.status, action, reason, patch:{}});
@@ -1981,7 +2021,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
           continue;
         }
       }
-      const {action,reason,patch={},changes=[],effects=null,artKept=[]}=planDocument(record,this.pkg,this).plan;
+      const {action,reason,patch={},changes=[],effects=null,artKept=[]}=planDocument(record,this.pkg,this,world).plan;
       // 0.52.2: a folder_path deeper than Foundry allows shows the folder it will actually file into.
       let dest=null; try{dest=folderDestination(record.foundry?.folder_path);}catch{dest=null;}
       this.preview.push({id:record.id, name:record.foundry?.data?.name ?? record.name ?? 'Unnamed record', kind:record.foundry?.document_type ?? record.entity_type+" (unmapped)", detail:professionFacts(record)?.summary ?? '', folderNote:dest?.collapsed?dest.path:'', lifecycle:record.status, action, reason, patch, changes, effects, artKept,
@@ -2544,7 +2584,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     const a=this.assets;
     if(a.uploading||!files?.length||!a.listing?.ok)return;
     const out=stageFiles(files,{user:game.user,target:a.target,existing:(a.listing?.files??[]).map(f=>f.name),classify:pseudo=>this.#planLinks(pseudo).classified});
-    if(!out.ok)return toast(out.message,true);
+    if(!out.ok)return refuse(out.message);
     this.#revokeThumbs(a.staged);
     a.uploadMessage='';
     if(!out.items.length){
@@ -2572,8 +2612,8 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     const a=this.assets, st=a.staged;
     if(!st||a.uploading)return;
     const sel=uploadSelection(st.items,{user:game.user});
-    if(!sel.ok)return toast(sel.message,true);
-    if(!sel.files.length){a.uploadMessage='No file is ticked, so nothing was uploaded. Tick the files to add, or cancel.';toast(a.uploadMessage,true);await this.render();return;}
+    if(!sel.ok)return refuse(sel.message);
+    if(!sel.files.length){a.uploadMessage='No file is ticked, so nothing was uploaded. Tick the files to add, or cancel.';refuse(a.uploadMessage);await this.render();return;}
     this.#revokeThumbs(st);a.staged=null;
     await this.#assetsUpload(sel.files,{skipped:sel.skipped.length});
   }
@@ -2635,7 +2675,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     else if(name==='clear'){a.deleteList=new Set();this.focusAfterRender='[data-ag-assets-nomatch-bulk="clear"]';}
     else if(name==='copy'){
       const list=removalList([...a.deleteList],links.classified,{user:game.user,target:a.target});
-      if(!list.allowed.length)return toast('No file is on the delete list.',true);
+      if(!list.allowed.length)return refuse('No file is on the delete list.');
       await this.#copyAssetPath(removalText(list.allowed),`Copied ${list.allowed.length} file name(s). Delete them in the Assets Library.`);
       return;
     }
@@ -3306,7 +3346,7 @@ Existing Actor items, player progress and unmanaged content are not changed. A J
   async #replaceFromSource() {
     const rows=this.#getLibrarySelected();
     if(!rows.length) return toast('Select managed documents first.');
-    if(!this.pkg) return toast('Load a source package on the Import tab first.',true);
+    if(!this.pkg) return refuse('Load a source package on the Import tab first.');
     const packageErrors=validatePackage(this.pkg,existingSourceIndex());
     if(packageErrors.length)throw new Error(`Cannot replace from invalid package: ${packageErrors.join('; ')}`);
     const candidates=[];const denied=[];
@@ -3603,7 +3643,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
       e.preventDefault();
       const doc={Item:game.items,Actor:game.actors,JournalEntry:game.journal}[el.dataset.agCleanDoctype]?.get(el.dataset.agCleanKeep);
       organizer().setKeepFolder(doc,true).then(out=>{
-        if(!out.ok)return toast(out.message,true);
+        if(!out.ok)return refuse(out.message);
         this.cleanUnticked.add(el.dataset.agCleanKey);
         this.cleanStatus=`${doc.name} will keep its folder: Organize and Clean compendiums skip it from now on.`;toast(this.cleanStatus);
         return this.render();
@@ -3618,10 +3658,10 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
       e.preventDefault();
       const id=el.dataset.agOrgUnprotect??root.querySelector('[data-ag-org-folder]')?.value;
       const folder=game.folders?.get?.(id);
-      if(!folder)return toast('Choose a folder first.',true);
+      if(!folder)return refuse('Choose a folder first.');
       const value=!el.dataset.agOrgUnprotect;
       organizer().setFolderProtected(folder,value).then(out=>{
-        if(!out.ok)return toast(out.message,true);
+        if(!out.ok)return refuse(out.message);
         this.orgPreview=null;this.orgMessage=value?`${folder.name} and its sub-folders are protected: Organize will not move anything in them.`:`${folder.name} is no longer protected.`;
         void this.render();
       }).catch(err=>this.#fail(err));

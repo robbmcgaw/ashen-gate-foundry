@@ -49,7 +49,7 @@ export function githubView(state) {
     ${input('agm-gh-branch', 'Branch', 'branch', d.branch, {placeholder: 'main', disabled: busy})}
     <div class="ag-field"><label for="agm-gh-paths">Pack folders or manifest files (one per line)</label>
       <textarea id="agm-gh-paths" data-ag-gh-field="paths" rows="3" autocomplete="off" spellcheck="false" placeholder="folder/for/the/pack" ${busy ? 'disabled' : ''}>${esc(d.paths)}</textarea>
-      <span class="ag-field__hint">A folder is searched for manifest files (a .json with "manifest" in its name). A path ending .json is used as the manifest itself. Each manifest is one pack line, for example a main pack and a sandbox pack.</span></div>
+      <span class="ag-field__hint">A folder is searched for manifest files (a .json with "manifest" in its name). A path ending .json is used as the manifest itself. Each manifest is one pack line, for example the core pack and an optional reserve pack.</span></div>
     ${state.token?.saved
       ? `<div class="ag-field"><span class="ag-field__label" id="agm-gh-token-label">Token</span>
           <div class="ag-cluster" role="group" aria-labelledby="agm-gh-token-label"><span class="ag-badge ag-badge--ok">Saved on this device</span> <code>${esc(state.token.masked)}</code>
