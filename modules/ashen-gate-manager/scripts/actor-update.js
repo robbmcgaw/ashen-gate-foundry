@@ -1,4 +1,5 @@
 import {MODULE_ID, planRecord, flatten, getPath, equal, isPlainObject, baselineFields} from './core.js';
+import {normalFormOfData, lazyForm, matchesNormal} from './normal-form.js';
 import {withSourceLabel} from './source-label.js';
 import {canonicalDefinition, replacingSourceFlag} from './source-projection.mjs';
 import {isArtPath, artDecision, artLabel, artSentence} from './art-fields.js';
@@ -46,8 +47,11 @@ export function ownedActorFields(data) {
   return flatten(owned);
 }
 
-/** World Actors bound to this record's canonical id. Name is never used. */
-export function matchActors(record, actors, read = a => a.toObject?.() ?? a) {
+/**
+ * World Actors bound to this record's canonical id. Name is never used. Only the flags are read, so a live Actor is read as it is:
+ * toObject() deep-copies the whole Actor (items, effects, system), and this runs once per Actor per record.
+ */
+export function matchActors(record, actors, read = a => a.flags !== undefined ? a : a.toObject?.() ?? a) {
   return actors.filter(actor => read(actor)?.flags?.[MODULE_ID]?.source?.sourceId === record.id);
 }
 
@@ -116,9 +120,10 @@ export function planActor(record, raws, {updateExisting = false, includeDrafts =
     const flagPlan = planItemFlags(def, live, baseDef);
     for (const w of flagPlan.write) {patch[w.path] = w.value; if (w.added) flagsAdded.push(w.path);}
     for (const k of flagPlan.kept) keptEdits.push(keptEdit(itemFlagPath(key, k.path), k.live, k.incoming, show));
+    const itemNormal = lazyForm(() => normalFormOfData('Item', def)); // the Item as dnd5e itself stores it (normal-form.js)
     for (const [path, incoming] of Object.entries(itemLeaves(def))) {
       if (ITEM_PLAY_STATE.has(path)) continue;
-      if (equal(getPath(live, path), incoming)) continue;
+      if (equal(getPath(live, path), incoming) || matchesNormal(itemNormal(), path, getPath(live, path), equal)) continue;
       if (own(baseLeaves, path) && equal(baseLeaves[path], incoming)) continue; // edited in Foundry; package unchanged
       patch[path] = incoming;
     }

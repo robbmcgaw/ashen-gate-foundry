@@ -301,7 +301,7 @@ test('Scenes tab: sub-tabs, layer strip, stack with remove buttons, fine-tune Ca
   assert.match(main, /subTabs\(\{group:'agm-scenes',label:'Scenes sections',tabs:MOOD_VIEWS/);
   assert.match(tpl, /data-ag-layer-add="\{\{id\}\}"/);
   assert.match(tpl, /data-ag-effect-remove="\{\{kind\}\}:\{\{id\}\}"/);
-  assert.match(tpl, /draft-cancel">Cancel<\/button>[\s\S]{0,400}draft-apply"/);
+  assert.match(tpl, /draft-cancel">Cancel<\/button>[\s\S]{0,1400}draft-apply"/);
   assert.match(tpl, /Draft only\. Nothing changes for players until Apply\./);
   assert.match(tpl, /data-ag-action="mood-export"/);
   assert.match(tpl, /data-ag-mood-import-choice/);

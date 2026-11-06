@@ -1118,7 +1118,7 @@
           {{#if moods.missingFields}}<p class="agmanager-tiny">Not in this Foundry version, so not shown: {{moods.missingFields}}.</p>{{/if}}
           <footer class="ag-footer">
             <button type="button" class="ag-btn ag-btn--ghost" data-ag-action="draft-cancel">Cancel</button>
-            <span class="ag-btn-group"><button type="button" class="ag-btn" data-ag-action="draft-save-layer">Save as layer…</button><button type="button" class="ag-btn" data-ag-action="draft-save-mood">Save as mood…</button><button type="button" class="ag-btn ag-btn--primary" data-ag-action="draft-apply"><i class="fa-solid fa-check" aria-hidden="true"></i> Apply to scene</button></span>
+            <span class="agmanager-tiny" data-ag-draft-hint id="agscenes-draft-hint" {{#if moods.draftTouched}}hidden{{/if}}>Move a fine-tune control to enable these.</span><span class="ag-btn-group"><button type="button" class="ag-btn" data-ag-action="draft-save-layer" data-ag-draft-needs aria-describedby="agscenes-draft-hint" {{#unless moods.draftTouched}}disabled{{/unless}}>Save as layer…</button><button type="button" class="ag-btn" data-ag-action="draft-save-mood" data-ag-draft-needs aria-describedby="agscenes-draft-hint" {{#unless moods.draftTouched}}disabled{{/unless}}>Save as mood…</button><button type="button" class="ag-btn ag-btn--primary" data-ag-action="draft-apply" data-ag-draft-needs aria-describedby="agscenes-draft-hint" {{#unless moods.draftTouched}}disabled{{/unless}}><i class="fa-solid fa-check" aria-hidden="true"></i> Apply to scene</button></span>
           </footer>
           {{else}}<p class="agmanager-tiny">View or activate a scene first.</p>{{/if}}
         </section>
