@@ -1,3 +1,7 @@
+## 0.2.2 — 2026-11-06
+
+**Shops → Maintenance** no longer shows a "Nothing to copy" note. The Utilities data section (with **Copy from Utilities…**) is shown only while Utilities still holds shop data; otherwise it is hidden. Help and the README say so. No settings or saved data change.
+
 ## 0.2.1 — 2026-11-06
 
 Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change.
