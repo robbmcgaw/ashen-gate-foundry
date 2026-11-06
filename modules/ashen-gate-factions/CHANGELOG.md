@@ -1,3 +1,11 @@
+## 0.29.4 — 2026-11-05
+
+Housekeeping only: no setting, saved data, window or behaviour changes.
+
+- Removed unused code: `applyRenown`, `DEITY_KEYS`, `DRAFT_TABS`, `MORE_RANKS_HINT`, an unused helper and import, and the unused `.agf-id` style.
+- Removed the `fixtures/TEST_CASES.tsv` test-case sheet (Git history keeps it) and the README line that pointed to it.
+- Tests are mocked Foundry. Check in Forge: open Renown as GM and as a player; factions, deities, ranks and GM Setup look and behave as before.
+
 ## 0.29.3 — 2026-11-05
 
 Text is at least 13 px; the Standard skin's control edges are clearer.

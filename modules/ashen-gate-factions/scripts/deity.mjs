@@ -31,7 +31,6 @@ export function knockOns(deity,gain,damping,names=new Map()){
 export const resonancePreview=(resonance,damping,sample=10)=>{const d=knockOnDelta(sample,resonance,damping);return `gain ${sample} → ${d>0?'+':''}${d}`;};
 export const DEITY_ID=/^DEITY-[A-Z0-9-]+$/;
 export const DEITY_TEXT_KEYS=Object.freeze(['title','domain','blurb','portfolio','teachings','followers','practices']);
-export const DEITY_KEYS=Object.freeze(['symbol',...DEITY_TEXT_KEYS,'tier','saying','relations']);
 // Neutral rank placeholders; the GM or the import file names each deity's own ladder.
 export const DEITY_RANKS=Object.freeze([['Rank I',0],['Rank II',3],['Rank III',6],['Rank IV',10],['Rank V',15]]);
 export const isDeity=f=>f?.entity_type==='Deity';
