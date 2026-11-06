@@ -46,8 +46,9 @@ export function createService(deps) {
   }
   const libraryProblems = () => Object.entries(storedLibrary().activities).flatMap(([id, rec]) => validateActivity(rec).concat(rec?.id === id ? [] : [`${id}: the stored id does not match its key.`]));
   const fundAvailable = () => deps.gifts?.fund?.available?.() === true;
+  const fundName = () => deps.gifts?.fund?.name?.() ?? null;
   const env = (cfg = config()) => ({cfg, library: library(), actorName: id => deps.actorInfo(id)?.name ?? null, now: deps.now, fundAvailable});
-  const viewDeps = (user = me()) => ({state: readState(), cfg: config(), library: library(), user: {id: user.id, isGM: user.isGM === true}, isOwner: deps.isOwner, actorInfo: deps.actorInfo, fundAvailable});
+  const viewDeps = (user = me()) => ({state: readState(), cfg: config(), library: library(), user: {id: user.id, isGM: user.isGM === true}, isOwner: deps.isOwner, actorInfo: deps.actorInfo, fundAvailable, fundName});
 
   /** Runs `fn(state, env)` on a copy of the state and saves it, one at a time. Nothing is saved when fn throws. */
   const mutate = fn => serial(async () => {

@@ -21,6 +21,11 @@ export function fundPurse(game = globalThis.game) {
   return purseOf(game, PARTY_FUND_ID) ?? purseOf(game, UTILITIES_ID);
 }
 
+/** The module whose purse Downtime pays into, as shown to the GM ("Ashen Gate | Party Fund", or the older "Ashen Gate | Utilities"); null when neither is active. */
+export function fundModuleName(game = globalThis.game) {
+  return purseOf(game, PARTY_FUND_ID) ? 'Ashen Gate | Party Fund' : purseOf(game, UTILITIES_ID) ? 'Ashen Gate | Utilities' : null;
+}
+
 export function createGifts({game = globalThis.game} = {}) {
   const actorOf = id => { const a = game.actors?.get(id); if (!a) throw new Error('The character was not found.'); return a; };
   async function findItem(line) {
@@ -49,6 +54,7 @@ export function createGifts({game = globalThis.game} = {}) {
     },
     fund: {
       available: () => fundPurse(game) !== null,
+      name: () => fundModuleName(game),
       async pay(amount, reason) {
         const purse = fundPurse(game);
         if (!purse) throw new Error('Ashen Gate | Party Fund is not active, so the party fund is not available.');

@@ -88,7 +88,7 @@ export function buildModel(deps) {
   const results = !gm ? Object.values(state.periods).flatMap(per => requestList(per).filter(r => deps.isOwner(user.id, r.actorId) && r.status === 'resolved' && r.result.released))
     .sort((a, b) => b.created - a.created || b.id.localeCompare(a.id)).map(r => requestView(r, deps)) : [];
   return {
-    role: gm ? 'gm' : 'player', unit: cfg.unit, settings: {unit: cfg.unit, requireApproval: cfg.requireApproval, scribing: cfg.scribing, intervals: cfg.intervals, payFund: cfg.outcomes.payFund, fundAvailable: deps.fundAvailable?.() === true}, period, characters, activities, queue, toRelease, unreleased, outstanding, results,
+    role: gm ? 'gm' : 'player', unit: cfg.unit, settings: {unit: cfg.unit, requireApproval: cfg.requireApproval, scribing: cfg.scribing, intervals: cfg.intervals, payFund: cfg.outcomes.payFund, fundAvailable: deps.fundAvailable?.() === true, fundName: deps.fundName?.() ?? null}, period, characters, activities, queue, toRelease, unreleased, outstanding, results,
     offered: visible ? visible.activities.map(id => deps.library[id]).filter(a => a && (gm || a.visibility === 'players')).map(a => activityView(a, cfg)) : [],
     log: logEntries(deps),
   };
