@@ -134,9 +134,6 @@ export function castVerb(activity) {
   return {step: 'Use', button: activity?.item?.type === 'feat' ? 'Use feature' : 'Use item'};
 }
 
-/** A before and after formula pair as one line, such as "Fire damage: 8d6 → 9d6". */
-export const changeLine = ({label, from, to}) => `${label}: ${from} → ${to}`;
-
 /**
  * Rows for what changes between two prepared readings of the same activity: each reading is {damage: [{key, text, type}], labels: {duration, range, target}}.
  * Only differences are returned.
