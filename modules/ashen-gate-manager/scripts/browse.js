@@ -29,6 +29,8 @@ export const FACET_LABELS = Object.freeze({kind: 'Kind', entityType: 'AG type', 
 export const SORTS = Object.freeze({name: 'Name', type: 'Type', changed: 'Recently changed'});
 export const GROUPS = Object.freeze({none: 'No grouping', kind: 'Kind', category: 'Category', owner: 'Owner / module', folder: 'Pack / folder', entityType: 'AG type', profession: 'Profession', tier: 'Tier'});
 export const PAGE_SIZE = 100;
+/** One collator for the numeric-aware sorts: String.localeCompare with options rebuilds a collator on every call (about 25x slower). Same ordering. */
+const NUMERIC = new Intl.Collator(undefined, {numeric: true});
 
 /** Lower case, accents removed, so "Héron" finds "heron". */
 export const fold = value => String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -317,19 +319,22 @@ export function searchIndex(entries, {query = '', scope = 'all', filters = {}, m
     const counts = new Map();
     for (const e of base) if (passes(e, f)) { const v = facetValue(e, f); if (v !== null) counts.set(String(v), (counts.get(String(v)) ?? 0) + 1); }
     facets[f] = [...counts].map(([value, count]) => ({value, count, label: f === 'owner' ? ownerLabel(value) : ['entityType', 'status', 'visibility'].includes(f) ? tokenLabel(value) : value, selected: String(filters[f]) === value}))
-      .sort((a, b) => a.label.localeCompare(b.label, undefined, {numeric: true}));
+      .sort((a, b) => NUMERIC.compare(a.label, b.label));
   }
   const cmp = sortKey[sort] ?? sortKey.name;
   const groupOf = e => group === 'none' ? '' : group === 'owner' ? ownerLabel(e.owner) : String(e[group] ?? '—');
-  rows.sort((a, b) => group === 'none' ? cmp(a, b) : groupOf(a).localeCompare(groupOf(b), undefined, {numeric: true}) || cmp(a, b));
+  // Each row's group label is worked out once, not on every comparison.
+  const labelOf = new Map();
+  if (group !== 'none') for (const e of rows) labelOf.set(e, groupOf(e));
+  rows.sort((a, b) => group === 'none' ? cmp(a, b) : NUMERIC.compare(labelOf.get(a), labelOf.get(b)) || cmp(a, b));
   const pages = Math.max(1, Math.ceil(rows.length / pageSize));
   const p = Math.max(0, Math.min(page, pages - 1));
   const slice = rows.slice(p * pageSize, (p + 1) * pageSize);
   const totals = new Map();
-  if (group !== 'none') for (const e of rows) totals.set(groupOf(e), (totals.get(groupOf(e)) ?? 0) + 1);
+  if (group !== 'none') for (const e of rows) { const label = labelOf.get(e); totals.set(label, (totals.get(label) ?? 0) + 1); }
   const groups = [];
   for (const e of slice) {
-    const label = groupOf(e);
+    const label = group === 'none' ? '' : labelOf.get(e);
     if (!groups.length || groups.at(-1).label !== label) groups.push({label, total: totals.get(label) ?? rows.length, rows: []});
     groups.at(-1).rows.push(e);
   }

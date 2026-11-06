@@ -122,7 +122,7 @@ test('player Individual view: own materials, professions with XP, known recipes 
  assert.doesNotMatch(h,/data-id="gm"/);
 });
 
-test('0.48.2: a Craft the crafter cannot afford is disabled on the card with the reason; with enough gold it is offered again',async()=>{
+test('0.48.5: a Craft the crafter cannot afford is disabled on the card with the reason; with enough gold it is offered again',async()=>{
  const wallet=belwar.system.currency,poor={pp:0,gp:5,ep:0,sp:0,cp:0};
  try{
   belwar.system.currency=poor;
@@ -135,6 +135,16 @@ test('0.48.2: a Craft the crafter cannot afford is disabled on the card with the
   h=await html('individual');
   assert.match(h,/data-action="craft" data-id="REC-TEST-SALVE"/,'enough gold: Craft is offered');
  }finally{belwar.system.currency=wallet;}
+});
+
+test('0.48.4: the recipe card says how many a craft makes (output_quantity, default 1)',async()=>{
+ const text0=await html('individual');
+ assert.match(text0,/<span class="agl-qty">1 ×<\/span>/,'no output_quantity: Makes 1');
+ salve.output_quantity=2;
+ try{
+  const h=await html('individual');
+  assert.match(h,/<span class="agl-qty">2 ×<\/span>/,'output_quantity 2: Makes 2');
+ }finally{delete salve.output_quantity;}
 });
 
 test('player learns from their own inventory; learning another player’s item is refused',async()=>{

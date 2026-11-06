@@ -1,3 +1,19 @@
+## 0.33.7 — 2026-11-06
+
+**Faster Quests tab and import preview.** Drawing the GM quest list, typing in its search box and previewing an import no longer scan every Item in the world once per reward.
+
+- **Measured** (mocked, 250 quests with 3 item rewards each, 2,000 world Items): drawing the list takes 16.7 ms instead of 3.1 ms, about 5 times faster. The more Items the world has, the bigger the difference.
+- **Unchanged:** the same reward names, and the same rule for which Item a reward id means (an active Item bound to that id; none or several means "no Item yet"). A new test compares the one-pass lookup with the old per-id one for retired, superseded, archived, duplicate and invalid ids.
+- Tests are mocked Foundry. Check in Forge: open Quests, type in the search box with quests that have item rewards; the cards should follow your typing without a pause.
+
+## 0.33.6 — 2026-11-06
+
+**A GM can open a Hidden quest from a quest link.** Clicking a quest link in Codex (or any module that opens a quest here) showed "That quest is not available in your Quest Log" for a quest that is still Hidden, because only quests with a player view could be opened.
+
+- **Now:** for the GM, a link to a quest that has no player view yet opens the Quests tab with that quest selected, the same record the GM Quests tab lists. A quest that exists in the Quest Log still opens where it did before.
+- **Players:** unchanged. A player is only ever taken to a quest they may already see; a Hidden or draft quest still answers "not available", decided in the Quest Log's API, not by hiding a button.
+- Tests are mocked Foundry. Check in Forge: as the GM, click a quest link to a Hidden quest in Codex (a Location's Quests list): Quest Log opens on the Quests tab with it selected. As a player, the same link still says it is not available.
+
 ## 0.33.5 — 2026-11-05
 
 Housekeeping only: no setting, saved data, window or API behaviour changes.

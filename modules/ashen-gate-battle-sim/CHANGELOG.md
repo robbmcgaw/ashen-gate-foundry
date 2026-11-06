@@ -1,3 +1,11 @@
+## 0.11.2 — 2026-11-06
+
+**Faster fights.** Same decisions, same log: a seeded fight now produces the identical event log it did in 0.11.0 (the new `seeded-fights` test compares three of them).
+
+- **Faster area placement.** Cones, lines, spheres and cubes are set up once per placement instead of once per cell tested, and creatures are scanned without building a footprint list each time. A placement search is about 2.3 times faster (1,800 searches over 14 creatures: 600 ms to 250 ms).
+- **Faster movement planning.** When a creature has to move into range, it tries the nearest cells first and stops at the first cell from which something reaches, instead of scoring every cell it could reach and then picking. The cell chosen is the same (cheapest, then the lowest key).
+- Measured on a mocked 6 against 6 fight with nine options each (breath cone, ranged, melee, Multiattack, healing): 6.1 to 8.4 fights per second (about 35 percent), whole run including the mocked world. Melee-only fights are unchanged. Tests are mocked; check in Forge by running a fight with a dragon-style cone creature and the party in view.
+
 ## 0.11.1 — 2026-11-05
 
 Housekeeping only: no fight, setup, setting or saved-data behaviour changes.

@@ -1,3 +1,20 @@
+## 0.48.5 — 2026-11-06
+
+**Faster character recipe list.** The list of a character's known recipes opens about 25 to 40 times faster in a big world.
+
+- **Why it was slow.** Every recipe card worked out "who has what" by reading every Item of every party member again, so 99 known recipes read the party's Items 99 times. The list now reads each character's Items once for the whole pass (and only for that pass), and works out the name an ingredient looks for once per ingredient instead of once per Item.
+- **Measured** (mocked, 6 characters with 120 Items each, 99 recipes of 4 ingredients, 400 materials): 855 ms before, 22 ms after. Nothing else changes: the same recipes, the same "own" and "party" counts, the same allocations in the same order (a new test compares the plan with the old rule for every recipe and crafter).
+- Tests are mocked Foundry. Check in Forge: open the Individual tab of a character who knows many recipes and press Refresh or switch characters; the list should appear at once.
+
+## 0.48.4 — 2026-11-06
+
+**A recipe that makes more than one item now makes them all.** Recipes carry `output_quantity` (the Veilsmoke Phial makes 2, priced per item), but the Ledger ignored it: the card said 1, one phial arrived, and the fee and materials were charged for a batch of one.
+
+- **Now:** the recipe card says "2 ×" beside the result, the Craft dialog says "(Makes 2)", the craft card says "crafted 2 × Veilsmoke Phial", and the crafter receives 2 (added to the stack when they already hold some). Materials and the gp fee are charged once per craft.
+- **Missing or invalid:** a missing, zero, negative, fractional, text or above-99 `output_quantity` is read as 1.
+- **Unchanged:** a failed step still restores the materials and the coins, so a retry never double-charges.
+- Tests are mocked Foundry. Check in Forge: give a character the Veilsmoke Phial recipe, the herb and the fee, press Craft: the dialog says it makes 2, and 2 phials arrive.
+
 ## 0.48.3 — 2026-11-05
 
 Housekeeping only: no setting, saved data, window or crafting behaviour changes.

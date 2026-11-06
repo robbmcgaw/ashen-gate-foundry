@@ -1,6 +1,7 @@
 import {MOD,assertGM,validSource,validState,initialState,publicView,projectionOwnership,accessSignature,cleanText,planQuestImport,itemRewardIds,isLevelBackup,LEVEL_BACKUP_ERROR} from './core.mjs';
 import {listAssignments} from './assignments.mjs';
 import {worldItemById} from './ag-item-drop.mjs';
+import {worldItemLookup} from './world-items.mjs';
 import {questFolderId} from './folder-nesting.mjs';
 import {syncCard,removeCard} from './board-store.mjs';
 const FLAG = `flags.${MOD}`;
@@ -115,7 +116,8 @@ export function previewQuestImport(payload,{mode='skip'}={}){
 }
 /** Item rewards whose ITEM/REC/MAT id has no world Item yet (the quest still imports; the row shows Missing until the item arrives). */
 function unboundRewardWarnings(sources){
-  return itemRewardIds(sources).filter(({itemId})=>!worldItemById(itemId))
+  const find=worldItemLookup();
+  return itemRewardIds(sources).filter(({itemId})=>!find(itemId))
     .map(({questId,itemId})=>`${questId}: item reward ${itemId} has no matching item in this world yet. Import the item first; the quest still imports.`);
 }
 /** GM-only, additive: new Objectives are created; existing ones are kept (skip) or have their source replaced with status kept (update). */
