@@ -56,7 +56,7 @@ test('0.71.0 an unknown eff_id is reported, never dropped silently, and never bl
   const r = resolveActivityEffects(sys, live(), {activities: {aaaaaaaaaaaaaaaa: {effects: [{_id: 'RANDOMeffect0001'}]}}});
   assert.deepEqual(r.unknown, [{activity: 'Use', effId: 'EFF-NOPE'}]);
   assert.deepEqual(r.updates, {}, 'the old link stays');
-  assert.match(unknownEffectWarning('[TEST] Perk', r.unknown), /\[TEST\] Perk: 1 activity effect link\(s\) point at an effect this Item does not have \(Use: EFF-NOPE\)/);
+  assert.match(unknownEffectWarning('[TEST] Perk', r.unknown), /\[TEST\] Perk: 1 activity effect link points at an effect this Item does not have \(Use: EFF-NOPE\)/);
   assert.equal(unknownEffectWarning('x', []), null);
   const rec = record(); rec.foundry.data.effects = []; 
   assert.match(activityEffectWarnings(rec)[0], /activity Use links to effect EFF-TEST-RESIST, which is not in this record's effects/);

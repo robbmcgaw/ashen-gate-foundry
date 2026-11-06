@@ -1,4 +1,4 @@
-// 0.112.1: dnd5e's own normalisation of a document (a legacy field it drops, a number it stores as text) is not a GM edit.
+// 0.112.2: dnd5e's own normalisation of a document (a legacy field it drops, a number it stores as text) is not a GM edit.
 // The shapes below are what the live Forge-like harness showed (dnd5e 6.0.6): feature Items lose system.activation.type/cost, an activity's
 // range.value comes back as text, a loot Item loses system.rarity. The document factory here mimics that; a real edit still shows.
 import test from 'node:test';

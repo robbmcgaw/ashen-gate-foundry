@@ -13,6 +13,7 @@
  * The one addition (0.63.0) is Foundry's own token ring, when the batch has "Turn on token ring" ticked (see token-ring.js):
  * only for an Actor with a ring rule whose ring is still off.
  */
+import {plural} from './labels.js';
 import {isPlaceholderIcon, managerAssignedIcon, iconFlagUpdate, ICON_FLAGS} from './smart-icons.js';
 import {ringKindFor, ringUpdateFor, tokenRingUpdateFor} from './token-ring.js';
 import {fileWords, nameWords, matchLevel, MATCH_REASONS, MATCH_RANK} from './asset-names.js';
@@ -529,7 +530,7 @@ export async function applyAssetLinks(rows, {user, moduleId, getDoc, updateMany,
     onProgress({done: Math.min(start + chunk, todo.length), total: todo.length});
   }
   const rings = applied.filter(a => a.ring === 'enabled').length, ringsKept = applied.filter(a => a.ring === 'kept').length;
-  const message = `${applied.length} image(s) linked${rings ? `, ${rings} token ring(s) turned on` : ''}${ringsKept ? `, ${ringsKept} already had a ring (left as it is)` : ''}${tokensDone ? `, ${tokensDone} token(s) already on scenes updated` : ''}${skipped.length ? `, ${skipped.length} skipped (${[...new Set(skipped.map(s => s.why))].join('; ')})` : ''}${tokenReadFailed.length ? `, tokens already on scenes were not updated for ${tokenReadFailed.length} Actor(s) because the scenes could not be read (${tokenReadFailed[0].message})` : ''}${errors.length ? `, ${errors.length} write error(s): ${errors[0].message}` : ''}${cancelled ? '; cancelled: the rest were not changed' : ''}.`;
+  const message = `${plural(applied.length, 'image')} linked${rings ? `, ${plural(rings, 'token ring')} turned on` : ''}${ringsKept ? `, ${ringsKept} already had a ring (left as it is)` : ''}${tokensDone ? `, ${plural(tokensDone, 'token')} already on scenes updated` : ''}${skipped.length ? `, ${skipped.length} skipped (${[...new Set(skipped.map(s => s.why))].join('; ')})` : ''}${tokenReadFailed.length ? `, tokens already on scenes were not updated for ${plural(tokenReadFailed.length, 'Actor')} because the scenes could not be read (${tokenReadFailed[0].message})` : ''}${errors.length ? `, ${plural(errors.length, 'write error')}: ${errors[0].message}` : ''}${cancelled ? '; cancelled: the rest were not changed' : ''}.`;
   return {ok: (!errors.length && !tokenReadFailed.length) || applied.length > 0, message, applied, skipped, errors, tokenReadFailed, cancelled};
 }
 

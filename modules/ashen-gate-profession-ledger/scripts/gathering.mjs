@@ -105,7 +105,7 @@ export const exhaustsNode=(node,outcome)=>Boolean(node?.finite)||outcome?.result
  */
 export function checkGatherRequest({ownsActor,inParty,location,node,busy=false,inactive=false}){
   if(!ownsActor)return {ok:false,reason:'You need to own that character to request gathering: ask the GM to give you Owner permission on it.'};
-  if(!inParty)return {ok:false,reason:'That character is not in the party: ask the GM to tick them in Ledger > GM Setup.'};
+  if(!inParty)return {ok:false,reason:'That character is not in the party: ask the GM to tick them in Ledger → GM Setup.'};
   if(!location||location.revealed!==true||!node||node.visible===false)return {ok:false,reason:'That gathering spot is not available'};
   // 0.37.9: with Locations' Active places, a player can only ask at a place the party is at now.
   if(inactive)return {ok:false,reason:'That place is not active right now. Ask your GM where the party is.'};
@@ -145,9 +145,9 @@ export async function stackMaterial(actor,worldItem,qty,{sourceIdOf,flagScope}){
  * that startGather/checkGatherRequest already enforce.
  */
 export const GATHER_FIX=Object.freeze({
-  noParty:'No party set: Ledger > GM Setup > tick the characters, then Save Changes.',
-  partyMissing:'The party characters were not found: Ledger > GM Setup > tick them again, then Save Changes.',
-  playerNoParty:'The GM has not set the party yet: ask them to tick the characters in Ledger > GM Setup.',
+  noParty:'No party set: Ledger → GM Setup → tick the characters, then Save Changes.',
+  partyMissing:'The party characters were not found: Ledger → GM Setup → tick them again, then Save Changes.',
+  playerNoParty:'The GM has not set the party yet: ask them to tick the characters in Ledger → GM Setup.',
   playerNotOwner:'You do not own a character in the party: ask the GM to give you Owner permission on your character.',
   noLocations:'The Codex module is not active: enable Ashen Gate | Codex in Manage Modules.',
   playerNoSpots:'No gathering spots yet: the GM must reveal a location that has gathering resources.',
@@ -180,10 +180,10 @@ export function nodeBlocker(node,{materialFound=true,materialState=null,material
   if(!node)return GATHER_FIX.noNode;
   if(forPlayer&&!node.id)return 'This spot cannot be requested yet: the GM needs a newer Codex module.';
   if(node.missingTemplate)return forPlayer?'This spot is not set up yet: the GM has to finish it in Codex.'
-    :'The gathering node this place uses no longer exists: pick another node for it in Codex, or restore it in Ledger > Gathering Nodes.';
+    :'The gathering node this place uses no longer exists: pick another node for it in Codex, or restore it in Ledger → Gathering → Gathering nodes.';
   // A node with no material is a by-hand node (e.g. remains the GM awards at the table), not a broken one.
   if(!node.materialId)return forPlayer?'The GM handles this spot at the table: ask them.'
-    :`No material set: award by hand.${node.note?` ${node.note}`:''} (To let the Ledger award it, set a Common material ${node.templateId?'on the template in Ledger > Gathering Nodes':'in Codex > Gathering'}.)`;
+    :`No material set: award by hand.${node.note?` ${node.note}`:''} (To let the Ledger award it, set a Common material ${node.templateId?'on the template in Ledger → Gathering → Gathering nodes':'in Codex → Gathering'}.)`;
   if(node.exhausted)return forPlayer?'Already gathered (exhausted).':'Already gathered (exhausted): untick Exhausted in Codex to gather it again.';
   if(!node.available)return forPlayer?'Not available right now.':'Marked not available: tick Available on the node in Codex.';
   if(!Number.isInteger(node.dc))return forPlayer?'This spot is not set up yet: the GM has to finish it in Codex.':'No DC or tier on this node: set one in Codex.';

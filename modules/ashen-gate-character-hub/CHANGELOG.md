@@ -1,3 +1,11 @@
+## 0.76.9 — 2026-11-06
+
+Small layout fixes.
+
+- **Fixed:** GM Setup cards (Player visibility, Pet slots, Companion types, Spell preparation) and the Companions boxes had a heading in the browser's default large size; they now use the same card-title size as the rest of the Hub.
+- **Fixed:** the section headings that fold open and closed (Skills, Weapons, Equipment, ...) are 24 px tall to click, and the "⋯" button on an equipment slot is 24 px (they were 19 and 18).
+- **Text:** each Companions box said the same two sentences about the active pet or mount; it is now one short line.
+
 ## 0.76.8 — 2026-11-05
 
 Faster: the Combat tab builds its list of weapons and actions about 40% quicker (8.6 ms down to 4.9 ms for a character with 220 items, Node, synthetic data). Each item's row was built once for every list it sat in; it is now built once. The tab shows the same items in the same order, and no settings or saved data change.

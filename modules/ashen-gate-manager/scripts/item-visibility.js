@@ -13,6 +13,7 @@
  *    records are listed as before, now by folder with the GM choosing which to release.
  *  - GM only, checked here. Re-checks each Item at Apply, so one changed after the preview is skipped; running it again does nothing.
  */
+import {plural} from './labels.js';
 import {MODULE_ID, BASELINE_FLAG, LEVEL, approvedPlayerSource, releasable, PLAYER_FACING_ITEM_TYPES, KIND_LABEL} from './release.js';
 
 export const VISIBILITY_MODES = Object.freeze(['hide', 'release']);
@@ -97,9 +98,10 @@ export async function applyVisibility(plan, selected, {user, sourceOf, write, on
   }
   const verb = plan.mode === 'hide' ? 'Hid' : 'Released';
   const to = plan.mode === 'hide' ? 'from players' : 'to players';
-  const what = plan.kind === 'JournalEntry' ? 'Journal entry(ies)' : plan.kind === 'Actor' ? 'Actor(s)' : 'Item(s)';
-  const message = cancelled ? `Stopped after ${changed} of ${live.length} ${what}. Those are done; run it again to finish.`
-    : live.length ? `${verb} ${changed} ${what} ${to}${skipped ? `; ${skipped} changed since the preview and were left alone` : ''}.`
-      : skipped ? `Nothing changed: ${skipped} ${what} changed since the preview and were left alone.` : 'Nothing to change.';
+  const what = plan.kind === 'JournalEntry' ? 'Journal entry' : plan.kind === 'Actor' ? 'Actor' : 'Item';
+  const many = n => plural(n, what, plan.kind === 'JournalEntry' ? 'Journal entries' : undefined);
+  const message = cancelled ? `Stopped after ${changed} of ${many(live.length)}. Those are done; run it again to finish.`
+    : live.length ? `${verb} ${many(changed)} ${to}${skipped ? `; ${skipped} changed since the preview and were left alone` : ''}.`
+      : skipped ? `Nothing changed: ${many(skipped)} changed since the preview and ${skipped === 1 ? 'was' : 'were'} left alone.` : 'Nothing to change.';
   return {ok: true, changed, skipped, cancelled, message};
 }

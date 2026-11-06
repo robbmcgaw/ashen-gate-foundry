@@ -10,6 +10,7 @@
  * 0.36.0: a run can be narrowed to some documents (`ids`, the Items tab selection) and/or one folder and its
  * sub-folders (`folderId`) inside the chosen world or compendium.
  */
+import {plural} from './labels.js';
 import {MODULE_ID, getPath} from './core.js';
 import {coreEvidence} from './core-links.js';
 
@@ -334,8 +335,8 @@ export function describePreview(result, sourceLabel = 'the world') {
     [t.unmatched, 'match no rule and stay where they are']
   ].filter(([n]) => n).map(([n, why]) => `${n} ${why}`);
   const head = t.moves
-    ? `Preview: ${t.moves} of ${checked} document(s) in ${sourceLabel} would move and ${t.createFolders} folder(s) would be created. Nothing has changed yet.`
-    : `Nothing would move. Checked ${checked} document(s) in ${sourceLabel}.`;
+    ? `Preview: ${t.moves} of ${plural(checked, 'document')} in ${sourceLabel} would move and ${plural(t.createFolders, 'folder')} would be created. Nothing has changed yet.`
+    : `Nothing would move. Checked ${plural(checked, 'document')} in ${sourceLabel}.`;
   return `${head}${reasons.length ? ` ${t.moves ? 'The rest: ' : ''}${reasons.join('; ')}.` : ''}${inspect}`;
 }
 
@@ -486,7 +487,7 @@ export function createOrganizer({game,
       const after = await load(source, types);
       return {ok:true, moved:moved.length, createdFolders:created.length, moves:moved,
         emptyFolders:after.flatMap(s => emptyFolders(s.folders, s.docs).map(path => `${s.documentName}: ${path}`)),
-        message:moved.length ? `Moved ${moved.length} document(s); created ${created.length} folder(s).` : 'Everything is already in place. Nothing changed.'};
+        message:moved.length ? `Moved ${plural(moved.length, 'document')}; created ${plural(created.length, 'folder')}.` : 'Everything is already in place. Nothing changed.'};
     } catch(error) {return fail(`Organize stopped: ${error.message ?? error}`);}
   }
 
@@ -533,7 +534,7 @@ export function createOrganizer({game,
         restored = await restoreMoves(last.source, last.types, last.moves, notes);
       }
       await game.settings.set(MODULE_ID, HISTORY_SETTING, rest);
-      return {ok:true, restored, notes, message:`Put ${restored} document(s) back.${notes.length ? ` ${notes.length} left as they are.` : ''} Folders Organize created are kept (empty ones are listed after the next Preview).`};
+      return {ok:true, restored, notes, message:`Put ${plural(restored, 'document')} back.${notes.length ? ` ${notes.length} left as they are.` : ''} Folders Organize created are kept (empty ones are listed after the next Preview).`};
     } catch(error) {return fail(`Undo stopped: ${error.message ?? error}`);}
   }
 
@@ -632,16 +633,16 @@ export function createOrganizer({game,
     } catch(e) {error ??= e;}
     for(const scope of touched) rerender(scope);
     const places = new Set(moved.map(m => m.source)).size;
-    if(error) return {...fail(`Clean stopped: ${error.message ?? error}. ${moved.length ? `The ${moved.length} document(s) moved before it stopped are in Undo last organize.` : 'Nothing was moved.'}`),
+    if(error) return {...fail(`Clean stopped: ${error.message ?? error}. ${moved.length ? `The ${plural(moved.length, 'document')} moved before it stopped are in Undo last organize.` : 'Nothing was moved.'}`),
       moved:moved.length, moves:moved, createdFolders:created.length, notes};
     if(cancelled) return {ok:true, cancelled:true, moved:moved.length, createdFolders:created.length, notes, moves:moved,
-      message:`Cancelled. Moved ${moved.length} of ${total} document(s)${moved.length ? ` in ${places} place(s); Undo last organize puts them back` : ''}. The rest were not touched.`};
+      message:`Cancelled. Moved ${moved.length} of ${plural(total, 'document')}${moved.length ? ` in ${plural(places, 'place')}; Undo last organize puts them back` : ''}. The rest were not touched.`};
     const planned = new Set(moved.map(m => moveKey(m.source, m.documentName, m.id)));
     const gone = moves.filter(k => !planned.has(k)).length;
-    if(gone) notes.push(`${gone} ticked document(s) changed since the preview (moved, protected, deleted or locked) and were left as they are`);
+    if(gone) notes.push(`${plural(gone, 'ticked document')} changed since the preview (moved, protected, deleted or locked) and ${gone === 1 ? 'was' : 'were'} left as ${gone === 1 ? 'it is' : 'they are'}`);
     onProgress?.({done:total, total});
     return {ok:true, moved:moved.length, createdFolders:created.length, notes, moves:moved,
-      message:moved.length ? `Moved ${moved.length} document(s) in ${places} place(s); created ${created.length} folder(s).${notes.length ? ` ${notes.join('. ')}.` : ''}` : `Nothing was moved.${notes.length ? ` ${notes.join('. ')}.` : ''}`};
+      message:moved.length ? `Moved ${plural(moved.length, 'document')} in ${plural(places, 'place')}; created ${plural(created.length, 'folder')}.${notes.length ? ` ${notes.join('. ')}.` : ''}` : `Nothing was moved.${notes.length ? ` ${notes.join('. ')}.` : ''}`};
   }
 
   /** Backup of current folders for every ticked move of a Clean compendiums preview. */

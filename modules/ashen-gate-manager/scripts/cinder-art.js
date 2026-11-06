@@ -8,6 +8,7 @@
  *
  * Nothing here reaches into Cinders' internals; every call is feature-detected. Nothing is written by planning.
  */
+import {plural} from './labels.js';
 import {isImageName, extensionOf, stem, samePath} from './assets.js';
 
 export const CINDER_NAMES = Object.freeze(['Ember', 'Frost', 'Gale', 'Echo', 'Lumen', 'Root', 'Stone', 'Tide', 'Veil', 'Crimson']);
@@ -310,7 +311,7 @@ export async function applyCinderArt(rows, {user, api = cindersApi()} = {}) {
     if (done) applied.push({name: row.cinderName, count: done});
   }
   const own = todo.filter(r => r.mode === 'definition' && applied.some(a => a.name === r.cinderName)).reduce((n, r) => n + (r.overriddenBy || 0), 0);
-  const message = `${applied.length} Cinder(s) given new art${skipped.length ? `, ${skipped.length} skipped (${[...new Set(skipped.map(s => s.why))].join('; ')})` : ''}${errors.length ? `, ${errors.length} write error(s): ${errors[0].message}` : ''}`
-    + (own ? `. ${own} character(s) have stages of their own on a Cinder, which still show until you choose Use the definition's stages in Cinders → Stages…` : '');
+  const message = `${plural(applied.length, 'Cinder')} given new art${skipped.length ? `, ${skipped.length} skipped (${[...new Set(skipped.map(s => s.why))].join('; ')})` : ''}${errors.length ? `, ${plural(errors.length, 'write error')}: ${errors[0].message}` : ''}`
+    + (own ? `. ${plural(own, 'character')} ${own === 1 ? 'has' : 'have'} stages of their own on a Cinder, which still show until you choose Use the definition's stages in Cinders → Stages…` : '');
   return {ok: !errors.length || applied.length > 0, message, applied, skipped, errors};
 }

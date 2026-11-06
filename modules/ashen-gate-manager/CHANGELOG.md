@@ -9,6 +9,16 @@
 - **Changed (Modules tab):** the buttons are **Turn on for players**, **Turn off for players** and **Turn off all**, and the card badge reads *On for players* or *Off for players*, so "hide from players" means one thing (Player access in Items > Checks). What each button does is unchanged.
 - **Text:** the Help paragraphs for the above, and the README, say the same.
 
+## 0.112.2 — 2026-11-06
+
+**Counts read properly, and a few small targets and labels are tidied.**
+
+- **Fixed:** counts in messages, confirmation buttons and the windows say "1 record" / "2 records", not "record(s)" (about 200 places in Import, Sync, Items, Folders, Core links, Assets and Scenes). Where a count changed a verb it now agrees ("1 ticked document was left as it is").
+- **Fixed:** Items > Browse: the name of each record is a full-height button (it was 18 px tall, under the 24 px target size).
+- **Fixed:** inline code in hints and tables (`core_ref`, file names) no longer drops below the 13 px text floor.
+- **Text:** GM Setup's sub-tabs are "Player Dock" and "GM Dock", as in Modules and the Dock's own window (they said "Player dock" and "GM dock").
+- **Text:** Modules: a card no longer prints the module's internal id under its name (the Codex card showed `ashen-gate-locations`), and a module without a Player Access control says "This version has no Player Access control." instead of naming a contract.
+
 ## 0.112.1 — 2026-11-06
 
 **Sync no longer reports dnd5e's own changes as work to do or as your edits.** On a world imported moments earlier from the same pack, the sync preview listed about 740 records to overwrite and about 720 as "Kept: edited in your world", though nothing had been touched.

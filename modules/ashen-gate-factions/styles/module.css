@@ -203,3 +203,6 @@
 .agf-embed__vow { margin:0 0 var(--ag-space-1); font-weight:600; }
 .agf-deity-tile.is-placeholder { display:flex; cursor:default; color:var(--ag-muted); }
 .agf-shell .agf-deity-tile.is-placeholder:hover { border-color:var(--ag-border); }
+
+/* Inline code keeps the kit text floor (13px); the kit sizes it at .95em of the body text. */
+.ag-app code, .ag-app kbd { font-size: var(--ag-text-xs); }

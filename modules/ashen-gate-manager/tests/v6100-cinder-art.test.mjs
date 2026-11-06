@@ -170,7 +170,7 @@ test('apply: the Cinder\'s own numbers are re-read at write time; a failing writ
   const row = planCinderArt(three, {user: GM, cinders, caps: CAPS}).rows[0];
   const out = await applyCinderArt([row], {user: GM, api: mockApi(calls, {getDefinitionArtStages: () => ({world: own, stages: own})})});
   assert.deepEqual(calls[0][2].map(s => s.at), [0, 2, 9]);
-  assert.match(out.message, /1 character\(s\) have stages of their own/);
+  assert.match(out.message, /1 character has stages of their own/);
   const bad = await applyCinderArt([row], {user: GM, api: mockApi([], {setDefinitionArtStages: async () => { throw Error('Unknown Cinder'); }})});
   assert.equal(bad.ok, false); assert.match(bad.message, /Unknown Cinder/);
 });

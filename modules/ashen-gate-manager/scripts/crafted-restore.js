@@ -17,6 +17,7 @@
  *  - Idempotent and chunked: a restored Item is no longer marked adopted, so a second run finds nothing to do.
  *  Pure logic with the Foundry calls injected, so the Node suite covers it.
  */
+import {plural} from './labels.js';
 import {MODULE_ID, getPath, equal, baselineFields} from './core.js';
 import {isCraftedItem, LINK_FLAG} from './core-links.js';
 
@@ -143,5 +144,5 @@ export async function undoRestoreCrafted(docs, {user, update = (doc, data, optio
       undone++;
     } catch (error) { failed.push(`${doc.name}: ${error?.message ?? error}`); }
   }
-  return {ok: true, undone, failed, message: undone ? `Put back the earlier text on ${undone} item(s).` : 'There is nothing to undo.'};
+  return {ok: true, undone, failed, message: undone ? `Put back the earlier text on ${plural(undone, 'item')}.` : 'There is nothing to undo.'};
 }

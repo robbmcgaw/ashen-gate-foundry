@@ -8,6 +8,7 @@
  * idempotent and the next preview is computed from the world, so an interrupted or cancelled run is finished by running
  * the same sync again.
  */
+import {plural} from './labels.js';
 import {MODULE_ID, MANAGED_TYPES, baselineFields} from './core.js';
 import {isArtPath, artDecision, liveArt} from './art-fields.js';
 import {withSourceLabel, withSourceLabelFields, customOf, isBlank, SOURCE_PATH, SOURCE_LABEL} from './source-label.js';
@@ -565,7 +566,7 @@ async function runSync(plan, adapter, options = {}, log, state) {
   const failedBefore = log.filter(x => x.status === 'error').length;
   // Archives (0.75.0): reversible, nothing retired. Like deletes they wait until every earlier step worked, so a half-failed run is finished by running it again.
   if ((docArchives.length || partnerArchives.length) && failedBefore) {
-    log.push({action: 'archive', status: 'skipped', message: `${docArchives.length + partnerArchives.length} archive(s) were not run because ${failedBefore} earlier step(s) failed. Fix the errors and run the same sync again.`});
+    log.push({action: 'archive', status: 'skipped', message: `${plural(docArchives.length + partnerArchives.length, 'archive')} were not run because ${plural(failedBefore, 'earlier step')} failed. Fix the errors and run the same sync again.`});
   } else if (docArchives.length || partnerArchives.length) {
     await ensure();
     const referenced = plan.archive?.referencedIds ?? null;
@@ -584,7 +585,7 @@ async function runSync(plan, adapter, options = {}, log, state) {
 
   // Deletes: only when every earlier step worked, the id is retired first, and each document is checked again as it goes.
   if (deletes.length && failedBefore) {
-    log.push({action: 'delete', status: 'skipped', message: `${deletes.length} deletion(s) were not run because ${failedBefore} earlier step(s) failed. Fix the errors and run the same sync again.`});
+    log.push({action: 'delete', status: 'skipped', message: `${plural(deletes.length, 'deletion')} were not run because ${plural(failedBefore, 'earlier step')} failed. Fix the errors and run the same sync again.`});
   } else if (deletes.length) {
     await ensure();
     await guard(adapter.retire(deletes.map(d => d.id))); // written before any delete, so a re-run still treats the id as retired

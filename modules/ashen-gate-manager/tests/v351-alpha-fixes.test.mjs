@@ -152,10 +152,10 @@ test('3. DDB items in their own folder: Preview says why nothing moves and how t
   const out = await api.preview({source: 'world', types: ['Item']});
   assert.equal(out.totals.moves, 0);
   const text = describePreview(out, 'the world sidebar');
-  assert.match(text, /^Nothing would move\. Checked 3 document\(s\) in the world sidebar\. 3 in your own folders \(choose Move: Refile everything to include them\)\./);
+  assert.match(text, /^Nothing would move\. Checked 3 documents in the world sidebar\. 3 in your own folders \(choose Move: Refile everything to include them\)\./);
   const all = await api.preview({source: 'world', types: ['Item'], mode: 'all'});
   assert.equal(all.totals.moves, 3, 'Refile everything moves them (into Homebrew by the default rules)');
-  assert.match(describePreview(all, 'the world sidebar'), /^Preview: 3 of 3 document\(s\) in the world sidebar would move/);
+  assert.match(describePreview(all, 'the world sidebar'), /^Preview: 3 of 3 documents in the world sidebar would move/);
 });
 
 test('3. empty source and inspect-only compendium both get a message', async () => {

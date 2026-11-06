@@ -37,7 +37,7 @@ import {LAYOUT_SETTING, FOLDS, normalizeLayout, noteDrawerChanges, drawerContext
 import {moduleCards} from './module-cards.js';
 import {itemTooltipAttrs, previewHtml} from './item-preview.js';
 import {professionFacts} from './profession-records.js';
-import {tokenLabel, relationLabel} from "./labels.js";
+import {tokenLabel, relationLabel, plural} from "./labels.js";
 import {createReferenceLinks, convertLegacyBlock, AGREF_PATTERN, MARKER_PATTERN} from "./reference-links.mjs";
 import {offerFor, supersedeMap, collectSpecialistSupersedes, SUPERSEDE_ROW_ID} from "./supersedes.js";
 import {previewPartners, applyPartners, renameManagerRefs} from "./supersede-run.js";
@@ -93,7 +93,7 @@ const MOOD_VIEWS=[{id:'live',label:'Live',icon:'fa-solid fa-sun'},{id:'library',
 const IMPORT_TABS=[{id:'package',label:'Load and preview'},{id:'history',label:'Import history'}];
 /** 0.109.0: with the Dock's settings hosted here, the Modules area has sub-tabs; the first is today's pane. */
 const MODULES_TABS=[{id:'modules',label:'Modules'},{id:'player',label:'Player Dock'},{id:'gm',label:'GM Dock'}];
-const SETUP_TABS=[{id:'general',label:'General'},{id:'screen',label:'Player dock'},{id:'gmdock',label:'GM dock'},{id:'sources',label:'Core sources'},{id:'developer',label:'Developer Tools'}];
+const SETUP_TABS=[{id:'general',label:'General'},{id:'screen',label:'Player Dock'},{id:'gmdock',label:'GM Dock'},{id:'sources',label:'Core sources'},{id:'developer',label:'Developer Tools'}];
 /** Kit badge tones for History results, check and pre-session rows (0.46.0). */
 const RESULT_TONE=status=>/^(ok|created|updated|linked|pass|done)/i.test(String(status??''))?'ok':/(error|fail)/i.test(String(status??''))?'danger':/(warn|skip|partial)/i.test(String(status??''))?'warn':'';
 const MOOD_TRANSITIONS=[{value:'',label:'Preset default'},{value:0,label:'Instant'},{value:3000,label:'3 s'},{value:10000,label:'10 s'},{value:30000,label:'30 s'}];
@@ -552,7 +552,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
         if(pick==='download'){
           const out=buildEditsFile(game,scan);
           downloadJson(out.filename,out.file);
-          toast(`Saved ${out.filename}: ${scan.records.length} record(s)${scan.includeWorldOnly?`, ${scan.worldOnly.length} not in a package`:''}. Nothing in your world changed.`);
+          toast(`Saved ${out.filename}: ${plural(scan.records.length, 'record')}${scan.includeWorldOnly?`, ${scan.worldOnly.length} not in a package`:''}. Nothing in your world changed.`);
         }
         break;
       }
@@ -862,7 +862,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       const out=api.exportPresets(this.moodExport);
       if(!out.ok)return refuse(out.message);
       downloadJson(out.filename,out.data);
-      this.moodMessage=`Saved ${out.filename} with ${out.data.presets.length} preset(s).`;toast(this.moodMessage);await this.render();return;
+      this.moodMessage=`Saved ${out.filename} with ${plural(out.data.presets.length, 'preset')}.`;toast(this.moodMessage);await this.render();return;
     }
     if(name==='mood-import-cancel'){this.moodImport=null;this.moodMessage='Import cancelled. Nothing changed.';await this.render();return;}
     if(name==='mood-import-apply'&&this.moodImport){
@@ -1548,7 +1548,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
         const docs=this.preview.filter(r=>r.kind==='Actor'&&r.action==='update').flatMap(r=>foundDocuments(r.id));
         if(!docs.length) return toast('No existing Actors would be updated.');
         this.#downloadSnapshots(docs,`actor-backup-${Date.now()}`);
-        toast(`Downloaded a backup of ${docs.length} Actor(s). Nothing in the world changed.`);
+        toast(`Downloaded a backup of ${plural(docs.length, 'Actor')}. Nothing in the world changed.`);
         break;
       }
       case "clear-results": this.importReports=[]; await this.render(); break;
@@ -1686,7 +1686,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     const targets=rows.filter(r=>r.canToggle && r.playerAccessEnabled);
     if(!targets.length){this.playerAccessMessage='No player window is on for players. Nothing to turn off.';await this.render();return;}
     const names=targets.map(r=>r.title).join(', ');
-    const confirmed=await confirmDanger(`Turn off ${targets.length} player window(s) that are on for players?\nEach module saves its own access setting. No character or campaign progress will be deleted.\n${names}\nModules are turned off one at a time; any failures will be reported.`,
+    const confirmed=await confirmDanger(`Turn off ${plural(targets.length, 'player window')} that ${targets.length===1?'is':'are'} on for players?\nEach module saves its own access setting. No character or campaign progress will be deleted.\n${names}\nModules are turned off one at a time; any failures will be reported.`,
       {title:'Turn off all player windows?',yes:'Turn off all'});
     if(!confirmed)return;
     this.busy=true;
@@ -1733,7 +1733,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#clearLoaded(`${bundle.source}: the rest of the ZIP was not imported. Files already applied keep their results below.`);
     await this.render();
   }
-  /** Starts a multi-file ZIP: the ticked files, Manager package(s) first, each through the normal preview and Apply. */
+  /** Starts a multi-file ZIP: the ticked files, Manager packages first, each through the normal preview and Apply. */
   async #zipStart() {
     const bundle=this.zipBundle;
     if(!bundle||bundle.queue) return;
@@ -1822,7 +1822,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
         const result={...entry,...autoFileCounts(rows,selected,log.results??[])};
         bundle.summary.set(next.filename,result);
         bundle.outcome.set(next.filename,result.toneLabel);
-        if(result.counts.failed) {this.busy=false;return pause(next,`${result.counts.failed} record(s) failed to import; the reasons are in the Import results panel.`);}
+        if(result.counts.failed) {this.busy=false;return pause(next,`${plural(result.counts.failed, 'record')} failed to import; the reasons are in the Import results panel.`);}
       }
     } finally {bundle.autoRunning=false;this.busy=false;}
     if(bundle.stopRequested) {bundle.current=null;return this.#zipCancel();}
@@ -1860,13 +1860,13 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       const sup=collectSpecialistSupersedes(kind,payload);
       if(!plan.errors.length&&sup.items.length) {
         const parts=await previewPartners(game,sup.map), pending=parts.reduce((n,x)=>n+x.changes,0);
-        this.preview.unshift({id:SUPERSEDE_ROW_ID,name:`${SPECIALISTS[kind].label}: move ${sup.items.length} saved id(s) to their new ids`,kind:'Superseded ids',lifecycle:'',action:pending||!parts.length?'rebind':'unchanged',patch:{},
+        this.preview.unshift({id:SUPERSEDE_ROW_ID,name:`${SPECIALISTS[kind].label}: move ${plural(sup.items.length, 'saved id')} to their new ids`,kind:'Superseded ids',lifecycle:'',action:pending||!parts.length?'rebind':'unchanged',patch:{},
           reason:pending||!parts.length?`${sup.items.slice(0,4).map(i=>`${i.old} → ${i.new}`).join(', ')}${sup.items.length>4?', …':''}. ${parts.map(x=>`${x.label} would change ${x.changes}`).join('; ')||'No module that can move saved ids is active, so nothing changes.'} Progress is kept.`:'Already moved; nothing to change.'});
       }
     } catch(error) { this.errors=[String(error?.message??error)]; }
     const label=SPECIALISTS[kind].label;
-    this.message=this.errors.length ? `Validation failed: ${this.errors.length} issue(s). No changes made.`
-      : `Validated ${this.specialist.count} ${label} record(s). ${label} stores them; nothing changes before Apply.`;
+    this.message=this.errors.length ? `Validation failed: ${plural(this.errors.length, 'issue')}. No changes made.`
+      : `Validated ${this.specialist.count} ${plural(label, 'record')}. ${label} stores them; nothing changes before Apply.`;
     await this.render();
   }
   async #applySpecialist({auto=false}={}) {
@@ -1884,7 +1884,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       this.errors=[`${message} Enable or update it.`];
       this.importReports=pushReport(this.importReports,buildBlockedReport({file:fileLabel,module:spec.label,message}));
       await this.render();return;}
-    const yes=auto || await confirmDialog(`${rows.length} ${spec.kind.toLowerCase()} record(s) will be passed to ${spec.label}, which stores and owns them.\n${updatesExisting(kind,api)&&this.updateExisting?(kind==='factions'?'Factions and deities already in the world have their definitions replaced from the file (Renown saves a snapshot of the old ones first); standings, claims, requests, choices and what the party learned are kept. Definitions you edited in Renown since their last import are kept as they are.':'Records already in the world are replaced; their progress and state are kept.'):'Records already in the world are kept as they are.'} Make a safety copy first (Items > Export > Back up world now…).`,
+    const yes=auto || await confirmDialog(`${rows.length} ${plural(spec.kind.toLowerCase(), 'record')} will be passed to ${spec.label}, which stores and owns them.\n${updatesExisting(kind,api)&&this.updateExisting?(kind==='factions'?'Factions and deities already in the world have their definitions replaced from the file (Renown saves a snapshot of the old ones first); standings, claims, requests, choices and what the party learned are kept. Definitions you edited in Renown since their last import are kept as they are.':'Records already in the world are replaced; their progress and state are kept.'):'Records already in the world are kept as they are.'} Make a safety copy first (Items > Export > Back up world now…).`,
       {title:`Import into ${spec.label}?`,yes:'Import'});
     if(!yes)return;
     this.applyRan=true;
@@ -1902,7 +1902,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     const count=s=>log.results.filter(r=>r.status===s).length;
     const made=log.results.filter(r=>r.status==='ok'&&r.action==='create').length;
     const replaced=log.results.filter(r=>r.status==='ok'&&r.action==='update').length;
-    const text=`${spec.label}: ${made} created, ${replaced} updated, ${count('skipped')} skipped, ${count('error')} error(s). Details are in the result panel below.`;
+    const text=`${spec.label}: ${made} created, ${replaced} updated, ${count('skipped')} skipped, ${plural(count('error'), 'error')}. Details are in the result panel below.`;
     this.busy=false;
     await this.#preview();
     this.importReports=pushReport(this.importReports,buildImportReport({file:fileLabel,at:log.at,results:log.results,
@@ -1935,17 +1935,17 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     }
     this.preview = [];
     this.selected.clear();
-    if (this.errors.length) {this.message=`Validation failed: ${this.errors.length} issue(s). No changes made.`; await this.render(); return;}
+    if (this.errors.length) {this.message=`Validation failed: ${plural(this.errors.length, 'issue')}. No changes made.`; await this.render(); return;}
     const records = this.pkg.records;
     const graph=dependencyOrder(records);
-    this.dependencyNotes=graph.cycles.length ? `${graph.cycles.length} circular reference path(s) detected. Required links are checked against the selected records and existing world IDs before Apply; references remain ID-linked.` : "No required-reference cycles.";
+    this.dependencyNotes=graph.cycles.length ? `${plural(graph.cycles.length, 'circular reference path')} detected. Required links are checked against the selected records and existing world IDs before Apply; references remain ID-linked.` : "No required-reference cycles.";
     if (isContractImport(this.pkg) && graph.cycles.length) this.warnings.push('Circular relationships are allowed when targets are selected or already present. The second pass now binds actual world UUIDs.');
     const withPaths=records.filter(r=>r.foundry?.folder_path).length;
     const fallbackIcons=records.filter(r=>ICON_DOCUMENT_TYPES.includes(r.foundry?.document_type) && wantsSmartIcon(r)).length;
-    this.warnings.push(`${withPaths} folder destination(s), ${fallbackIcons} record(s) without a real icon; folders and ${this.smartIcons?'chosen icons (see the Icon column)':'generic icons'} are applied only after confirmation.`);
+    this.warnings.push(`${plural(withPaths, 'folder destination')}, ${plural(fallbackIcons, 'record')} without a real icon; folders and ${this.smartIcons?'chosen icons (see the Icon column)':'generic icons'} are applied only after confirmation.`);
     // 0.47.0: build the icon index in the background; the preview fills in the picks when it is ready.
     if(this.smartIcons&&fallbackIcons) void iconIndexer().ensure();
-    if(this.zipMedia.size) this.warnings.push(`${this.zipMedia.size} artwork file(s) in source ZIP. Matching assets can be uploaded to this world's data folder during Apply; no ZIP scripts execute.`);
+    if(this.zipMedia.size) this.warnings.push(`${plural(this.zipMedia.size, 'artwork file')} in source ZIP. Matching assets can be uploaded to this world's data folder during Apply; no ZIP scripts execute.`);
     const locApi=locationsApi(game);
     const note=locationsNote(records,locApi);
     if(note) this.warnings.push(note);
@@ -1996,7 +1996,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
         if(choice==='yes') {
           let p; try{p=planRebind(this.uploadZipArtwork?record:withoutBundledArt(record,this.zipMedia),offer.snap);}catch(error){p={refuse:String(error?.message??error)};}
           if(p.refuse) {this.preview.push({...base,action:'blocked',reason:p.refuse});continue;}
-          this.preview.push({...base,action:'rebind',reason:`Replaces ${oldName} in place: the same document keeps its tokens, ownership, folder and links; ${p.changes.length} difference(s) are written. HP, notes you added as items, and anything the GM added stay.`,
+          this.preview.push({...base,action:'rebind',reason:`Replaces ${oldName} in place: the same document keeps its tokens, ownership, folder and links; ${plural(p.changes.length, 'difference')} are written. HP, notes you added as items, and anything the GM added stay.`,
             changes:p.changes.map(c=>`${c.label}: ${c.from} → ${c.to}${c.gmEdited?' (replaces a GM edit)':''}`),effects:null});
           continue;
         }
@@ -2009,7 +2009,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       this.warnings.push(...flagWarnings(record));
     }
     const collapsed=new Set(this.preview.map(r=>r.folderNote).filter(Boolean));
-    if(collapsed.size) this.warnings.push(`Foundry allows ${FOLDER_MAX_DEPTH} folder levels, so ${collapsed.size} deeper folder path(s) file into one folder at level ${FOLDER_MAX_DEPTH}: ${[...collapsed].slice(0,3).join('; ')}${collapsed.size>3?'; …':''}. The Type column shows each record's folder.`);
+    if(collapsed.size) this.warnings.push(`Foundry allows ${FOLDER_MAX_DEPTH} folder levels, so ${plural(collapsed.size, 'deeper folder path')} file into one folder at level ${FOLDER_MAX_DEPTH}: ${[...collapsed].slice(0,3).join('; ')}${collapsed.size>3?'; …':''}. The Type column shows each record's folder.`);
     this.#assignIcons();
     const artRecords=this.preview.filter(r=>r.artKept?.length).length;
     this.message = `Validated ${records.length} records. ${this.dependencyNotes}${artRecords?` Keeping your art on ${artRecords} record${artRecords===1?'':'s'}.`:''} Nothing changes before Apply.`;
@@ -2104,7 +2104,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     const rows=scanIconDocuments([...(game.items?.contents??[]),...(game.actors?.contents??[])],index);
     const suggested=rows.filter(r=>r.img).length;
     this.iconScan={rows};
-    this.iconMessage=rows.length?`${rows.length} world Item(s) and Actor(s) have a placeholder icon; ${suggested} have a suggestion${index?'':' (the icon library could not be read, so pick icons with Change…)'}. Player characters start unticked. Nothing has changed yet.`
+    this.iconMessage=rows.length?`${plural(rows.length, 'world Item or Actor', 'world Items and Actors')} ${rows.length === 1 ? 'has' : 'have'} a placeholder icon; ${suggested} have a suggestion${index?'':' (the icon library could not be read, so pick icons with Change…)'}. Player characters start unticked. Nothing has changed yet.`
       :'No world Item or Actor has a placeholder icon. Nothing changed.';
   }
   /** Player access (item-visibility.js): hide / release records by folder, one kind at a time (Items, Journal entries, Actors). */
@@ -2134,12 +2134,12 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       case 'itemvis-hide-scan': case 'itemvis-release-scan': {
         const mode=name==='itemvis-hide-scan'?'hide':'release';
         const kind=this.itemVisKind;
-        const noun=kind==='JournalEntry'?'Journal entry(ies)':kind==='Actor'?'Actor(s)':'Item(s)';
+        const noun1=kind==='JournalEntry'?'Journal entry':kind==='Actor'?'Actor':'Item', noun=kind==='JournalEntry'?'Journal entries':kind==='Actor'?'Actors':'Items';
         if(mode==='hide'&&!HIDE_KINDS.includes(kind)){this.itemVis=null;this.itemVisMessage='Hide works on Items only. Choose Items to hide, or Release to open Journal entries or Actors to players.';break;}
         const plan=planVisibility(mode,allBoundDocuments(),sourceOf,L,kind);
         this.itemVis={...plan,selected:new Set(plan.groups.flatMap(g=>g.items.map(i=>i.uuid)))};
-        this.itemVisMessage=plan.total?`${plan.total} ${noun} in ${plan.groups.length} folder(s) ${mode==='hide'?'can be read by players now':'are approved and player-visible but hidden from players'}. Untick folders or records to leave them as they are. Nothing has changed yet.`
-          :mode==='hide'?'No Manager Item is readable by players. Nothing to hide.':`No approved, player-visible ${noun} is hidden from players. Nothing to release.`;
+        this.itemVisMessage=plan.total?`${plural(plan.total, noun1, noun)} in ${plural(plan.groups.length, 'folder')} ${mode==='hide'?'can be read by players now':'are approved and player-visible but hidden from players'}. Untick folders or records to leave them as they are. Nothing has changed yet.`
+          :mode==='hide'?'No Manager Item is readable by players. Nothing to hide.':`No approved, player-visible ${noun1} is hidden from players. Nothing to release.`;
         if(!plan.total)this.itemVis=null;
         break;
       }
@@ -2370,8 +2370,8 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       scanning:a.scanning,linkMessage:a.linkMessage,hasLinks:Boolean(links),linkRows,linkCount:links?.rows.length??0,cinderRows,hasCinderRows:cinderRows.length>0,hasAnyRows:linkRows.length>0||cinderRows.length>0,
       linkTicked:counts.willLink+cinderWill,linkSkipped:counts.skipped+cinderAll.length-cinderWill,linkConflicts:counts.conflicts+cinderBlocked.size,linkUndecided:counts.undecided+cinderAll.filter(r=>r.needsPick&&!r.chosen).length,
       linkCountLine:`${counts.willLink+cinderWill} will be linked, ${counts.skipped+cinderAll.length-cinderWill} skipped.`,linkCanApply:counts.willLink+cinderWill>0&&!counts.conflicts&&!cinderBlocked.size,linkOverflow:Math.max(0,(links?.rows.length??0)-linkRows.length),
-      scanSummary:!links?'':links.fromUpload?`Checked the ${a.linkFiles.length} file(s) you just added. ${noMatchTotal} of them fit no record.`
-        :`Looked through ${links.folders} folder(s) and ${a.linkFiles.length} image file(s)${a.scan?.complete===false?' (the scan stopped early; open a deeper folder to narrow it)':''}. ${links.unmatched} record(s) have no file that fits and ${noMatchTotal} file(s) fit no record.`,
+      scanSummary:!links?'':links.fromUpload?`Checked the ${plural(a.linkFiles.length, 'file')} you just added. ${noMatchTotal} of them fit no record.`
+        :`Looked through ${plural(links.folders, 'folder')} and ${plural(a.linkFiles.length, 'image file')}${a.scan?.complete===false?' (the scan stopped early; open a deeper folder to narrow it)':''}. ${plural(links.unmatched, 'record')} have no file that fits and ${plural(noMatchTotal, 'file')} fit no record.`,
       missingKinds:sel(ART_KINDS,a.missing.kind),missingStates:sel(ART_STATES,a.missing.state),missingQuery:a.missing.query,
       missingRows:missingShown,missingCount:missing.length,missingOverflow:Math.max(0,missing.length-missingShown.length),
       missingScanned:Boolean(foundNames),message:a.message
@@ -2379,8 +2379,8 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
   }
   #linkSummary(rows,cinderRows=[]) {
     const asks=rows.filter(r=>r.needsPick).length, ready=rows.length-asks;
-    const cinders=cinderRows.length?` ${cinderRows.length} Cinder(s) have stage art ready to check.`:'';
-    return `${ready} record(s) can take a file${asks?`, and ${asks} need${asks===1?'s':''} your pick`:''}.${cinders} Nothing has changed yet.`;
+    const cinders=cinderRows.length?` ${plural(cinderRows.length, 'Cinder')} have stage art ready to check.`:'';
+    return `${plural(ready, 'record')} can take a file${asks?`, and ${asks} need${asks===1?'s':''} your pick`:''}.${cinders} Nothing has changed yet.`;
   }
   /** The Cinders a stage-art file can go to (GM only; empty when Ashen Gate | Cinders or its API is missing). */
   #cinderList() {
@@ -2457,8 +2457,8 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
         const rr=a.ringRepair, plan=rr.plan??[];
         if(!plan.length)return say('Find hidden token rings first.',true);
         const tokenCount=rr.scene?plan.reduce((n,p)=>n+p.tokens.length,0):0;
-        const yes=await confirmDialog(`Resize the token ring of ${plan.length} Actor(s) so it shows around the art${tokenCount?`, and of ${tokenCount} token(s) of them already on scenes`:''}?\nOnly the ring's subject scale changes (to ${RING_SUBJECT_SCALE}). Colours, images and everything else stay as they are.`,
-          {title:'Fix hidden token rings?',yes:`Fix ${plan.length} ring(s)`});
+        const yes=await confirmDialog(`Resize the token ring of ${plural(plan.length, 'Actor')} so it shows around the art${tokenCount?`, and of ${plural(tokenCount, 'token')} of them already on scenes`:''}?\nOnly the ring's subject scale changes (to ${RING_SUBJECT_SCALE}). Colours, images and everything else stay as they are.`,
+          {title:'Fix hidden token rings?',yes:`Fix ${plural(plan.length, 'ring')}`});
         if(!yes)return;
         this.busy=true;
         try{
@@ -2481,8 +2481,8 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
         const cinderReplacing=cinderRows.filter(r=>r.from.length||r.fromArt).length;
         const ringRows=a.tokenRing?rows.filter(r=>r.ringLabel&&!r.ringKept).length:0;
         const sceneRows=a.tokenRing&&a.sceneTokens?rows.filter(r=>r.ringLabel&&!r.ringKept).reduce((n,r)=>n+r.ringTokens,0):0;
-        const yes=await confirmDialog(`${rows.length?`Set the image of ${rows.length} record(s) to the file shown on each row?`:''}${cinderRows.length?`${rows.length?'\n':''}Set the art of ${cinderRows.length} Cinder(s) to the stage images shown on each row?${cinderReplacing?` ${cinderReplacing} of them already have art; it will be replaced.`:''}`:''}${replacing?`\n${replacing} of the records already have an image that was set in Foundry or came with the import; those will be replaced.`:''}${actorRows?`\n${actorRows} of them are Actors: only the portrait and the token image change, nothing else on the Actor${ringRows?`, except Foundry's token ring, which is turned on for ${ringRows} of them${sceneRows?`, and on the ${sceneRows} token(s) of them already placed on scenes`:''}`:''}.`:''}\nOnly images are changed. A record whose image changed since the preview is skipped.`,
-          {title:'Link images?',yes:`Link ${rows.length+cinderRows.length} image set(s)`});
+        const yes=await confirmDialog(`${rows.length?`Set the image of ${plural(rows.length, 'record')} to the file shown on each row?`:''}${cinderRows.length?`${rows.length?'\n':''}Set the art of ${plural(cinderRows.length, 'Cinder')} to the stage images shown on each row?${cinderReplacing?` ${cinderReplacing} of them already have art; it will be replaced.`:''}`:''}${replacing?`\n${replacing} of the records already have an image that was set in Foundry or came with the import; those will be replaced.`:''}${actorRows?`\n${actorRows} of them are Actors: only the portrait and the token image change, nothing else on the Actor${ringRows?`, except Foundry's token ring, which is turned on for ${ringRows} of them${sceneRows?`, and on the ${plural(sceneRows, 'token')} of them already placed on scenes`:''}`:''}.`:''}\nOnly images are changed. A record whose image changed since the preview is skipped.`,
+          {title:'Link images?',yes:`Link ${plural(rows.length+cinderRows.length, 'image set')}`});
         if(!yes)return;
         const getDoc=uuid=>(globalThis.fromUuidSync??foundry.utils.fromUuidSync)?.(uuid)??null;
         const updateMany=(documentName,updates)=>({Item:globalThis.Item,RollTable:globalThis.RollTable,Macro:globalThis.Macro,JournalEntry:globalThis.JournalEntry,Actor:globalThis.Actor})[documentName].updateDocuments(updates);
@@ -2547,12 +2547,12 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     const a=this.assets;
     if(a.uploading||!files?.length||!a.listing?.ok)return;
     const source=this.#assetSource(), target=a.target;
-    a.uploading=true;a.abort=new AbortController();a.uploads=[];a.uploadMessage=`Uploading ${files.length} file(s)…`;
+    a.uploading=true;a.abort=new AbortController();a.uploads=[];a.uploadMessage=`Uploading ${plural(files.length, 'file')}…`;
     await this.render();
     const decide=async names=>{
       const shown=names.slice(0,12).map(escapeHtml).join(', ')+(names.length>12?` and ${names.length-12} more`:'');
       const yes=await confirmDanger(`${names.length} of these files already exist in this folder: ${shown}.\nReplace them with the new files? Keeping them skips those files; the others are still added.`,
-        {title:'Replace existing files?',yes:`Replace ${names.length} file(s)`,no:'Keep existing files'});
+        {title:'Replace existing files?',yes:`Replace ${plural(names.length, 'file')}`,no:'Keep existing files'});
       return yes?'overwrite':'skip';
     };
     const onProgress=({results,done,total})=>{
@@ -2601,7 +2601,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     else if(name==='copy'){
       const list=removalList([...a.deleteList],links.classified,{user:game.user,target:a.target});
       if(!list.allowed.length)return refuse('No file is on the delete list.');
-      await this.#copyAssetPath(removalText(list.allowed),`Copied ${list.allowed.length} file name(s). Delete them in the Assets Library.`);
+      await this.#copyAssetPath(removalText(list.allowed),`Copied ${plural(list.allowed.length, 'file name')}. Delete them in the Assets Library.`);
       return;
     }
     await this.render();
@@ -2685,7 +2685,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       const filter=()=>{
         const words=input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);let n=0;
         for(const li of items){const hit=words.every(w=>li.dataset.search.includes(w));li.closest('li').hidden=!hit;if(hit)n++;}
-        if(status)status.textContent=n?`${n} record(s) shown.`:'No record matches. Try fewer letters.';
+        if(status)status.textContent=n?`${plural(n, 'record')} shown.`:'No record matches. Try fewer letters.';
       };
       input?.addEventListener('input',filter);
       box.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();a.pickerKey=null;this.focusAfterRender=`[data-ag-assets-different="${CSS.escape(key)}"]`;void this.render();}});
@@ -2772,13 +2772,13 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
         const rows=ticked();
         if(!rows.length)return say('Tick at least one icon to change first.',true);
         downloadJson(`AG_Icon_Backup_${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.json`,iconBackup(rows,getDoc,MODULE_ID));
-        say(`Downloaded the current icons of the ${rows.length} ticked document(s). Nothing changed.`);break;
+        say(`Downloaded the current icons of the ${plural(rows.length, 'ticked document')}. Nothing changed.`);break;
       }
       case 'icons-apply': {
         const rows=ticked();
         if(!rows.length)return say('Nothing is ticked.',true);
-        const yes=await confirmDialog(`Change the icons of ${rows.length} world document(s) to the ones shown?\nOnly placeholder icons are replaced; a document whose icon changed since the list was made is skipped. Undo last icon change puts this run back.`,
-          {title:'Change icons?',yes:`Change ${rows.length} icon(s)`});
+        const yes=await confirmDialog(`Change the icons of ${plural(rows.length, 'world document')} to the ones shown?\nOnly placeholder icons are replaced; a document whose icon changed since the list was made is skipped. Undo last icon change puts this run back.`,
+          {title:'Change icons?',yes:`Change ${plural(rows.length, 'icon')}`});
         if(!yes)return;
         this.iconAbort=new AbortController();this.iconPct=0;this.busy=true;
         await this.render();
@@ -2796,7 +2796,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       case 'icons-undo': {
         const undo=game.settings.get(MODULE_ID,ICON_UNDO_SETTING);
         if(!undo?.applied?.length)return say('There is no icon change to undo.',true);
-        const yes=await confirmDialog(`Put back the ${undo.applied.length} icon(s) changed on ${new Date(undo.at).toLocaleString()}?\nAn icon changed again since then is left as it is.`,{title:'Undo last icon change?',yes:'Undo icon change'});
+        const yes=await confirmDialog(`Put back the ${plural(undo.applied.length, 'icon')} changed on ${new Date(undo.at).toLocaleString()}?\nAn icon changed again since then is left as it is.`,{title:'Undo last icon change?',yes:'Undo icon change'});
         if(!yes)return;
         this.busy=true;
         try{
@@ -2888,7 +2888,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
         } catch(err) {console.error(`[${MODULE_ID}] tag failed: ${doc.name}`,err);failures++;}
       }
     } finally {this.busy=false;this.captureSelected.clear();}
-    this.captureMessage=`Tagged ${tagged} Item(s); ${failures} failure(s). Changes are metadata flags only.`;
+    this.captureMessage=`Tagged ${plural(tagged, 'Item')}; ${plural(failures, 'failure')}. Changes are metadata flags only.`;
     toast(this.captureMessage,Boolean(failures));await this.render();
   }
   async #untagSelected() {
@@ -2901,7 +2901,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     this.busy=true;let done=0,failures=0;
     try {for (const doc of docs) {try{await doc.unsetFlag(MODULE_ID,"capture");done++;}catch(err){failures++;console.error(`[${MODULE_ID}] untag failed`,err);}}}
     finally{this.busy=false;this.captureSelected.clear();}
-    this.captureMessage=`Removed ${done} recovery tags; ${failures} failure(s).`;
+    this.captureMessage=`Removed ${done} recovery tags; ${plural(failures, 'failure')}.`;
     toast(this.captureMessage,Boolean(failures));await this.render();
   }
   async #exportCaptures() {
@@ -2942,27 +2942,27 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     }
     if(markerProblems.length){this.errors=markerProblems;blocked(`Source markers need their targets: ${markerProblems.slice(0,3).join(' ')}`,'Select the target records too, or import them first, then apply again.');this.message='Source markers need all their targets; no documents were imported.';await this.render();return;}
     const pendingGraph=dependencyOrder(this.pkg.records.filter(r=>targetRows.some(row=>row.id===r.id)));
-    const cycleNotice=pendingGraph.cycles.length ? `${pendingGraph.cycles.length} circular reference path(s). These are allowed because the Manager stores stable Ashen Gate ids. If a required target fails to create, its references are not finalized and the error is logged.` : '';
+    const cycleNotice=pendingGraph.cycles.length ? `${plural(pendingGraph.cycles.length, 'circular reference path')}. These are allowed because the Manager stores stable Ashen Gate ids. If a required target fails to create, its references are not finalized and the error is logged.` : '';
     const locRows=targetRows.filter(r=>r.kind==='Location');
     const routeRows=targetRows.filter(r=>r.kind==='Route');
     const shopRows=targetRows.filter(r=>isShopRecord({entity_type:r.kind}));
     const docRows=targetRows.filter(r=>r.kind!=='Location'&&r.kind!=='Route'&&!isShopRecord({entity_type:r.kind}));
     const actorUpdates=docRows.filter(r=>r.kind==='Actor'&&r.action==='update');
     const wantsScriptMacros=targetRows.some(r=>this.pkg.records.find(rec=>rec.id===r.id)?.foundry?.document_type==='Macro' && this.pkg.records.find(rec=>rec.id===r.id)?.foundry?.data?.type==='script');
-    const decision = auto || await confirmDialog(`${docRows.length} document(s)${locRows.length?` and ${locRows.length} location(s) (passed to Codex, after the documents)`:''}${routeRows.length?` and ${routeRows.length} route(s) (passed to Codex, after the locations)`:''}${shopRows.length?` and ${shopRows.length} shop(s), service(s) or merchant list(s) (passed to Utilities, after the Items)`:''} will be created or updated in this world.${cycleNotice?`\n${cycleNotice}`:''}\nMake a safety copy first (Items > Export > Back up world now…). If anything fails part way, the changes already made stay.\nActors: ${actorUpdates.length?`${actorUpdates.length} existing Actor(s) will have their definition updated (you confirm this separately next).`:'only new NPC/character definitions; existing Actors are not changed.'} HP, XP, level, conditions and player items are never replaced.${wantsScriptMacros?' Warning: this import installs untrusted Script Macro source as GM-only, but never runs it.':''}\n${this.uploadZipArtwork&&this.zipMedia.size?`${this.zipMedia.size} bundled assets may be uploaded to the current world before importing documents.`:'ZIP artwork will not be uploaded. If actor images reference missing world paths, upload them manually.'}`,
+    const decision = auto || await confirmDialog(`${plural(docRows.length, 'document')}${locRows.length?` and ${plural(locRows.length, 'location')} (passed to Codex, after the documents)`:''}${routeRows.length?` and ${plural(routeRows.length, 'route')} (passed to Codex, after the locations)`:''}${shopRows.length?` and ${plural(shopRows.length, 'shop, service or merchant list', 'shops, services or merchant lists')} (passed to Utilities, after the Items)`:''} will be created or updated in this world.${cycleNotice?`\n${cycleNotice}`:''}\nMake a safety copy first (Items > Export > Back up world now…). If anything fails part way, the changes already made stay.\nActors: ${actorUpdates.length?`${plural(actorUpdates.length, 'existing Actor')} will have their definition updated (you confirm this separately next).`:'only new NPC/character definitions; existing Actors are not changed.'} HP, XP, level, conditions and player items are never replaced.${wantsScriptMacros?' Warning: this import installs untrusted Script Macro source as GM-only, but never runs it.':''}\n${this.uploadZipArtwork&&this.zipMedia.size?`${this.zipMedia.size} bundled assets may be uploaded to the current world before importing documents.`:'ZIP artwork will not be uploaded. If actor images reference missing world paths, upload them manually.'}`,
       {title:'Apply this import to the world?',yes:'Import'});
     if (!decision) return;
     if (actorUpdates.length && !auto) {
       const list=actorUpdates.map(r=>`• ${r.name}: ${r.changes.join('; ')}`).join('\n');
-      const sure=await confirmDanger(`This changes ${actorUpdates.length} Actor(s) already in your world. Only the listed definition fields and package items change. HP, XP, level, conditions, player-added items, notes, ownership, folders and other modules' data are kept.\n${list}\nA JSON backup of these Actors downloads automatically before anything is written.`,
-        {title:'Update existing Actors?',yes:`Update ${actorUpdates.length} existing Actor(s)`});
+      const sure=await confirmDanger(`This changes ${plural(actorUpdates.length, 'Actor')} already in your world. Only the listed definition fields and package items change. HP, XP, level, conditions, player-added items, notes, ownership, folders and other modules' data are kept.\n${list}\nA JSON backup of these Actors downloads automatically before anything is written.`,
+        {title:'Update existing Actors?',yes:`Update ${plural(actorUpdates.length, 'existing Actor')}`});
       if (!sure) return;
     }
     const rebindRows=docRows.filter(r=>r.action==='rebind');
     if (rebindRows.length && !auto) {
       const list=rebindRows.map(r=>`• ${r.supersede.oldName} → ${r.name}: ${r.changes.slice(0,6).join('; ')}${r.changes.length>6?'; …':''}`).join('\n');
-      const sure=await confirmDanger(`This replaces ${rebindRows.length} document(s) already in your world with new records. Each stays the same document, so tokens on scenes, ownership, folders and links are kept, but its name and content become the new record's. The old ids are retired and never reused.\n${list}\nOther modules that saved the old ids (Renown, Quest Log) are asked to move them to the new ids, keeping progress. A JSON backup of these documents downloads automatically before anything is written.`,
-        {title:'Replace existing documents?',yes:`Replace ${rebindRows.length} document(s)`});
+      const sure=await confirmDanger(`This replaces ${plural(rebindRows.length, 'document')} already in your world with new records. Each stays the same document, so tokens on scenes, ownership, folders and links are kept, but its name and content become the new record's. The old ids are retired and never reused.\n${list}\nOther modules that saved the old ids (Renown, Quest Log) are asked to move them to the new ids, keeping progress. A JSON backup of these documents downloads automatically before anything is written.`,
+        {title:'Replace existing documents?',yes:`Replace ${plural(rebindRows.length, 'document')}`});
       if (!sure) return;
     }
     this.applyRan=true;
@@ -3053,9 +3053,9 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       const rteBad=log.results.filter(r=>r.kind==='Route'&&r.status!=='ok').length;
       const shopOk=log.results.filter(r=>isShopRecord({entity_type:r.kind})&&r.status==='ok').length;
       const shopBad=log.results.filter(r=>isShopRecord({entity_type:r.kind})&&r.status!=='ok').length;
-      const locNote=(locOk||locSkipped?` (${locOk} location(s) imported${locSkipped?`, ${locSkipped} location(s) skipped: see History for reasons`:''})`:'')
-        +(rteOk||rteBad?` (${rteOk} route(s) imported${rteBad?`, ${rteBad} route(s) skipped or failed: see the result panel`:''})`:'')
-        +(shopOk||shopBad?` (${shopOk} shop record(s) imported${shopBad?`, ${shopBad} skipped or failed: see the result panel`:''})`:'');
+      const locNote=(locOk||locSkipped?` (${plural(locOk, 'location')} imported${locSkipped?`, ${plural(locSkipped, 'location')} skipped: see History for reasons`:''})`:'')
+        +(rteOk||rteBad?` (${plural(rteOk, 'route')} imported${rteBad?`, ${plural(rteBad, 'route')} skipped or failed: see the result panel`:''})`:'')
+        +(shopOk||shopBad?` (${plural(shopOk, 'shop record')} imported${shopBad?`, ${shopBad} skipped or failed: see the result panel`:''})`:'');
       this.message=`Import results: ${created} created, ${updated} updated, ${folders} folders, ${smartIcons} chosen icons, ${icons} generic icons, ${links} UUID links, ${errors} errors, ${skipped} skipped${locNote}. Review History.`;
       toast(this.message,Boolean(errors));
     } catch(error) {
@@ -3083,10 +3083,10 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
         const rteBad=last.results.filter(x=>x.kind==='Route'&&x.status!=='ok').length;
         const shopOk=last.results.filter(x=>isShopRecord({entity_type:x.kind})&&x.status==='ok').length;
         const shopBad=last.results.filter(x=>isShopRecord({entity_type:x.kind})&&x.status!=='ok').length;
-        const locText=(locOk||locSkipped?` ${locOk} location(s) imported${locSkipped?`, ${locSkipped} skipped (reasons in History)`:''}.`:'')
-          +(rteOk||rteBad?` ${rteOk} route(s) imported${rteBad?`, ${rteBad} skipped or failed (reasons below)`:''}.`:'')
-          +(shopOk||shopBad?` ${shopOk} shop record(s) imported${shopBad?`, ${shopBad} skipped or failed (reasons below)`:''}.`:'');
-        this.message=`Imported ${okay} document(s), created ${folders} folder(s), bound ${links} reference(s)${chosen?`, chose ${chosen} icon(s)`:''}; ${bad} error(s).${locText} Details are in the result panel below.`;
+        const locText=(locOk||locSkipped?` ${plural(locOk, 'location')} imported${locSkipped?`, ${locSkipped} skipped (reasons in History)`:''}.`:'')
+          +(rteOk||rteBad?` ${plural(rteOk, 'route')} imported${rteBad?`, ${rteBad} skipped or failed (reasons below)`:''}.`:'')
+          +(shopOk||shopBad?` ${plural(shopOk, 'shop record')} imported${shopBad?`, ${shopBad} skipped or failed (reasons below)`:''}.`:'');
+        this.message=`Imported ${plural(okay, 'document')}, created ${plural(folders, 'folder')}, bound ${plural(links, 'reference')}${chosen?`, chose ${plural(chosen, 'icon')}`:''}; ${plural(bad, 'error')}.${locText} Details are in the result panel below.`;
         this.importReports=pushReport(this.importReports,buildImportReport({file:this.packageSource??log.packageId,at:log.at,results:last.results,
           names:new Map(this.pkg?.records?.map(r=>[r.id,r.name??''])??[])}));
         await this.render();
@@ -3130,7 +3130,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
         await game.settings.set(MODULE_ID,SYNC_RETIRED_SETTING,[...new Set([...(game.settings.get(MODULE_ID,SYNC_RETIRED_SETTING)??[]),...Object.keys(map)])].sort());
         await noteSupersededIds(game,MODULE_ID,Object.keys(map));
         const mine=await renameManagerRefs(allBoundDocuments(),map,{user:game.user});
-        if(mine.changed) log.results.push({id:MODULE_ID,action:'supersede-ids',status:'ok',message:`Manager: ${mine.changed} document(s) had references or Codex links moved to the new id(s).`});
+        if(mine.changed) log.results.push({id:MODULE_ID,action:'supersede-ids',status:'ok',message:`Manager: ${plural(mine.changed, 'document')} had references or Codex links moved to their new ids.`});
         log.results.push(...await applyPartners(game,map,{user:game.user}));
       } catch(error) { log.results.push({id:MODULE_ID,action:'supersede-ids',status:'error',message:String(error?.message??error)}); }
     }
@@ -3215,13 +3215,13 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     const warning=denied.length?`\nSkipped ${denied.length}: ${denied.map(r=>r.name??'a record').join(', ')}`:'';
     const verb=`${action[0].toUpperCase()}${action.slice(1)}`;
     // Archive and delete use the kit danger confirm (Cancel is the default); restore is a plain confirm.
-    const first=await (action==='restore'?confirmDialog:confirmDanger)(`${accepted.length} managed world document(s) will be ${action}d.${warning}
+    const first=await (action==='restore'?confirmDialog:confirmDanger)(`${plural(accepted.length, 'managed world document')} will be ${action}d.${warning}
 Existing Actor items, player progress and unmanaged content are not changed. A JSON snapshot downloads first.${action==='delete'?'\nThis deletes permanently. Only archived documents that nothing refers to can be deleted. Make a safety copy first (Items > Export > Back up world now…).':''}`,
-      {title:`${verb} managed content?`,yes:action==='delete'?'Continue':`${verb} ${accepted.length} record(s)`});
+      {title:`${verb} managed content?`,yes:action==='delete'?'Continue':`${verb} ${plural(accepted.length, 'record')}`});
     if(!first)return;
     if(action==='delete') {
       const second=await confirmDanger(`Delete ${accepted.length} archived Foundry documents permanently? A JSON snapshot is not a full world backup.\n${accepted.map(r=>`• ${r.name}`).join('\n')}`,
-        {title:'Delete managed content permanently?',yes:`Delete ${accepted.length} archived record(s)`});
+        {title:'Delete managed content permanently?',yes:`Delete ${plural(accepted.length, 'archived record')}`});
       if(!second)return;
     }
     this.#downloadSnapshots(accepted.map(r=>r.doc),`before-${action}-${Date.now()}`);
@@ -3273,7 +3273,7 @@ Existing Actor items, player progress and unmanaged content are not changed. A J
       if(result.action==='replace') candidates.push({row,record,patch:result.patch,local:result.localPaths});
     }
     if(!candidates.length){this.libraryMessage=`Nothing eligible to replace. ${denied.join(' | ')}`;await this.render();return;}
-    const yes=await confirmDanger(`Replace ${candidates.length} managed Item(s) with values from ${this.pkg.manifest.package_id}?
+    const yes=await confirmDanger(`Replace ${plural(candidates.length, 'managed Item')} with values from ${this.pkg.manifest.package_id}?
 This can overwrite source-owned fields you edited by hand: ${candidates.flatMap(c=>c.local.map(p=>`${c.row.name??'a record'} (${p})`)).join(', ')||'none'}.
 Foundry links, other fields and Actor inventories are kept. JSON snapshots download automatically.`,
       {title:'Replace fields from the source?',yes:'Replace fields'});
@@ -3284,7 +3284,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
       try{await updateRecord(c.record,this.pkg,c.row.doc,c.patch);done++;}
       catch(err){errors.push(`${c.row.sourceId}: ${err.message}`);}
     }}finally{this.busy=false;}
-    this.libraryMessage=`Replaced ${done} managed Item(s); ${errors.length} errors; ${denied.length} blocked. ${errors.join(' | ')}`;
+    this.libraryMessage=`Replaced ${plural(done, 'managed Item')}; ${errors.length} errors; ${denied.length} blocked. ${errors.join(' | ')}`;
     await this.#preview();await this.render();
   }
   async #stageCompendium() {
@@ -3338,7 +3338,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
         if(!link.optional && !ids.has(link.id)) entries.push({level:"warning",message:`UNRESOLVED ID: ${prefix} → ${link.id}`});
       }
     }
-    if (!entries.length) entries.push({level:"ok",message:`No ID or reference problems found among ${docs.length} managed world document(s). (Unmanaged content not audited.)`});
+    if (!entries.length) entries.push({level:"ok",message:`No ID or reference problems found among ${plural(docs.length, 'managed world document')}. (Unmanaged content not audited.)`});
     this.auditEntries=entries;
   }
   /** Organize works where the shared Source filter points: the world sidebar (World or All sources) or one compendium. */
@@ -3386,7 +3386,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
         hasSkipped:x.skipped.length>0,hasUnmatched:x.unmatched.length>0,hasCreates:x.createFolders.length>0,moveCount:x.moves.length}))}:null,
       result:this.orgResult, hasEmpty:Boolean(this.orgResult?.emptyFolders?.length),
       history:api.history().map(h=>({at:h.at.replace('T',' ').slice(0,16),moved:h.moves.length,mode:h.mode==='all'?'Refile everything':'Unfiled and misfiled',
-        source:h.source==='clean'?`Clean compendiums (${new Set(h.moves.map(m=>m.source)).size} place(s))`:`${h.source==='world'?'World':h.source.slice(5)}${h.narrowed?' (selection)':''}`})),
+        source:h.source==='clean'?`Clean compendiums (${plural(new Set(h.moves.map(m=>m.source)).size, 'place')})`:`${h.source==='world'?'World':h.source.slice(5)}${h.narrowed?' (selection)':''}`})),
       protectedFolders:folders.filter(f=>f.isProtected), openFolders:folders.filter(f=>!f.isProtected),
       rules:schema.rules?.map((r,n)=>({n:n+1,...r,types:(r.types??ORGANIZE_TYPES).map(t=>TYPE_LABEL[t]).join(', '),
         match:Object.entries(r.when??{}).map(([k,v])=>`${k}=${[v].flat().join('|')}`).join(', ')||'anything'}))??[],
@@ -3446,8 +3446,8 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
           // 0.38.1: Core-bound moves on weak evidence (copied from a dnd5e compendium, D&D Beyond import) start unticked.
           this.cleanPreview=out;this.cleanUnticked=new Set(out.sources.flatMap(x=>x.parts.flatMap(part=>part.moves.filter(m=>m.weak).map(m=>api.moveKey(x.key,part.documentName,m.id)))));
           const places=out.sources.filter(x=>x.writable).length;
-          say(out.totals.moves?`Clean compendiums: ${out.totals.moves} document(s) in ${places} place(s) are not in their folder. Untick any to leave, then Apply. Nothing has moved yet.${out.skippedSources?` ${out.skippedSources} compendium(s) skipped (see below).`:''}`
-            :`Everything checked is already in its folder (${places} place(s)).${out.skippedSources?` ${out.skippedSources} compendium(s) skipped (see below).`:''} Nothing changed.`);
+          say(out.totals.moves?`Clean compendiums: ${plural(out.totals.moves, 'document')} in ${plural(places, 'place')} are not in their folder. Untick any to leave, then Apply. Nothing has moved yet.${out.skippedSources?` ${plural(out.skippedSources, 'compendium')} skipped (see below).`:''}`
+            :`Everything checked is already in its folder (${plural(places, 'place')}).${out.skippedSources?` ${plural(out.skippedSources, 'compendium')} skipped (see below).`:''} Nothing changed.`);
         }finally{this.busy=false;}
         break;
       }
@@ -3456,19 +3456,19 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
         const keys=this.#cleanTicked();
         if(!keys.length)return say('Press Clean compendiums and leave at least one move ticked first.',true);
         downloadJson(`AG_Clean_Backup_${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.json`,api.cleanBackupOf(this.cleanPreview,keys));
-        say(`Downloaded the current folders of the ${keys.length} ticked document(s). Nothing changed.`);break;
+        say(`Downloaded the current folders of the ${plural(keys.length, 'ticked document')}. Nothing changed.`);break;
       }
       case 'clean-commit': {
         const keys=this.#cleanTicked();
         if(!keys.length)return say('Nothing is ticked to move.',true);
         const places=new Set(keys.map(k=>k.split('|')[0])).size;
-        const yes=await confirmDialog(`Move ${keys.length} ticked document(s) in ${places} place(s) into the folders shown? Missing folders are created.\nOnly the folder changes; nothing is renamed, edited or deleted, and protected folders are not touched. Download the backup first if you want a file copy. You can Undo last organize afterwards.`,
-          {title:'Move documents to their folders?',yes:`Move ${keys.length} document(s)`});
+        const yes=await confirmDialog(`Move ${plural(keys.length, 'ticked document')} in ${plural(places, 'place')} into the folders shown? Missing folders are created.\nOnly the folder changes; nothing is renamed, edited or deleted, and protected folders are not touched. Download the backup first if you want a file copy. You can Undo last organize afterwards.`,
+          {title:'Move documents to their folders?',yes:`Move ${plural(keys.length, 'document')}`});
         if(!yes)return;
         // 0.45.0: written in small chunks with the window still responsive; Cancel stops between chunks.
         this.cleanAbort=new AbortController();this.cleanPct=0;this.busy=true;
         await this.render();
-        const progress=this.#cleanProgress(`Clean compendiums: moving ${keys.length} document(s)…`);
+        const progress=this.#cleanProgress(`Clean compendiums: moving ${plural(keys.length, 'document')}…`);
         try{
           const out=await api.cleanApply({moves:keys,signal:this.cleanAbort.signal,onProgress:({done,total})=>progress(total?done/total:1,`Moved ${done} of ${total}…`)});
           if(!out.ok){if(out.moved)this.cleanPreview=null;say(out.message,true);break;}
@@ -3588,7 +3588,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
         const read=readRulesFile(data);
         if(!read.ok){this.orgMessage=`Rules not imported from ${f.name}: ${read.message}`;toast(read.message,true);await this.render();return;}
         const rules=read.rules;
-        const yes=await confirmDanger(`Replace the organize rules with the ${rules.length} rule(s) in ${f.name}? No document moves until you Preview and Apply.`,
+        const yes=await confirmDanger(`Replace the organize rules with the ${plural(rules.length, 'rule')} in ${f.name}? No document moves until you Preview and Apply.`,
           {title:'Replace the organize rules?',yes:'Replace rules'});
         if(!yes)return;
         const out=await organizer().saveSchema(rules);
@@ -3622,7 +3622,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
       case 'org-apply': {
         const p=this.orgPreview;
         if(!p?.totals.moves)return say('Run Preview first; there is nothing to move.',true);
-        const yes=await confirmDialog(`Move ${p.totals.moves} document(s)${p.ids?' from the selection':''} into the folders shown and create ${p.totals.createFolders} folder(s)?\nOnly the folder changes; names, data, ownership and Actor progression are untouched and no folder is deleted. You can Undo last organize afterwards.`,
+        const yes=await confirmDialog(`Move ${plural(p.totals.moves, 'document')}${p.ids?' from the selection':''} into the folders shown and create ${plural(p.totals.createFolders, 'folder')}?\nOnly the folder changes; names, data, ownership and Actor progression are untouched and no folder is deleted. You can Undo last organize afterwards.`,
           {title:'Organize folders?',yes:'Apply organize'});
         if(!yes)return;
         this.busy=true;
@@ -3641,7 +3641,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
       case 'org-undo': {
         const last=api.history()[0];
         if(!last)return say('There is no organize run to undo.',true);
-        const yes=await confirmDanger(`Put the ${last.moves.length} document(s) moved on ${last.at.replace('T',' ').slice(0,16)} back where they were? Documents you moved yourself since then stay where they are. Folders are not deleted.`,
+        const yes=await confirmDanger(`Put the ${plural(last.moves.length, 'document')} moved on ${last.at.replace('T',' ').slice(0,16)} back where they were? Documents you moved yourself since then stay where they are. Folders are not deleted.`,
           {title:'Undo the last organize?',yes:'Undo last organize'});
         if(!yes)return;
         const out=await api.undoLast();
@@ -3795,8 +3795,8 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
         const out=await api.preview();
         if(!out.ok){say(out.message,true);break;}
         this.clPreview=out;this.clTicked=new Set(out.rows.filter(r=>r.ticked).map(r=>r.id));this.clLinkOnly=new Set();
-        this.clMessage=out.rows.length?`Scan: ${out.rows.length} item(s) with core_ref checked against ${out.poolSize} 2024 core item(s). HIGH matches are ticked. Nothing has changed yet.`
-          :`Scan finished: no Ashen Gate item has a core_ref, so there is nothing to link (${out.poolSize} official 2024 item(s) were found to compare with). Nothing changed.`;
+        this.clMessage=out.rows.length?`Scan: ${plural(out.rows.length, 'item')} with core_ref checked against ${plural(out.poolSize, '2024 core item')}. HIGH matches are ticked. Nothing has changed yet.`
+          :`Scan finished: no Ashen Gate item has a core_ref, so there is nothing to link (${plural(out.poolSize, 'official 2024 item')} were found to compare with). Nothing changed.`;
         break;
       }
       case 'cl-backup': {
@@ -3811,7 +3811,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
         const rows=this.clPreview?.rows.filter(r=>ids.has(r.id))??[];
         if(!rows.length){say('Scan and tick at least one item first.',true);break;}
         const adopt=rows.filter(r=>r.canAdopt&&!this.clLinkOnly.has(r.id)).length;
-        const yes=await confirmDialog(`Link ${rows.length} world item(s) to their 2024 core item, and replace the image and data of ${adopt} of them with the core item's?\nNames, Ashen Gate ids, folders, ownership and module data stay. Copies already in player inventories are not touched. You can Undo last core link afterwards.`,
+        const yes=await confirmDialog(`Link ${plural(rows.length, 'world item')} to their 2024 core item, and replace the image and data of ${adopt} of them with the core item's?\nNames, Ashen Gate ids, folders, ownership and module data stay. Copies already in player inventories are not touched. You can Undo last core link afterwards.`,
           {title:'Link core items?',yes:'Link core items',danger:adopt>0});
         if(!yes)return;
         this.busy=true;
@@ -3827,7 +3827,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
       case 'cl-undo': {
         const last=api.history()[0];
         if(!last){say('There is no core-link run to undo.',true);break;}
-        const yes=await confirmDanger(`Put back the image, data and link of the ${last.rows.length} item(s) linked on ${last.at.replace('T',' ').slice(0,16)}? Items changed since then are left as they are.`,
+        const yes=await confirmDanger(`Put back the image, data and link of the ${plural(last.rows.length, 'item')} linked on ${last.at.replace('T',' ').slice(0,16)}? Items changed since then are left as they are.`,
           {title:'Undo the last core link?',yes:'Undo last core link'});
         if(!yes)return;
         const out=await api.undoLast();
@@ -4390,12 +4390,12 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
     // 0.108.1: edits the GM chose to replace with the package value get their own confirmation first (Cancel is the default button).
     if(plan.keptReplace&&!await confirmDanger(`${replacementText(plan.keptReplace)}\nThe backup keeps what you had. HP, XP, level, conditions, items you added, ownership, folder, art and tokens already placed on scenes are not changed.`,{title:`Replace your edits on ${plan.keptReplace.actors} Actor${plan.keptReplace.actors===1?'':'s'}?`,yes:'Replace my edits'}))return;
     const yes=plan.foldersOnly
-      ?await confirmDialog(`${c.folderMoves} document(s) will move into their new folders. Only documents Manager imported that are still in the old folder move; nothing is created, changed or deleted, and the old folders are left in place.`,{title:'Move documents to their new folders?',yes:plan.buttonLabel})
+      ?await confirmDialog(`${plural(c.folderMoves, 'document')} will move into their new folders. Only documents Manager imported that are still in the old folder move; nothing is created, changed or deleted, and the old folders are left in place.`,{title:'Move documents to their new folders?',yes:plan.buttonLabel})
       :!phraseRequired(plan)
-      ?await confirmDialog(`${c.rename} record(s) will be renamed to the package's name. Nothing else in your world changes: ids, links, folders, ownership and sheets stay.`,{title:'Rename records?',yes:plan.buttonLabel})
+      ?await confirmDialog(`${plural(c.rename, 'record')} will be renamed to the package's name. Nothing else in your world changes: ids, links, folders, ownership and sheets stay.`,{title:'Rename records?',yes:plan.buttonLabel})
       :plan.metadataOnly
-      ?await confirmDialog(`Nothing in your world's content changes. ${c.metadataRefreshes} record(s) will have their stored package data (definition, version, provenance) updated so new package fields reach the world. Nothing is created or deleted.`,{title:`${SYNC_PHRASE}?`,yes:plan.buttonLabel})
-      :await confirmDanger(`${c.create} record(s) will be created,${c.rename?` ${c.rename} renamed,`:''}${c.recreate?` ${c.recreate} Item(s) recreated (deleted and created again because their type changed; copies on character sheets stay),`:''} ${c.overwrite} updated${plan.overwriteEdited?` (${plan.lost} GM-edited field(s) replaced)`:''}${plan.replaceArt?', and art you set is REPLACED by the package\'s (Also replace art I set is ticked)':c.artKept?`, your art kept on ${c.artKept} record(s)`:''}${c.keptEdited?`, ${c.keptEdited} edited in your world kept as they are${c.keptRemoved?` (${c.keptRemoved} of them are no longer in the files and are not deleted)`:''}`:''} and ${c.delete} deleted${plan.overwriteEdited?' (including records you edited that the files no longer carry)':''}${c.archive?`, ${c.archive} ARCHIVED (hidden from players, moved to an Archive folder, restorable; nothing is deleted and no id is retired)`:''}${c.restore?`, ${c.restore} restored from the archive`:''}${c.metadataRefreshes?`, and ${c.metadataRefreshes} refreshed with no content change`:''}.\nCharacter sheets, their Items, effects, flags and hotbars are not touched. Documents Manager did not import are not touched. Records other modules own are passed to them in update mode and never deleted from here.\nA JSON backup of everything that will be overwritten or deleted downloads first; if it fails nothing is written. You can cancel while it runs, and running the same files again finishes the job.`,
+      ?await confirmDialog(`Nothing in your world's content changes. ${plural(c.metadataRefreshes, 'record')} will have their stored package data (definition, version, provenance) updated so new package fields reach the world. Nothing is created or deleted.`,{title:`${SYNC_PHRASE}?`,yes:plan.buttonLabel})
+      :await confirmDanger(`${plural(c.create, 'record')} will be created,${c.rename?` ${c.rename} renamed,`:''}${c.recreate?` ${plural(c.recreate, 'Item')} recreated (deleted and created again because their type changed; copies on character sheets stay),`:''} ${c.overwrite} updated${plan.overwriteEdited?` (${plural(plan.lost, 'GM-edited field')} replaced)`:''}${plan.replaceArt?', and art you set is REPLACED by the package\'s (Also replace art I set is ticked)':c.artKept?`, your art kept on ${plural(c.artKept, 'record')}`:''}${c.keptEdited?`, ${c.keptEdited} edited in your world kept as they are${c.keptRemoved?` (${c.keptRemoved} of them are no longer in the files and are not deleted)`:''}`:''} and ${c.delete} deleted${plan.overwriteEdited?' (including records you edited that the files no longer carry)':''}${c.archive?`, ${c.archive} ARCHIVED (hidden from players, moved to an Archive folder, restorable; nothing is deleted and no id is retired)`:''}${c.restore?`, ${c.restore} restored from the archive`:''}${c.metadataRefreshes?`, and ${c.metadataRefreshes} refreshed with no content change`:''}.\nCharacter sheets, their Items, effects, flags and hotbars are not touched. Documents Manager did not import are not touched. Records other modules own are passed to them in update mode and never deleted from here.\nA JSON backup of everything that will be overwritten or deleted downloads first; if it fails nothing is written. You can cancel while it runs, and running the same files again finishes the job.`,
       {title:`${SYNC_PHRASE}?`,yes:plan.buttonLabel});
     if(!yes)return;
     const set=this.sync.set, controller=new AbortController();
@@ -4422,7 +4422,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
       // documents Manager imported that still sit in the exact old folder; nothing is deleted).
       const moveOut=await runFolderRenames({includeSync:true});
       folderMoved=moveOut?.movedDocs??[];
-      for(const m of folderMoved) log.results.push({action:'folder-move',status:'ok',id:'—',name:`${m.from} → ${m.to}`,message:`${m.count} document(s) moved`});
+      for(const m of folderMoved) log.results.push({action:'folder-move',status:'ok',id:'—',name:`${m.from} → ${m.to}`,message:`${plural(m.count, 'document')} moved`});
       outcome=plan.foldersOnly
         ?{completed:true,cancelled:false,interrupted:null,counts:{created:0,updated:0,deleted:0,metadataRefreshed:0,failed:0,skipped:0},log:[]}
         :await executeSync(plan,this.#syncAdapter(set,results),{user:game.user,confirmation:this.sync.phrase,signal:controller.signal,onProgress:paint,chunk:20});
@@ -4496,7 +4496,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
         await game.settings.set(MODULE_ID,SYNC_RETIRED_SETTING,[...new Set([...(game.settings.get(MODULE_ID,SYNC_RETIRED_SETTING)??[]),...Object.keys(map)])].sort());
         await noteSupersededIds(game,MODULE_ID,Object.keys(map));
         const mine=await renameManagerRefs(allBoundDocuments(),map,{user:game.user});
-        if(mine.changed)out.push({id:'ashen-gate-manager',kind:'Manager',action:'supersede-ids',status:'ok',message:`Manager: ${mine.changed} document(s) had references or Codex links moved to the new id(s).`});
+        if(mine.changed)out.push({id:'ashen-gate-manager',kind:'Manager',action:'supersede-ids',status:'ok',message:`Manager: ${plural(mine.changed, 'document')} had references or Codex links moved to their new ids.`});
         out.push(...await applyPartners(game,map,{user:game.user}));
         return out;
       },
@@ -4732,7 +4732,7 @@ async function convertLegacyReferenceBlocks({chunk=25}={}){
       }
     }
     if(!work.length){await game.settings.set(MODULE_ID,LEGACY_REFS_SETTING,true);return {changed:0,done:true};}
-    ui.notifications?.info?.(`Ashen Gate | Manager is updating ${work.length} older References section(s) in the background. It pauses while you run Sync or Import.`);
+    ui.notifications?.info?.(`Ashen Gate | Manager is updating ${plural(work.length, 'older References section')} in the background. It pauses while you run Sync or Import.`);
     const write=promise=>Promise.race([promise,sleepMs(60000).then(()=>{throw new Error('no answer from the server');})]);
     const classOf={Item,JournalEntry,Actor,RollTable,Macro};
     let changed=0, errors=0;
@@ -4754,7 +4754,7 @@ async function convertLegacyReferenceBlocks({chunk=25}={}){
     }
     emitBulkFinished('references');
     if(!errors)await game.settings.set(MODULE_ID,LEGACY_REFS_SETTING,true);
-    if(changed)console.info(`[${MODULE_ID}] Updated ${changed} older References section(s) to name-based links.`);
+    if(changed)console.info(`[${MODULE_ID}] Updated ${plural(changed, 'older References section')} to name-based links.`);
     return {changed,errors};
   })().finally(()=>{legacyRun=null;});
   return legacyRun;
@@ -4795,10 +4795,10 @@ async function runFolderRenames({includeSync=false}={}) {
     const mv=await moveManagerFolders({folders:game.folders,done:out.done,create:data=>Folder.create(data),includeSync,
       moveDocs:async(docs,folderId,type)=>{const Doc=type==='Item'?Item:Actor;for(let i=0;i<docs.length;i+=25){await Doc.updateDocuments(docs.slice(i,i+25).map(d=>({_id:d.id,folder:folderId})),bulkWrite());await new Promise(r=>setTimeout(r,0));}}});
     if(Object.keys(mv.done).length!==Object.keys(out.done).length) await game.settings.set(MODULE_ID,FOLDER_RENAMES_SETTING,mv.done);
-    for(const m of mv.moved) console.info(`[${MODULE_ID}] Moved ${m.count} ${m.type==='Item'?'item':'creature'}(s) from ${m.from} to ${m.to}`);
+    for(const m of mv.moved) console.info(`[${MODULE_ID}] Moved ${plural(m.count, m.type==='Item'?'item':'creature', m.type==='Item'?'items':'creatures')} from ${m.from} to ${m.to}`);
     for(const note of mv.notes) console.warn(`[${MODULE_ID}] ${note}`);
     out.movedDocs=mv.moved;
-    if(mv.moved.length){toast(`General Manager moved ${mv.moved.reduce((a,m)=>a+m.count,0)} document(s) into their new folders.`);try{ui.actors?.render?.();ui.items?.render?.();}catch{/* redraws on the next open */}emitBulkFinished('folders');}
+    if(mv.moved.length){toast(`General Manager moved ${plural(mv.moved.reduce((a,m)=>a+m.count,0), 'document')} into their new folders.`);try{ui.actors?.render?.();ui.items?.render?.();}catch{/* redraws on the next open */}emitBulkFinished('folders');}
     for(const r of out.renamed) console.info(`[${MODULE_ID}] Renamed folder ${r.from} → ${r.to}`);
     for(const note of out.notes) console.warn(`[${MODULE_ID}] ${note}`);
     if(out.renamed.length) toast(`General Manager renamed ${out.renamed.map(r=>r.from).join(', ')} to ${out.renamed[0].to.split('/').at(-1)}.`);
@@ -4810,6 +4810,9 @@ let gmDockHandle=null;
 /** 0.105.0: the GM dock's Customize window (GM only). The dock redraws itself from the saved settings. */
 const openGmDockCustomizer=()=>openGmDockCustomize({game,getSetting:key=>game.settings.get(MODULE_ID,key),setSetting:(key,value)=>game.settings.set(MODULE_ID,key,value),notify:message=>toast(message,true)});
 Hooks.once("init",()=>{
+  // Templates write counts as {{agPlural n 'record'}} ("1 record", "2 records") or {{agNoun n 'document'}} (the noun alone).
+  globalThis.Handlebars?.registerHelper?.('agPlural',(n,one)=>plural(n,String(one)));
+  globalThis.Handlebars?.registerHelper?.('agNoun',(n,one)=>Number(n)===1?String(one):`${one}s`);
   registerAppearanceSettings({game,namespace:MODULE_ID,onSettingChange:(key,value,userId)=>appearanceController?.noteChange(key,value,userId)});
   registerGmDockSettings({game,namespace:MODULE_ID,onChange:()=>gmDockHandle?.apply?.()});
   game.settings.register(MODULE_ID,SNAPSHOT_SETTING,{name:"World export snapshot",scope:"world",config:false,type:Object,default:{}});

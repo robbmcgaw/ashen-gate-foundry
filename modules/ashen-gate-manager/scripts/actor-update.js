@@ -1,3 +1,4 @@
+import {plural} from './labels.js';
 import {MODULE_ID, planRecord, flatten, getPath, equal, isPlainObject, baselineFields} from './core.js';
 import {normalFormOfData, lazyForm, matchesNormal} from './normal-form.js';
 import {withSourceLabel} from './source-label.js';
@@ -143,7 +144,7 @@ export function planActor(record, raws, {updateExisting = false, includeDrafts =
   if (flagsAdded.length) notes.push(addedFlagsNote(flagsAdded));
   if (effectsAdded) notes.push(addedEffectsNote(effectsAdded));
   const kept = [...marked.keys()].filter(key => !keys.includes(key));
-  if (kept.length) notes.push(`${kept.length} item(s) no longer in the package kept on the Actor`);
+  if (kept.length) notes.push(`${plural(kept.length, 'item')} no longer in the package kept on the Actor`);
 
   // 0.41.2: record text the Actor projection does not hold (an NPC's role, wants, codex block, ...) lives in the stored
   // source definition, which the NPC Codex reads. A change there alone is still an update: only the source flag is rewritten.
@@ -157,7 +158,7 @@ export function planActor(record, raws, {updateExisting = false, includeDrafts =
   if (!changes.length && keptEdits.length) return {action: 'local', reason: `No package changes since your last import. Kept your values: ${keptSentence(keptEdits)}.${notes.length ? ` ${notes.join('; ')}.` : ''}`, changes: [], artKept, keptEdits};
   if (!changes.length) return {action: 'unchanged', reason: `Actor already matches the package.${notes.length ? ` ${notes.join('; ')}.` : ''}`, changes: [], artKept};
   if (keptEdits.length) notes.push(`Kept your values: ${keptSentence(keptEdits)}`);
-  return {action: 'update', reason: `Updates ${changes.length} definition change(s); HP, XP, level, conditions, player items, folder, ownership and other modules' data are kept.${notes.length ? ` ${notes.join('; ')}.` : ''}`,
+  return {action: 'update', reason: `Updates ${plural(changes.length, 'definition change')}; HP, XP, level, conditions, player items, folder, ownership and other modules' data are kept.${notes.length ? ` ${notes.join('; ')}.` : ''}`,
     patch: {fields, items, touched}, changes, artKept, keptEdits};
 }
 

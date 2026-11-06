@@ -55,7 +55,7 @@ test('Release for Journals and Actors writes the same update as the old scan, pe
   docs[2].ownership.default = LEVEL.NONE;
   const plan2 = planVisibility('release', docs, sourceOf, LEVEL, 'Actor');
   const out2 = await applyVisibility(plan2, new Set(plan2.groups.flatMap(g => g.items.map(i => i.uuid))), {user: GM, sourceOf, write: async (u, kind) => { writes.push([kind, u]); }, yieldToUI: async () => {}});
-  assert.equal(out2.changed, 1); assert.match(out2.message, /Released 1 Actor\(s\) to players/);
+  assert.equal(out2.changed, 1); assert.match(out2.message, /Released 1 Actor to players/);
   assert.deepEqual(writes, [['Actor', [{_id: 'a1', 'ownership.default': LEVEL.OBSERVER, [`flags.${MODULE_ID}.${BASELINE_FLAG}`]: LEVEL.OBSERVER}]]]);
 });
 
@@ -64,7 +64,7 @@ test('Items release/hide messages and writes are unchanged (kind defaults to Ite
   const plan = planVisibility('release', docs, sourceOf, LEVEL);
   const seen = [];
   const out = await applyVisibility(plan, new Set(['Item.i1']), {user: GM, sourceOf, write: async (u, kind) => seen.push([u.length, kind]), yieldToUI: async () => {}});
-  assert.match(out.message, /^Released 1 Item\(s\) to players/);
+  assert.match(out.message, /^Released 1 Item to players/);
   assert.deepEqual(seen, [[1, 'Item']]);
 });
 

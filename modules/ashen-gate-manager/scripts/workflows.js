@@ -1,4 +1,5 @@
 /** Ashen Gate Manager v0.3: deterministic, Foundry-independent build & lifecycle rules. */
+import {plural} from './labels.js';
 import {getPath, isPlainObject, exportedFields, equal, baselineFields} from './core.js';
 import {classifyDelivery,domainHandoff} from './delivery.js';
 import {managerAssignedIcon} from './smart-icons.js';
@@ -156,7 +157,7 @@ export function buildSourceReplacementPatch(record, docWrapper, {allowLocalEdits
   }
   if (localPaths.length && !allowLocalEdits) return {action:'conflict',reason:`Local changes present in ${localPaths.join(', ')}; allow replacement explicitly.`,localPaths};
   return {action:Object.keys(changes).length?'replace':'unchanged',patch:changes,localPaths,
-    reason:`${Object.keys(changes).length} source-managed field(s) replaced; ${localPaths.length} local modifications overwritten.`};
+    reason:`${plural(Object.keys(changes).length, 'source-managed field')} replaced; ${localPaths.length} local modifications overwritten.`};
 }
 
 export function checkMacroUpdate(existing, incoming) {

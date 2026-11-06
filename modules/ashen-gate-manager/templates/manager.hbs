@@ -32,7 +32,7 @@
     {{#if busy}}<p id="agm-clear-why" class="agmanager-tiny">Clear inputs… is off while an import is running.</p>{{/if}}
     <div class="ag-toolbar agm-import-bar">
       {{{fileButtons.import}}}
-      <span class="agm-import-loaded">{{#if hasPackage}}<strong>{{packageId}}</strong> <span class="agmanager-tiny">v{{packageVersion}} · {{recordCount}} record(s)</span>{{else}}<span class="agmanager-tiny">No file loaded</span>{{/if}}</span>
+      <span class="agm-import-loaded">{{#if hasPackage}}<strong>{{packageId}}</strong> <span class="agmanager-tiny">v{{packageVersion}} · {{agPlural recordCount 'record'}}</span>{{else}}<span class="agmanager-tiny">No file loaded</span>{{/if}}</span>
       <div class="ag-toolbar__end">
         <button type="button" class="ag-btn ag-btn--ghost" data-ag-action="clear-inputs" {{#if busy}}disabled aria-describedby="agm-clear-why" data-tooltip="Not while an import is running"{{/if}}><i class="fa-solid fa-eraser" aria-hidden="true"></i> Clear inputs…</button>
         <button type="button" class="ag-btn" data-ag-action="export" {{#unless hasPackage}}disabled{{/unless}}><i class="fa-solid fa-download" aria-hidden="true"></i> Download report</button>
@@ -157,7 +157,7 @@
       </div>
       {{#if moreRows}}<div class="ag-cluster agm-more"><span class="agmanager-tiny" role="status">Showing {{rows.length}} of {{totalRows}} records.</span><button type="button" class="ag-btn ag-btn--sm" data-ag-action="preview-more">Show {{nextPage}} more</button></div>{{/if}}
       <p class="agmanager-tiny">Existing Actors change only with <strong>Update existing actors</strong> ticked; character progress is never overwritten. Make a safety copy first (Items > Export > Back up world now…).</p>
-      {{#if actorUpdateCount}}<div class="ag-cluster"><button type="button" class="ag-btn" data-ag-action="backup-actors"><i class="fa-solid fa-download" aria-hidden="true"></i> Download backup of {{actorUpdateCount}} actor(s) to update</button></div>{{/if}}
+      {{#if actorUpdateCount}}<div class="ag-cluster"><button type="button" class="ag-btn" data-ag-action="backup-actors"><i class="fa-solid fa-download" aria-hidden="true"></i> Download backup of {{agPlural actorUpdateCount 'actor'}} to update</button></div>{{/if}}
       </div>
     </details>
     <footer class="ag-footer agmanager-footer">
@@ -175,7 +175,7 @@
     {{#if hasHistory}}
       {{#each history}}
       <details class="ag-card ag-card--compact agmanager-history">
-        <summary><strong>{{packageId}}</strong> · v{{packageVersion}} · {{at}} · {{results.length}} record(s){{#if failed}} <span class="ag-badge ag-badge--danger">{{failed}} failed</span>{{/if}}</summary>
+        <summary><strong>{{packageId}}</strong> · v{{packageVersion}} · {{at}} · {{agPlural results.length 'record'}}{{#if failed}} <span class="ag-badge ag-badge--danger">{{failed}} failed</span>{{/if}}</summary>
         <ul class="ag-rows agmanager-history-records">
         {{#each results}}
           <li class="ag-row"><span class="ag-badge{{#if tone}} ag-badge--{{tone}}{{/if}}">{{status}}</span><span class="ag-row__main"><span class="ag-row__title">{{#if name}}{{name}}: {{/if}}{{action}}</span>{{#if message}}<span class="ag-row__meta">{{message}}</span>{{/if}}{{#if id}}<span class="ag-row__meta"><details class="agm-tech" data-ag-technical><summary>Details</summary><code class="agm-id">{{id}}</code> <button type="button" class="ag-btn ag-btn--sm ag-btn--ghost" data-ag-copy-id="{{id}}" aria-label="Copy id for this record"><i class="fa-solid fa-copy" aria-hidden="true"></i> Copy id</button></details></span>{{/if}}</span></li>
@@ -275,7 +275,7 @@
             <input type="checkbox" data-ag-library-select="{{uuid}}" {{#if selected}}checked{{/if}} aria-label="Select {{name}}" />
             <button type="button" class="aglib-row__main" data-ag-library-inspect="{{uuid}}" {{#if focused}}aria-current="true"{{/if}}{{{tooltip}}}>
               <span class="aglib-row__name">{{name}}</span>
-              <span class="aglib-row__meta"><span class="ag-badge{{#if statusTone}} ag-badge--{{statusTone}}{{/if}}">{{statusLabel}}</span>{{#if archived}}<span class="ag-badge ag-badge--danger">archived</span>{{/if}}{{#if version}}<span class="ag-badge">v{{version}}</span>{{/if}}{{#if edited}}<span class="ag-badge ag-badge--warn">{{edited}} edit(s)</span>{{/if}}</span>
+              <span class="aglib-row__meta"><span class="ag-badge{{#if statusTone}} ag-badge--{{statusTone}}{{/if}}">{{statusLabel}}</span>{{#if archived}}<span class="ag-badge ag-badge--danger">archived</span>{{/if}}{{#if version}}<span class="ag-badge">v{{version}}</span>{{/if}}{{#if edited}}<span class="ag-badge ag-badge--warn">{{agPlural edited 'edit'}}</span>{{/if}}</span>
             </button>
           </div>{{/each}}
           {{else}}{{#if libraryTotal}}<div class="ag-empty aglib-empty"><p class="ag-empty__title">Nothing matches</p><p class="ag-empty__text">Clear the search or filters.</p></div>{{else}}<div class="ag-empty aglib-empty"><i class="fa-solid fa-layer-group" aria-hidden="true"></i><p class="ag-empty__title">No Ashen Gate records yet</p><p class="ag-empty__text">Import an Ashen Gate package on the Import tab. Items from D&amp;D Beyond, Plutonium or compendiums are under Browse.</p></div>{{/if}}{{/each}}
@@ -309,7 +309,7 @@
         {{#if libraryHasDetail}}
         <div class="aglib-detail__head">
           <div class="aglib-detail__title"><h3>{{libraryDetail.name}}</h3>
-            <div class="aglib-row__meta"><span class="ag-badge{{#if libraryDetail.statusTone}} ag-badge--{{libraryDetail.statusTone}}{{/if}}">{{libraryDetail.statusLabel}}</span><span class="ag-badge">{{libraryDetail.kind}} · {{libraryDetail.entityLabel}}</span>{{#if libraryDetail.archived}}<span class="ag-badge ag-badge--danger">archived</span>{{/if}}{{#if libraryDetail.edited}}<span class="ag-badge ag-badge--warn">{{libraryDetail.edited}} local edit(s)</span>{{/if}}</div>
+            <div class="aglib-row__meta"><span class="ag-badge{{#if libraryDetail.statusTone}} ag-badge--{{libraryDetail.statusTone}}{{/if}}">{{libraryDetail.statusLabel}}</span><span class="ag-badge">{{libraryDetail.kind}} · {{libraryDetail.entityLabel}}</span>{{#if libraryDetail.archived}}<span class="ag-badge ag-badge--danger">archived</span>{{/if}}{{#if libraryDetail.edited}}<span class="ag-badge ag-badge--warn">{{agPlural libraryDetail.edited 'local edit'}}</span>{{/if}}</div>
           </div>
           <button type="button" class="ag-btn" data-ag-library-open="{{libraryDetail.uuid}}"><i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> Open sheet</button>
           <button type="button" class="ag-btn ag-btn--ghost ag-btn--icon" data-ag-action="library-inspect-clear" aria-label="Close details" data-tooltip="Close details" data-tooltip-class="ag-tooltip"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
@@ -561,7 +561,7 @@
           <span class="agmanager-tiny">Applies to the Actors linked in this batch. Foundry's built-in ring: green for NPC people, red for bestiary creatures, black for Ashen creatures. {{#if assets.tokenRing}}{{assets.ringCount}} will get a ring{{#if assets.ringKept}}; {{assets.ringKept}} already have one and stay as they are{{/if}}.{{else}}No ring will be changed.{{/if}} Actors that already have a ring on, player characters and Actors without a rule are never changed. Nothing is written until you press Link.</span></p>
         {{#if assets.sceneTokenOffer}}
         <p class="aglink-ring"><label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-assets-scene-tokens {{#if assets.sceneTokens}}checked{{/if}} {{#unless assets.tokenRing}}disabled{{/unless}}> <strong>Also update tokens already on scenes</strong></label>
-          <span class="agmanager-tiny">A token already placed on a scene keeps its own copy of the ring, so only tokens you place from now on get the ring unless this is ticked. {{#if assets.tokenRing}}{{#if assets.sceneTokens}}{{assets.sceneTokenTotal}} token(s) on scenes will get the ring{{else}}No token already on a scene will be changed{{/if}}{{else}}Needs Turn on token ring.{{/if}}. Only tokens whose own ring is off are changed; a token with its ring on is left as it is.</span></p>
+          <span class="agmanager-tiny">A token already placed on a scene keeps its own copy of the ring, so only tokens you place from now on get the ring unless this is ticked. {{#if assets.tokenRing}}{{#if assets.sceneTokens}}{{agPlural assets.sceneTokenTotal 'token'}} on scenes will get the ring{{else}}No token already on a scene will be changed{{/if}}{{else}}Needs Turn on token ring.{{/if}}. Only tokens whose own ring is off are changed; a token with its ring on is left as it is.</span></p>
         {{/if}}
         {{/if}}
         {{#if assets.linkRows.length}}
@@ -582,7 +582,7 @@
             {{else}}<strong>{{name}}</strong><div class="agmanager-tiny">{{kindLabel}}</div>{{/if}}
             {{#if picker}}<div class="aglink-picker" data-ag-assets-picker="{{key}}" role="group" aria-label="Pick the record for {{fileName}}">
               <label class="ag-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" data-ag-assets-picker-q="{{key}}" placeholder="Type to filter by name" aria-label="Filter records by name" autocomplete="off"></label>
-              <p class="agmanager-tiny" role="status" data-ag-assets-picker-status>{{picker.count}} record(s) shown.</p>
+              <p class="agmanager-tiny" role="status" data-ag-assets-picker-status>{{agPlural picker.count 'record'}} shown.</p>
               <ul class="aglink-picker__list">{{#each picker.records}}<li><button type="button" class="ag-btn ag-btn--sm aglink-rec" data-ag-assets-record="{{uuid}}" data-search="{{search}}"><span class="aglink-rec__name">{{name}}</span> <span class="ag-badge">{{kindLabel}}</span>{{#if suggested}} <span class="agmanager-tiny">Suggested</span>{{/if}}{{#if current}} <span class="agmanager-tiny">Current</span>{{/if}}{{#if takenBy}} <span class="agmanager-tiny">Already has {{takenBy}} in this list</span>{{/if}}</button></li>{{/each}}</ul>
               <button type="button" class="ag-btn ag-btn--sm ag-btn--ghost" data-ag-assets-picker-close="{{key}}">Close the list</button>
             </div>{{/if}}</td>
@@ -590,7 +590,7 @@
             {{else}}<span class="agm-icon__path">{{fileName}}</span>{{/if}}{{#if alsoFound.length}}<div class="agmanager-tiny">Other files with this name: {{#each alsoFound}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}</div>{{/if}}{{#if alsoFits.length}}<div class="agmanager-tiny">Also fits this name (a weaker match, so not offered): {{#each alsoFits}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}.</div>{{/if}}</td>
           <td data-label="Why it fits"><span class="agmanager-tiny">{{reason}}</span></td>
           <td data-label="Image now">{{#if to}}<div class="agm-icon">{{#if fromUrl}}<img class="agm-icon__thumb" src="{{fromUrl}}" alt="" loading="lazy" decoding="async" width="32" height="32">{{else}}<span class="agm-icon__thumb" aria-hidden="true"></span>{{/if}}<div class="agm-icon__text"><span class="ag-badge ag-badge--{{stateTone}}">{{stateLabel}}</span>{{#if from}}<div class="agmanager-tiny agm-icon__path">{{from}}</div>{{/if}}{{#if hasFromToken}}<div class="agmanager-tiny">Token: <span class="agm-icon__path">{{fromToken}}</span></div>{{/if}}{{#if noteText}}<div class="agmanager-tiny">{{noteText}}</div>{{/if}}</div></div>{{else}}<span class="agmanager-tiny">Pick first</span>{{/if}}</td>
-          <td data-label="New image">{{#if to}}{{#if willChange}}<div class="agm-icon"><img class="agm-icon__thumb" src="{{toUrl}}" alt="" loading="lazy" decoding="async" width="32" height="32"><div class="agm-icon__text"><span class="ag-badge ag-badge--ok">Will change</span><div class="agm-icon__path">{{fileName}}</div>{{#if isActor}}<div class="agmanager-tiny">Portrait and token image{{#if ringWill}}, and a {{ringLabel}} token ring{{#if ringOnScenes}} (also on {{ringOnScenes}} token(s) already on scenes){{/if}}{{/if}}{{#if ringKeptNote}}; its token ring is already on and stays as it is{{/if}}</div>{{/if}}</div></div>
+          <td data-label="New image">{{#if to}}{{#if willChange}}<div class="agm-icon"><img class="agm-icon__thumb" src="{{toUrl}}" alt="" loading="lazy" decoding="async" width="32" height="32"><div class="agm-icon__text"><span class="ag-badge ag-badge--ok">Will change</span><div class="agm-icon__path">{{fileName}}</div>{{#if isActor}}<div class="agmanager-tiny">Portrait and token image{{#if ringWill}}, and a {{ringLabel}} token ring{{#if ringOnScenes}} (also on {{agPlural ringOnScenes 'token'}} already on scenes){{/if}}{{/if}}{{#if ringKeptNote}}; its token ring is already on and stays as it is{{/if}}</div>{{/if}}</div></div>
             {{else if conflict}}<span class="agmanager-tiny">Waiting for you to choose between the rows</span>
             {{else}}<span class="ag-badge">Skipped</span> <span class="agmanager-tiny">Stays as it is</span>{{/if}}{{else}}<span class="agmanager-tiny">Pick first</span>{{/if}}</td>
         </tr>{{/each}}
@@ -645,11 +645,11 @@
           </ul>
           {{#if assets.noMatchOverflow}}<p class="agmanager-tiny">Showing the first 300 of {{assets.noMatchCount}}.</p>{{/if}}
           <div class="ag-cluster">
-            <button type="button" class="ag-btn" data-ag-assets-nomatch-copy {{#unless assets.hasDeleteList}}disabled{{/unless}}><i class="fa-solid fa-copy" aria-hidden="true"></i> Copy {{assets.deleteCount}} file name(s) to delete</button>
+            <button type="button" class="ag-btn" data-ag-assets-nomatch-copy {{#unless assets.hasDeleteList}}disabled{{/unless}}><i class="fa-solid fa-copy" aria-hidden="true"></i> Copy {{agPlural assets.deleteCount 'file name'}} to delete</button>
             {{#if assets.onForge}}<a class="ag-btn" href="{{assets.manageUrl}}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Open the Assets Library</a>{{else}}<span class="agmanager-tiny">Use your host's file manager to delete them.</span>{{/if}}
           </div>
           {{/if}}
-          {{#if assets.noMatchBelow}}<p class="agmanager-tiny">{{assets.noMatchBelow}} more file(s) with no match are in folders below this one. Open that folder to see them; only the folder you are viewing is listed.</p>{{/if}}
+          {{#if assets.noMatchBelow}}<p class="agmanager-tiny">{{agPlural assets.noMatchBelow 'more file'}} with no match are in folders below this one. Open that folder to see them; only the folder you are viewing is listed.</p>{{/if}}
         </section>
         {{/if}}
         <footer class="ag-footer">
@@ -668,13 +668,13 @@
         <div class="ag-cluster"><button type="button" class="ag-btn" data-ag-action="assets-ring-scan"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Find hidden token rings</button></div>
         <p class="agmanager-tiny" role="status">{{assets.repair.message}}</p>
         {{#if assets.repair.has}}
-        <p class="aglink-count" role="status" aria-live="polite"><strong>{{assets.repair.actorCount}} Actor(s){{#if assets.repair.scene}} and {{assets.repair.tokenCount}} token(s) on scenes{{/if}} will be resized so the ring shows.</strong></p>
+        <p class="aglink-count" role="status" aria-live="polite"><strong>{{agPlural assets.repair.actorCount 'Actor'}}{{#if assets.repair.scene}} and {{agPlural assets.repair.tokenCount 'token'}} on scenes{{/if}} will be resized so the ring shows.</strong></p>
         <label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-assets-repair-scene {{#if assets.repair.scene}}checked{{/if}}> <strong>Also update tokens already on scenes</strong></label>
-        <ul class="agmanager-tiny">{{#each assets.repair.rows}}<li><strong>{{name}}</strong> ({{label}} ring){{#if tokens}}, {{tokens}} token(s) on scenes{{/if}}</li>{{/each}}</ul>
+        <ul class="agmanager-tiny">{{#each assets.repair.rows}}<li><strong>{{name}}</strong> ({{label}} ring){{#if tokens}}, {{agPlural tokens 'token'}} on scenes{{/if}}</li>{{/each}}</ul>
         {{#if assets.repair.overflow}}<p class="agmanager-tiny">and {{assets.repair.overflow}} more.</p>{{/if}}
         <footer class="ag-footer">
           <button type="button" class="ag-btn ag-btn--ghost" data-ag-action="assets-ring-cancel">Cancel</button>
-          <button type="button" class="ag-btn" data-ag-action="assets-ring-apply"><i class="fa-solid fa-circle-dot" aria-hidden="true"></i> Fix {{assets.repair.actorCount}} ring(s)…</button>
+          <button type="button" class="ag-btn" data-ag-action="assets-ring-apply"><i class="fa-solid fa-circle-dot" aria-hidden="true"></i> Fix {{agPlural assets.repair.actorCount 'ring'}}…</button>
         </footer>
         {{/if}}
       </div>
@@ -740,14 +740,14 @@
             <span class="ag-badge">Skipped (protected / Keep here / left alone): {{totals.skipped}}</span>
             <span class="ag-badge">No rule: {{totals.unmatched}}</span>
           </div>
-          {{#if weak}}<p class="ag-notice ag-notice--warn"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> <span>{{weak}} move(s) to Core 5.5e rest on weak evidence and start <strong>unticked</strong>. Tick them only if they really are core items.</span></p>{{/if}}
+          {{#if weak}}<p class="ag-notice ag-notice--warn"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> <span>{{agPlural weak 'move'}} to Core 5.5e rest on weak evidence and start <strong>unticked</strong>. Tick them only if they really are core items.</span></p>{{/if}}
           <p class="agmanager-tiny">Each move says why. To keep a document where it is, press <strong>Keep here</strong>, or protect its folder under Rules &amp; protected folders.</p>
           {{#each withMoves}}
           <div class="agmanager-org-part">
             <h4>{{label}} — {{moveCount}} to move</h4>
             {{#each parts}}
             <div class="agclean-part">
-              <div class="ag-cluster"><strong>{{label}}: {{moveCount}} to move</strong>{{#if createCount}}<span class="agmanager-tiny">{{createCount}} new folder(s)</span>{{/if}}
+              <div class="ag-cluster"><strong>{{label}}: {{moveCount}} to move</strong>{{#if createCount}}<span class="agmanager-tiny">{{agPlural createCount 'new folder'}}</span>{{/if}}
                 <button type="button" class="ag-btn ag-btn--sm ag-btn--ghost" data-ag-clean-part="{{partKey}}" data-on="true">Tick all</button>
                 <button type="button" class="ag-btn ag-btn--sm ag-btn--ghost" data-ag-clean-part="{{partKey}}" data-on="false">Untick all</button></div>
               {{#if skippedCount}}<p class="agmanager-tiny">{{skippedCount}} skipped (protected folder, Keep here, or a rule that leaves them alone){{#if protectedFolders}}: protected {{protectedFolders}}{{/if}}.</p>{{/if}}
@@ -786,7 +786,7 @@
           {{#unless org.whereWritable}}<p class="ag-notice ag-notice--warn"><i class="fa-solid fa-lock" aria-hidden="true"></i> <span>Inspect only: {{org.whereReason}}</span></p>{{/unless}}
           <fieldset class="agitems-scope"><legend>Which documents</legend>
             <label class="ag-field--inline agmanager-toggle"><input type="radio" name="ag-org-scope" value="all" data-ag-org-scope {{#if org.scopeAll}}checked{{/if}}> Everything in {{org.whereLabel}}</label>
-            <label class="ag-field--inline agmanager-toggle"><input type="radio" name="ag-org-scope" value="selection" data-ag-org-scope {{#if org.scopeSelection}}checked{{/if}} {{#unless org.filtered}}disabled{{/unless}}> This selection or folder: {{#if org.filtered}}<strong class="aglib-num">{{org.selectedCount}}</strong> document(s) matching the filters above{{#if org.folderFilter}} (the chosen folder and its sub-folders){{/if}}{{else}}set a filter or a Folder above first{{/if}}</label>
+            <label class="ag-field--inline agmanager-toggle"><input type="radio" name="ag-org-scope" value="selection" data-ag-org-scope {{#if org.scopeSelection}}checked{{/if}} {{#unless org.filtered}}disabled{{/unless}}> This selection or folder: {{#if org.filtered}}<strong class="aglib-num">{{org.selectedCount}}</strong> {{agNoun org.selectedCount 'document'}} matching the filters above{{#if org.folderFilter}} (the chosen folder and its sub-folders){{/if}}{{else}}set a filter or a Folder above first{{/if}}</label>
             {{#if org.packsMissing}}<p class="ag-notice ag-notice--warn"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> <span>This compendium's index is not loaded yet, so the selection is empty. Press <strong>Load compendiums</strong> above.</span></p>{{/if}}
           </fieldset>
           <div class="ag-cluster">
@@ -895,7 +895,7 @@
             <span class="ag-badge">Ashen Gate items without core_ref (untouched): {{cl.preview.withoutRef}}</span>
             <span class="ag-badge">Ticked: {{cl.preview.tickedCount}}</span>
           </div>
-          {{#if cl.preview.hiddenByFilters}}<p class="agmanager-tiny">{{cl.preview.hiddenByFilters}} scanned item(s) are hidden by the filters above. Apply and Download backup use only the ticked items shown here.</p>{{/if}}
+          {{#if cl.preview.hiddenByFilters}}<p class="agmanager-tiny">{{agPlural cl.preview.hiddenByFilters 'scanned item'}} are hidden by the filters above. Apply and Download backup use only the ticked items shown here.</p>{{/if}}
           {{#each cl.preview.notes}}<p class="ag-notice ag-notice--warn"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> <span>{{this}}</span></p>{{/each}}
           {{#each cl.preview.groups}}
           <div class="agmanager-org-part">
@@ -909,7 +909,7 @@
                 {{#if hasOthers}}<details><summary class="agmanager-tiny">Other candidates ({{others.length}})</summary><ul>{{#each others}}<li>{{name}} — {{confidence}}, {{sourceLabel}}</li>{{/each}}</ul></details>{{/if}}{{else}}—{{/if}}</td>
               <td>{{reason}}
                 {{#if selectable}}{{#if canAdopt}}<label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-cl-linkonly="{{id}}" {{#if linkOnly}}checked{{/if}}> Link only (keep my data)</label>{{/if}}{{/if}}
-                {{#if diffCount}}<details><summary class="agmanager-tiny">What Adopt changes ({{diffCount}} field(s))</summary>
+                {{#if diffCount}}<details><summary class="agmanager-tiny">What Adopt changes ({{agPlural diffCount 'field'}})</summary>
                   <div class="ag-table-wrap"><table class="ag-table"><thead><tr><th scope="col">Field</th><th scope="col">Now</th><th scope="col">Core</th></tr></thead><tbody>{{#each diff}}<tr><td><code>{{path}}</code></td><td>{{before}}</td><td>{{after}}</td></tr>{{/each}}</tbody></table></div></details>{{/if}}</td>
             </tr>{{/each}}
             </tbody></table></div>
@@ -972,7 +972,7 @@
     <div class="ag-card-grid agmanager-module-grid">
     {{#each moduleCards}}
       <article class="ag-card agmanager-module-card">
-        <div class="agmanager-module-card__info"><h4>{{title}}</h4><code>{{slug}}</code>
+        <div class="agmanager-module-card__info"><h4>{{title}}</h4>
           <p class="agmanager-module-card__badge"><span class="ag-badge{{#if badge.tone}} ag-badge--{{badge.tone}}{{/if}}">{{badge.label}}</span>{{#if testPlayersNote}} <span class="ag-badge ag-badge--accent" data-tooltip="Your Test players see this module as if Player Access were on.">{{testPlayersNote}}</span>{{/if}}</p>
           <p class="agmanager-tiny">v{{version}} · {{state}}</p><p class="agmanager-tiny">{{role}}</p>
           {{#unless canToggle}}<p class="agmanager-tiny">{{accessReason}}</p>{{/unless}}</div>
@@ -987,7 +987,7 @@
     {{else}}<div class="ag-empty"><i class="fa-solid fa-grip" aria-hidden="true"></i><p class="ag-empty__title">No other Ashen Gate modules yet</p><p class="ag-empty__text">Enable one in Manage Modules, then reopen this tab.</p></div>
     {{/each}}
     </div>
-    <p class="agmanager-tiny">Open is disabled for a module that is inactive or has no launcher; Turn on / Turn off needs <code>ag-player-access/1</code>. This tab never installs or enables a module.</p>
+    <p class="agmanager-tiny">Open is disabled for a module that is inactive or has no launcher; Turn on / Turn off needs a module that has its own Player Access control. This tab never installs or enables a module.</p>
   </section>
   {{#if dockHosted}}</div>
   <div {{{modulesPanels.player}}} class="agm-subpanel">{{#if modulesDockOnPlayer}}<div data-agm-dock-host></div>{{/if}}</div>
@@ -1009,8 +1009,8 @@
                 {{#each moods.scenes}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
               </select></label></div>
             <div class="agscenes-chips">
-              {{#if moods.regions.weather}}<span class="ag-badge" data-tooltip="Core Suppress Weather region behaviours hide weather inside those areas" data-tooltip-class="ag-tooltip">{{moods.regions.weather}} region(s) block weather</span>{{/if}}
-              {{#if moods.regions.darkness}}<span class="ag-badge" data-tooltip="Core Adjust Darkness Level region behaviours change darkness inside those areas" data-tooltip-class="ag-tooltip">{{moods.regions.darkness}} region(s) adjust darkness</span>{{/if}}
+              {{#if moods.regions.weather}}<span class="ag-badge" data-tooltip="Core Suppress Weather region behaviours hide weather inside those areas" data-tooltip-class="ag-tooltip">{{agPlural moods.regions.weather 'region'}} block weather</span>{{/if}}
+              {{#if moods.regions.darkness}}<span class="ag-badge" data-tooltip="Core Adjust Darkness Level region behaviours change darkness inside those areas" data-tooltip-class="ag-tooltip">{{agPlural moods.regions.darkness 'region'}} adjust darkness</span>{{/if}}
               {{#if moods.darknessLock}}<span class="ag-badge ag-badge--warn">Darkness locked</span>{{/if}}
               <label class="agmanager-tiny">Transition <select data-ag-mood-transition>{{#each moods.transitions}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
               <label class="agmanager-tiny" data-tooltip="Blocks any mood or layer marked as flashing, and keeps it out of Random weather. Only Glass motes and Warped shimmer are marked; they wink or flicker." data-tooltip-class="ag-tooltip"><input type="checkbox" data-ag-calm {{#if moods.calm}}checked{{/if}}> No flashing <span class="ag-badge">Applies now</span></label>
@@ -1158,7 +1158,7 @@
       </div>
       {{/each}}
       {{#unless moods.hasWeather}}<p class="agmanager-tiny"><strong>No weather effects found</strong> in this Foundry (CONFIG.weatherEffects is empty); presets that set weather will refuse to apply.</p>{{/unless}}
-      {{#if moods.newDefaultsCount}}<p class="agscenes-status" role="status">{{moods.newDefaultsCount}} shipped preset(s) are not in your list yet: {{moods.newDefaultsText}}. <button type="button" class="ag-btn ag-btn--sm" data-ag-action="defaults-add">Add shipped presets</button> Your own and edited presets stay as they are.</p>{{/if}}
+      {{#if moods.newDefaultsCount}}<p class="agscenes-status" role="status">{{agPlural moods.newDefaultsCount 'shipped preset'}} are not in your list yet: {{moods.newDefaultsText}}. <button type="button" class="ag-btn ag-btn--sm" data-ag-action="defaults-add">Add shipped presets</button> Your own and edited presets stay as they are.</p>{{/if}}
       <p class="agmanager-tiny">Defaults are a starting point; editing one makes it yours. Remove is inside Edit.</p>
       <p><button type="button" class="ag-btn ag-btn--sm ag-btn--danger" data-ag-action="mood-reset">Reset moods and layers to defaults…</button></p>
     </section>
@@ -1206,7 +1206,7 @@
       <p><button type="button" class="ag-btn ag-btn--sm" data-ag-action="look-scenes-all">Tick all</button> <button type="button" class="ag-btn ag-btn--sm ag-btn--ghost" data-ag-action="look-scenes-none">Clear ticks</button></p>
       {{/if}}
       {{#if moods.lookData.hasRows}}
-      <h4 class="agscenes-sect">Preview: {{moods.lookData.targetCount}} scene(s), {{moods.lookData.willChange}} will change</h4>
+      <h4 class="agscenes-sect">Preview: {{agPlural moods.lookData.targetCount 'scene'}}, {{moods.lookData.willChange}} will change</h4>
       <div class="ag-rows agmanager-mood-list">
         {{#each moods.lookData.rows}}
         <div class="ag-row agmanager-mood-row">

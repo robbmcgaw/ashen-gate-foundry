@@ -1,3 +1,4 @@
+import {plural} from './labels.js';
 import {classifyDelivery} from './delivery.js';
 import {SPECIALISTS, STRAIN_CONFIG_ID, detectSpecialistFile, specialistCount, filterSpecialist} from './specialist-handoff.js';
 /** Non-executing import bundle loader. JSZip is bundled under its upstream license. */
@@ -153,7 +154,7 @@ export async function readImportBundle(buffer, JSZipClass = globalThis.JSZip) {
     }
     if(file.duplicateIds.length) {
       const left = file.count - file.duplicateIds.length;
-      file.notice = [file.notice, `${file.duplicateIds.length} id(s) also in an earlier file of this ZIP are left out (not overwritten): ${file.duplicateIds.slice(0, 5).join(', ')}${file.duplicateIds.length > 5 ? ', …' : ''}.`].filter(Boolean).join(' ');
+      file.notice = [file.notice, `${plural(file.duplicateIds.length, 'id')} also in an earlier file of this ZIP are left out (not overwritten): ${file.duplicateIds.slice(0, 5).join(', ')}${file.duplicateIds.length > 5 ? ', …' : ''}.`].filter(Boolean).join(' ');
       if(file.status === 'ok') file.status = left > 0 ? 'warning' : 'error';
     }
   }
@@ -246,7 +247,7 @@ export function autoFileCounts(rows = [], selectedIds = [], results = []) {
 /** Plain summary of the ZIP's contents for the Import tab. */
 export function bundleSummary(bundle) {
   const importable = bundle.files.filter(f => f.kind && f.status !== 'error').length;
-  const parts = [`${bundle.files.length} import file(s) found, ${importable} can be imported`];
+  const parts = [`${plural(bundle.files.length, 'import file')} found, ${importable} can be imported`];
   if(bundle.skipped.length) parts.push(`skipped (not an import file): ${bundle.skipped.map(s => s.filename).join(', ')}`);
   if(bundle.duplicateArt.length) parts.push(`artwork with the same file name in more than one folder is not uploaded: ${bundle.duplicateArt.join(', ')}`);
   return `${parts.join('; ')}.`;

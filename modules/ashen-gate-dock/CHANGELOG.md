@@ -1,3 +1,8 @@
+## 0.2.11 — 2026-11-06
+
+- **Shorter hints.** The Dock settings (Player Dock and GM Dock tabs) had hints of five to nine lines under single switches (the dock's button list, the scene-controls move, the sidebar tabs, the launchers). Each is now one or two short sentences; the detail they carried (what the docks hold, how auto-collapse behaves) moved into Help under "What the docks hold" and "Auto-collapse".
+- Tests are mocked Foundry; they prove logic and markup, not the live Forge.
+
 ## 0.2.10 — 2026-11-06
 
 - **One name per thing.** The player dock's top-level button that shows or hides the tracked quest objectives was named "Quest Log", the same as the Ashen Gate menu entry that opens the Quest Log window. The button is now **Objectives overlay**, with the tooltip "Show or hide the tracked quest objectives on screen (the Quest Log window opens from the Ashen Gate menu)". Help text and the README say the same. No settings or saved data change.

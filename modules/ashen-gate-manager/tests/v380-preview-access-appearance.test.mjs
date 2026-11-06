@@ -103,7 +103,7 @@ test('All items: selecting an Item shows the preview slot; Item names carry dnd5
 const launchers = [{id: 'ashen-gate-skill-trees', title: 'Skill Trees', version: '1.0.0', state: 'Ready', canOpen: true, role: 'r'},
   {id: 'ashen-gate-quest-manager', title: 'Quest Log', version: '1.0.0', state: 'Ready', canOpen: true, role: 'r'}];
 const access = [{id: 'ashen-gate-skill-trees', title: 'Skill Trees', state: 'Visible', canToggle: true, playerAccessEnabled: true, reason: 'ok'},
-  {id: 'ashen-gate-quest-manager', title: 'Quest Log', state: 'Unsupported', canToggle: false, playerAccessEnabled: null, reason: 'This version does not publish ag-player-access/1.'},
+  {id: 'ashen-gate-quest-manager', title: 'Quest Log', state: 'Unsupported', canToggle: false, playerAccessEnabled: null, reason: 'This version has no Player Access control.'},
   {id: 'ashen-gate-locations', title: 'Locations', state: 'Not installed', canToggle: false, reason: 'Not installed in this world.'}];
 
 test('module cards join launchers with live Player Access; missing expected modules still get a card', () => {
@@ -129,7 +129,7 @@ test('Modules tab has Turn on / Turn off per card plus Refresh and Turn off all;
   assert.match(main, /if\(!game\.user\?\.isGM\) throw new Error\('Only GMs can change Player Access\.'\);/);
   assert.match(main, /changePlayerAccess\(mod,enabled,\{isGM:game\.user\.isGM\}\)/);
   assert.match(main, /\{title:'Turn off all player windows\?',yes:'Turn off all'\}\);/);
-  assert.match(main, /const confirmed=await confirmDanger\(`Turn off \$\{targets\.length\}/);
+  assert.match(main, /const confirmed=await confirmDanger\(`Turn off \$\{plural\(targets\.length/);
   assert.doesNotMatch(main, /playerAccess:\{contract:"ag-player-access\/1"/, '0.104.0: Manager publishes no Player Access');
 });
 
