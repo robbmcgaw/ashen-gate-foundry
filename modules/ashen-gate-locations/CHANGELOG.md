@@ -1,3 +1,10 @@
+## 0.58.6 — 2026-11-06
+
+UI pass: small text and touch-target fixes. No settings or saved data change.
+
+- Region and group headers in the Places list are at least 24 px tall, so they are easier to hit.
+- The scene name hint under a scene in the Visibility sub-tab and inline code (the location's internal id in Details) are no smaller than 13 px.
+
 ## 0.58.5 — 2026-11-06
 
 Fix: **Add detail** at the bottom of a location editor no longer scrolls the view up to the new row. The new row's title field takes focus without scrolling, and the editor stays where it was. No settings or saved data change.
