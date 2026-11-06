@@ -206,7 +206,7 @@ test('GM Setup: sub-tabs General · Player dock · GM dock · Core sources · De
 test('GM Setup > Player dock: three groups in order, every dock and hide control in it once, no folds', () => {
   const p = panel('screen');
   const order = ['aria-label="Dock"', 'data-ag-setup-screen="playerDock"', 'data-ag-setup-dock-corner', 'data-ag-setup-screen="dockSceneControls"', 'data-ag-setup-screen="pullSceneNavigationLeft"',
-    'aria-label="Hide Foundry\'s own interface"', 'data-ag-setup-tab="{{id}}"', 'data-ag-tab-preset="everything"', 'data-ag-setup-handouts-only', 'data-ag-setup-players-only', 'data-ag-setup-screen="hideSceneTools"',
+    'aria-label="Hide Foundry\'s own interface"', 'data-ag-setup-tab="{{id}}"', 'data-ag-tab-preset="everything"', 'data-ag-setup-screen="hideSceneTools"',
     'data-ag-setup-screen="hidePlayersList"', 'data-ag-setup-screen="collapsePlayerSidebar"', 'data-ag-setup-autocollapse', 'aria-label="Launchers"', 'data-ag-setup-screen="hideLaunchersWithDock"'].map(x => p.indexOf(x));
   assert.ok(order.every(i => i >= 0), 'every control is in the Player dock panel'); assert.deepEqual([...order].sort((a, b) => a - b), order);
   for (const sel of ['data-ag-setup-screen="playerDock"', 'data-ag-setup-screen="hidePlayersList"', 'data-ag-setup-screen="hideLaunchersWithDock"', 'data-ag-setup-dock-corner', 'data-ag-setup-autocollapse']) assert.equal(tpl.split(sel).length - 1, 1 + (sel === 'data-ag-setup-dock-corner' ? 0 : 0), `${sel} appears once in the whole template`);
@@ -241,8 +241,8 @@ test('scroll and focus: switching the sub-tabs only shows and hides panels (no r
 test('copy: Help, README and changelog name the new place and the behaviour; no status words', () => {
   const main = read('../scripts/main.js'), readme = read('../README.md'), log = read('../CHANGELOG.md');
   assert.match(main, /<strong>Launchers<\/strong> \(0\.107\.0\): <em>Hide the Actors sidebar launchers while the dock is showing<\/em> \(on by default\)/);
-  assert.match(main, /A minimized dock still counts as showing/); assert.match(main, /<em>GM Setup &rarr; GM dock<\/em> has/);
+  assert.match(main, /A minimized dock still counts as showing/); assert.match(main, /<em>GM Setup &rarr; GM Dock<\/em> \(or <em>Modules &rarr; GM Dock<\/em> when the Dock module is on\) has/);
   assert.match(readme, /Player dock sub-tab and Actors-sidebar launchers\*\* \(0\.107\.0\)/); assert.match(log, /^## 0\.107\.0 — /m);
   assert.doesNotMatch(panel('screen'), /\b(Alpha|Beta|Preview)\b|\bNew\b/);
-  const man = JSON.parse(read('../module.json')); assert.equal(man.version, '0.113.2'); assert.ok(man.download.endsWith('/ashen-gate-manager-v0.113.2/ashen-gate-manager.zip')); assert.match(man.version, /^0\./);
+  const man = JSON.parse(read('../module.json')); assert.equal(man.version, '0.114.0'); assert.ok(man.download.endsWith('/ashen-gate-manager-v0.114.0/ashen-gate-manager.zip')); assert.match(man.version, /^0\./);
 });

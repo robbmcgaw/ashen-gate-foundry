@@ -170,7 +170,7 @@ test('the token stays out of console, notifications and thrown errors; it is sen
   assert.doesNotMatch(fs.readFileSync(new URL('../scripts/github-backup.js', import.meta.url), 'utf8'), /console\./);
   // The settings view never carries the token, only its mask.
   const html = settingsView({repo: 'owner/priv', branch: 'world-backup', token: {saved: true, masked: '••••••••cdef'}});
-  assert.ok(!html.includes(TOKEN)); assert.match(html, /value=""/); assert.match(html, /Clear token…/); assert.match(html, /Contents to Read and write/);
+  assert.ok(!html.includes(TOKEN)); assert.match(html, /value=""/); assert.match(html, /Clear token…/); assert.match(html, /Contents set to Read and write/);
 });
 
 test('settings: defaults, validation, token kept when the box is empty, token cleared', async () => {
@@ -214,5 +214,5 @@ test('the action lives in the Export area and the settings in GM Setup; help exp
   const view = exportView({target: {branch: 'world-backup'}, lastLabel: '2 hours ago', message: {tone: 'ok', text: 'Done.', url: 'https://github.com/o/r/commit/x'}});
   assert.match(view, /Back up world now…/); assert.match(view, /2 hours ago/); assert.match(view, /rel="noopener/);
   assert.doesNotMatch(settingsView({}) + view + JSON.stringify(confirmFields({types: []}, {repo: 'a/b', branch: 'c'})), /\b(Alpha|Beta|Preview)\b/);
-  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.113.2');
+  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.114.0');
 });

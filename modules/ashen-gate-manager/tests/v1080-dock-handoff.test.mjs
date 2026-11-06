@@ -38,7 +38,7 @@ test('the Dock\'s api is used only when it speaks ag-dock/1, and open() is just 
 
 test('the manifest declares the hand-off, nothing else changed, and the module imports nothing from the Dock', () => {
   const m = JSON.parse(read('../module.json'));
-  assert.deepEqual(m.flags, {'ashen-gate': {defersDockTo: 'ag-dock/1'}}); assert.equal(m.version, '0.113.2'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.113.2/ashen-gate-manager.zip'));
+  assert.deepEqual(m.flags, {'ashen-gate': {defersDockTo: 'ag-dock/1'}}); assert.equal(m.version, '0.114.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.114.0/ashen-gate-manager.zip'));
   assert.equal(m.relationships, undefined, 'no hard dependency either way');
   const scripts = fs.readdirSync(new URL('../scripts/', import.meta.url)).filter(f => /\.m?js$/.test(f));
   for (const f of scripts) assert.doesNotMatch(read(`../scripts/${f}`).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''), /from\s+['"][^'"]*ashen-gate-dock[^'"]*['"]/, `${f} imports nothing from the Dock`);
@@ -86,14 +86,16 @@ test('Dock absent: GM Setup renders the whole Player dock and GM dock panels as 
   assert.ok(!tpl.includes('dock-open-settings') && !tpl.includes('Managed by the Dock module') && !tpl.includes('dockOwns'));
 });
 
-test('Dock present: both sub-tabs show the pointer panel with Open Dock settings…; no dock control is in the form; the directory filters stay', () => {
+test('Dock present: both sub-tabs show the pointer panel with Open Dock settings…; no dock control is in the form; the directory filters are in General', () => {
   const tpl = withDock(read('../templates/manager.hbs'));
   const screen = tpl.slice(tpl.indexOf('{{{setupPanels.screen}}}'), tpl.indexOf('{{{setupPanels.gmdock}}}')), gm = tpl.slice(tpl.indexOf('{{{setupPanels.gmdock}}}'), tpl.indexOf('{{{setupPanels.sources}}}'));
   for (const panel of [screen, gm]) {
     assert.match(panel, /Managed by the Dock module/); assert.match(panel, /data-ag-action="dock-open-settings"[^>]*>[\s\S]*Open Dock settings…/);
     assert.doesNotMatch(panel, /data-ag-setup-screen=|data-ag-setup-dock-corner|data-ag-setup-tab=|data-ag-setup-autocollapse|data-ag-setup-gmdock|gmdock-customize|data-ag-tab-preset/);
   }
-  assert.match(screen, /data-ag-setup-handouts-only/); assert.match(screen, /data-ag-setup-players-only/); assert.match(screen, /Directory filters/);
+  assert.doesNotMatch(screen, /data-ag-setup-handouts-only|data-ag-setup-players-only/, 'the directory filters moved to General');
+  const general = tpl.slice(tpl.indexOf('{{{setupPanels.general}}}'), tpl.indexOf('{{{setupPanels.screen}}}'));
+  assert.match(general, /aria-label="Directory filters"/); assert.match(general, /data-ag-setup-handouts-only/); assert.match(general, /data-ag-setup-players-only/);
   assert.doesNotMatch(screen, /Hide Foundry's own interface|Sidebar tabs|<h4>Scene controls|Launchers/);
   assert.equal((tpl.match(/data-ag-action="dock-open-settings"/g) ?? []).length, 2, 'one button per sub-tab');
 });

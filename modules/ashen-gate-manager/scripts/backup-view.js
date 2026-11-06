@@ -6,8 +6,8 @@
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export const BACKUP_INTRO = 'Back up world to GitHub copies the current state of your Ashen Gate content to a branch of a private GitHub repository, so it can be read from GitHub without pasting exports. The token below is kept on this device only (this browser), is never saved in the world, never shown to players and is sent to GitHub only. It is separate from the read-only token used to pull packs.';
-export const TOKEN_STEPS = 'To make the token: 1. On GitHub open Settings, then Developer settings, then Fine-grained tokens, and choose Generate new token. 2. Under Repository access choose Only select repositories and pick the backup repository. 3. Under Repository permissions set Contents to Read and write, then generate the token and paste it here.';
+export const BACKUP_INTRO = 'Copies your Ashen Gate content to a private GitHub repository. The token stays on this device.';
+export const TOKEN_STEPS = 'Use a fine-grained token with Contents set to Read and write for the backup repository.';
 
 export function formatBytes(n) {
   if (n < 1024) return `${n} bytes`;
@@ -37,7 +37,7 @@ export function settingsView(state) {
           <button type="button" class="ag-btn ag-btn--ghost ag-btn--sm" data-ag-action="backup-token-clear" ${state.busy ? 'disabled' : ''}><i class="fa-solid fa-key" aria-hidden="true"></i> Clear token… <span class="ag-badge">Applies now</span></button></div></div>
         ${secret('agm-bk-token', 'Replace the token (optional)', '', 'Paste a new token to replace it', '')}`
       : secret('agm-bk-token', 'Write token', '', 'Paste a token with Contents Read and write', '')}
-    <p class="agmanager-tiny">${esc(TOKEN_STEPS)} The repository, branch and token are saved with Save Changes.</p>
+    <p class="agmanager-tiny">${esc(TOKEN_STEPS)}</p>
   </section>`;
 }
 
