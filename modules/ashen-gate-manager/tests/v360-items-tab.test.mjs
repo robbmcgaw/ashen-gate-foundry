@@ -176,7 +176,7 @@ test('Organize ids: Preview and Apply touch only the selection; history notes it
   const sel = await api.preview({source: 'world', types: ['Item'], mode: 'all', ids: ['A', 'C']});
   assert.deepEqual(sel.parts[0].moves.map(m => m.id).sort(), ['A', 'C']);
   assert.deepEqual(sel.ids, ['A', 'C']);
-  assert.match(describePreview(sel, 'the selection in the world sidebar'), /^Preview: 2 of 2 document\(s\) in the selection in the world sidebar would move/);
+  assert.match(describePreview(sel, 'the selection in the world sidebar'), /^Preview: 2 of 2 documents in the selection in the world sidebar would move/);
   const out = await api.apply({source: 'world', types: ['Item'], mode: 'all', ids: ['A', 'C']});
   assert.equal(out.moved, 2);
   assert.deepEqual(writes.map(w => w._id).sort(), ['A', 'C']);
@@ -296,7 +296,7 @@ test('Clean compendiums never moves protected folders, skips moves that changed 
   // Ticking a key for a protected document does nothing.
   const out = await api.cleanApply({moves: ['world|Item|A', 'world|Item|C']});
   assert.equal(out.moved, 1);
-  assert.match(out.message, /1 ticked document\(s\) changed since the preview/);
+  assert.match(out.message, /1 ticked document changed since the preview/);
   assert.equal(items.find(i => i.id === 'A').folder, 'FU');
   const player = cleanWorld({gm: false});
   assert.equal((await player.api.cleanPreview()).ok, false);
@@ -313,7 +313,7 @@ test('Clean compendiums: its own fold (open), preview with ticks, labelled Apply
   for (const h of ['data-ag-clean-move="{{key}}"', 'data-ag-clean-part="{{partKey}}"', 'data-ag-action="clean-commit"', 'data-ag-action="clean-backup"', 'data-ag-action="clean-cancel"', 'data-ag-clean-status', 'Skipped compendiums'])
     assert.ok(org.includes(h), h);
   assert.ok(org.indexOf('data-ag-action="clean-cancel"') < org.indexOf('data-ag-action="clean-commit"'), 'Cancel left, Commit right');
-  assert.match(main, /yes:`Move \$\{keys\.length\} document\(s\)`/);
+  assert.match(main, /yes:`Move \$\{plural\(keys\.length, 'document'\)\}`/);
   assert.match(main, /Locked, skipped\. Unlock it in the Compendium sidebar/);
 });
 

@@ -43,6 +43,6 @@ test('0.32.0: Library keeps every action, behind sub-tabs (0.46.0) and one Actio
 });
 
 test('0.32.0: lifecycle confirmations name what they do',()=>{
-  assert.match(main,/yes:`Delete \$\{accepted\.length\} archived record\(s\)`/);
+  assert.match(main,/yes:`Delete \$\{plural\(accepted\.length, 'archived record'\)\}`/);
   assert.match(main,/`• \$\{r\.name\}`/,'final delete dialog lists the records');
 });

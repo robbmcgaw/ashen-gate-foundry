@@ -127,7 +127,7 @@ test('an error part way records what was written so Undo can put it back; an alr
   const keys = keysOf(w.api, await w.api.cleanPreview());
   const out = await w.api.cleanApply({moves:keys});
   assert.equal(out.ok, false); assert.equal(out.moved, 150);
-  assert.match(out.message, /Clean stopped: server said no\. The 150 document\(s\) moved before it stopped are in Undo last organize/);
+  assert.match(out.message, /Clean stopped: server said no\. The 150 documents moved before it stopped are in Undo last organize/);
   assert.equal(w.store[HISTORY_SETTING][0].moves.length, 150);
   const v = bigWorld(100);
   const k2 = keysOf(v.api, await v.api.cleanPreview());

@@ -17,6 +17,7 @@
  * its own rules text, weight, price and activities for the core item's), and `img` is taken only when the item's image is
  * the default placeholder. restoreCrafted* (crafted-restore.js) puts back the text of items an earlier version adopted.
  */
+import {plural} from './labels.js';
 import {MODULE_ID, getPath, equal, flatten, baselineFields} from './core.js';
 import {adoptedSystem} from './source-label.js';
 
@@ -341,7 +342,7 @@ export function createCoreLinks({game,
     }
     if(done.length) await game.settings.set(MODULE_ID, LINK_HISTORY_SETTING, [{at, rows:done}, ...history()].slice(0, LINK_HISTORY_LIMIT));
     return {ok:true, linked:done.length, adopted:done.filter(d => d.adopted).length, failed,
-      message:done.length ? `Linked ${done.length} item(s), adopted core data for ${done.filter(d => d.adopted).length}${done.some(d => d.imgOnly) ? ` and the core image for ${done.filter(d => d.imgOnly).length} crafted item(s)` : ''}.${failed.length ? ` ${failed.length} failed.` : ''}` : 'Nothing was linked.'};
+      message:done.length ? `Linked ${plural(done.length, 'item')}, adopted core data for ${done.filter(d => d.adopted).length}${done.some(d => d.imgOnly) ? ` and the core image for ${plural(done.filter(d => d.imgOnly).length, 'crafted item')}` : ''}.${failed.length ? ` ${failed.length} failed.` : ''}` : 'Nothing was linked.'};
   }
 
   /** Restores img/system/link of the last run's items, if they still carry the link that run wrote. */
@@ -362,7 +363,7 @@ export function createCoreLinks({game,
       restored++;
     }
     await game.settings.set(MODULE_ID, LINK_HISTORY_SETTING, rest);
-    return {ok:true, restored, notes, message:`Restored ${restored} item(s).${notes.length ? ` ${notes.length} left as they are.` : ''}`};
+    return {ok:true, restored, notes, message:`Restored ${plural(restored, 'item')}.${notes.length ? ` ${notes.length} left as they are.` : ''}`};
   }
 
   /** Current img/system/link of every ticked row, for download before Apply. */

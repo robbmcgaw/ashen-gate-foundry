@@ -4,6 +4,7 @@
  * pause glow can be named. Reads computed styles only; changes nothing. Run it with the game paused:
  *   game.modules.get('ashen-gate-manager').api.pauseGlowReport()
  */
+import {plural} from './labels.js';
 const PSEUDOS = [null, '::before', '::after'];
 const MAX_ELEMENTS = 6000;
 
@@ -66,7 +67,7 @@ export function pauseGlowReport({doc = globalThis.document, win = globalThis.win
   const paused = Boolean(game.paused);
   const rows = collectPauseGlowRows({doc, win});
   const message = paused
-    ? (rows.length ? `${rows.length} screen-sized element(s) with a shadow, filter, animation or overlay. Look for a coloured (teal/blue) one.` : 'Nothing screen-sized with a shadow, filter or overlay was found.')
+    ? (rows.length ? `${plural(rows.length, 'screen-sized element')} with a shadow, filter, animation or overlay. Look for a coloured (teal/blue) one.` : 'Nothing screen-sized with a shadow, filter or overlay was found.')
     : 'The game is not paused. Pause it first (the Pause button, or the space bar), then run this again.';
   if (log?.table && rows.length) log.table(rows);
   log?.info?.(`[ashen-gate-manager] ${message}`);

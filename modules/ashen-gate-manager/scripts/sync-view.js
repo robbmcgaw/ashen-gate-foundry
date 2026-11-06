@@ -82,7 +82,7 @@ function archiveFold(plan, rows) {
       <p class="ag-cluster">${kindChips}</p>
       <div class="ag-table-wrap"><table class="ag-table"><thead><tr><th scope="col">Package (source file)</th><th scope="col" class="is-num">Archived</th></tr></thead><tbody>${lineRows}</tbody></table></div>
       <ul class="ag-rows">${blocks}</ul>`
-    : `<p class="agmanager-tiny">${esc(ARCHIVE_EXPLAIN)}</p><p class="agmanager-tiny">Nothing to archive${info.already ? `: ${info.already} record(s) are already archived` : ''}.</p>`;
+    : `<p class="agmanager-tiny">${esc(ARCHIVE_EXPLAIN)}</p><p class="agmanager-tiny">Nothing to archive${info.already ? `: ${plural(info.already, 'record')} are already archived` : ''}.</p>`;
   return group('Archive', rows.length, body, {open: rows.length > 0 && rows.length <= 40});
 }
 
@@ -219,7 +219,7 @@ export function syncView(state) {
         parts.push(group('Refused', refusedAll.length, `<p class="agmanager-tiny">Sync did not touch these records, for the reason shown. Fix the cause in your world (for example delete or rename the document that is in the way) and preview again.</p><ul class="ag-rows">${blocks}</ul>`, {open: true, key: 'sync-refused'}));
       }
       const refused = keep.filter(r => !r.keptEdited && !r.refused && !r.keptReferenced && !r.notArchived && (r.kept || r.notRemoved)), quiet = keep.length - refusedAll.length - refused.length - kept.length - keep.filter(r => r.keptActor).length - keptGone.length - keptRef.length - notArch.length - keptSw.length;
-      parts.push(group('Untouched', c.untouched, `${refused.length ? list(refused, line) : ''}<p class="agmanager-tiny">${quiet} record(s) already match the package${plan.outOfScope?.records ? `; ${plan.outOfScope.records} Manager-imported record(s) belong to other package lines or have no line; documents without Manager's flag are never listed or changed` : ''}.</p>`, {open: refused.length > 0 && refused.length <= 12}));
+      parts.push(group('Untouched', c.untouched, `${refused.length ? list(refused, line) : ''}<p class="agmanager-tiny">${plural(quiet, 'record')} already match the package${plan.outOfScope?.records ? `; ${plural(plan.outOfScope.records, 'Manager-imported record')} belong to other package lines or have no line; documents without Manager's flag are never listed or changed` : ''}.</p>`, {open: refused.length > 0 && refused.length <= 12}));
     }
     const ready = !plan.errors.length && (plan.records > 0 || plan.counts.delete > 0 || plan.counts.archive > 0 || plan.counts.restore > 0 || plan.counts.metadataRefreshes > 0 || plan.counts.supersedeFiles > 0 || plan.counts.folderMoves > 0);
     if (!plan.errors.length && !ready) parts.push('<p class="ag-notice ag-notice--info" role="status"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> The world already matches these files. Nothing to do.</p>');

@@ -35,9 +35,9 @@ test('Link + token ring + tokens on scenes works with collections, and the ring 
   const live = new Map([['Actor.NPC-TEST-ONE', {...docs[0], id: 'A1', prototypeToken: {texture: {src: ''}, ring: {enabled: false, colors: {ring: null, background: null}}}}]]);
   const out = await applyAssetLinks(plan.rows, {user: GM, moduleId: M, getDoc: u => live.get(u), updateMany: async (n, u) => { written.push(...u); },
     tokenRing: true, sceneTokens: true, getTokens: a => sceneTokenRefs(scenes, a.id), updateTokens: async (s, u) => { tokenWrites.push({s, u}); }});
-  assert.match(out.message, /^1 image\(s\) linked/); assert.equal(written.length, 1);
+  assert.match(out.message, /^1 image linked/); assert.equal(written.length, 1);
   assert.equal(tokenWrites.length, 1); assert.equal(tokenWrites[0].s, 's1'); assert.equal(tokenWrites[0].u[0]._id, 't1');
-  assert.match(out.message, /1 token\(s\) already on scenes updated/);
+  assert.match(out.message, /1 token already on scenes updated/);
   // ring scan: actors whose ring sits at subject scale 1, with their scene tokens
   const actors = [{uuid: 'Actor.X', id: 'X', name: 'X', documentName: 'Actor', type: 'npc', sourceId: 'NPC-TEST-ONE', ring: {enabled: true, subject: {scale: 1}, colors: {ring: RING_KINDS.person.ring, background: RING_KINDS.person.background}}}];
   const rp = ringRepairPlan(actors, sceneTokenRefs(new Coll([mkScene('s9', [tok('tx', 'X', {enabled: true, subject: {scale: 1}, colors: {ring: RING_KINDS.person.ring, background: RING_KINDS.person.background}})])])));
@@ -52,7 +52,7 @@ test('two-step safety: if reading the scenes throws, the Actor image still links
   const out = await applyAssetLinks(plan.rows, {user: GM, moduleId: M, getDoc: u => live.get(u), updateMany: async (n, u) => { written.push(...u); },
     tokenRing: true, sceneTokens: true, getTokens: () => { throw new TypeError('(game.scenes ?? []).flatMap is not a function'); }});
   assert.equal(written.length, 1, 'the Actor write still lands');
-  assert.match(out.message, /^1 image\(s\) linked/); assert.doesNotMatch(out.message, /^0 image/);
+  assert.match(out.message, /^1 image linked/); assert.doesNotMatch(out.message, /^0 image/);
   assert.match(out.message, /scenes could not be read/); assert.equal(out.ok, true); assert.equal(out.skipped.length, 0);
 });
 
@@ -91,7 +91,7 @@ test('wiring: no Array methods on game collections remain in main.js; version', 
   assert.doesNotMatch(main, /\(game\.scenes\s*\?\?\s*\[\]\)\.flatMap|game\.scenes\?\?\[\]\)\.flatMap/);
   assert.doesNotMatch(main, /scene\.tokens\s*\?\?\s*\[\]\)\.filter/);
   assert.doesNotMatch(main, /d\.background\?\.src/);
-  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.112.1');
+  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.112.2');
 });
 
 import {githubView, OTHER_FOLDERS_TITLE, NO_MANIFEST_NOTE} from '../scripts/github-view.js';

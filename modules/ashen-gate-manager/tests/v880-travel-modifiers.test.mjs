@@ -21,7 +21,7 @@ test('travel is a known scope owned by Locations; the synthetic package passes v
 test('Manager checks the shape for travel: unknown scope, cinder aliases and unknown fields are refused', () => {
   const p = r => modifierRecordProblems(r).join('\n');
   assert.match(p(withList([{target: 'travel.actions', value: 1, label: 'x', scope: 'hq'}])), /scope "hq" is not one Manager knows \(cinder, travel\)/);
-  assert.match(p(withList([{target: 'travel.actions', value: 1, label: 'x', powers: ['POWER-TEST-A']}])), /unknown field\(s\) powers/);
+  assert.match(p(withList([{target: 'travel.actions', value: 1, label: 'x', powers: ['POWER-TEST-A']}])), /unknown field powers/);
   assert.match(p(withList([{target: 'travel.actions', value: 0, label: 'x'}])), /not 0/);
 });
 test('with Locations active its owner check runs: valid entries import clean, bad targets/ranges block', () => {
@@ -38,7 +38,7 @@ test('without Locations (inactive, older, or absent) the import shows the not-ch
   for (const game of [locations(false), {modules: new Map([['ashen-gate-locations', {active: true, api: {}}]])}, {modules: new Map()}]) {
     const r = modifierDefinitionChecks(game, [withList([{target: 'travel.speed', value: 99, label: 'x'}])]);
     assert.deepEqual(r.errors, []);
-    assert.equal(r.warnings.length, 1); assert.match(r.warnings[0], /"travel" modifier\(s\) on 1 record\(s\): Ashen Gate \| Codex is not active or does not check modifiers yet/);
+    assert.equal(r.warnings.length, 1); assert.match(r.warnings[0], /"travel" modifier on 1 record: Ashen Gate \| Codex is not active or does not check modifiers yet/);
     assert.match(r.warnings[0], /They import/);
   }
 });

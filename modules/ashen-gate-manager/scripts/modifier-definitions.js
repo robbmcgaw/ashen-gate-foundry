@@ -4,6 +4,7 @@
  * module that owns its scope, so Manager hands them to that module's public api.modifiers.validate (feature-detected).
  * Nothing here applies a modifier: the owning module reads the imported definition at play time.
  */
+import {plural} from './labels.js';
 export const MODIFIERS_SCHEMA = 'ag-modifiers/0.1';
 export const MODIFIER_CONTRACT = 'ag-modifier/1';
 export const MAX_MODIFIERS = 20;
@@ -32,7 +33,7 @@ function entryProblems(m, blockScope, at) {
   else if (!owner) errors.push(`${at}: scope "${scope}" is not one Manager knows (${scopeList}).`);
   const allowed = [...ENTRY_KEYS, ...(owner?.aliases ?? [])];
   const extra = Object.keys(m).filter(k => !allowed.includes(k));
-  if (extra.length) errors.push(`${at}: unknown field(s) ${extra.join(', ')}.`);
+  if (extra.length) errors.push(`${at}: unknown ${extra.length === 1 ? 'field' : 'fields'} ${extra.join(', ')}.`);
   if (typeof m.target !== 'string' || m.target.length > 60 || !TARGET.test(m.target)) errors.push(`${at}: target must be a dotted lower-case key from the scope's list (e.g. push.cost).`);
   if (!Number.isSafeInteger(m.value) || m.value === 0) errors.push(`${at}: value must be a whole number, not 0.`);
   if (!text(m.label, 80)) errors.push(`${at}: label (1–80 characters) is required, it is shown to players.`);
@@ -62,7 +63,7 @@ export function modifierRecordProblems(record, label = record?.id ?? 'record') {
   }
   if (!plain(block)) return [...errors, `${label}.modifiers must be an object {schema, scope?, list}.`];
   const extra = Object.keys(block).filter(k => !['schema', 'scope', 'list'].includes(k));
-  if (extra.length) errors.push(`${label}.modifiers: unknown field(s) ${extra.join(', ')}.`);
+  if (extra.length) errors.push(`${label}.modifiers: unknown ${extra.length === 1 ? 'field' : 'fields'} ${extra.join(', ')}.`);
   if (block.schema !== MODIFIERS_SCHEMA) errors.push(`${label}.modifiers.schema must be "${MODIFIERS_SCHEMA}".`);
   if (block.scope !== undefined && !MODIFIER_SCOPES[block.scope]) errors.push(`${label}.modifiers.scope "${block.scope}" is not one Manager knows (${scopeList}).`);
   if (!Array.isArray(block.list) || !block.list.length || block.list.length > MAX_MODIFIERS)
@@ -99,7 +100,7 @@ export function modifierDefinitionChecks(game, records) {
     const validate = mod?.active ? mod.api?.modifiers?.validate : null;
     if (typeof validate !== 'function') {
       const n = [...perRecord.values()].reduce((s, l) => s + l.length, 0);
-      warnings.push(`${n} "${scope}" modifier(s) on ${perRecord.size} record(s): ${owner.title} is not active or does not check modifiers yet, so their targets and values were not checked. They import; only ${owner.title} applies them.`);
+      warnings.push(`${n} "${scope}" ${n === 1 ? 'modifier' : 'modifiers'} on ${plural(perRecord.size, 'record')}: ${owner.title} is not active or does not check modifiers yet, so their targets and values were not checked. They import; only ${owner.title} applies them.`);
       continue;
     }
     for (const [record, entries] of perRecord) {

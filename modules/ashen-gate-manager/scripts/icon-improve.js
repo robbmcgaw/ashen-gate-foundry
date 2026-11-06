@@ -3,6 +3,7 @@
  * smart icon for each; Apply writes in chunks (cancellable) and keeps one-step undo. GM only, checked here.
  * Only placeholder icons are offered: an icon the GM set or a real authored icon is never listed or changed.
  */
+import {plural} from './labels.js';
 import {isPlaceholderIcon, isProtectedIcon, resolveIcon, documentIconInput, iconFlagUpdate, ICON_FLAGS} from './smart-icons.js';
 
 export const ICON_UNDO_SETTING = 'iconUndo';
@@ -63,7 +64,7 @@ export async function applyIconChanges(rows, {user, moduleId, getDoc, updateMany
     onProgress({done: Math.min(start + chunk, todo.length), total: todo.length});
     await yieldTurn();
   }
-  const message = `${applied.length} icon(s) changed${skipped.length ? `, ${skipped.length} skipped (changed since the scan or gone)` : ''}${errors.length ? `, ${errors.length} write error(s)` : ''}${cancelled ? '; cancelled: the rest were not changed' : ''}.`;
+  const message = `${plural(applied.length, 'icon')} changed${skipped.length ? `, ${skipped.length} skipped (changed since the scan or gone)` : ''}${errors.length ? `, ${plural(errors.length, 'write error')}` : ''}${cancelled ? '; cancelled: the rest were not changed' : ''}.`;
   return {ok: !errors.length || applied.length > 0, message, applied, skipped, errors, cancelled};
 }
 
@@ -87,7 +88,7 @@ export async function undoIconChanges(undo, {user, moduleId, getDoc, updateMany,
     }
     await yieldTurn();
   }
-  return {ok: !errors.length, restored, kept, message: `${restored} icon(s) put back${kept ? `; ${kept} left alone because they were changed again or are gone` : ''}${errors.length ? `; ${errors.length} write error(s): ${errors[0]}` : ''}.`};
+  return {ok: !errors.length, restored, kept, message: `${plural(restored, 'icon')} put back${kept ? `; ${kept} left alone because they were changed again or are gone` : ''}${errors.length ? `; ${plural(errors.length, 'write error')}: ${errors[0]}` : ''}.`};
 }
 
 /** The JSON backup of the ticked rows' current icons (Download backup). */

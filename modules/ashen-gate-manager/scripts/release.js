@@ -14,6 +14,7 @@
  *    imported before 0.55.0 have no baseline; their None is Manager's old default, so they are offered for release.
  * Pure logic with the Foundry calls injected, so the Node suite covers it.
  */
+import {plural} from './labels.js';
 export const MODULE_ID = 'ashen-gate-manager';
 export const BASELINE_FLAG = 'ownershipBaseline';
 export const RELEASE_KINDS = Object.freeze(['Item', 'JournalEntry', 'Actor']);
@@ -103,7 +104,7 @@ export function previewRelease(docs, sourceOf, levels = LEVEL) {
 export function previewText(preview) {
   if (!preview.total) return 'Every approved, player-visible record is already visible to players.';
   const parts = preview.kinds.map(k => `${k.count} ${k.label.toLowerCase()}`).join(', ');
-  return `${preview.total} approved, player-visible record(s) are hidden from players (${parts}).`;
+  return `${plural(preview.total, 'approved, player-visible record')} ${preview.total === 1 ? 'is' : 'are'} hidden from players (${parts}).`;
 }
 
 /**
@@ -130,8 +131,8 @@ export async function applyRelease(preview, sourceOf, {write, onProgress = () =>
     await yieldToUI();
   }
   const message = cancelled
-    ? `Stopped after ${done} of ${live.length} record(s). Those are released; run it again to finish.`
-    : live.length ? `Released ${done} record(s) to players${skipped ? `; ${skipped} changed since the preview and were left alone` : ''}.`
-      : skipped ? `Nothing released: ${skipped} record(s) changed since the preview and were left alone.` : 'Nothing to release.';
+    ? `Stopped after ${done} of ${plural(live.length, 'record')}. Those are released; run it again to finish.`
+    : live.length ? `Released ${plural(done, 'record')} to players${skipped ? `; ${skipped} changed since the preview and were left alone` : ''}.`
+      : skipped ? `Nothing released: ${plural(skipped, 'record')} changed since the preview and ${skipped === 1 ? 'was' : 'were'} left alone.` : 'Nothing to release.';
   return {ok: true, released: done, skipped, cancelled, byKind, message};
 }

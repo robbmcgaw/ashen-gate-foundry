@@ -84,7 +84,7 @@ test('real updates and kept edits are both listed on one overwrite row', () => {
   const bigger = creature('NPC-ASH', 'Ashen Hound', {system: {abilities: {str: {value: 16}}, attributes: {ac: {flat: 12}, hp: {value: 20, max: 20, temp: 0}}, details: {biography: {value: '<p>bio</p>'}}}});
   const row = only(makeWorld([worldDoc(creature('NPC-ASH', 'Ashen Hound'), NEUTRAL)]).plan(set1([bigger])));
   assert.equal(row.group, 'overwrite'); assert.ok(row.changes.some(c => c.path === 'system.abilities.str.value'));
-  assert.match(row.reason, /1 difference\(s\) from the package\. Kept your values: Token disposition is Neutral \(the package says Hostile\)\./);
+  assert.match(row.reason, /1 difference from the package\. Kept your values: Token disposition is Neutral \(the package says Hostile\)\./);
   assert.equal(row.keptEdits.length, 1);
 });
 
@@ -150,7 +150,7 @@ test('the preview window lists the kept edit with its two values, offers the opt
   assert.match(html, /data-ag-sync-use-kept="NPC-ASH" data-path="prototypeToken\.disposition"/);
   assert.match(html, /data-ag-sync-use-kept-all="prototypeToken\.disposition" data-on="1"[^>]*>Use the package value for all kept edits of this kind/);
   assert.match(html, /Tokens already placed on scenes are not changed/); assert.match(html, /2<\/strong> Actors with kept edits/);
-  assert.match(html, /2 record\(s\) already match|0 record\(s\) already match/);
+  assert.match(html, /2 records already match|0 records already match/);
   const chosen = world.plan(set1([creature('NPC-ASH', 'Ashen Hound'), creature('NPC-ASH2', 'Ashen Wolf')]), {useKeptEdits: {'NPC-ASH': ['prototypeToken.disposition']}});
   const html2 = syncView({inputs: [{name: 'x', imports: []}], skipped: [], fileButton: '', plan: chosen, isGM: true, updateActors: true, phrase: '', busy: false, shown: {}});
   assert.match(html2, /checked[^>]*> Use the package value \(replaces your edit\)/); assert.match(html2, /Replaces your edit \(package value chosen\)/);
@@ -178,6 +178,6 @@ test('Import with Update existing actors also reports the kept edit (a local row
 
 test('version 0.108.2, 0.x only, download URL, changelog entry, README and Help mention', () => {
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.112.1'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.112.1/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
+  assert.equal(m.version, '0.112.2'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.112.2/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
   assert.match(read('../CHANGELOG.md'), /^## 0\.108\.1/m); assert.match(read('../README.md'), /Kept: your Actor edits/); assert.match(read('../scripts/main.js'), /Kept: your Actor edits<\/em>/);
 });
