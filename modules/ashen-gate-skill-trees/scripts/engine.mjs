@@ -55,7 +55,6 @@ export function withHistory(rawAccount,entry) {
 
 // ---- Profession trees (0.11.0): points come from the Profession Ledger level; this module owns the allocations. ----
 export const PROFESSION_MAX_LEVEL = 16;
-export const PROFESSION_TREE_NODES = 24;
 /** Profession trees may have a few more or fewer nodes than 24 (rival pairs, forks, crossroads); only a size outside this range is flagged. */
 export const PROFESSION_TREE_NODE_RANGE = Object.freeze({min:20,max:36});
 export const LANE_MAX = 40;
