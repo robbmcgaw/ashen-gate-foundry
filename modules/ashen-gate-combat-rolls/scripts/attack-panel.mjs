@@ -620,6 +620,12 @@ function maneuverModelFor(s) {
     return {offer, state: s.mv.state, name: s.mv.name, error: s.mv.error, dice: diceLine(offer)};
   }, null);
 }
+/** The prompt's model for drawing: the first draw of a prompt carries `fresh`, so its attention highlight plays once and not on every re-render. */
+function freshManeuver(s) {
+  const m = maneuverModelFor(s);
+  if (m && m.state === 'open' && !s.mv.seen) { s.mv.seen = true; return {...m, fresh: true}; }
+  return m;
+}
 /**
  * Opens the prompt for this hit (once per attack) and says whether the remembered "Roll attack and damage" must wait for the player's choice. It waits only when
  * the prompt is shown with dice left; with none left, or inside "Roll all remaining attacks", the damage goes on as before. A miss, the setting off or a
@@ -760,7 +766,7 @@ function returnFocus(opener) {
   const root = lastContent ?? panel?.element;
   if (!root) return;
   const key = opener && root.contains?.(opener) ? focusKey(opener) : null;
-  refocusSoon(root, [key, '[data-agp-primary]:not([disabled])', 'form input, form select'], {every: 50, tries: 10});
+  refocusSoon(root, [key, '[data-agp-primary]:not([disabled])', 'form input:not([data-action="agp-mv-dontask"]), form select'], {every: 50, tries: 10});
 }
 /**
  * Close or Done pressed, Esc, or the window's X: when a roll is pending the player is asked first and 'Keep rolling' leaves everything as it was
@@ -1030,7 +1036,7 @@ export function swapContent(content, html) {
   guardKeys(content);
   bindPanel(content);
   const nextBody = content.querySelector?.('.agp-scroll'); if (nextBody && scroll) nextBody.scrollTop = scroll;
-  if (!restoreFocus(content, key)) content.querySelector?.('[data-agp-primary]:not([disabled]), form input, form select')?.focus?.({preventScroll: true});
+  if (!restoreFocus(content, key)) content.querySelector?.('[data-agp-primary]:not([disabled]), form input:not([data-action="agp-mv-dontask"]), form select')?.focus?.({preventScroll: true});
   syncCloser();
 }
 
@@ -1431,7 +1437,7 @@ function surfaceBody(s) {
   const bar = s.ui.ask ? rerollBar({sources, chosen: s.ui.source, dontAsk: false, state: s.reroll ?? {}}) : null;
   const fold = foldBody(s);
   const heading = s.type === 'heal' ? 'Healing' : cards.length > 1 ? 'Targets' : 'Target';
-  const inner = `${s.multi ? sequenceHTML(s.multi.run) : ''}${tilesHTML(tiles)}${contextHTML(contextModel(s, cards))}${resultHTML(resultModel(s))}${targetsHTML(cards, heading)}${effectsAskHTML(s)}${maneuverHTML(maneuverModelFor(s))}${damageHTML(damageModel(s, p))}`
+  const inner = `${s.multi ? sequenceHTML(s.multi.run) : ''}${tilesHTML(tiles)}${contextHTML(contextModel(s, cards))}${resultHTML(resultModel(s))}${targetsHTML(cards, heading)}${effectsAskHTML(s)}${maneuverHTML(freshManeuver(s))}${damageHTML(damageModel(s, p))}`
     + bonusHTML(s) + quickModeHTML(s) + (fold ? foldHTML({open: s.ui.fold === true, label: 'Roll options', body: fold}) : '') + rerollBarHTML(bar);
   return inner.trim() ? `<form class="agp-form" id="agp-form" data-agp-form autocomplete="off">${inner}</form>` : '';
 }

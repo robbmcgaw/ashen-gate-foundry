@@ -207,7 +207,18 @@
 .agp:not(.agp--surface) .agp-scroll {padding: var(--ag-space-3) var(--ag-space-4);}
 .agp:not(.agp--surface) .agp-top, .agp:not(.agp--surface) .agp-steps, .agp-castline {padding-left: var(--ag-space-4); padding-right: var(--ag-space-4);}
 
-/* 0.9.0 Maneuver prompt (after a hit): buttons wrap, the tag is a quiet suffix, no popovers. */
-.agp-mv-list, .agp-mv-end {display:flex;gap:var(--ag-space-2);flex-wrap:wrap;align-items:center;}
-.agp-mv-tag {font-size:var(--ag-text-xs);color:var(--ag-muted-strong);}
+/* 0.9.0 Maneuver prompt: a question card (accent border and tint, leading question icon), the answers on one row. Kit tokens only; it wraps at any width. */
+.agp-mv {padding:var(--ag-space-3);border:thin solid var(--ag-accent);border-left-width:var(--ag-space-1);border-radius:var(--ag-radius);background:var(--ag-accent-soft);gap:var(--ag-space-3);}
+.agp-mv--done {border-color:var(--ag-border);background:transparent;padding:var(--ag-space-2) var(--ag-space-3);}
+.agp-mv-head {display:flex;align-items:flex-start;gap:var(--ag-space-3);flex-wrap:wrap;}
+.agp-mv-text {flex:1;min-width:10rem;}
+.agp-mv-q {margin:0;font-size:var(--ag-text-lg);font-weight:700;}
+.agp-mv-sub {margin:0;font-size:var(--ag-text-md);color:var(--ag-muted-strong);}
+.agp-mv-dice {font-size:var(--ag-text-md);color:var(--ag-muted-strong);}
+.agp-mv-answers {display:flex;gap:var(--ag-space-2);flex-wrap:wrap;align-items:center;}
+.agp-mv-btn {border-color:var(--ag-accent);font-weight:700;}
+.agp-mv-tag {font-size:var(--ag-text-xs);font-weight:400;color:var(--ag-muted-strong);}
 .agp-mv .ag-btn[disabled] .agp-mv-tag {color:inherit;}
+.agp-mv.is-new {animation:agp-mv-attn 1.2s ease-out 1;}
+@keyframes agp-mv-attn {from {box-shadow:0 0 0 var(--ag-space-2) var(--ag-accent-soft);} to {box-shadow:0 0 0 0 var(--ag-accent-soft);}}
+@media (prefers-reduced-motion: reduce) {.agp-mv.is-new {animation:none;}}

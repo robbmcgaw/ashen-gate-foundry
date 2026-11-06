@@ -205,7 +205,9 @@ test('a hit by the owner of a Battle Master: the prompt shows after the attack, 
   const h = html(); assert.ok(prompt(h)); assert.match(h, /3 of 4 Superiority Dice left/);
   assert.equal(buttons(h).length, 1); assert.match(h, />Use Trip Attack <span class="agp-mv-tag">on hit<\/span><\/button>/);
   assert.match(h, /Parry and Riposte are reactions, used on the enemy&#39;s turn\./); assert.doesNotMatch(h, /Use Parry|Use Riposte/);
-  assert.match(h, /data-action="agp-mv-skip"[^>]*>No maneuver</); assert.match(h, /Don't ask again/);
+  assert.match(h, /data-action="agp-mv-skip"[^>]*>No maneuver</);
+  assert.match(h, /<h3 class="agp-mv-q" id="agp-mv-q">Use a maneuver\?<\/h3><p class="agp-mv-sub">Spend a Superiority Die on this hit, or skip\./); assert.match(h, /fa-circle-question/);
+  assert.match(h, /<section class="agp-sec agp-mv is-new" role="group" aria-labelledby="agp-mv-q">/, 'a labelled group, highlighted on its first draw'); assert.match(h, /Don't ask again/);
   assert.ok(h.indexOf('Use a maneuver?') < h.indexOf('data-agp-primary'), 'inside the body, above the footer');
   assert.match(h, /data-action="agp-continue"[^>]*>Roll damage</, 'Roll damage is still the primary button');
   P.__panel.cancel();
@@ -287,8 +289,9 @@ test('Esc/Close are unchanged: an open prompt is not a menu; the hit is already 
   assert.equal(uses.use.length, 0); P.__panel.cancel();
 });
 test('the prompt is plain markup: real buttons, verbs first, no popover, the tag is text', async () => {
-  fresh2(); await attackAndHit(battleMaster(3)); const h = html(); const sec = h.match(/<section class="agp-sec agp-mv"[\s\S]*?<\/section>/)[0];
-  assert.doesNotMatch(sec, /role="menu"|popover|agp-pop/); assert.match(sec, /role="group" aria-label="Maneuvers"/);
+  fresh2(); await attackAndHit(battleMaster(3)); const h = html(); const sec = h.match(/<section class="agp-sec agp-mv[^"]*"[\s\S]*?<\/section>/)[0];
+  assert.doesNotMatch(sec, /role="menu"|popover|agp-pop|role="dialog"|aria-modal/); assert.match(sec, /role="group" aria-labelledby="agp-mv-q"/);
+  assert.match(sec, /<div class="agp-mv-answers">.*Use Trip Attack.*No maneuver<\/button><\/div>/, 'the answers are one row, No maneuver last');
   assert.ok([...sec.matchAll(/<button[^>]*>([^<]*)/g)].every(m => /^(Use |No maneuver)/.test(m[1].trim()))); assert.match(sec, /role="status" aria-live="polite"/);
   P.__panel.cancel();
 });
@@ -298,4 +301,20 @@ test('the options window has the switch, and the source registers a client setti
   assert.match(readFileSync(new URL('../scripts/attack-panel.mjs', import.meta.url), 'utf8'), /register\(ID, SETTING\.MANEUVER_OFFER, \{[^}]*scope: 'client'[^}]*default: true\}/);
   assert.equal(C.SETTING.MANEUVER_OFFER, 'attackPanelManeuverOffer');
   assert.equal(JSON.parse(readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.9.0');
+});
+
+test('the highlight plays once: a re-render of the same open prompt is not "new" again; reduced motion turns it off; the styles use tokens only', async () => {
+  fresh2(); await attackAndHit(battleMaster(3));
+  assert.match(html(), /agp-mv is-new/); assert.doesNotMatch(html(), /agp-mv is-new/, 'second draw');
+  const css = readFileSync(new URL('../styles/combat-rolls.css', import.meta.url), 'utf8');
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\.agp-mv\.is-new \{animation:none;\}\}/);
+  const block = css.slice(css.indexOf('/* 0.9.0 Maneuver prompt'));
+  assert.doesNotMatch(block, /#[0-9a-fA-F]{3,8}\b|rgba?\(|\binfinite\b/, 'no raw colours and no looping animation');
+  assert.match(block, /\.agp-mv-q \{[^}]*font-size:var\(--ag-text-lg\)/);
+  P.__panel.cancel();
+});
+test('the focus fallback after a re-render never lands on the prompt\'s Don\'t ask again box (the prompt does not take focus)', () => {
+  const src = readFileSync(new URL('../scripts/attack-panel.mjs', import.meta.url), 'utf8');
+  const fallbacks = src.match(/\[data-agp-primary\]:not\(\[disabled\]\), form input[^'`]*/g) ?? [];
+  assert.equal(fallbacks.length, 2); assert.ok(fallbacks.every(f => f.includes('form input:not([data-action="agp-mv-dontask"])')));
 });
