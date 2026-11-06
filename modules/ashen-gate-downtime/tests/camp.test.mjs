@@ -365,3 +365,13 @@ test('re-rendering keeps the scroll position of every scroll area and the focuse
   assert.equal(els.find(e => e.getAttribute('data-keep') === 'drawer').scrollTop, 140);
   assert.equal(btn.focused, true);
 });
+
+test('showing the camp picture never replaces the player plan: Your plan opens after the picture is set up', async () => {
+  const t = await presented(makeTable());
+  const o = overlayFor(t.p1);
+  o.picEl = {replaceChildren() {}};
+  o.syncPicture();
+  assert.ok(Array.isArray(o.plan.drafts), 'the plan store still has its drafts');
+  await o.dispatch('drawer');
+  assert.match(o.html(), /Nothing planned yet/);
+});

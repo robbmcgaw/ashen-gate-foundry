@@ -166,13 +166,13 @@ export class CampOverlay {
   /** Plays only while the camp is on screen and the page is visible. Muted and looped; a refusal to play leaves the poster or first frame. */
   playVideo() {
     const v = this.img;
-    if (!this.root || !v || String(v.tagName).toLowerCase() !== 'video' || this.plan?.still || this.env.document?.hidden) return;
+    if (!this.root || !v || String(v.tagName).toLowerCase() !== 'video' || this.media?.still || this.env.document?.hidden) return;
     try { Promise.resolve(v.play?.()).catch(() => {}); } catch { /* the first frame stays */ }
   }
   syncPicture() {
     if (!this.picEl) return;
     const plan = this.mediaPlan();
-    this.plan = plan;
+    this.media = plan;
     const key = `${plan.kind}|${plan.src}|${plan.poster}|${plan.still ? 1 : 0}`;
     if (plan.kind === 'none') { this.stopMedia(); this.picEl.replaceChildren?.(); return; }
     if (this.img && this.mediaKey === key) return;

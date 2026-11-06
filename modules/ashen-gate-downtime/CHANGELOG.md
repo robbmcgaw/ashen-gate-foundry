@@ -1,3 +1,7 @@
+## 0.4.9 — 2026-11-06
+
+**Camp: "Your plan" opens again.** Setting up the camp picture replaced the player's plan with the picture settings, so Your plan failed with "Cannot read properties of undefined (reading 'length')". The picture settings now have their own place and the plan is left alone.
+
 ## 0.4.8 — 2026-11-06
 
 Fix: choosing an MP4 (or any video) as the campsite background in GM Setup > Camp made the whole window show "Downtime could not be drawn: Cannot read properties of undefined (reading 'has')". The window never set up the place where it remembers a video's file size, so the video note failed. It is set up now, and a video already saved in your settings opens without any reset. M4V and OGV videos are accepted too, alongside WebM and MP4. If the video note ever fails, the window still draws without it. No settings or saved data change.
