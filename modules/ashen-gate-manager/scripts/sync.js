@@ -164,6 +164,23 @@ export function nameIndex(docs) {
   for (const d of docs) if (!d.getFlag?.(MODULE_ID, 'source')?.sourceId) (out[d.documentName] ??= new Set()).add(d.name);
   return out;
 }
+/**
+ * 0.113.2: where each unmanaged world document of a name sits, so a refusal can name it: {documentName: Map(name -> ["Folder, id XYZ", ...])}.
+ * Same selection as nameIndex. A document with no folder reads "no folder".
+ */
+export function nameLocations(docs) {
+  const out = {};
+  for (const d of docs) if (!d.getFlag?.(MODULE_ID, 'source')?.sourceId) {
+    const byName = (out[d.documentName] ??= new Map());
+    (byName.get(d.name) ?? byName.set(d.name, []).get(d.name)).push(`${d.folder?.name ?? 'no folder'}, id ${d.id}`);
+  }
+  return out;
+}
+/** " (Alchemy - Items, id XYZ)" for the unmanaged document(s) holding a name; empty when the world did not supply locations. */
+const blockerAt = (world, type, name) => {
+  const where = world.unflaggedWhere?.[type]?.get?.(name);
+  return where?.length ? ` (${where.slice(0, 3).join('; ')}${where.length > 3 ? `; and ${where.length - 3} more` : ''})` : '';
+};
 /** Set by planSync (the planners are called without a context): ctx.recreateTypeChange = "Also recreate Items whose type changed". */
 const recreateMode = {on: false};
 /** Set by planSync: ctx.useKeptEdits = {recordId: [paths]} the GM chose to replace with the package value (0.108.1); only with updateActors. */
@@ -708,7 +725,7 @@ export function planSync(set, world, ctx = {}) {
       }
       if (ctx.retiredIds?.has(id)) { rows.push(untouched(id, name, kind, 'This id was deleted by an earlier sync and stays retired (ids are never reused). Give the record a new id.', {...base, refused: true, retired: true, allowable: !set.supersedes.has(id) && !ctx.supersededIds?.has(id)})); continue; }
       const sameName = (world.unflaggedNames?.[record.foundry.document_type] ?? new Set());
-      if (sameName.has?.(record.foundry.data.name)) { rows.push(untouched(id, name, kind, 'An unmanaged document with this name exists; rename or resolve it first.', {...base, refused: true})); continue; }
+      if (sameName.has?.(record.foundry.data.name)) { rows.push(untouched(id, name, kind, `An unmanaged document with this name exists${blockerAt(world, record.foundry.document_type, record.foundry.data.name)}; delete or rename it first.`, {...base, refused: true})); continue; }
       rows.push({group: 'create', key: rowKey('create', kind, id), id, name, kind, reason: 'New record.', changes: [], lost: 0, ...base});
       kinds.create++; planned.add(id); continue;
     }
@@ -757,7 +774,7 @@ export function planSync(set, world, ctx = {}) {
         let shown = p.changes;
         if (rn?.safe) {
           // 0.74.0: a rename the GM did not make by hand follows the package even when the rest of the record is kept (only the name is written).
-          if (nameTaken) rows.push(untouched(id, name, kind, `Not renamed to ${rn.to}: an unmanaged document with that name exists; rename or resolve it first.`, {...base, refused: true}));
+          if (nameTaken) rows.push(untouched(id, name, kind, `Not renamed to ${rn.to}: an unmanaged document with that name exists${blockerAt(world, record.foundry.document_type, rn.to)}; delete or rename it first.`, {...base, refused: true}));
           else { rows.push(renameRow(true)); shown = p.changes.filter(c => c.path !== 'name'); }
         }
         rows.push(untouched(id, name, kind, `Kept: edited in your world (${edited.slice(0, 4).join(', ')}${edited.length > 4 ? `, +${edited.length - 4} more` : ''}). Tick "Also overwrite records I edited" to replace it with the package's version.`,
@@ -766,7 +783,7 @@ export function planSync(set, world, ctx = {}) {
       }
       if (rn?.safe && !edited.length && p.changes.every(c => RENAME_OK.has(c.path))) {
         // Only the name (and stored record text) differs: a rename, not a replacement.
-        if (nameTaken) { rows.push(untouched(id, name, kind, `Not renamed to ${rn.to}: an unmanaged document with that name exists; rename or resolve it first.`, {...base, refused: true})); have.add(id); continue; }
+        if (nameTaken) { rows.push(untouched(id, name, kind, `Not renamed to ${rn.to}: an unmanaged document with that name exists${blockerAt(world, record.foundry.document_type, rn.to)}; delete or rename it first.`, {...base, refused: true})); have.add(id); continue; }
         rows.push(renameRow(false)); continue;
       }
       if (!p.contentChange) {

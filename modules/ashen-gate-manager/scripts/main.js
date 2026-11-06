@@ -60,7 +60,7 @@ import {collectModuleSections, SNAPSHOT_SETTING} from './world-export.js';
 import {buildArtExport} from './art-export.js';
 import {EDIT_TYPES, TYPE_LABELS, scanWorldEdits, buildEditsFile, saveWorldEdits, previewHtml as editsPreviewHtml, summaryText as editsSummaryText} from './world-edits.js';
 import {SYNC_SUPERSEDED_SETTING, allowRetiredIds, noteSupersededIds, allowTitle, allowConfirmText, ALLOW_BUTTON} from './sync-retired.js';
-import {SYNC_NAME, SYNC_PHRASE, SYNC_RETIRED_SETTING, HANDOFF_LEDGER_SETTING, buildSyncSet, makeSnapshot, nameIndex, planSync, attachFolderMoves, planRebind, phraseOk, phraseRequired, ledgerKey} from './sync.js';
+import {SYNC_NAME, SYNC_PHRASE, SYNC_RETIRED_SETTING, HANDOFF_LEDGER_SETTING, buildSyncSet, makeSnapshot, nameIndex, nameLocations, planSync, attachFolderMoves, planRebind, phraseOk, phraseRequired, ledgerKey} from './sync.js';
 import {executeSync, buildSyncBackup, writeRebind, summarizeErrors} from './sync-apply.js';
 import {archiveFolderName, partnerArchiveApi} from './sync-archive.js';
 import {bindPackageLinks} from './link-binding.js';
@@ -4292,7 +4292,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
     const docs=[];
     for(const type of MANAGED_TYPES) for(const doc of documentsOfType(type)) if(sourceFlag(doc)?.sourceId)docs.push(makeSnapshot(doc,ctx));
     const all=MANAGED_TYPES.flatMap(type=>documentsOfType(type));
-    return {docs,characterCount:(game.actors?.contents??[]).filter(a=>a.type==='character').length,unflaggedNames:nameIndex(all)};
+    return {docs,characterCount:(game.actors?.contents??[]).filter(a=>a.type==='character').length,unflaggedNames:nameIndex(all),unflaggedWhere:nameLocations(all)};
   }
   /** ZIP artwork: the same destination folder as a normal import, so the preview shows the paths the upload will give. */
   #syncSources(joined) {

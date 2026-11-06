@@ -18,7 +18,7 @@
  * the default placeholder. restoreCrafted* (crafted-restore.js) puts back the text of items an earlier version adopted.
  */
 import {plural} from './labels.js';
-import {MODULE_ID, getPath, equal, flatten, baselineFields} from './core.js';
+import {MODULE_ID, getPath, equal, flatten, baselineFields, withLiveFlags} from './core.js';
 import {adoptedSystem} from './source-label.js';
 
 export const LINK_FLAG = 'coreLink';
@@ -331,8 +331,9 @@ export function createCoreLinks({game,
           const core = await loadCore(row.best.uuid);
           if(!core) throw new Error('core item could not be loaded');
           if(adoptBlockers(doc, core).length) throw new Error('core item changed since preview');
-          // recursive:false replaces img and system wholesale; name, type, flags, folder and ownership are not sent.
-          await update(doc, {img:core.img, system:adoptedSystem(raw.system, core.system)}, {recursive:false});
+          // recursive:false replaces img and system wholesale and, in V14 with dnd5e, the whole flags object too: the live flags are sent back
+          // (withLiveFlags) so flags[ashen-gate-manager].source survives. Name, type, folder and ownership are not sent.
+          await update(doc, withLiveFlags(doc, {img:core.img, system:adoptedSystem(raw.system, core.system)}), {recursive:false});
         }
         const link = {uuid:row.best.uuid, source:row.best.sourceLabel, sourceKind:row.best.kind, packId:row.best.packId, name:row.best.name, type:row.best.type,
           matchedOn:row.best.matchedOn, confidence:row.best.confidence, linkedAt:at, adopted:adopt && !row.crafted, adoptedPaths:adopt && !row.crafted ? [...ADOPTED_PATHS] : imgOnly ? ['img'] : []};
@@ -356,7 +357,7 @@ export function createCoreLinks({game,
       const doc = game.items.get(row.id);
       if(!doc) {notes.push(`${row.name}: no longer exists`); continue;}
       if(getPath(doc, `flags.${MODULE_ID}.${LINK_FLAG}`)?.linkedAt !== row.linkedAt) {notes.push(`${row.name}: changed since, left as it is`); continue;}
-      if(row.adopted) await update(doc, {img:row.prev.img, system:row.prev.system}, {recursive:false});
+      if(row.adopted) await update(doc, withLiveFlags(doc, {img:row.prev.img, system:row.prev.system}), {recursive:false});
       else if(row.imgOnly) await update(doc, {img:row.prev.img});
       if(row.prev.link) await update(doc, {[`flags.${MODULE_ID}.${LINK_FLAG}`]:row.prev.link});
       else await doc.unsetFlag(MODULE_ID, LINK_FLAG);

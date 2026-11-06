@@ -1,3 +1,9 @@
+## 0.113.2 — 2026-11-06
+
+**Fixed: Core links, Restore Ashen Gate text and Undo no longer cut an Item off from its package record.** Writing an Item's whole `system` in one step (adopting a core item, undoing an adopt, restoring crafted text) also replaced the Item's flags in Foundry V14 with dnd5e, which removed Manager's source binding. The next Sync then saw an unmanaged Item with the record's name and refused to create the record. The Item's own flags are now sent back with every such write, so the source binding and the core link stay. Items already cut off are not repaired: delete or rename them, then Sync again.
+
+- **Changed (Sync):** the refusal "An unmanaged document with this name exists" now names the blocking document, its folder and id, for example "(Alchemy - Items, id XYZ); delete or rename it first". The same goes for a rename that is refused because the new name is taken.
+
 ## 0.113.1 — 2026-11-06
 
 Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change.

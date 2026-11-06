@@ -180,6 +180,6 @@ test('create path unchanged: a new Actor carries the package effects exactly as 
 
 test('version 0.110.1, 0.x only, download URL, changelog entry, README and Help mention', () => {
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.113.1'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.113.1/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
-  assert.match(read('../CHANGELOG.md'), /^## 0\.113\.1/); assert.match(read('../README.md'), /Added effects/); assert.match(read('../scripts/main.js'), /Added effects/);
+  assert.equal(m.version, '0.113.2'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.113.2/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
+  assert.match(read('../CHANGELOG.md'), /^## 0\.113\.2/); assert.match(read('../README.md'), /Added effects/); assert.match(read('../scripts/main.js'), /Added effects/);
 });
