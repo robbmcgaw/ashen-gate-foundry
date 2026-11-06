@@ -1551,8 +1551,8 @@ function recipeRow(recipe,lib,{actor=null,craft=null,knownBy=[],foundBy=[],showS
   const inside=[...(recipe.hasStructuredIngredients?recipe.ingredients.map(ing=>ingredientName(ing,lib)):[]),recipe.workstation??'',recipe.description??'',recipe.effectNote??''].join(' ');
   const search=`${recipe.name} ${professionLabel(recipe)} ${recipeWord(recipe)} ${meta.join(' ')} ${result?.name??''} ${activity?effectNote(recipe)??'':''} ${fx?[fx.family?EFFECT_FAMILIES[fx.family]:'',fx.check,...fx.success,fx.lasts,fx.limit,fx.earn].filter(Boolean).join(' '):''} ${inside}`.toLowerCase();
   // 0.32.0: header (name, tier, effort), then Needs → Makes, then the tool or station, then the quieter text, then who knows it.
-  const makes=result?`<span class="agl-qty">1 ×</span> ${itemRef(result.name,recipe.resultItemId,'Item',ctx,pv?.result?previewButton(actor,recipe.id,'result',pv.result,ctx):null)}`
-    :pv?.result?`<span class="agl-qty">1 ×</span> ${previewButton(actor,recipe.id,'result',pv.result,ctx)}`
+  const makes=result?`<span class="agl-qty">${recipe.outputQuantity??1} ×</span> ${itemRef(result.name,recipe.resultItemId,'Item',ctx,pv?.result?previewButton(actor,recipe.id,'result',pv.result,ctx):null)}`
+    :pv?.result?`<span class="agl-qty">${recipe.outputQuantity??1} ×</span> ${previewButton(actor,recipe.id,'result',pv.result,ctx)}`
     :`<span class="agl-reason">${gm&&recipe.resultItemId?'The result item is not imported yet':'Not available yet'}</span>`;
   // 0.33.4: lists with no craft context (Party, Catalog) fold the body under the title; Known by stays visible.
   const compact=!craft&&!learnItem;
@@ -1957,7 +1957,7 @@ async function orchestrateCraft(request,senderId){
   if(!again.ready)return reply(false,'Materials changed while waiting for approval. Nothing was used; try again.');
   try{
     const out=await runCraft(crafter,recipe,again.allocations,result,actor=>actor.id===crafter.id||approved.has(actor.id)||userOwns(requester,actor),craftCheckFromRequest(recipe,crafter,request.check));
-    return reply(true,`${crafter.name} crafted ${out.created?.name??result.name}.`);
+    return reply(true,`${crafter.name} crafted ${madeText(out.made,out.created?.name??result.name)}.`);
   }catch(err){return reply(false,err.message);}
 }
 /** The requester rolled the tool check on their own client; the GM keeps only the numbers and re-labels it. */
@@ -1976,7 +1976,7 @@ async function runCraft(crafter,recipe,allocations,result,allowed,check=null){
     const out=await executeCraft({crafter,recipe,allocations,resultId:recipe.resultItemId,
       resultData:(await craftResultData(result,{recipeId:recipe.id,resultId:recipe.resultItemId,awardCore:awardCoreItems(),loadCore:uuid=>fromUuid(uuid)})).data,
       actorOf:id=>game.actors?.get?.(id),canWrite:actor=>owned(actor)&&allowed(actor),feeGp:extraCost(recipe)??0});
-    await craftChatCard(crafter,recipe,result,out.consumed,check,out.fee);
+    await craftChatCard(crafter,recipe,result,out.consumed,check,out.fee,out.made);
     return out;
   }finally{craftLocks.delete(crafter.id);}
 }
@@ -1997,13 +1997,15 @@ async function postXpCard(data,xp,extra={},flagExtra={}){
   try{Hooks.callAll?.(XP_HOOK,{...structuredClone(xp),messageId:message?.id??null,...extra});}catch(err){console.warn(`[${ID}] ${XP_HOOK} listener failed`,err);}
   return message;
 }
-async function craftChatCard(crafter,recipe,result,consumed,check=null,fee=0){
+/** "Veilsmoke Phial" for one, "2 × Veilsmoke Phial" for a yield above one. */
+const madeText=(n,name)=>n>1?`${n} × ${name}`:name;
+async function craftChatCard(crafter,recipe,result,consumed,check=null,fee=0,made=1){
   if(typeof globalThis.ChatMessage?.create!=='function')return;
   const used=consumed.map(c=>`<li>${c.quantity} × ${esc(c.name)}${c.actorId!==crafter.id?` <em>(from ${esc(c.actorName)})</em>`:''}</li>`).join('');
   const prof=professionLabel(recipe);
   const profId=recipe.professionId??agSourceId(professionItems(crafter).find(i=>professionKey(professionDisplayName(i))===professionKey(prof)))??null;
   try{await postXpCard({speaker:ChatMessage.getSpeaker?.({actor:crafter}),content:`<div class="agl-chat-card">
-    <header>${result?.img?`<img src="${esc(result.img)}" alt="" width="36" height="36">`:''}<div><strong>${esc(crafter.name)} crafted ${esc(result?.name??recipe.name)}</strong><span>${esc(prof)}${recipe.tier?` · ${esc(tierLabel(recipe.tier))}`:''}</span></div></header>
+    <header>${result?.img?`<img src="${esc(result.img)}" alt="" width="36" height="36">`:''}<div><strong>${esc(crafter.name)} crafted ${esc(madeText(made,result?.name??recipe.name))}</strong><span>${esc(prof)}${recipe.tier?` · ${esc(tierLabel(recipe.tier))}`:''}</span></div></header>
     ${checkLine(check)}<p>Used:</p><ul>${used}</ul>${fee?`<p class="agl-chat-note">Fee paid: ${esc(extraCostText(recipe))}, from ${esc(crafter.name)}.</p>`:''}
     <div class="agl-xp-slot" data-agl-xp></div></div>`},xpFlag('craft',crafter,{professionId:profId,professionName:prof}),{recipeId:recipe.id,check});}
   catch(err){console.warn(`[${ID}] Craft succeeded; chat card failed`,err);}
@@ -2046,7 +2048,7 @@ async function craft(actor,recipeId,{confirm=true}={}){
       req.workstation?`<li>Workstation: <strong>${esc(req.workstation)}</strong> (confirm with your GM)</li>`:'',
       extraCost(recipe)?`<li>Fee: ${esc(extraCostText(recipe))}, paid by ${esc(actor.name)} when the craft completes.</li>`:''].join('');
     const answer=await DialogV2.wait({classes:['ag-app','ag-dialog'],window:{title:`Craft ${recipe.name}?`},modal:true,rejectClose:false, // ag-lint-allow: custom dialog, has ag-dialog classes
-      content:`<p>${esc(actor.name)} crafts <strong>${esc(ctx.result.name)}</strong>, using:</p><ul>${list}</ul>${needs?`<ul>${needs}</ul>`:''}
+      content:`<p>${esc(actor.name)} crafts <strong>${esc(ctx.result.name)}</strong>${(recipe.outputQuantity??1)>1?` (Makes ${recipe.outputQuantity})`:''}, using:</p><ul>${list}</ul>${needs?`<ul>${needs}</ul>`:''}
         ${checkPickHtml(actor,{cplan,picked,option,mode,preset,card:'craft card'})}
         ${foreign.length?`<p>${esc(foreign.join(', '))}’s owner${foreign.length===1?'':'s'} will be asked on their screen. Any decline cancels the craft and nothing is used.</p>`:''}`,
       buttons:[{action:'cancel',label:'Cancel',callback:()=>false},{action:'craft',label:'Craft',default:true,callback:(event,button)=>({mode:button?.form?.elements?.mode?.value,check:button?.form?.elements?.check?.value})}]});
@@ -2062,7 +2064,7 @@ async function craft(actor,recipeId,{confirm=true}={}){
   }
   if(!ctx.plan.foreign.length&&!ctx.result.viaGm){
     const out=await runCraft(actor,recipe,ctx.plan.allocations,ctx.result,()=>true,check);
-    return {ok:true,message:`${actor.name} crafted ${out.created?.name??ctx.result.name}.`};
+    return {ok:true,message:`${actor.name} crafted ${madeText(out.made,out.created?.name??ctx.result.name)}.`};
   }
   const request={type:'craft-request',requestId:newId(),requesterId:game.user.id,crafterId:actor.id,recipeId,
     check:check&&!check.unavailable?{total:check.total,mode:check.mode,choice:picked?choiceOf(picked):null}:null};

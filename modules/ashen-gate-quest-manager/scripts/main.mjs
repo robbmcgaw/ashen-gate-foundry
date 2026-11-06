@@ -32,7 +32,7 @@ import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const cardsMatching=(cards,search)=>cards.filter(c=>matchesCard(c,search)).length;
 
-const VERSION='0.33.5';
+const VERSION='0.33.6';
 let instance=null;
 let objectiveConsumer=null;
 let questDefinitionReader=null;
@@ -940,7 +940,17 @@ function renderTracker(){
  placeTracker(el);
 }
 async function open(){assertUI(game.user,openAllowed());if(!instance||!instance.rendered)instance=new QuestLogApplication();await instance.render({force:true});return instance;}
-async function openObjective(id){assertUI(game.user,openAllowed());const found=visibleById(id);if(!found)return {status:'not_found'};await open();instance.tab=found.view.scope==='individual'?'individual':'party';instance.actorId=found.view.scope==='individual'?found.view.actorId:instance.actorId;instance.selectedId=id;await instance.render();return {status:'opened'};}
+// 0.33.6: a GM may open any quest the GM Quests tab lists, including a Hidden one that has no player view yet: it opens in the Quests tab.
+// A player only ever gets a quest that visibleById (their own filtered projection) returns.
+async function openGmQuest(id){
+  let row=null;try{row=getPrivate(id);}catch{row=null;}
+  if(!row)return {status:'not_found'};
+  await open();
+  if(!await instance.guard.confirm())return {status:'cancelled'};
+  instance.tab='quests';instance.gmId=id;instance.rewardNote='';instance.grantOpen=false;instance.sourceJsonEdited=false;
+  await instance.render();return {status:'opened'};
+}
+async function openObjective(id){assertUI(game.user,openAllowed());const found=visibleById(id);if(!found)return game.user?.isGM?await openGmQuest(id):{status:'not_found'};await open();instance.tab=found.view.scope==='individual'?'individual':'party';instance.actorId=found.view.scope==='individual'?found.view.actorId:instance.actorId;instance.selectedId=id;await instance.render();return {status:'opened'};}
 // 0.28.0 Show to Players (show-to-players.mjs): GM presses it, other clients that may see the quest open it.
 const editableFocus=()=>{const a=globalThis.document?.activeElement;return a&&(a.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(a.tagName))?a:null;};
 // 0.30.0 A reveal or a Show to Players pops the small tracker on the player's screen, never the Quest Log window. An open

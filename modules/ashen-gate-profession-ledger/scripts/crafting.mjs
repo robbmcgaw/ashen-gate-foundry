@@ -2,7 +2,7 @@
  * Plans and executes a craft against real Actor inventories. No Foundry globals are read
  * here; callers pass Actors, the recipe and the result Item data, so the rules are testable.
  */
-import {norm,inventory,quantity} from './core.mjs';
+import {norm,inventory,quantity,outputQuantityOf} from './core.mjs';
 import {ACCESS_LEVELS,progressOf} from './progression.mjs';
 
 export const LEDGER_SCOPE='ashen-gate-profession-ledger';
@@ -239,6 +239,8 @@ export async function executeCraft({crafter,recipe,allocations,resultData,result
   const values=coinValues(coinConfig);
   const feePlan=feeInCopper(feeGp,values)?planFee(crafter.system?.currency,feeGp,values):null;
   if(feePlan&&!feePlan.ok)throw Error(feeBlocker(crafter,feeGp,{values}));
+  // 0.48.4: one craft makes `output_quantity` items (default 1) as one stack; materials and the fee are charged once.
+  const made=outputQuantityOf({output_quantity:recipe.outputQuantity});
   let paid=null;
   const done=[];
   const rollback=async()=>{
@@ -267,14 +269,14 @@ export async function executeCraft({crafter,recipe,allocations,resultData,result
     const existing=heldResult(crafter,resultId);
     let created;
     if(existing){
-      await crafter.updateEmbeddedDocuments('Item',[{_id:existing.id,'system.quantity':quantity(existing)+1}]);
+      await crafter.updateEmbeddedDocuments('Item',[{_id:existing.id,'system.quantity':quantity(existing)+made}]);
       created=existing;
     }else{
-      const out=await crafter.createEmbeddedDocuments('Item',[resultData]);
+      const out=await crafter.createEmbeddedDocuments('Item',[{...resultData,system:{...(resultData.system??{}),quantity:made}}]);
       if(!out?.length)throw Error('Foundry did not create the crafted item');
       created=out[0];
     }
-    return {created,fee:feePlan?feeGp:0,consumed:rows.map(r=>({actorId:r.actorId,actorName:r.actorName,name:r.name,quantity:r.quantity}))};
+    return {created,made,fee:feePlan?feeGp:0,consumed:rows.map(r=>({actorId:r.actorId,actorName:r.actorName,name:r.name,quantity:r.quantity}))};
   }catch(err){
     await rollback();
     throw Error(`Crafting ${recipe.name} was cancelled and materials were restored: ${err.message}`);
