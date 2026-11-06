@@ -148,7 +148,7 @@ export function createSetupForm(doc, { game, state, fromUuid = globalThis.fromUu
     draw();
     return { draw, node: make(doc, 'fieldset', { class: 'ag-field' }, [text(doc, 'legend', {}, p === 'gm' ? 'Tabs I keep' : 'Tabs players keep'), box,
       make(doc, 'div', { class: 'ag-cluster' }, [btn('everything', 'Keep everything'), btn('chat', 'Keep Chat only'), summary]),
-      hint(p === 'gm' ? 'An unticked tab disappears for you. Chat and Settings always stay, so you can always reach the Dock settings.' : 'An unticked tab disappears for players and the remaining tabs close up the space; if a player had it open they land on Chat. Tabs other modules add are listed too. With the player dock on, players can still open Combat and Settings from it. Keep Chat only also hides tabs added later.')]) };
+      hint(p === 'gm' ? 'An unticked tab disappears for you. Chat and Settings always stay, so you can always reach the Dock settings.' : 'An unticked tab disappears for players, who land on Chat if they had it open. Tabs other modules add are listed too; Keep Chat only also hides tabs added later.')]) };
   }
 
   // ---- one profile's panel
@@ -166,15 +166,15 @@ export function createSetupForm(doc, { game, state, fromUuid = globalThis.fromUu
     const tabs = tabChecklist(p); tabLists.set(p, tabs);
     const dockGroup = isP
       ? section('Dock', 'world',
-        checkbox(k.shown, 'Show the player dock', 'A small group of buttons for players in the corner you pick: Combat (with a small round Macros button beside it), Conditions and Objectives overlay (each only while its module is on and the player may open it; the Quest Log window opens from the Ashen Gate menu), User Settings, Foundry Settings and an Ashen Gate menu of the windows that player may open (with a small round Music button beside it), plus a button that minimizes the dock to a small handle. Each player can also move their own dock with its handle. GMs never see the player dock.'),
+        checkbox(k.shown, 'Show the player dock', 'A small group of navigation buttons for players, in the corner you pick. Each player can move their own with its handle. GMs never see the player dock.'),
         corners(k.corner, 'Player dock corner', 'player-corner'),
-        checkbox(k.dockSceneControls, 'Move players\' scene controls under the player dock', 'Needs the player dock. Moves the players\' scene controls to just under the dock in two rows: the Tokens group on top, its tools below (players get every group Foundry lets them use, not just Tokens). The buttons work as before.'),
-        checkbox(k.pullSceneNavigationLeft, 'Pull the scene navigation to the left', 'Moves the players\' scene navigation bar to sit beside the player dock (dock in the top left corner) or beside the scene controls. It works with or without the dock.'))
+        checkbox(k.dockSceneControls, 'Move players\' scene controls under the player dock', 'Needs the player dock. Puts the scene controls just under it in two rows; the buttons work as before.'),
+        checkbox(k.pullSceneNavigationLeft, 'Pull the scene navigation to the left', 'Puts the scene navigation beside the player dock or the scene controls. Works with or without the dock.'))
       : section('Dock', 'client',
-        checkbox(k.shown, 'Show the GM dock', 'A small group of navigation buttons in a corner of your screen, like the player dock: Combat, Conditions, the Ashen Gate windows, Manager and your settings, with round Music and Macros buttons and a minimize handle. Nothing in Foundry\'s sidebar, hotbar or scene controls is hidden or moved by it. The dock and its corner are kept on this device.'),
+        checkbox(k.shown, 'Show the GM dock', 'A small group of navigation buttons in a corner of your screen. Nothing in Foundry\'s sidebar, hotbar or scene controls is hidden or moved. Kept on this device.'),
         corners(k.corner, 'GM dock corner', 'gm-corner'),
-        checkbox(k.dockSceneControls, 'Move my scene controls under the GM dock', 'Needs the GM dock. Your scene controls sit just under the dock in two rows: the groups on top, the open group\'s tools below; every group and tool stays reachable. Follows you to every device.'),
-        checkbox(k.pullSceneNavigationLeft, 'Pull my scene navigation to the left', 'Moves your scene navigation bar to sit beside the GM dock or the scene controls. Follows you to every device.'),
+        checkbox(k.dockSceneControls, 'Move my scene controls under the GM dock', 'Needs the GM dock. Puts your scene controls just under it in two rows. Follows you to every device.'),
+        checkbox(k.pullSceneNavigationLeft, 'Pull my scene navigation to the left', 'Puts your scene navigation beside the GM dock or the scene controls. Follows you to every device.'),
         (() => {
           const row = make(doc, 'div', { class: 'ag-field' });
           const b = text(doc, 'button', { type: 'button', class: 'ag-btn ag-btn--sm', 'data-agm-setup-act': 'reset-position' }, 'Reset dock position');
@@ -189,13 +189,13 @@ export function createSetupForm(doc, { game, state, fromUuid = globalThis.fromUu
       checkbox(k.hideNoteControls, isP ? 'Hide Journal Note controls from players\' scene controls' : 'Hide Journal Note controls from my scene controls', 'Removes the Journal Notes tool group. Only the buttons go: permissions and notes are unchanged.', { after: refreshMatrix }),
       checkbox(k.hidePlayersList, isP ? 'Hide the players list from players' : 'Hide the players list from me', 'Hides the players, latency and FPS panel at the bottom left. Only the panel is hidden.'),
       checkbox(k.collapsePlayerSidebar, isP ? 'Start players with the sidebar collapsed' : 'Start my sidebar collapsed', 'Collapses the sidebar once when the game loads. It can be expanded afterwards. It takes effect the next time the game loads, not live.'),
-      seconds(k.autoCollapseSeconds, 'When the sidebar chat or the Settings panel is opened, it closes again after this many seconds without use. It stays open while the pointer is over it, something is typed in the chat box, or a window or menu from it is open. 0 turns it off.'),
+      seconds(k.autoCollapseSeconds, 'Closes the sidebar chat or Settings panel again after this many seconds without use. 0 turns it off.'),
       tabs.node);
     const toolsGroup = section('Scene tools', scope,
-      hint(isP ? 'Choose which scene control groups and tools players see. Only the buttons are hidden: nothing is locked and permissions do not change. Groups Foundry keeps from players (GM-only groups, or a missing permission) never appear for them, whatever is ticked. Tools another module adds to a group are listed when the controls have been built on this screen.' : 'Choose which scene control groups and tools you see. Your Tokens group and its Select tool are always on, and Chat and Settings are always kept, so you can always get back here.'),
+      hint(isP ? 'Choose which scene control groups and tools players see. Only the buttons are hidden; permissions do not change. Groups Foundry keeps from players never appear for them.' : 'Choose which scene control groups and tools you see. Your Tokens group and its Select tool are always on, and Chat and Settings are always kept, so you can always get back here.'),
       matrix.root);
     const kids = [dockGroup, interfaceGroup, toolsGroup];
-    if (isP) kids.push(section('Launchers', 'world', checkbox('hideLaunchersWithDock', 'Hide the Actors sidebar launchers while the dock is showing', 'On by default: a player who has the player dock does not also see the Ashen Gate launcher buttons at the top of the Actors tab, because the dock\'s Ashen Gate menu opens the same windows. A minimized dock still counts as showing. Only the buttons are hidden: Player Access and permissions are unchanged. GMs always see their launchers.')));
+    if (isP) kids.push(section('Launchers', 'world', checkbox('hideLaunchersWithDock', 'Hide the Actors sidebar launchers while the dock is showing', 'On by default: players who have the dock do not also see the launcher buttons on the Actors tab. Only the buttons are hidden; Player Access is unchanged. GMs always see their launchers.')));
     return kids;
   }
 
