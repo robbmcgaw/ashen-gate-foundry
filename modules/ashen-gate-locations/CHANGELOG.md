@@ -1,3 +1,7 @@
+## 0.58.8 — 2026-11-06
+
+UI pass: the location editor had two Delete buttons. The one in the header row is gone; **Delete location…** beside Publish stays, and it still shows a preview of what is removed, downloads a backup, then asks for a labelled confirmation (Cancel is the default). The same Delete… is still in a list row's right-click menu and in Select mode. No settings or saved data change.
+
 ## 0.58.7 — 2026-11-06
 
 Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change.

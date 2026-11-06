@@ -41,24 +41,32 @@ test('Help opens the shared info dialog with one Close button and the kit classe
   assert.equal(seen[0].window.title, 'Codex Help');
 });
 
-test('Delete location: Cancel keeps the location; the action is a red "Delete location"', async () => {
+test('Delete location…: Cancel keeps the location; the confirm is a red labelled button and Cancel is the default', async () => {
   const api = boot();
   const saved = await api.saveLocation({name: '[TEST] Hut'});
   const app = new LocationsApp();
   app.render = async () => {};
+  app.downloadPackage = () => {};
+  globalThis.ui = {notifications: {info() {}, warn() {}, error() {}}};
   app.select(saved.id);
   let seen = dialogs('cancel');
-  await app.onAction({dataset: {action: 'delete'}});
-  assert.ok(seen[0].classes.includes('ag-dialog--danger'));
+  await app.deleteOne(saved.id);
+  assert.equal(seen.length, 1, 'the preview dialog is the first step; Cancel stops there');
   assert.equal(seen[0].window.title, 'Delete [TEST] Hut?');
-  assert.equal(seen[0].buttons.find(b => b.default)?.action, 'cancel', '0.19.0: Cancel is the default button (confirmDanger)');
-  assert.deepEqual(seen[0].buttons.map(b => b.label), ['Cancel', 'Delete location']);
-  assert.match(seen[0].content, /\[TEST\] Hut/);
-  assert.doesNotMatch(seen[0].content, new RegExp(saved.id));
   assert.ok(api.listLocations().some(l => l.id === saved.id), 'Cancel changes nothing');
-  seen = dialogs('confirm');
-  await app.onAction({dataset: {action: 'delete'}});
-  assert.ok(!api.listLocations().some(l => l.id === saved.id), 'Delete location removes it');
+  seen = dialogs('backup');
+  seen.length = 0;
+  let step = 0;
+  foundry.applications.api.DialogV2.wait = async o => { seen.push({kind: 'wait', ...o}); step++; const want = step === 1 ? 'backup' : 'cancel'; const b = o.buttons?.find(x => x.action === want); return b?.callback ? b.callback({}, {form: {elements: []}}) : want; };
+  await app.deleteOne(saved.id);
+  assert.ok(seen[1].classes.includes('ag-dialog--danger'));
+  assert.equal(seen[1].buttons.find(b => b.default)?.action, 'cancel', 'Cancel is the default button (confirmDanger)');
+  assert.deepEqual(seen[1].buttons.map(b => b.label), ['Cancel', 'Delete [TEST] Hut']);
+  assert.ok(api.listLocations().some(l => l.id === saved.id), 'Cancel on the last question keeps it too');
+  step = 0;
+  foundry.applications.api.DialogV2.wait = async o => { step++; const want = step === 1 ? 'backup' : 'confirm'; const b = o.buttons?.find(x => x.action === want); return b?.callback ? b.callback({}, {form: {elements: []}}) : want; };
+  await app.deleteOne(saved.id);
+  assert.ok(!api.listLocations().some(l => l.id === saved.id), 'Delete removes it after the preview, backup and confirmation');
 });
 
 test('Discard unsaved changes asks with Keep editing on the left', async () => {

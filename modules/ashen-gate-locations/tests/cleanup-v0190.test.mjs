@@ -58,9 +58,10 @@ test('LOC-CR-01: the GM editor has Content / Visibility & map / Party Notes sub-
   assert.match(visibility, /Who Can See It[\s\S]*Applies now[\s\S]*<h3>Place<\/h3>[\s\S]*Map pin[\s\S]*Linked Scenes/);
   assert.match(html, /id="agl-editor-panel-party" role="tabpanel"[^>]*hidden>/);
   assert.equal((html.match(/<footer class="ag-footer agl-footer">/g) ?? []).length, 1, 'one shared footer');
-  // The head keeps the crumbs, Place on Scene, Move to… and Delete; the image is a thumbnail beside its field.
+  // The head keeps the crumbs, Place on Scene and Move to… (Delete… is beside Publish); the image is a thumbnail beside its field.
   const head = html.slice(html.indexOf('<div class="agl-editor__head">'), html.indexOf('<div class="agl-title">'));
-  assert.match(head, /data-action="place"[\s\S]*data-action="move-to"[\s\S]*data-action="delete"/);
+  assert.match(head, /data-action="place"[\s\S]*data-action="move-to"/);
+  assert.doesNotMatch(head, /data-action="delete"/);
   app.draft.img = 'icons/x.webp';
   html = await app._renderHTML();
   assert.match(html, /<img class="agl-thumb" src="icons\/x\.webp" alt=""><input id="agl-img"/);
