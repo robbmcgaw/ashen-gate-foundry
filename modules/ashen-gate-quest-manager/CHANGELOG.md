@@ -2,6 +2,14 @@
 
 The player dock's tracked-objectives button is named **Objectives overlay** (it was "Quest Log", the same name as the button that opens the Quest Log window). It matches Dock 0.2.10. No settings or saved data change.
 
+## 0.33.5 — 2026-11-05
+
+Housekeeping only: no setting, saved data, window or API behaviour changes.
+
+- Removed unused code: the unhandled-by-any-button `save-source` and `save-state` aliases (Save Changes is `save-quest`), `importSources`, `CARD_STATES`, `isArchived`, an unused store constant and unused imports.
+- Removed unused styles (`.agq-filters`, `.agq-mono`, `.agq-objctls`, `.agq-objctl`, `.agq-jside__archived`).
+- Tests are mocked Foundry. Check in Forge: GM → Quest Log: edit a quest and Save Changes; filters, bulk actions, the Bounty Board and the Journal look and work as before.
+
 ## 0.33.4 — 2026-11-05
 
 Text is at least 13 px; the Standard skin's control edges are clearer.

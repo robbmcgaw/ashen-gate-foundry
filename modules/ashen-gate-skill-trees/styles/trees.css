@@ -107,7 +107,6 @@
 /* Corner card over the canvas (top-right): hover or keyboard focus shows a perk in full. The card of the pinned node (right-click or Shift+Enter) carries
    its buttons and takes pointer events; the others never do. */
 .agst-tip{position:absolute;z-index:6;top:var(--ag-space-3);right:var(--ag-space-5);width:min(26rem,calc(100% - 2 * var(--ag-space-5)));max-height:calc(100% - 2 * var(--ag-space-3));overflow:auto;padding:var(--ag-space-2) var(--ag-space-3);background:var(--ag-surface-raised);color:var(--ag-text);border:1px solid var(--ag-border-strong);border-radius:var(--ag-radius);box-shadow:var(--ag-shadow);font-size:var(--ag-text-sm);line-height:1.4;pointer-events:none}
-.agst-tip.agst-tip-live{pointer-events:auto}
 .agst-tip[hidden]{display:none}
 .agst-tip-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--ag-space-2)}.agst-tip-head strong{font-size:var(--ag-text-md);overflow-wrap:anywhere}
 .agst-tip-line{margin-top:var(--ag-space-1);color:var(--ag-muted)}.agst-tip-text{margin:var(--ag-space-1) 0 0;overflow-wrap:anywhere}.agst-tip-req{color:var(--ag-text)}
@@ -120,7 +119,6 @@
 .agst-tip-desc table{width:100%;border-collapse:collapse;font-size:var(--ag-text-xs)}
 .agst-tip-desc :where(th,td){padding:var(--ag-space-1) var(--ag-space-2);border:1px solid var(--ag-border-strong);text-align:left;vertical-align:top}
 .agst-tip-desc th{background:var(--ag-surface-hover)}
-.agst-tip-actions{display:flex;flex-wrap:wrap;gap:var(--ag-space-2);margin-top:var(--ag-space-3)}
 
 /* Legend */
 .agst-legend{flex:none;display:flex;flex-wrap:wrap;gap:var(--ag-space-1) var(--ag-space-5);align-items:center;padding:var(--ag-space-1) var(--ag-space-4);font-size:var(--ag-text-sm);color:var(--ag-text);background:var(--ag-surface-raised);border-top:1px solid var(--ag-border-strong)}
@@ -206,7 +204,6 @@
 .agst-embed .agst-embed__list>li{display:flex;flex-wrap:wrap;gap:var(--ag-space-2);align-items:center;padding:var(--ag-space-1);border-radius:var(--ag-radius-sm)}
 .agst-embed .agst-embed__list>li:hover{background:var(--ag-surface-hover)}
 .agst-embed .agst-embed__name{flex:1 1 10rem;min-width:0;overflow-wrap:anywhere}
-.agst-embed .agst-embed__text{flex-basis:100%;margin:0;color:var(--ag-muted);font-size:var(--ag-text-sm)}
 /* 0.24.4: available-perk cards. Box radius (not pill) on the card; pills only on the cost badge, meta labels and buttons. */
 .agst-embed .agst-perk-group{margin-top:var(--ag-space-2)}
 .agst-embed .agst-perk-group__title{margin:0 0 var(--ag-space-1);font-size:var(--ag-text-sm);font-weight:600;color:var(--ag-text)}

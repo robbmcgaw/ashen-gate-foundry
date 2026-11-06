@@ -83,9 +83,6 @@
 
 /* List column (player tabs and the GM Quests tab) */
 .agq-list { display: flex; flex-direction: column; gap: var(--ag-space-3); padding: var(--ag-space-3); }
-.agq-filters { display: flex; flex-direction: column; gap: var(--ag-space-2); }
-.agq-filters .ag-field { margin: 0; }
-.agq-filters .ag-search,
 .agq-embed__list .ag-search { flex: none; }
 .agq-group { display: flex; flex-direction: column; gap: var(--ag-space-1); }
 .agq-group__head { display: flex; align-items: center; gap: var(--ag-space-2); margin: var(--ag-space-2) 0 0; }
@@ -100,7 +97,6 @@
 .agq-track { flex: none; display: inline-flex; align-items: center; gap: var(--ag-space-1); color: var(--ag-muted); font-size: var(--ag-text-sm); cursor: pointer; }
 .agq-meter { display: inline-flex; align-items: center; gap: var(--ag-space-2); }
 .agq-meter .ag-meter__track { width: 4rem; height: var(--ag-space-1); }
-.agq-mono { font-family: var(--ag-font-mono); }
 
 /* Reading pane and editor */
 .agq-reading > .ag-notice,
@@ -118,9 +114,6 @@
 .agq-srcobj { display: grid; grid-template-columns: minmax(6rem, 1fr) minmax(10rem, 3fr) minmax(9rem, 1.5fr) minmax(7rem, 1fr) auto; align-items: end; gap: var(--ag-space-2) var(--ag-space-3); padding: var(--ag-space-2) 0; border-bottom: 1px solid var(--ag-border); }
 .agq-srcobj__reveal { padding-bottom: var(--ag-space-2); white-space: nowrap; }
 .agq-srcobj .ag-field { margin: 0; }
-.agq-objctls { margin: 0 0 var(--ag-space-3); }
-.agq-objctl { flex-wrap: wrap; padding-block: var(--ag-space-2); }
-.agq-objctl .ag-field { margin: 0; }
 .agq-assignments { margin: var(--ag-space-2) 0 var(--ag-space-3); }
 /* Advanced import fold at the end of the list column */
 .agq-list > .ag-fold { margin-top: auto; }
@@ -200,7 +193,6 @@
 .agq-jside__tools { display: flex; align-items: center; gap: var(--ag-space-2); }
 .agq-jside__tools .ag-search { flex: 1 1 auto; min-width: 0; }
 .agq-jside__tools .ag-btn { flex: none; }
-.agq-jside__archived,
 .agq-jside__hint { margin: 0; }
 .agq-jsession { align-items: flex-start; gap: var(--ag-space-1); padding-block: var(--ag-space-2); }
 .agq-jsession__main { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; align-items: flex-start; gap: var(--ag-space-2); padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; font-weight: 400; text-align: left; }
