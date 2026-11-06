@@ -19,21 +19,24 @@ export const STRAIN_CONFIG_SCHEMA = 'ag-strain-config/0.1';
 export const STRAIN_CONFIG_ID = 'STRAIN-CONFIG';
 
 /** Renown 0.11.0+ marks each preview row 'faction' or 'deity' (ag-factions-source-export/0.4); other rows keep the specialist's kind. */
-const ROW_KINDS = {deity: 'Deity', faction: 'Faction'};
+const ROW_KINDS = {deity: 'Deity', faction: 'Faction', decoration: 'Decoration'};
 const rowKind = (spec, kind) => ROW_KINDS[kind] ?? spec.kind;
 
 const QUEST_SCHEMAS = ['ag-quest-source/0.1', 'ag-source-records/0.1'];
 const allType = (list, type) => list.length > 0 && list.every(r => r?.entity_type === type);
+/** Headquarters files may mix Facility and Decoration records (Headquarters 0.21.0+). */
+const HQ_TYPES = ['Facility', 'Decoration'];
+const allOf = (list, types) => list.length > 0 && list.every(r => types.includes(r?.entity_type));
 
 /** Which specialist module a file belongs to, judged by shape only; null when it is not one. */
 export function detectSpecialistFile(input) {
-  if (Array.isArray(input)) return allType(input, 'Facility') ? 'headquarters' : null;
+  if (Array.isArray(input)) return allOf(input, HQ_TYPES) ? 'headquarters' : null;
   if (!isObj(input) || input.manifest !== undefined) return null;
   if (Array.isArray(input.trees) && /^ag-skill-trees\//.test(String(input.schema ?? ''))) return 'skill-trees';
   if (input.schema === STRAIN_CONFIG_SCHEMA) return 'strain';
   if (Array.isArray(input.definitions) && /^ag-factions-/.test(String(input.schema_version ?? ''))) return 'factions';
   if (QUEST_SCHEMAS.includes(input.schema_version) && Array.isArray(input.records) && allType(input.records, 'Objective')) return 'quests';
-  if (Array.isArray(input.records) && allType(input.records, 'Facility') && input.schema_version === undefined) return 'headquarters';
+  if (Array.isArray(input.records) && allOf(input.records, HQ_TYPES) && input.schema_version === undefined) return 'headquarters';
   return null;
 }
 
@@ -72,10 +75,10 @@ export function importOptions(kind, api, {updateExisting = false, overwriteEdite
 
 /** Plain description of what a rejected file looks like and where it should go. */
 export function describeUnrecognized(input) {
-  const fix = 'Manager imports its own package (a manifest plus records), or a Quest, Skill Tree, Strain config, Headquarters facility or Factions file.';
+  const fix = 'Manager imports its own package (a manifest plus records), or a Quest, Skill Tree, Strain config, Headquarters facility and decoration or Factions file.';
   if (Array.isArray(input)) {
     const types = [...new Set(input.map(r => r?.entity_type ?? typeof r))].slice(0, 5).join(', ') || 'empty';
-    return `This file is a list of ${plural(input.length, 'item')} (types: ${types}). ${fix} A list of Facility records belongs to Headquarters; this one is not.`;
+    return `This file is a list of ${plural(input.length, 'item')} (types: ${types}). ${fix} Facility and Decoration records belong to Headquarters; this list is not one.`;
   }
   if (!isObj(input)) return `This file's top level is ${input === null ? 'null' : typeof input}, not an object or list. ${fix}`;
   const keys = Object.keys(input).slice(0, 10).join(', ') || '(none)';
@@ -84,7 +87,7 @@ export function describeUnrecognized(input) {
   if (Array.isArray(input.records)) {
     const types = [...new Set(input.records.map(r => r?.entity_type ?? typeof r))].slice(0, 5).join(', ') || 'none';
     const owner = types === 'Objective' ? ` Objective records belong to Quest Log, but its schema_version must be ${QUEST_SCHEMAS.join(' or ')}.`
-      : types === 'Facility' ? ' Facility records belong to Headquarters, but a schema_version is not expected on that file.' : '';
+      : /^(Facility|Decoration)(, (Facility|Decoration))?$/.test(types) ? ' Facility and Decoration records belong to Headquarters, but a schema_version is not expected on that file.' : '';
     return `${head} It has ${plural(input.records.length, 'record')} of type ${types} but no manifest, so it is not a Manager package.${owner} ${fix}`;
   }
   if (Array.isArray(input.trees)) return `${head} trees[] belongs to Skill Trees, whose schema must start with ag-skill-trees/. ${fix}`;
