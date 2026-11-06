@@ -121,7 +121,6 @@ if (accounts?.contract === 'ag-tree-accounts/1') { /* ... */ }
 - `account(actor, treeId)`: one character's account (`{awarded, unlocks, grants, …}`). GM only.
 - `setAccount(actor, treeId, account)`: replaces the account and makes the perk Items match. It gives missing ones, reusing a tagged copy, never duplicating. It removes Items for nodes no longer unlocked. Returns `{given, removed}`. GM only. The calling module does its own rule checks.
 - `grants(actor)`: `[{itemId, perkId, treeId, nodeId, wallet}]`, the perk Items trees gave this character. GM or the Actor's owner.
-- `legacyData()`: read-only copy of what Skill Trees 0.15.0/0.16.0 saved for Strain and Cinders (`{registry, settings, pointers}`), so Ashen Gate | Cinders can adopt it once. GM only.
 - Hook `ashenGateSkillTrees.progressChanged` `{actorId, treeId, sourceRef, kind, wallet, account}` fires after every account write.
 - Hook `ashenGateSkillTrees.checkProgress` `{actorId, actorName, treeId, sourceRef, kind, action, blocked}` fires before points are awarded or a node is unlocked. A partner refuses by setting `check.blocked` to a reason, which is shown to the user.
 

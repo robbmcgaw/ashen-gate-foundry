@@ -11,8 +11,7 @@ const MOD='ashen-gate-skill-trees';
 const node=(id,perkId)=>({id,perkId,x:100,y:100,requiresAll:[],requiresAny:[],excludes:[],status:'approved',visibility:'player',display:'shown'});
 const tree={id:'TEST-EMBER-TREE',name:'[TEST] Ember',description:'',status:'approved',visibility:'player',sourceRef:'MUT-TEST-EMBER',provider:{kind:'cinder_milestone',maxPoints:16},
   nodes:[node('EMBER-SPARK','POWER-TEST-SPARK'),node('EMBER-STEADY','POWER-TEST-STEADY')]};
-const legacy={schema:'ag-cinder-instances/1',instances:[{instanceId:'cinst_LEGACY0001',definitionId:'MUT-TEST-EMBER'}]};
-const journal={flags:{[MOD]:{privateStore:true,payload:{schema:'ag-skill-trees/0.3',trees:[tree]},cinders:legacy}},async setFlag(m,k,v){this.flags[m][k]=structuredClone(v);}};
+const journal={flags:{[MOD]:{privateStore:true,payload:{schema:'ag-skill-trees/0.3',trees:[tree]}}},async setFlag(m,k,v){this.flags[m][k]=structuredClone(v);}};
 const perk=(id,sourceId,name)=>({id,uuid:`Item.${id}`,documentName:'Item',type:'feat',name,img:null,ownership:{default:2},system:{description:{value:''}},testUserPermission:()=>true,
   flags:{'ashen-gate-manager':{source:{sourceId,entityType:'Power',status:'approved',visibility:'player',definition:{id:sourceId,point_cost:1}}}},
   toObject(){return structuredClone({_id:this.id,name:this.name,type:this.type,img:this.img,system:this.system,flags:this.flags});}});
@@ -24,7 +23,7 @@ function makeActor(id){
     async createEmbeddedDocuments(_t,data){const docs=data.map(d=>{const doc={...structuredClone(d),id:`EMB${++n}`,async delete(){actor.items=actor.items.filter(x=>x!==doc);}};return doc;});actor.items.push(...docs);return docs;}};
   return actor;
 }
-const A=makeActor('A');A.flags[MOD]={cinders:[{instanceId:'cinst_LEGACY0001',definitionId:'MUT-TEST-EMBER'}]};
+const A=makeActor('A');
 globalThis.game={modules:new Map([[MOD,{id:MOD,active:true}]]),
   settings:{register:(_m,k,o)=>{if(o?.default!==undefined&&!saved.has(k))saved.set(k,o.default);},registerMenu:()=>{},get:(_m,k)=>saved.has(k)?saved.get(k):(k==='playerAccessEnabled'?true:undefined),set:async(_m,k,v)=>{saved.set(k,v);return v;}},
   journal:{contents:[journal]},items:{contents:[perk('W1','POWER-TEST-SPARK','[TEST] Spark'),perk('W2','POWER-TEST-STEADY','[TEST] Steady')]},tables:{contents:[]},macros:{contents:[]},
@@ -32,7 +31,6 @@ globalThis.game={modules:new Map([[MOD,{id:MOD,active:true}]]),
   user:gm,users:{contents:[gm,owner,other],get:id=>[gm,owner,other].find(u=>u.id===id),activeGM:gm},socket:{on:()=>{},emit:()=>{}}};
 globalThis.ui={actors:null,notifications:{info:()=>{},error:()=>{},warn:()=>{}}};
 await import('../scripts/main.js');
-saved.set('strainConfig',{schema:'ag-strain-config/0.1',bands:[{from:0,to:null,label:'[TEST] Calm'}]});
 oneTime.get('init')();oneTime.get('ready')();
 const api=game.modules.get(MOD).api,acc=api.accounts;
 
@@ -75,11 +73,6 @@ test('a partner can veto points and unlocks through the check hook; without a ve
   hooks.delete('ashenGateSkillTrees.checkProgress');
   await api.grantPoints(A,tree.id,1,'[TEST] m1');assert.equal(acc.account(A,tree.id).awarded,2);
 });
-test('legacyData returns what 0.15.0/0.16.0 left (GM only, read-only)',()=>{
-  game.user=gm;
-  const d=acc.legacyData();
-  assert.deepEqual(d.registry,legacy);assert.equal(d.settings.strainConfig.bands[0].label,'[TEST] Calm');assert.equal(d.settings.maxCindersPerActor,null);
-  assert.deepEqual(d.pointers,[{actorId:'A',pointers:[{instanceId:'cinst_LEGACY0001',definitionId:'MUT-TEST-EMBER'}]}]);
-  d.registry.instances.length=0;assert.equal(journal.flags[MOD].cinders.instances.length,1,'a copy: nothing is changed');
-  game.user=owner;assert.throws(()=>acc.legacyData(),/GM only/);game.user=gm;
+test('legacyData is gone: Skill Trees no longer offers the 0.15/0.16 Strain and Cinder records',()=>{
+  assert.equal(acc.legacyData,undefined);
 });
