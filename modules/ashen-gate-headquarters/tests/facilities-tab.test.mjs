@@ -89,4 +89,16 @@ test('Facilities tab is GM-only in the shell and the data layer still enforces G
  assert.match(code,/Headquarters facility import is GM-only/);
  for(const k of ['importFacilities','previewFacilityImport'])assert.match(code,new RegExp(k));
 });
-test('manifest bumped',()=>{assert.equal(manifest.version,'0.17.5');assert.ok(manifest.download.includes('ashen-gate-headquarters-v0.17.5'));});
+test('manifest bumped',()=>{assert.equal(manifest.version,'0.17.6');assert.ok(manifest.download.includes('ashen-gate-headquarters-v0.17.6'));});
+test('Facilities toolbar: search, Sort and Group in the row; Status and Placement behind Filters (n); no toolbar with nothing to filter',()=>{
+ const html=facilitiesPanel({},listFacilitiesTab(rows));
+ const bar=html.slice(html.indexOf('class="ag-toolbar"'),html.indexOf('data-catalog-count'));
+ assert.match(bar,/data-fac-filter="sort"/);assert.match(bar,/data-fac-filter="group"/);
+ assert.doesNotMatch(bar,/data-fac-filter="status"|data-fac-filter="placement"/);
+ const afterBar=html.slice(html.indexOf('data-catalog-count'));
+ assert.match(afterBar,/Filters[\s\S]*data-fac-filter="status"[\s\S]*data-fac-filter="placement"/);
+ const active=facilitiesPanel({status:'Acquired',placement:'personal'},listFacilitiesTab(rows,{status:'Acquired',placement:'personal'}));
+ assert.match(active,/<details[^>]*open/,'an active filter opens the fold');
+ const empty=facilitiesPanel({},listFacilitiesTab([]));
+ assert.doesNotMatch(empty,/class="ag-toolbar"|data-fac-filter/);assert.match(empty,/No facility definitions yet/);
+});

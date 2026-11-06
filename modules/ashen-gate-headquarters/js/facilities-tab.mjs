@@ -82,17 +82,19 @@ export function facilitiesPanel(view,list,{active=true,sub='facilities',guild=nu
    :'<div class="ag-empty"><i class="fa-solid fa-image" aria-hidden="true"></i><p class="ag-empty__title">No decorations yet.</p><p class="ag-empty__text">Activate the Guildhall in the Activation tab, then add artwork here.</p></div>';
   return `<div class="aghq-pane aghq-facpane">${guildBar(guild)}${tabs}<section class="aghq-subpanel" ${panel('decorations')}>${body}</section></div>`;
  }
- const toolbar=`<div class="ag-toolbar"><label class="ag-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" data-catalog-search data-fac-filter="search" value="${esc(v.search)}" placeholder="Search facilities" aria-label="Search facilities"></label>
-<div class="ag-toolbar__filters">${field('Status',`<select data-fac-filter="status">${opts([['all','All'],...CHIPS.map(x=>[x,x])],v.status)}</select>`)}
-${field('Placement',`<select data-fac-filter="placement">${opts(PLACEMENTS.map(([k,l])=>[k,k==='all'?'Any':l]),v.placement)}</select>`)}
-${field('Sort',`<select data-fac-filter="sort">${opts(SORTS,v.sort)}</select>`)}
+ const activeFilters=(v.status!==DEFAULT_VIEW.status?1:0)+(v.placement!==DEFAULT_VIEW.placement?1:0);
+ // Search, Sort and Group stay in the toolbar row; Status and Placement sit behind "Filters" (guidelines 5.1-5.2). Nothing to filter yet: no toolbar.
+ const toolbar=list.total?`<div class="ag-toolbar"><label class="ag-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" data-catalog-search data-fac-filter="search" value="${esc(v.search)}" placeholder="Search facilities" aria-label="Search facilities"></label>
+<div class="ag-toolbar__filters">${field('Sort',`<select data-fac-filter="sort">${opts(SORTS,v.sort)}</select>`)}
 ${field('Group',`<select data-fac-filter="group">${opts(GROUPS.map(([k,l])=>[k,k==='none'?'None':l]),v.group)}</select>`)}</div>
-<span class="ag-toolbar__count" data-catalog-count>${list.shown} of ${plural(list.total,'facility','facilities')}</span></div>`;
+<span class="ag-toolbar__count" data-catalog-count>${list.shown} of ${plural(list.total,'facility','facilities')}</span></div>
+${fold({key:'facility-filters',title:'Filters',count:activeFilters,open:activeFilters>0,body:`<div class="ag-toolbar__filters">${field('Status',`<select data-fac-filter="status">${opts([['all','All'],...CHIPS.map(x=>[x,x])],v.status)}</select>`)}
+${field('Placement',`<select data-fac-filter="placement">${opts(PLACEMENTS.map(([k,l])=>[k,k==='all'?'Any':l]),v.placement)}</select>`)}</div>`})}`:'';
  const empty=list.total?'<div class="ag-empty"><p class="ag-empty__title">Nothing matches.</p><p class="ag-empty__text">Change the search or the filters.</p></div>'
   :'<div class="ag-empty"><i class="fa-solid fa-warehouse" aria-hidden="true"></i><p class="ag-empty__title">No facility definitions yet.</p><p class="ag-empty__text">Import a facilities file in General Manager, or under Advanced below.</p></div>';
  const groups=list.groups.map(g=>`<section class="aghq-facgroup"><h4 class="ag-eyebrow">${esc(g.label)} (${g.rows.length})</h4><ul class="ag-rows">${g.rows.map(facilityCard).join('')}</ul></section>`).join('')||empty;
  // Decision HQ-07: the second importer stays, demoted to a labelled fold; General Manager is the primary path.
  const advanced=fold({key:'facility-import',title:'Advanced: import here, or use General Manager',body:`<p class="aghq-hint">General Manager is the usual place to import facility files. This imports a JSON file of facility definitions straight into Headquarters; facilities already in the catalog are kept as they are.</p><div class="aghq-toolrow">${importHtml}${manager?'<button type="button" class="ag-btn" data-action="open-manager"><i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> Open General Manager</button>':''}</div>`});
  const hint=`<p class="aghq-hint">Unlock makes a facility eligible; Acquire +1 creates a copy to place in Guildhall Builder.${active?'':' Nothing can be unlocked or acquired until the Guildhall is activated in the Activation tab.'}</p>`;
- return `<div class="aghq-pane aghq-facpane" data-hq-section="catalog">${guildBar(guild)}${tabs}<section class="aghq-subpanel" ${panel('facilities')}>${toolbar}${hint}${groups}${advanced}</section></div>`;
+ return `<div class="aghq-pane aghq-facpane" data-hq-section="catalog">${guildBar(guild)}${tabs}<section class="aghq-subpanel" ${panel('facilities')}>${toolbar}${list.total?hint:''}${groups}${advanced}</section></div>`;
 }
