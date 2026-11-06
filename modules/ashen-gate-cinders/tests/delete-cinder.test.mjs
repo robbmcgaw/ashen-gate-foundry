@@ -17,7 +17,6 @@ const MOD='ashen-gate-cinders',DEF='MUT-TEST-EMBER';
 const node=(id,perkId,x)=>({id,perkId,x,y:100,requiresAll:[],requiresAny:[],excludes:[],status:'approved',visibility:'player',display:'shown'});
 const tree={id:'TEST-EMBER-TREE',name:'[TEST] Ember',sourceRef:DEF,provider:{kind:'cinder_milestone',maxPoints:16},
   nodes:[node('NODE1','POWER-TEST-SPARK',100),node('NODE2','POWER-TEST-STEADY',300),node('NODE3','POWER-TEST-REACH',500)]};
-const legacyTree={id:'TEST-LEGACY-TREE',name:'[TEST] Legacy',sourceRef:'MUT-TEST-LEGACY',provider:{kind:'cinder_milestone',maxPoints:13},nodes:[]};
 const source=(sourceId,entityType,definition)=>({'ashen-gate-manager':{source:{sourceId,entityType,status:'approved',visibility:'player',definition:{id:sourceId,entity_type:entityType,point_cost:1,...definition}}}});
 const worldItem=(id,sourceId,name,entityType,definition)=>({id,uuid:`Item.${id}`,documentName:'Item',type:'feat',name,img:null,ownership:{default:2},system:{description:{value:''}},
   testUserPermission:()=>true,flags:source(sourceId,entityType,definition),
@@ -26,7 +25,6 @@ const bfJournal=(id,sourceId,label,entries)=>({id,uuid:`JournalEntry.${id}`,docu
   flags:{'ashen-gate-manager':{source:{sourceId,entityType:'BackfireTable',status:'approved',visibility:'gm',definition:{id:sourceId,entity_type:'BackfireTable',backfire:{schema:'ag-backfire/0.1',label,entries}}}}}});
 const items=[
   worldItem('W0',DEF,'[TEST] Ember Cinder','Mutation',{cinder:{schema:'ag-cinder/0.1',backfire_categories:['BF-TEST-BODY','BF-TEST-MIND']}}),
-  worldItem('W9','MUT-TEST-LEGACY','[TEST] Legacy Cinder','Mutation',{}),
   worldItem('W1','POWER-TEST-SPARK','[TEST] Spark','Power',{power:{schema:'ag-power/0.1',kind:'power',standard:{summary:'[TEST] normal'},
     push_modes:[{id:'amplify',label:'[TEST] Amplify',strain_cost:2,effect:'[TEST] bigger'},{id:'overreach',label:'[TEST] Overreach',strain_cost:3,requires:{powers:['POWER-TEST-REACH']}}]}}),
   worldItem('W2','POWER-TEST-STEADY','[TEST] Steady','Power',{power:{schema:'ag-power/0.1',kind:'enhancement',modifiers:steady.power.modifiers}}),
@@ -52,8 +50,7 @@ function makeActor(id,ownerId){
 const withGet=a=>{const fix=()=>{if(!a.items.get)a.items.get=id=>a.items.find(i=>i.id===id);};const orig=a.createEmbeddedDocuments;a.createEmbeddedDocuments=async(...x)=>{fix();const r=await orig(...x);fix();return r;};
   return new Proxy(a,{get(t,p){if(p==='items')fix();return t[p];}});};
 const A=withGet(makeActor('A','u1')),B=withGet(makeActor('B','u2')),C=withGet(makeActor('C','u2'));
-const st=fakeSkillTrees({trees:[tree,legacyTree],worldItem:id=>items.find(i=>i.flags['ashen-gate-manager'].source.sourceId===id),hooks:Hooks_});
-st.seed(C,legacyTree.id,{awarded:2,unlocks:[],grants:[{key:'old',amount:2}]});
+const st=fakeSkillTrees({trees:[tree],worldItem:id=>items.find(i=>i.flags['ashen-gate-manager'].source.sourceId===id),hooks:Hooks_});
 const treesModule={id:'ashen-gate-skill-trees',active:true,api:st.api};
 globalThis.game={modules:new Map([[MOD,{id:MOD,active:true}],['ashen-gate-skill-trees',treesModule]]),i18n:{localize:x=>x},
   settings:{register:(_m,k,o)=>{if(o?.default!==undefined&&!saved.has(k))saved.set(k,o.default);},registerMenu:()=>{},get:(_m,k)=>saved.get(k),set:async(_m,k,v)=>{saved.set(k,v);return v;}},

@@ -214,7 +214,6 @@ test('header, tabs, toolbar, empty states and tooltips follow the UI standard',(
   for(const t of ['No Cinder bound to this character yet.','No powers unlocked yet.','No Cinders yet.'])assert.ok(hbs.includes(`<p class="ag-empty__title">${t}</p>`),t);
   assert.ok(hbs.includes('<p class="ag-empty__text">Unlock them in Skill Trees.</p>'));
   assert.ok(hbs.includes('<p class="ag-empty__text">Create one with New Cinder, then bind it.</p>'));
-  assert.ok(hbs.includes('<span class="ag-badge">Moved from older data</span>'));
   assert.match(hbs,/<table class="ag-table agc-manage-table">/);
   for(const m of hbs.matchAll(/<i class="fa-solid[^"]*"([^>]*)>/g))assert.match(m[1],/aria-hidden="true"/,m[0]);
   assert.equal((hbs.match(/ag-btn--primary/g)??[]).length,1,'one gold primary: Save Changes');

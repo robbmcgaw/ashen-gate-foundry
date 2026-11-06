@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 // Cinder instances, Push and Backfire (moved from Skill Trees 0.16.0). Pure rules (cinder.mjs) and the runtime with mocked Foundry globals
 // and a stand-in Skill Trees (tests/fake-skill-trees.mjs): proves logic, ownership and permission checks, not the live Foundry UI.
 import {validateDefinition,validateModifiers,normalizeModifier,blockModifiers,collectModifiers,availableModes,planPush,resolveBackfire,normalizeRegistry,createInstance,bindInstance,transferInstance,
-  unbindInstance,planMigration,CINDER_WALLET_CAP,effectProblem,categoriesFor} from '../scripts/cinder.mjs';
+  unbindInstance,CINDER_WALLET_CAP,effectProblem,categoriesFor} from '../scripts/cinder.mjs';
 import {defaultConfig,strainEffectBonus,validateConfig} from '../scripts/strain.mjs';
 import {assertNoIds,assertNoMachineText} from '../../../scripts/test-helpers/no-ids.mjs';
 
@@ -116,16 +116,6 @@ test('instances: one bearer, one of a kind per character, the limit, the startin
   ({registry:reg}=createInstance(reg,'MUT-TEST-BIG',{instanceId:'cinst_AAAAAAAA5'}));
   assert.equal(bindInstance(reg,'cinst_AAAAAAAA5','D',{max:1,initialPoints:20}).initialAwarded,16,'starting points stay inside the 16-point wallet');
 });
-test('migration plan: per-character Cinder progress becomes Cinders; again finds nothing',()=>{
-  const actors=[{actorId:'A',name:'[TEST] A',accounts:{'cinder:MUT-TEST-EMBER':{awarded:3,unlocks:['n1']},'tree:X':{awarded:2},'cinder:MUT-TEST-OTHER':{awarded:0,unlocks:[]}}}];
-  let reg=normalizeRegistry(null);
-  const rows=planMigration(reg,actors);
-  assert.deepEqual(rows.map(r=>[r.actorId,r.definitionId,r.action]),[['A','MUT-TEST-EMBER','create']]);
-  ({registry:reg}=createInstance(reg,'MUT-TEST-EMBER',{instanceId:'cinst_BBBBBBBB1'}));({registry:reg}=bindInstance(reg,'cinst_BBBBBBBB1','A',{max:1}));
-  assert.equal(planMigration(reg,actors)[0].action,'skip');
-});
-
-
 // ---- Runtime with mocked Foundry and a stand-in Skill Trees 0.17.0 ----
 import {fakeSkillTrees} from './fake-skill-trees.mjs';
 class FakeApplication {static DEFAULT_OPTIONS={};render(){return this;}async _prepareContext(){return {};}}
@@ -142,7 +132,6 @@ const MOD='ashen-gate-cinders',DEF='MUT-TEST-EMBER';
 const node=(id,perkId,x)=>({id,perkId,x,y:100,requiresAll:[],requiresAny:[],excludes:[],status:'approved',visibility:'player',display:'shown'});
 const tree={id:'TEST-EMBER-TREE',name:'[TEST] Ember',sourceRef:DEF,provider:{kind:'cinder_milestone',maxPoints:16},
   nodes:[node('NODE1','POWER-TEST-SPARK',100),node('NODE2','POWER-TEST-STEADY',300),node('NODE3','POWER-TEST-REACH',500)]};
-const legacyTree={id:'TEST-LEGACY-TREE',name:'[TEST] Legacy',sourceRef:'MUT-TEST-LEGACY',provider:{kind:'cinder_milestone',maxPoints:13},nodes:[]};
 const source=(sourceId,entityType,definition)=>({'ashen-gate-manager':{source:{sourceId,entityType,status:'approved',visibility:'player',definition:{id:sourceId,entity_type:entityType,point_cost:1,...definition}}}});
 const worldItem=(id,sourceId,name,entityType,definition)=>({id,uuid:`Item.${id}`,documentName:'Item',type:'feat',name,img:null,ownership:{default:2},system:{description:{value:''}},
   testUserPermission:()=>true,flags:source(sourceId,entityType,definition),
@@ -151,7 +140,6 @@ const bfJournal=(id,sourceId,label,entries)=>({id,uuid:`JournalEntry.${id}`,docu
   flags:{'ashen-gate-manager':{source:{sourceId,entityType:'BackfireTable',status:'approved',visibility:'gm',definition:{id:sourceId,entity_type:'BackfireTable',backfire:{schema:'ag-backfire/0.1',label,entries}}}}}});
 const items=[
   worldItem('W0',DEF,'[TEST] Ember Cinder','Mutation',{cinder:{schema:'ag-cinder/0.1',backfire_categories:['BF-TEST-BODY','BF-TEST-MIND']}}),
-  worldItem('W9','MUT-TEST-LEGACY','[TEST] Legacy Cinder','Mutation',{}),
   worldItem('W1','POWER-TEST-SPARK','[TEST] Spark','Power',{power:{schema:'ag-power/0.1',kind:'power',standard:{summary:'[TEST] normal'},
     push_modes:[{id:'amplify',label:'[TEST] Amplify',strain_cost:2,effect:'[TEST] bigger'},{id:'overreach',label:'[TEST] Overreach',strain_cost:3,requires:{powers:['POWER-TEST-REACH']}}]}}),
   worldItem('W2','POWER-TEST-STEADY','[TEST] Steady','Power',{power:{schema:'ag-power/0.1',kind:'enhancement',modifiers:steady.power.modifiers}}),
@@ -177,8 +165,7 @@ function makeActor(id,ownerId){
 const withGet=a=>{const fix=()=>{if(!a.items.get)a.items.get=id=>a.items.find(i=>i.id===id);};const orig=a.createEmbeddedDocuments;a.createEmbeddedDocuments=async(...x)=>{fix();const r=await orig(...x);fix();return r;};
   return new Proxy(a,{get(t,p){if(p==='items')fix();return t[p];}});};
 const A=withGet(makeActor('A','u1')),B=withGet(makeActor('B','u2')),C=withGet(makeActor('C','u2'));
-const st=fakeSkillTrees({trees:[tree,legacyTree],worldItem:id=>items.find(i=>i.flags['ashen-gate-manager'].source.sourceId===id),hooks:Hooks_});
-st.seed(C,legacyTree.id,{awarded:2,unlocks:[],grants:[{key:'old',amount:2}]});
+const st=fakeSkillTrees({trees:[tree],worldItem:id=>items.find(i=>i.flags['ashen-gate-manager'].source.sourceId===id),hooks:Hooks_});
 const treesModule={id:'ashen-gate-skill-trees',active:true,api:st.api};
 globalThis.game={modules:new Map([[MOD,{id:MOD,active:true}],['ashen-gate-skill-trees',treesModule]]),i18n:{localize:x=>x},
   settings:{register:(_m,k,o)=>{if(o?.default!==undefined&&!saved.has(k))saved.set(k,o.default);},registerMenu:()=>{},get:(_m,k)=>saved.get(k),set:async(_m,k,v)=>{saved.set(k,v);return v;}},
@@ -270,7 +257,7 @@ test('players cannot run GM operations or read the registry',async()=>{
   for(const u of [alice,bob]){game.user=u;
     await assert.rejects(cinder.create(DEF),/GM only/);await assert.rejects(cinder.bind(ember.instanceId,B),/GM only/);
     await assert.rejects(cinder.transfer(ember.instanceId,B),/GM only/);await assert.rejects(cinder.unbind(ember.instanceId),/GM only/);
-    assert.throws(()=>cinder.instances(),/GM only/);await assert.rejects(cinder.migrate(),/GM only/);}
+    assert.throws(()=>cinder.instances(),/GM only/);}
   game.user=gm;
 });
 test('transfer: progress and powers move to B without duplicates; Strain and conditions stay with A; no new starting point',async()=>{
@@ -281,7 +268,7 @@ test('transfer: progress and powers move to B without duplicates; Strain and con
   assert.deepEqual(powersOn(B),['POWER-TEST-SPARK','POWER-TEST-STEADY']);assert.deepEqual(powersOn(A),[]);
   assert.deepEqual(wallet(B).unlocks,['NODE1','NODE2']);assert.deepEqual(wallet(A).unlocks,[]);assert.equal(A.flags[MOD].cinders.length,0);
   assert.equal(strain.get(A).value,aStrain);assert.equal(strain.get(B).value,0);assert.equal(A.effects.length,aEffects);
-  await cinder.repair();assert.deepEqual(powersOn(B),['POWER-TEST-SPARK','POWER-TEST-STEADY']);assert.deepEqual(cinder.report(),[]);
+  assert.deepEqual(powersOn(B),['POWER-TEST-SPARK','POWER-TEST-STEADY']);assert.deepEqual(cinder.report(),[]);
 });
 test('duplicate simultaneous ownership is rejected',async()=>{
   game.user=gm;const second=await cinder.create(DEF);
@@ -324,7 +311,7 @@ test('perk modifiers (PERK-* Items with a modifiers block) change Push, Backfire
   await gmSet(B,3);
   assert.deepEqual(cinder.list(B)[0].powers[0].modes.map(m=>[m.id,m.cost,m.chance]),before,'removing the perk removes its modifiers');
 });
-test('sockets (0.3.0): attach / detach / swap on the GM client, player relay and lock, capacity drop keeps items, drop target, check and repair',async()=>{
+test('sockets (0.3.0): attach / detach / swap on the GM client, player relay and lock, capacity drop keeps items, drop target, check',async()=>{
   game.user=gm;const sock=api.sockets,id=ember.instanceId;
   const mods=list=>({modifiers:{schema:'ag-modifiers/0.1',scope:'cinder',list}});
   const gear=(iid,sourceId,list,extra={})=>({id:iid,name:`[TEST] ${sourceId.replace(/^[A-Z]+-TEST-/,"")}`,type:'loot',flags:source(sourceId,'Item',list?mods(list):{}),...extra,
@@ -384,11 +371,11 @@ test('sockets (0.3.0): attach / detach / swap on the GM client, player relay and
   assert.ok(sock.slots(B,id).slots.some(x=>x.itemId===r.created));
   await assert.rejects(sock.attachDropped(id,worldItem('W8','ITEM-TEST-NONE','[TEST] None','Item',{})),/does not fit/);
   assert.equal(B.items.filter(i=>i.name==='[TEST] None').length,0,'nothing copied when it does not fit');
-  // Check and repair: a lost marker and an item that left the bearer.
+  // Check: a lost marker and an item that left the bearer (read-only); rehook (Hub Restore) re-marks.
   assert.deepEqual(cinder.report(),[]);
-  L2.flags[MOD].attachedTo=null;B.items.splice(B.items.indexOf(B.items.get(r.created)),1);
+  const gone=B.items.get(r.created),at=B.items.indexOf(gone);L2.flags[MOD].attachedTo=null;B.items.splice(at,1);
   const rows=cinder.report().map(x=>x.text).join('\n');assert.match(rows,/not marked as attached/);assert.match(rows,/no longer on/);
-  const done=await cinder.repair();assert.ok(done.some(x=>/emptied 1 socket/.test(x)),done.join());assert.deepEqual(cinder.report(),[]);
+  B.items.splice(at,0,gone);await cinder.rehook(B);assert.deepEqual(cinder.report(),[]);
   assert.deepEqual(L2.flags[MOD].attachedTo,{instanceId:id,slot:1});
 });
 test('rehook (0.7.0): a character whose Actor data was replaced in place is re-linked from the records; records unchanged; GM only',async()=>{
@@ -433,10 +420,10 @@ test('art (0.6.0): only the GM sets it (rejected in the API), saved on the recor
   game.user=gm;
   for(const bad of ['javascript:alert(1)','data:image/png;base64,AAAA','a"b.webp','<x>.png',42])await assert.rejects(cinder.setArt(id,bad),/Choose an image file/);
   assert.equal((await cinder.setArt(id,'https://assets.forge-vtt.com/x/ashen-gate/cinders/e.png')).changed,true);
-  // Check and Repair keep the bearer's copy in step.
+  // Check names a stale bearer copy; rehook rewrites it from the record.
   B.flags[MOD].cinders=B.flags[MOD].cinders.map(p=>p.instanceId===id?{...p,art:null}:p);
   assert.match(cinder.report().map(r=>r.text).join('\n'),/copy of this Cinder's art differs/);
-  assert.ok((await cinder.repair()).some(x=>/art copy updated/.test(x)));assert.deepEqual(cinder.report(),[]);
+  assert.ok((await cinder.rehook(B)).done.some(x=>/bearer links rewritten/.test(x)));assert.deepEqual(cinder.report(),[]);
   assert.deepEqual(await cinder.setArt(id,null),{changed:true,art:null});
   assert.equal(B.flags[MOD].cinders.find(p=>p.instanceId===id).art,null);assert.equal(cinder.list(B)[0].art,null);
   await assert.rejects(cinder.setArt('cinst_NOPE0000',null),/Unknown Cinder/);
@@ -574,7 +561,7 @@ test('definition art (0.9.0): checked like the GM\'s art; new Cinders copy it; n
     await assert.rejects(cinder.create(DEF,{art:'javascript:x'}),/Choose an image file/);
     const id=ember.instanceId;
     assert.match(cinder.report().map(r=>r.text).join('\n'),/copy of this Cinder's art differs/,'a bearer copy without the definition art is reported');
-    await cinder.repair();
+    await cinder.rehook(B);
     await cinder.setArt(id,'ashen-gate/cinders/test-own.png');
     let [c]=cinder.list(B);assert.deepEqual([c.art,c.ownArt,c.artSource],['ashen-gate/cinders/test-own.png','ashen-gate/cinders/test-own.png','cinder']);
     await cinder.setArt(id,null);
@@ -588,7 +575,7 @@ test('definition art (0.9.0): checked like the GM\'s art; new Cinders copy it; n
     assert.deepEqual(cinder.report(),[]);
   }finally{delete def.definition.cinder.art;}
   assert.match(cinder.report().map(r=>r.text).join('\n'),/art differs/,'definition art removed: the bearer copy is stale');
-  await cinder.repair();assert.equal('defaultArt' in B.flags[MOD].cinders.find(p=>p.instanceId===ember.instanceId),false);
+  await cinder.rehook(B);assert.equal('defaultArt' in B.flags[MOD].cinders.find(p=>p.instanceId===ember.instanceId),false);
   const [c]=cinder.list(B);assert.deepEqual([c.art,c.artSource],[null,null],'no art anywhere: the default orb');
 });
 // 0.12.0: art stages. Definition stages (cinder.artStages) or this Cinder's own, picked by the bearer's unlocked-node count; the GM can hold or set a stage.
@@ -615,7 +602,7 @@ test('art stages (0.12.0): the definition check names each problem; the current 
   def.definition.cinder.artStages=good;
   const full=wallet(B).unlocks.slice();
   try{
-    await cinder.repair();
+    await cinder.rehook(B);
     assert.deepEqual([ptr().stageArt,ptr().stage,'stageHeld' in ptr()],[img(3),3,false],'copied to the bearer\'s pointer: the current image only');
     assert.equal(JSON.stringify(ptr()).includes(img(4)),false,'the other stages and their numbers never reach the player copy');
     game.user=bob;let [c]=cinder.list(B);assert.deepEqual([c.art,c.artSource,c.stage],[img(3),'stage',{number:3,held:false}]);game.user=gm;
@@ -659,10 +646,10 @@ test('art stages (0.12.0): the definition check names each problem; the current 
     assert.equal(cinder.stages(id).definition.length,4);
     assert.deepEqual(await cinder.setArtStages(id,null),{changed:true,stages:null},'back to the definition\'s');
     assert.deepEqual(cinder.report(),[]);
-    // Check notices a stale copy, Repair fixes it.
+    // Check notices a stale copy; rehook rewrites it.
     B.flags[MOD].cinders=B.flags[MOD].cinders.map(p=>p.instanceId===id?{...p,stageArt:img(1),stage:1}:p);
     assert.match(cinder.report().map(r=>r.text).join('\n'),/copy of this Cinder's art differs/);
-    assert.ok((await cinder.repair()).some(x=>/art copy updated/.test(x)));assert.deepEqual(cinder.report(),[]);
+    assert.ok((await cinder.rehook(B)).done.some(x=>/bearer links rewritten/.test(x)));assert.deepEqual(cinder.report(),[]);
     // Sheet: the GM's Binding card row.
     const {sheetView}=await import('../scripts/main.mjs');
     const view=sheetView(B,cinder.list(B)[0],null,{strainState:strain.get(B),gm:true,stages:cinder.stages(id)});
@@ -672,7 +659,7 @@ test('art stages (0.12.0): the definition check names each problem; the current 
     await st.api.accounts.setAccount(B,tree.id,{...wallet(B),unlocks:full});await settle();
     delete def.definition.cinder.artStages;game.user=gm;
   }
-  await cinder.repair();assert.equal('stageArt' in ptr(),false,'definition stages removed: the copy is cleaned up');
+  await cinder.rehook(B);assert.equal('stageArt' in ptr(),false,'definition stages removed: the copy is cleaned up');
 });
 test('unbind keeps the Cinder\'s progress; a deleted bearer leaves it lost',async()=>{
   game.user=gm;await cinder.unbind(ember.instanceId);await settle();
@@ -683,25 +670,6 @@ test('unbind keeps the Cinder\'s progress; a deleted bearer leaves it lost',asyn
   assert.equal(cinder.instances().find(i=>i.instanceId===ember.instanceId).progression.awarded,4,'no second starting point');
   game.actors.contents=game.actors.contents.filter(x=>x!==A);await fire('deleteActor',A);
   inst=cinder.instances().find(i=>i.instanceId===ember.instanceId);assert.equal(inst.status,'lost');assert.equal(inst.lastBearer,'A');
-});
-test('migration: Cinder tree progress without a Cinder becomes a bound Cinder once; no starting point',async()=>{
-  game.user=gm;
-  const dry=await cinder.migrate({dryRun:true});assert.deepEqual(dry.filter(r=>r.action==='create').map(r=>[r.actorId,r.definitionId]),[['C','MUT-TEST-LEGACY']]);
-  await cinder.migrate({dryRun:false});
-  const made=cinder.instances().find(i=>i.definitionId==='MUT-TEST-LEGACY');
-  assert.deepEqual([made.bearer.actorId,made.progression.awarded,made.migratedFrom.actorId],['C',2,'C']);
-  assert.equal((await cinder.migrate({dryRun:true})).filter(r=>r.action==='create').length,0);
-});
-test('adopt: records, bearer links and the Strain config that Skill Trees 0.15/0.16 saved are taken over once; nothing in Skill Trees changes',async()=>{
-  game.user=gm;
-  st.api.legacy={registry:{schema:'ag-cinder-instances/1',instances:[{instanceId:'cinst_OLDOLDOLD1',definitionId:DEF,status:'unbound',progression:{awarded:2,unlocks:[]}}]},
-    settings:{strainConfig:{schema:'ag-strain-config/0.1',bands:[{from:0,to:null,label:'[TEST] Old Calm'}]},maxCindersPerActor:null,initialCinderPoints:null},
-    pointers:[{actorId:'C',pointers:[{instanceId:'cinst_OLDOLDOLD1',definitionId:DEF,name:'[TEST] Ember Cinder'}]}]};
-  saved.set('strainConfig',null);
-  const done=await api.adoptLegacy();
-  assert.deepEqual(done,['Strain config','1 Cinder record','1 bearer link']);
-  assert.ok(cinder.instances().some(i=>i.instanceId==='cinst_OLDOLDOLD1'));assert.equal(strain.config().bands[0].label,'[TEST] Old Calm');
-  assert.deepEqual(await api.adoptLegacy(),[],'safe to run again');
 });
 test('next to an older Skill Trees (0.15/0.16 with its own api.strain) Cinders stays off with a clear message',async()=>{
   game.user=gm;const real=treesModule.api;treesModule.api={strain:{},cinder:{}};

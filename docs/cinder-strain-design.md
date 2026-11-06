@@ -155,7 +155,7 @@ All on the active GM client (players' clicks are relayed by the Skill Trees sock
 ## 7. Import, reimport, migration
 
 - Import creates/updates definitions only. It never creates or moves Cinders, never writes Strain and never resets progress. Tree reimport already protects purchased nodes; that check will also read Cinder instances.
-- Migration (Cinders → Manage → Move existing Cinder progress, dry run first, safe to run again). Also a one-time, re-runnable **take-over** of anything Skill Trees 0.15/0.16 saved (Strain config, Cinder records, bearer pointers), read through `api.accounts.legacyData()`. each Actor's existing `progressV2['cinder:MUT-*']` becomes one bound instance with that Actor as bearer; existing POWER Items are re-tagged, none created or deleted; the old record is left in place, marked migrated.
+- Migration is finished: the one-time moves from Skill Trees 0.15/0.16 (per-character Cinder progress, Strain config, Cinder records, bearer pointers) were removed in Cinders 0.19.0 and Skill Trees 0.29.0 once the world was migrated.
 
 ## 8. API
 
@@ -167,7 +167,7 @@ All on the active GM client (players' clicks are relayed by the Skill Trees sock
 
 `api.cinder` — `contract: 'ag-cinder/1'`
 - `list(actor)`, `previewPush(actor, instanceId, powerId, modeId)`, `push(...)` (players relay to the GM)
-- GM: `create`, `assign`, `transfer`, `unbind`, `migrate({dryRun})`, `validateDefinition(record)`
+- GM: `create`, `assign`, `transfer`, `unbind`, `validateDefinition(record)`
 - `embed.modes` gains `strain` and `cinder` for the Hub
 
 ## 9. Decisions

@@ -23,11 +23,10 @@ import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 
 const MODULE='ashen-gate-cinders';
-const VERSION='0.18.5';
+const VERSION='0.19.0';
 const SOCKET=`module.${MODULE}`;
 const TREES_ID='ashen-gate-skill-trees';
 const ACCOUNTS_CONTRACT='ag-tree-accounts/1';
-const ADOPTED_SETTING='legacyAdopted';
 // 0.9.0: the Cinder art turns slowly (CSS only). World switch in GM Setup; each user can turn it off on their device in the Cinders tab.
 export const ROTATE_SETTING='rotateArt',ROTATE_LOCAL_SETTING='rotateArtLocal';
 // 0.10.0: using a Cinder's signature ability offers a Push. World switch in GM Setup; each user can turn it off on their device in the Cinders tab.
@@ -80,33 +79,6 @@ chip=createStrainChip({module:MODULE,strain,blocked});
 cinders=createCinders({module:MODULE,socket:SOCKET,strain,escape,trees,blocked,playerAccess,lookup:id=>lookupWorldDefinition(game,id,{}),
   pushOffer:()=>offerWorld()&&offerLocal(),offerPush});
 
-/** One-time (re-runnable) adopt of what Skill Trees 0.15.0/0.16.0 saved: Strain config, Cinder limits, Cinder records, bearer pointers. */
-async function adoptLegacy({quiet=false}={}){
-  if(!game.user?.isGM||blocked())return null;
-  const t=trees();if(t.status!=='ok'||typeof t.accounts.legacyData!=='function')return null;
-  const legacy=t.accounts.legacyData(),done=[];
-  if(legacy.settings?.strainConfig&&game.settings.get(MODULE,'strainConfig')==null){
-    const r=strain.api.validateConfig(legacy.settings.strainConfig);
-    if(r.config){await game.settings.set(MODULE,'strainConfig',r.config);done.push('Strain config');}
-  }
-  if(!game.settings.get(MODULE,ADOPTED_SETTING))for(const key of ['maxCindersPerActor','initialCinderPoints']){
-    const v=legacy.settings?.[key];if(Number.isSafeInteger(v)){await game.settings.set(MODULE,key,v);done.push(key==='maxCindersPerActor'?'Cinders per character':'Starting Cinder points');}
-  }
-  const r=await cinders.api.adoptLegacy();
-  if(r.instances)done.push(`${r.instances} Cinder record${r.instances>1?'s':''}`);
-  if(r.pointers)done.push(`${r.pointers} bearer link${r.pointers>1?'s':''}`);
-  await game.settings.set(MODULE,ADOPTED_SETTING,true);
-  if(done.length)notify(`Ashen Gate | Cinders took over from Skill Trees: ${done.join(', ')}. Nothing in Skill Trees was changed.`);
-  else if(!quiet)notify('Nothing from Skill Trees 0.15/0.16 left to take over.');
-  return done;
-}
-const legacyWaiting=()=>{
-  const t=trees();if(t.status!=='ok'||!game.user?.isGM||typeof t.accounts.legacyData!=='function')return false;
-  const d=t.accounts.legacyData();
-  const known=new Set(cinders.store()?cinders.readRegistry().instances.map(i=>i.instanceId):[]);
-  return (d.registry?.instances??[]).some(i=>!known.has(i?.instanceId))||Boolean(d.settings?.strainConfig&&game.settings.get(MODULE,'strainConfig')==null);
-};
-
 // ---- Window ----
 // Plain-text message (one paragraph per line); the action button repeats the verb, Cancel on the left.
 const confirm=(message,{title='Confirm',yes='Confirm',danger=false}={})=>confirmDialog(message,{title,yes,danger});
@@ -145,8 +117,6 @@ export function checkSettingNumber(raw,{min,max}){
   const text=String(raw??'').trim(),n=Number(text);
   return text!==''&&Number.isSafeInteger(n)&&n>=min&&n<=max?null:`Whole number from ${min} to ${max}.`;
 }
-/** Repair removes items (Cinder powers or bearer-item copies on the wrong character, or tree progress rewritten) for these report rows. */
-export const repairRemoves=rows=>rows.some(r=>r.repair&&/does not bear|has an extra|tree progress differs/.test(r.text));
 function cinderDefinitions(){
   return [...(game.items?.contents??[]),...(game.journal?.contents??[])].map(d=>({d,src:sourceFlag(d)}))
     .filter(({d,src})=>src?.sourceId?.startsWith('MUT-')&&lookupWorldDefinition(game,src.sourceId).document===d)
@@ -159,12 +129,11 @@ function manageView(manageTab='cinders'){
     const bearer=inst.bearer?game.actors?.get(inst.bearer.actorId):null,last=inst.lastBearer?game.actors?.get(inst.lastBearer):null;
     const spent=tree?tree.nodes.filter(n=>inst.progression.unlocks.includes(n.id)).reduce((s,n)=>s+(n.cost??1),0):0;
     const row={instanceId:inst.instanceId,bound:Boolean(inst.bearer),lost:inst.status==='lost',bearerName:bearer?.name??(inst.bearer?'(missing character)':null),lastName:last?.name??null,
-      awarded:inst.progression.awarded,spent,unlocks:inst.progression.unlocks.length,migrated:Boolean(inst.migratedFrom)};
+      awarded:inst.progression.awarded,spent,unlocks:inst.progression.unlocks.length};
     if(!groups.has(inst.definitionId))groups.set(inst.definitionId,{definitionId:inst.definitionId,name,rows:[]});
     groups.get(inst.definitionId).rows.push(row);
   }
   const report=cinders.api.report();
-  let migrate=0;try{migrate=t.status==='ok'?cinders.migrationPlan().filter(r=>r.action==='create').length:0;}catch{migrate=0;}
   const sockets=[];
   for(const inst of registry.instances){
     const bearer=inst.bearer?game.actors?.get(inst.bearer.actorId):null;if(!bearer)continue;
@@ -176,7 +145,7 @@ function manageView(manageTab='cinders'){
   const initial=game.settings.get(MODULE,'initialCinderPoints');
   return {groups:[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name)),hasCinders:registry.instances.length>0,count:registry.instances.length,countOne:registry.instances.length===1,report,hasReport:report.length>0,
     sockets,hasSockets:sockets.length>0,oneSocketHost:sockets.length===1,socketDefault:game.settings.get(MODULE,'socketsPerCinder'),
-    canRepair:report.some(r=>r.repair),migrate,migrateText:`${migrate} ${migrate===1?'character has':'characters have'} Cinder tree progress but no Cinder.`,legacy:legacyWaiting(),definitions:cinderDefinitions().length,
+    definitions:cinderDefinitions().length,
     limit:game.settings.get(MODULE,'maxCindersPerActor'),initial,initialOne:initial===1,
     kinds:cinderDefinitions().map(d=>kindArtView(d)),hasKinds:cinderDefinitions().length>0,
     ...subTabView('agc-manage','Manage sections',MANAGE_TABS.map(t=>t.id==='check'&&report.length?{...t,count:report.length}:t),manageTab)};
@@ -381,9 +350,6 @@ class CindersApp extends HandlebarsApplicationMixin(ApplicationV2){
         case 'cinder-delete':{const gone=await this._deleteCinder(el.dataset.instance);
           // Deleted: the row is gone, so focus goes to New Cinder. Cancelled or refused: it stays on the button used.
           this._focus=gone?'[data-act="cinder-new"]':focusKey(el);this.render();return;}
-        case 'cinder-migrate':await this._migrate();break;
-        case 'cinder-adopt':await adoptLegacy();break;
-        case 'cinder-repair':await this._repair();break;
         case 'setup-save':await this._saveSetup();break;
         case 'setup-cancel':this._clearSetup();break;
         case 'strain-band-add':if(!game.user.isGM)throw Error('GM only');this.strainDraft=addBand(this._draft());break;
@@ -472,23 +438,12 @@ class CindersApp extends HandlebarsApplicationMixin(ApplicationV2){
     this._clearSetup();
     notify('GM Setup saved.');
   }
-  /** Manage → Check → Repair… (CN-04): asks first, listing what it fixes; a danger confirmation (Cancel is the default) when it removes items. */
-  async _repair(){
-    if(!game.user.isGM)throw Error('GM only');
-    const rows=cinders.api.report().filter(r=>r.repair);
-    if(!rows.length){notify('Nothing needed repair.');return;}
-    const removes=repairRemoves(rows);
-    const message=[...rows.map(r=>`${r.name}: ${r.text}`),removes?'Items are taken off characters who should not have them.':'',"A Cinder's points and unlocks are never changed. Safe to run again."].filter(Boolean).join('\n');
-    const ok=removes?await confirmDanger(message,{title:'Repair Cinders?',yes:'Repair'}):await confirmDialog(message,{title:'Repair Cinders?',yes:'Repair'});
-    if(!ok)return;
-    const done=await cinders.api.repair();notify(done.length?done.join('; '):'Nothing needed repair.');
-  }
   async _help(){
     const gm=game.user.isGM?`<h3>Managing Cinders (GM)</h3>
       <p>Each Cinder keeps its own points and unlocked powers and moves between bearers with them. A bearer cannot release a Cinder; only the GM binds, transfers, unbinds or deletes it (Manage → Cinders). Delete Cinder… lists what it removes first and refuses a Cinder that still has a bearer (Unbind… it first). Strain stays with each character.</p>
       <p><strong>Sockets</strong> (Manage → Sockets): drag an Item from the Items sidebar onto a socket to copy it to the bearer and attach it, or use Attach…. Attached items stay in the bearer's inventory; on a transfer or unbind they stay with the old bearer, detached. Only the GM can detach an item; players can attach and swap.</p>
       <p><strong>Stage art</strong> (Manage → Cinders): give a whole Cinder its art stages, with or without a bearer. Every bearer follows them unless their own Cinder has Stages… (Binding card); a re-import keeps them. General Manager's Assets tab fills them from files such as Echo_Cinder_Stage_1.webp.</p>
-      <p><strong>Check</strong> (Manage → Check) lists anything out of step; Repair… fixes it after asking.</p>
+      <p><strong>Check</strong> (Manage → Check) lists anything out of step (it changes nothing).</p>
       <p><strong>GM Setup</strong>: General holds Player Access, the Cinder limits, the Strain chip, art rotation and the Push offer; Strain holds the Strain editor. Both save with one Save Changes.</p>`:'';
     await infoDialog('Cinders help',`<h3>Strain</h3><p>Strain is one number per character. Pushes, crafting, hazards, items and spells can change it; a long rest removes ${strain.config().rest_recovery.long}. The band name and Backfire chance come from the GM's Strain config.</p>
       <h3>Push</h3><p>Push a Cinder power for a stronger effect. Every Push gains Strain, and the Backfire chance uses the Strain after that gain. From Strain ${strain.config().guarantee_at} every Push backfires, and every normal use of a Cinder power does too. A Backfire never kills or removes a character.</p>
@@ -620,7 +575,7 @@ class CindersApp extends HandlebarsApplicationMixin(ApplicationV2){
     const target=f?.actor?game.actors.get(f.actor):null;if(!target)return;
     const r=isTransfer?await cinders.api.transfer(instanceId,target):await cinders.api.bind(instanceId,target);
     notify(isTransfer?`${name} transferred to ${target.name}.`:`${name} bound to ${target.name}${r.initialAwarded?` (+${r.initialAwarded} starting point${r.initialAwarded>1?'s':''})`:''}.`);
-    if(r.bearerItems?.problems?.length)ui.notifications?.warn?.(`${name}: ${r.bearerItems.problems.join(' ')} Then run Manage → Check → Repair….`,{permanent:true});
+    if(r.bearerItems?.problems?.length)ui.notifications?.warn?.(`${name}: ${r.bearerItems.problems.join(' ')} Manage → Check lists what is missing.`,{permanent:true});
   }
   async _unbind(instanceId){
     if(!game.user.isGM)throw Error('GM only');
@@ -638,14 +593,6 @@ class CindersApp extends HandlebarsApplicationMixin(ApplicationV2){
     const r=await cinders.api.deleteCinder(instanceId,{confirm:true});
     notify(`Deleted ${r.name}. Removed ${r.removed.total} record${r.removed.total===1?'':'s'}.`);
     return true;
-  }
-  async _migrate(){
-    if(!game.user.isGM)throw Error('GM only');
-    const rows=await cinders.api.migrate({dryRun:true}),todo=rows.filter(r=>r.action==='create');
-    if(!todo.length){notify('No per-character Cinder progress to move.');return;}
-    const list=rows.map(r=>`${r.name} · ${cinders.definitionName(r.definitionId)}: ${r.reason}`).join('\n');
-    if(!await confirm(`Move existing Cinder tree progress onto Cinders bound to those characters:\n${list}\nPoints, unlocks and power Items stay as they are. Safe to run again.`,{title:'Move existing Cinder progress?',yes:'Move progress'}))return;
-    await cinders.api.migrate({dryRun:false});notify(`${todo.length} Cinder${todo.length>1?'s':''} created from existing progress.`);
   }
   /** GM Setup → Strain → Import Strain config… (a kit file button hands over the picked file). */
   async _strainImport(file){
@@ -682,7 +629,6 @@ Hooks.once('init',()=>{
     onChange:()=>{const d=globalThis.ui?.actors;if(d?.element)addDirectoryLauncher(d,d.element);if(!game.user?.isGM&&!playerAccess()){globalThis.document?.querySelectorAll?.(`[data-ag-launcher="${MODULE}"]`)?.forEach(b=>b.remove());app?.close?.();}rerender();}});
   // 1 once Cinders has filed its own journal under Ashen Gate (folder-nesting.mjs); config:false.
   game.settings.register(MODULE,FOLDER_SETTING,{scope:'world',config:false,type:String,default:''});
-  game.settings.register(MODULE,ADOPTED_SETTING,{scope:'world',config:false,type:Boolean,default:false});
   // Shown in GM Setup and the Cinders tab, not Configure Settings (players see no Cinders settings there).
   game.settings.register(MODULE,ROTATE_SETTING,{scope:'world',config:false,type:Boolean,default:true,onChange:rerender});
   game.settings.register(MODULE,ROTATE_LOCAL_SETTING,{scope:'client',config:false,type:Boolean,default:true,onChange:rerender});
@@ -715,7 +661,6 @@ Hooks.once('ready',()=>{
     modifiers:cinders.modifiersApi,
     /** Cinder sockets (contract ag-sockets/1): hosts, slots, socketable, canAttach, attach / detach / swap; GM: setLocked, setCount, attachDropped. */
     sockets:cinders.socketsApi,
-    adoptLegacy:()=>adoptLegacy(),
     /** 0.17.0, GM only: instances, stage art, Strain and rule settings as plain JSON (ag-cinders-state-export/0.1). Read-only; used by General Manager's world backup. */
     exportState:()=>cinders.exportState()
   };
@@ -737,14 +682,12 @@ Hooks.once('ready',()=>{
   // Returns the Promise (never false), so dnd5e carries on with the use. dnd5e 6.0.6: postUseActivity(activity, usageConfig, results) runs once
   // per use after the use is done (preUseActivity is synchronous, so it cannot wait for the Push offer). A signature ability offers its Push here.
   Hooks.on('dnd5e.postUseActivity',(activity,usageConfig,results)=>cinders.onUseActivity(activity,usageConfig,results));
-  // After every module's ready (Skill Trees sets its API in its own ready hook): warn the GM, then adopt any 0.15/0.16 data once.
+  // After every module's ready (Skill Trees sets its API in its own ready hook): warn the GM if Skill Trees is missing or old.
   setTimeout(()=>{
     const t=trees();
-    // Strain chips: statuses again (Skill Trees' status is known now), then a repair pass on the active GM.
+    // Strain chips: statuses again (Skill Trees' status is known now).
     chip.registerStatuses();chip.syncAll();
     if(game.user?.isGM&&t.status!=='ok')ui.notifications?.warn?.(`Ashen Gate | Cinders: ${t.message}`,{permanent:t.status==='old'});
-    if(game.user?.isGM&&game.users?.activeGM?.id===game.user.id&&t.status==='ok'&&(!game.settings.get(MODULE,ADOPTED_SETTING)||legacyWaiting()))
-      adoptLegacy({quiet:true}).catch(error=>console.error(`[${MODULE}] Adopt from Skill Trees failed`,error));
   },0);
   console.info(`[${MODULE}] v${VERSION} ready.`);
 });
