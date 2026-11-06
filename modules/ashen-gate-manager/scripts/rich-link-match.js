@@ -12,8 +12,24 @@ const MARKER_RE = /\[\[AGREF:([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)(?:\|([^\]\r\n]{1,16
 const LINK_RE = /@UUID\[([^\]]+)\]\{([^}]*)\}|@AGRef\[([^\]]+)\]\{([^}]*)\}/y;
 const CELL_RE = /<([a-z][a-z0-9]*)\b[^>]*\bdata-ag-ref="([A-Za-z0-9_]+)"[^>]*>([^<@]{1,500}?)(?=<\/\1>)/g;
 const linkLabel = text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/[{}\[\]]/g, '');
+const sameLabel = (a, b) => a === b || htmlForm(a) === htmlForm(b);
 const stripBraces = text => String(text).replace(/[{}\[\]]/g, '');
 
+/**
+ * 0.71.5: Foundry stores the same HTML with its quotes written another way (a package's `&#x27;` comes back as `'`). Text that differs only
+ * in how an apostrophe or quote is written is the same text. Rich text only; never writes.
+ */
+export const quoteForm = text => String(text).replace(/&#x0*27;|&#0*39;|&apos;/gi, "'").replace(/&#x0*22;|&#0*34;|&quot;/gi, '"');
+/**
+ * The text as a browser stores it: every entity decoded the way the HTML parser does and written back out (`&middot;` and `·`, `&#x27;`
+ * and `'` read the same). Foundry cleans a document's HTML this way when it is saved, so the world holds the cleaned form. Without a DOM
+ * (the Node test suite) it falls back to the quote form alone. Parsing into a template is inert: nothing runs.
+ */
+export function htmlForm(text) {
+  const doc = globalThis.document;
+  if (typeof text !== 'string' || !doc?.createElement) return quoteForm(text);
+  try { const t = doc.createElement('template'); t.innerHTML = text; return t.innerHTML; } catch { return quoteForm(text); }
+}
 export const hasLinkable = (text, cellIds) => typeof text === 'string' && (text.includes('[[AGREF:') || (Boolean(cellIds) && text.includes('data-ag-ref')));
 
 export function richTextMatches(live, incoming, idOfUuid = new Map(), cellIds = null) {
@@ -37,13 +53,13 @@ export function richTextMatches(live, incoming, idOfUuid = new Map(), cellIds = 
       if (!link) { if (live.slice(pos, pos + t.inner.length) !== t.inner) return false; pos += t.inner.length; continue; }
       const linkedId = link[3] ?? idOfUuid.get(link[1]), shown = link[3] ? link[4] : link[2];
       if (!cellIds.get(t.relation)?.has(linkedId)) return false;
-      if (shown !== linkLabel(t.label) && shown !== stripBraces(t.label)) return false;
+      if (!sameLabel(shown, linkLabel(t.label)) && !sameLabel(shown, stripBraces(t.label))) return false;
       pos = LINK_RE.lastIndex; continue;
     }
     if (!link) return false;
     const linkedId = link[3] ?? idOfUuid.get(link[1]), shown = link[3] ? link[4] : link[2];
     if (linkedId !== t.id) return false;
-    if (t.label && t.label !== t.id && shown !== linkLabel(t.label)) return false;
+    if (t.label && t.label !== t.id && !sameLabel(shown, linkLabel(t.label))) return false;
     pos = LINK_RE.lastIndex;
   }
   return live.slice(pos) === incoming.slice(last);
