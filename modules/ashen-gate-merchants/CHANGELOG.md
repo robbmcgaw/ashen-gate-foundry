@@ -1,3 +1,7 @@
+## 0.1.4 — 2026-11-06
+
+Docs: Help and the README now say that **Copy from Utilities…** (Shops → Maintenance → Utilities data) shows only while Utilities still holds shop data. In a world without any, that section shows a one-line "Nothing to copy" note instead of leaving the control unexplained. No settings or saved data change.
+
 ## 0.1.3 — 2026-11-05
 
 - **Use electrum follows the Party Fund.** With Utilities not running the switch, Merchants now follows the Party Fund's *Use electrum* (read through the Party Fund's `purse.trade.electrumEnabled`, feature-detected) instead of keeping a second switch of its own; GM Setup says so and disables the box. Without the Party Fund it keeps its own setting. No saved value changes and nothing is migrated.
