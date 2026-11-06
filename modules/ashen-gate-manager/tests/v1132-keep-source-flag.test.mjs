@@ -100,7 +100,7 @@ test('Sync names the unmanaged document that blocks a new record: folder and id'
   assert.equal(bare.reason, 'An unmanaged document with this name exists; delete or rename it first.');
 });
 
-test('module.json and the changelog carry 0.113.2', () => {
+test('module.json and the changelog carry 0.114.0', () => {
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.113.2'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.113.2/ashen-gate-manager.zip'));
+  assert.equal(m.version, '0.114.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.114.0/ashen-gate-manager.zip'));
 });

@@ -40,10 +40,10 @@ test('Dock hosted: sub-tabs row, today\'s two sections in the first panel, a hos
   assert.match(modules, /\{\{\{modulesTabsHtml\}\}\}/); assert.match(modules, /<div \{\{\{modulesPanels\.modules\}\}\} class="agm-subpanel">[\s\S]*agmanager-presession[\s\S]*aria-label="Ashen Gate modules"[\s\S]*<\/section>\s*<\/div>/);
   assert.match(modules, /\{\{\{modulesPanels\.player\}\}\}[^>]*>\{\{#if modulesDockOnPlayer\}\}<div data-agm-dock-host><\/div>\{\{\/if\}\}/);
   assert.match(modules, /\{\{\{modulesPanels\.gm\}\}\}[^>]*>\{\{#if modulesDockOnGm\}\}<div data-agm-dock-host><\/div>\{\{\/if\}\}/);
-  const screen = out.slice(out.indexOf('{{{setupPanels.screen}}}'), out.indexOf('{{{setupPanels.gmdock}}}')), gm = out.slice(out.indexOf('{{{setupPanels.gmdock}}}'), out.indexOf('{{{setupPanels.sources}}}'));
-  assert.match(screen, /data-ag-goto-tab="modules:player"/); assert.match(gm, /data-ag-goto-tab="modules:gm"/);
-  for (const panel of [screen, gm]) { assert.doesNotMatch(panel, /dock-open-settings/); assert.match(panel, /Managed by the Dock module/); assert.doesNotMatch(panel, /data-ag-setup-screen=|data-ag-setup-gmdock|gmdock-customize/); }
-  assert.match(screen, /data-ag-setup-handouts-only/, 'the directory filters stay');
+  assert.ok(!out.includes('{{{setupPanels.screen}}}') && !out.includes('{{{setupPanels.gmdock}}}'), 'hosted: GM Setup has no Player Dock or GM Dock panel');
+  assert.doesNotMatch(out, /dock-open-settings|Managed by the Dock module|data-ag-setup-screen=|data-ag-setup-gmdock|gmdock-customize/);
+  const general = out.slice(out.indexOf('{{{setupPanels.general}}}'), out.indexOf('{{{setupPanels.sources}}}'));
+  assert.match(general, /data-ag-setup-handouts-only/, 'the directory filters stay, in General');
   assert.ok((out.match(/data-agm-dock-host/g) ?? []).length === 2, 'one container per panel, filled for the active one only');
 });
 
@@ -83,7 +83,7 @@ test('Pre-session: the line is part of the check (a failing Dock fails the run) 
 });
 
 test('version, help and docs mention the hosting', () => {
-  const m = JSON.parse(read('../module.json')); assert.equal(m.version, '0.113.2'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.113.2/ashen-gate-manager.zip')); assert.deepEqual(m.flags, {'ashen-gate': {defersDockTo: 'ag-dock/1'}});
+  const m = JSON.parse(read('../module.json')); assert.equal(m.version, '0.114.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.114.0/ashen-gate-manager.zip')); assert.deepEqual(m.flags, {'ashen-gate': {defersDockTo: 'ag-dock/1'}});
   assert.match(read('../CHANGELOG.md'), /^## 0\.109\.0 /m); assert.match(read('../scripts/main.js'), /<em>Modules &rarr; Player Dock<\/em> and <em>Modules &rarr; GM Dock<\/em>/);
   assert.match(read('../README.md'), /Dock settings hosted in Modules/);
 });

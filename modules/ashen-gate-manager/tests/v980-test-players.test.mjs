@@ -93,7 +93,7 @@ test('the setting is a world Array, default [], hidden from Game Settings', () =
 });
 
 test('the hint is the labelled text from the brief', () => {
-  assert.equal(TEST_PLAYERS_HINT, 'These users see every Ashen Gate module as if Player Access were on. Other players follow each module\'s own setting. Item and journal permissions still follow normal player rules.');
+  assert.equal(TEST_PLAYERS_HINT, 'These users see every Ashen Gate module as if Player Access were on.');
   assert.ok(read('../templates/manager.hbs').includes('{{testPlayersHint}}'));
 });
 

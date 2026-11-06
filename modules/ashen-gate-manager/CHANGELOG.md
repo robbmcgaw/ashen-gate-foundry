@@ -1,3 +1,11 @@
+## 0.114.0 — 2026-11-06
+
+**GM Setup hints are one line; the longer explanations are in Help. With the Dock module's settings in Modules, the Player Dock and GM Dock sub-tabs are gone.**
+
+- **Changed (GM Setup, Scenes > Live):** the hints under General, Player Dock, GM Dock, Developer Tools and Scenes > Live, and the World backup text, are one line each. What they said before is in the Help window: the GM Setup paragraph, the Dock module and GM dock paragraphs, the Scenes paragraph, the Who can read imported Items paragraph, Back up and export, and two new paragraphs, Test players and Developer Tools.
+- **Changed (GM Setup):** when the Dock module hosts its settings in Modules > Player Dock and Modules > GM Dock, GM Setup has General, Core sources and Developer Tools only (the two Dock sub-tabs only pointed at Modules). A remembered Player Dock or GM Dock sub-tab opens General. With no Dock module the two sub-tabs and their settings are as before, and with an older Dock they still show the Open Dock settings… button.
+- **Changed (GM Setup > General):** the two directory filters (Show players only Player Handouts in the Items tab, and the Players folder in the Actors tab) now sit in General, in a Directory filters section, with or without the Dock module. Their saved values are unchanged.
+
 ## 0.113.2 — 2026-11-06
 
 **Fixed: Core links, Restore Ashen Gate text and Undo no longer cut an Item off from its package record.** Writing an Item's whole `system` in one step (adopting a core item, undoing an adopt, restoring crafted text) also replaced the Item's flags in Foundry V14 with dnd5e, which removed Manager's source binding. The next Sync then saw an unmanaged Item with the record's name and refused to create the record. The Item's own flags are now sent back with every such write, so the source binding and the core link stay. Items already cut off are not repaired: delete or rename them, then Sync again.

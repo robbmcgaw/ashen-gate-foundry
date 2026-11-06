@@ -10,7 +10,7 @@
 import { TEST_PLAYERS_CONTRACT, TEST_PLAYERS_SETTING, TEST_PLAYERS_MODULE } from './ag-test-players.mjs';
 
 export { TEST_PLAYERS_CONTRACT, TEST_PLAYERS_SETTING };
-export const TEST_PLAYERS_HINT = 'These users see every Ashen Gate module as if Player Access were on. Other players follow each module\'s own setting. Item and journal permissions still follow normal player rules.';
+export const TEST_PLAYERS_HINT = 'These users see every Ashen Gate module as if Player Access were on.';
 
 const usersOf = users => [...(users?.contents ?? users?.values?.() ?? users ?? [])];
 
