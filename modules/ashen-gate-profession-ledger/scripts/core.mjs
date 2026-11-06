@@ -96,6 +96,16 @@ export function effectPlainText(effect){
   const text=parts.join(' ');
   return text?(text.length>EFFECT_NOTE_MAX?`${text.slice(0,EFFECT_NOTE_MAX-1).trimEnd()}…`:text):null;
 }
+/** 0.48.4: how many items one craft makes: the record's `output_quantity` when it is a whole number from 1 to 99, else 1. */
+export function outputQuantityOf(...sources){
+  for(const x of sources){
+    const v=x?.output_quantity;
+    if(v===undefined||v===null)continue;
+    const n=typeof v==='number'||(typeof v==='string'&&/^\d+$/.test(v.trim()))?Number(v):NaN;
+    return Number.isInteger(n)&&n>=1&&n<=99?n:1;
+  }
+  return 1;
+}
 export function normalizeRecipe(raw) {
   const def=definitionRecord(raw);
   // Manager 0.11.1 stores structured Recipe fields directly in source.definition.
@@ -116,7 +126,7 @@ export function normalizeRecipe(raw) {
   return {id, name, profession:displayProfession(profession),professionId,kind,
     // 0.38.0: a GM-applied enchantment (`gm_applied`, an activity): the player brings an item (`bring`) and the GM adds the effect by hand.
     gmApplied,bring:gmApplied?cleanBring(canonical?.bring??src?.bring??raw?.bring):null,
-    resultItemId, tier:src?.tier??raw?.tier??null,effort:src?.effort??raw?.effort??null,
+    resultItemId,outputQuantity:outputQuantityOf(canonical,src), tier:src?.tier??raw?.tier??null,effort:src?.effort??raw?.effort??null,
     // 0.30.0: `starting: true` marks a starting recipe (the GM grants these from Assign → Starting recipes).
     starting:[canonical,src,raw].some(x=>x?.starting===true),
     // 0.37.4: optional pack marker `former_starting: true`: the recipe WAS a starter and is not any more (never set together with `starting`).
