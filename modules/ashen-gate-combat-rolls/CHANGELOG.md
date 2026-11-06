@@ -1,3 +1,12 @@
+## 0.9.2 — 2026-11-06
+
+The Use a maneuver? prompt now says when each maneuver is really used, instead of calling everything "on hit". No settings or saved data change.
+- **Timing tags (2024 Battle Master).** On hit: Disarming Attack, Distracting Strike, Goading Attack, Grappling Strike, Maneuvering Attack, Menacing Attack, Pushing Attack, Sweeping Attack, Trip Attack. Before the hit: Precision Attack (after the d20, before the result), Lunging Attack, Feinting Attack. Instead of an attack: Commander's Strike. Also Rally (Bonus Action), Bait and Switch and Evasive Footwork (When you move), Ambush, Commanding Presence and Tactical Assessment (On a check). Parry and Riposte stay unlisted Reactions.
+- **Layout.** The On hit maneuvers and No maneuver stay on the first row; every other timing sits under a labelled Also available row, still one button each, so nothing is forgotten but nothing looks like it applies to this hit. A Bonus Action or Action cost shows beside the tag (for example "Before the hit · Bonus Action").
+- **Unknown maneuvers** (homebrew or renamed) get the neutral tag "Maneuver", never a guessed "On hit". The timing is a name table in `maneuver-core.mjs` (the Item's activation only gives the action cost); a test checks every 2024 Battle Master maneuver has an entry.
+- **Help** describes the two rows and the tags.
+- Tests are mocked Foundry; they prove the logic and the markup, not the live Forge.
+
 ## 0.9.1 — 2026-11-06
 
 Wording and 2024 rules text pass. No settings or saved data change.
