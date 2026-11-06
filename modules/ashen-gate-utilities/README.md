@@ -53,7 +53,16 @@ The Combat Rolls panel (the Cast step, attack, damage, healing, save-spell damag
 
 ## Public API
 
-`game.modules.get('ashen-gate-utilities').api`: `open`, `playerAccess` (`ag-player-access/1`), `conditions` (`icons.get`, `icons.set` and `icons.reset` (GM only), `isUnlocked`, `setUnlocked`, `canRemove`, `remove`, `canApply`, `apply`, `ownersManage`, `setOwnersManage`, `isController`, `controllers`, `setController`, `openOverlay`, `closeOverlay`, `isOverlayOpen`, `toggleOverlay`) and `stash` (`isEnabled`, `setEnabled`, `isVoteRequired`, `setVoteRequired`, `history`, `clearHistory`, `open`, `deposit`, `withdraw`, `listItems`), `embed` (`mount`), `rolls` (`open`, GM only), `currency` (`electrumEnabled`, `coins`, `setElectrumEnabled`), plus GM-only `awardGold({amount, mode, actorIds, reason, public})` and `undoGoldAward(entryId)` (also as `gold`).
+`game.modules.get('ashen-gate-utilities').api`: `open`, `openTab` and `canOpenTab` (0.50.0, see below), `playerAccess` (`ag-player-access/1`), `conditions` (`icons.get`, `icons.set` and `icons.reset` (GM only), `isUnlocked`, `setUnlocked`, `canRemove`, `remove`, `canApply`, `apply`, `ownersManage`, `setOwnersManage`, `isController`, `controllers`, `setController`, `openOverlay`, `closeOverlay`, `isOverlayOpen`, `toggleOverlay`) and `stash` (`isEnabled`, `setEnabled`, `isVoteRequired`, `setVoteRequired`, `history`, `clearHistory`, `open`, `deposit`, `withdraw`, `listItems`), `embed` (`mount`), `rolls` (`open`, GM only), `currency` (`electrumEnabled`, `coins`, `setElectrumEnabled`), plus GM-only `awardGold({amount, mode, actorIds, reason, public})` and `undoGoldAward(entryId)` (also as `gold`).
+
+### `openTab` / `canOpenTab` (0.50.0)
+
+`api.openTab(tab)` opens Utilities on a tab (`'rolls'`, `'inventory'` (Party Inventory), `'conditions'`, `'tables'`, `'setup'`) and returns the window; if it is already open it switches tab (asking first when GM Setup has unsaved edits). `api.canOpenTab(tab)` returns true when the current user is the GM and that tab exists right now (a tab whose feature is switched off does not). **GM only**, rejected in the API (`GM only.`); an unknown or switched-off tab throws. Partners feature-detect it and show their button only when it exists and `canOpenTab` is true; a missing API means no button:
+
+```js
+const u = game.modules.get('ashen-gate-utilities')?.api;
+if (u?.openTab && u.canOpenTab('inventory')) u.openTab('inventory');
+```
 
 ### `currency` (0.13.2)
 
