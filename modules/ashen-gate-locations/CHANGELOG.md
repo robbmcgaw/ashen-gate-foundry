@@ -1,3 +1,7 @@
+## 0.58.5 — 2026-11-06
+
+Fix: **Add detail** at the bottom of a location editor no longer scrolls the view up to the new row. The new row's title field takes focus without scrolling, and the editor stays where it was. No settings or saved data change.
+
 ## 0.58.4 — 2026-11-05
 
 Faster: the **People** list, the GM **Places** list and the **Things** search. Results, order and wording are unchanged; no settings or saved data change.

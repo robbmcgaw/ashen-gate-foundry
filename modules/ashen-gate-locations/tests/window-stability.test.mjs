@@ -117,3 +117,12 @@ test('GM quest picker lists every quest including Hidden and Draft ones; players
   assert.doesNotMatch(await new LocationsApp().buildHtml().catch(e => String(e)), /Hidden Order/);
   quests = null;
 });
+
+test('Add detail focuses the new row\'s title without scrolling the editor', async () => {
+  const app = await windowFor();
+  const calls = [];
+  app.element = {querySelector: sel => (sel.includes('.title') ? {focus: o => calls.push([sel, o])} : null)};
+  await app.onAction({dataset: {action: 'add-detail'}});
+  const key = app.draft.details[0].key;
+  assert.deepEqual(calls, [[`[data-bind="details.${key}.title"]`, {preventScroll: true}]]);
+});

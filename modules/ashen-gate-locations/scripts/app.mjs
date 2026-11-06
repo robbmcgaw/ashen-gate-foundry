@@ -2426,7 +2426,8 @@ export class LocationsApp extends Base {
         this.draft.details.push({key, visible: false, title: '', text: '', uuid: '', docType: ''});
         this.draft.layout = [...normalizeLayout(this.draft.layout, this.draft.details.slice(0, -1)), DETAIL_PREFIX + key];
         this.touch(); await this.render();
-        this.element.querySelector(`[data-bind="details.${CSS.escape(key)}.title"]`)?.focus();
+        // 0.58.5: focus the new row's title without scrolling; the editor keeps its scroll position (keep-view.mjs) and the Add button stays where it was.
+        this.focusBack(`[data-bind="details.${CSS.escape(key)}.title"]`);
         return;
       }
       case 'cond-off': {
