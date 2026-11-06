@@ -42,7 +42,7 @@ import {adoptDock} from './ag-dock-register.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const ID='ashen-gate-profession-ledger';
-const VERSION='0.48.7';
+const VERSION='0.48.8';
 const MAX_PROFESSION_LEVEL=16;
 /** Called on the GM client whenever a gather or craft chat card offers an XP award. Nothing listens yet:
  * this is the seam for later automation. Payload: {kind, actorId, professionId, professionName, suggested, messageId, ...};
@@ -3561,7 +3561,14 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
     const tree=buildTree(rows);this._lastTreeKeys=treeKeys(tree);
     return treeHtml(tree,{isOpen:(k,d)=>{const v=this._treeState()[k];return v===undefined?d:Boolean(v);},countText:p=>`${p.rows.length}${folderWord({rows:p.rows})}`,esc});
   }
-  _treeButtons(){return `<div class="ag-toolbar__filters"><button type="button" class="ag-btn ag-btn--sm" data-action="tree-expand"><i class="fa-solid fa-angles-down" aria-hidden="true"></i> Expand all</button><button type="button" class="ag-btn ag-btn--sm" data-action="tree-collapse"><i class="fa-solid fa-angles-up" aria-hidden="true"></i> Collapse all</button></div>`;}
+  /** One toggle for the whole tree: its label says what a click does (Expand all / Collapse all) and flips with the state. */
+  _treeToggle(defaultOpen){
+    const folders=this._lastTreeKeys?.folders??[],st=this._treeState();
+    const allOpen=folders.length>0&&folders.every(f=>{const v=st[`p:${f}`];return v===undefined?defaultOpen:Boolean(v);});
+    this._treeNext=allOpen?'collapse':'expand';
+    return this._treeToggleHtml(this._treeNext);
+  }
+  _treeToggleHtml(next){const open=next==='collapse';return `<button type="button" class="ag-btn ag-btn--sm" data-action="tree-toggle" data-tree-next="${next}" data-tooltip="${open?'Collapse every folder and tier':'Expand every folder and tier'}"><i class="fa-solid ${open?'fa-angles-up':'fa-angles-down'}" aria-hidden="true"></i> ${open?'Collapse all':'Expand all'}</button>`;}
   _search(placeholder){return `<label class="ag-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" data-agl-search value="${esc(this.query)}" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}"></label>`;}
   _noRoster(){return game.user.isGM?emptyState('No party yet.','Choose the party characters in GM Setup.','<button type="button" class="ag-btn ag-btn--sm" data-action="tab" data-id="gm"><i class="fa-solid fa-gears" aria-hidden="true"></i> Choose the party in GM Setup</button>')
     :emptyState('No party yet.','Your GM hasn’t chosen the party yet. The Ledger fills in once they do.');}
@@ -3599,7 +3606,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
     }
     const profRows=actors.map(a=>{const p=professionsOf(a);return `<li class="ag-row">${portrait(a)}<span class="ag-row__main"><span class="ag-row__title">${esc(a.name)}</span><span class="ag-row__meta">${p.map(x=>`${esc(x.name)} ${badge(`L${x.level}`,'ok')}`).join(' ')||'No professions'}</span></span></li>`;}).join('');
     return `${hidden.length?notice(`No player can see ${esc(nameList(hidden))} (needs at least Limited permission), so players won’t see ${hidden.length===1?'that character':'those characters'} here.`,'warn'):''}
-      <div class="ag-toolbar agl-toolbar">${this._search('Search party recipes')}${this.partySort==='profession'?this._treeButtons():''}<div class="ag-toolbar__filters"><div class="ag-segmented" role="radiogroup" aria-label="Sort recipes">
+      <div class="ag-toolbar agl-toolbar">${this._search('Search party recipes')}${this.partySort==='profession'?this._treeToggle(false):''}<div class="ag-toolbar__filters"><div class="ag-segmented" role="radiogroup" aria-label="Sort recipes">
         <button type="button" role="radio" aria-checked="${this.partySort==='player'}" data-action="party-sort" data-id="player">By player</button>
         <button type="button" role="radio" aria-checked="${this.partySort==='profession'}" data-action="party-sort" data-id="profession">By profession</button></div></div>${gm?`<div class="ag-toolbar__end"><button type="button" class="ag-btn ag-btn--sm" data-action="rr-open" data-id="party"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh recipes for the whole party…</button></div>`:''}</div>
       <div class="agl-party">
@@ -3703,7 +3710,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
       this._lastTreeKeys={folders:model.group==='none'?[]:model.groups.map(g=>`${model.group}-${String(g.key).replace(/[^a-zA-Z0-9]+/g,'-')||'x'}`),tiers:[]};
       body=groupFoldersHtml(model.groups,model.group,{rowHtml,isOpen:(k,d)=>{const v=this._treeState()[k];return v===undefined?d:Boolean(v);},esc,lazy});
     }
-    const toolbar=`<div class="ag-toolbar agl-toolbar">${this._search(model.controls.search.placeholder)}${filtersChipHtml(model,prefs.filtersOpen)}${model.group==='none'?'':this._treeButtons()}
+    const toolbar=`<div class="ag-toolbar agl-toolbar">${this._search(model.controls.search.placeholder)}${filtersChipHtml(model,prefs.filtersOpen)}${model.group==='none'?'':this._treeToggle(model.group!=='profession')}
       <span class="ag-toolbar__count" aria-live="polite">Showing ${model.shown} of ${model.total}</span>
       <div class="ag-toolbar__end"><button type="button" class="ag-btn ag-btn--sm" data-action="manager" ${canOpen?'':'disabled'}><i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> Open General Manager</button></div></div>`;
     return `${toolbar}${prefs.filtersOpen?filterRowHtml(model,{esc}):''}
@@ -3717,9 +3724,10 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
     const {known,found}=partyRecipes(party);
     const recipes=[...new Set([...known.keys(),...found.keys()])].map(id=>partyRecipeDefinition(id,lib)).filter(Boolean);
     const rows=recipes.map(r=>({group:professionLabel(r),recipe:r,html:recipeRow(r,lib,{knownBy:known.get(r.id)??[],foundBy:(found.get(r.id)??[]).map(x=>x.actor)})}));
-    return `<div class="ag-toolbar agl-toolbar">${this._search('Search recipes, professions or results')}${this._treeButtons()}</div>
+    const tree=this._recipeTree(rows);
+    return `<div class="ag-toolbar agl-toolbar">${this._search('Search recipes, professions or results')}${this._treeToggle(false)}</div>
       <p class="agl-sub">Recipes your party has found or learned, by profession. Craft and learn from the Individual tab.</p>
-      ${this._recipeTree(rows)||emptyState('No recipes yet.','A recipe appears here once someone in the party finds its recipe item or learns it.')}
+      ${tree||emptyState('No recipes yet.','A recipe appears here once someone in the party finds its recipe item or learns it.')}
       <div class="ag-empty agl-no-matches" hidden><p class="ag-empty__title">Nothing matches.</p><p class="ag-empty__text">Clear the search to see every recipe.</p></div>
       ${this._catalogAdvanced()}`;
   }
@@ -4026,7 +4034,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
     <p><strong>Favorites:</strong> the star on a profession pins it to the top of your list; the star on a known recipe moves it to the top of its profession and adds it to <em>Favorite recipes</em> under your professions (select a name there to jump to the card). <em>Favorites only</em> above Known recipes hides every other recipe. Favorites belong to each character; only that character’s owners and the GM can change them. Nothing else changes.</p>
     <p><strong>Learn:</strong> a recipe item in your inventory has a Learn button. Learning uses up one recipe item and the recipe stays known.</p>
     <p><strong>Party:</strong> every party member’s materials and recipes, by player or by profession.</p>
-    <p><strong>Recipe Catalog:</strong> recipes your party has found or learned, in folders by profession, each with tier groups from Apprentice to Master (press a tier’s name to collapse it; Expand all and Collapse all are in the toolbar)${game.user.isGM?'. As GM you see every recipe, with drafts marked. <b>Filters</b> opens the filters (each with counts), Sort by with its direction button and Group by; the search also finds ingredients and who knows a recipe, and your choices are remembered on this device':''}.</p>
+    <p><strong>Recipe Catalog:</strong> recipes your party has found or learned, in folders by profession, each with tier groups from Apprentice to Master (press a tier’s name to collapse it; one toggle in the toolbar reads Expand all or Collapse all)${game.user.isGM?'. As GM you see every recipe, with drafts marked. <b>Filters</b> opens the filters (each with counts), Sort by with its direction button and Group by; the search also finds ingredients and who knows a recipe, and your choices are remembered on this device':''}.</p>
     <p><strong>Where XP lives:</strong> on your character, kept by the Profession Ledger. It’s shown here, in the Professions tab of the Tidy5e sheet, and in the profession feature’s description on your sheet. Only the GM awards XP.</p>
     <p><strong>Request gather:</strong> when Codex tracks Active places, you can only ask to gather at places your GM has set Active; if there are none, ask your GM where the party is.</p>
     <p><strong>What a recipe makes:</strong> on a recipe you know, the Makes item and the ingredients are buttons; press one to open the item itself when you are allowed to. When you are not, it shows a read-only preview (picture, type, price and description) with a note saying so. The GM keeps these previews up to date on your character.</p>
@@ -4676,12 +4684,15 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
         else if(action==='catalog-sortdir')this._saveCatalogPrefs({sortDesc:!this._catalogPrefs.sortDesc});
         else if(action==='catalog-clear'){this.query='';this._saveCatalogPrefs({filters:{}});}
         this.render();return;}
-      if(action==='tree-expand'||action==='tree-collapse'){
-        const on=action==='tree-expand',did=this.element?.querySelectorAll&&!this.query?setAllTree(this.element,on):null;
+      if(action==='tree-toggle'){
+        const on=this._treeNext!=='collapse',did=this.element?.querySelectorAll&&!this.query?setAllTree(this.element,on):null;
         const inPlace=Boolean(did&&(did.folders.length||did.tiers.length)),last=this._lastTreeKeys??{folders:[],tiers:[]},
           k=inPlace?{folders:[...new Set([...did.folders,...(this._lazy?.size?last.folders:[])])],tiers:[...new Set([...did.tiers,...(this._lazy?.size?last.tiers:[])])]}:last; // folders not filled in yet have no tier groups on the page: their remembered state comes from the tree
         for(const f of k.folders)this._treeState()[`p:${f}`]=on;for(const t of k.tiers)this._treeState()[`t:${t}`]=on;this._saveTreeSoon();
-        if(!inPlace)this.render();return;}
+        this._treeNext=on?'collapse':'expand';
+        if(!inPlace){this.render();return;}
+        const btn=this.element?.querySelector?.('[data-action="tree-toggle"]');if(btn)btn.outerHTML=this._treeToggleHtml(this._treeNext);
+        return;}
       if(action==='gather-clear-history'){
         requireHistoryGM();
         const answer=await dangerChoice({title:'Clear gather history?',text:`This removes all ${getHistory().length} entries from the History tab. Loot already given, XP, materials and characters are not touched.`,

@@ -37,7 +37,7 @@ const actor=(id,name,known)=>({id,name,type:'character',hasPlayerOwner:true,item
 const alpha=actor('a1','[TEST] Alpha',['REC-TEST-000','REC-TEST-001']),bravo=actor('a2','[TEST] Bravo',['REC-TEST-000']);
 let itemReads=0;
 const items={get contents(){itemReads++;return world;},get size(){return world.length;},get:id=>world.find(x=>x.id===id)};
-const moduleObj={get api(){return api},set api(v){api=v},active:true,version:'0.48.7'};
+const moduleObj={get api(){return api},set api(v){api=v},active:true,version:'0.48.8'};
 globalThis.game={user:gm,users:{contents:[gm,player],get:id=>[gm,player].find(u=>u.id===id),get activeGM(){return gm;}},items,
   actors:{contents:[alpha,bravo],size:2,get:id=>[alpha,bravo].find(a=>a.id===id)},socket:{emit:()=>{},on:()=>{}},
   modules:{get:id=>id==='ashen-gate-profession-ledger'?moduleObj:undefined},settings:{register:()=>{},registerMenu:()=>{},get:(m,k)=>values[k],set:async(m,k,v)=>{values[k]=v;}}};
@@ -137,10 +137,10 @@ test('a new render drops unfinished lazy work so a stale folder is never written
 
 test('Expand all and Collapse all keep the remembered state of tier groups inside folders that are not filled in yet',async()=>{
   const h=await html();const {folders,root}=fakeDom(h);app.element=root;
-  await app._click('tree-expand');
+  await app._click('tree-toggle');
   const st=app._treeState();
   assert.equal(st['p:alchemy'],true);assert.equal(st['t:alchemy:apprentice'],true,'a tier inside an unfilled folder');assert.equal(st['t:herbalism:master'],true);
-  await app._click('tree-collapse');
+  await app._click('tree-toggle');
   assert.equal(st['p:alchemy'],false);assert.equal(st['t:alchemy:apprentice'],false);
   app.__tree={};app.element=null;
 });
