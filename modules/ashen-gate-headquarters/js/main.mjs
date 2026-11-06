@@ -1,4 +1,4 @@
-import {MODULE_ID,emptyState,applyOperation,activeLock,site,rankConfig,slotsUsed,stageFor,facilities,owned,planFacilityImport,planFacilityUpdate,roomRemovalSummary,costText,freeSpot} from './logic.mjs';
+import {MODULE_ID,emptyState,applyOperation,activeLock,site,rankConfig,slotsUsed,stageFor,facilities,owned,planFacilityImport,planFacilityUpdate,roomRemovalSummary,costText,freeSpot,unlockSources,facilityCopies} from './logic.mjs';
 import {confirmDialog,confirmDanger,guardDirty,infoDialog,choiceDialog,formDialog} from './ag-dialogs.mjs';
 import {buildStateExport} from './state-export.mjs';
 import {createVaultRecovery} from './vault-recovery.mjs';
@@ -306,7 +306,7 @@ class HeadquartersApp extends HandlebarsApplicationMixin(ApplicationV2){
 <h4>Benefits</h4><p>What the installed facilities offer, and whether each one is active right now. Only real benefits are listed here: a facility's description and suggested cost appear in Guildhall Builder and Personal Quarters when you select it.</p>
 <h4>Suggested costs</h4><p>A facility can list a suggested cost for each stage, such as Build 300 gp, 21 days, with an upkeep figure when it has one. It is for information only: Headquarters never charges it, so the GM collects the gold and time at the table.</p>
 ${gm?`<h4>Hirelings (GM)</h4><p>Add hirelings imported in General Manager to the roster, station them at a facility and tick whether they are working. A hireling who isn't working keeps their station. Permanent departure keeps their history.</p>
-<h4>Facilities (GM)</h4><p>Unlock a facility, then Acquire +1 to get a copy that can be placed. Set the guild rank at the top of the tab; the rank decides how many shared facilities fit (Decoration facilities don't count). The Facilities list shows each facility's category (Profession or Decoration) and can be grouped or filtered by it. Each row shows the facility's description and suggested cost per stage; a GM notes fold holds the GM-only notes, which players never receive. Under Advanced, Import facility definitions… adds facilities that are new, and Update definitions from a file… replaces the definition of facilities that are already there (name, category, placements, description, GM notes, stages with benefits and costs): it matches stages by key, shows what is new, updated, unchanged or refused before it asks, and keeps every acquired copy, placement, unlock and the guild rank. It refuses a facility that would lose a stage some copy is at, or shrink a piece so it no longer fits its room. The Room art sub-tab holds the images players can place in their personal rooms; the decoration facilities themselves are in the Facilities list.</p>
+<h4>Facilities (GM)</h4><p>Unlock a facility, then Acquire +1 to get a copy that can be placed. To take it back, use Remove copy… on an acquired facility (it asks which copy when there are several, and says where it is placed: a copy in a room is taken out of the room, and its stationed hirelings are unassigned and stay on the roster) and, once no copy is left, Lock again… to return it to Locked. Lock again… is refused while any copy is owned. A facility that the current guild rank unlocks shows 'Unlocked by Guild Rank N' instead and cannot be locked: lower the guild rank or take it off that rank's unlock list in GM Setup. Removing a copy never deletes the facility, its unlock, or other copies. Set the guild rank at the top of the tab; the rank decides how many shared facilities fit (Decoration facilities don't count). The Facilities list shows each facility's category (Profession or Decoration) and can be grouped or filtered by it. Each row shows the facility's description and suggested cost per stage; a GM notes fold holds the GM-only notes, which players never receive. Under Advanced, Import facility definitions… adds facilities that are new, and Update definitions from a file… replaces the definition of facilities that are already there (name, category, placements, description, GM notes, stages with benefits and costs): it matches stages by key, shows what is new, updated, unchanged or refused before it asks, and keeps every acquired copy, placement, unlock and the guild rank. It refuses a facility that would lose a stage some copy is at, or shrink a piece so it no longer fits its room. The Room art sub-tab holds the images players can place in their personal rooms; the decoration facilities themselves are in the Facilities list.</p>
 <h4>GM Setup</h4><p>Player access, the Guildhall name and canvas, and the guild rank table. Hiding Headquarters from players keeps everything saved.</p>
 <h4>If the private vault is lost (GM)</h4><p>If a GM-only Journal that Headquarters keeps its private details in is deleted or can't be found, a window explains it when you open Headquarters. Look again checks for the Journal and reconnects it. Pick a vault journal lets you choose it when one exists. Start a new private vault builds a fresh one from the public Guildhall copy after you type NEW VAULT; hireling rosters, notes and other private-only details can't be recovered that way. Nothing is deleted, and players never see this window.</p>`:''}
 <h4>Keyboard</h4><p>Shift+H opens Headquarters. Arrow keys move between tabs. Tab to a placed piece and press Enter to select it; its Move buttons nudge it one square.</p>`;}
@@ -460,7 +460,7 @@ ${gm?`<h4>Hirelings (GM)</h4><p>Add hirelings imported in General Manager to the
    updatePreview:updatePreviewHtml(plan),manager:managerCanOpen()});
  }
  facilityRows(s){const g=s.core?.guild_state,inst=s.active?site(s).installations:[];
-  return s.catalog.map(d=>facilityRow(d,{active:Boolean(s.active),unlocked:Boolean(g?.unlocked_facility_refs?.includes(d.id)),owned:(s.inventory??[]).filter(x=>x.facility_ref===d.id).length,installed:inst.filter(i=>(owned(s).get(i.key)?.facility_ref)===d.id).length}));}
+  return s.catalog.map(d=>facilityRow(d,{active:Boolean(s.active),unlocked:Boolean(g?.unlocked_facility_refs?.includes(d.id)),manual:Boolean(s.config?.manual_unlock_refs?.includes(d.id)),rankNow:unlockSources(s,d.id).now[0]??0,owned:(s.inventory??[]).filter(x=>x.facility_ref===d.id).length,installed:inst.filter(i=>(owned(s).get(i.key)?.facility_ref)===d.id).length}));}
  /** GM Setup: settings only (HQ-02). Guild Rank moved to the Facilities tab, player rooms to Personal Quarters. */
  management(s){if(!game.user.isGM)return '';
  const ruleTable=s.config.rank_rules.map(r=>`<tr><th scope="row" class="is-num">${r.rank}</th><td><input type="number" min="0" max="100" name="slots_${r.rank}" value="${r.shared_facility_slots}" aria-label="Rank ${r.rank} shared slots"></td><td><input type="number" min="0" max="100" name="orders_${r.rank}" value="${r.orders_per_downtime}" aria-label="Rank ${r.rank} orders per downtime"></td></tr>`).join('');
@@ -596,6 +596,40 @@ ${gm?`<h4>Hirelings (GM)</h4><p>Add hirelings imported in General Manager to the
    await request('set_rank',{rank});return;
  }
  if(op==='unlock-facility'){if(await request('unlock_facility',{facility_ref:btn.dataset.id}))ui.notifications?.info?.('Facility unlocked. Select Acquire +1 to obtain an installable copy.');return;}
+ if(op==='lock-facility'){
+   if(!game.user.isGM)return allowedOpsError('GM only.');
+   const def=facilities(s).get(btn.dataset.id);if(!def)return;
+   const src=unlockSources(s,def.id),rank=s.core?.guild_state?.rank;
+   if(src.now.length)return allowedOpsError(`${def.name} is unlocked by Guild Rank ${src.now[0]}. Lower the guild rank or take it off that rank's unlock list in GM Setup.`);
+   if(facilityCopies(s,def.id).length)return allowedOpsError(`${def.name} still has copies. Remove them first with Remove copy….`);
+   const lines=[`${def.name} goes back to Locked. It can no longer be acquired until you unlock it again.`,
+    src.later.length?`Guild Rank ${src.later[0]} also unlocks it, so it will unlock again when the guild reaches rank ${src.later[0]} (the guild is rank ${rank} now).`:'']. filter(Boolean);
+   if(!await confirmDanger(lines.join('\n'),{title:`Lock ${def.name} again?`,yes:'Lock again'}))return;
+   if(await request('lock_facility',{facility_ref:def.id}))ui.notifications?.info?.(`${def.name} is locked again.`);
+   return;
+ }
+ if(op==='remove-copy'){
+   if(!game.user.isGM)return allowedOpsError('GM only.');
+   const def=facilities(s).get(btn.dataset.id);if(!def)return;
+   const copies=facilityCopies(s,def.id);if(!copies.length)return allowedOpsError(`${def.name} has no copy to remove.`);
+   const where=c=>!c.room_key?'Not placed in a room':c.room_kind==='shared'?'Installed in the shared Guildhall':`Installed in ${game.users.get(c.owner_user_id)?.name||'a player'}'s room`;
+   const label=(c,i)=>`Copy ${i+1} of ${copies.length} · ${where(c)}${c.staffed?` · ${plural(c.staffed,'hireling')} stationed`:''}`;
+   let pick=copies[0];
+   if(copies.length>1){
+    const choice=await choiceDialog(`Remove which copy of ${def.name}?`,`<p>Copies that are not placed are listed first.</p>`,copies.map((c,i)=>({action:`copy:${i}`,label:label(c,i),default:i===0})));
+    if(!choice)return;pick=copies[Number(choice.slice(5))];if(!pick)return;
+   }
+   const lines=[`One copy of ${def.name} is removed. The facility stays in the catalog and stays unlocked.`];
+   if(pick.room_key){
+    lines.push(`${where(pick)}: it is taken out of the room and its position is lost.`);
+    lines.push(pick.staffed?`${plural(pick.staffed,'hireling')} stationed there ${pick.staffed===1?'is':'are'} unassigned and stay${pick.staffed===1?'s':''} on the roster.`:'Its staffing slots are cleared.');
+   }else lines.push('It is not placed in any room.');
+   if(copies.length===1)lines.push(`This is the last copy, so ${def.name} goes back to Unlocked.`);
+   if(!await confirmDanger(lines.join('\n'),{title:`Remove copy of ${def.name}?`,yes:'Remove copy'}))return;
+   const payload=pick.room_key?this.withRevision(s,pick.room_key,{key:pick.key}):{key:pick.key};
+   if(await request('remove_copy',payload)){this.selectedCopy===pick.key&&(this.selectedCopy='');ui.notifications?.info?.(`Removed a copy of ${def.name}.`);}
+   return;
+ }
  if(op==='acquire'){if(await request('acquire',{facility_ref:btn.dataset.id,key:idKey()}))ui.notifications?.info?.('Facility copy acquired. Find it in Guildhall Builder → Available Facilities, then Edit Guildhall to install.');return;}
  if(op==='copy-id'){const id=btn.dataset.copyId||'';try{await navigator.clipboard.writeText(id);ui.notifications?.info?.('Copied to the clipboard.');}catch{ui.notifications?.warn?.('Could not copy. Select the text and copy it by hand.');}return;}
  if(op==='open-manager'){const api=managerApi();if(api)await api.open();return;}

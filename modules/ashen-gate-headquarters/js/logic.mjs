@@ -201,6 +201,20 @@ export function freeSpot(s,roomKey,width,height){
  for(let y=0;y+height<=dims.height;y++)for(let x=0;x+width<=dims.width;x++){const c={x,y,width,height};if(!others.some(o=>collision(c,o)))return {x,y};}
  return null;
 }
+/** Why a facility is unlocked (0.20.0): {manual, now: ranks (<= current) whose list names it, later: higher ranks whose list names it}. */
+export function unlockSources(s,ref){
+ const level=s.core?.guild_state?.rank??1,ranks=(s.config?.rank_rules??[]).filter(r=>(r.unlock_refs??[]).includes(ref)).map(r=>r.rank);
+ return {manual:(s.config?.manual_unlock_refs??[]).includes(ref),now:ranks.filter(r=>r<=level),later:ranks.filter(r=>r>level)};
+}
+/** Owned copies of a facility with where each one is: [{key, room_key|null, room_kind|null, owner_user_id|null, staffed}], uninstalled first. */
+export function facilityCopies(s,ref){
+ const st=site(s);
+ return (s.inventory??[]).filter(c=>c.facility_ref===ref).map(c=>{
+  const ins=st?.installations.find(i=>i.key===c.key),room=ins&&st.rooms.find(r=>r.key===ins.room_key);
+  return {key:c.key,stage_key:c.stage_key,room_key:ins?.room_key??null,room_kind:ins?(room?.kind??'shared'):null,owner_user_id:room?.owner_user_id??null,
+   staffed:ins?st.staffing_slots.filter(x=>x.installation_key===c.key&&x.occupant_hireling_ref).length:0};
+ }).sort((a,b)=>(a.room_key?1:0)-(b.room_key?1:0)||a.key.localeCompare(b.key));
+}
 export const activeLock = (s, now=Date.now()) => s.editor_lease && s.editor_lease.until>now ? s.editor_lease : null;
 function requireGM(actor){if(!actor?.isGM)throw Error("GM authorization required.");}
 function allowedToEdit(actor,s,roomKey,now){
@@ -262,6 +276,26 @@ export function applyOperation(prior,actor,op,payload={},now=Date.now()){
    requireGM(actor);if(!facilities(s).has(payload.facility_ref))throw Error("Unknown facility.");
    if(!s.config.manual_unlock_refs.includes(payload.facility_ref))s.config.manual_unlock_refs.push(payload.facility_ref);
    updateUnlocks(s);
+  }else if(op==="lock_facility"){
+   // 0.20.0: take an unlock back. Refused while any copy is owned. Rank unlocks are not overridden: a facility that the current guild rank
+   // unlocks stays unlocked (change the rank table or the rank); a manual unlock that a higher rank also names unlocks again at that rank.
+   requireGM(actor);const ref=payload.facility_ref,def=facilities(s).get(ref);if(!def)throw Error("Unknown facility.");
+   const src=unlockSources(s,ref),copies=(s.inventory??[]).filter(c=>c.facility_ref===ref).length;
+   if(copies)throw Error(`${def.name} has ${copies===1?'1 copy':`${copies} copies`} owned. Remove ${copies===1?'it':'them'} first (Remove copy…), then lock it again.`);
+   if(src.now.length)throw Error(`${def.name} is unlocked by Guild Rank ${src.now[0]}, so it cannot be locked at rank ${s.core.guild_state.rank}. Lower the guild rank or take it off that rank's unlock list in GM Setup.`);
+   if(!src.manual)return s; // already locked: nothing to do
+   s.config.manual_unlock_refs=s.config.manual_unlock_refs.filter(x=>x!==ref);updateUnlocks(s);
+  }else if(op==="remove_copy"){
+   // 0.20.0: remove one owned copy. An installed copy is taken out of its room like Uninstall (its staffing slots go, stationed hirelings are
+   // unassigned and stay on the roster, room/shared revision bumps). The definition, the unlock and other copies are untouched.
+   requireGM(actor);const key=safeText(payload.key,"copy key",64);
+   const record=s.inventory.find(x=>x.key===key);if(!record)return s; // already gone: nothing to do
+   const found=st.installations.find(i=>i.key===key);
+   if(found){
+    st.installations=st.installations.filter(x=>x.key!==key);st.staffing_slots=st.staffing_slots.filter(x=>x.installation_key!==key);
+    const room=st.rooms.find(r=>r.key===found.room_key);if(room?.kind==='personal')room.revision++;else st.shared_revision++;
+   }
+   s.inventory=s.inventory.filter(x=>x.key!==key);
   }else if(op==="acquire"){
    requireGM(actor);ensureCurrentUnlocked(s,payload.facility_ref);
    if(!facilities(s).has(payload.facility_ref))throw Error("Unknown facility.");
