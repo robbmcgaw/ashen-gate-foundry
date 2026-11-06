@@ -219,14 +219,16 @@ function hpEditor(hp) {
 function hitDiceHtml(h, off) {
   const rests = canSee('rest'), restHidden = hiddenReason('rest');
   const restTip = what => `${what}${restHidden && rests ? ` (hidden from players: ${restHidden})` : ''}`;
-  const restBtns = rests ? `${btn('rest', '', {kind: 'ghost', extra: 'agch-restbtn', icon: 'fa-solid fa-mug-hot', data: {type: 'short'}, title: restTip('Short Rest (dnd5e dialog: spend hit dice)'), disabled: off})}${btn('rest', '', {kind: 'ghost', extra: 'agch-restbtn', icon: 'fa-solid fa-campground', data: {type: 'long'}, title: restTip('Long Rest (dnd5e dialog)'), disabled: off})}${restHidden ? '<i class="fa-solid fa-eye-slash agch-muted" aria-hidden="true"></i>' : ''}` : '';
+  // 0.76.11: presentation only. Two labelled buttons in one bordered group (24px targets, 13px text) that sits beside the
+  // hit dice badge and wraps to its own row when the block is narrow; the hit dice badge no longer carries buttons.
+  const restBtns = rests ? `<span class="agch-rest" role="group" aria-label="Rest">${btn('rest', 'Short', {kind: 'ghost', extra: 'agch-restbtn', icon: 'fa-solid fa-mug-hot', data: {type: 'short'}, title: restTip('Short Rest (dnd5e dialog: spend hit dice)'), disabled: off})}${btn('rest', 'Long', {kind: 'ghost', extra: 'agch-restbtn', icon: 'fa-solid fa-campground', data: {type: 'long'}, title: restTip('Long Rest (dnd5e dialog)'), disabled: off})}${restHidden ? `<span class="agch-rest__hidden agch-muted" data-tooltip="${esc(`Hidden from players: ${restHidden}`)}"><i class="fa-solid fa-eye-slash" aria-hidden="true"></i><span class="ag-sr-only">Hidden from players</span></span>` : ''}</span>` : '';
   const hd = h.hd ? `<span class="agch-hd" data-tooltip="Hit Dice left${off ? '' : ' (right-click to configure)'}"${off ? '' : configAttrs('hitDice')}><i class="fa-solid fa-dice-d20" aria-hidden="true"></i><span class="ag-sr-only">Hit Dice</span> <b>${h.hd.value} / ${h.hd.max}</b></span>` : '';
-  return hd || restBtns ? `<span class="ag-badge agch-pill agch-pill--hd">${hd}${restBtns}</span>` : '';
+  return `${hd ? `<span class="ag-badge agch-pill agch-pill--hd">${hd}</span>` : ''}${restBtns}`;
 }
-/** Exhaustion on one line: a skull, − level +. */
+/** Exhaustion on one line: a skull, the word, then a compact stepper (minus, level, plus), each button a 24px target. */
 function exhaustionHtml(h, off) {
   const exh = h.exhaustion;
-  return `<span class="ag-badge agch-pill agch-pill--exh${exh.value ? ' is-on' : ''}" data-tooltip="Exhaustion ${exh.value} of ${exh.max}"><i class="fa-solid fa-skull" aria-hidden="true"></i><span class="ag-sr-only">Exhaustion</span>${btn('exhaustion', '', {kind: 'ghost', icon: 'fa-solid fa-minus', data: {step: -1}, title: 'Reduce exhaustion', disabled: off || exh.value <= 0})}<b>${exh.value}</b>${btn('exhaustion', '', {kind: 'ghost', icon: 'fa-solid fa-plus', data: {step: 1}, title: 'Increase exhaustion', disabled: off || exh.value >= exh.max})}</span>`;
+  return `<span class="ag-badge agch-pill agch-pill--exh${exh.value ? ' is-on' : ''}" data-tooltip="Exhaustion ${exh.value} of ${exh.max}"><i class="fa-solid fa-skull" aria-hidden="true"></i><span class="agch-exh__label">Exhaustion</span><span class="agch-stepper" role="group" aria-label="Exhaustion level">${btn('exhaustion', '', {kind: 'ghost', icon: 'fa-solid fa-minus', data: {step: -1}, title: 'Reduce exhaustion', disabled: off || exh.value <= 0})}<b aria-label="Level ${exh.value} of ${exh.max}">${exh.value}</b>${btn('exhaustion', '', {kind: 'ghost', icon: 'fa-solid fa-plus', data: {step: 1}, title: 'Increase exhaustion', disabled: off || exh.value >= exh.max})}</span></span>`;
 }
 
 /**

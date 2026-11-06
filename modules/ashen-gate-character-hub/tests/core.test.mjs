@@ -133,7 +133,7 @@ test('sheet renders header, tabs and Open native sheet; observers get a view-onl
   assert.doesNotMatch(html, /data-edit="hp\./, 'no HP text inputs; the bar opens the editor');
   assert.match(html, /agch-hp__text">20 \/ 24 HP <span class="agch-hp__temptext">\(\+5 TEMP\)<\/span>/);
   assert.match(html, /data-action="hp-damage"[\s\S]*data-hp-amount[\s\S]*data-action="hp-heal"/, 'minus, amount, plus');
-  assert.match(html, /agch-hp__row">[\s\S]*Hit Dice<\/span> <b>2 \/ 3<\/b>[\s\S]*fa-skull[\s\S]*Exhaustion<\/span>[\s\S]*<b>1<\/b>/, 'hit dice and exhaustion (skull, − n +) sit under the HP bar');
+  assert.match(html, /agch-hp__row">[\s\S]*Hit Dice<\/span> <b>2 \/ 3<\/b>[\s\S]*fa-skull[\s\S]*Exhaustion<\/span>[\s\S]*<b aria-label="Level 1 of \d+">1<\/b>/, 'hit dice and exhaustion (skull, − n +) sit under the HP bar');
   assert.match(html, /agch-ac__value">15</);
   assert.match(html, /id="agch-tabpanel-tab-overview" data-action="hub-tab" data-tab="overview" data-ag-always aria-selected="true" aria-controls="agch-tabpanel" tabindex="0" class="agch-rail__tab active" aria-label="Overview" data-tooltip="Overview" data-tooltip-direction="LEFT"><i class="fa-solid fa-user" aria-hidden="true"><\/i><span class="agch-rail__label" aria-hidden="true">Overview<\/span>/, 'CH-01: the name shows beside the icon');
   assert.match(html, /data-tab="combat" data-ag-always aria-selected="false" aria-controls="agch-tabpanel" tabindex="-1"/, 'CH-20: one Tab stop, every tab controls the panel');

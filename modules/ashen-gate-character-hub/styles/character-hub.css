@@ -309,12 +309,21 @@
 /* Hit dice, exhaustion and resources: kit badges with small buttons inside */
 .agch-app .agch-pill { gap: var(--ag-space-1); font-variant-numeric: tabular-nums; }
 .agch-app .agch-pill b { color: var(--ag-text); font-weight: 600; }
-.agch-app .agch-pill .ag-btn { min-height: 0; height: auto; padding: 0 var(--ag-space-1); border: 0; background: none; }
-.agch-app .agch-pill .agch-restbtn { color: var(--ag-accent); }
+.agch-app .agch-pill .ag-btn { border: 0; background: none; }
+/* 0.76.11: rest group and exhaustion stepper. Every button is a 24px target (--ag-control-h-sm) with 13px text or an icon;
+   the groups are separate flex items of .agch-hp__row, so they wrap to a second row when the block is narrow. */
+.agch-app .agch-rest { display: inline-flex; align-items: center; gap: var(--ag-space-1); padding: var(--ag-space-1); border: 1px solid var(--ag-border); border-radius: var(--ag-radius-control); background: var(--ag-surface-sunken); }
+.agch-app .agch-rest .agch-restbtn { min-height: var(--ag-control-h-sm); gap: var(--ag-space-1); padding: 0 var(--ag-space-2); font-size: var(--ag-text-xs); font-weight: 600; color: var(--ag-accent-ink); white-space: nowrap; }
+.agch-app .agch-rest .agch-restbtn:hover:not(:disabled) { color: var(--ag-text); }
+.agch-app .agch-rest__hidden { display: inline-flex; align-items: center; padding: 0 var(--ag-space-1); }
+.agch-app .agch-pill--exh { padding-block: 0; padding-inline: var(--ag-space-3) var(--ag-space-1); }
+.agch-app .agch-exh__label { color: var(--ag-muted); }
+.agch-app .agch-stepper { display: inline-flex; align-items: center; }
+.agch-app .agch-stepper .ag-btn { width: var(--ag-control-h-sm); min-width: var(--ag-control-h-sm); min-height: var(--ag-control-h-sm); height: var(--ag-control-h-sm); padding: 0; justify-content: center; border-radius: 50%; }
 .agch-app .agch-hd { display: inline-flex; align-items: center; gap: var(--ag-space-1); }
 .agch-app .agch-pill--hd i, .agch-app .agch-pill--exh > i { color: var(--ag-muted); }
 .agch-app .agch-pill--exh.is-on > i { color: var(--ag-danger); }
-.agch-app .agch-pill--exh b { min-width: 1ch; text-align: center; }
+.agch-app .agch-pill--exh b { min-width: 2ch; text-align: center; }
 .agch-app .agch-foot { display: flex; flex-wrap: wrap; gap: var(--ag-space-1); align-items: center; }
 
 /* Strain (Ashen Gate | Cinders), under hit points: a kit meter with its number beside it */

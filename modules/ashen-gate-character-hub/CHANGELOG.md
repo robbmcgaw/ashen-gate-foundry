@@ -1,3 +1,7 @@
+## 0.76.11 — 2026-11-06
+
+Hit point block: the Short and Long rest buttons and the exhaustion minus and plus buttons are now 24 px targets (they were 14 to 18 px tall). Rests are one labelled group (Short, Long) beside the hit dice, exhaustion shows its word and a compact minus, level, plus stepper, and either group wraps to its own row when the window is narrow. Nothing is hidden in a menu. Behaviour, permissions and saved data are unchanged.
+
 ## 0.76.10 — 2026-11-06
 
 Shared UI kit 2.5.1: inline code is never smaller than 13 px, segmented buttons are 24 px tall, radio buttons have a clearly visible ring in every skin, and a stacked list and detail follows the window width. No settings or saved data change.
