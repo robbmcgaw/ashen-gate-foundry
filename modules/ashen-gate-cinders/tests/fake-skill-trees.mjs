@@ -49,7 +49,6 @@ export function fakeSkillTrees({trees,worldItem,hooks}){
       setAccount:async(actor,treeId,account)=>{gmOnly();stats.setAccount++;const t=byId(treeId);const a=clean(account);const r=await syncItems(actor,t,a.unlocks);await write(actor,t,a);return r;},
       grants:actor=>{if(!game.user.isGM&&!actor.isOwner)throw Error('Actor access denied');
         return actor.items.map(i=>({item:i,tag:grantOf(i)})).filter(x=>x.tag).map(({item,tag})=>({itemId:item.id,perkId:tag.perkId,treeId:tag.treeId,nodeId:tag.nodeId,wallet:tag.wallet}));},
-      legacyData:()=>{gmOnly();return clone(api.legacy??{registry:null,settings:{strainConfig:null,maxCindersPerActor:null,initialCinderPoints:null},pointers:[]});}
     }
   };
   return {api,accounts,stats,seed:(actor,treeId,account)=>accounts.set(key(actor,treeId),clean(account))};

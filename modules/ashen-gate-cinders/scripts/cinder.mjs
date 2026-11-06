@@ -325,6 +325,7 @@ export function normalizeInstance(raw) {
     lastBearer: typeof r.lastBearer === 'string' ? r.lastBearer : null,
     progression: cleanAccount(r.progression), firstBoundAt: Number(r.firstBoundAt) || null,
     createdAt: Number(r.createdAt) || 0, revision: int(r.revision) && r.revision >= 0 ? r.revision : 0,
+    // Nothing reads this any more; it is kept so records saved by the old Move tool are not changed on the next save.
     migratedFrom: plain(r.migratedFrom) ? {actorId: String(r.migratedFrom.actorId ?? ''), at: Number(r.migratedFrom.at) || 0} : null,
     // 0.3.0. Records saved before sockets have none: that reads as no item attached, default count, unlocked.
     sockets: normalizeSockets(r.sockets),
@@ -409,27 +410,5 @@ export function withProgression(registry, actorId, definitionId, account) {
   if (!inst) return {registry, instance: null};
   const next = {...inst, progression: cleanAccount(account), revision: inst.revision + 1};
   return {registry: replace(registry, next), instance: next};
-}
-const hasProgress = a => {const c = cleanAccount(a); return c.awarded > 0 || c.unlocks.length > 0;};
-/**
- * Dry run: turn per-character Cinder progress (progressV2['cinder:MUT-*'] from before 0.16.0) into Cinders bound to that character.
- * actors: [{actorId, name, accounts}] where accounts is the progressV2 record. Never writes.
- */
-export function planMigration(registry, actors, {max = 1} = {}) {
-  const rows = [];
-  for (const a of arr(actors)) for (const [key, account] of Object.entries(plain(a.accounts) ? a.accounts : {})) {
-    if (!key.startsWith('cinder:') || !hasProgress(account)) continue;
-    const definitionId = key.slice(7);
-    if (!REF.test(definitionId)) continue;
-    const base = {actorId: a.actorId, name: a.name ?? a.actorId, definitionId, account: cleanAccount(account)};
-    if (bearerInstance(registry, a.actorId, definitionId)) {rows.push({...base, action: 'skip', reason: 'Already a Cinder bound to this character.'}); continue;}
-    // A Cinder of this kind that this character bore or was migrated from: the progress is its copy, not older data.
-    if (registry.instances.some(i => i.definitionId === definitionId && (i.lastBearer === a.actorId || i.migratedFrom?.actorId === a.actorId))) {
-      rows.push({...base, action: 'skip', reason: 'This progress belongs to a Cinder this character bore; it is already a Cinder.'}); continue;
-    }
-    const held = boundTo(registry, a.actorId).length + rows.filter(r => r.actorId === a.actorId && r.action === 'create').length;
-    rows.push({...base, action: 'create', reason: held >= max ? `Creates a bound Cinder; the character then bears more than the limit of ${max}. Review in the Cinders tab.` : 'Creates a Cinder bound to this character with this progress. No starting point is added.'});
-  }
-  return rows;
 }
 

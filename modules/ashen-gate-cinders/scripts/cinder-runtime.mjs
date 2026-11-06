@@ -2,7 +2,7 @@
  * Records live in this module's GM-only Journal. A bearer's progress is written to their Cinder tree through Skill Trees' public
  * api.accounts (ag-tree-accounts/1), so the tree window keeps working; Skill Trees knows nothing about Cinders. */
 import {CINDER_CONTRACT,CINDER_WALLET_CAP,cleanAccount,normalizeRegistry,createInstance,bindInstance,unbindInstance,transferInstance,withProgression,boundTo,bearerInstance,
-  planMigration,powerBlock,availableModes,planPush,resolveBackfire,categoriesFor,backfireBlock,effectProblem,collectModifiers,validateDefinition,
+  powerBlock,availableModes,planPush,resolveBackfire,categoriesFor,backfireBlock,effectProblem,collectModifiers,validateDefinition,
   MODIFIER_CONTRACT,MODIFIER_SCOPE,MODIFIER_TARGETS,validateModifiers,blockModifiers,isLevelBackup,LEVEL_BACKUP_MESSAGE,definitionArt,definitionStages,isPushable} from './cinder.mjs';
 import {SLOT_KIND,SLOT_LABEL,bearerItemsOf,bearerTag,planBearerItems,bearerItemData,playerUpdateProblem} from './bearer-items.mjs';
 import {SOCKETS_CONTRACT,SOCKETS_HOOK,MAX_SOCKETS,normalizeSockets,socketMirror,socketPlan,applySocketOp,withoutItem} from './sockets.mjs';
@@ -79,7 +79,7 @@ export function createCinders(deps){
   const changed=(kind,instance,extra={})=>Hooks.callAll(CINDER_HOOK,{kind,instanceId:instance.instanceId,definitionId:instance.definitionId,actorId:instance.bearer?.actorId??null,...extra});
   const socketsChanged=(kind,instance,actorId,extra={})=>Hooks.callAll(SOCKETS_HOOK,{kind,hostKind:'cinder',instanceId:instance.instanceId,definitionId:instance.definitionId,actorId,...extra});
   const itemOf=(actor,id)=>id?actor?.items?.get?.(id)??[...(actor?.items??[])].find(i=>i.id===id)??null:null;
-  /** The item's marker (flags.<module>.attachedTo = {instanceId, slot}, null when detached). The registry is the truth; Repair fixes markers. */
+  /** The item's marker (flags.<module>.attachedTo = {instanceId, slot}, null when detached). The registry is the truth; Check reports markers that disagree. */
   const markerOf=item=>item?.flags?.[module]?.attachedTo??null;
   async function setMarker(item,value){if(item&&JSON.stringify(markerOf(item))!==JSON.stringify(value))await item.setFlag(module,'attachedTo',value);}
   async function clearMarkers(actor,entries){for(const a of entries??[])await setMarker(itemOf(actor,a.itemId),null);}
@@ -129,15 +129,15 @@ export function createCinders(deps){
   }
   const bearerSync=(actor,registry)=>syncBearerItems(actor,registry).catch(error=>({done:[],problems:[`${actor.name}: ${error?.message??error}`]}));
   const WHY={duplicate:'a second copy','replaced':'the Cinder now gives another power','not on the Cinder':'the Cinder gives none','not borne':'does not bear that Cinder'};
-  /** Check rows: bearer items missing (repairable when the source is in the world), extra copies, sources missing or of the wrong kind. */
+  /** Check rows: bearer items missing , extra copies, sources missing or of the wrong kind. */
   function bearerReport(registry){
     const rows=[];
     for(const actor of playable()){
       const plan=planBearerItems(taggedOn(actor),bearerWant(registry,actor.id));
       for(const c of plan.create){const src=bearerSource(c.sourceId,c.slot),name=definitionName(c.definitionId);
         rows.push(src.problem?{instanceId:c.instanceId,name,actorId:actor.id,text:`${actor.name}: ${src.problem}`}
-          :{instanceId:c.instanceId,name,actorId:actor.id,repair:true,text:`${actor.name} is missing this Cinder's ${SLOT_LABEL[c.slot].toLowerCase()}.`});}
-      for(const r of plan.remove)rows.push({instanceId:r.instanceId,name:itemOf(actor,r.id)?.name??'Bearer item',actorId:actor.id,repair:true,
+          :{instanceId:c.instanceId,name,actorId:actor.id,text:`${actor.name} is missing this Cinder's ${SLOT_LABEL[c.slot].toLowerCase()}.`});}
+      for(const r of plan.remove)rows.push({instanceId:r.instanceId,name:itemOf(actor,r.id)?.name??'Bearer item',actorId:actor.id,
         text:`${actor.name} has an extra ${SLOT_LABEL[r.slot].toLowerCase()} item (${WHY[r.why]??r.why}).`});
     }
     return rows;
@@ -158,10 +158,10 @@ export function createCinders(deps){
     requireGM();if(!actor)throw Error('Choose a character');notBackup(actor);accounts();
     return withRegistry(async()=>{
       const {registry,instance,initialAwarded}=bindInstance(readRegistry(),instanceId,actor.id,{max:setting(MAX_CINDERS_SETTING),at:Date.now(),initialPoints:game.settings.get(module,INITIAL_POINTS_SETTING)??1});
-      if(hasProgress(actor,instance.definitionId))throw Error(`${actor.name} already has progress on this Cinder's tree from before Cinders. Use Move existing Cinder progress first.`);
+      if(hasProgress(actor,instance.definitionId))throw Error(`${actor.name} already has progress on this Cinder's tree that no Cinder holds.`);
       try{await writeBearer(actor,instance);await saveRegistry(registry);}
       catch(error){await clearBearer(actor,instance).catch(e=>console.error(`[${module}] Could not undo bind`,e));throw error;}
-      // 0.10.0: the signature ability and passive. A missing source never undoes the bind; Manage → Check names it, Repair gives it later.
+      // 0.10.0: the signature ability and passive. A missing source never undoes the bind; Manage → Check names it; rehook (Hub Restore) gives it later.
       const bearerItems=await bearerSync(actor,registry);
       changed('bind',instance);return {instance,initialAwarded,bearerItems};
     });
@@ -171,7 +171,7 @@ export function createCinders(deps){
     requireGM();if(!toActor)throw Error('Choose a character');notBackup(toActor);accounts();
     return withRegistry(async()=>{
       const {registry,instance,from,detached}=transferInstance(readRegistry(),instanceId,toActor.id,{max:setting(MAX_CINDERS_SETTING),at:Date.now()});
-      if(hasProgress(toActor,instance.definitionId))throw Error(`${toActor.name} already has progress on this Cinder's tree from before Cinders. Use Move existing Cinder progress first.`);
+      if(hasProgress(toActor,instance.definitionId))throw Error(`${toActor.name} already has progress on this Cinder's tree that no Cinder holds.`);
       // New bearer first, then the record, then the old bearer: an interruption never leaves the Cinder with nobody.
       try{await writeBearer(toActor,instance);await saveRegistry(registry);}
       catch(error){await clearBearer(toActor,instance).catch(e=>console.error(`[${module}] Could not undo transfer`,e));throw error;}
@@ -253,51 +253,6 @@ export function createCinders(deps){
     const mine=readRegistry().instances.filter(i=>i.definitionId===check.sourceRef);
     if(mine.length&&!mine.some(i=>i.bearer?.actorId===check.actorId))check.blocked=`${check.actorName||'This character'} does not bear this Cinder. Bind or transfer it in Cinders → Manage first.`;
   }
-  function migrationPlan(){
-    requireGM();
-    const acc=accounts(),cinderTrees=(trees().api?.listTrees?.()??[]).filter(t=>t.provider?.kind==='cinder_milestone'&&t.sourceRef);
-    const actors=playable().map(a=>({actorId:a.id,name:a.name,accounts:Object.fromEntries(cinderTrees.map(t=>[walletOf(t.sourceRef),acc.account(a,t.id)]))}));
-    return planMigration(readRegistry(),actors,{max:setting(MAX_CINDERS_SETTING)});
-  }
-  /** Turn per-character Cinder tree progress (no Cinder yet) into Cinders bound to that character. Items stay; safe to run again. */
-  async function migrate({dryRun=true}={}){
-    requireGM();
-    const rows=migrationPlan();
-    if(dryRun)return rows;
-    return withRegistry(async()=>{
-      let registry=readRegistry();
-      for(const row of rows.filter(r=>r.action==='create')){
-        const instanceId=`cinst_${foundry.utils.randomID(16)}`,at=Date.now();
-        ({registry}=createInstance(registry,row.definitionId,{instanceId,at}));
-        registry.instances=registry.instances.map(i=>i.instanceId===instanceId?{...i,progression:row.account,migratedFrom:{actorId:row.actorId,at}}:i);
-        // max: Infinity; going over the limit is reported in the plan, not refused (nothing is taken away).
-        ({registry}=bindInstance(registry,instanceId,row.actorId,{max:Infinity,at,initialPoints:0}));
-        const actor=actorById(row.actorId);
-        if(actor)await setPointers(actor,[...pointersOf(actor).filter(p=>p.definitionId!==row.definitionId),{instanceId,definitionId:row.definitionId,name:definitionName(row.definitionId)}]);
-        row.instanceId=instanceId;
-      }
-      await saveRegistry(registry);
-      return rows;
-    });
-  }
-  /** One-time adopt of what Skill Trees 0.15.0/0.16.0 saved (Cinder records, bearer pointers). Re-runnable: ids already here are skipped. */
-  async function adoptLegacy(){
-    requireGM();
-    const t=trees();if(t.status!=='ok'||typeof t.accounts.legacyData!=='function')return {instances:0,pointers:0};
-    const legacy=t.accounts.legacyData();
-    return withRegistry(async()=>{
-      const registry=readRegistry(),known=new Set(registry.instances.map(i=>i.instanceId));
-      const incoming=normalizeRegistry(legacy.registry).instances.filter(i=>!known.has(i.instanceId));
-      if(incoming.length)await saveRegistry({...registry,instances:[...registry.instances,...incoming]});
-      let pointers=0;
-      for(const {actorId,pointers:list} of legacy.pointers??[]){
-        const actor=actorById(actorId);if(!actor)continue;
-        const have=new Set(pointersOf(actor).map(p=>p.instanceId)),add=(Array.isArray(list)?list:[]).filter(p=>p?.instanceId&&!have.has(p.instanceId));
-        if(add.length){await setPointers(actor,[...pointersOf(actor),...add]);pointers+=add.length;}
-      }
-      return {instances:incoming.length,pointers};
-    });
-  }
   /** GM check: bearers that no longer exist, tree accounts out of date, Cinder powers on the wrong character. Read-only. */
   function report(){
     requireGM();
@@ -309,36 +264,17 @@ export function createCinders(deps){
       if(inst.bearer&&!actor)rows.push({instanceId:inst.instanceId,name,text:'Its bearer is not in this world.'});
       if(actor&&tree){
         const mirror=cleanAccount(t.accounts.account(actor,tree.id));
-        if(JSON.stringify(mirror.unlocks)!==JSON.stringify(inst.progression.unlocks)||mirror.awarded!==inst.progression.awarded)rows.push({instanceId:inst.instanceId,name,repair:true,text:`${actor.name}'s tree progress differs from the Cinder.`});
+        if(JSON.stringify(mirror.unlocks)!==JSON.stringify(inst.progression.unlocks)||mirror.awarded!==inst.progression.awarded)rows.push({instanceId:inst.instanceId,name,text:`${actor.name}'s tree progress differs from the Cinder.`});
       }
     }
     for(const actor of playable())for(const g of t.accounts.grants(actor)){
       if(!g.wallet?.startsWith('cinder:'))continue;const definitionId=g.wallet.slice(7);
       if(registry.instances.some(i=>i.definitionId===definitionId)&&!bearerInstance(registry,actor.id,definitionId))
-        rows.push({instanceId:null,name:actor.items?.get?.(g.itemId)?.name??'Cinder power',actorId:actor.id,repair:true,text:`${actor.name} has a Cinder power but does not bear that Cinder.`});
+        rows.push({instanceId:null,name:actor.items?.get?.(g.itemId)?.name??'Cinder power',actorId:actor.id,text:`${actor.name} has a Cinder power but does not bear that Cinder.`});
     }
     rows.push(...socketReport(registry));
     return rows;
   }
-  /** Repair what report() flags: bearers' tree progress rewritten from the Cinder; Cinder progress taken off non-bearers; (0.10.0) missing
-   * bearer items given and extra copies removed (the re-runnable "give missing bearer items" step for Cinders bound before 0.10.0). Never changes a Cinder. */
-  async function repair(){
-    requireGM();
-    const acc=accounts();
-    return withRegistry(async()=>{
-      const registry=readRegistry(),done=[];
-      for(const actor of playable()){const r=await bearerSync(actor,registry);done.push(...r.done,...r.problems);}
-      for(const inst of registry.instances){const actor=inst.bearer?actorById(inst.bearer.actorId):null,tree=cinderTree(inst.definitionId);if(!actor||!tree)continue;
-        const r=await acc.setAccount(actor,tree.id,inst.progression);if(r.given.length||r.removed.length)done.push(`${actor.name}: ${[...r.given.map(x=>`+${x}`),...r.removed.map(x=>`−${x}`)].join(', ')}`);}
-      for(const actor of playable()){
-        const stray=new Set(acc.grants(actor).filter(g=>g.wallet?.startsWith('cinder:')).map(g=>g.wallet.slice(7)).filter(d=>registry.instances.some(i=>i.definitionId===d)&&!bearerInstance(registry,actor.id,d)));
-        for(const d of stray){const tree=cinderTree(d);if(!tree)continue;const r=await acc.setAccount(actor,tree.id,emptyAccount());done.push(`${actor.name}: removed ${r.removed.join(', ')}`);}
-      }
-      done.push(...await socketRepair(registry));
-      return done;
-    });
-  }
-
   // ---- What a character can do (the bearer's owner can read it from the Items on the sheet; the GM re-checks on Push) ----
   /** Unlocked Cinder powers of one Cinder, from the perk Items Skill Trees gave: [{powerId, name, nodeId, item, power}]. */
   function sheetPowers(actor,definitionId){
@@ -564,7 +500,7 @@ export function createCinders(deps){
         if(op.kind!=='detach')await setMarker(itemOf(actor,op.itemId),{instanceId,slot:r.slot});
       }catch(error){after.push(String(error?.message??error));}
       socketsChanged(op.kind,updated,actor.id,{slot:r.slot});if(moved)socketsChanged('detach',moved,moved.bearer?.actorId??null);
-      if(after.length)ui.notifications?.warn?.(`Cinder socket saved, but updating the character failed (${after[0]}). Run Cinders → Manage → Check → Repair….`);
+      if(after.length)ui.notifications?.warn?.(`Cinder socket saved, but updating the character failed (${after[0]}). Cinders → Manage → Check lists what differs.`);
       return {changed:true,slot:r.slot};
     });
   }
@@ -769,38 +705,17 @@ export function createCinders(deps){
       const name=definitionName(inst.definitionId),p=pointerFor(actor,inst.instanceId);
       if(p&&JSON.stringify(normalizeSockets(p.sockets).attached.map(({slot,itemId})=>[slot,itemId]))!==JSON.stringify(inst.sockets.attached.map(({slot,itemId})=>[slot,itemId]))||
         (p&&(normalizeSockets(p.sockets).locked!==inst.sockets.locked||normalizeSockets(p.sockets).count!==inst.sockets.count)))
-        rows.push({instanceId:inst.instanceId,name,repair:true,text:`${actor.name}'s copy of this Cinder's sockets differs from the Cinder.`});
-      if(p&&artSig(p)!==artSig(artCopy(inst)))rows.push({instanceId:inst.instanceId,name,repair:true,text:`${actor.name}'s copy of this Cinder's art differs from the Cinder.`});
+        rows.push({instanceId:inst.instanceId,name,text:`${actor.name}'s copy of this Cinder's sockets differs from the Cinder.`});
+      if(p&&artSig(p)!==artSig(artCopy(inst)))rows.push({instanceId:inst.instanceId,name,text:`${actor.name}'s copy of this Cinder's art differs from the Cinder.`});
       for(const a of inst.sockets.attached){const item=itemOf(actor,a.itemId);
-        if(!item)rows.push({instanceId:inst.instanceId,name,repair:true,text:`A socketed item is no longer on ${actor.name}; its socket reads as empty.`});
-        else if(JSON.stringify(markerOf(item))!==JSON.stringify({instanceId:inst.instanceId,slot:a.slot}))rows.push({instanceId:inst.instanceId,name,repair:true,text:`${item.name} is in a socket but not marked as attached.`});}
+        if(!item)rows.push({instanceId:inst.instanceId,name,text:`A socketed item is no longer on ${actor.name}; its socket reads as empty.`});
+        else if(JSON.stringify(markerOf(item))!==JSON.stringify({instanceId:inst.instanceId,slot:a.slot}))rows.push({instanceId:inst.instanceId,name,text:`${item.name} is in a socket but not marked as attached.`});}
     }
     for(const actor of game.actors?.contents??[])for(const item of actor.items??[]){const m=markerOf(item);if(!m)continue;
       const inst=registry.instances.find(i=>i.instanceId===m.instanceId);
-      if(!inst||inst.bearer?.actorId!==actor.id||!inst.sockets.attached.some(a=>a.itemId===item.id&&a.slot===m.slot))rows.push({instanceId:m.instanceId??null,name:item.name,actorId:actor.id,repair:true,text:`${item.name} on ${actor.name} is marked as attached, but no Cinder socket holds it.`});}
+      if(!inst||inst.bearer?.actorId!==actor.id||!inst.sockets.attached.some(a=>a.itemId===item.id&&a.slot===m.slot))rows.push({instanceId:m.instanceId??null,name:item.name,actorId:actor.id,text:`${item.name} on ${actor.name} is marked as attached, but no Cinder socket holds it.`});}
     return rows;
   }
-  /** Repair sockets: drop entries for items that are gone, rewrite bearer copies and markers from the registry. Never deletes an item. */
-  async function socketRepair(registry){
-    const done=[];let next=registry,dirty=false;
-    for(const inst of registry.instances){
-      const actor=inst.bearer?actorById(inst.bearer.actorId):null;if(!actor)continue;
-      const kept=inst.sockets.attached.filter(a=>itemOf(actor,a.itemId));
-      if(kept.length!==inst.sockets.attached.length){next=putInstance(next,{...inst,sockets:{...inst.sockets,attached:kept},revision:inst.revision+1});dirty=true;done.push(`${actor.name}: emptied ${inst.sockets.attached.length-kept.length} socket(s) whose item is gone`);}
-    }
-    if(dirty)await saveRegistry(next);
-    for(const inst of next.instances){const actor=inst.bearer?actorById(inst.bearer.actorId):null;if(!actor)continue;
-      const old=pointerFor(actor,inst.instanceId),before=JSON.stringify(old?.sockets??null),artBefore=artSig(old);await mirrorSockets(inst);
-      const p=pointerFor(actor,inst.instanceId);
-      if(before!==JSON.stringify(p?.sockets??null))done.push(`${actor.name}: socket copy updated`);
-      if(p&&artBefore!==artSig(p))done.push(`${actor.name}: Cinder art copy updated`);
-      for(const a of inst.sockets.attached){const item=itemOf(actor,a.itemId);if(item&&JSON.stringify(markerOf(item))!==JSON.stringify({instanceId:inst.instanceId,slot:a.slot})){await setMarker(item,{instanceId:inst.instanceId,slot:a.slot});done.push(`${actor.name}: ${item.name} marked attached`);}}}
-    for(const actor of game.actors?.contents??[])for(const item of actor.items??[]){const m=markerOf(item);if(!m)continue;
-      const inst=next.instances.find(i=>i.instanceId===m.instanceId);
-      if(!inst||inst.bearer?.actorId!==actor.id||!inst.sockets.attached.some(a=>a.itemId===item.id&&a.slot===m.slot)){await setMarker(item,null);done.push(`${actor.name}: ${item.name} unmarked`);}}
-    return done;
-  }
-
   // ---- Player requests (relayed to the active GM client, which re-checks everything) ----
   const pending=new Map();
   /* 0.18.1: every socket message is addressed with Foundry's `recipients` option: a request to the active GM clients, the result to the requester only. */
@@ -962,7 +877,7 @@ export function createCinders(deps){
     contract:CINDER_CONTRACT,hook:CINDER_HOOK,
     list,previewPush,push:requestPush,validateDefinition,setArt,stages:stagesInfo,setArtStages,setStageHold,getDefinitionArtStages,setDefinitionArtStages,
     instances:()=>readRegistry().instances,planDeleteCinder,deleteCinder,
-    create,bind,transfer,unbind,rehook,migrate,adoptLegacy,report,repair
+    create,bind,transfer,unbind,rehook,report
   };
   /** The scope owner for "cinder" modifiers (contract ag-modifier/1): General Manager 0.41.0+ calls validate on import. */
   const modifiersApi={contract:MODIFIER_CONTRACT,scope:MODIFIER_SCOPE,targets:[...MODIFIER_TARGETS],validate:validateModifiers,forActor:perkModifiers};
@@ -975,7 +890,7 @@ export function createCinders(deps){
     detach:(actor,instanceId,slot,{opId=null}={})=>requestSocket(actor,instanceId,{kind:'detach',slot,opId}),
     swap:(actor,instanceId,slot,itemId,{opId=null}={})=>requestSocket(actor,instanceId,{kind:'swap',slot,itemId,opId}),
     setLocked,setCount,attachDropped};
-  return {api,modifiersApi,socketsApi,emitTo,exportState,itemGuards,onDeleteActor,onProgressChanged,onCheckProgress,onSocket,onUseActivity,recoveryBonus,readRegistry,migrationPlan,definitionName,cinderTree,store,
+  return {api,modifiersApi,socketsApi,emitTo,exportState,itemGuards,onDeleteActor,onProgressChanged,onCheckProgress,onSocket,onUseActivity,recoveryBonus,readRegistry,definitionName,cinderTree,store,
     register(){
       game.settings.register(module,MAX_CINDERS_SETTING,{name:'Cinders per character',hint:'GM: the most Cinders one character can bear at once (default 1).',scope:'world',config:true,type:Number,default:1,range:{min:1,max:9,step:1}});
       game.settings.register(module,SOCKETS_SETTING,{name:'Sockets per Cinder',hint:'GM: how many items a Cinder can hold in its sockets (default 3). A Cinder can have its own number (Manage), and perks or items can add sockets.',scope:'world',config:true,type:Number,default:3,range:{min:0,max:MAX_SOCKETS,step:1}});

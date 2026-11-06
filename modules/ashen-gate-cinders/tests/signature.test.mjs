@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 // 0.10.0: every Cinder gives its bearer a signature ability and a passive (cinder.bearer_items, ag-cinder/0.2). Pure rules, then the
-// runtime with mocked Foundry globals and a stand-in Skill Trees: proves the logic (bind / transfer / unbind / rehook / Check / Repair,
+// runtime with mocked Foundry globals and a stand-in Skill Trees: proves the logic (bind / transfer / unbind / rehook / Check,
 // the Push offer on dnd5e.postUseActivity, the edit guards), not the live Foundry UI, dnd5e's real use flow or transferring effects on a real Actor.
 import {validateDefinition} from '../scripts/cinder.mjs';
 import {planBearerItems,bearerTag,bearerItemData,playerUpdateProblem,bearerItemsOf} from '../scripts/bearer-items.mjs';
@@ -242,39 +242,23 @@ test('players can use the items but not change their mechanics, remove, copy or 
   game.user=gm;
   assert.equal(guard('preUpdateItem',act,{name:'[TEST] GM rename'},{},'gm'),true);assert.equal(guard('preDeleteItem',act,{},'gm'),true);
 });
-test('Check reports missing and extra bearer items; Repair (re-runnable) fixes them and leaves Skill Trees\' perk copies alone',async()=>{
+test('Check reports missing and extra bearer items (read-only); rehook (re-runnable) fixes them and leaves Skill Trees\' perk copies alone',async()=>{
   game.user=gm;const perksBefore=grants(A);
   assert.deepEqual(cinder.report().filter(r=>/signature|passive/.test(r.text)),[]);
   // A second copy, a lost passive and a stray copy on someone who does not bear the Cinder.
   await A.createEmbeddedDocuments('Item',[structuredClone({name:'[TEST] Flare',flags:bearerItem(A,'active').flags})]);
   await bearerItem(A,'passive').delete();
   await B.createEmbeddedDocuments('Item',[{name:'[TEST] Flare',flags:{[MOD]:{bearerItem:{instanceId:ember.instanceId,definitionId:DEF,slot:'active',sourceId:'POWER-TEST-FLARE'}}}}]);
-  const rows=cinder.report().filter(r=>r.repair&&/signature|passive/.test(r.text)).map(r=>r.text).sort();
+  const rows=cinder.report().filter(r=>/signature|passive/.test(r.text)).map(r=>r.text).sort();
   assert.deepEqual(rows,['[TEST] A has an extra signature ability item (a second copy).','[TEST] A is missing this Cinder\'s passive.',
     '[TEST] B has an extra signature ability item (does not bear that Cinder).']);
   const keep=bearerItem(A,'active').id;
-  await cinder.repair();
+  await cinder.rehook(A);await cinder.rehook(B);
   assert.deepEqual(tagged(A),[['active','POWER-TEST-FLARE'],['passive','POWER-TEST-WARD']]);assert.deepEqual(tagged(B),[]);
   assert.equal(bearerItem(A,'active').id,keep,'the first copy is kept (its spent uses with it)');
   assert.deepEqual(grants(A),perksBefore,'Skill Trees\' tagged perk copies untouched');
   assert.deepEqual(cinder.report().filter(r=>/signature|passive/.test(r.text)),[]);
-  const before={...ops};await cinder.repair();assert.deepEqual(ops,before,'nothing left to do: no writes');
-});
-// 0.11.0 (CN-04): Manage → Check → Repair… asks first, listing the rows; it removes items here, so Cancel is the default.
-test('Repair… asks first ("Repair Cinders?", Cancel default when it removes items); Cancel changes nothing',async()=>{
-  game.user=gm;
-  await B.createEmbeddedDocuments('Item',[{name:'[TEST] Flare',flags:{[MOD]:{bearerItem:{instanceId:ember.instanceId,definitionId:DEF,slot:'active',sourceId:'POWER-TEST-FLARE'}}}}]);
-  assert.equal(main.repairRemoves(cinder.report()),true);
-  const app=api.open();dialogs.length=0;answers.push('cancel');
-  const before={...ops};await app._act({dataset:{act:'cinder-repair'}});
-  assert.equal(dialogs.length,1);const d=dialogs[0];
-  assert.equal(d.window.title,'Repair Cinders?');assert.deepEqual(d.buttons.map(b=>[b.label,b.default]),[['Cancel',true],['Repair',false]]);
-  assert.match(d.content,/\[TEST\] B has an extra signature ability item/);assert.match(d.content,/Items are taken off characters/);
-  assert.deepEqual(ops,before,'Cancel: nothing removed');assert.equal(tagged(B).length,1);
-  answers.push('confirm');await app._act({dataset:{act:'cinder-repair'}});
-  assert.deepEqual(tagged(B),[],'Repair ran after the confirmation');
-  dialogs.length=0;await app._act({dataset:{act:'cinder-repair'}});assert.equal(dialogs.length,0,'nothing to repair: no question');
-  assert.equal(main.repairRemoves([{repair:true,text:'[TEST] A is missing this Cinder\'s passive.'}]),false,'only giving items is not a removal');
+  const before={...ops};await cinder.rehook(A);await cinder.rehook(B);assert.deepEqual(ops,before,'nothing left to do: no writes');
 });
 test('transfer moves the bearer items; unbind removes them; Hub Restore (rehook) recreates them',async()=>{
   game.user=gm;
@@ -288,7 +272,7 @@ test('transfer moves the bearer items; unbind removes them; Hub Restore (rehook)
   await cinder.unbind(ember.instanceId);assert.deepEqual(tagged(B),[]);
   await cinder.bind(ember.instanceId,B);assert.equal(tagged(B).length,2);
 });
-test('a source missing or of the wrong kind never blocks a bind: it is named, and Check says so without offering Repair',async()=>{
+test('a source missing or of the wrong kind never blocks a bind: it is named, and Check says so',async()=>{
   game.user=gm;const ash=await cinder.create('MUT-TEST-ASH');
   const r=await cinder.bind(ash.instanceId,C);
   assert.equal(r.instance.bearer.actorId,'C');
@@ -297,13 +281,13 @@ test('a source missing or of the wrong kind never blocks a bind: it is named, an
   assert.match(r.bearerItems.problems.join('\n'),/The Cinder's passive is a signature ability, not passive/);
   assert.deepEqual(tagged(C),[]);
   const rows=cinder.report().filter(r=>r.instanceId===ash.instanceId);
-  assert.equal(rows.length,2);assert.ok(rows.every(r=>!r.repair));
+  assert.equal(rows.length,2);
 });
 test('the definition unreadable for a moment strips nothing; a deleted bearer (Cinder Lost) needs nothing',async()=>{
   game.user=gm;
-  // The MUT-* record archived for a moment: Repair and Check leave B's copies as they are.
+  // The MUT-* record archived for a moment: rehook and Check leave B's copies as they are.
   const mutDoc=items.find(i=>i.id==='W0');mutDoc.flags['ashen-gate-manager'].lifecycle={archived:true};
-  try{let before={...ops};await cinder.repair();assert.deepEqual(ops,before);assert.equal(tagged(B).length,2);
+  try{let before={...ops};await cinder.rehook(B);assert.deepEqual(ops,before);assert.equal(tagged(B).length,2);
     assert.deepEqual(cinder.report().filter(r=>r.actorId==='B'&&/signature|passive/.test(r.text)),[]);}
   finally{delete mutDoc.flags['ashen-gate-manager'].lifecycle;}
   const before={...ops};
