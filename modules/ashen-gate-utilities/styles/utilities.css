@@ -118,7 +118,7 @@
 .ag-app.ag-utilities button.agu-stash-name {justify-content:flex-start;min-height:0;padding:var(--ag-space-1);border:0;background:transparent;color:var(--ag-text);font-weight:600;text-align:left;overflow-wrap:anywhere;}
 .ag-app.ag-utilities button.agu-stash-name:hover {color:var(--ag-accent);text-decoration:underline;background:transparent;}
 .ag-utilities .agu-dropzone {margin:var(--ag-space-3) 0;padding:var(--ag-space-3);border:1px dashed var(--ag-border-strong);border-radius:var(--ag-radius);color:var(--ag-muted);text-align:center;}
-/* ---------- 0.24.0 Coins: one look everywhere (purses, the Bank, prices, previews, chat cards) ----------
+/* ---------- 0.24.0 Coins: one look everywhere (purses, prices, previews, chat cards) ----------
    Shared by core.coinBoxHTML / coinStripHTML / coinChipHTML. Not scoped to .ag-utilities, so dialogs, chat cards and
    the stash embedded in another module look the same. Each coin sets --agu-metal; the icon and the glow follow it. */
 .agu-coin--cp {--agu-metal:#b87333;} /* ag-lint-allow: copper metal colour is fixed */
