@@ -470,7 +470,7 @@ test('craft: the check picked in the dialog is rolled and recorded; no pick keep
 
 // 0.10.2: every blocked gathering path says why and how to fix it.
 test('gathering blockers: pure reasons, each with its fix',()=>{
- assert.match(startBlocker({rosterCount:0}),/^No party set: Ledger > GM Setup > tick the characters/);
+ assert.match(startBlocker({rosterCount:0}),/^No party set: Ledger → GM Setup → tick the characters/);
  assert.match(startBlocker({rosterCount:2,partyCount:0}),/party characters were not found/);
  const ok=normalizeNode({id:'x',tier:1,materialId:'MAT-A-B'});
  assert.match(startBlocker({rosterCount:1,partyCount:1,node:null}),/Choose a gathering node/);
@@ -504,8 +504,8 @@ test('gathering blockers in Forge: GM tab, GM start and player tab each name the
  // No party set.
  values.partyRoster=[];game.user=gm;
  let h=await html('gathering');
- assert.match(h,/No party set: Ledger > GM Setup > tick the characters/);
- await assert.rejects(()=>_test.startRound({node:nodeOf('LOC-TG-MEADOW','n9')}),/No party set: Ledger > GM Setup > tick the characters/);
+ assert.match(h,/No party set: Ledger → GM Setup → tick the characters/);
+ await assert.rejects(()=>_test.startRound({node:nodeOf('LOC-TG-MEADOW','n9')}),/No party set: Ledger → GM Setup → tick the characters/);
  game.user=alice;h=await html('gathering');
  assert.match(h,/The GM has not set the party yet/);
  // A party the player has no character in.
@@ -588,7 +588,7 @@ test('0.14.1: a Locations node with no material reads "award by hand" for the GM
   game.user=alice;h=await html('gathering');
   assert.match(h,/The GM handles this spot at the table: ask them\./);
   assert.match(h,/\[TEST\] Hunter remains/,'free-text skill does not break the list');
-  assert.doesNotMatch(h,/DC 12/);assert.doesNotMatch(h,/Codex > Gathering/);
+  assert.doesNotMatch(h,/DC 12/);assert.doesNotMatch(h,/Codex → Gathering/);
   game.user=gm;sent.length=0;const before=dialogs.length;
   const out=await _test.handleGatherRequest({type:'gather-request',requestId:'rh',requesterId:'u1',actorId:'belwar',locationId:'LOC-TG-WOODS',nodeId:raw.id},'u1');
   assert.equal(out.ok,false);assert.equal(dialogs.length,before);

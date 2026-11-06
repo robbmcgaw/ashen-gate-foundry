@@ -27,7 +27,7 @@ export function trayHTML(rows, {auto = false, gm = true} = {}) {
   const n = rows.filter(r => r.state === 'pending' && r.apply).length;
   return `<div class="ag-window agcr-root"><header class="ag-header"><div class="ag-header__title"><h1><span class="ag-header__brand">Ashen Gate</span> | Combat Rolls</h1></div><div class="ag-header__meta"><span class="ag-version">v${E(VERSION)}</span>${button('fx-help', 'Help', {kind: 'ghost sm', ic: 'fa-circle-question'})}</div></header>`
     + `<div class="ag-scroll agcr-body"><section class="ag-card" aria-label="Effects to apply"><h2>Effects to apply</h2><p class="ag-field__hint">${auto ? 'Automatic apply is on: rows that pass every check are applied without asking. The rest wait here.' : 'Nothing is applied until you press Apply.'}</p>${list}</section></div>`
-    + `<footer class="ag-footer">${button('fx-clear', 'Clear finished', {kind: 'ghost'})}<span class="ag-footer__status" role="status"></span>${button('fx-all', n ? `Apply all (${n})` : 'Apply all', {kind: 'primary', disabled: !n || !gm})}</footer></div>`;
+    + `<footer class="ag-footer">${button('fx-clear', 'Clear finished', {kind: 'ghost', disabled: !rows.some(r => r.state !== 'pending')})}<span class="ag-footer__status" role="status"></span>${button('fx-all', n ? `Apply all (${n})` : 'Apply all', {kind: 'primary', disabled: !n || !gm})}</footer></div>`;
 }
 
 let Cls = null, instance = null;
@@ -35,7 +35,7 @@ export function trayClass() {
   if (Cls) return Cls;
   const {ApplicationV2} = globalThis.foundry.applications.api;
   Cls = class EffectsTray extends ApplicationV2 {
-    static DEFAULT_OPTIONS = {id: `${ID}-effects`, classes: ['ag-app', 'agcr-app'], tag: 'div', window: {title: 'Ashen Gate | Combat Rolls', resizable: true, minimizable: true}, position: {width: 560, height: 420}};
+    static DEFAULT_OPTIONS = {id: `${ID}-effects`, classes: ['ag-app', 'agcr-app'], tag: 'div', window: {title: 'Combat Rolls Effects', resizable: true, minimizable: true}, position: {width: 560, height: 420}};
     constructor(options = {}) { super({...options, position: {...windowSize(EffectsTray.DEFAULT_OPTIONS.position), ...(options.position ?? {})}}); }
     async _renderHTML() { return trayHTML(queue.list(), {auto: autoApplyOn(), gm: isGM()}); }
     _replaceHTML(html, content) {

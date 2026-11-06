@@ -9,6 +9,12 @@
 - Nothing saved is deleted or rewritten. The old `legacyAdopted` setting is no longer registered (its stored value is just ignored), and Cinder records keep any `migratedFrom` field they already have.
 - Tests are mocked Foundry. Check in Forge: GM → Cinders → Manage → Cinders: no "Take over" or "Move existing Cinder progress" notice and no "Moved from older data" badge, and your Cinders, bearers, points and powers are as before; Manage → Check shows the report (or "Every Cinder, bearer and power Item agrees.") with no Repair button; reload as GM and no "took over from Skill Trees" message appears. Bind, Transfer and Unbind still work.
 
+## 0.18.5 — 2026-11-06
+
+UI pass. Label only; no settings, saved data or API change.
+- **New Cinder…** (Manage → Cinders) ends with an ellipsis, because it opens a dialog to pick the Cinder.
+- Tests are mocked Foundry; they prove the logic and the markup, not the live Forge.
+
 ## 0.18.4 — 2026-11-05
 
 **Delete Cinder is disabled, with the reason, on a Cinder that still has a bearer.** Before, the button was live and then refused with a dialog.

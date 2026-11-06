@@ -99,9 +99,16 @@ test('no script reaches into another Ashen Gate module: only its public api, and
 test('docs: module.json, CHANGELOG and README agree on 0.1.0', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   const mod = JSON.parse(read('../module.json'));
-  assert.equal(mod.id, ID); assert.equal(mod.version, '0.1.3'); assert.equal(mod.socket, true); assert.equal(VERSION, '0.1.3');
-  assert.match(mod.download, /ashen-gate-party-fund-v0\.1\.3\/ashen-gate-party-fund\.zip$/);
-  assert.match(read('../CHANGELOG.md'), /^## 0\.1\.3/); assert.match(read('../README.md'), /ag-party-fund\/0\.1/);
+  assert.equal(mod.id, ID); assert.equal(mod.version, '0.1.4'); assert.equal(mod.socket, true); assert.equal(VERSION, '0.1.4');
+  assert.match(mod.download, /ashen-gate-party-fund-v0\.1\.4\/ashen-gate-party-fund\.zip$/);
+  assert.match(read('../CHANGELOG.md'), /^## 0\.1\.4/); assert.match(read('../README.md'), /ag-party-fund\/0\.1/);
   assert.equal(mod.relationships.requires, undefined);
 });
 console.warn = origWarn;
+
+test('0.1.4: GM buttons that open a dialog end with an ellipsis', () => {
+  const src = readFileSync(new URL('../scripts/fund.mjs', import.meta.url), 'utf8');
+  assert.match(src, /button\('purse-adjust', 'Adjust purse…'/);
+  assert.match(src, /button\('purse-convert', 'Convert electrum to silver or gold…'/);
+  assert.match(src, /use <strong>Convert electrum to silver or gold…<\/strong>/);
+});

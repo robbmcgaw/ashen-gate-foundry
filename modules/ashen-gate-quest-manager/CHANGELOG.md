@@ -1,3 +1,12 @@
+## 0.33.9 — 2026-11-06
+
+UI pass: the GM Quests list and the Journal. No settings or saved data change.
+
+- **Quests list:** the status badge ("Hidden", "Active"...) was cut off at the right edge of a narrow list column. Each quest line now shrinks to the column, so the title gives way (with its ellipsis) and the status stays whole.
+- **Quests toolbar:** one row again at the default window size. **Collapse all groups** and **Expand all groups** are icon buttons (with a label and tooltip) beside Group and Sort, so **New quest** and the count stay on the same row.
+- **Journal:** the **Back to list** button showed while the session list and the page were still side by side. It now appears only when the window is narrow enough to stack them.
+- Inline code is no smaller than 13 px.
+
 ## 0.33.8 — 2026-11-06
 
 The player dock's tracked-objectives button is named **Objectives overlay** (it was "Quest Log", the same name as the button that opens the Quest Log window). It matches Dock 0.2.10. No settings or saved data change.
