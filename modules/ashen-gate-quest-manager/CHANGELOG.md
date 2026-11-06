@@ -1,3 +1,7 @@
+## 0.33.12 — 2026-11-06
+
+The player dock's tracked-objectives button is named **Objectives** (it was "Objectives overlay"). It matches Dock 0.2.14. The Quest Log's own **Show objectives overlay** toolbar button is unchanged. No settings or saved data change.
+
 ## 0.33.11 — 2026-11-06
 
 UI pass.

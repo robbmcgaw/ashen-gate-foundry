@@ -22,7 +22,7 @@ async function trackerShown() {
 export const DOCK_ENTRIES = [
   launcherEntry({id: 'quest-log', moduleId: MODULE_ID, label: 'Quest Log', icon: 'fa-solid fa-scroll', tooltip: 'Open the Quest Log', group: 'run', order: 10, gmOrder: 50}),
   {
-    id: 'quest-tracker', moduleId: MODULE_ID, label: 'Objectives overlay', icon: 'fa-solid fa-bullseye', tooltip: 'Show or hide the tracked quest objectives on screen (the Quest Log window opens from the Ashen Gate menu)',
+    id: 'quest-tracker', moduleId: MODULE_ID, label: 'Objectives', icon: 'fa-solid fa-bullseye', tooltip: 'Show or hide the tracked quest objectives on screen (the Quest Log window opens from the Ashen Gate menu)',
     group: 'run', placement: 'button', audience: 'players', gating: 'player-access', order: 40, gmOrder: 45,
     open: toggleTracker,
     toggle: {isOpen: trackerShown, close: toggleTracker},

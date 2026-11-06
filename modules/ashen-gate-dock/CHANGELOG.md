@@ -1,3 +1,9 @@
+## 0.2.14 — 2026-11-06
+
+**The player dock's tracked-objectives button is now named Objectives.**
+
+- It was "Objectives overlay". The label, tooltip, Help text and README now use the short name. The Quest Log module supplies the same label from its own dock entry (Quest Log 0.33.12). No settings or saved data change; ids are unchanged.
+
 ## 0.2.13 — 2026-11-06
 
 **Fix: Manager and Headquarters read as open at load, and their first click closed Monk's Token Bar.**

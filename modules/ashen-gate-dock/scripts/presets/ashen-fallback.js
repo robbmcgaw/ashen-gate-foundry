@@ -71,7 +71,7 @@ export function ashenFallbackEntries(modules) {
       toggle: { isOpen: () => conditionsOpen({ modules: mods() }), close: () => toggleConditions({ modules: mods() }) }
     },
     {
-      id: 'quest-tracker', moduleId: 'ashen-gate-quest-manager', label: 'Objectives overlay', icon: 'fa-solid fa-bullseye', tooltip: 'Show or hide the tracked quest objectives on screen (the Quest Log window opens from the Ashen Gate menu)',
+      id: 'quest-tracker', moduleId: 'ashen-gate-quest-manager', label: 'Objectives', icon: 'fa-solid fa-bullseye', tooltip: 'Show or hide the tracked quest objectives on screen (the Quest Log window opens from the Ashen Gate menu)',
       group: 'run', placement: 'button', audience: 'players', gating: 'player-access', order: 40, gmOrder: 45,
       needs: api => typeof api?.tracking?.set === 'function' && typeof api?.tracking?.getState === 'function',
       open: () => toggleQuestTracker({ modules: mods() }),
