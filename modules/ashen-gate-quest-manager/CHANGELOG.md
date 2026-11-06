@@ -1,3 +1,11 @@
+## 0.33.6 — 2026-11-06
+
+**A GM can open a Hidden quest from a quest link.** Clicking a quest link in Codex (or any module that opens a quest here) showed "That quest is not available in your Quest Log" for a quest that is still Hidden, because only quests with a player view could be opened.
+
+- **Now:** for the GM, a link to a quest that has no player view yet opens the Quests tab with that quest selected, the same record the GM Quests tab lists. A quest that exists in the Quest Log still opens where it did before.
+- **Players:** unchanged. A player is only ever taken to a quest they may already see; a Hidden or draft quest still answers "not available", decided in the Quest Log's API, not by hiding a button.
+- Tests are mocked Foundry. Check in Forge: as the GM, click a quest link to a Hidden quest in Codex (a Location's Quests list): Quest Log opens on the Quests tab with it selected. As a player, the same link still says it is not available.
+
 ## 0.33.4 — 2026-11-05
 
 Text is at least 13 px; the Standard skin's control edges are clearer.
