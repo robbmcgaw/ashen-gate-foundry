@@ -4,7 +4,7 @@
 // page, and the Maintenance view and its actions. Mocked Foundry globals: proves the logic, not the live window.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ID,normalizeShop,normalizeService,duplicateShop,planShopImport,exportShopsPackage,planMerchantLinks,merchantNpcIdOf,npcIdsFromRefs,merchantActorUuidsOf,projectShop,assertMerchantLinkFree} from '../scripts/core.mjs';
+import {ID,normalizeShop,duplicateShop,planShopImport,exportShopsPackage,planMerchantLinks,merchantNpcIdOf,npcIdsFromRefs,merchantActorUuidsOf,projectShop,assertMerchantLinkFree} from '../scripts/core.mjs';
 
 // ---- Pure rules ----
 const A1={uuid:'Actor.a1',name:'[TEST] Hollis'},A2={uuid:'Actor.a2',name:'[TEST] Brin'},A3={uuid:'Actor.a3',name:'[TEST] Marit'},A4={uuid:'Actor.a4',name:'[TEST] Ewan'};
@@ -97,31 +97,23 @@ test('planner: conflicts leave the contested Actor out of every shop involved',(
  assert.deepEqual(r['SHOP-TAKEN'].notes,['[TEST] Brin already runs [TEST] SHOP-OWNER.']);
  assert.equal(r['SHOP-OWNER'],undefined);
 });
-test('planner: a service is a record like a shop; the plan is stable (idempotent)',()=>{
- const records=[rec('SVC-BANK',{kind:'service',merchantNpcIds:['NPC-TEST-HOLLIS']})];
- const a=planMerchantLinks(records,lk),b=planMerchantLinks(records,lk);
- assert.equal(a.rows[0].kind,'service');assert.deepEqual(a,b);
- assert.deepEqual(planMerchantLinks([{...records[0],merchantActorUuids:['Actor.a1']}],lk),{rows:[],linked:1},'once linked, nothing is left to do');
-});
-
 // ---- Importer and export ----
 const shopRec=(id,refs,extra={})=>({id,entity_type:'Shop',status:'draft',version:'1.0.0',name:`[TEST] ${id}`,visibility:'gm',refs,provenance:{sources:['synthetic']},shop:{merchant_name:'[TEST] Hollis',lines:[]},...extra});
-const svcRec=(id,refs)=>({id,entity_type:'Service',status:'draft',version:'1.0.0',name:`[TEST] ${id}`,visibility:'gm',refs,provenance:{sources:['synthetic']},service:{type:'bank',merchant_name:'[TEST] Clerk',settings:{}}});
 const plan=(records,o={})=>{let n=0;return planShopImport(records,{randomId:()=>`r${++n}`,...o});};
 const rel=id=>({relation:'related',target_id:id,mode:'optional'});
 test('import create stores every related NPC ref; update refreshes them; a file that omits them never clears them',()=>{
  const refs=[{relation:'located_at',target_id:'LOC-TEST-A',mode:'optional'},{relation:'related',target_id:'FAC-TEST-GUILD'},rel('NPC-TEST-MARIT'),rel('NPC-TEST-EWAN')];
- const made=plan([shopRec('SHOP-TEST-A',refs),svcRec('SVC-TEST-B',[rel('NPC-TEST-CLERK')]),shopRec('SHOP-TEST-C',[])]);
- const [s,v,c]=[made.writes.shops[0],made.writes.services[0],made.writes.shops[1]];
+ const made=plan([shopRec('SHOP-TEST-A',refs),shopRec('SHOP-TEST-B',[rel('NPC-TEST-CLERK')]),shopRec('SHOP-TEST-C',[])]);
+ const [s,v,c]=made.writes.shops;
  assert.deepEqual(s.merchantNpcIds,['NPC-TEST-MARIT','NPC-TEST-EWAN']);assert.equal(s.locationId,'LOC-TEST-A');assert.deepEqual(v.merchantNpcIds,['NPC-TEST-CLERK']);assert.equal('merchantNpcIds' in c,false);
  assert.equal(plan([shopRec('SHOP-TEST-C',[rel('NPC-TEST-X')])],{shops:[c]}).results[0].result,'kept','create mode keeps an existing shop as it is');
  const upd=plan([shopRec('SHOP-TEST-A',[rel('NPC-TEST-OTHER')])],{mode:'update',shops:[s]}).writes.shops[0];
  assert.deepEqual(upd.merchantNpcIds,['NPC-TEST-OTHER']);
  assert.deepEqual(plan([shopRec('SHOP-TEST-A',[])],{mode:'update',shops:[upd]}).writes.shops[0].merchantNpcIds,['NPC-TEST-OTHER'],'omitted: never cleared');
  assert.deepEqual(plan([shopRec('SHOP-TEST-C',[rel('NPC-TEST-NEW')])],{mode:'update',shops:[c]}).writes.shops[0].merchantNpcIds,['NPC-TEST-NEW'],'a later data PR can add them to a shop that exists');
- const svc=plan([svcRec('SVC-TEST-B',[rel('NPC-TEST-CLERK2')])],{mode:'update',services:[v]}).writes.services[0];
- assert.deepEqual(svc.merchantNpcIds,['NPC-TEST-CLERK2']);
- assert.deepEqual(plan([svcRec('SVC-TEST-B',[])],{mode:'update',services:[svc]}).writes.services[0].merchantNpcIds,['NPC-TEST-CLERK2']);
+ const second=plan([shopRec('SHOP-TEST-B',[rel('NPC-TEST-CLERK2')])],{mode:'update',shops:[v]}).writes.shops[0];
+ assert.deepEqual(second.merchantNpcIds,['NPC-TEST-CLERK2']);
+ assert.deepEqual(plan([shopRec('SHOP-TEST-B',[])],{mode:'update',shops:[second]}).writes.shops[0].merchantNpcIds,['NPC-TEST-CLERK2']);
  const linked=normalizeShop({...s,merchantActorUuids:['Actor.keep']});
  assert.deepEqual(plan([shopRec('SHOP-TEST-A',[rel('NPC-TEST-OTHER')])],{mode:'update',shops:[linked]}).writes.shops[0].merchantActorUuids,['Actor.keep'],'the Actor links are untouched by an import');
  const old47={...linked,merchantActorUuids:undefined,merchantActorUuid:'Actor.keep'};
@@ -133,13 +125,13 @@ test('a malformed NPC- ref skips that record with a plain message',()=>{
 });
 test('export writes each NPC back as a related ref and a re-import gives the same list; Duplicate starts without Actors or NPC ids',()=>{
  const s=normalizeShop({id:'SHOP-TEST-A',name:'A',merchant:{name:'M'},locationId:'LOC-TEST-A',merchantNpcIds:['NPC-TEST-MARIT','NPC-TEST-EWAN'],merchantActorUuids:['Actor.abc','Actor.def']});
- const svc=normalizeService({id:'SVC-TEST-B',name:'B',merchant:{name:'M'},service:{type:'bank',settings:{}},merchantNpcIds:['NPC-TEST-CLERK']});
- const {package:pkg}=exportShopsPackage({shops:[s,normalizeShop({id:'SHOP-TEST-N',name:'N',merchant:{name:'M'}})],services:[svc]});
+ const other=normalizeShop({id:'SHOP-TEST-B',name:'B',merchant:{name:'M'},merchantNpcIds:['NPC-TEST-CLERK']});
+ const {package:pkg}=exportShopsPackage({shops:[s,normalizeShop({id:'SHOP-TEST-N',name:'N',merchant:{name:'M'}}),other]});
  assert.deepEqual(pkg.records[0].refs,[{relation:'located_at',target_id:'LOC-TEST-A',mode:'optional'},rel('NPC-TEST-MARIT'),rel('NPC-TEST-EWAN')]);
  assert.deepEqual(pkg.records[1].refs,[],'no NPC, no ref');assert.deepEqual(pkg.records[2].refs,[rel('NPC-TEST-CLERK')]);
  assert.equal(JSON.stringify(pkg).includes('Actor.'),false,'the world links still stay out of the file');
  const back=plan(pkg.records.map(x=>({...x,shop:x.shop&&{...x.shop,lines:[]}})));
- assert.deepEqual(back.writes.shops[0].merchantNpcIds,['NPC-TEST-MARIT','NPC-TEST-EWAN']);assert.deepEqual(back.writes.services[0].merchantNpcIds,['NPC-TEST-CLERK']);
+ assert.deepEqual(back.writes.shops[0].merchantNpcIds,['NPC-TEST-MARIT','NPC-TEST-EWAN']);assert.deepEqual(back.writes.shops[2].merchantNpcIds,['NPC-TEST-CLERK']);
  const copy=duplicateShop(s,{taken:['SHOP-TEST-A']});for(const k of ['merchantNpcIds','merchantActorUuids','merchantActorUuid'])assert.equal(k in copy,false,k);
 });
 
@@ -188,7 +180,7 @@ const mod=await import('../scripts/merchant-link.mjs');
 const rowsOf=p=>Object.fromEntries(p.rows.map(r=>[r.id,r]));
 const importFile=(records)=>api.importShops({manifest:{schema_version:'ag-foundry-import/0.2',package_id:'AG-TEST',version:'1.0.0'},records},{mode:'update'});
 const tokens=()=>game.modules.get(ID).api.shops.merchantTokens;
-const links=id=>(String(id).startsWith('SVC-')?api.services.get(id):api.get(id)).merchantActorUuids;
+const links=id=>api.get(id).merchantActorUuids;
 let ids;
 
 test('setup: shops through the importer (NPC ids, several for one shop) and the API (editor reference, a 0.47.0 single link)',async()=>{
@@ -202,7 +194,7 @@ test('setup: shops through the importer (NPC ids, several for one shop) and the 
   shopRec('SHOP-TEST-TWIN',[rel('NPC-TEST-TWIN')]),
   shopRec('SHOP-TEST-DUP1',[rel('NPC-TEST-DUP')]),
   shopRec('SHOP-TEST-DUP2',[rel('NPC-TEST-DUP')]),
-  svcRec('SVC-TEST-CLERK',[rel('NPC-TEST-CLERK')]),
+  shopRec('SHOP-TEST-CLERK',[rel('NPC-TEST-CLERK')]),
  ]);
  assert.deepEqual(r.map(x=>x.result),Array(9).fill('created'));
  assert.deepEqual(api.get('SHOP-TEST-SOFT').merchantNpcIds,['NPC-TEST-MARIT','NPC-TEST-EWAN','NPC-TEST-GHOST']);
@@ -232,14 +224,14 @@ test('the editor: add Actors one by one, a second shop may not take one, remove 
  assert.equal(links('SHOP-TEST-BRIN'),undefined);
 });
 test('preview writes nothing; it lists each shop with its Actors, their source and the reason for anything left out',async()=>{
- const before=JSON.stringify([api.list(),api.services.list()]);
+ const before=JSON.stringify(api.list());
  const p=await tokens().autoLink();
- assert.equal(JSON.stringify([api.list(),api.services.list()]),before,'a preview never writes');
+ assert.equal(JSON.stringify(api.list()),before,'a preview never writes');
  const r=rowsOf(p);
  assert.deepEqual([r['SHOP-TEST-HOLLIS'].status,r['SHOP-TEST-HOLLIS'].actors.map(a=>[a.name,a.source])],['ready',[['[TEST] Hollis','npc-id']]]);
  assert.deepEqual([r['SHOP-TEST-SOFT'].status,r['SHOP-TEST-SOFT'].actors.map(a=>a.name)],['ready',['[TEST] Marit','[TEST] Ewan']],'both people of the one shop');
  assert.deepEqual(r['SHOP-TEST-SOFT'].notes,['NPC NPC-TEST-GHOST is not in this world.']);
- assert.deepEqual([r['SHOP-TEST-BRIN'].status,r['SVC-TEST-CLERK'].status,r['SVC-TEST-CLERK'].kind],['ready','ready','service']);
+ assert.deepEqual([r['SHOP-TEST-BRIN'].status,r['SHOP-TEST-CLERK'].status,r['SHOP-TEST-CLERK'].kind],['ready','ready','shop']);
  const edith=p.rows.find(x=>x.name==='[TEST] Edith Wares');assert.deepEqual([edith.status,edith.actors[0].source,edith.actors[0].uuid],['ready','editor','Actor.ed']);
  assert.equal(r['SHOP-TEST-GROUP'].reason,'No NPC id on this shop.');assert.equal(r['SHOP-TEST-GHOST'].reason,'NPC not in this world.');
  assert.equal(p.rows.find(x=>x.name==='[TEST] Compendium Wares').status,'unmatched');
@@ -259,11 +251,11 @@ test('apply links only the ticked ready rows; a ticked row that is not ready is 
  await trade.syncPlayerView();
  const idx=()=>JSON.parse(viewPage().find(p=>p.flags[ID].merchantIndex).flags[ID].merchantIndex);
  assert.deepEqual(idx(),['Actor.keep']);
- const r=await tokens().autoLink({apply:true,ids:['SHOP-TEST-HOLLIS','SHOP-TEST-SOFT','SVC-TEST-CLERK','SHOP-TEST-TWIN','SHOP-TEST-NOPE']});
- assert.deepEqual(r.linked.map(x=>x.id).sort(),['SHOP-TEST-HOLLIS','SHOP-TEST-SOFT','SVC-TEST-CLERK']);
+ const r=await tokens().autoLink({apply:true,ids:['SHOP-TEST-HOLLIS','SHOP-TEST-SOFT','SHOP-TEST-CLERK','SHOP-TEST-TWIN','SHOP-TEST-NOPE']});
+ assert.deepEqual(r.linked.map(x=>x.id).sort(),['SHOP-TEST-CLERK','SHOP-TEST-HOLLIS','SHOP-TEST-SOFT']);
  assert.deepEqual(r.linked.find(x=>x.id==='SHOP-TEST-SOFT').actors.map(a=>a.uuid),['Actor.mar','Actor.ewa']);
  assert.deepEqual(r.skipped.map(x=>x.id).sort(),['SHOP-TEST-NOPE','SHOP-TEST-TWIN']);
- assert.deepEqual(links('SHOP-TEST-HOLLIS'),['Actor.hol']);assert.deepEqual(links('SHOP-TEST-SOFT'),['Actor.mar','Actor.ewa']);assert.deepEqual(links('SVC-TEST-CLERK'),['Actor.clk']);
+ assert.deepEqual(links('SHOP-TEST-HOLLIS'),['Actor.hol']);assert.deepEqual(links('SHOP-TEST-SOFT'),['Actor.mar','Actor.ewa']);assert.deepEqual(links('SHOP-TEST-CLERK'),['Actor.clk']);
  assert.equal('merchantActorUuid' in api.get('SHOP-TEST-SOFT'),false);
  for(const id of ['SHOP-TEST-BRIN','SHOP-TEST-TWIN'])assert.equal(links(id),undefined,`${id} was not ticked or not ready`);
  assert.deepEqual(idx(),['Actor.clk','Actor.ewa','Actor.hol','Actor.keep','Actor.mar'],'the players\' index page follows the new links, both of Soft Goods\' Actors');
@@ -280,7 +272,7 @@ test('either of a shop\'s Actors opens that shop for a player; the GM HUD finds 
  await api.stopShowing('SHOP-TEST-SOFT');await trade.syncPlayerView();
 });
 test('re-running is idempotent; links are only added; leaving out ids links every remaining ready row',async()=>{
- const again=await tokens().autoLink({apply:true,ids:['SHOP-TEST-HOLLIS','SHOP-TEST-SOFT','SVC-TEST-CLERK']});
+ const again=await tokens().autoLink({apply:true,ids:['SHOP-TEST-HOLLIS','SHOP-TEST-SOFT','SHOP-TEST-CLERK']});
  assert.deepEqual(again.linked,[]);assert.deepEqual(links('SHOP-TEST-SOFT'),['Actor.mar','Actor.ewa']);
  assert.deepEqual(links(ids['[TEST] Owner Wares']),['Actor.keep'],'a link the GM made is never touched');
  assert.equal((await tokens().autoLink()).rows.some(x=>x.id==='SHOP-TEST-HOLLIS'),false,'a linked shop is not offered again');

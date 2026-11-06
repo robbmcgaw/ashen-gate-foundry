@@ -1,4 +1,4 @@
-// 0.21.0: import and export of shops, services and merchant lists (brief 6, design §8). Create / keep / update rules,
+// 0.21.0: import and export of shops and merchant lists (brief 6, design §8; a Service record is skipped, services are retired). Create / keep / update rules,
 // GM edits surviving an update (hand-added lines, stock left, the shop purse now, presenting), unresolved item lines,
 // ep refused while electrum is off, retired ids, lists imported hidden, errors naming the record, GM only, the export
 // round trip, and the Import JSON preview markup.
@@ -6,7 +6,7 @@
 import test from 'node:test';
 import {installPartyFund} from './helpers/fake-party-fund.mjs';
 import assert from 'node:assert/strict';
-import {ID,planShopImport,shopImportRecords,importItemRefs,exportShopsPackage,exportPrice} from '../scripts/core.mjs';
+import {ID,RETIRED_SERVICE,planShopImport,shopImportRecords,importItemRefs,exportShopsPackage,exportPrice} from '../scripts/core.mjs';
 
 const item=(id,name,{price=1,coin='gp',type='loot',sourceId=null,container=null}={})=>({id,name,type,img:'',uuid:`Item.${id}`,documentName:'Item',
  flags:sourceId?{'ashen-gate-manager':{source:{sourceId}}}:{},system:{quantity:1,price:{value:price,denomination:coin},...(container?{container}:{})},
@@ -21,7 +21,7 @@ const shopRec=(over={})=>({id:'SHOP-TEST-TANNER',entity_type:'Shop',status:'draf
 const svcRec={id:'SVC-TEST-COUNTING-HOUSE',entity_type:'Service',status:'draft',version:'1.0.0',name:'[TEST] Counting House',visibility:'gm',refs:[],provenance:{sources:['synthetic']},
  service:{type:'bank',merchant_name:'[TEST] Clerk Ames',flavour:'Brass scales.',location_id:'LOC-TEST-MARKET',settings:{fee_percent:5}}};
 const listRec={id:'MLIST-TEST-TESTFORD',entity_type:'MerchantList',status:'draft',version:'1.0.0',name:'[TEST] Testford merchants',visibility:'gm',refs:[],provenance:{sources:['synthetic']},
- merchant_list:{location_id:'LOC-TEST-TESTFORD',shop_ids:['SHOP-TEST-TANNER','SVC-TEST-COUNTING-HOUSE']}};
+ merchant_list:{location_id:'LOC-TEST-TESTFORD',shop_ids:['SHOP-TEST-TANNER']}};
 const pkg=records=>({manifest:{schema_version:'ag-foundry-import/0.2',package_id:'AG-TEST-SHOPS',version:'1.0.0'},records});
 let rid=0;const randomId=()=>`r${++rid}`;
 const pureItems=new Map([['id:ITEM-TEST-LEATHER',{data:item('a','[TEST] Leather Armor',{price:10,type:'equipment'}).toObject(),contents:[],uuid:'Item.a'}],
@@ -38,19 +38,22 @@ test('package reading: shop records picked out, others counted, a wrong format r
 });
 test('create: prices to copper, stock, cost, hidden, purse as starting cash, nothing live; unresolved lines skipped, the rest imports',()=>{
  const {results,writes}=planShopImport([shopRec(),svcRec,listRec],{items:pureItems,randomId,now:5,userId:'gm'});
- assert.deepEqual(results.map(r=>[r.id,r.result]),[['SHOP-TEST-TANNER','created'],['SVC-TEST-COUNTING-HOUSE','created'],['MLIST-TEST-TESTFORD','created']]);
+ assert.deepEqual(results.map(r=>[r.id,r.result]),[['SHOP-TEST-TANNER','created'],['SVC-TEST-COUNTING-HOUSE','skipped'],['MLIST-TEST-TESTFORD','created']]);
+ assert.equal(results[1].reason,RETIRED_SERVICE);
  assert.deepEqual(results[0].lines,{imported:2,skipped:[{ref:'Compendium.test.items.Item.ROPE00000000001',reason:'Item not found in this world.'},{ref:'ITEM-TEST-HIDE',reason:'Item not found in this world.'}]});
  const s=writes.shops[0];
  assert.deepEqual([s.presented,s.purse,s.purseStart,s.showPurse,s.buys.enabled,s.locationId,s.gmNotes,s.merchant],[null,{cp:50,sp:30,gp:20,pp:0},{cp:50,sp:30,gp:20,pp:0},true,false,'LOC-TEST-MARKET','Synthetic.',{name:'[TEST] Hollis Reed',img:''}]);
  assert.deepEqual(s.lines.map(l=>[l.itemId,l.priceCp,l.priceCoin,l.stock,l.stockStart,l.costCp,l.hidden,l.flavour,l.importKey,l.item.name]),
   [['ITEM-TEST-LEATHER',1000,'gp',2,2,600,false,'Supple.','id:ITEM-TEST-LEATHER','[TEST] Leather Armor'],['ITEM-TEST-WATERSKIN',20,'sp',null,null,null,false,'','id:ITEM-TEST-WATERSKIN','[TEST] Waterskin']]);
- assert.deepEqual([writes.services[0].service,writes.services[0].presented],[{type:'bank',settings:{feePercent:5}},null]);
- assert.equal('known' in writes.services[0],false);
- assert.deepEqual([writes.lists[0].visible,writes.lists[0].shopIds,results[2].notes],[false,['SHOP-TEST-TANNER','SVC-TEST-COUNTING-HOUSE'],[]],'lists import hidden');
+ assert.equal('services' in writes,false,'a Service record writes nothing');
+ assert.deepEqual([writes.lists[0].visible,writes.lists[0].shopIds,results[2].notes],[false,['SHOP-TEST-TANNER'],[]],'lists import hidden');
+ const withOld=planShopImport([shopRec(),{...listRec,merchant_list:{shop_ids:['SHOP-TEST-TANNER','SVC-TEST-COUNTING-HOUSE']}}],{items:pureItems,randomId,now:5});
+ assert.deepEqual([withOld.results[1].result,withOld.writes.lists.length],['skipped',0]);
+ assert.match(withOld.results[1].reason,/shop_ids: 1 entry is not a SHOP-\* id \(1 names a retired service: take it out of the list\)/,'a retired SVC id in an imported list is refused, the reason says what to do');
  const noPurse=planShopImport([shopRec({shop:{merchant_name:'[TEST] M',lines:[],show_purse:false,buys:{enabled:true,types:['weapon']}}})],{randomId}).writes.shops[0];
  assert.deepEqual([noPurse.purse,noPurse.showPurse,noPurse.buys],[null,false,{enabled:true,percent:50,types:['weapon']}],'no purse = unlimited cash');
 });
-test('refusals name the record and the line: ep while electrum is off, bad ids, retired ids, duplicates, unknown service type, bad list entries',()=>{
+test('refusals name the record and the line: ep while electrum is off, bad ids, retired ids, duplicates, a retired Service record, bad list entries',()=>{
  const ep=shopRec({shop:{...shopRec().shop,lines:[{item_id:'ITEM-TEST-LEATHER',price:{value:2,denomination:'ep'}}]}});
  const r=planShopImport([ep],{items:pureItems,randomId}).results[0];
  assert.deepEqual([r.id,r.result,r.reason],['SHOP-TEST-TANNER','skipped','line 1 price: ep is refused while Use electrum is off.']);
@@ -59,10 +62,10 @@ test('refusals name the record and the line: ep while electrum is off, bad ids, 
  const why=(rec,opts={})=>planShopImport([].concat(rec),{randomId,...opts}).results.at(-1).reason;
  assert.match(why({...shopRec(),id:'SHOP-lower'}),/id must be SHOP-/);
  assert.equal(why(shopRec(),{retiredIds:['SHOP-TEST-TANNER']}),'This id belonged to something deleted; ids are never reused.');
- assert.equal(why([svcRec,svcRec]),'Duplicate id in this import.');
- assert.equal(why({...svcRec,service:{type:'tailor'}}),'Unknown service type: tailor.');
- assert.match(why({...svcRec,service:{type:'bank',settings:{fee_percent:60}}}),/0 to 50/);
- assert.match(why({...listRec,merchant_list:{shop_ids:['SHOP-TEST-TANNER','LOC-TEST-X']}}),/1 entry is not a SHOP-\* or SVC-\* id/);
+ assert.equal(why([shopRec(),shopRec()]),'Duplicate id in this import.');
+ assert.equal(why(svcRec),RETIRED_SERVICE);
+ assert.equal(why({...svcRec,service:{type:'tailor'}}),RETIRED_SERVICE,'whatever the type, a Service record is skipped');
+ assert.match(why({...listRec,merchant_list:{shop_ids:['SHOP-TEST-TANNER','LOC-TEST-X']}}),/1 entry is not a SHOP-\* id/);
  assert.equal(why(shopRec({shop:{...shopRec().shop,lines:[{price:{value:1,denomination:'gp'}}]}})),'line 1 needs item_id or item_uuid.');
  assert.equal(why(shopRec({shop:{...shopRec().shop,lines:[{item_id:'ITEM-TEST-LEATHER',stock:-1}]}})),'line 1: stock must be a whole number from 0 (leave it out for unlimited).');
  assert.equal(why(shopRec({shop:{...shopRec().shop,merchant_name:''}})),'shop.merchant_name is required.');
@@ -118,22 +121,24 @@ const api=game.modules.get(ID).api.shops;
 const as=async(user,fn)=>{const was=game.user;game.user=user;try{return await fn();}finally{game.user=was;}};
 const file=()=>pkg([{id:'ITEM-TEST-LEATHER',entity_type:'Item'},shopRec(),svcRec,listRec]);
 
-test('import: GM only in the API; creates the shop (compendium line by uuid), the Bank and a hidden list; nothing presented',async()=>{
+test('import: GM only in the API; creates the shop (compendium line by uuid) and a hidden list, skips the Service record; nothing presented',async()=>{
  await as(alice,()=>assert.rejects(()=>api.importShops(file()),/^Error: GM only\.$/));
  await as(alice,()=>assert.throws(()=>api.exportShops(),/^Error: GM only\.$/));
  await as(alice,()=>assert.rejects(()=>api.previewImport(file()),/^Error: GM only\.$/));
  const r=await api.importShops(file());
- assert.deepEqual(r.map(x=>[x.id,x.result]),[['SHOP-TEST-TANNER','created'],['SVC-TEST-COUNTING-HOUSE','created'],['MLIST-TEST-TESTFORD','created']]);
+ assert.deepEqual(r.map(x=>[x.id,x.result]),[['SHOP-TEST-TANNER','created'],['SVC-TEST-COUNTING-HOUSE','skipped'],['MLIST-TEST-TESTFORD','created']]);
+ assert.equal(r[1].reason,RETIRED_SERVICE);
+ assert.equal(api.services,undefined,'api.shops.services is gone');
  assert.equal(r.ignored,1);
  const s=api.get('SHOP-TEST-TANNER');
  assert.deepEqual(s.lines.map(l=>[l.item.name,l.priceCp,l.itemUuid]),[['[TEST] Leather Armor',1000,'Item.leather'],['[TEST] Waterskin',20,'Item.skin'],['[TEST] Rope',50,'Compendium.test.items.Item.ROPE00000000001'],['[TEST] Hide Bundle',300,'Item.hide']]);
  assert.deepEqual([s.presented,s.lines[3].hidden,api.log('SHOP-TEST-TANNER')],[null,true,[]]);
- assert.deepEqual([api.services.get('SVC-TEST-COUNTING-HOUSE').service.settings,api.merchants.get('MLIST-TEST-TESTFORD').visible],[{feePercent:5},false]);
+ assert.deepEqual([journals.some(j=>j.pages?.some?.(pg=>pg.flags?.[ID]?.service)),api.merchants.get('MLIST-TEST-TESTFORD').visible],[false,false]);
  assert.equal(journals.some(j=>j.flags?.[ID]?.store==='shops-player'),false,'a hidden list and an unpresented shop write nothing for players');
 });
 test('import again: kept as they are (default); an item missing from the world is skipped and reported, the rest imports',async()=>{
  const r=await api.importShops(file());
- assert.deepEqual(r.map(x=>x.result),['kept','kept','kept']);
+ assert.deepEqual(r.map(x=>x.result),['kept','skipped','kept']);
  const missing=shopRec({id:'SHOP-TEST-ODD',name:'[TEST] Odd',shop:{merchant_name:'[TEST] M',lines:[{item_id:'ITEM-TEST-NOWHERE'},{item_id:'ITEM-TEST-HIDE'}]}});
  const [m]=await api.importShops([missing]);
  assert.deepEqual([m.result,m.lines],['created',{imported:1,skipped:[{ref:'ITEM-TEST-NOWHERE',reason:'Item not found in this world.'}]}]);
@@ -161,12 +166,11 @@ test('update: file definitions replace name, merchant, flavour and items; GM-add
   'the hand-edited price is replaced, stock left kept, lines dropped from the file go, the hand-added Lamp stays');
  assert.equal(s.lines[0].lineId,before.lines[0].lineId,'a matched line keeps its id');
  assert.ok(api.log(id).some(e=>e.kind==='shop-purse-adjust'),'the sales log is kept');
- const svc=await api.importShops([{...svcRec,name:'[TEST] Counting House II',service:{...svcRec.service,settings:{fee_percent:10}}}],{mode:'update'});
- assert.deepEqual([svc[0].result,api.services.get(svcRec.id).name,api.services.get(svcRec.id).service.settings.feePercent],['updated','[TEST] Counting House II',10]);
- assert.match((await api.importShops([{...svcRec,service:{type:'tailor'}}],{mode:'update'}))[0].reason,/Unknown service type/);
+ const svc=await api.importShops([svcRec],{mode:'update'});
+ assert.deepEqual([svc[0].result,svc[0].reason],['skipped',RETIRED_SERVICE],'update does not bring a service back');
  await api.merchants.setVisible('MLIST-TEST-TESTFORD',true);
- const l=await api.importShops([{...listRec,merchant_list:{shop_ids:['SVC-TEST-COUNTING-HOUSE']}}],{mode:'update'});
- assert.deepEqual([l[0].result,api.merchants.get('MLIST-TEST-TESTFORD').shopIds,api.merchants.get('MLIST-TEST-TESTFORD').visible],['updated',['SVC-TEST-COUNTING-HOUSE'],true],'update keeps a list shown');
+ const l=await api.importShops([{...listRec,merchant_list:{shop_ids:['SHOP-TEST-CRATES']}}],{mode:'update'});
+ assert.deepEqual([l[0].result,api.merchants.get('MLIST-TEST-TESTFORD').shopIds,api.merchants.get('MLIST-TEST-TESTFORD').visible],['updated',['SHOP-TEST-CRATES'],true],'update keeps a list shown');
 });
 test('retired ids are refused; ep refused while electrum is off; export reads back as kept',async()=>{
  await api.delete('SHOP-TEST-ODD',{confirm:true});
@@ -175,24 +179,24 @@ test('retired ids are refused; ep refused while electrum is off; export reads ba
  const [e]=await api.importShops([shopRec({id:'SHOP-TEST-EP',shop:{merchant_name:'[TEST] M',lines:[{item_id:'ITEM-TEST-HIDE',price:{value:1,denomination:'ep'}}]}})]);
  assert.equal(e.reason,'line 1 price: ep is refused while Use electrum is off.');
  const out=api.exportShops();
- assert.deepEqual(out.records.map(x=>x.id).sort(),['MLIST-TEST-TESTFORD','SHOP-TEST-CRATES','SHOP-TEST-TANNER','SVC-TEST-COUNTING-HOUSE']);
+ assert.deepEqual(out.records.map(x=>x.id).sort(),['MLIST-TEST-TESTFORD','SHOP-TEST-CRATES','SHOP-TEST-TANNER']);
  assert.equal(JSON.stringify(out).includes('presented'),false);
- assert.deepEqual(api.exportShops(['SVC-TEST-COUNTING-HOUSE']).records.map(x=>x.id),['SVC-TEST-COUNTING-HOUSE']);
- assert.deepEqual((await api.importShops(out)).map(x=>x.result),['kept','kept','kept','kept']);
+ assert.deepEqual(api.exportShops(['SVC-TEST-COUNTING-HOUSE']).records,[],'there is no service to export');
+ assert.deepEqual((await api.importShops(out)).map(x=>x.result),['kept','kept','kept']);
  const again=await api.importShops(out,{mode:'update'});
- assert.deepEqual(again.map(x=>x.result),['updated','updated','updated','updated']);
+ assert.deepEqual(again.map(x=>x.result),['updated','updated','updated']);
  assert.equal(api.get('SHOP-TEST-TANNER').lines.length,3,'export then update in the same world does not double the hand-added line');
 });
 test('Import JSON preview: a badge per record with the reason, the update switch, Import N primary; Cancel writes nothing',async()=>{
  const app={tab:'shops',shopSub:'list',shopSearch:'',shopSort:'location',shopImport:null};
- await imp.openImportFile(app,{name:'test-shops.json',text:async()=>JSON.stringify(pkg([{id:'ITEM-TEST-X',entity_type:'Item'},shopRec({id:'SHOP-TEST-NEW',name:'[TEST] New'}),shopRec(),{...svcRec,service:{type:'tailor'}}]))});
+ await imp.openImportFile(app,{name:'test-shops.json',text:async()=>JSON.stringify(pkg([{id:'ITEM-TEST-X',entity_type:'Item'},shopRec({id:'SHOP-TEST-NEW',name:'[TEST] New'}),shopRec(),svcRec]))});
  const html=gmView.shopsView(app),foot=gmView.shopsFooter(app);
  assert.match(html,/<h3 class="ag-section__title">Import test-shops\.json<\/h3>/);
  assert.match(html,/1 other record in this file \(an Item or another type\) is not read here/);
  assert.match(html,/<input type="checkbox" role="switch" data-shop-import-mode> Update shops that already exist/);
  assert.match(html,/\[TEST\] New<\/span><span class="ag-row__meta">Shop · 4 items<\/span>[\s\S]*?ag-badge ag-badge--ok"><i class="fa-solid fa-plus" aria-hidden="true"><\/i> Create/);
  assert.match(html,/Already in this world; kept as it is\.[\s\S]*?<span class="ag-badge"><i class="fa-solid fa-lock" aria-hidden="true"><\/i> Kept/);
- assert.match(html,/Unknown service type: tailor\.[\s\S]*?ag-badge--danger"><i class="fa-solid fa-ban" aria-hidden="true"><\/i> Skipped/);
+ assert.match(html,/Services are retired\.[\s\S]*?ag-badge--danger"><i class="fa-solid fa-ban" aria-hidden="true"><\/i> Skipped/);
  assert.match(foot,/data-action="shop-import-cancel"[\s\S]*<button type="button" class="ag-btn ag-btn--primary" data-action="shop-import-apply" ><i class="fa-solid fa-file-import" aria-hidden="true"><\/i> Import 1<\/button>/);
  const render=async()=>{};
  await gmView.handleShops(app,'shop-import-cancel',{dataset:{}},{render,root:{}});

@@ -1,10 +1,10 @@
 {
-  "_expect_error": "Unknown service type: tailor",
+  "_expect_error": "SVC-TEST-COUNTING-HOUSE: Utilities skips it: Services are retired.",
   "manifest": {
     "schema_version": "ag-foundry-import/0.2",
     "package_id": "AG-TEST-SHOPS",
     "version": "1.0.0",
-    "description": "Synthetic shop, bank and merchant list for testing (not canon)."
+    "description": "Synthetic shop, a retired Service record and merchant list for testing (not canon)."
   },
   "records": [
     {
@@ -180,7 +180,7 @@
       "refs": [],
       "name": "[TEST] Counting House",
       "service": {
-        "type": "tailor",
+        "type": "bank",
         "merchant_name": "[TEST] Clerk Ames",
         "flavour": "Brass scales and a bored clerk.",
         "location_id": "LOC-TEST-MARKET",
@@ -205,8 +205,7 @@
       "merchant_list": {
         "location_id": "LOC-TEST-TESTFORD",
         "shop_ids": [
-          "SHOP-TEST-TANNER",
-          "SVC-TEST-COUNTING-HOUSE"
+          "SHOP-TEST-TANNER"
         ]
       }
     }

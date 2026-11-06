@@ -15,7 +15,6 @@ import {subTabs,tabPanelAttrs,fileButton,bindFileButtons} from './ag-html.mjs';
 import {tip,icon,button,emptyState} from './ui-parts.mjs';
 import {pickShopItems,pickMerchantActor} from './keyboard-add.mjs';
 import {readDrop,resolveItemDrop,bundleOf} from './ag-item-drop.mjs';
-import {servicesAll,servicesApi,serviceSettingsHTML,serviceType,typeLabel as serviceTypeLabel,UNKNOWN_TYPE} from './services.mjs';
 import {listsView,listsFooter,bindLists,handleLists} from './merchant-lists.mjs';
 import {importView,importFooter,bindImport,handleImport,openImportFile} from './shop-import.mjs';
 import {maintenanceView,maintenanceFooter,bindMerchantLink,handleMerchantLink} from './merchant-link.mjs';
@@ -61,21 +60,6 @@ export async function writeMeta(meta){
  const j=await ensureJournal(),page=metaPage(j);
  if(page){await writeFlags(page,{meta});return;}
  await j.createEmbeddedDocuments('JournalEntryPage',[{name:'Shop lists and retired ids',type:'text',text:{content:pageText},flags:{[ID]:{meta}}}]);
-}
-/* 0.20.0: a service is stored like a shop (same journal, one page each) under flags.<id>.service. */
-const servicePage=(id,j=shopsJournal())=>pagesOf(j).find(p=>p?.flags?.[ID]?.service?.id===id)??null;
-export const readServices=()=>pagesOf(shopsJournal()).map(p=>p.flags?.[ID]?.service).filter(s=>s&&typeof s==='object'&&s.id);
-export async function writeService(record,{log=null}={}){
- const j=await ensureJournal(),page=servicePage(record.id,j);
- if(page){await writeFlags(page,{service:record,...(log?{log}:{})},{name:record.name});return;}
- await j.createEmbeddedDocuments('JournalEntryPage',[{name:record.name,type:'text',text:{content:pageText},flags:{[ID]:{service:record,log:log??[]}}}]);
-}
-export const deleteServicePage=id=>servicePage(id)?.delete();
-/** 0.22.0: a service's own log (bank exchanges) on its GM Data page. Players never get that page. Run inside queueShops. */
-export const serviceLogOf=id=>{const l=servicePage(id)?.flags?.[ID]?.log;return Array.isArray(l)?l:[];};
-export async function appendServiceLog(id,entry){
- const page=servicePage(id);if(!page)throw Error('That service no longer exists.');
- await writeFlags(page,{log:[...serviceLogOf(id),entry].slice(-SHOP_LOG_CAP)});
 }
 export const logOf=id=>{const l=shopPage(id)?.flags?.[ID]?.log;return Array.isArray(l)?l:[];};
 export const appendLog=(id,entry)=>[...logOf(id),entry].slice(-SHOP_LOG_CAP);
@@ -126,15 +110,15 @@ function linesFor(found,lines){
 }
 
 /* ---------- API (contract ag-merchants-shops/1). Every call is GM only. ---------- */
-/** 0.47.0: every shop and service, for the one-Actor-one-shop rule of merchant tokens. */
-const allLinkable=()=>[...readAll(),...readServices()];
+/** 0.47.0: every shop, for the one-Actor-one-shop rule of merchant tokens. */
+const allLinkable=()=>readAll();
 export function mustGet(id){const s=readAll().find(x=>x.id===id);if(!s)throw Error('That shop no longer exists.');return s;}
 const stamp=()=>({updatedAt:Date.now(),updatedBy:game.user?.id??null});
 const withLines=data=>({...data,lines:(Array.isArray(data?.lines)?data.lines:[]).map(l=>normalizeLine(l,{randomId}))});
 export const norm=data=>normalizeShop(withLines(data),{electrum:electrumEnabled()});
 function list({search='',sort='location'}={}){gmOnly();return listShops(readAll(),{search,sort,locations:locationMap(),isSettlement:isTown()}).flatMap(g=>g.shops).map(clone);}
-/** 0.35.0: GM only. The shops and services linked to a place, optionally with the places inside it (for Locations' "Shops here"). */
-function atPlace(locationId,{includeChildren=false}={}){gmOnly();return shopsAtPlaces([...readAll(),...servicesAll()],placeIdSet(locationId,locationMap(),includeChildren===true));}
+/** 0.35.0: GM only. The shops linked to a place, optionally with the places inside it (for Locations' "Shops here"). */
+function atPlace(locationId,{includeChildren=false}={}){gmOnly();return shopsAtPlaces(readAll(),placeIdSet(locationId,locationMap(),includeChildren===true));}
 function get(id){gmOnly();const s=readAll().find(x=>x.id===id);return s?clone(s):null;}
 async function create(data={}){
  gmOnly();
@@ -234,7 +218,7 @@ export function shopsApi(){
   log:id=>{gmOnly();mustGet(id);return clone(logOf(id));}};
 }
 
-/* ---------- View (GM only). 0.26.0: sub-tabs Shops & services and Merchant lists; an editor opens in place of its
+/* ---------- View (GM only). 0.26.0: sub-tabs Shops and Merchant lists; an editor opens in place of its
    list (with a back button), with its own tabs Details / Items / Coins & buying. ---------- */
 export {tip,icon,button};
 const opt=(v,label,sel)=>`<option value="${E(v)}"${String(v)===String(sel)?' selected':''}>${E(label)}</option>`;
@@ -246,16 +230,15 @@ const cashText=s=>s.purse?coinsText(s.purse):'Unlimited cash';
 /** 0.18.0: who a shop is shown to, as a badge; '' when it isn't shown. */
 export const shownBadge=s=>!s.presented?'':`<span class="ag-badge ag-badge--ok">${icon('fa-eye')} ${s.presented.mode==='all'?'Shown to all players':`Shown to ${s.presented.userIds.length} ${s.presented.userIds.length===1?'player':'players'}`}</span>`;
 /** 0.18.0: Present… or, while shown, Open and Stop showing. */
-export const presentButtons=s=>s.kind==='service'&&!s.known?'':s.presented?`${button('shop-view','Open',{kind:'sm',ic:'fa-store',attrs:`data-shop="${E(s.id)}" aria-label="Open ${E(s.name)} as players see it"`})}${button('shop-stop','Stop showing',{kind:'sm',ic:'fa-eye-slash',attrs:`data-shop="${E(s.id)}" aria-label="Stop showing ${E(s.name)}"`})}`
+export const presentButtons=s=>s.presented?`${button('shop-view','Open',{kind:'sm',ic:'fa-store',attrs:`data-shop="${E(s.id)}" aria-label="Open ${E(s.name)} as players see it"`})}${button('shop-stop','Stop showing',{kind:'sm',ic:'fa-eye-slash',attrs:`data-shop="${E(s.id)}" aria-label="Stop showing ${E(s.name)}"`})}`
  :button('shop-present','Present…',{kind:'sm',ic:'fa-eye',attrs:`data-shop="${E(s.id)}" aria-label="Present ${E(s.name)}"`});
-/* 0.32.0: the GM's shop and service list is one line per row (Character Hub convention). Always: picture, name, who it is shown
+/* 0.32.0: the GM's shop list is one line per row (Character Hub convention). Always: picture, name, who it is shown
    to (an icon; the words from 66rem), the chevron, Edit and Present / Open / Stop showing (labels from 72rem, icons below, each with an
-   aria-label and tooltip). Columns by the window's content width, last-used first: items or service type 30rem, merchant 38rem, place
+   aria-label and tooltip). Columns by the window's content width, last-used first: items 30rem, merchant 38rem, place
    46rem, cash 56rem. The chevron opens, in place, every fact that is not on the line. */
 const compactBtn=(action,label,ic,s,{aria,cls=''}={})=>`<button type="button" class="ag-btn ag-btn--sm agm-srow__btn${cls?` ${cls}`:''}" data-action="${action}" data-shop="${E(s.id)}" aria-label="${E(aria)}" ${tip(aria)}>${icon(ic)}<span class="agm-srow__lab ag-sr-only">${E(label)}</span></button>`;
 const rowActions=s=>{
  const edit=compactBtn('shop-edit','Edit','fa-pen',s,{aria:`Edit ${s.name}`});
- if(s.kind==='service'&&!s.known)return edit;
  return edit+(s.presented?compactBtn('shop-view','Open','fa-store',s,{aria:`Open ${s.name} as players see it`})+compactBtn('shop-stop','Stop showing','fa-eye-slash',s,{aria:`Stop showing ${s.name}`}):compactBtn('shop-present','Present…','fa-eye',s,{aria:`Present ${s.name}`}));
 };
 const shownCell=s=>!s.presented?'<span class="agm-sc agm-sc--shown"></span>':`<span class="agm-sc agm-sc--shown"><span class="ag-badge ag-badge--ok" ${tip(s.presented.mode==='all'?'Shown to all players':`Shown to ${s.presented.userIds.length} ${s.presented.userIds.length===1?'player':'players'}`)}>${icon('fa-eye')}<span class="agm-sc__txt ag-sr-only">${s.presented.mode==='all'?'Shown to all players':`Shown to ${s.presented.userIds.length} ${s.presented.userIds.length===1?'player':'players'}`}</span></span></span>`;
@@ -264,20 +247,13 @@ const tokenCell=s=>merchantActorUuidsOf(s).length?`<span class="agm-sc agm-sc--t
 const pre=(label,html)=>html?`<span class="ag-sr-only">${label}: </span>${html}`:'';
 function compactRow(s,{merchant,place,what,cash='',extra='',open=false}){
  const more=`agm-more-${String(s.id).split('').reduce((h,c)=>((h*33)^c.charCodeAt(0))>>>0,5381).toString(36)}`,verb=open?'Hide':'Show';
- const facts=[['Merchant',merchant],['Place',place],[s.kind==='service'?'Type':'Items',what],['Cash',cash],...(merchantActorUuidsOf(s).length?[['Token','Merchant token linked']]:[]),['Shown to',s.presented?(s.presented.mode==='all'?'All players':`${s.presented.userIds.length} ${s.presented.userIds.length===1?'player':'players'}`):'Nobody']].filter(([,v])=>v);
+ const facts=[['Merchant',merchant],['Place',place],['Items',what],['Cash',cash],...(merchantActorUuidsOf(s).length?[['Token','Merchant token linked']]:[]),['Shown to',s.presented?(s.presented.mode==='all'?'All players':`${s.presented.userIds.length} ${s.presented.userIds.length===1?'player':'players'}`):'Nobody']].filter(([,v])=>v);
  return `<li class="ag-row agm-shop-row agm-srow${open?' is-open':''}" data-shop-row="${E(s.id)}"><div class="agm-srow__line">${art(s.merchant,'ag-row__icon agm-shop-avatar')}<span class="agm-srow__name ag-row__title" ${tip(s.name)}>${E(s.name)}</span>`
  +`<span class="agm-sc agm-sc--items">${what}</span><span class="agm-sc agm-sc--merchant">${pre('Merchant',merchant)}</span><span class="agm-sc agm-sc--place">${pre('Place',place)}</span><span class="agm-sc agm-sc--cash">${pre('Cash',cash)}</span>${extra}${tokenCell(s)}${shownCell(s)}`
  +`<span class="agm-srow__end"><button type="button" class="ag-btn ag-btn--sm ag-btn--ghost agm-srow__chev" data-shop-more="${E(more)}" aria-expanded="${open}" aria-controls="${E(more)}" aria-label="${verb} details of ${E(s.name)}" ${tip(`${verb} details`)}>${icon('fa-chevron-right')}</button>${rowActions(s)}</span></div>`
  +`<dl class="agm-srow__detail" id="${E(more)}" role="region" aria-label="Details of ${E(s.name)}"${open?'':' hidden'}><div class="agm-srow__full"><dt class="ag-sr-only">Name</dt><dd>${E(s.name)}</dd></div>${facts.map(([k,v])=>`<div><dt>${E(k)}</dt><dd>${v}</dd></div>`).join('')}</dl></li>`;
 }
-/** 0.20.0: a service in the list: its type (or "Unknown service type", never shown to players) instead of items and cash. */
-function serviceRow(s,locations,open){
- const {place}=placeOf(s,locations);
- const unknown=!s.known?`<span class="agm-sc agm-sc--warn"><span class="ag-badge ag-badge--warn">${icon('fa-triangle-exclamation')}<span class="agm-sc__txt ag-sr-only"> ${E(UNKNOWN_TYPE)}</span></span></span>`:'';
- return compactRow(s,{merchant:E(s.merchant?.name??''),place:E(place??''),what:E(serviceTypeLabel(s.service?.type)??''),extra:unknown,open});
-}
 function shopRow(s,locations,open){
- if(s.kind==='service')return serviceRow(s,locations,open);
  const {place}=placeOf(s,locations),lines=s.lines??[],hidden=lines.filter(l=>l.hidden).length;
  const what=`${lines.length} ${lines.length===1?'item':'items'}${hidden?` · ${hidden} hidden`:''}`;
  // 0.26.0: cash is the purse as coin chips; 0.32.0: it is a column on the line from 56rem and always in the open row.
@@ -286,13 +262,13 @@ function shopRow(s,locations,open){
 }
 function listView(app){
  if(app.shopImport)return importView(app);
- const all=[...readAll(),...servicesAll()],locations=locationMap(),groups=listShops(all,{search:app.shopSearch,sort:app.shopSort,locations,isSettlement:isTown()});
- const shown=groups.reduce((n,g)=>n+g.shops.length,0),nShops=all.filter(s=>s.kind!=='service').length,nSvc=all.length-nShops;
- const count=app.shopSearch.trim()?`${shown} of ${all.length}`:[`${nShops} ${nShops===1?'shop':'shops'}`,...(nSvc?[`${nSvc} ${nSvc===1?'service':'services'}`]:[])].join(' · ');
- // 0.26.0: Sort has a visible label; Import / Export are one group; New Bank (deprecated) is a small ghost button; New shop is the create action.
- const toolbar=`<div class="ag-toolbar"><label class="ag-search">${icon('fa-magnifying-glass')}<input type="search" id="agm-shop-search" placeholder="Search shops, merchants, places or items" value="${E(app.shopSearch)}" aria-label="Search shops"></label><div class="ag-toolbar__filters"><label class="ag-field ag-field--inline agm-shop-sort">Sort<select id="agm-shop-sort">${SHOP_SORTS.map(s=>opt(s,SORT_LABELS[s],app.shopSort)).join('')}</select></label></div><span class="ag-toolbar__count">${E(count)}</span><div class="ag-toolbar__end"><span class="ag-btn-group">${fileButton({label:'Import JSON…',accept:'.json,application/json',className:'ag-btn ag-btn--sm',data:{shopImport:true}})}${button('shop-export','Export',{kind:'sm',ic:'fa-file-export',attrs:tip('Every shop, service and merchant list as one JSON file')})}</span>${button('shop-new-service','New Bank (deprecated)',{kind:'ghost sm',ic:'fa-scale-balanced',attrs:tip('A Bank (deprecated): players change coins in Merchants → Party Fund.')})}${button('shop-new','New shop',{ic:'fa-plus'})}</div></div>`;
+ const all=readAll(),locations=locationMap(),groups=listShops(all,{search:app.shopSearch,sort:app.shopSort,locations,isSettlement:isTown()});
+ const shown=groups.reduce((n,g)=>n+g.shops.length,0),nShops=all.length;
+ const count=app.shopSearch.trim()?`${shown} of ${all.length}`:`${nShops} ${nShops===1?'shop':'shops'}`;
+ // 0.26.0: Sort has a visible label; Import / Export are one group; New shop is the create action.
+ const toolbar=`<div class="ag-toolbar"><label class="ag-search">${icon('fa-magnifying-glass')}<input type="search" id="agm-shop-search" placeholder="Search shops, merchants, places or items" value="${E(app.shopSearch)}" aria-label="Search shops"></label><div class="ag-toolbar__filters"><label class="ag-field ag-field--inline agm-shop-sort">Sort<select id="agm-shop-sort">${SHOP_SORTS.map(s=>opt(s,SORT_LABELS[s],app.shopSort)).join('')}</select></label></div><span class="ag-toolbar__count">${E(count)}</span><div class="ag-toolbar__end"><span class="ag-btn-group">${fileButton({label:'Import JSON…',accept:'.json,application/json',className:'ag-btn ag-btn--sm',data:{shopImport:true}})}${button('shop-export','Export',{kind:'sm',ic:'fa-file-export',attrs:tip('Every shop and merchant list as one JSON file')})}</span>${button('shop-new','New shop',{ic:'fa-plus'})}</div></div>`;
  if(!all.length)return toolbar+emptyState('No shops yet','Create one with New shop, then drop items into it, or import shops from a file with Import JSON.',{icon:'fa-store',action:button('shop-new','New shop',{kind:'sm',ic:'fa-plus'})});
- if(!shown)return toolbar+emptyState('Nothing matches','No shop or service name, merchant, place, item or id has that text.',{icon:'fa-magnifying-glass',action:button('shop-clear-search','Clear search',{kind:'sm'})});
+ if(!shown)return toolbar+emptyState('Nothing matches','No shop name, merchant, place, item or id has that text.',{icon:'fa-magnifying-glass',action:button('shop-clear-search','Clear search',{kind:'sm'})});
  return toolbar+groups.map(g=>`<section class="agm-shop-group">${g.group?`<h3 class="ag-eyebrow">${E(g.group)} · ${g.shops.length}</h3>`:''}<ul class="ag-rows agm-srows">${g.shops.map(s=>shopRow(s,locations,app.shopOpen?.has?.(s.id)===true)).join('')}</ul></section>`).join('');
 }
 
@@ -300,11 +276,7 @@ function listView(app){
 const fmt=(cp,coin)=>{const v=cp/CP_VALUE[coin];return String(Number(v.toFixed(3)));};
 const shownCoin=c=>c==='ep'&&!electrumEnabled()?'sp':c;
 function lineDraft(l){const coin=shownCoin(l.priceCoin);return {...clone(l),_price:fmt(l.priceCp,coin),_coin:coin,_cost:l.costCp===null||l.costCp===undefined?'':fmt(l.costCp,coin),_stock:l.stock===null||l.stock===undefined?'':String(l.stock),_stockEdited:false};}
-export function draftFrom(record,{kind='shop'}={}){
- if(kind==='service'||record?.kind==='service'){
-  const r=record?clone(record):{id:null,kind:'service',name:'',merchant:{name:'',img:''},locationId:null,flavour:'',gmNotes:'',service:{type:'bank',settings:serviceType('bank').defaults()},known:true};
-  return {...r,kind:'service',saved:Boolean(record),service:{type:r.service?.type??'',settings:{...(r.service?.settings??{})}}};
- }
+export function draftFrom(record){
  const r=record?clone(record):{id:null,name:'',merchant:{name:'',img:''},locationId:null,flavour:'',gmNotes:'',purse:null,purseStart:null,showPurse:true,buys:{enabled:false,percent:50,types:[]},lines:[]};
  return {...r,saved:Boolean(record),knownLineIds:(r.lines??[]).map(l=>l.lineId),lines:(r.lines??[]).map(lineDraft),buys:{enabled:r.buys?.enabled===true,percent:r.buys?.percent??50,types:[...(r.buys?.types??[])]}};
 }
@@ -322,7 +294,6 @@ export function merchantFromActor(merchant,actor){
 }
 /** The record a draft saves as. Throws a plain message naming the item when a price, cost or stock can't be kept. */
 export function recordFrom(d){
- if(d.kind==='service'){const {saved,known,lines,knownLineIds,...rest}=d;return {...rest,merchant:merchantRecord(d.merchant),service:{type:d.service.type,settings:{...d.service.settings}}};}
  const lines=d.lines.map(l=>{
   const {_price,_coin,_cost,_stock,_stockEdited,...line}=l;let priceCp,costCp,stock;
   try{priceCp=priceToCp({value:String(_price).trim()===''?0:_price,denomination:_coin});}catch(e){throw Error(`${lineName(l)}: ${e.message}`);}
@@ -380,7 +351,7 @@ function actorGone(ref){
 }
 /** 0.47.0: the world Actor for a merchant-token link, or null when it is gone. */
 function linkActor(uuid){try{const f=globalThis.fromUuidSync;const a=typeof f==='function'&&uuid?f(uuid):null;return a?.documentName==='Actor'?a:null;}catch{return null;}}
-/** 0.48.0: "Merchant actors (tokens)": the Actors whose tokens open this shop for players (only while it is shown to them). Shops and services. */
+/** 0.48.0: "Merchant actors (tokens)": the Actors whose tokens open this shop for players (only while it is shown to them). */
 export function tokenLinkFieldHTML(d){
  const list=merchantActorUuidsOf(d);
  const chips=list.map(uuid=>{
@@ -391,7 +362,7 @@ export function tokenLinkFieldHTML(d){
  return `<div class="ag-field ag-field--wide agm-merchant" data-merchant-link-drop><span id="agm-link-label">Merchant actors (tokens)</span>${list.length?`<ul class="agm-merchant__linked ag-chip-group" role="list" aria-labelledby="agm-link-label">${chips}</ul>`:'<p class="agm-merchant__linked" role="status"><span class="agm-merchant__none">No Actors linked</span></p>'}
   <div class="agm-dropzone agm-merchant__drop">${button('shop-link-pick','Choose Actor…',{kind:'sm',ic:'fa-user-plus'})}${list.length?button('shop-link-clear','Unlink all',{kind:'sm',ic:'fa-eraser',attrs:tip('Unlink every Actor. Their tokens stop opening this shop.')}):''}<span>or drop an Actor here to add it. Players double-click any of these Actors\' tokens to open the shop, only while it is shown to them. You keep the Actor sheet; use the Token HUD to open the shop. One Actor can run one shop; one shop can have several Actors.</span></div></div>`;
 }
-/** Merchant name, art, the Actor drop and (when one was dropped) the reference note with Clear. Shops and services. */
+/** Merchant name, art, the Actor drop and (when one was dropped) the reference note with Clear. */
 function merchantFields(d){
  const ref=d.merchant?.actor??null,gone=actorGone(ref);
  const linked=ref?`<p class="agm-merchant__linked" role="status">${icon(gone?'fa-user-slash':'fa-user-tag')}<span>${gone?`From an Actor that no longer exists (${E(ref.name||ref.id||'unknown')}); the name and art stay as they are.`:`Name and art taken from the Actor <strong>${E(ref.name||ref.id)}</strong>. Edit either by hand; the Actor is only a note.`}</span>${button('shop-merchant-clear','Clear',{kind:'sm',ic:'fa-eraser',attrs:tip('Forget the Actor and empty the merchant name and art, for typing them by hand')})}</p>`:'';
@@ -401,7 +372,7 @@ function merchantFields(d){
 }
 /**
  * 0.26.0: the Settlement select (Locations' settlements; a place already picked that isn't one stays, marked), for the
- * shop and service editors and the merchant-list editor. `attr` is the data attribute the editor listens on. Null
+ * shop editor and the merchant-list editor. `attr` is the data attribute the editor listens on. Null
  * without Locations.
  */
 /** The Settlement select's label for a saved place that is not in the settlement list: its name, or Missing when Locations no longer has it. Never the id. */
@@ -422,16 +393,15 @@ function settlementField(d){
 /** 0.26.0: actions in an editor that change the saved record at once (not the draft) carry this badge. */
 const appliesNow=`<span class="ag-badge ag-badge--warn agm-now" ${tip('These buttons change the saved shop now; they do not wait for Save Changes')}>${icon('fa-bolt')} Applies now</span>`;
 /** The editor's head: back to the list, the name, and (saved records) the immediate actions under "Applies now". */
-function editorHead(d,saved,{kind}){
- const back=button('shop-back','All shops',{kind:'ghost sm',ic:'fa-arrow-left',attrs:'aria-label="Back to all shops and services"'});
- const now=saved?`<span class="agm-now-group">${appliesNow}${shownBadge(saved)}<span class="ag-btn-group">${saved.kind==='service'&&!saved.known?'':button('shop-duplicate','Duplicate',{kind:'sm',ic:'fa-copy',attrs:`data-shop="${E(saved.id)}" aria-label="Duplicate ${E(saved.name)}"`})}${presentButtons(saved)}</span></span>`:'';
- return `<div class="agm-shop-editor__head">${back}<h2>${E(d.saved?d.name||`Unnamed ${kind}`:`New ${kind}`)}</h2>${now}</div>`;
+function editorHead(d,saved){
+ const back=button('shop-back','All shops',{kind:'ghost sm',ic:'fa-arrow-left',attrs:'aria-label="Back to all shops"'});
+ const now=saved?`<span class="agm-now-group">${appliesNow}${shownBadge(saved)}<span class="ag-btn-group">${button('shop-duplicate','Duplicate',{kind:'sm',ic:'fa-copy',attrs:`data-shop="${E(saved.id)}" aria-label="Duplicate ${E(saved.name)}"`})}${presentButtons(saved)}</span></span>`:'';
+ return `<div class="agm-shop-editor__head">${back}<h2>${E(d.saved?d.name||'Unnamed shop':'New shop')}</h2>${now}</div>`;
 }
 const ED_TABS=[{id:'details',label:'Details'},{id:'items',label:'Items'},{id:'coins',label:'Coins & buying'}];
 function editorView(app){
  const d=app.shopDraft;
  if(!d)return '';
- if(d.kind==='service')return serviceEditorView(d);
  const saved=d.id?readAll().find(s=>s.id===d.id)??null:null;
  const restockable=d.lines.some(l=>l.stockStart!==null&&l.stockStart!==undefined);
  const tab=ED_TABS.some(t=>t.id===app.shopEdTab)?app.shopEdTab:'details';
@@ -448,34 +418,9 @@ function editorView(app){
  <div class="agm-dropzone agm-shop-drop" data-shop-drop>${button('shop-add-item','Add item…',{kind:'sm',ic:'fa-plus'})}<span>or drop items here from a character sheet, the Items sidebar, a compendium or a folder. A container brings what is inside it. The source item is not changed.</span></div>
  <p class="ag-field__hint">Price starts at the item's own price. Stock blank means unlimited; a number counts down with each sale. Hidden items and cost never reach players.</p></section>`;
  const body=tab==='items'?items:tab==='coins'?purseSection(d,saved)+buysSection(d):details;
- return `<div class="agm-shop-editor">${editorHead(d,saved,{kind:'shop'})}${subTabs({group:'agm-shop-ed',label:'Shop editor sections',tabs:ED_TABS.map(t=>({...t,count:t.id==='items'?d.lines.length:undefined})),selected:tab})}<div class="agm-subpanel" ${tabPanelAttrs('agm-shop-ed',tab)}>${body}</div></div>`;
+ return `<div class="agm-shop-editor">${editorHead(d,saved)}${subTabs({group:'agm-shop-ed',label:'Shop editor sections',tabs:ED_TABS.map(t=>({...t,count:t.id==='items'?d.lines.length:undefined})),selected:tab})}<div class="agm-subpanel" ${tabPanelAttrs('agm-shop-ed',tab)}>${body}</div></div>`;
 }
-/** 0.22.0: one bank exchange in its log: who, whose coins, from → to, the fee. */
-const bankLogLine=h=>`${h.userName??'Unknown'} (${h.payFrom==='purse'?'Party purse':h.payerName??'Unknown'}): ${h.total} ${h.from} → ${h.receive} ${h.to}${h.fee?`, fee ${h.fee} ${h.from} (included)`:', no fee'}`;
-/** 0.22.0: the bank's own log, newest first (GM only: it lives on the GM Data page and the API refuses players). */
-function serviceLogSection(id){
- const log=serviceLogOf(id).filter(h=>h?.kind==='bank-exchange').reverse();
- const rows=log.map(h=>`<li class="ag-row"><span class="ag-row__icon" aria-hidden="true">${icon('fa-scale-balanced')}</span><div class="ag-row__main"><span class="ag-row__title">${E(bankLogLine(h))}</span><span class="ag-row__meta">${E(new Date(h.realTime).toLocaleString())}</span></div></li>`).join('');
- return `<section class="ag-section agm-service-log"><div class="ag-section__head"><h3 class="ag-section__title">Log · ${log.length} <span class="ag-gm-flag">${icon('fa-eye-slash')} GM only</span></h3></div>
- <p class="ag-field__hint">Every coin exchange at this bank, newest first (the last ${SHOP_LOG_CAP} are kept). Players never see this log.</p>
- ${log.length?`<ul class="ag-rows">${rows}</ul>`:`<div class="ag-empty">${icon('fa-scale-balanced')}<p class="ag-empty__title">No exchanges yet</p><p class="ag-empty__text">Each exchange made here is listed with who made it and when.</p></div>`}</section>`;
-}
-/** 0.20.0: the editor for a service: the shared fields, then the type select and that type's settings (no items, no purse). */
-function serviceEditorView(d){
- const saved=d.id?servicesAll().find(s=>s.id===d.id)??null:null,known=Boolean(serviceType(d.service?.type));
- const fields=known?`<div class="ag-form-grid">
-  <label class="ag-field">Service name<input type="text" maxlength="${MERCHANT_NAME_MAX}" data-shop-field="name" value="${E(d.name)}" required><span class="ag-field__hint">Required.</span></label>
-  ${settlementField(d)}
-  ${merchantFields(d)}
-  <label class="ag-field ag-field--wide">Flavour text (players see this)<textarea maxlength="${SHOP_FLAVOUR_MAX}" data-shop-field="flavour" rows="3">${E(d.flavour??'')}</textarea></label>
-  <label class="ag-field ag-field--wide"><span>GM notes <span class="ag-gm-flag">${icon('fa-eye-slash')} GM only</span></span><textarea data-shop-field="gmNotes" rows="2">${E(d.gmNotes??'')}</textarea></label>
- </div>`:'';
- return `<div class="agm-shop-editor">${editorHead(d,saved,{kind:'service'})}
- ${fields}${serviceSettingsHTML(d)}${saved&&known&&d.service?.type==='bank'?serviceLogSection(d.id):''}
- ${d.saved?`<section class="ag-section agm-danger-zone"><div class="ag-section__head"><h3 class="ag-section__title">Danger zone</h3></div><p class="ag-field__hint">Deleting removes the service. Its id is never reused. Merchant lists that name it skip it.</p>${button('shop-delete','Delete service…',{kind:'danger',ic:'fa-trash'})}</section>`:''}
- </div>`;
-}
-const SUBS=[{id:'list',label:'Shops & services'},{id:'lists',label:'Merchant lists'},{id:'maintenance',label:'Maintenance'}];
+const SUBS=[{id:'list',label:'Shops'},{id:'lists',label:'Merchant lists'},{id:'maintenance',label:'Maintenance'}];
 /** The GM's sub-tab: 'list' or 'lists' (the 0.25 'editor' sub-tab is the list with its editor open). */
 const subOf=app=>app.shopSub==='lists'||app.shopSub==='maintenance'?app.shopSub:'list';
 /** While an editor is open it replaces its list and the sub-tab row (one level of tabs: the editor's own). */
@@ -494,13 +439,12 @@ export function shopsFooter(app){
  if(sub==='lists')return listsFooter(app);
  if(sub==='maintenance')return maintenanceFooter(app);
  if(app.shopDraft){
-  if(app.shopDraft.kind==='service'&&!serviceType(app.shopDraft.service?.type))return `<footer class="ag-footer agm-footer">${button('shop-cancel','Cancel',{kind:'ghost'})}<span class="ag-footer__status" role="status">${E(UNKNOWN_TYPE)}: can't be changed here</span>${button('shop-save','Save Changes',{kind:'primary',disabled:true})}</footer>`;
   return `<footer class="ag-footer agm-footer">${button('shop-cancel','Cancel',{kind:'ghost'})}<span class="ag-footer__status" role="status" data-shop-status>${E(app.shopStatus??'')}</span>${button('shop-save','Save Changes',{kind:'primary'})}</footer>`;
  }
  if(app.shopImport)return importFooter(app);
  return null;
 }
-/** 0.26.0: true while a shop/service or merchant-list draft has unsaved edits (the window asks before closing). */
+/** 0.26.0: true while a shop or merchant-list draft has unsaved edits (the window asks before closing). */
 export const shopsDirty=app=>Boolean((app?.shopDraft&&app.shopDirty)||(app?.listDraft&&app.listDirty));
 
 /* ---------- Wiring ---------- */
@@ -538,7 +482,7 @@ export async function linkMerchantActor(app,data){
  let actor=null;try{actor=x?.type==='Actor'&&x.uuid?await fromUuid(x.uuid):null;}catch{actor=null;}
  if(actor?.documentName!=='Actor'){ui.notifications?.warn('Drop an Actor (an NPC from the Actors sidebar) to link the merchant token.');return null;}
  let uuid;try{uuid=merchantActorUuidOf(actor.uuid);}catch(e){ui.notifications?.warn(e.message);return null;}
- const owner=merchantLinkOwner([...readAll(),...readServices()],uuid,d.id);
+ const owner=merchantLinkOwner(readAll(),uuid,d.id);
  if(owner){ui.notifications?.warn(`${actor.name} already runs ${owner.name}. One Actor can be linked to one shop. Clear the other link first.`);return null;}
  const list=merchantActorUuidsOf(d);
  if(list.includes(uuid)){ui.notifications?.info(`${actor.name} is already linked to this shop.`);return uuid;}
@@ -551,7 +495,7 @@ export function bindShops(app,root,{error,render}){
  bindLists(app,root,{error,render});
  bindImport(app,root,{error,render});
  bindMerchantLink(app,root);
- // 0.26.0: kit sub-tabs (Shops & services / Merchant lists) and the shop editor's tabs; the window binds their arrow keys.
+ // 0.26.0: kit sub-tabs (Shops / Merchant lists) and the shop editor's tabs; the window binds their arrow keys.
  for(const b of root.querySelectorAll('[id^="agm-shops-tab-"]'))b.addEventListener('click',()=>{app.shopSub=b.dataset.tab;app.linkPlan=null;render();});
  // 0.32.0: a list row's chevron opens its facts in place (no redraw, focus stays); the open rows are kept while the window is open.
  for(const b of root.querySelectorAll('[data-shop-more]'))b.addEventListener('click',()=>{
@@ -569,12 +513,10 @@ export function bindShops(app,root,{error,render}){
   const f=el.dataset.shopField,v=el.type==='checkbox'?el.checked:el.value;
   if(f==='merchantName')d.merchant={...d.merchant,name:v};else if(f==='merchantImg')d.merchant={...d.merchant,img:v};
   else if(f==='locationId')d.locationId=v||null;else if(f==='buysEnabled')d.buys.enabled=v;else if(f==='buysPercent')d.buys.percent=v;
-  else if(f==='serviceType'){const t=serviceType(v);d.service={type:v,settings:t?t.defaults():{}};markDirty(app,root);render();return;}
   else if(f==='hasPurse'){d.purse=v?(d.purse??Object.fromEntries(coinChoices(electrumEnabled()).map(c=>[c,0]))):null;d.purseStart=v?(d.purseStart??{...d.purse}):null;markDirty(app,root);render();return;}
   else d[f]=v;
   markDirty(app,root);
  });
- for(const el of root.querySelectorAll('[data-svc-setting]'))el.addEventListener(el.tagName==='SELECT'||el.type==='checkbox'?'change':'input',()=>{d.service.settings={...d.service.settings,[el.dataset.svcSetting]:el.type==='checkbox'?el.checked:el.value};markDirty(app,root);});
  for(const b of root.querySelectorAll('[data-shop-buy-type]'))b.addEventListener('click',()=>{const t=b.dataset.shopBuyType,on=d.buys.types.includes(t);d.buys.types=on?d.buys.types.filter(x=>x!==t):[...d.buys.types,t];b.setAttribute('aria-pressed',String(!on));markDirty(app,root);});
  for(const el of root.querySelectorAll('[data-line-field]'))el.addEventListener(el.type==='checkbox'||el.tagName==='SELECT'?'change':'input',()=>{
   const line=d.lines.find(l=>l.lineId===el.closest?.('[data-line]')?.dataset.line);if(!line)return;
@@ -624,7 +566,7 @@ function openArtPicker(app,render){
  new FP({type:'image',current:app.shopDraft?.merchant?.img??'',callback:path=>{if(!app.shopDraft)return;app.shopDraft.merchant={...app.shopDraft.merchant,img:path};app.shopDirty=true;app.shopStatus='Unsaved changes';render();}}).render(true);
 }
 const discardOk=async app=>!app.shopDirty||confirmDanger('Your changes to this shop are not saved. Discard them?',{title:'Discard unsaved changes?',yes:'Discard changes',no:'Keep editing'});
-const openDraft=(app,record,opts)=>{const same=app.shopDraft?.id&&app.shopDraft.id===record?.id;app.shopDraft=draftFrom(record,opts);app.shopDirty=false;app.shopStatus='';app.shopSub='list';if(!same)app.shopEdTab='details';};
+const openDraft=(app,record)=>{const same=app.shopDraft?.id&&app.shopDraft.id===record?.id;app.shopDraft=draftFrom(record);app.shopDirty=false;app.shopStatus='';app.shopSub='list';if(!same)app.shopEdTab='details';};
 /** Shops tab actions. Returns false when the action isn't a Shops one. */
 export async function handleShops(app,action,b,{render,root}){
  if(await handleLists(app,action,b,{render,root}))return true;
@@ -632,18 +574,17 @@ export async function handleShops(app,action,b,{render,root}){
  if(action.startsWith('shop-import')||action==='shop-export'){gmOnly();if(await handleImport(app,action,{render,root}))return true;}
  if(!action.startsWith('shop-'))return false;
  gmOnly();
- const d=app.shopDraft,svc=()=>servicesApi(),isSvc=id=>String(id??'').startsWith('SVC-');
+ const d=app.shopDraft;
  switch(action){
   case 'shop-new':if(!await discardOk(app))return true;openDraft(app,null);break;
-  case 'shop-new-service':if(!await discardOk(app))return true;openDraft(app,null,{kind:'service'});break;
   case 'shop-clear-search':app.shopSearch='';break;
-  case 'shop-edit':{if(d?.id!==b.dataset.shop&&!await discardOk(app))return true;const s=isSvc(b.dataset.shop)?svc().get(b.dataset.shop):get(b.dataset.shop);if(!s)throw Error(isSvc(b.dataset.shop)?'That service no longer exists.':'That shop no longer exists.');if(d?.id!==s.id)openDraft(app,s);else app.shopSub='list';break;}
-  case 'shop-duplicate':{const copy=isSvc(b.dataset.shop)?await svc().duplicate(b.dataset.shop):await duplicate(b.dataset.shop);ui.notifications?.info(`Made ${copy.name}.`);break;}
+  case 'shop-edit':{if(d?.id!==b.dataset.shop&&!await discardOk(app))return true;const s=get(b.dataset.shop);if(!s)throw Error('That shop no longer exists.');if(d?.id!==s.id)openDraft(app,s);else app.shopSub='list';break;}
+  case 'shop-duplicate':{const copy=await duplicate(b.dataset.shop);ui.notifications?.info(`Made ${copy.name}.`);break;}
   case 'shop-pick-art':openArtPicker(app,render);return true;
   // 0.27.0 (UT-31): keyboard alternatives to the editor's drop zones; the pick goes through the drop's own function.
   // 0.27.1: the window's handle puts focus back on the button afterwards (confirm or cancel).
   case 'shop-add-item':{
-   if(!d||d.kind==='service')return true;
+   if(!d)return true;
    try{const data=await pickShopItems({actors:game.actors??[],folders:game.folders??[],worldItems:game.items??[]});if(data)await dropIntoDraft(app,data);}
    finally{await render();}
    return true;
@@ -688,7 +629,6 @@ export async function handleShops(app,action,b,{render,root}){
   case 'shop-save':{
    if(!d)return true;
    const rec=recordFrom(d);
-   if(d.kind==='service'){const saved=d.id?await svc().save(rec):await svc().create(rec);openDraft(app,saved);app.shopStatus='Saved';ui.notifications?.info(`Saved ${saved.name}.`);break;}
    const old=d.id?readAll().find(s=>s.id===d.id):null;
    if(old?.purse&&!rec.purse&&Object.values(old.purse).some(n=>n>0)&&!await confirmDanger(`Remove ${old.name}'s coin purse? It holds ${coinsText(old.purse)}; those coins are not kept. The shop then has unlimited cash.`,{title:'Remove the merchant\'s coins?',yes:'Remove purse and save'}))return true;
    const saved=d.id?await save(rec):await create(rec);
@@ -696,10 +636,6 @@ export async function handleShops(app,action,b,{render,root}){
   }
   case 'shop-delete':{
    if(!d?.id)return true;
-   if(d.kind==='service'){
-    if(!await confirmDanger(`Delete ${d.name}? The service is removed and this can't be undone. Coins already changed are not affected.`,{title:`Delete ${d.name}?`,yes:'Delete service'}))return true;
-    await svc().delete(d.id,{confirm:true});ui.notifications?.info(`Deleted ${d.name}.`);app.shopDraft=null;app.shopDirty=false;app.shopStatus='';app.shopSub='list';break;
-   }
    if(!await confirmDanger(`Delete ${d.name}? Its items list, prices and coins are removed and this can't be undone. Items already bought are not affected.`,{title:`Delete ${d.name}?`,yes:'Delete shop'}))return true;
    await remove(d.id,{confirm:true});ui.notifications?.info(`Deleted ${d.name}.`);app.shopDraft=null;app.shopDirty=false;app.shopStatus='';app.shopSub='list';break;
   }
@@ -713,7 +649,7 @@ export async function handleShops(app,action,b,{render,root}){
  * Lines the GM removed in the draft stay removed.
  */
 export function followRecord(d,stored){
- if(!d?.id||d.kind==='service'||!stored||stored.id!==d.id)return false;
+ if(!d?.id||!stored||stored.id!==d.id)return false;
  const known=new Set([...(d.knownLineIds??[]),...d.lines.map(l=>l.lineId)]),fresh=(stored.lines??[]).filter(l=>!known.has(l.lineId));let changed=false;
  if(fresh.length){d.lines=[...d.lines,...fresh.map(lineDraft)];d.knownLineIds=[...known,...fresh.map(l=>l.lineId)];changed=true;}
  for(const l of d.lines){const s=(stored.lines??[]).find(x=>x.lineId===l.lineId);if(s&&!l._stockEdited&&l.stock!==s.stock){l.stock=s.stock;l._stock=s.stock===null||s.stock===undefined?'':String(s.stock);changed=true;}}

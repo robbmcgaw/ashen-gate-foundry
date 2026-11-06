@@ -6,8 +6,8 @@
 import test from 'node:test';
 import {installPartyFund} from './helpers/fake-party-fund.mjs';
 import assert from 'node:assert/strict';
-import {ID,coinBoxHTML,coinStripHTML,coinChipsHTML,isSettlementLocation,shopPlace,listShops,playerTipItem,groupByCategory,normalizeShop,normalizeService,
- projectShop,projectService,merchantActorRef,tradeCardHTML} from '../scripts/core.mjs';
+import {ID,coinBoxHTML,coinStripHTML,coinChipsHTML,isSettlementLocation,shopPlace,listShops,playerTipItem,groupByCategory,normalizeShop,
+ projectShop,merchantActorRef,tradeCardHTML} from '../scripts/core.mjs';
 
 // ---- Pure helpers ----
 test('coins: one box per coin with its metal class and icon, centred markup; electrum only while on (dimmed when still held)',()=>{
@@ -53,8 +53,6 @@ test('stored record: the merchant\'s Actor is a reference note only; a typed set
  assert.deepEqual(p.merchant,{name:'[TEST] Brin',img:'brin.webp'},'no Actor reference for players');assert.equal(JSON.stringify(p).includes('npc1'),false);
  assert.deepEqual(p.location,{name:'[TEST] Hamlet'},'the typed settlement is shown');
  assert.equal('location' in projectShop({...s,locationId:'LOC-HIDDEN'}),false,'a linked place stays hidden until Locations reveals it');
- const svc=normalizeService({id:'SVC-TEST-B',name:'B',merchant:{name:'C',actor:{id:'npc2'}},settlement:'[TEST] Hamlet',service:{type:'bank'}});
- assert.deepEqual(svc.merchant.actor,{uuid:null,id:'npc2',name:''});assert.equal(JSON.stringify(projectService(svc)).includes('npc2'),false);
 });
 test('player tooltip copy: unidentified name and text only, secrets removed, the shop\'s price, no flags, effects, ids or cost',()=>{
  const line={lineId:'l1',priceCp:150,priceCoin:'ep',costCp:40,flavour:'f',item:{_id:'x1',name:'True name',type:'weapon',img:'w.webp',flags:{gm:{note:'GM bit'}},effects:[{name:'Curse'}],ownership:{default:0},folder:'f1',

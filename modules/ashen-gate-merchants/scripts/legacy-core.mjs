@@ -35,38 +35,36 @@ export function planSettings({legacy, own}) {
 const records = (pages, key) => (pages ?? []).map(p => ({record: p?.flags?.[LEGACY_ID]?.[key], log: Array.isArray(p?.flags?.[LEGACY_ID]?.log) ? p.flags[LEGACY_ID].log : []}))
   .filter(x => x.record && typeof x.record === 'object' && typeof x.record.id === 'string' && x.record.id);
 
-/** What the Utilities GM Data journal held: {shops, services, meta} from its pages' flags. */
+/** What the Utilities GM Data journal held: {shops, meta} from its pages' flags. Retired service pages are left where they are and are not copied. */
 export function readLegacyPages(pages) {
   const list = [...(pages ?? [])];
   const meta = list.map(p => p?.flags?.[LEGACY_ID]?.meta).find(m => m && typeof m === 'object') ?? {};
   return {
     shops: records(list, 'shop'),
-    services: records(list, 'service'),
     meta: {retiredIds: Array.isArray(meta.retiredIds) ? meta.retiredIds.filter(x => typeof x === 'string') : [], lists: Array.isArray(meta.lists) ? meta.lists.filter(l => l && typeof l === 'object' && typeof l.id === 'string') : []}
   };
 }
 
 /**
- * Plan the copy. `legacy` and `own` are readLegacyPages() results (own = what this module already holds), Returns only what is missing here: {shops, services, meta: {retiredIds, lists}, skipped}.
+ * Plan the copy. `legacy` and `own` are readLegacyPages() results (own = what this module already holds), Returns only what is missing here: {shops, meta: {retiredIds, lists}, skipped}.
  */
 export function planRecords({legacy, own}) {
-  const haveShop = new Set(own.shops.map(x => x.record.id)), haveSvc = new Set(own.services.map(x => x.record.id));
+  const haveShop = new Set(own.shops.map(x => x.record.id));
   const haveList = new Set(own.meta.lists.map(l => l.id)), haveRetired = new Set(own.meta.retiredIds);
   const shops = legacy.shops.filter(x => !haveShop.has(x.record.id));
-  const services = legacy.services.filter(x => !haveSvc.has(x.record.id));
   const lists = legacy.meta.lists.filter(l => !haveList.has(l.id));
   const retiredIds = legacy.meta.retiredIds.filter(id => !haveRetired.has(id));
   return {
-    shops, services, meta: {retiredIds, lists},
-    skipped: {shops: legacy.shops.length - shops.length, services: legacy.services.length - services.length, lists: legacy.meta.lists.length - lists.length},
-    nothing: !shops.length && !services.length && !lists.length && !retiredIds.length
+    shops, meta: {retiredIds, lists},
+    skipped: {shops: legacy.shops.length - shops.length, lists: legacy.meta.lists.length - lists.length},
+    nothing: !shops.length && !lists.length && !retiredIds.length
   };
 }
 
 /** One line for the GM: what was (or would be) copied. */
 export function importSummary(plan, settings = []) {
   const n = (count, one, many) => `${count} ${count === 1 ? one : many}`;
-  const parts = [[plan.shops.length, 'shop', 'shops'], [plan.services.length, 'service', 'services'], [plan.meta.lists.length, 'merchant list', 'merchant lists'], [settings.length, 'setting', 'settings']]
+  const parts = [[plan.shops.length, 'shop', 'shops'], [plan.meta.lists.length, 'merchant list', 'merchant lists'], [settings.length, 'setting', 'settings']]
     .filter(([count]) => count > 0).map(([count, one, many]) => n(count, one, many));
   return parts.join(', ') || 'nothing';
 }

@@ -24,7 +24,7 @@ test('publishes a versioned public api: open, shops (with its groups) and Player
   assert.equal(api.version, VERSION); assert.equal(api.contract, 'ag-merchants/0.1'); assert.equal(typeof api.open, 'function');
   assert.equal(api.shops.contract, 'ag-merchants-shops/1');
   for (const k of ['list', 'importShops', 'present', 'atPlace', 'forMe', 'open', 'stopShowing']) assert.equal(typeof api.shops[k], 'function', k);
-  assert.equal(typeof api.shops.services, 'object'); assert.equal(typeof api.shops.merchants, 'object'); assert.equal(api.shops.merchantTokens.contract, 'ag-merchants-merchant-tokens/1');
+  assert.equal(api.shops.services, undefined, 'the services API is retired'); assert.equal(typeof api.shops.merchants, 'object'); assert.equal(api.shops.merchantTokens.contract, 'ag-merchants-merchant-tokens/1');
   assert.equal(api.purse, undefined, 'the purse is the Party Fund\'s, not Merchants\'');
 });
 test('Player Access conforms to ag-player-access/1, rejects non-GMs and non-booleans, and persists', async () => {

@@ -43,21 +43,21 @@ async function apply(p, api, rows, world, opts = {}) {
 
 test('the synthetic package validates in Manager (shop records are not Foundry documents)', () => {
   assert.deepEqual(validatePackage(fixture, new Map()), []);
-  assert.deepEqual(fixture.records.filter(isShopRecord).map(r => r.entity_type), ['Shop', 'Service', 'MerchantList']);
+  assert.deepEqual(fixture.records.filter(isShopRecord).map(r => r.entity_type), ['Shop', 'MerchantList']);
 });
 test('without Utilities 0.21.0 (or with an older Utilities) the records are reported, never break the import', async () => {
   for (const game of [{modules: {get: () => null}}, gameWith({list: () => []}), {modules: {get: () => ({active: false, api: {shops: {importShops() {}}}})}}])
     assert.equal(shopsApi(game), null);
-  assert.equal(shopsNote(fixture.records, null), `3 shop, service or merchant list records skipped: ${NEEDS_MERCHANTS}`);
-  assert.deepEqual(preview(fixture, null, {includeDrafts: true}).map(r => [r.action, r.reason]), Array(3).fill(['skipped', NEEDS_MERCHANTS]));
-  assert.deepEqual((await applyShops(fixture.records.filter(isShopRecord), null)).map(r => r.status), ['skipped', 'skipped', 'skipped']);
+  assert.equal(shopsNote(fixture.records, null), `2 shop, service or merchant list records skipped: ${NEEDS_MERCHANTS}`);
+  assert.deepEqual(preview(fixture, null, {includeDrafts: true}).map(r => [r.action, r.reason]), Array(2).fill(['skipped', NEEDS_MERCHANTS]));
+  assert.deepEqual((await applyShops(fixture.records.filter(isShopRecord), null)).map(r => r.status), ['skipped', 'skipped']);
 });
 test('preview: drafts need Include drafts, retired is blocked, new records are created after the Items', () => {
   const {api} = utilities([]);
   assert.ok(shopsApi(gameWith(api)));
   assert.equal(shopsNote(fixture.records, api), null);
-  assert.deepEqual(preview(fixture, api).map(r => r.action), ['skipped', 'skipped', 'skipped'], 'the fixture is draft');
-  assert.deepEqual(preview(fixture, api, {includeDrafts: true}).map(r => [r.kind, r.action]), [['Shop', 'create'], ['Service', 'create'], ['MerchantList', 'create']]);
+  assert.deepEqual(preview(fixture, api).map(r => r.action), ['skipped', 'skipped'], 'the fixture is draft');
+  assert.deepEqual(preview(fixture, api, {includeDrafts: true}).map(r => [r.kind, r.action]), [['Shop', 'create'], ['MerchantList', 'create']]);
   assert.match(preview(fixture, api, {includeDrafts: true})[0].reason, /imported through Merchants after the Items/);
   const retired = {...fixture, records: fixture.records.map(r => r.entity_type === 'Shop' ? {...r, status: 'retired'} : r)};
   assert.equal(preview(retired, api, {includeDrafts: true})[0].action, 'blocked');
@@ -67,25 +67,25 @@ test('apply: Items exist before Utilities is called, one call, results in the lo
   const rows = preview(fixture, api, {includeDrafts: true});
   const log = await apply(fixture, api, rows, world);
   assert.deepEqual(state.calls[0].itemsAtCall, ['ITEM-TEST-LEATHER-ARMOR', 'ITEM-TEST-WATERSKIN', 'ITEM-TEST-HIDE-BUNDLE'], 'the package\'s Items are created first');
-  assert.deepEqual(state.calls.map(c => [c.ids.length, c.mode]), [[3, 'create']]);
-  assert.deepEqual(log.map(r => [r.id, r.kind, r.action, r.status]), [['SHOP-TEST-TANNER', 'Shop', 'create', 'ok'], ['SVC-TEST-COUNTING-HOUSE', 'Service', 'create', 'ok'], ['MLIST-TEST-TESTFORD', 'MerchantList', 'create', 'ok']]);
+  assert.deepEqual(state.calls.map(c => [c.ids.length, c.mode]), [[2, 'create']]);
+  assert.deepEqual(log.map(r => [r.id, r.kind, r.action, r.status]), [['SHOP-TEST-TANNER', 'Shop', 'create', 'ok'], ['MLIST-TEST-TESTFORD', 'MerchantList', 'create', 'ok']]);
   assert.deepEqual([state.shops[0].lines.length, state.lists[0].visible], [3, false]);
   const again = preview(fixture, api, {includeDrafts: true});
-  assert.deepEqual(again.map(r => r.action), ['skipped', 'skipped', 'skipped']);
+  assert.deepEqual(again.map(r => r.action), ['skipped', 'skipped']);
   assert.match(again[0].reason, /Shop already exists; kept unchanged\. Turn on "Update existing locations, routes and shops"/);
   const up = preview(fixture, api, {includeDrafts: true, updateExisting: true});
-  assert.deepEqual(up.map(r => r.action), ['update', 'update', 'update']);
+  assert.deepEqual(up.map(r => r.action), ['update', 'update']);
   const log2 = await apply(fixture, api, up, world, {updateExisting: true});
-  assert.deepEqual([state.calls[1].mode, log2.map(r => r.action)], ['update', ['update', 'update', 'update']]);
+  assert.deepEqual([state.calls[1].mode, log2.map(r => r.action)], ['update', ['update', 'update']]);
 });
 test('a missing item line and a refused record come back with their reasons', async () => {
   const world = [], {api} = utilities(world);
   const p = structuredClone(fixture);
   p.records = p.records.filter(r => r.id !== 'ITEM-TEST-WATERSKIN');
-  p.records.find(r => r.entity_type === 'Service').service.type = 'tailor';
+  p.records.find(r => r.entity_type === 'MerchantList').merchant_list.shop_ids.push('SVC-TEST-COUNTING-HOUSE');
   const log = await apply(p, api, preview(p, api, {includeDrafts: true}), world);
   assert.deepEqual([log[0].status, log[0].message], ['ok', 'item ITEM-TEST-WATERSKIN: Item not found in this world.']);
-  assert.deepEqual([log[1].status, log[1].message], ['error', 'Unknown service type: tailor.']);
+  assert.deepEqual([log[1].status, log[1].message], ['error', 'merchant_list.shop_ids: 1 entry is not a SHOP-* id (1 names a retired service: take it out of the list).']);
   const boom = await applyShops([fixture.records[3]], {importShops: async () => { throw Error('GM only.'); }});
   assert.deepEqual([boom[0].status, boom[0].message], ['error', 'GM only.']);
 });

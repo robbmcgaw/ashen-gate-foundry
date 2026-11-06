@@ -1,5 +1,5 @@
 /** 0.76.0: Sync's "Also update existing locations, routes and shops" switch (Advanced, off by default).
- *  Off: Locations, Routes and Shops (Services, Merchant Lists) that Locations or Utilities already holds are never handed on again, whatever the
+ *  Off: Locations, Routes and Shops (Merchant Lists) that Locations or Utilities already holds are never handed on again, whatever the
  *  hand-off ledger says; new ones are still created. On: today's behaviour. The executor enforces it from the plan, not from the UI. Mocked: proves the
  *  planner/executor logic, not the live Manager window. */
 import test from 'node:test';
@@ -22,7 +22,7 @@ const GM = {isGM: true};
 const pack = {manifest: {schema_version: 'ag-foundry-import/0.2', package_id: 'AG-TEST-EXT', version: '1.0.0'}, records: [
   loc('LOC-OLD'), loc('LOC-NEW'), loc('LOC-OLD-B'), route('RTE-OLD', 'LOC-OLD', 'LOC-OLD-B'), route('RTE-NEW', 'LOC-OLD', 'LOC-NEW'),
   ...['ITEM-TEST-LEATHER-ARMOR', 'ITEM-TEST-WATERSKIN', 'ITEM-TEST-HIDE-BUNDLE'].map(shopRec),
-  shopRec('SHOP-TEST-TANNER'), shopRec('SVC-TEST-COUNTING-HOUSE')]};
+  shopRec('SHOP-TEST-TANNER'), shopRec('MLIST-TEST-TESTFORD')]};
 
 /** Mocked Locations / Utilities: they hold some ids already and record the mode each call used. */
 function mocks() {
@@ -53,7 +53,7 @@ test('switch off (the default): existing locations, routes and shops are kept; n
   for (const p of [plan(m), plan(m, {updateExternal: false})]) {
     assert.equal(p.ok, true, p.errors.join('; '));
     assert.equal(p.updateExternal, false);
-    for (const [kind, old, fresh] of [['Location', 'LOC-OLD', 'LOC-NEW'], ['Route', 'RTE-OLD', 'RTE-NEW'], ['Shop', 'SHOP-TEST-TANNER', null], ['Service', null, 'SVC-TEST-COUNTING-HOUSE']]) {
+    for (const [kind, old, fresh] of [['Location', 'LOC-OLD', 'LOC-NEW'], ['Route', 'RTE-OLD', 'RTE-NEW'], ['Shop', 'SHOP-TEST-TANNER', null], ['MerchantList', null, 'MLIST-TEST-TESTFORD']]) {
       if (old) { const r = ext(p, kind).find(x => x.id === old); assert.equal(r.group, 'untouched', `${old} kept`); assert.equal(r.keptSwitchOff, true); assert.match(r.reason, /Kept: update switch off/); }
       if (fresh) assert.equal(ext(p, kind).find(x => x.id === fresh).group, 'create', `${fresh} created`);
     }
@@ -70,7 +70,7 @@ test('switch off: a run creates the new ones, calls Locations and Utilities with
   assert.ok(m.calls.every(c => c.mode !== 'update'), JSON.stringify(m.calls));
   const existing = ['LOC-OLD', 'LOC-OLD-B', 'RTE-OLD', 'SHOP-TEST-TANNER'];
   assert.ok(m.calls.every(c => !c.ids.some(id => existing.includes(id))), 'existing ids are not even sent');
-  assert.ok(m.held.loc.has('LOC-NEW') && m.held.route.has('RTE-NEW') && m.held.shop.has('SVC-TEST-COUNTING-HOUSE'), 'new ones created');
+  assert.ok(m.held.loc.has('LOC-NEW') && m.held.route.has('RTE-NEW') && m.held.shop.has('MLIST-TEST-TESTFORD'), 'new ones created');
   assert.equal(out.counts.failed, 0, JSON.stringify(out.log.filter(l => l.status === 'error')));
   assert.ok(!out.log.some(l => l.action === 'update' && ['LOC-OLD', 'RTE-OLD', 'SHOP-TEST-TANNER'].includes(l.id)));
 });

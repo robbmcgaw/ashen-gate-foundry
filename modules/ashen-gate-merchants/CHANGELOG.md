@@ -1,3 +1,13 @@
+## 0.2.0 — 2026-11-06
+
+The Bank service is retired. Players change coins with **Change coins** in the Party Fund module.
+
+- Removed: the *New Bank* button, the service editor (type select, fee, Log), the player Bank window, services in the Shops list, merchant lists, merchant tokens and the Maintenance link plan, `api.shops.services` (list, get, create, save, duplicate, delete, types, log, quote, use), the `service-use` socket request, and the Bank chat card and exchange maths. Help and the README no longer mention the Bank.
+- Saved data is never deleted. A service page an older world still holds stays in the GM Data journal, untouched; Merchants no longer reads it, and the Player View drops its page on the next sync, so players no longer see it.
+- A merchant list that still names a service id shows that entry as *Missing*; take it off in the list editor.
+- Import JSON and General Manager skip a `Service` record with "Services are retired" and import the rest of the file. Copy from Utilities no longer copies service pages.
+- The Shops list sub-tab is named **Shops**.
+
 ## 0.1.5 — 2026-11-06
 
 UI pass. No settings, saved data or API change.

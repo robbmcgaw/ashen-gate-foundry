@@ -1,4 +1,4 @@
-/* ---- 0.48.0: "Link merchant actors…". One GM action (Shops → Maintenance) that gives each shop or service the world Actors that front it
+/* ---- 0.48.0: "Link merchant actors…". One GM action (Shops → Maintenance) that gives each shop the world Actors that front it
    (a shop can have several), from structured data only: (a) the Actor reference the shop editor keeps (merchant.actor.uuid) when it is a
    world Actor that still exists, (b) every NPC id in the shop's merchantNpcIds (the pack record's `related` NPC refs) matched to the Actor's
    General Manager source id (flags['ashen-gate-manager'].source.sourceId, read as a plain property). Nothing is guessed from a name. Preview
@@ -6,7 +6,6 @@
    core's planMerchantLinks (pure); this file reads the world, writes through the queue and draws the preview. ---- */
 import {escapeHTML as E,planMerchantLinks,merchantActorUuidsOf,MERCHANT_ACTOR_UUID_RE} from './core.mjs';
 import {readAll,queueShops} from './shops.mjs';
-import {servicesAll} from './services.mjs';
 import {writeRecord,syncPlayerView} from './shop-buy.mjs';
 import {button,icon,tip,emptyState,rowsHTML} from './ui-parts.mjs';
 import {hasLegacyData,previewLegacyImport,runLegacyImport} from './legacy-import.mjs';
@@ -20,8 +19,8 @@ const clone=v=>structuredClone(v);
 export const sourceIdOf=actor=>{const id=actor?.flags?.[MANAGER]?.source?.sourceId;return typeof id==='string'&&id?id:null;};
 const worldActors=()=>[...(globalThis.game?.actors??[])];
 const brief=a=>({uuid:a.uuid??(a.id?`Actor.${a.id}`:''),name:a.name??''});
-/** Shops and the services this version knows, the records a token can open. */
-const linkable=()=>[...readAll(),...servicesAll().filter(s=>s.known)];
+/** The records a token can open: the shops. */
+const linkable=()=>readAll();
 function lookups(){
  const actors=worldActors(),bySource=new Map(),byUuid=new Map();
  for(const a of actors){
@@ -69,7 +68,7 @@ export const merchantLinkApi=()=>({autoLink});
 /* ---------- Shops → Maintenance ---------- */
 const SOURCE={editor:'saved in the shop editor','npc-id':'NPC id'};
 const STATUS={ready:['ag-badge--ok','fa-link','Ready to link'],skipped:['ag-badge--danger','fa-ban','Skipped'],unmatched:['','fa-circle-question','Not matched']};
-const kindWord=r=>r.kind==='service'?'Service':'Shop';
+const kindWord=()=>'Shop';
 function planRow(r,ticked){
  const [tone,ic,label]=STATUS[r.status],box=r.status==='ready'
   ?`<input type="checkbox" class="agm-merchant-pick" data-merchant-pick="${E(r.id)}"${ticked.has(r.id)?' checked':''} aria-label="Link ${E(r.name)} to ${E(r.actors.map(a=>a.name).join(', '))}">`:'';
@@ -82,15 +81,15 @@ function planRow(r,ticked){
 /** The Utilities data section: the Copy from Utilities… action while Utilities still holds shop records to copy; otherwise a one-line note saying why it is absent. */
 function legacySection(){
  if(!hasLegacyData())return `<section class="ag-section agm-maintenance" aria-label="Utilities data"><div class="ag-section__head"><h3 class="ag-section__title">Utilities data</h3></div><p class="ag-field__hint">Nothing to copy: Utilities holds no shop data in this world. <strong>Copy from Utilities…</strong> shows here only while it does.</p></section>`;
- return `<section class="ag-section agm-maintenance" aria-label="Utilities data"><div class="ag-section__head"><h3 class="ag-section__title">Utilities data</h3></div><p class="ag-field__hint">Shops used to be part of Utilities. This copies its shops, services, merchant lists and shop logs here again, adding only what is missing. Nothing already here is overwritten and Utilities' data is not changed.</p>${button('shop-merchants-legacy','Copy from Utilities…',{kind:'sm',ic:'fa-clone'})}</section>`;
+ return `<section class="ag-section agm-maintenance" aria-label="Utilities data"><div class="ag-section__head"><h3 class="ag-section__title">Utilities data</h3></div><p class="ag-field__hint">Shops used to be part of Utilities. This copies its shops, merchant lists and shop logs here again, adding only what is missing. Nothing already here is overwritten and Utilities' data is not changed.</p>${button('shop-merchants-legacy','Copy from Utilities…',{kind:'sm',ic:'fa-clone'})}</section>`;
 }
 export function maintenanceView(app){
  const p=app.linkPlan;
  if(!p)return legacySection()+`<section class="ag-section agm-maintenance" aria-label="Merchant tokens"><div class="ag-section__head"><h3 class="ag-section__title">Merchant tokens</h3></div>
-  <p class="ag-field__hint">Links each shop or service to the Actors that front it (one shop can have several), using the NPC ids in the shop's record and the Actor saved in its editor. You see a preview first and choose which rows to link. It only adds Actors: links you already made stay, and one Actor runs one shop.</p>
+  <p class="ag-field__hint">Links each shop to the Actors that front it (one shop can have several), using the NPC ids in the shop's record and the Actor saved in its editor. You see a preview first and choose which rows to link. It only adds Actors: links you already made stay, and one Actor runs one shop.</p>
   ${button('shop-merchants-open','Link merchant actors…',{kind:'sm',ic:'fa-user-tag',attrs:tip('Preview which Actors would be linked to which shops')})}</section>`;
  const by=s=>p.rows.filter(r=>r.status===s),part=(title,list)=>list.length?`<section class="agm-shop-group"><h3 class="ag-eyebrow">${E(title)} · ${list.length}</h3>${rowsHTML(list.map(r=>planRow(r,p.ticked)),{cls:'agm-srows'})}</section>`:'';
- const none=!p.rows.length?emptyState('Nothing to link',p.linked?`All ${p.linked} ${p.linked===1?'shop is':'shops are'} already linked.`:'There are no shops or services yet.',{icon:'fa-user-tag'}):'';
+ const none=!p.rows.length?emptyState('Nothing to link',p.linked?`All ${p.linked} ${p.linked===1?'shop is':'shops are'} already linked.`:'There are no shops yet.',{icon:'fa-user-tag'}):'';
  const intro=p.rows.length?`<p class="ag-field__hint">Untick any row you do not want. Only ticked rows are linked${p.linked?`; ${p.linked} already linked ${p.linked===1?'shop is':'shops are'} left as ${p.linked===1?'it is':'they are'}`:''}.</p>`:'';
  return `<section class="ag-section agm-maintenance" aria-label="Link merchant actors"><div class="ag-section__head"><h3 class="ag-section__title">Link merchant actors</h3></div>${intro}${none}${part('Ready to link',by('ready'))}${part('Skipped',by('skipped'))}${part('Not matched',by('unmatched'))}</section>`;
 }

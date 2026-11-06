@@ -1,16 +1,15 @@
-/* ---- 0.20.0: merchant lists (design §3 Merchant list, brief 5). A named, ordered list of shops and services, usually
+/* ---- 0.20.0: merchant lists (design §3 Merchant list, brief 5). A named, ordered list of shops, usually
    one city, stored on the GM Data journal's lists page (meta.lists). shop-buy.mjs writes a shared list to the Player View
-   journal as one page its players can read. Browsing a list never lets anyone buy, sell or use a service; that still
+   journal as one page its players can read. Browsing a list never lets anyone buy or sell; that still
    needs the entry presented. 0.25.0: a list is shared with nobody (hidden), the whole party or chosen players
    (`audience`), and each entry has an Open switch that presents it to that audience (Present) or stops showing it, plus
    Open all / Close all. Every call is GM only. ---- */
 import {escapeHTML as E,normalizeMerchantList,normalizeAudience,migrateMerchantLists,listNeedsMigration,presentedCovers,presentedBeyond,mergePresented,audienceText,
  shopIdFromName,validId,MLIST_NAME_MAX,shopPlace} from './core.mjs';
-import {readAll,readServices,readMeta,writeMeta,queueShops,locationMap,icon,button,tip,settlementSelect} from './shops.mjs';
+import {readAll,readMeta,writeMeta,queueShops,locationMap,icon,button,tip,settlementSelect} from './shops.mjs';
 import {emptyState,focusKey,refocusSoon} from './ui-parts.mjs';
 import {fold} from './ag-html.mjs';
 import {syncPlayerView,setPresentations,getRecord} from './shop-buy.mjs';
-import {servicesAll,typeLabel} from './services.mjs';
 import {confirmDanger,formDialog} from './ag-dialogs.mjs';
 
 const isGM=()=>Boolean(game.user?.isGM);
@@ -45,7 +44,7 @@ async function save(data={}){
   const meta=readMeta(),old=data.id?meta.lists.find(l=>l.id===data.id):null;
   let id=data.id;
   if(!old){
-   const taken=[...readAll().map(s=>s.id),...readServices().map(s=>s.id),...meta.lists.map(l=>l.id)];
+   const taken=[...readAll().map(s=>s.id),...meta.lists.map(l=>l.id)];
    if(id){if(!validId(id,'MLIST'))throw Error('Merchant list id must be MLIST- and upper-case letters, digits and single hyphens.');if(taken.includes(id)||meta.retiredIds.includes(id))throw Error('That merchant list id is already used.');}
    else id=shopIdFromName(data.name,taken,'MLIST',meta.retiredIds);
   }
@@ -72,14 +71,13 @@ async function setVisible(id,visible){
 /** What a list's entry is right now: {id, name, kind, open (shown to the whole audience), presented, canOpen, reason}. */
 function entryState(l,id){
  let rec=null;try{rec=getRecord(id);}catch{rec=null;}
- if(!rec)return {id,name:'Deleted shop or service',open:false,presented:null,canOpen:false,reason:'Missing (deleted)'};
- const base={id,name:rec.name,kind:rec.kind==='service'?'service':'shop',presented:clone(rec.presented??null),open:presentedCovers(rec.presented,l.audience)};
- if(rec.kind==='service'&&!rec.known)return {...base,canOpen:false,reason:'Unknown service type: never shown to players'};
+ if(!rec)return {id,name:'Missing shop',open:false,presented:null,canOpen:false,reason:'Missing (deleted or retired)'};
+ const base={id,name:rec.name,kind:'shop',presented:clone(rec.presented??null),open:presentedCovers(rec.presented,l.audience)};
  if(l.audience.mode==='hidden')return {...base,canOpen:false,reason:'Share the list first'};
  return {...base,canOpen:true,reason:''};
 }
 function entries(id){gmOnly();const l=mustGetList(id);return l.shopIds.map(e=>entryState(l,e));}
-const notOnList=(l,entryId)=>{if(!l.shopIds.includes(entryId))throw Error('That shop or service is not on this merchant list.');};
+const notOnList=(l,entryId)=>{if(!l.shopIds.includes(entryId))throw Error('That shop is not on this merchant list.');};
 const hiddenRefusal="Share this merchant list with the party or chosen players first; Open shows a store to the list's players.";
 /**
  * 0.25.0: open (present) or close (stop showing) one entry for the list's players. Opening adds the list's players to
@@ -95,7 +93,7 @@ async function setOpen(id,entryId,open){
  if(r.skipped.length)throw Error(r.skipped[0].reason);
  return entryState(mustGetList(id),entryId);
 }
-/** 0.25.0: Open all / Close all. Entries that can't be opened (missing, unknown type) are skipped and named. */
+/** 0.25.0: Open all / Close all. Entries that can't be opened (missing or retired) are skipped and named. */
 async function setAllOpen(id,open){
  gmOnly();
  if(typeof open!=='boolean')throw TypeError('Boolean required.');
@@ -109,7 +107,7 @@ async function setAllOpen(id,open){
  const r=await setPresentations(changes);
  return {changed:r.changed.map(c=>c.id),skipped:[...skipped,...r.skipped]};
 }
-/** Needs {confirm: true}. Its shops and services are not touched. The id is retired, never reused. */
+/** Needs {confirm: true}. Its shops are not touched. The id is retired, never reused. */
 async function remove(id,{confirm=false}={}){
  gmOnly();
  if(confirm!==true)throw Error('Deleting a merchant list needs {confirm: true}.');
@@ -129,11 +127,10 @@ export async function migrateLists(){
 export function merchantsApi(){return {list,get,save,setVisible,setAudience,entries,setOpen,setAllOpen,delete:remove};}
 
 /* ---------- GM sub-tab: Merchant lists ---------- */
-/** Saved shops and services by id, with what a list shows about each. */
+/** Saved shops by id, with what a list shows about each. */
 function entryIndex(){
  const m=new Map();
  for(const s of readAll())m.set(s.id,{id:s.id,name:s.name,what:`Shop · ${(s.lines??[]).length} ${(s.lines??[]).length===1?'item':'items'}`,rec:s});
- for(const s of servicesAll())m.set(s.id,{id:s.id,name:s.name,what:s.known?typeLabel(s.service?.type):`${typeLabel(s.service?.type)}: not shown to players`,rec:s,unknown:!s.known});
  return m;
 }
 const cityName=(id,locations)=>id?shopPlace({locationId:id},locations).place:'';
@@ -158,7 +155,7 @@ function card(l,index,locations){
  const openN=states.filter(s=>s.open).length,canN=states.filter(s=>s.canOpen).length,hidden=l.audience.mode==='hidden';
  const items=states.map(e=>`<li class="ag-row agm-mlist__entry"><div class="ag-row__main"><span class="ag-row__title">${E(e.name)}</span>${e.canOpen||hidden?'':`<span class="ag-row__meta">${E(e.reason)}</span>`}</div>
   <div class="ag-row__end"><label class="ag-field ag-field--inline agm-mlist__open"><input type="checkbox" role="switch" data-mlist-open="${E(l.id)}" data-entry="${E(e.id)}"${e.open?' checked':''}${e.canOpen?'':' disabled'} aria-label="Open ${E(e.name)} to this list's players"> ${e.open?'Open':'Closed'}</label></div></li>`).join('');
- const stores=states.length?fold({key:`mlist-stores:${l.id}`,title:'Stores',count:states.length,body:`<ul class="ag-rows">${items}</ul>`}):'<p class="ag-field__hint">No shops or services yet. Edit the list to add some.</p>';
+ const stores=states.length?fold({key:`mlist-stores:${l.id}`,title:'Stores',count:states.length,body:`<ul class="ag-rows">${items}</ul>`}):'<p class="ag-field__hint">No shops yet. Edit the list to add some.</p>';
  return `<article class="ag-card ag-card--compact agm-mlist" data-mlist="${E(l.id)}"><div class="ag-card__head"><h3 class="ag-card__title">${E(l.name)}</h3><span class="ag-card__meta">${E([city,`${states.length} ${states.length===1?'entry':'entries'}`].filter(Boolean).join(' · '))}</span></div>
  <div class="agm-line agm-mlist__share"><span>Shared with: ${shareBadge(l.audience)}</span>${states.length?`<span class="ag-toolbar__count">${E(`${openN} of ${states.length} open`)}</span>`:''}</div>
  ${stores}
@@ -168,7 +165,7 @@ function editorHTML(d,index,locations){
  const opt=(v,label,sel)=>`<option value="${E(v)}"${String(v)===String(sel)?' selected':''}>${E(label)}</option>`;
  // 0.26.0: the same Settlement select as the shop editor (Locations' settlements only).
  const city=settlementSelect(d,{attr:'data-mlist-field',hint:'Optional. Players see its name only once it is revealed in Codex.'})??'';
- const rows=d.shopIds.map((id,i)=>{const e=index.get(id)??{name:'Deleted shop or service',what:'Missing (deleted)'};
+ const rows=d.shopIds.map((id,i)=>{const e=index.get(id)??{name:'Missing shop',what:'Missing (deleted or retired)'};
   return `<li class="ag-row"><div class="ag-row__main"><span class="ag-row__title">${E(e.name)}</span><span class="ag-row__meta">${E(e.what)}</span></div><div class="ag-row__end">
   ${button('mlist-up','',{kind:'icon sm',ic:'fa-arrow-up',disabled:i===0,attrs:`data-index="${i}" aria-label="Move ${E(e.name)} up" ${tip('Move up')}`})}${button('mlist-down','',{kind:'icon sm',ic:'fa-arrow-down',disabled:i===d.shopIds.length-1,attrs:`data-index="${i}" aria-label="Move ${E(e.name)} down" ${tip('Move down')}`})}${button('mlist-remove','',{kind:'icon sm danger',ic:'fa-xmark',attrs:`data-index="${i}" aria-label="Take ${E(e.name)} off the list" ${tip('Take off the list')}`})}</div></li>`;}).join('');
  const left=[...index.values()].filter(e=>!d.shopIds.includes(e.id)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
@@ -177,16 +174,16 @@ function editorHTML(d,index,locations){
  const share=saved?`<span class="agm-now-group"><span class="ag-badge ag-badge--warn agm-now" ${tip('Sharing changes the saved list now; it does not wait for Save Changes')}>${icon('fa-bolt')} Applies now</span>${shareBadge(saved.audience)}${button('mlist-share','Share…',{kind:'sm',ic:'fa-share-nodes',attrs:`data-mlist-id="${E(saved.id)}" aria-label="Choose who sees ${E(saved.name)}"`})}</span>`:'';
  return `<div class="agm-shop-editor"><div class="agm-shop-editor__head">${back}<h2>${E(d.id?d.name||'Unnamed list':'New merchant list')}</h2>${share}</div>
  <div class="ag-form-grid"><label class="ag-field">List name<input type="text" maxlength="${MLIST_NAME_MAX}" data-mlist-field="name" value="${E(d.name)}" required><span class="ag-field__hint">Required. Players see it.</span></label>${city}</div>
- <section class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">Shops and services · ${d.shopIds.length}</h3></div>
- ${d.shopIds.length?`<ul class="ag-rows">${rows}</ul>`:'<p class="ag-field__hint">Nothing on this list yet. Add saved shops and services below; players see them in this order.</p>'}
+ <section class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">Shops · ${d.shopIds.length}</h3></div>
+ ${d.shopIds.length?`<ul class="ag-rows">${rows}</ul>`:'<p class="ag-field__hint">Nothing on this list yet. Add saved shops below; players see them in this order.</p>'}
  ${left.length?`<div class="ag-toolbar"><label class="ag-field ag-field--inline agm-mlist-add">Add<select data-mlist-add>${left.map(e=>opt(e.id,`${e.name} (${e.what})`,'')).join('')}</select></label><div class="ag-toolbar__end">${button('mlist-add','Add to list',{kind:'sm',ic:'fa-plus'})}</div></div>`:'<p class="ag-field__hint">Every saved shop and service is on this list.</p>'}</section>
- ${saved?`<section class="ag-section agm-danger-zone"><div class="ag-section__head"><h3 class="ag-section__title">Danger zone</h3></div><p class="ag-field__hint">Deleting removes the list; its shops and services are not changed. Its id is never reused.</p>${button('mlist-delete','Delete list…',{kind:'danger',ic:'fa-trash',attrs:`data-mlist-id="${E(saved.id)}"`})}</section>`:''}</div>`;
+ ${saved?`<section class="ag-section agm-danger-zone"><div class="ag-section__head"><h3 class="ag-section__title">Danger zone</h3></div><p class="ag-field__hint">Deleting removes the list; its shops are not changed. Its id is never reused.</p>${button('mlist-delete','Delete list…',{kind:'danger',ic:'fa-trash',attrs:`data-mlist-id="${E(saved.id)}"`})}</section>`:''}</div>`;
 }
 export function listsView(app){
  const all=lists(),index=entryIndex(),locations=locationMap();
  if(app.listDraft)return editorHTML(app.listDraft,index,locations);
  const toolbar=`<div class="ag-toolbar"><span class="ag-toolbar__count">${all.length} ${all.length===1?'list':'lists'}</span><div class="ag-toolbar__end">${button('mlist-new','New merchant list',{ic:'fa-plus'})}</div></div>`;
- if(!all.length)return toolbar+emptyState('No merchant lists yet','Group the shops and services of a settlement, a faction or anything else with New merchant list, then Share it with the party or chosen players and open its stores.',{icon:'fa-list',action:button('mlist-new','New merchant list',{kind:'sm',ic:'fa-plus'})});
+ if(!all.length)return toolbar+emptyState('No merchant lists yet','Group the shops of a settlement, a faction or anything else with New merchant list, then Share it with the party or chosen players and open its stores.',{icon:'fa-list',action:button('mlist-new','New merchant list',{kind:'sm',ic:'fa-plus'})});
  return toolbar+`<div class="ag-card-grid">${all.map(l=>card(l,index,locations)).join('')}</div>`;
 }
 export function listsFooter(app){
@@ -250,7 +247,7 @@ export async function handleLists(app,action,b,{render,root}){
   case 'mlist-save':{if(!d)return true;const l=await save({id:d.id??undefined,name:d.name,locationId:d.locationId,shopIds:d.shopIds});app.listDraft=null;app.listDirty=false;app.listStatus='';ui.notifications?.info(`Saved ${l.name}.`);break;}
   case 'mlist-delete':{
    const l=mustGetList(b.dataset.mlistId);
-   if(!await confirmDanger(`Delete the merchant list ${l.name}? Players can no longer browse it. Its shops and services are not changed.`,{title:`Delete ${l.name}?`,yes:'Delete list'}))return true;
+   if(!await confirmDanger(`Delete the merchant list ${l.name}? Players can no longer browse it. Its shops are not changed.`,{title:`Delete ${l.name}?`,yes:'Delete list'}))return true;
    await remove(l.id,{confirm:true});if(app.listDraft?.id===l.id)app.listDraft=null;ui.notifications?.info(`Deleted ${l.name}.`);break;
   }
   default:return false;

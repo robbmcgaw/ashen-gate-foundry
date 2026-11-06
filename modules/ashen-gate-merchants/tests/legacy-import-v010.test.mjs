@@ -18,17 +18,18 @@ test('settings: a Utilities value is carried over only when it was saved and Mer
   assert.deepEqual(SETTING_PAIRS.map(([from]) => from).sort(), ['electrumEnabled', 'playerAccessEnabled', 'shopPurseVote', 'shopsEnabled']);
   assert.deepEqual(planSettings({legacy: () => ({found: false}), own: () => ({found: false})}), []);
 });
-test('records: shops, services, lists and retired ids are matched by permanent id; what Merchants has is left alone', () => {
+test('records: shops, lists and retired ids are matched by permanent id; what Merchants has is left alone; a retired service page is not read', () => {
   const legacy = readLegacyPages([page({shop: shop('SHOP-A'), log: [{id: 'l1'}]}), page({shop: shop('SHOP-B')}), page({service: {id: 'SVC-BANK', kind: 'service'}, log: [{id: 'b1'}]}),
     page({meta: {retiredIds: ['SHOP-OLD', 'SHOP-OLDER'], lists: [{id: 'MLIST-1', name: 'One'}, {id: 'MLIST-2', name: 'Two'}]}}), page({shop: {name: 'no id'}}), page({}), {name: 'x', flags: {}}]);
-  assert.deepEqual([legacy.shops.map(x => x.record.id), legacy.services.map(x => x.record.id)], [['SHOP-A', 'SHOP-B'], ['SVC-BANK']]);
+  assert.deepEqual(legacy.shops.map(x => x.record.id), ['SHOP-A', 'SHOP-B']);
+  assert.equal('services' in legacy, false, 'retired service pages are left where they are');
   assert.deepEqual(legacy.shops[0].log, [{id: 'l1'}]);
-  const own = {shops: [{record: shop('SHOP-A')}], services: [], meta: {retiredIds: ['SHOP-OLD'], lists: [{id: 'MLIST-1'}]}};
+  const own = {shops: [{record: shop('SHOP-A')}], meta: {retiredIds: ['SHOP-OLD'], lists: [{id: 'MLIST-1'}]}};
   const plan = planRecords({legacy, own});
-  assert.deepEqual([plan.shops.map(x => x.record.id), plan.services.map(x => x.record.id), plan.meta.retiredIds, plan.meta.lists.map(l => l.id)], [['SHOP-B'], ['SVC-BANK'], ['SHOP-OLDER'], ['MLIST-2']]);
-  assert.deepEqual(plan.skipped, {shops: 1, services: 0, lists: 1});
-  assert.equal(importSummary(plan, [{key: 'a', value: 1}]), '1 shop, 1 service, 1 merchant list, 1 setting');
-  const done = planRecords({legacy, own: {shops: legacy.shops, services: legacy.services, meta: legacy.meta}});
+  assert.deepEqual([plan.shops.map(x => x.record.id), plan.meta.retiredIds, plan.meta.lists.map(l => l.id)], [['SHOP-B'], ['SHOP-OLDER'], ['MLIST-2']]);
+  assert.deepEqual(plan.skipped, {shops: 1, lists: 1});
+  assert.equal(importSummary(plan, [{key: 'a', value: 1}]), '1 shop, 1 merchant list, 1 setting');
+  const done = planRecords({legacy, own: {shops: legacy.shops, meta: legacy.meta}});
   assert.equal(done.nothing, true, 'nothing is missing once everything is here');
   assert.deepEqual(planRecords({legacy: readLegacyPages([]), own}).nothing, true);
 });
@@ -70,7 +71,7 @@ test('reading a saved setting: the stored value, not a registered default; unsav
 test('the preview reads only: it names what would be copied and changes nothing', () => {
   const before = snapshot();
   const p = imp.previewLegacyImport();
-  assert.equal(p.summary, '1 shop, 1 service, 1 merchant list, 3 settings'); assert.equal(p.nothing, false);
+  assert.equal(p.summary, '1 shop, 1 merchant list, 3 settings'); assert.equal(p.nothing, false);
   assert.equal(snapshot(), before); assert.equal(mine(), undefined, 'no journal made by a preview');
 });
 test('only a GM can run it', async () => {
@@ -80,12 +81,12 @@ test('only a GM can run it', async () => {
 test('the copy: records, logs, lists and settings arrive under Merchants\' id; Utilities\' data is untouched', async () => {
   const before = snapshot();
   const r = await imp.runLegacyImport();
-  assert.equal(r.summary, '1 shop, 1 service, 1 merchant list, 3 settings');
+  assert.equal(r.summary, '1 shop, 1 merchant list, 3 settings');
   assert.equal(snapshot(), before, 'the Utilities journal, its pages and its settings are exactly as they were');
   assert.equal(mine().ownership.default, 0, 'GM-only data: no player permission');
   assert.deepEqual(shops.readAll().map(s => [s.id, s.name, s.rev]), [['SHOP-KETTLE', 'The Kettle', 3]]);
   assert.deepEqual(shops.logOf('SHOP-KETTLE'), [{id: 'e1', note: 'sold'}], 'the shop\'s own log comes with it');
-  assert.deepEqual(shops.readServices().map(s => s.id), ['SVC-BANK']); assert.deepEqual(shops.serviceLogOf('SVC-BANK'), [{id: 'b1'}]);
+  assert.equal(mine().pages.some(p => p.flags?.[ID]?.service), false, 'the retired service page is not copied');
   assert.deepEqual(shops.readMeta(), {retiredIds: ['SHOP-GONE'], lists: [{id: 'MLIST-MARKET', name: 'Market', shopIds: ['SHOP-KETTLE']}]});
   assert.deepEqual([game.settings.get(ID, 'playerAccessEnabled'), game.settings.get(ID, 'shopsEnabled'), game.settings.get(ID, 'shopPurseVote')], [true, true, 'off']);
 });

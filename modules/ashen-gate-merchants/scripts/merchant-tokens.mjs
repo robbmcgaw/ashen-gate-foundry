@@ -1,4 +1,4 @@
-/* ---- 0.47.0: merchant tokens. A shop or service can be linked to a world Actor (record.merchantActorUuids, a list since 0.48.0; set in the shop editor).
+/* ---- 0.47.0: merchant tokens. A shop can be linked to a world Actor (record.merchantActorUuids, a list since 0.48.0; set in the shop editor).
    A player double-clicking that Actor's token opens the shop, but only while the shop is shown to them; otherwise they get one short
    notice. The GM keeps the Actor sheet on double-click and gets an "Open shop" button on the Token HUD instead.
    The link lives on the shop record only. The player never reads that record: they read the Player View (the shops shown to
@@ -7,7 +7,6 @@
    that is not a linked merchant seen by a player, never throws, and is removed again when the Shops feature is off. ---- */
 import {baseActorUuid,merchantActorUuidOf,merchantActorUuidsOf} from './core.mjs';
 import {readAll} from './shops.mjs';
-import {servicesAll} from './services.mjs';
 import {shopsOn,accessFor,merchantIndex,forMe,openShop,tradeCtx} from './shop-buy.mjs';
 
 export const CLOSED_NOTICE='The shop is closed.';
@@ -24,11 +23,11 @@ export function noticeClosed(now=Date.now()){
  lastNotice=now;notify('info',CLOSED_NOTICE);return true;
 }
 
-/** The GM's record (shop or known service) linked to this token's Actor, or null. Pure lookup on the GM's data. */
+/** The GM's record (a shop) linked to this token's Actor, or null. Pure lookup on the GM's data. */
 export function linkedRecord(actor){
  try{
   const uuid=baseActorUuid(actor);if(!uuid)return null;
-  return [...readAll(),...servicesAll().filter(s=>s.known)].find(r=>merchantActorUuidsOf(r).includes(uuid))??null;
+  return readAll().find(r=>merchantActorUuidsOf(r).includes(uuid))??null;
  }catch{return null;}
 }
 
