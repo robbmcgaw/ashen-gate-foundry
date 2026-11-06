@@ -89,8 +89,8 @@ test('markup: each group is a keyboard fold with a count and aria-expanded; no f
 });
 test('toolbar markup: Collapse all and Expand all are buttons that are content actions',()=>{
  const html=questsToolbar({group:'status'},[],{folds:{filtering:false,open:{A:true,B:false}}});
- assert.match(html,/<button type="button" data-action="collapse-groups" class="ag-btn ag-btn--sm"[^>]*><i [^>]*><\/i> Collapse all<\/button>/);
- assert.match(html,/data-action="expand-groups"[^>]*>[^]*Expand all/);
+ assert.match(html,/<button type="button" data-action="collapse-groups" class="ag-btn ag-btn--sm ag-btn--icon"[^>]*aria-label="Collapse all groups"[^>]*data-tooltip="[^"]+"[^>]*><i [^>]*><\/i><\/button>/);
+ assert.match(html,/data-action="expand-groups"[^>]*aria-label="Expand all groups"/);
  assert.doesNotMatch(html,/data-action="(collapse|expand)-groups"[^>]* disabled/);
  const off=questsToolbar({group:'none'},[],{});
  assert.match(off,/data-action="collapse-groups"[^>]* disabled/);

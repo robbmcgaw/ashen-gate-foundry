@@ -1,6 +1,14 @@
-## 0.49.3 — 2026-11-06
+## 0.49.4 — 2026-11-06
 
 Docs and comments only: the README and code comments no longer list the Bank among what moved to Merchants, because the Bank service is retired (Merchants 0.2.0; players change coins in the Party Fund). The old log kind `bank-exchange` is still recognised so Party Fund can copy those rows. No behaviour, settings or saved data change.
+
+## 0.49.3 — 2026-11-06
+
+UI pass. No settings or saved data change.
+- **Group rolls:** the two result options' hints (and the "(Custom)" and "(Read only)" notes in the conditions overlay) are no longer smaller than 13 px.
+- **Roll Tables:** a world with no RollTables now says so instead of showing an empty drop-down.
+- **Labels:** **Award Gold…** ends with an ellipsis because it opens a dialog; the Conditions button reads **Apply condition**; the Roll Tables switch reads "Send drawn results automatically".
+- Tests are mocked Foundry; they prove the logic and the markup, not the live Forge.
 
 ## 0.49.2 — 2026-11-05
 

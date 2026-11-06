@@ -20,7 +20,7 @@
 .agl-groups { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ag-space-2); }
 .agl-group__title { margin: var(--ag-space-3) 0 var(--ag-space-1); border: 0; }
 .agl-group:first-child .agl-group__title { margin-top: 0; }
-.agl-group__head { display: flex; align-items: center; gap: var(--ag-space-2); width: 100%; min-height: 0; padding: var(--ag-space-1); background: none; border: 0; border-radius: var(--ag-radius-sm); text-align: left; cursor: pointer; }
+.agl-group__head { display: flex; align-items: center; gap: var(--ag-space-2); width: 100%; min-height: var(--ag-control-h-sm); padding: var(--ag-space-1); background: none; border: 0; border-radius: var(--ag-radius-sm); text-align: left; cursor: pointer; }
 .agl-group__head:hover { background: var(--ag-surface-hover); color: var(--ag-text); }
 .agl-group__head > span:first-of-type { flex: 1; overflow-wrap: anywhere; }
 .agl-count { color: var(--ag-muted); font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -300,7 +300,7 @@
 .agl-scenes { margin: 0; padding: 0; list-style: none; }
 .agl-scene { display: flex; align-items: center; gap: var(--ag-space-3); padding-block: var(--ag-space-1); }
 .agl-scene__text { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
-.agl-scene__sub { color: var(--ag-muted); }
+.agl-scene__sub { color: var(--ag-muted); font-size: var(--ag-text-xs); }
 .agl-scene__notes { display: flex; flex-wrap: wrap; gap: var(--ag-space-2); align-items: center; }
 .agl-scene__thumb { width: 3rem; height: 2rem; flex: none; object-fit: cover; border-radius: var(--ag-radius); background: var(--ag-surface-raised); }
 .agl-scene__head { margin: var(--ag-space-1) 0; }
@@ -542,3 +542,6 @@
 .agl-gal__row.agl-hidden .agl-gal__fields { opacity: .55; }
 .agl-gal__fields { flex: 1 1 14rem; min-width: 0; display: flex; flex-direction: column; gap: var(--ag-space-1); }
 .agl-gal__path { font-size: var(--ag-text-xs); color: var(--ag-muted-strong); overflow-wrap: anywhere; }
+
+/* Inline code keeps the kit text floor (13px); the kit sizes it at .95em of the body text. */
+.ag-app code, .ag-app kbd { font-size: var(--ag-text-xs); }

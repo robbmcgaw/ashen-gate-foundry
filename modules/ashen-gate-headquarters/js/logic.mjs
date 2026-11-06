@@ -33,6 +33,10 @@ export function emptyState(){return {format:FORMAT,active:false,core:null,config
 export const site = s => s.core?.headquarters_states?.[0];
 export const rankConfig = s => s.config.rank_rules[s.core?.guild_state?.rank-1 || 0];
 export const facilities = s => new Map(s.catalog.map(d=>[d.id,d]));
+/** Decoration facilities (category "Decoration") are cosmetic: they never use a facility slot. */
+export const isDecoration = def => String(def?.category??"").trim().toLowerCase()==="decoration";
+/** Installed facilities in a room that use a slot (decorations do not). A facility whose definition is missing still counts. */
+export const slotsUsed = (s,roomKey) => {const defs=facilities(s);return (site(s)?.installations??[]).filter(i=>i.room_key===roomKey&&!isDecoration(defs.get(i.facility_ref))).length;};
 export const owned = s => new Map(s.inventory.map(d=>[d.key,d]));
 export const stageFor = (s, entry) => {
   const def=facilities(s).get(entry.facility_ref);
@@ -147,9 +151,8 @@ export function applyOperation(prior,actor,op,payload={},now=Date.now()){
    ensureCurrentUnlocked(s,record.facility_ref);
    const {def,stage}=stageFor(s,record);const room=st.rooms.find(x=>x.key===roomKey);
    if(!def.placements.includes(room.kind))throw Error("Facility cannot be installed in this room type.");
-   const n=st.installations.filter(i=>i.room_key===roomKey).length;
    const capacity=roomKey==="common"?rankConfig(s).shared_facility_slots:1;
-   if(n>=capacity)throw Error("No facility slots available in this room.");
+   if(!isDecoration(def)&&slotsUsed(s,roomKey)>=capacity)throw Error("No facility slots available in this room.");
    const placement=getPlacement(stage,payload.x,payload.y,0);ensureFit(s,roomKey,placement);
    st.installations.push({key:record.key,facility_ref:record.facility_ref,room_key:roomKey,placement});
    ensureInstallationSlots(s,record.key,stage.staffing_slots);

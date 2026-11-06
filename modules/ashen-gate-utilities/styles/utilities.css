@@ -39,7 +39,7 @@
 /* ---------- Rolls: start form, roll panel, progress, result ---------- */
 .ag-utilities .agu-mode {align-items:flex-start;flex:1 1 16rem;}
 .ag-utilities .agu-mode input[type="radio"] {margin:var(--ag-space-1) 0 0;flex:none;}
-.ag-utilities .agu-mode small {color:var(--ag-muted);white-space:normal;}
+.ag-utilities .agu-mode small {color:var(--ag-muted);white-space:normal;font-size:var(--ag-text-sm);}
 .ag-utilities .agu-action-panel {padding:var(--ag-space-4);border-radius:var(--ag-radius-lg);border:1px solid color-mix(in srgb,var(--ag-accent) 55%,var(--ag-border));background:var(--ag-accent-soft);margin-top:var(--ag-space-3);}
 .ag-utilities .agu-action-panel h3 {font-size:var(--ag-text-lg);margin-top:0;}
 .ag-utilities button.agu-roll-large {min-width:calc(var(--ag-control-h) * 6);min-height:calc(var(--ag-control-h) * 1.5);margin-top:var(--ag-space-3);font-size:var(--ag-text-lg);}
@@ -92,7 +92,7 @@
 .agu-overlay ul {margin:0;padding-left:var(--ag-space-5);list-style:disc;}
 .agu-overlay li {font-size:var(--ag-text-md);line-height:1.5;}
 .agu-overlay li > span {margin-right:var(--ag-space-1);}
-.agu-overlay small {color:var(--ag-muted);}
+.agu-overlay small {color:var(--ag-muted);font-size:var(--ag-text-sm);}
 .agu-overlay > .ag-empty {padding:var(--ag-space-3);background:transparent;}
 .ag-app.agu-overlay-app .agu-overlay button.agu-ov-x {display:inline-flex;align-items:center;justify-content:center;min-height:0;width:calc(var(--ag-icon) + var(--ag-space-2));height:calc(var(--ag-icon) + var(--ag-space-2));padding:0;border:0;border-radius:50%;background:transparent;color:var(--ag-danger);font-size:var(--ag-icon);line-height:1;vertical-align:middle;text-shadow:inherit;}
 .ag-app.agu-overlay-app .agu-overlay button.agu-ov-x:hover:not(:disabled) {background:var(--ag-danger-soft);}
@@ -227,3 +227,5 @@
 .agu-combo-layer .agu-combo__head {padding-block:var(--ag-space-1);color:var(--ag-muted);font-size:var(--ag-text-xs);text-transform:uppercase;letter-spacing:.04em;pointer-events:none;user-select:none;}
 .agu-combo-layer .agu-combo__group + .agu-combo__group {margin-top:var(--ag-space-1);border-top:1px solid var(--ag-border);padding-top:var(--ag-space-1);}
 @media (prefers-reduced-motion:no-preference) {.agu-combo__caret {transition:transform .12s ease;}}
+/* <small> would shrink to 83% of the surrounding text (under the kit's 13 px floor); keep it at the kit's small size. */
+.ag-utilities small,.agu-overlay small {font-size:var(--ag-text-sm);}

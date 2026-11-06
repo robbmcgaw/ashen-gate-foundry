@@ -1,3 +1,9 @@
+## 0.18.5 — 2026-11-06
+
+UI pass. Label only; no settings, saved data or API change.
+- **New Cinder…** (Manage → Cinders) ends with an ellipsis, because it opens a dialog to pick the Cinder.
+- Tests are mocked Foundry; they prove the logic and the markup, not the live Forge.
+
 ## 0.18.4 — 2026-11-05
 
 **Delete Cinder is disabled, with the reason, on a Cinder that still has a bearer.** Before, the button was live and then refused with a dialog.
