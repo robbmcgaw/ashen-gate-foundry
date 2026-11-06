@@ -1,3 +1,9 @@
+## 0.48.6 — 2026-11-06
+
+UI pass. Wording only; no settings, saved data or API change.
+- **One way to write a menu path.** The messages that send you to a place in the Ledger used `>` (and said "Ledger > Gathering Nodes", a tab that is really Gathering → Gathering nodes); they now read **Ledger → GM Setup** and **Ledger → Gathering → Gathering nodes**, like the rest of the Ledger's text, and "Gathering Nodes" is "Gathering nodes" everywhere, as the sub-tab is named.
+- Tests are mocked Foundry; they prove the logic and the markup, not the live Forge.
+
 ## 0.48.5 — 2026-11-06
 
 **Faster character recipe list.** The list of a character's known recipes opens about 25 to 40 times faster in a big world.

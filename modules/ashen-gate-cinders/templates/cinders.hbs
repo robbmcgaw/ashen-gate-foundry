@@ -143,7 +143,7 @@
         <span class="ag-toolbar__count">{{manage.count}} {{#if manage.countOne}}Cinder{{else}}Cinders{{/if}}</span>
         <div class="ag-toolbar__end">
           {{#unless manage.definitions}}<span class="ag-field__hint agc-hint">Import Cinder definitions through General Manager first.</span>{{/unless}}
-          <button type="button" class="ag-btn" data-act="cinder-new" {{#unless manage.definitions}}disabled{{/unless}}><i class="fa-solid fa-plus" aria-hidden="true"></i> New Cinder</button>
+          <button type="button" class="ag-btn" data-act="cinder-new" {{#unless manage.definitions}}disabled{{/unless}}><i class="fa-solid fa-plus" aria-hidden="true"></i> New Cinder…</button>
         </div>
       </div>
       {{#if manage.legacy}}<div class="ag-notice ag-notice--warn agc-notice-action"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span>Skill Trees 0.15/0.16 saved Cinder data that is not here yet.</span><button type="button" class="ag-btn ag-btn--sm" data-act="cinder-adopt"><i class="fa-solid fa-file-import" aria-hidden="true"></i> Take over from Skill Trees</button></div>{{/if}}
