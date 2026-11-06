@@ -40,7 +40,7 @@ globalThis.Hooks={once:(k,f)=>{hooks.once[k]=f;},on:(k,f)=>{(hooks.on[k]??=[]).p
 globalThis.ui={notifications:{warn:m=>warnings.push(m),info:m=>infos.push(m),error:m=>warnings.push(m)}};
 globalThis.document={querySelectorAll:()=>[]};
 let menu;
-const mod={id:'ashen-gate-headquarters',version:'0.17.7'};
+const mod={id:'ashen-gate-headquarters',version:'0.18.0'};
 globalThis.game={user:gm,users:Object.assign(new Map([['gm',gm],['p1',player]]),{activeGM:gm}),modules:{get:()=>mod},
   settings:{register:()=>{},registerMenu:(_m,_k,o)=>{menu=o;},get:(m,k)=>structuredClone(settings.get(`${m}.${k}`)),set:async(m,k,v)=>{writes.push({[k]:v});settings.set(`${m}.${k}`,v);}},
   keybindings:{register:()=>{}},journal:{contents:[],get:()=>null},items:{contents:[hire('HIRE-TEST-ADA','[TEST] Ada'),hire('HIRE-TEST-BEN','[TEST] Ben'),hire('HIRE-TEST-CAL','[TEST] Cal')]},actors:{contents:[]}};
@@ -110,7 +110,7 @@ test('error and notification text uses names, not ids',async()=>{
 test('GM Setup rank unlocks are named checkboxes that still save the same refs',()=>{
   const a=app();a.tab='manage';const html=a.page(read());
   noIds(html,'GM Setup');
-  assert.match(html,/type="checkbox" name="unlock_1" value="FAC-DEMO-FORGE"[^>]*> \[?[^<]*/);
+  assert.match(html,/type="checkbox" name="unlock_1" value="FAC-DEMO-FORGE"[^>]*><span>\[?[^<]*/);
   const data={getAll:k=>k==='unlock_2'?['FAC-DEMO-FORGE','FAC-DEMO-DESK']:[],get:()=>null};
   assert.deepEqual(rankRulesPayload(data)[1].unlock_refs,['FAC-DEMO-FORGE','FAC-DEMO-DESK']);
 });
