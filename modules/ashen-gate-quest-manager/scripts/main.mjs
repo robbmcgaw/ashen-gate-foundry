@@ -1,6 +1,6 @@
 import {migrateFolders,SETTING as FOLDER_SETTING} from './folder-nesting.mjs';
 import {MOD,assertGM,assertUI,isPlayerCharacter,cleanText,publicView,validSource,initialState,exportPackage,STATUSES,WORK_ORDER_DOMAINS} from './core.mjs';
-import {safeButton,options,questCards,questsToolbar,questsSubnav,bulkBar,bulkHint,questsAdvanced,filterLabel,editorSection,setupPanel,emptyState,statusBadge,progressMeter} from './gm-panels.mjs';
+import {safeButton,options,questCards,questsToolbar,questsSubnav,bulkBar,bulkHint,questsAdvanced,filterLabel,editorSection,setupPanel,resolveOpenTracker,emptyState,statusBadge,progressMeter} from './gm-panels.mjs';
 import {filterActive,openStates,readStored,setAll,storeKey,domKey,toolbarState} from './group-folds.mjs';
 import {DEFAULT_VIEW,KIND_LABELS,listQuestsTab,gmViewState,filterCount,hideIds,UNTITLED,statusChip,isPlayerVisible} from './quests-tab.mjs';
 import {planBulk,runBulk,confirmText,backupPackage} from './bulk.mjs';
@@ -33,7 +33,7 @@ import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const cardsMatching=(cards,search)=>cards.filter(c=>matchesCard(c,search)).length;
 
-const VERSION='0.33.10';
+const VERSION='0.33.11';
 let instance=null;
 let objectiveConsumer=null;
 let questDefinitionReader=null;
@@ -68,18 +68,28 @@ function roleViewList(tab,actorId){
  return list.sort((a,b)=>a.view.name.localeCompare(b.view.name));
 }
 // 0.30.0 GM only: Hide from players / Reveal to players on every Party and Individual row. One id per quest, so focus stays after the redraw.
+// 0.33.11 It lives in the row's "More actions" menu (a disclosure: the "⋯" button opens a short list of buttons under the row), so the narrow list keeps one line per quest.
+let rowMenu=null; // the quest whose row menu is open (GM only, one at a time)
+function rowMenuParts(view){
+ const open=rowMenu===view.id,name=view.name||'quest';
+ return {
+  button:`<button type="button" id="agq-more-${E(view.id)}" class="ag-btn ag-btn--sm ag-btn--ghost ag-btn--icon agq-more" data-action="row-menu" data-id="${E(view.id)}" aria-haspopup="true" aria-expanded="${open}" aria-controls="agq-menu-${E(view.id)}" aria-label="More actions: ${E(name)}"${tipAttr(`More actions: ${name}`)}><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></button>`,
+  panel:open?`<div class="agq-menu" id="agq-menu-${E(view.id)}" role="group" aria-label="More actions: ${E(name)}">${visibilityButton(view)}</div>`:''
+ };
+}
 function visibilityButton(view){
  const hidden=view.hiddenByGM===true,label=hidden?'Reveal to players':'Hide from players';
  const tip=hidden?'Reveal this quest to players again, with its status and progress as they were':view.scope==='individual'?'Hide this quest from the character\'s players. Status, progress and notes are kept':'Hide this quest from all players. Status, progress and notes are kept';
- return `<button type="button" id="agq-vis-${E(view.id)}" class="ag-btn ag-btn--sm ag-btn--ghost" data-action="${hidden?'reveal-to-players':'hide-from-players'}" data-id="${E(view.id)}"${tipAttr(tip)}><i class="fa-solid ${hidden?'fa-eye':'fa-eye-slash'}" aria-hidden="true"></i> ${label}</button>`;
+ return `<button type="button" id="agq-vis-${E(view.id)}" class="ag-btn ag-btn--sm ag-btn--ghost agq-menuitem" data-action="${hidden?'reveal-to-players':'hide-from-players'}" data-id="${E(view.id)}"${tipAttr(tip)}><i class="fa-solid ${hidden?'fa-eye':'fa-eye-slash'}" aria-hidden="true"></i> ${label}</button>`;
 }
 const tipAttr=t=>` data-tooltip="${E(t)}" data-tooltip-class="ag-tooltip"`;
 // Player rows: title, kind, revealed-objectives count and status; Track sits beside the row button.
-function cards(list,sel,{empty=["No quests yet","Your GM hasn't revealed any quests here yet."]}={}){
+function cards(list,sel,{empty=["No quests yet","Your GM hasn't revealed any quests here yet."],rowActions=true}={}){
  if(!list.length)return emptyState(...empty);
  return `<div class="ag-rows">${list.map(({view})=>{const on=view.id===sel,done=view.objectives.filter(o=>o.complete).length;
-  if(view.hiddenByGM)return `<div class="ag-row agq-prow"><span class="agq-prow__main"><span class="ag-row__title">${E(view.name)}</span><span class="ag-row__meta">${E(view.objective_kind.replace('_',' '))}</span><span class="agq-row__stats"><span class="ag-badge">Hidden from players</span></span></span>${visibilityButton(view)}</div>`;
-  return `<div class="ag-row agq-prow${on?' is-selected':''}"${on?' aria-current="true"':''}><button type="button" class="agq-prow__main" data-action="select" data-id="${E(view.id)}"><span class="ag-row__title">${E(view.name)}</span><span class="ag-row__meta">${E(view.objective_kind.replace('_',' '))}</span><span class="agq-row__stats">${statusBadge(view.status)}${progressMeter(done,view.objectives.length)}</span></button>${hasGM()?visibilityButton(view):''}<label class="agq-track"${tipAttr('Show this quest in your on-screen objectives overlay')}><input type="checkbox" data-action="track" data-id="${E(view.id)}" ${trackedIds().includes(view.id)?'checked':''}> Track</label></div>`;}).join('')}</div>`;
+  const more=hasGM()&&rowActions?rowMenuParts(view):{button:'',panel:''},menuAttr=more.panel?` data-menu-open data-id="${E(view.id)}"`:'';
+  if(view.hiddenByGM)return `<div class="ag-row agq-prow"${menuAttr}><span class="agq-prow__main"><span class="ag-row__title">${E(view.name)}</span><span class="ag-row__meta">${E(view.objective_kind.replace('_',' '))}</span><span class="agq-row__stats"><span class="ag-badge">Hidden from players</span></span></span>${more.button}${more.panel}</div>`;
+  return `<div class="ag-row agq-prow${on?' is-selected':''}"${on?' aria-current="true"':''}${menuAttr}><button type="button" class="agq-prow__main" data-action="select" data-id="${E(view.id)}"><span class="ag-row__title">${E(view.name)}</span><span class="ag-row__meta">${E(view.objective_kind.replace('_',' '))}</span><span class="agq-row__stats">${statusBadge(view.status)}${progressMeter(done,view.objectives.length)}</span></button><label class="agq-track"${tipAttr('Show this quest in your on-screen objectives overlay')}><input type="checkbox" data-action="track" data-id="${E(view.id)}" ${trackedIds().includes(view.id)?'checked':''}> Track</label>${more.button}${more.panel}</div>`;}).join('')}</div>`;
 }
 // Optional Codex link: ids the GM listed on the quest plus locations that list this quest.
 // Feature-detected; Codex decides what the current user may see.
@@ -303,7 +313,9 @@ function questsPanel(app,rewardsHtml=''){
  return `<div class="agq-pane"><div class="agq-subbar">${questsSubnav(app.qv.nav,counts)}</div>${questsToolbar(app.qv,locations,{shown,total,filtersOpen:app.filtersOpen,levels,regions,givers,packs,folds:app.fold})}${bulkBar(app.picked.size,shown,{archivedView:app.qv.nav==='archived'})}${app.undoArchiveHtml()}<div class="ag-split agq-split" data-ag-scroll="split:gm"><aside class="ag-split__list agq-list" aria-label="Quests" data-ag-scroll="gm-list">${bulkHint(app.picked.size,shown)}<div id="ag-gm-cards">${cards}</div>${questsAdvanced()}</aside>
  <section class="ag-split__detail agq-edit${app.unsavedSource?' is-dirty':''}" data-ag-scroll="gm-edit:${E(selected?.source.id??'new')}">${questEditor(selected,rewardsHtml,{sections:app.gmPrefs.sections,dirty:app.unsavedSource})}</section></div></div>`;
 }
-function setupTab(){return setupPanel({playerAccess:game.settings.get(MOD,'playerAccessEnabled'),packIds:game.settings.get(MOD,'compendiumPackIds'),openForPlayers:game.settings.get(MOD,'openForPlayers')===true,showOpensWindow:game.settings.get(MOD,'showOpensWindow')!==false});}
+/** The merged "open the tracker for players" setting; falls back to the two older settings until the GM saves GM Setup (nothing is rewritten on load). */
+function openTrackerOn(){return resolveOpenTracker({chosen:game.settings.get(MOD,'openTracker'),openForPlayers:game.settings.get(MOD,'openForPlayers'),showOpensWindow:game.settings.get(MOD,'showOpensWindow')});}
+function setupTab(){return setupPanel({playerAccess:game.settings.get(MOD,'playerAccessEnabled'),packIds:game.settings.get(MOD,'compendiumPackIds'),openTracker:openTrackerOn()});}
 // 0.33.0 Bounty Board sits before the GM-only tabs: players and the GM both have it, so six tabs at most (GM) and the same tabs every time for a role.
 const TABS=[['party','Party','fa-users',false],['individual','Individual','fa-user',false],['journal','Journal','fa-book',false],['board','Bounty Board','fa-thumbtack',false],['quests','Quests','fa-scroll',true],['setup','GM Setup','fa-gears',true]];
 /* ---- Game Journal: session notes for the party and each player (journal-core.mjs, journal-store.mjs, journal-ui.mjs).
@@ -444,7 +456,7 @@ class QuestLogApplication extends Base {
   <h3>Bounty Board</h3><p>${gm?'Postings you pin for the players: hunts, deliveries, work orders and the like. Pin any quest, order or contract with <em>Post to board</em> at the top of its editor, or tick several quests and use <em>Post to board…</em>. Pinning does not reveal the quest: players see only the posting card (title, short pitch, poster, difficulty, expiry note, reward and tags) until you reveal the quest, drafts and GM-only quests cannot be posted, and objectives and notes are never on a card. On the <em>Bounty Board</em> tab pick a posting to edit its card (<em>Save posting</em>); an empty field uses the quest\'s own text where there is one. <em>Move up</em> and <em>Move down</em> change the order players see (they work from the keyboard), <em>Unpin</em> takes a posting off the board and keeps its text, and each row says who accepted it. The expiry note is text only; nothing is removed automatically.':'Work your GM has posted. Cards are grouped by tag (open or close a group). <em>Accept posting</em> adds the job to your tracked quests; <em>Open quest</em> appears once your GM has shared the quest with you. A card shows whether it is Open, Accepted, Completed or Failed.'}</p>
   ${gm?`<h3>Quests (GM)</h3><ul><li>Every quest is one line: the title and status, then progress, visibility, kind, level, location, giver and last change as the list gets wider (a long title ends in an ellipsis; hover it for the full name). The chevron at the end of a row opens every fact in place. The views under the tabs (All, Drafts, Hidden, Active, Completed / Failed, Orders, Contracts) show counts and are remembered for you, with your sort and grouping. Search matches title, location, giver and tags; <em>Filters</em> opens type, location, level, region, giver and visibility; group by status, location, type, level, region or giver. Each group header folds open and closed (Enter or Space on it too), with the <em>Collapse all groups</em> and <em>Expand all groups</em> icon buttons next to Sort; while a search or filter is on, groups with matches stay open. Your open and closed choices are remembered for you, per grouping.</li><li>Tick cards to set status, hide, reveal, duplicate or delete several at once; the actions appear in a row above the list (drafts are never revealed that way).</li><li>Pick a card to edit it. Its sections fold open and closed, and one <em>Save changes</em> at the bottom saves the whole quest. Objective progress and rewards are GM controlled; nothing is granted automatically. Drafts stay GM only.</li><li>A new quest's ID is made from its title and never changes; you never type one. In <em>Links</em>, pick the quest giver, faction, locations and prerequisite quests by name. A link to something that has been deleted reads <em>Missing</em> with <em>Replace…</em>.</li><li>Item rewards save as you change them (<em>Applies now</em>). Delegated assignments have their own section and <em>Save assignment</em>.</li><li>General Manager is the usual way to import quest files. Quest Log's own <em>Import JSON…</em> is under <em>Advanced</em> at the end of the list; it shows what a file adds before writing anything.</li></ul>
   <h3>Select, Archive and Delete (GM)</h3><ul><li>Tick quests on the Quests list (or <em>Select all N shown</em> after narrowing the list: Search, <em>Filters</em> → Type, Location, Source pack, <em>Id starts with</em> such as <code>QUEST-FRONTIER-</code>, and the rest). A bar above the list counts what is selected.</li><li><strong>Archive…</strong> shows which quests it will archive, then takes them off the list and away from players, as if Hidden. Status, progress, notes and rewards are kept. <em>Undo</em> shows for 30 seconds; the <strong>Archived</strong> view (with its count) lists them, where <strong>Restore…</strong> brings them back exactly as they were.</li><li><strong>Delete…</strong> lists what goes, downloads a JSON backup of exactly those quests (the same file <em>Export JSON</em> writes, with their play state under <code>states</code>), then asks <em>Delete N quests</em>; Cancel is the default. Quests with assignments are left alone until the assignments are removed. Character notes are kept in a GM archive. Codex and other modules that still name a deleted or archived quest just ignore the link.</li><li>A quest that Manager imports again keeps its archived state: an import never changes play state.</li></ul>
-  <h3>Show to Players and Reveal</h3><p>At the top of a quest's editor, <em>Show to Players</em> pops the small <em>Tracked objectives</em> window on every other connected player's screen that may see the quest (a character-only quest goes to that character's players) and tells you how many players it reached. It does not open or switch the players' Quest Log; one that is already open is just refreshed. If a player tracks nothing they can see, the quest is tracked for them; if they already track something, their choice is kept, the window shows their tracked quests and they get a notification naming the new quest. A player with nothing to see yet (no revealed objective) only gets the notification. The window has an <em>Open Quest Log</em> button in its header, and their saved Show/Hide choice for it is not changed. If the quest is not visible to players yet, you are asked <em>Reveal it, then show it?</em> first; drafts and GM-only quests are never revealed this way. Turn off <em>Players' windows open automatically when the GM shows a quest</em> in GM Setup to send notifications only. With <em>Open the tracker for players when a quest is revealed to them</em> on, a newly revealed quest does the same without the button.</p><h3>Hide from players</h3><p>On <em>Party</em> and <em>Individual</em>, each quest row has <em>Hide from players</em> (GM only). It takes the quest away from every player at once (an Individual quest from that character's players): their lists, tracker, API and exports. Nothing is deleted: status, progress, notes and what was revealed are kept, and the quest stays in your list marked <em>Hidden from players</em>. <em>Reveal to players</em> on the same row brings it back as it was and pops the tracker like any reveal, with no confirmation either way. Individual quests are visible only to their character's players, so hiding one hides it from them only.</p>
+  <h3>Show to Players and Reveal</h3><p>At the top of a quest's editor, <em>Show to Players</em> pops the small <em>Tracked objectives</em> window on every other connected player's screen that may see the quest (a character-only quest goes to that character's players) and tells you how many players it reached. It does not open or switch the players' Quest Log; one that is already open is just refreshed. If a player tracks nothing they can see, the quest is tracked for them; if they already track something, their choice is kept, the window shows their tracked quests and they get a notification naming the new quest. A player with nothing to see yet (no revealed objective) only gets the notification. The window has an <em>Open Quest Log</em> button in its header, and their saved Show/Hide choice for it is not changed. If the quest is not visible to players yet, you are asked <em>Reveal it, then show it?</em> first; drafts and GM-only quests are never revealed this way. With <em>Open the tracked-objectives window on players' screens when the GM shows or reveals a quest</em> on in GM Setup (one setting), a newly revealed quest does the same without the button. Turn it off to send notifications only.</p><h3>Hide from players</h3><p>On <em>Party</em> and <em>Individual</em>, each quest row has a <em>More actions</em> button (the three dots, GM only); its menu holds <em>Hide from players</em>. It takes the quest away from every player at once (an Individual quest from that character's players): their lists, tracker, API and exports. Nothing is deleted: status, progress, notes and what was revealed are kept, and the quest stays in your list marked <em>Hidden from players</em>. <em>Reveal to players</em> in the same menu brings it back as it was and pops the tracker like any reveal, with no confirmation either way. Individual quests are visible only to their character's players, so hiding one hides it from them only.</p>
   <h3>GM Setup</h3><p>Player access (whether players see the Quest Log) and other settings; they save together with <em>Save Changes</em>.</p>
   <p>Deleting a quest or an assignment, or leaving a quest with unsaved changes, asks you to confirm first.</p>`:''}`);
  }
@@ -461,9 +473,17 @@ class QuestLogApplication extends Base {
   // A tab picked from the keyboard keeps focus on the tab row after the redraw.
   if(this.focusTab){content.querySelector?.(`#agq-tab-${this.focusTab}`)?.focus?.();this.focusTab=null;}
  }
+ bindRowMenus(root){
+  // Escape closes an open row menu and puts focus back on its "⋯" button (and does not close the window).
+  for(const row of root.querySelectorAll?.('[data-menu-open]')??[])row.addEventListener('keydown',e=>{
+   if(e.key!=='Escape')return;e.preventDefault();e.stopPropagation();
+   const id=row.dataset.id;rowMenu=null;this.render().then(()=>this.element?.querySelector?.(`#agq-more-${id}`)?.focus?.({preventScroll:true})).catch(notifyError);
+  });
+ }
  bind(root){
+   this.bindRowMenus(root);
    const tablist=root.querySelector('nav.ag-tabs');if(tablist)bindTablist(tablist);
-   for(const b of root.querySelectorAll('[data-tab]'))b.addEventListener('click',async e=>{const tab=e.currentTarget.dataset.tab;if(!await this.flushJournal())return;if(!await this.guard.confirm())return;if(!await this.boardGuard.confirm())return;this.tab=tab;this.focusTab=tab;this.sourceJsonEdited=false;await this.render();});
+   for(const b of root.querySelectorAll('[data-tab]'))b.addEventListener('click',async e=>{const tab=e.currentTarget.dataset.tab;if(!await this.flushJournal())return;if(!await this.guard.confirm())return;if(!await this.boardGuard.confirm())return;this.tab=tab;rowMenu=null;this.focusTab=tab;this.sourceJsonEdited=false;await this.render();});
    root.querySelector('#ag-actor')?.addEventListener('change',async e=>{this.actorId=e.target.value;this.selectedId=null;await this.render();});
    root.querySelector('#ag-player-filter')?.addEventListener('change',async e=>{this.statusFilter=e.target.value;this.selectedId=null;await this.render();});
    this.bindToolbar(root);this.bindNav(root);
@@ -480,7 +500,7 @@ class QuestLogApplication extends Base {
    const search=root.querySelector('#ag-quest-search');search?.addEventListener('input',()=>{
      this.filter=search.value;const wrap=root.querySelector('#ag-quest-cards');const filtered=roleViewList(this.tab,this.actorId).filter(({view})=>(this.statusFilter==='all'||view.status===this.statusFilter)&&[view.name,view.summary,view.id].some(t=>t.toLowerCase().includes(this.filter.toLowerCase())));
      wrap.innerHTML=cards(filtered,this.selectedId);root.querySelector('#ag-quest-count').textContent=`${filtered.length} ${filtered.length===1?'match':'matches'}`;
-     wrap.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>this.action(b,root)));
+     wrap.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>this.action(b,root)));this.bindRowMenus(wrap);
    });
    root.querySelector('#ag-source-json')?.addEventListener('input',()=>this.markJsonEdited(root));
    if(this.sourceJsonEdited)this.markJsonEdited(root);
@@ -719,11 +739,16 @@ class QuestLogApplication extends Base {
  }
  async action(btn,root){
   try{const action=btn.dataset.action,id=btn.dataset.id;
-   if(action==='select'){this.selectedId=id;return await this.render();}
+   if(action==='select'){this.selectedId=id;rowMenu=null;return await this.render();}
+   if(action==='row-menu'){
+    assertGM(game.user);
+    rowMenu=rowMenu===id?null:id;
+    await this.render();this.element?.querySelector?.(`#agq-more-${id}`)?.focus?.({preventScroll:true});return;
+   }
    if(action==='hide-from-players'||action==='reveal-to-players'){
     assertGM(game.user);
     if(action==='hide-from-players')await hideFlow(id,showFlowDeps(this));else await revealFlow(id,showFlowDeps(this));
-    await this.render();this.element?.querySelector?.(`#agq-vis-${id}`)?.focus?.();return;
+    rowMenu=null;await this.render();this.element?.querySelector?.(`#agq-more-${id}`)?.focus?.({preventScroll:true});return;
    }
    if(action==='open-location'){const api=game.modules.get('ashen-gate-locations')?.api;if(!api?.openLocation)throw new Error('Codex is not active.');return await api.openLocation(id);}
    if(action==='help')return await this.showHelp();
@@ -808,11 +833,10 @@ class QuestLogApplication extends Base {
    // GM Setup: every setting saves together with Save Changes (D4). Nothing is written until then; a bad pack ID saves nothing.
    if(action==='save-setup'){
      const access=!!root.querySelector('#ag-player-access')?.checked,ids=parsePackIds(root.querySelector('#ag-compendium-packs')?.value??'').join(',');
-     const packsChanged=ids!==String(game.settings.get(MOD,'compendiumPackIds')||''),openFor=!!root.querySelector('#ag-open-for-players')?.checked;
+     const packsChanged=ids!==String(game.settings.get(MOD,'compendiumPackIds')||'');
      if(access!==!!game.settings.get(MOD,'playerAccessEnabled'))await game.settings.set(MOD,'playerAccessEnabled',access);
-     if(openFor!==(game.settings.get(MOD,'openForPlayers')===true))await game.settings.set(MOD,'openForPlayers',openFor);
-     const showBox=root.querySelector('#ag-open-on-show');
-     if(showBox&&!!showBox.checked!==(game.settings.get(MOD,'showOpensWindow')!==false))await game.settings.set(MOD,'showOpensWindow',!!showBox.checked);
+     const trackerBox=root.querySelector('#ag-open-tracker');
+     if(trackerBox&&!!trackerBox.checked!==openTrackerOn())await game.settings.set(MOD,'openTracker',trackerBox.checked?'on':'off');
      if(packsChanged)await game.settings.set(MOD,'compendiumPackIds',ids);
      ui.notifications.info(packsChanged?'GM Setup saved. Reload Foundry to apply the compendium change.':'GM Setup saved.');return await this.render();
    }
@@ -975,7 +999,7 @@ const openShown=viewId=>popTracker(viewId);
 const showToPlayers=createShowToPlayers({moduleId:MOD,user:()=>game.user,users:()=>game.users,get socket(){return game.socket;},
  access:accessFor,now:()=>Date.now(),sleep:ms=>new Promise(r=>setTimeout(r,ms)),
  projection:id=>findProjection(id),visibleViews:()=>visibleViews(),journalDoc:key=>game.journal?.get?.(key)??null,
- autoOpen:()=>game.settings.get(MOD,'showOpensWindow')!==false,
+ autoOpen:()=>openTrackerOn(),
  busy:()=>{const a=editableFocus();return !!(a&&instance?.rendered&&instance.element?.contains?.(a));},
  openQuest:openShown,notify:m=>ui.notifications?.info(m)});
 function showFlowDeps(app){
@@ -1008,8 +1032,8 @@ function embedHTML(ctrl){
  const actor=ctrl.actorId?game.actors.get(ctrl.actorId):null;
  const none=["No quests here yet","Your GM hasn't revealed any yet."];
  return `<div class="agq-embed__main"><aside class="agq-embed__list"><label class="ag-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" id="ag-quest-search" placeholder="Search quests" aria-label="Search visible quests" value="${E(ctrl.filter)}"></label>
-  <h3 class="ag-eyebrow agq-group__head">Party <span class="agq-group__count">${party.length}</span></h3>${cards(shownParty,ctrl.selectedId,{empty:none})}
-  <h3 class="ag-eyebrow agq-group__head">${E(actor?.name??'Character')} <span class="agq-group__count">${mine.length}</span></h3>${cards(shownMine,ctrl.selectedId,{empty:none})}
+  <h3 class="ag-eyebrow agq-group__head">Party <span class="agq-group__count">${party.length}</span></h3>${cards(shownParty,ctrl.selectedId,{empty:none,rowActions:false})}
+  <h3 class="ag-eyebrow agq-group__head">${E(actor?.name??'Character')} <span class="agq-group__count">${mine.length}</span></h3>${cards(shownMine,ctrl.selectedId,{empty:none,rowActions:false})}
   <div>${safeButton('Open Quest Log','open-log',{sm:true,icon:'fa-up-right-from-square'})}</div></aside>
   <section class="agq-embed__reading">${readableDetail(detail,ctrl.actorId)}</section></div>`;
 }
@@ -1051,7 +1075,7 @@ const onlyGmView=change=>onlyOwnFlags(change)&&Object.keys(change.flags[MOD]??{}
 const onlyOwnFlags=change=>!!change&&typeof change==='object'&&Object.keys(change).every(k=>k==='_id'||k==='flags')&&!!change.flags&&Object.keys(change.flags).every(k=>k===MOD);
 /* ---- 0.14.0 Quest Log never opens a journal on anyone's screen. Its journals are created with renderSheet:false; as a
    backstop a player's client closes a Quest Log journal sheet that opens by itself (first render) within a moment of
-   another user writing that journal. Opt-in (GM Setup, off by default): a quest newly revealed to a player opens the
+   another user writing that journal. With the GM Setup option on: a quest newly revealed to a player opens the
    Quest Log window at it, never the journal. ---- */
 const AUTO_OPEN_MS=2000;
 const writtenAt=new Map(),seenReveals=new Set();
@@ -1065,7 +1089,7 @@ function closeAutoOpened(app,options){
  app.close?.();return true;
 }
 function openRevealed(doc,userId){
- if(hasGM()||userId===game.user?.id||!openAllowed()||game.settings.get(MOD,'openForPlayers')!==true)return;
+ if(hasGM()||userId===game.user?.id||!openAllowed()||!openTrackerOn())return;
  const view=doc?.getFlag?.(MOD,'public')===true?doc.getFlag(MOD,'view'):null;
  if(!view?.id||seenReveals.has(view.id)||!doc.testUserPermission?.(game.user,'OBSERVER'))return;
  seenReveals.add(view.id);
@@ -1086,10 +1110,11 @@ Hooks.once('init',()=>{
  game.settings.register(MOD,FOLDER_SETTING,{scope:'world',config:false,type:String,default:''});
  game.settings.register(MOD,'playerAccessEnabled',{name:'Quest Log: Player Access',hint:'Show the player Quest Log interface (new module defaults Hidden). Does not change gameplay, documents or GM access.',scope:'world',config:false,type:Boolean,default:false,onChange:updateWindows});
  game.settings.register(MOD,'nextSessionNumber',{name:'Quest Log: Next session number',hint:'Set from Journal > More… > Next session number…. Empty means one more than the highest session number.',scope:'world',config:false,type:Number,default:null,nullable:true});
- game.settings.register(MOD,'showOpensWindow',{name:'Quest Log: Open quests the GM shows',hint:'GM Setup. On by default: when the GM presses Show to Players on a quest, it opens in the Quest Log on each player\'s screen that may see it. Off: players only get a notification.',scope:'world',config:false,type:Boolean,default:true});
+ game.settings.register(MOD,'openTracker',{name:'Quest Log: Open the tracker on players\' screens',hint:'GM Setup. One setting for Show to Players and for revealing a quest. Empty until the GM saves GM Setup; until then the older showOpensWindow and openForPlayers settings decide (on if either was on).',scope:'world',config:false,type:String,default:''});
+ game.settings.register(MOD,'showOpensWindow',{name:'Quest Log: Open quests the GM shows',hint:'Superseded by openTracker (still read as a fallback). When the GM presses Show to Players on a quest, it opens in the Quest Log on each player\'s screen that may see it. Off: players only get a notification.',scope:'world',config:false,type:Boolean,default:true});
  // 0.33.0 Tags the GM has used on Bounty Board postings, remembered for the editor's suggestions (labels only; config:false).
  game.settings.register(MOD,'boardTags',{name:'Quest Log: Bounty Board tags',hint:'Tags used on Bounty Board postings, remembered as suggestions.',scope:'world',config:false,type:Array,default:[]});
- game.settings.register(MOD,'openForPlayers',{name:'Quest Log: Open newly revealed quests for players',hint:'GM Setup. Off by default: nothing opens on players\' screens.',scope:'world',config:false,type:Boolean,default:false});
+ game.settings.register(MOD,'openForPlayers',{name:'Quest Log: Open newly revealed quests for players',hint:'Superseded by openTracker (still read as a fallback).',scope:'world',config:false,type:Boolean,default:false});
 });
 Hooks.once('ready',()=>{
  const module=game.modules.get(MOD);

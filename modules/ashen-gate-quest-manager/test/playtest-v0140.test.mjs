@@ -102,18 +102,20 @@ test('a player client closes a Quest Log journal sheet that opens by itself righ
  call('renderJournalEntrySheet',{document:other,close:()=>{closed++;}},null,{},{isFirstRender:true});assert.equal(closed,2,'other journals are left alone');
  game.user=gm;call('updateJournalEntry',j,{},{},'alice');call('renderJournalEntrySheet',sheet,null,{},{isFirstRender:true});assert.equal(closed,2,'never on the GM');
 });
-test('Open for players is an off-by-default GM Setup switch; on, a newly revealed quest opens the Quest Log, never a journal',async()=>{
- assert.equal(defs.get('openForPlayers').default,false);assert.equal(defs.get('openForPlayers').config,false);
+test('One GM Setup switch opens the tracker for players; on, a newly revealed quest opens the tracker, never a journal',async()=>{
+ assert.equal(defs.get('openTracker').default,'');assert.equal(defs.get('openTracker').config,false);
+ settings.openForPlayers=false;settings.showOpensWindow=false;settings.openTracker='';
  game.user=gm;await mod.api.open();lastApp.tab='setup';let html=await lastApp.render();
- assert.match(html,/id="ag-open-for-players" >/,'unchecked by default');
- sets.length=0;const form={querySelector:s=>s==='#ag-player-access'?{checked:true}:s==='#ag-compendium-packs'?{value:''}:s==='#ag-open-for-players'?{checked:true}:null};
- await lastApp.action({dataset:{action:'save-setup'}},form);assert.deepEqual(sets,[['openForPlayers',true]]);
- html=await lastApp.render();assert.match(html,/id="ag-open-for-players" checked/);
+ assert.match(html,/id="ag-open-tracker" >/,'both older settings off and nothing chosen: unchecked');
+ assert.equal((html.match(/type="checkbox"/g)??[]).length,2,'Player access and one tracker checkbox');
+ sets.length=0;const form={querySelector:s=>s==='#ag-player-access'?{checked:true}:s==='#ag-compendium-packs'?{value:''}:s==='#ag-open-tracker'?{checked:true}:null};
+ await lastApp.action({dataset:{action:'save-setup'}},form);assert.deepEqual(sets,[['openTracker','on']],'the old settings are not rewritten');
+ html=await lastApp.render();assert.match(html,/id="ag-open-tracker" checked/);
  // Player client (0.30.0): off, nothing happens; on, a newly revealed quest pops the tracker, once, and never the Quest Log window.
- game.user=alice;settings.openForPlayers=false;lastApp.tab='party';lastApp.selectedId=view.id;alice.flags.tracking={ids:[],visible:false};overlay=null;notes.length=0;
+ game.user=alice;settings.openTracker='off';lastApp.tab='party';lastApp.selectedId=view.id;alice.flags.tracking={ids:[],visible:false};overlay=null;notes.length=0;
  const fresh={...view,id:'QUEST-TEST-NEW',name:'[TEST] New'},doc=projection(fresh);journal.push(doc);
  call('createJournalEntry',doc,{},'gm');await new Promise(r=>setTimeout(r,0));assert.equal(overlay,null);assert.equal(lastApp.selectedId,view.id);
- settings.openForPlayers=true;const doc2=projection({...fresh,id:'QUEST-TEST-NEWER'});journal.push(doc2);
+ settings.openTracker='on';const doc2=projection({...fresh,id:'QUEST-TEST-NEWER'});journal.push(doc2);
  lastApp.rendered=false;
  call('createJournalEntry',doc2,{},'gm');await new Promise(r=>setTimeout(r,10));
  assert.equal(lastApp.rendered,false,'the main window was not opened');assert.equal(lastApp.selectedId,view.id,'and not switched to the quest');
@@ -127,7 +129,7 @@ test('Open for players is an off-by-default GM Setup switch; on, a newly reveale
  assert.deepEqual(alice.flags.tracking.ids,['QUEST-TEST-NEWER'],'existing tracking is not replaced');assert.ok(overlay);
  assert.equal(notes.length,1);assert.match(notes[0],/\[TEST\] Third/);
  journal.splice(journal.indexOf(doc3),1);
-journal.splice(journal.indexOf(doc),1);journal.splice(journal.indexOf(doc2),1);settings.openForPlayers=false;game.user=gm;
+journal.splice(journal.indexOf(doc),1);journal.splice(journal.indexOf(doc2),1);settings.openTracker='';settings.openForPlayers=false;settings.showOpensWindow=true;game.user=gm;
 });
 
 // ---- 2. overlay: move, remove, fade ----

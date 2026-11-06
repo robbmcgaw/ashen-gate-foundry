@@ -32,16 +32,29 @@ await import('../scripts/main.mjs');
 once.get('init')();once.get('ready')();
 console.error=origError;
 
-test('the setting is on by default, a world setting, and sits in GM Setup; it saves with Save Changes', async()=>{
- assert.equal(defs.get('showOpensWindow').default,true);assert.equal(defs.get('showOpensWindow').scope,'world');assert.equal(defs.get('showOpensWindow').config,false);
+test('the merged setting is a world setting that falls back to the two older ones, and saves with Save Changes without rewriting them', async()=>{
+ const {resolveOpenTracker}=await import('../scripts/gm-panels.mjs');
+ assert.equal(defs.get('openTracker').scope,'world');assert.equal(defs.get('openTracker').config,false);assert.equal(defs.get('openTracker').default,'');
+ assert.equal(defs.get('showOpensWindow').default,true,'the older settings stay registered so their stored values can be read');
+ assert.ok(defs.get('openForPlayers'));
+ // fallback: on when either older setting was on; the new choice wins once the GM has saved it
+ assert.equal(resolveOpenTracker({}),true,'nothing stored: Show was on by default');
+ assert.equal(resolveOpenTracker({openForPlayers:false,showOpensWindow:false}),false);
+ assert.equal(resolveOpenTracker({openForPlayers:true,showOpensWindow:false}),true);
+ assert.equal(resolveOpenTracker({openForPlayers:false,showOpensWindow:true}),true);
+ assert.equal(resolveOpenTracker({chosen:'off',openForPlayers:true,showOpensWindow:true}),false);
+ assert.equal(resolveOpenTracker({chosen:'on',openForPlayers:false,showOpensWindow:false}),true);
  await mod.api.open();lastApp.tab='setup';let html=await lastApp.render();
- assert.match(html,/id="ag-open-on-show" checked> Players' tracker opens automatically when the GM shows a quest/);
+ assert.match(html,/id="ag-open-tracker" checked> Open the tracked-objectives window on players' screens when the GM shows or reveals a quest/);
+ assert.doesNotMatch(html,/ag-open-on-show|ag-open-for-players/);
  sets.length=0;
- const form=on=>({querySelector:s=>s==='#ag-player-access'?{checked:true}:s==='#ag-compendium-packs'?{value:''}:s==='#ag-open-for-players'?{checked:false}:s==='#ag-open-on-show'?{checked:on}:null});
- await lastApp.action({dataset:{action:'save-setup'}},form(true));assert.deepEqual(sets,[],'unchanged means nothing written');
- await lastApp.action({dataset:{action:'save-setup'}},form(false));assert.deepEqual(sets,[['showOpensWindow',false]]);
- html=await lastApp.render();assert.doesNotMatch(html,/id="ag-open-on-show" checked/);
- await lastApp.action({dataset:{action:'save-setup'}},form(true));assert.equal(settings.showOpensWindow,true);
+ const form=on=>({querySelector:s=>s==='#ag-player-access'?{checked:true}:s==='#ag-compendium-packs'?{value:''}:s==='#ag-open-tracker'?{checked:on}:null});
+ await lastApp.action({dataset:{action:'save-setup'}},form(true));assert.deepEqual(sets,[],'unchanged means nothing written (and loading wrote nothing)');
+ await lastApp.action({dataset:{action:'save-setup'}},form(false));assert.deepEqual(sets,[['openTracker','off']]);
+ html=await lastApp.render();assert.doesNotMatch(html,/id="ag-open-tracker" checked/);
+ await lastApp.action({dataset:{action:'save-setup'}},form(true));assert.equal(settings.openTracker,'on');
+ assert.equal(settings.showOpensWindow,true,'the older settings were never written');assert.equal(settings.openForPlayers,false);
+ settings.openTracker='';
 });
 test('the GM editor has Show to Players beside Delete; a new unsaved quest has neither', async()=>{
  game.user=gm;await mod.api.open();lastApp.tab='quests';lastApp.gmId=src.id;
@@ -134,9 +147,15 @@ test('a player who already tracks a visible quest keeps that choice; the tracker
 });
 
 // ---- 0.30.0: Hide from players / Reveal to players on the Party and Individual rows ----
-test('GM rows carry a Hide from players button (text + icon, tooltip names what is kept); players get none', async()=>{
+test('GM rows carry a More actions menu button; Hide from players sits in its menu (text + icon, tooltip names what is kept); players get none', async()=>{
  game.user=gm;await mod.api.open();lastApp.tab='party';
  let html=await lastApp.render();
+ assert.match(html,/<button[^>]*id="agq-more-QUEST-TEST-LANTERN"[^>]*data-action="row-menu"[^>]*aria-haspopup="true" aria-expanded="false"[^>]*aria-label="More actions: \[TEST\] Lantern"[^>]*data-tooltip="More actions: \[TEST\] Lantern"[^>]*><i class="fa-solid fa-ellipsis" aria-hidden="true"><\/i><\/button>/);
+ assert.doesNotMatch(html,/agq-vis-|Hide from players/,'closed: no Hide/Reveal button in the row');
+ await lastApp.action({dataset:{action:'row-menu',id:src.id}},null);
+ html=await lastApp.render();
+ assert.match(html,/aria-expanded="true"[^>]*aria-controls="agq-menu-QUEST-TEST-LANTERN"/);
+ assert.match(html,/<div class="agq-menu" id="agq-menu-QUEST-TEST-LANTERN" role="group" aria-label="More actions: \[TEST\] Lantern">/);
  assert.match(html,/<button[^>]*id="agq-vis-QUEST-TEST-LANTERN"[^>]*data-action="hide-from-players"[^>]*data-tooltip="Hide this quest from all players\. Status, progress and notes are kept"[^>]*><i class="fa-solid fa-eye-slash" aria-hidden="true"><\/i> Hide from players<\/button>/);
  game.user=alice;html=await lastApp.render();assert.doesNotMatch(html,/hide-from-players|reveal-to-players|agq-vis-/);
  game.user=gm;
@@ -156,7 +175,9 @@ test('hiding from the row writes only revealed:false, keeps status/progress/note
  alice.flags.tracking={ids:[src.id],visible:true};assert.deepEqual(mod.api.tracking.get(),[],'a player who tracked it now tracks nothing visible: the tracker drops it without error');
  assert.equal(overlay&&overlay.innerHTML.includes('[TEST] Lantern'),false,'a tracker no longer lists it');
  game.user=gm;
- const html=await lastApp.render();
+ let html=await lastApp.render();
+ assert.doesNotMatch(html,/agq-menu"/,'the menu closed after the action');
+ await lastApp.action({dataset:{action:'row-menu',id:src.id}},null);html=await lastApp.render();
  assert.match(html,/id="agq-vis-QUEST-TEST-LANTERN"[^>]*data-action="reveal-to-players"[^>]*>[\s\S]*Reveal to players/);
  assert.match(html,/Hidden from players/);
  assert.deepEqual(notes.at(-1),['info','[TEST] Lantern is hidden from players. Reveal to players brings it back as it was.']);
@@ -172,4 +193,29 @@ test('a player cannot hide or reveal (data layer refuses), and nothing is writte
  assert.deepEqual(written,[]);assert.equal(notes.filter(n=>n[0]==='error').length,2);
  assert.throws(()=>mod.api.setGMState(src.id,{revealed:false}),/GM permission/);
  game.user=gm;
+});
+
+// ---- 0.33.11: Hide/Reveal moved into the row's More actions menu ----
+test('the row menu is a GM-only disclosure: toggles, one at a time, Escape closes it and returns focus to the same button', async()=>{
+ game.user=gm;await mod.api.open();lastApp.tab='party';lastApp.unsavedSource=false;
+ let html=await lastApp.render();if(/agq-menu"/.test(html))await lastApp.action({dataset:{action:'row-menu',id:src.id}},null); // an earlier test left it open
+ await lastApp.action({dataset:{action:'row-menu',id:src.id}},null);html=await lastApp.render();assert.match(html,/id="agq-menu-QUEST-TEST-LANTERN"/);
+ await lastApp.action({dataset:{action:'row-menu',id:src.id}},null);html=await lastApp.render();assert.doesNotMatch(html,/agq-menu"/,'the same button closes it');
+ assert.doesNotMatch(html,/aria-expanded="true"/);
+ // Escape on an open row: closes, preventDefault + stopPropagation (so the window stays open), focus goes back to the "⋯" button.
+ await lastApp.action({dataset:{action:'row-menu',id:src.id}},null);
+ const listeners=[];const row={dataset:{id:src.id},addEventListener:(ev,fn)=>listeners.push([ev,fn])};
+ lastApp.bindRowMenus({querySelectorAll:sel=>sel==='[data-menu-open]'?[row]:[]});
+ const focused=[];lastApp.element={querySelector:sel=>({focus:o=>focused.push([sel,o])})};
+ let prevented=0,stopped=0;listeners.find(([ev])=>ev==='keydown')[1]({key:'Tab',preventDefault(){prevented++;},stopPropagation(){stopped++;}});
+ assert.equal(prevented+stopped,0,'other keys are left alone');
+ listeners.find(([ev])=>ev==='keydown')[1]({key:'Escape',preventDefault(){prevented++;},stopPropagation(){stopped++;}});
+ await new Promise(r=>setTimeout(r,5));
+ assert.deepEqual([prevented,stopped],[1,1]);assert.deepEqual(focused.at(-1)[0],'#agq-more-QUEST-TEST-LANTERN');
+ html=await lastApp.render();assert.doesNotMatch(html,/agq-menu"/);
+ delete lastApp.element;
+ // Players: no menu button, and the data layer refuses the action.
+ game.user=alice;html=await lastApp.render();assert.doesNotMatch(html,/agq-more|row-menu|agq-menu/);
+ notes.length=0;await lastApp.action({dataset:{action:'row-menu',id:src.id}},null);
+ assert.equal(notes.filter(n=>n[0]==='error').length,1);game.user=gm;html=await lastApp.render();assert.doesNotMatch(html,/agq-menu"/,'a refused player action opens nothing');
 });

@@ -125,17 +125,22 @@ export function editorSection(key,title,body,{open=true,summary=''}={}){
  return fold({title,hint:summary||undefined,open,body}).replace('<details class="ag-fold"',`<details class="ag-fold agq-sec" data-section="${E(key)}"`);
 }
 /** GM Setup: settings only, saved together by the footer's Save Changes (Player Access included, decision D4). */
-export function setupPanel({playerAccess,packIds,openForPlayers=false,showOpensWindow=true}){
+/** The one "open the tracker on players' screens" setting. `chosen` is the merged setting once the GM has saved it ('on' or 'off', '' before);
+ * until then the two older settings decide, without anything being written: on when either was on (Reveal was off by default, Show was on by default). */
+export function resolveOpenTracker({chosen='',openForPlayers=false,showOpensWindow=true}={}){
+ if(chosen==='on')return true;
+ if(chosen==='off')return false;
+ return openForPlayers===true||showOpensWindow!==false;
+}
+export function setupPanel({playerAccess,packIds,openTracker=true}){
  return `<div class="agq-setup"><div class="agq-setup__body ag-scroll ag-pad" data-ag-scroll="setup">
  <section class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">Player access</h3></div>
  <label class="ag-field ag-field--inline"><input type="checkbox" id="ag-player-access" ${playerAccess?'checked':''}> Show Quest Log to players</label>
  <p class="ag-field__hint">Controls the player window only, not which quests they see. Reveal each quest from the Quests tab.</p>
  <p class="ag-field__hint">The Journal tab also follows Character Hub's Quests visibility, when Character Hub is active.</p></section>
  <section class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">Players' screens</h3></div>
- <label class="ag-field ag-field--inline"><input type="checkbox" id="ag-open-for-players" ${openForPlayers?'checked':''}> Open the tracker for players when a quest is revealed to them</label>
- <label class="ag-field ag-field--inline"><input type="checkbox" id="ag-open-on-show" ${showOpensWindow?'checked':''}> Players' tracker opens automatically when the GM shows a quest</label>
- <p class="ag-field__hint">On by default: Show to Players (in the quest editor) pops the tracked-objectives window on every player's screen that may see the quest; their Quest Log is not opened. Off: those players only get a notification.</p>
- <p class="ag-field__hint">Off by default: assigning, revealing or completing a quest, or giving rewards, opens nothing on players' screens. When on, a newly revealed quest pops the player's tracked-objectives window (never the Quest Log or a journal page).</p></section>
+ <label class="ag-field ag-field--inline"><input type="checkbox" id="ag-open-tracker" ${openTracker?'checked':''}> Open the tracked-objectives window on players' screens when the GM shows or reveals a quest</label>
+ <p class="ag-field__hint">On: Show to Players, and revealing a quest to a player, pops the tracked-objectives window for each player who may see it (never the Quest Log or a journal page). Off: those players only get a notification. Assigning or completing a quest, or giving rewards, opens nothing either way.</p></section>
  <section class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">Compendium packs</h3></div>
  <label class="ag-field">Compendium pack IDs<input id="ag-compendium-packs" value="${E(packIds||'')}" placeholder="world.my-quests"><span class="ag-field__hint">Optional read-only quest definitions, not player quests. Leave blank unless you use a quest compendium. Reload Foundry after changing.</span></label></section></div>
  <footer class="ag-footer">${safeButton('Cancel','cancel-setup',{kind:'ghost'})}<span class="ag-footer__status" role="status"></span>${safeButton('Save Changes','save-setup',{kind:'primary'})}</footer></div>`;
