@@ -117,7 +117,7 @@
 .agq-notefor { max-width: 20rem; }
 .agq-actions { display: flex; flex-wrap: wrap; gap: var(--ag-space-2); margin: var(--ag-space-2) 0; }
 .agq-footer { margin: var(--ag-space-3) 0; border: var(--ag-border-w) solid var(--ag-border); border-radius: var(--ag-radius); }
-.agq-srcobj { display: grid; grid-template-columns: minmax(6rem, 1fr) minmax(10rem, 3fr) minmax(9rem, 1.5fr) minmax(7rem, 1fr) auto; align-items: end; gap: var(--ag-space-2) var(--ag-space-3); padding: var(--ag-space-2) 0; border-bottom: var(--ag-border-w) solid var(--ag-border); }
+.agq-srcobj { display: grid; grid-template-columns: minmax(6rem, 1fr) minmax(10rem, 3fr) minmax(9rem, 1.5fr) minmax(7rem, 1fr) auto auto; align-items: end; gap: var(--ag-space-2) var(--ag-space-3); padding: var(--ag-space-2) 0; border-bottom: var(--ag-border-w) solid var(--ag-border); }
 .agq-srcobj__reveal { padding-bottom: var(--ag-space-2); white-space: nowrap; }
 .agq-srcobj .ag-field { margin: 0; }
 .agq-assignments { margin: var(--ag-space-2) 0 var(--ag-space-3); }
@@ -298,3 +298,5 @@
 .agq-tracker__toggle > i { margin-top: 0.2em; width: 1em; flex: none; }
 .agq-tracker__toggle > span { display: flex; flex-direction: column; min-width: 0; }
 .agq-tracker__toggle:focus-visible { outline: 2px solid var(--ag-focus); outline-offset: 2px; }
+/* 0.35.0: Remove on an objective row in the GM editor. */
+.agq-srcobj__remove { align-self: end; }

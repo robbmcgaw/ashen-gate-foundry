@@ -1,3 +1,7 @@
+## 0.35.0 — 2026-11-09
+
+- **Remove an objective (GM).** Each step in a quest's Objectives has a **Remove** button. It asks first; the step and its progress go when you **Save Changes**, and **Cancel** puts it back. A quest always keeps at least one objective.
+
 ## 0.34.0 — 2026-11-09
 
 - **Fold a quest in the objectives overlay.** Click a quest's name in the Tracked objectives overlay to hide its objectives; while folded it shows how many are done. Click again to open it. Each person's overlay remembers which quests they folded.

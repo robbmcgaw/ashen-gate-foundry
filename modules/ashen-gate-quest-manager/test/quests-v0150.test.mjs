@@ -374,3 +374,28 @@ test('quest rows (0.26.0): the chevron is wired without a redraw and its state i
  assert.match(main,/this\.bindPicks\(root,wrap\);this\.bindMore\(wrap\)/);assert.match(main,/this\.bindPicks\(root\);this\.bindMore\(root\)/);
  assert.match(main,/b\.setAttribute\('aria-expanded',String\(open\)\)/);
 });
+test('0.35.0 the GM removes an objective: asked first, gone on Save with its progress, never the last one',async()=>{
+ reset();const app=lastApp;app.tab='quests';app.gmId='QUEST-TEST-B';app.unsavedSource=false;await draw(app);
+ const keysOnScreen=()=>content.querySelectorAll('.agq-srcobj').map(r=>r.dataset.key);
+ assert.deepEqual(keysOnScreen(),['a','b']);
+ assert.match(content.innerHTML,/data-action="remove-objective" data-key="b" aria-label="Remove objective \[TEST\] two"/);
+ // Keep it: nothing changes.
+ answer='cancel';await app.action({dataset:{action:'remove-objective',key:'b'}},content);
+ assert.deepEqual(keysOnScreen(),['a','b']);assert.match(dialogs.at(-1).window?.title??dialogs.at(-1).title??'',/Remove \[TEST\] two\?/);
+ // Remove it, then save.
+ answer='confirm';await app.action({dataset:{action:'remove-objective',key:'b'}},content);
+ assert.deepEqual(keysOnScreen(),['a']);assert.equal(app.unsavedSource,true,'the draft is unsaved until Save');
+ await app.action({dataset:{action:'save-quest'}},content);
+ assert.deepEqual(notes.filter(x=>x[0]==='error'),[]);
+ const rec=gmRecord('QUEST-TEST-B');
+ assert.deepEqual(rec.flags[MOD].source.objectives.map(o=>o.key),['a']);
+ assert.equal('b' in (rec.flags[MOD].state.progress??{}),false,'its progress goes with it');
+ // The last objective stays.
+ await draw(app);const before=dialogs.length;
+ await app.action({dataset:{action:'remove-objective',key:'a'}},content);
+ assert.deepEqual(keysOnScreen(),['a']);assert.equal(dialogs.length,before,'not even asked');
+ assert.match(notes.at(-1)[1],/at least one objective/);
+ // A player cannot.
+ game.user=alice;await app.action({dataset:{action:'remove-objective',key:'a'}},content);game.user=gm;
+ assert.deepEqual(keysOnScreen(),['a']);
+});

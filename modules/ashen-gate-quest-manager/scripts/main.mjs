@@ -33,7 +33,7 @@ import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const cardsMatching=(cards,search)=>cards.filter(c=>matchesCard(c,search)).length;
 
-const VERSION='0.34.0';
+const VERSION='0.35.0';
 let instance=null;
 let objectiveConsumer=null;
 let questDefinitionReader=null;
@@ -144,7 +144,8 @@ function objectivesSection(source,state){
 function objectiveFormRow(o,state=NEW_STATE){
  return `<div class="agq-srcobj" data-key="${E(o.key)}"><label class="ag-field">Key<input class="ag-src-obj-key" value="${E(o.key)}" readonly></label><label class="ag-field">Objective<input class="ag-src-obj-goal" value="${E(o.goal)}" placeholder="What must be done?"></label><label class="ag-field">Shown<select class="ag-src-obj-visibility">${options([['player','When quest is visible'],['reveal_gated','Reveal later'],['gm','GM only']],o.visibility||'player')}</select></label>
  <label class="ag-field">Progress<select class="ag-obj-progress">${options([['pending','Pending'],['complete','Complete'],['failed','Failed']],state.progress?.[o.key]||'pending')}</select></label>
- <label class="ag-field ag-field--inline agq-srcobj__reveal"><input type="checkbox" class="ag-obj-reveal" ${state.objectiveReveal?.includes(o.key)?'checked':''}> Revealed</label></div>`;
+ <label class="ag-field ag-field--inline agq-srcobj__reveal"><input type="checkbox" class="ag-obj-reveal" ${state.objectiveReveal?.includes(o.key)?'checked':''}> Revealed</label>
+ <button type="button" class="ag-btn ag-btn--ghost ag-btn--sm agq-srcobj__remove" data-action="remove-objective" data-key="${E(o.key)}" aria-label="Remove objective ${E(o.goal||o.key)}" data-tooltip="Remove this objective (when you save)" data-tooltip-class="ag-tooltip"><i class="fa-solid fa-trash" aria-hidden="true"></i> Remove</button></div>`;
 }
 function rewardsEditSection(source,state,rewardsHtml,saved){
  return `<label class="ag-field">Suggested rewards / outcomes<textarea id="ag-src-outcome" rows="2">${E(source.outcomes?.description??'')}</textarea><span class="ag-field__hint">Coin and other rewards in words. Informational; the GM grants rewards separately.</span></label>
@@ -504,6 +505,7 @@ class QuestLogApplication extends Base {
     'Pick a quest to edit it. Its sections fold; one <em>Save changes</em> at the bottom saves the whole quest.',
     'A new quest\'s ID is made from its title and never changes. You never type one.',
     '<em>Links:</em> pick the quest giver, faction, locations and prerequisite quests by name. A link to something deleted reads <em>Missing</em>, with <em>Replace…</em>.',
+    '<em>Add objective</em> adds a step; <em>Remove</em> on a step takes it out (it asks first, and a quest keeps at least one). The step and its progress go when you <em>Save Changes</em>; <em>Cancel</em> puts it back.',
     'Objective progress and rewards are yours to set; nothing is granted automatically. Drafts stay GM only.',
     'Item rewards save as you change them (<em>Applies now</em>). Delegated assignments have their own section and <em>Save assignment</em>.',
     'Deleting a quest or an assignment, or leaving a quest with unsaved changes, asks first.',
@@ -861,8 +863,23 @@ class QuestLogApplication extends Base {
     if(state.status==='Completed'&&(await grantableRewards(this.gmId)).some(r=>r.grantable))this.grantOpen=true;
     ui.notifications.info(publicView(src,state)?'Quest saved. It is published to its audience.':'Quest saved. Players cannot see it.');return await this.render();
    }
+   // 0.35.0: the GM removes an objective from the draft (asked first). Save Changes keeps it; Cancel puts it back; its progress and reveal go with it.
+   if(action==='remove-objective'){
+     assertGM(game.user);
+     const wrap=root.querySelector('#ag-source-objective-list'),rows=[...(wrap?.querySelectorAll('.agq-srcobj')??[])];
+     const row=rows.find(r=>r.dataset?.key===btn.dataset?.key);if(!row)return;
+     if(rows.length<=1){ui.notifications.warn('A quest needs at least one objective. Add another before removing this one.');return;}
+     const goal=row.querySelector('.ag-src-obj-goal')?.value?.trim()||row.dataset.key;
+     if(!await confirmDanger(`${goal} leaves this quest when you save, with its progress. Cancel puts it back.`,{title:`Remove ${goal}?`,yes:'Remove objective'}))return;
+     const next=rows[rows.indexOf(row)+1]??rows[rows.indexOf(row)-1];
+     row.remove();this.markDirty(root);
+     next?.querySelector?.('[data-action="remove-objective"]')?.focus?.();
+     return;
+   }
    if(action==='add-objective'){
-     const wrap=root.querySelector('#ag-source-objective-list');const used=new Set([...wrap.querySelectorAll('.ag-src-obj-key')].map(x=>x.value));let n=1;while(used.has(`step_${n}`))n++;wrap.insertAdjacentHTML('beforeend',objectiveFormRow({key:`step_${n}`,goal:'New objective',visibility:'player'}));return this.markDirty(root);
+     const wrap=root.querySelector('#ag-source-objective-list');const used=new Set([...wrap.querySelectorAll('.ag-src-obj-key')].map(x=>x.value));let n=1;while(used.has(`step_${n}`))n++;wrap.insertAdjacentHTML('beforeend',objectiveFormRow({key:`step_${n}`,goal:'New objective',visibility:'player'}));
+     // 0.35.0: the new row's Remove button is wired like the drawn ones.
+     for(const b of wrap.lastElementChild?.querySelectorAll?.('[data-action]')??[])b.addEventListener('click',()=>this.action(b,root));return this.markDirty(root);
    }
    if(action==='undo-archive'){const m=this.lastArchive;if(!m)return;clearTimeout(this.archiveTimer);this.lastArchive=null;await (m.kind==='archive'?bulkApi.restoreQuests(m.ids,{source:'window'}):bulkApi.archiveQuests(m.ids,{source:'window'}));ui.notifications.info(`${m.ids.length} ${m.ids.length===1?'quest':'quests'} ${m.kind==='archive'?'restored':'archived'} again.`);return await this.render();}
    // 0.33.0 Bounty Board, GM side.
