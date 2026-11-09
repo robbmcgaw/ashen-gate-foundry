@@ -10,6 +10,7 @@
  * the Publish step copied into the player view, only while the Image toggle is on), else a plain header. The scene's art is read on the viewer's own
  * client through `options.resolveSceneArt(uuid)`, which must never throw; a scene the client cannot resolve gives the plain header.
  */
+import {travelLabel} from './travel.mjs';
 import {normalizeLocation, playerView, safePath, GALLERY_MAX, threatLabel, line, text, DEFAULT_UNIDENTIFIED_LABEL, esc} from './model.mjs';
 
 /** Client setting: what double-clicking a pin opens. */
@@ -91,9 +92,11 @@ function fromPlayerView(v, options) {
 export function buildCardView(viewer, loc, options = {}) {
   const isGM = viewer?.isGM === true;
   const codex = options.canOpenCodex === true;
+  // 0.59.0: how many scenes this user may travel to from here (travelScenes decides: a player only for a Revealed place with travel scenes).
+  const travel = Math.max(0, Math.floor(Number(options.travel) || 0));
   if (!isGM) {
     const base = fromPlayerView(loc, options);
-    return base ? {...base, codex, gm: null} : null;
+    return base ? {...base, codex, travel, gm: null} : null;
   }
   const rec = normalizeLocation(loc);
   if (!rec.id) return null;
@@ -104,6 +107,7 @@ export function buildCardView(viewer, loc, options = {}) {
   const view = base ? {...base} : {ref: rec.pinKey, state: 'hidden', kicker: 'Hidden', name: rec.name, teaser: '', chips: [], paragraphs: [], empty: false, banner: {...NO_BANNER}, gallery: []};
   view.ref = rec.pinKey;
   view.codex = codex;
+  view.travel = travel;
   const note = rec.archived ? 'Archived. Players do not see this place.' : rec.state === 'hidden' ? 'Players do not see this place.' : '';
   view.gm = {on: gmView, stateLabel: rec.archived ? 'Archived' : STATE_NAMES[rec.state] ?? '', note: gmView ? '' : note, descGm: false, beasts: [], hiddenNotes: [], bannerGm: false, galleryNote: ''};
   if (!gmView) return view;
@@ -136,6 +140,7 @@ export function buildCardView(viewer, loc, options = {}) {
 /* ---------------------------------------------------------------------------------------------------------------- markup */
 const ICON_CLOSE = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>';
 const ICON_BOOK = '<i class="fa-solid fa-book-open" aria-hidden="true"></i>';
+const ICON_MAP = '<i class="fa-solid fa-map" aria-hidden="true"></i>';
 
 /** The card's inner HTML for a view from buildCardView (everything escaped). */
 export function cardHtml(view) {
@@ -164,7 +169,8 @@ export function cardHtml(view) {
   const gmRow = gm
     ? `<div class="agl-card__gmrow"><span>${gm.on ? `State: ${esc(gm.stateLabel)}. GM-only parts are marked GM.` : gm.note ? esc(gm.note) : 'Showing what players see.'}</span><button type="button" class="ag-btn ag-btn--sm agl-card__toggle" data-act="gmview" aria-pressed="${gm.on ? 'true' : 'false'}">GM view</button></div>`
     : '';
-  const open = view.codex ? `<button type="button" class="ag-btn ag-btn--primary" data-act="codex">${ICON_BOOK} Open in Codex…</button>` : '';
+  const travel = view.travel > 0 ? `<button type="button" class="ag-btn" data-act="travel" data-tooltip="${view.travel > 1 ? 'Choose a linked scene to view. Only you move.' : 'Views the linked scene. Only you move.'}">${ICON_MAP} ${esc(travelLabel(view.travel))}</button>` : '';
+  const open = `${travel}${view.codex ? `<button type="button" class="ag-btn ag-btn--primary" data-act="codex">${ICON_BOOK} Open in Codex…</button>` : ''}`;
   return `<div class="agl-card__scroll">
       <div class="agl-card__top">${banner}<button type="button" class="agl-card__close" data-act="close" aria-label="Close card" data-tooltip="Close">${ICON_CLOSE}</button></div>
       <div class="agl-card__body">

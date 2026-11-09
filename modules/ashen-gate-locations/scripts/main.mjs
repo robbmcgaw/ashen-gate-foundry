@@ -12,7 +12,7 @@ import {LocationsApp, listContext} from './app.mjs';
 import {mountLocationLauncher} from './launcher.js';
 import {launcherRoot, mountLauncher} from './ag-launchers.mjs';
 import {registerPinLook, refreshPins, DEFAULT_PIN_LOOK, PIN_LOOKS, NAME_SIZE} from './pin-look.mjs';
-import {registerPinTravel} from './travel-ui.mjs';
+import {registerPinTravel, travel as travelToPlace, travelCount as placeTravelCount} from './travel-ui.mjs';
 import {confirmPlacement} from './pin-verify.mjs';
 import {createCanvasDrop} from './canvas-drop.mjs';
 import {createOverland, useOverland, overland as travelService} from './overland.mjs';
@@ -34,7 +34,7 @@ import {optionsClass as codexOptionsClass} from './card-options.mjs';
 import {describeScene, safeImageSrc} from './scene-match.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 
-const VERSION = '0.58.11';
+const VERSION = '0.59.0';
 /** The Scenes collection's own document first (the one Foundry's Scenes bar views), then fromUuidSync (which can return an index entry or miss a world Scene this client holds). */
 function resolveScene(uuid) {
   try { const m = /^Scene\.([A-Za-z0-9]+)$/.exec(String(uuid)); const s = m ? game.scenes?.get(m[1]) : null; if (s?.documentName === 'Scene') return s; } catch { /* try the uuid */ }
@@ -56,7 +56,8 @@ function pinCard() {
     canOpenCodex: () => mayOpen(),
     openCodex: ref => game.modules.get(MODULE_ID).api.openLocation(ref),
     label: () => { try { return game.settings.get(MODULE_ID, 'unidentifiedLabel'); } catch { return ''; } },
-    resolveSceneArt: sceneBannerArt
+    resolveSceneArt: sceneBannerArt,
+    travelCount: ref => placeTravelCount(ref), travel: ref => travelToPlace(ref)
   });
 }
 const pinOpens = () => { try { return pinOpensMode(game.settings.get(MODULE_ID, PIN_OPENS_SETTING)); } catch { return PIN_OPENS_DEFAULT; } };

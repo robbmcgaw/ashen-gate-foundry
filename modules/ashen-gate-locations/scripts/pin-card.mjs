@@ -5,7 +5,8 @@
  * through the stage transform and follows it on canvasPan and window resize. Pointer events exist only on the card, never on the canvas.
  * What the card shows comes only from buildCardView (card-view.mjs). deps are injected so the open/close rules run in tests with a small fake document.
  *
- * deps: {doc, win, canvas(), isGM(), read(ref) -> player view | GM record | null, canOpenCodex(), openCodex(ref), label(), resolveSceneArt(uuid), notify?(text)}
+ * deps: {doc, win, canvas(), isGM(), read(ref) -> player view | GM record | null, canOpenCodex(), openCodex(ref), label(), resolveSceneArt(uuid), notify?(text),
+ *   travelCount?(ref) -> scenes this user may travel to, travel?(ref) (0.59.0: the card's Travel button, the Codex's own travel)}
  */
 import {createGalleryViewer} from './gallery-viewer.mjs';
 import {buildCardView, cardHtml, placeCard, cardSize, safeArea, pinBox, pinOnScreen, pointInBox, closeReturnsFocus, AVOID_SELECTORS, CARD_MARGIN} from './card-view.mjs';
@@ -24,11 +25,12 @@ export function createPinCard(deps) {
   const origin = () => { const r = board()?.getBoundingClientRect?.(); return {left: r?.left ?? 0, top: r?.top ?? 0, width: r?.width ?? win.innerWidth, height: r?.height ?? win.innerHeight}; };
   const boxOf = () => (current?.note ? pinBox(current.note, deps.canvas()?.stage?.worldTransform, origin()) : null);
 
+  const travelCountOf = ref => { try { return typeof deps.travel === 'function' ? Number(deps.travelCount?.(ref)) || 0 : 0; } catch { return 0; } };
   const viewFor = () => {
     if (!current) return null;
     const record = deps.read(current.ref);
     if (!record) return null;
-    return buildCardView({isGM: deps.isGM()}, record, {gmView: current.gmView, canOpenCodex: deps.canOpenCodex(), label: deps.label?.() ?? '', resolveSceneArt: deps.resolveSceneArt});
+    return buildCardView({isGM: deps.isGM()}, record, {gmView: current.gmView, canOpenCodex: deps.canOpenCodex(), label: deps.label?.() ?? '', resolveSceneArt: deps.resolveSceneArt, travel: travelCountOf(current.ref)});
   };
 
   function ensureEl() {
@@ -51,6 +53,8 @@ export function createPinCard(deps) {
     if (act === 'close') close('button');
     else if (act === 'gmview' && current) { current.gmView = !current.gmView; render(); el.querySelector('[data-act="gmview"]')?.focus?.({preventScroll: true}); }
     else if (act === 'photo' && current) openPhoto(Number(e.target.closest('[data-act="photo"]').dataset.i));
+    // 0.59.0: Travel views the place's scene for this user only; the scene change tears the canvas down, which closes the card.
+    else if (act === 'travel' && current) Promise.resolve(deps.travel(current.ref)).catch(err => console.warn('ashen-gate-locations |', err));
     else if (act === 'codex' && current) { const ref = current.ref; close('button', {focus: false}); Promise.resolve(deps.openCodex(ref)).catch(err => console.warn('ashen-gate-locations |', err)); }
   }
 
