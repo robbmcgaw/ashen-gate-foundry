@@ -1,3 +1,7 @@
+## 0.59.2 — 2026-11-09
+
+- **The location card shows the scene's art to players who can travel there.** A place with no image of its own uses its first linked scene's art as the banner. Players saw it only with Observer permission on that scene; now any scene in the navigation bar counts too, the same rule as Travel. When that first scene is one the player can't see, the card uses a scene they can travel to instead. The Image toggle still decides whether a scene banner is used at all.
+
 ## 0.59.1 — 2026-11-09
 
 - **Help rewritten.** Short sections named after what you do, with steps as lists and the same names as the buttons on screen. Players see only their own steps; GM-only parts are marked or left out of the player version, and the how-it-works detail is at the end.

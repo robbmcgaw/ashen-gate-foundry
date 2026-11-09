@@ -28,7 +28,7 @@ function boot(locs = WORLD()) {
     sendPropose: async ref => gm.receivePropose(world.who === 'p1' ? PIA : CALEB, ref)
   });
   const gm = make(true), player = make(false);
-  const api = (svc, isGM) => createApi({version: '0.59.1', isGM: () => isGM, playerAccessEnabled: () => true, overland: svc, readViews: views});
+  const api = (svc, isGM) => createApi({version: '0.59.2', isGM: () => isGM, playerAccessEnabled: () => true, overland: svc, readViews: views});
   return {world, gm, player, gmApi: api(gm, true), playerApi: api(player, false), locs, views};
 }
 

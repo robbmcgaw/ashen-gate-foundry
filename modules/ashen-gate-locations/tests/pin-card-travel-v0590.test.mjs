@@ -65,3 +65,21 @@ test('the button follows a change: refresh shows Travel once the place gets a sc
   r.counts.K2 = 1; r.card.refresh();
   assert.match(r.card.element.innerHTML, /data-act="travel"/);
 });
+
+test('0.59.2: a scene a player may travel to (in the navigation bar) gives the banner; travel and banner agree', async () => {
+  const {mayReadSceneArt} = await import('../scripts/card-view.mjs');
+  const {sceneViewable} = await import('../scripts/travel.mjs');
+  const user = {isGM: false};
+  for (const scene of [{view() {}, navigation: true, testUserPermission: () => false}, {view() {}, navigation: false, testUserPermission: () => true}, {view() {}, navigation: false, testUserPermission: () => false}])
+    assert.equal(mayReadSceneArt(scene, user), sceneViewable(scene, user), JSON.stringify({nav: scene.navigation}));
+});
+
+test('0.59.2: a banner scene the player cannot read falls back to a scene they may travel to; never without the Image toggle', () => {
+  const l = loc('LOC-A', {sceneUuids: ['Scene.GMONLY', 'Scene.TRAVEL']});
+  const v = {...view(l), bannerSceneUuid: 'Scene.GMONLY', travelScenes: ['Scene.TRAVEL']};
+  const art = uuid => ({'Scene.TRAVEL': 'scenes/travel.webp'}[uuid] ?? '');
+  assert.equal(buildCardView(P, v, {resolveSceneArt: art}).banner.src, 'scenes/travel.webp');
+  const off = {...v}; delete off.bannerSceneUuid;
+  assert.equal(buildCardView(P, off, {resolveSceneArt: art}).banner.source, 'none', 'Image toggle off at Publish: no scene banner at all');
+  assert.equal(buildCardView(P, {...v, bannerSceneUuid: 'Scene.TRAVEL'}, {resolveSceneArt: art}).banner.src, 'scenes/travel.webp');
+});

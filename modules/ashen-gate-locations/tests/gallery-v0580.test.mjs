@@ -245,6 +245,9 @@ test('mayReadSceneArt: the GM always; a player only for a scene they can observe
   assert.equal(mayReadSceneArt({}, P), false, 'no permission check: skipped'); assert.equal(mayReadSceneArt(null, P), false);
   assert.equal(mayReadSceneArt({testUserPermission() { throw new Error('x'); }}, P), false);
   assert.equal(mayReadSceneArt(scene(true), undefined), true);
+  // 0.59.2: the Travel rule. A scene in the navigation bar shows its art to a player without Observer; one that is not, still does not.
+  assert.equal(mayReadSceneArt({...scene(false), navigation: true}, P), true);
+  assert.equal(mayReadSceneArt({...scene(false), navigation: false}, P), false);
   const main = fs.readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8');
   assert.match(main, /!mayReadSceneArt\(scene, game\.user\)\) return ''/);
 });

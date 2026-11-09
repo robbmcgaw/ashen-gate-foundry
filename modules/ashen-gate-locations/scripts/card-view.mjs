@@ -24,13 +24,14 @@ const paragraphs = value => String(value ?? '').split(/\n{2,}/).map(p => p.trim(
 const NO_BANNER = Object.freeze({source: 'none', src: '', alt: '', gm: false});
 const STATE_NAMES = {hidden: 'Hidden', unidentified: 'Unidentified', revealed: 'Revealed'};
 
-/** Banner for the card: own image, else the first scene's art, else none. Never throws. */
-function bannerFor({img, sceneUuid, name, resolveSceneArt}) {
+/** Banner for the card: own image, else the art of the first scene in `sceneUuids` this client may read, else none. Never throws. */
+function bannerFor({img, sceneUuid, sceneUuids, name, resolveSceneArt}) {
   const own = safePath(img);
   if (own) return {source: 'image', src: own, alt: `Image of ${name}`, gm: false};
-  if (sceneUuid && typeof resolveSceneArt === 'function') {
+  const tries = [...new Set([sceneUuid, ...(Array.isArray(sceneUuids) ? sceneUuids : [])].filter(u => typeof u === 'string' && u))];
+  if (typeof resolveSceneArt === 'function') for (const uuid of tries) {
     let src = '';
-    try { src = String(resolveSceneArt(sceneUuid) ?? ''); } catch { src = ''; }
+    try { src = String(resolveSceneArt(uuid) ?? ''); } catch { src = ''; }
     src = safePath(src);
     if (src) return {source: 'scene', src, alt: `Scene image of ${name}`, gm: false};
   }
@@ -61,6 +62,8 @@ export function galleryItems(list, {includeHidden = false} = {}) {
 export function mayReadSceneArt(scene, user) {
   if (!scene) return false;
   if (user?.isGM === true) return true;
+  // 0.59.2: the same rule as Travel (sceneViewable): a scene in the navigation bar is one players can already see and travel to.
+  if (scene.navigation === true) return true;
   try { return typeof scene.testUserPermission === 'function' && scene.testUserPermission(user, 'OBSERVER') === true; } catch { return false; }
 }
 
@@ -80,7 +83,9 @@ function fromPlayerView(v, options) {
   if (v.threat) chips.push({label: 'Threat', value: threatLabel(v.threat), gm: false});
   const body = paragraphs(v.description);
   // The image toggle was applied at Publish: an `img` or `bannerSceneUuid` is only ever in a view whose Image toggle is on.
-  const banner = bannerFor({img: v.img, sceneUuid: v.img ? '' : line(v.bannerSceneUuid, 300), name, resolveSceneArt: options.resolveSceneArt});
+  // 0.59.2: when the banner scene is one this player cannot read, the scenes they may travel to are tried next (only while the Image toggle allowed a scene banner).
+  const sceneBanner = !v.img && v.bannerSceneUuid;
+  const banner = bannerFor({img: v.img, sceneUuid: sceneBanner ? line(v.bannerSceneUuid, 300) : '', sceneUuids: sceneBanner && Array.isArray(v.travelScenes) ? v.travelScenes.map(u => line(u, 300)) : [], name, resolveSceneArt: options.resolveSceneArt});
   return {ref, state: 'revealed', kicker: v.type ? line(v.type) : 'Place', name, teaser: '', chips, paragraphs: body, empty: !body.length && !chips.length, banner, gallery: galleryItems(v.gallery)};
 }
 
