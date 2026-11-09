@@ -32,15 +32,6 @@ test('Help opens through infoDialog with one Close button in the Ashen Gate dial
  assert.equal(seen.ok.label,'Close');assert.ok(seen.classes.includes('ag-app')&&seen.classes.includes('ag-dialog'));
  assert.equal(seen.window.title,'Utilities Help');
 });
-test('Clear stash history asks first (red, labelled) and Cancel keeps the history',async()=>{
- const app=await api().open();
- const before=[{at:1,kind:'test'}];await game.settings.set(ID,'stashHistory',before);
- answer='cancel';seen=null;
- await app.handle('stash-history-clear',{disabled:false},{});
- assert.deepEqual(seen.buttons.map(b=>b.label),['Cancel','Clear history']);
- assert.ok(seen.classes.includes('ag-dialog--danger'));assert.equal(seen.window.title,'Clear stash history?');
- assert.deepEqual(game.settings.get(ID,'stashHistory'),before);
-});
 test('the window shows only the version, no acceptance footer, and the plain empty state',async()=>{
  const app=await api().open();const html=await app._renderHTML();
  assert.ok(html.includes(`>v${VERSION}</span>`));

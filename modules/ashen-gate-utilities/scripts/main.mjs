@@ -1,16 +1,12 @@
-import {ID,VERSION,DEFAULT_STASH_NAME,isPlayerCharacter,coinChipsHTML,overlayCards,overlayControlState,sharedConditionChoices,analyzeConditionChoices,unknownStatusLabel,statusIsToggleable,manualStatusEntries,friendlyStatusError,cleanConditionIcons,conditionIconChange,resolveConditionIcon,isLevelBackup,LEVEL_BACKUP_REFUSAL,SKILL_IDS,escapeHTML as E,createSession,summary,acceptRoll,skipRoll,resolveNow,cancelSession,projectSession,MAX_HISTORY,formatBonus,skillBonus,skillRollMode,tallyHTML,describeTableResult,resolveStatusSources,removeUnknownStatus,removeNativeStatus,isUnlocked,withUnlocked,removalDecision,applyDecision,isController,withController,OVERLAY_OPACITY_DEFAULT,clampOverlayOpacity,overlayBackground,statusEntries,resolveStatusId,conditionGroups,hasStatus,isReadOnlyStatus,READ_ONLY_STATUS_HINT,stashRow,historyEntry,containedItems,moveBundle,contentsNote,appendHistory,approvalLabel,planStashDelete,STASH_HISTORY_CAP,rollFormSession,normalizeTab,rollPrefill,ROLL_OPEN_MODES,readGp,planGoldAward,goldAwardEntry,planGoldUndo,applyGoldUndo,goldCardHTML,COINS,COIN_LABELS,entryCoin,readCoin,readCoins,ELECTRUM_OFF,coinChoices,shownCoins,strandedElectrum,CONSENT_TIMEOUT_MS,consentVoters,createPoll,recordVote,pollOutcome} from './core.mjs';
+import {ID,VERSION,isPlayerCharacter,overlayCards,overlayControlState,sharedConditionChoices,analyzeConditionChoices,unknownStatusLabel,statusIsToggleable,manualStatusEntries,friendlyStatusError,cleanConditionIcons,conditionIconChange,resolveConditionIcon,isLevelBackup,LEVEL_BACKUP_REFUSAL,SKILL_IDS,escapeHTML as E,createSession,summary,acceptRoll,skipRoll,resolveNow,cancelSession,projectSession,MAX_HISTORY,formatBonus,skillBonus,skillRollMode,tallyHTML,describeTableResult,resolveStatusSources,removeUnknownStatus,removeNativeStatus,isUnlocked,withUnlocked,removalDecision,applyDecision,isController,withController,OVERLAY_OPACITY_DEFAULT,clampOverlayOpacity,overlayBackground,statusEntries,resolveStatusId,conditionGroups,hasStatus,isReadOnlyStatus,READ_ONLY_STATUS_HINT,rollFormSession,normalizeTab,rollPrefill,ROLL_OPEN_MODES} from './core.mjs';
 import {launcherRoot,mountLauncher} from './ag-launchers.mjs';
-import {confirmDialog,confirmDanger,guardDirty,infoDialog,formDialog} from './ag-dialogs.mjs';
+import {confirmDialog,confirmDanger,guardDirty,infoDialog} from './ag-dialogs.mjs';
 import {windowSize,subTabs,tabPanelAttrs,bindTablist,bindRadioGroups,fold,bindFolds,linkButton,uiState} from './ag-html.mjs';
-import {readDrop,resolveItemDrop,grantBundle} from './ag-item-drop.mjs';
 import {button,emptyState,rowHTML,rowsHTML,focusKey,restoreFocus,refocusSoon,guardKeys,stopActivationKeys} from './ui-parts.mjs';
-import {pickStashDeposit} from './keyboard-add.mjs';
 import {pickerHTML,bindPicker,closePicker} from './condition-picker.mjs';
 import {overlayActors,hasOwnCharacter,effectiveScope,normalizeScope,keepSelection,selfSelection,selfLocked,OVERLAY_DEFAULT_WIDTH,OVERLAY_DEFAULT_HEIGHT} from './overlay-scope.mjs';
-import {migrateStashName,SETTING as STASH_NAME_SETTING} from './stash-rename.mjs';
-import {stashFolderId,migrateFolders,SETTING as FOLDER_SETTING} from './folder-nesting.mjs';
-import {installItemTips,uuidTipAttrs} from './item-tips.mjs';
 import {adoptDock} from './ag-dock-register.mjs';
+import {installPartyShim,fundNotice} from './party-shim.mjs';
 import {isTestPlayer} from './ag-test-players.mjs';
 import {dockEntriesFor} from './dock-entries.mjs';
 import {FEATURES_CONTRACT,FEATURES_SETTING,FEATURE_DEFS,createFeatureRegistry,featureEnabled,featureStates,applyFeaturePatch,cleanFeatureMap,isFeatureId} from './features.mjs';
@@ -32,8 +28,6 @@ const isGM=()=>Boolean(game.user?.isGM);
 /** Player Access as `user` (default: this client) sees it: the world setting, or ON for a Test player (ag-test-players/1, set in General Manager). */
 const accessFor=(user=game.user)=>game.settings.get(ID,'playerAccessEnabled')===true||isTestPlayer(user,game);
 const permitted=()=>isGM()||accessFor();
-// 0.13.2 GM Setup "Use electrum": off (the default) leaves ep out of every Utilities coin choice and display.
-const electrumEnabled=()=>game.settings.get(ID,'electrumEnabled')===true;
 const getSession=()=>game.settings.get(ID,'activeSession')||{};
 const getHistory=()=>game.settings.get(ID,'history')||[];
 const getResult=()=>{const s=game.settings.get(ID,'lastResult');return s?.schema==='ag-utilities-session/0.1'&&s.status==='completed'?s:null;};
@@ -93,7 +87,7 @@ const notice=()=>activeSession()?'Another active interaction is in progress. Res
 const sessionKind=s=>s.kind==='group'?'Group Check':'Roll Request';
 function sessionHeader(s){const sum=summary(s);return `${sessionKind(s)} · ${s.name} · ${sum.accepted}/${sum.totalSlots} accepted`;} 
 
-/** Active sessions are public-only: the check itself holds nothing secret. Note that every world setting is sent to all clients, so the Party Stash history (`stashHistory`: GM-only gold awards and coin totals) is also readable from a player's browser console. The windows only show it to the GM; this table accepts that. */
+/** Active sessions are public-only: the check itself holds nothing secret. Note that every world setting is sent to all clients; the session settings hold nothing secret. */
 async function storeSession(s){
  if(!isGM())throw Error('Only a GM can update a check.');
  if(saving)throw Error('Another session update is still saving.');
@@ -147,7 +141,17 @@ function actorsCheckboxes(ticked=[]){const a=allCharacters(),on=new Set(ticked);
 /** 0.26.0: skills as toggle chips (aria-pressed), like the shop's "Item types it buys". */
 function skillChoices(ticked=['acr','ath','prc']){return `<div class="ag-chip-group agu-skill-chips" role="group" aria-labelledby="agu-skill-label">${SKILL_IDS.map(s=>`<button type="button" class="ag-chip agu-skill" data-skill="${E(s)}" aria-pressed="${ticked.includes(s)}">${E(skillName(s))}</button>`).join('')}</div>`;}
 /** Characters ticked by default: the dnd5e Primary Party, else characters owned by connected players. */
-function partyDefaults(){try{return goldDefaults().actorIds;}catch{return [];}}
+/** The characters a new Start Rolls form ticks: dnd5e Primary Party members if one is set, otherwise characters owned by connected players. */
+function partyDefaults(){
+ try{
+  let party=null;try{party=game.actors?.party??null;}catch{party=null;}
+  if(!party){try{party=game.settings.get('dnd5e','primaryParty')?.actor??null;}catch{party=null;}}
+  const members=[...(party?.system?.members??[])].map(m=>m?.actor??m).filter(a=>a?.id&&game.actors.get(a.id)&&!isLevelBackup(game.actors.get(a.id)));
+  if(members.length)return [...new Set(members.map(a=>a.id))];
+  const players=[...game.users].filter(u=>u.active&&!u.isGM);
+  return allCharacters().filter(a=>players.some(u=>a.testUserPermission?.(u,'OWNER'))).map(a=>a.id);
+ }catch{return [];}
+}
 /**
  * One start form for both kinds: Group result (a Group Check) or Individual rolls (a Roll Request). 0.26.0: a fold,
  * open while nothing is running or shown; while a check runs it is a one-line hint instead.
@@ -236,23 +240,6 @@ function rollsView(app){
  if(!isGM())return rollsCurrent(app);
  const sub=ROLLS_SUBS.some(t=>t.id===app.rollsSub)?app.rollsSub:'current';
  return `${subTabs({group:'agu-rolls',label:'Rolls sections',tabs:ROLLS_SUBS.map(t=>({...t,count:t.id==='history'?getHistory().length:undefined})),selected:sub})}<section ${tabPanelAttrs('agu-rolls',sub)} class="agu-subpanel">${sub==='history'?historyView(app):rollsCurrent(app)}</section>`;}
-function stashActor(){return game.actors.find(a=>a.getFlag(ID,'partyStash')===true);}
-const stashEnabled=()=>game.settings.get(ID,'stashEnabled')===true;
-/** Defaults to ON: only an explicit false turns the party vote off. */
-const stashVoteRequired=()=>game.settings.get(ID,'stashVoteRequired')!==false;
-/**
- * Party Inventory. 0.26.0: the GM's stash card is one toolbar line (name · count · On/Off badge · Award Gold); the
- * On/Off switch lives only in GM Setup (the badge links there). Players see the stash, or why it isn't there.
- */
-function inventoryView(app){
- const stash=stashActor(),on=stashEnabled(),ic='fa-sack-dollar';
- if(!isGM())return on&&stash?stashPanel(app):stash?empty('The party stash is off','Your GM has turned the party stash off for now.',{icon:ic}):empty('No party stash yet','Your GM hasn\'t set up a party stash yet.',{icon:ic});
- if(!stash)return `<div class="ag-toolbar agu-stash-bar"><div class="ag-toolbar__end">${awardGoldBtn()}</div></div>${empty('No party stash yet','Create the NPC Actor that holds the party\'s items and coins.',{icon:ic,action:btn('create-stash','Create Party Stash',{icon:'fa-plus'})})}`;
- const count=stash.items.size??[...stash.items].length;
- return `<div class="ag-toolbar agu-stash-bar"><span class="agu-stash-bar__name"><strong>${E(stash.name)}</strong> · ${E(count)} ${count===1?'item':'items'}</span><span class="ag-badge ${on?'ag-badge--ok':''}"><i class="fa-solid ${on?'fa-eye':'fa-eye-slash'}" aria-hidden="true"></i> ${on?'On for players':'Off for players'}</span>${linkButton('Change in GM Setup',{data:{action:'goto-tab',tab:'setup'}})}<div class="ag-toolbar__end">${awardGoldBtn()}</div></div>${stashPanel(app)}`;
-}
-/** Award Gold looks the same wherever it appears. */
-const awardGoldBtn=()=>btn('gold-award','Award Gold…',{icon:'fa-coins'});
 async function openUuid(uuid){const doc=await fromUuid(uuid);if(!doc?.sheet)throw Error('That document could not be found or has no sheet.');doc.sheet.render(true);}
 /** Roll Tables (GM only: 0.26.0 hides the tab from players, who only ever had an empty page). */
 function tableView(app){if(!isGM())return '';
@@ -312,29 +299,24 @@ function historyView(app){if(!isGM())return '';
 /** Help, grouped by tab (0.26.0: the explanations that used to sit on the working screens live here). */
 function helpHtml(){const gm=isGM(),sec=(title,body)=>`<h3>${title}</h3>${body}`;
  const rolls=sec('Rolls',gm?'<p>Open <em>Start Rolls</em>, pick characters and skills, and send a roll to players. <em>Group result</em> averages everyone\'s rolls against the DC for one pass or fail (a Group Check); <em>Individual rolls</em> asks each character for one roll of one skill and shows each result (a Roll Request). Only one can run at a time; it ends when everyone has rolled, or you can end it early with <em>End &amp; Record</em>. <em>History</em> lists finished and cancelled checks.</p>':'<p>When the GM asks for a roll, roll it here for your character.</p>');
- const inv=sec('Party Inventory',`<p>The shared party stash${gm?' is an NPC Actor kept by Utilities, named Party (rename it if you like; Utilities finds it by its own marker, not its name). While it is on for players (GM Setup), they get Observer permission on it so they can read item sheets; Utilities moves items for them through the GM client. You can move items freely: <em>Add to stash…</em> (from any character, or a copy from the Items sidebar) or drag from any sheet onto the tab; <em>Take</em> or drag a row onto a sheet':''}.${gm?'':' Use <em>Add to stash…</em> (or drag an item from your character sheet onto the Items tab) to stash it; to take one out, use <em>Take</em> into the character picked in <em>Take into</em>, or drag its row onto your sheet (the party may have to accept).'} <em>Delete…</em> on a row removes the item, or some of a stack, for good after a confirmation (a container goes with what is inside it); there is no vote and it is recorded in History. Use <em>Take</em> to keep an item.${gm?' The Party Fund\'s empty state has an <em>Open Utilities…</em> button that opens this tab, so you can create the stash.':''}</p>`);
  const tables=gm?sec('Roll Tables','<p>Roll a table with Foundry\'s own draw and send the result to chat or selected players. Text, document and compendium results are supported; documents are linked in the message.</p>'):'';
  const cond=sec('Conditions',`<p>See the conditions on party characters. Players can apply and remove native conditions on their own character and on any monster, NPC or creature (the Character Hub's Target switch reaches tokens); another player's character is the GM's, or a condition controller's${gm?'':controlsConditions()?' (you are one)':''}. Statuses Foundry does not list (shown as Custom) are traced to the effect that grants them, and only the GM can remove them. Read-only statuses such as the Strain chip are changed where they come from (Cinders or the Character Hub Strain bar). Automatic duration, exhaustion and concentration management are not part of Utilities. The overlay has a background slider (only for you).</p><p>The condition picker shows each condition's icon beside its name, under small headers (Incapacitating, Movement restricting, Sensory and mental, Debilitating, Buffs and stances, Other). Open it with a click, Enter, Space or the Down arrow; Up, Down, Home and End move, Enter or Space choose, Escape closes, and typing the first letters jumps to a name. You can resize the open list: drag the corner handle at its bottom right, press Shift with an arrow key while it is open (Shift and Backspace resets), or use Smaller, Larger and Reset size under the list. It is never larger than the screen, and your size is remembered on this browser for next time. A condition listed twice under the same name and icon shows once. The overlay lists your own character first; its small person/group button switches between only your character and the whole party (remembered on this browser; it only changes what you see, not what you may do).</p>`);
- const setup=gm?sec('GM Setup','<p>Player Access and the other settings; nothing changes until Save Changes. Skipping a contribution, ending or cancelling a check, clearing stash history and removing a non-native condition ask you to confirm first.</p>'):'';
- const feat=gm?sec('Features','<p>GM Setup → Features switches each part of Utilities on or off: Group rolls, Roll tables, Conditions, Party stash and Item tooltips. A change is saved with Save Changes and applies after you reload the world. A feature that is off has no tab, no Dock entry and nothing in the API other modules read; what it saved (the stash, condition settings) is kept untouched and returns when you switch it back on.</p>'):'';
- return `<p><strong>Utilities</strong> holds the party tools for running a session. Requests you make (a condition, the stash) are sent only to the GM, and the answer only to you.</p>${on('groupRolls')?rolls:''}${on('stashFund')?inv:''}${on('rollTables')?tables:''}${on('conditions')?cond:''}${setup}${feat}`;}
+ const setup=gm?sec('GM Setup','<p>Player Access and the other settings; nothing changes until Save Changes. Skipping a contribution, ending or cancelling a check and removing a non-native condition ask you to confirm first.</p>'):'';
+ const feat=gm?sec('Features','<p>GM Setup → Features switches each part of Utilities on or off: Group rolls, Roll tables and Conditions. A change is saved with Save Changes and applies after you reload the world. A feature that is off has no tab, no Dock entry and nothing in the API other modules read; what it saved (condition settings) is kept untouched and returns when you switch it back on. The party stash, the purse and Award Gold belong to Ashen Gate | Party Fund.</p>'):'';
+ return `<p><strong>Utilities</strong> holds the party tools for running a session. Requests you make (a condition) are sent only to the GM, and the answer only to you.</p>${on('groupRolls')?rolls:''}${on('rollTables')?tables:''}${on('conditions')?cond:''}${setup}${feat}`;}
 /** 0.45.0: the Combat Rolls panel left for its own module. A one-line pointer, shown to the GM only while that module is not active. */
 const COMBAT_ROLLS_ID='ashen-gate-combat-rolls';
 const combatRollsActive=()=>game.modules?.get?.(COMBAT_ROLLS_ID)?.active===true;
-/** 0.49.0: Shops and the Party Fund left for their own modules. One line each, shown to the GM only while that module is not active. */
-const MOVED_POINTERS=[['ashen-gate-merchants','Merchants','Shops are now their own module: Ashen Gate | Merchants.'],['ashen-gate-party-fund','Party Fund','The party purse and Change coins are now their own module: Ashen Gate | Party Fund.']];
-const movedPointers=()=>MOVED_POINTERS.filter(([id])=>game.modules?.get?.(id)?.active!==true).map(([id,label,text])=>`<p class="ag-notice ag-notice--info" data-moved-pointer="${id}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span>${text}</span></p>`).join('');
+/** 0.49.0: Shops left for their own module; 0.51.0: the party stash, the purse and Award Gold left for Ashen Gate | Party Fund. One line each, shown to the GM only while that module is not active (or too old). */
+const MOVED_POINTERS=[['ashen-gate-merchants','Shops are now their own module: Ashen Gate | Merchants.']];
+const infoLine=(id,text)=>`<p class="ag-notice ag-notice--info" data-moved-pointer="${id}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span>${E(text)}</span></p>`;
+const movedPointers=()=>{const fund=fundNotice(game);return MOVED_POINTERS.filter(([id])=>game.modules?.get?.(id)?.active!==true).map(([id,text])=>infoLine(id,text)).join('')+(fund?infoLine('ashen-gate-party-fund',fund):'');};
 const combatRollsPointer=()=>combatRollsActive()?'':`<p class="ag-notice ag-notice--info" data-combat-rolls-pointer><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span>Combat Rolls is now its own module: Ashen Gate | Combat Rolls</span></p>`;
 /** GM Setup: settings only. Nothing saves until Save Changes in the footer (D4: Player Access too); Cancel discards. */
 function setupView(){
  const box=(id,on,label,hint)=>`<div class="agu-setting"><label class="ag-field ag-field--inline"><input id="${id}" type="checkbox" data-setup-field ${on?'checked':''}>${E(label)}</label><p class="ag-field__hint agu-setting__hint">${E(hint)}</p></div>`;
- const fund=on('stashFund')?`${[
-  box('agu-stash-enabled',stashEnabled(),'Party Stash on for players','Off: players can\'t see the stash or move items in or out. You can always manage it.'),
-  box('agu-stash-vote',stashVoteRequired(),'Party must accept when a player takes an item out','On: any other player can deny, and no answer in 60 seconds cancels. Off: players take items out freely. You are never voted on. Every move is recorded in the stash History tab either way.'),
-  box('agu-electrum',electrumEnabled(),'Use electrum','Off: electrum (ep) is left out of Award Gold and every coin choice and display. Ashen Gate | Party Fund, Ashen Gate | Merchants and the Character Hub follow this switch while Utilities is active. Character sheets are not changed.')
- ].join('')}`:'';
  const cond=on('conditions')?`<h3>Conditions</h3>${conditionControllersField()}`:'';
- return `<section class="ag-card agu-card agu-setup"><h2>GM Setup</h2>${combatRollsPointer()}${movedPointers()}${box('agu-access',game.settings.get(ID,'playerAccessEnabled')===true,'Player Access','Shows the Utilities launcher to players. Native Actor ownership is not changed.')}${featuresSection()}${fund}${cond}</section>`;}
+ return `<section class="ag-card agu-card agu-setup"><h2>GM Setup</h2>${combatRollsPointer()}${movedPointers()}${box('agu-access',game.settings.get(ID,'playerAccessEnabled')===true,'Player Access','Shows the Utilities launcher to players. Native Actor ownership is not changed.')}${featuresSection()}${cond}</section>`;}
 /**
  * GM Setup > Features (0.46.0): one switch per feature. Saved with Save Changes like the rest of GM Setup. A change applies after a
  * reload (hooks, the api and the Dock are set up once at start), and switching a feature off never deletes its saved data.
@@ -354,12 +336,12 @@ function footerHTML(app){
 }
 /** The top tabs for this user. 0.26.0: roll History is a sub-tab of Rolls; Roll Tables is GM only, after the shared tabs. */
 function windowTabs(){
- return [...(on('groupRolls')?[['rolls','Rolls','fa-dice-d20']]:[]),...(on('stashFund')?[['inventory','Party Inventory','fa-sack-dollar']]:[]),...(on('conditions')?[['conditions','Conditions','fa-heart-pulse']]:[]),...(isGM()?[...(on('rollTables')?[['tables','Roll Tables','fa-table-list',true]]:[]),['setup','GM Setup','fa-gears',true]]:[])];
+ return [...(on('groupRolls')?[['rolls','Rolls','fa-dice-d20']]:[]),...(on('conditions')?[['conditions','Conditions','fa-heart-pulse']]:[]),...(isGM()?[...(on('rollTables')?[['tables','Roll Tables','fa-table-list',true]]:[]),['setup','GM Setup','fa-gears',true]]:[])];
 }
 class UtilitiesApp extends ApplicationV2 {
  static DEFAULT_OPTIONS={id:'ashen-gate-utilities-window',classes:['ag-app','ag-utilities','agu-window'],window:{title:'Ashen Gate | Utilities',resizable:true,minimizable:true},position:{width:900,height:690}};
  // Compact size; Comfortable (General Manager → My Appearance) scales it when the window is created.
- constructor(options={}){super({...options,position:{...windowSize(UtilitiesApp.DEFAULT_OPTIONS.position),...options.position}});this.setupStatus='';this.tab='rolls';this.rollsSub='current';this.rollMode='group';this.actorId='';this.rollActorId='';this.tableDraft='';this.tableAuto=false;this.lastDraw=[];this.filter='';this.takeActorId='';this.stashTab='items';this.historyShown=HISTORY_PAGE;
+ constructor(options={}){super({...options,position:{...windowSize(UtilitiesApp.DEFAULT_OPTIONS.position),...options.position}});this.setupStatus='';this.tab='rolls';this.rollsSub='current';this.rollMode='group';this.actorId='';this.rollActorId='';this.tableDraft='';this.tableAuto=false;this.lastDraw=[];
   // 0.26.0: GM Setup's unsaved edits are guarded (tab switch, close); 
   this.setupGuard=guardDirty({status:()=>this.element?.querySelector?.('[data-setup-status]'),onChange:d=>{this.setupStatus=d?'Unsaved changes':'';}});
   this.ui=uiState(ID);}
@@ -368,7 +350,7 @@ class UtilitiesApp extends ApplicationV2 {
   if(this.tab==='history'){this.tab='rolls';this.rollsSub='history';}
   const tabs=windowTabs();
   if(!tabs.some(t=>t[0]===this.tab))this.tab=tabs[0]?.[0]??'';
-  const body=this.tab==='rolls'?rollsView(this):this.tab==='inventory'?inventoryView(this):this.tab==='tables'&&isGM()?tableView(this):this.tab==='conditions'?conditionsView(this):this.tab==='setup'&&isGM()?setupView():empty(tabs.length?'Nothing to show here':'No Utilities features are on',tabs.length?'':isGM()?'Switch features on in GM Setup, then reload.':'Your GM has not switched any Utilities feature on.');
+  const body=this.tab==='rolls'?rollsView(this):this.tab==='tables'&&isGM()?tableView(this):this.tab==='conditions'?conditionsView(this):this.tab==='setup'&&isGM()?setupView():empty(tabs.length?'Nothing to show here':'No Utilities features are on',tabs.length?'':isGM()?'Switch features on in GM Setup, then reload.':'Your GM has not switched any Utilities feature on.');
   const version=game.modules.get(ID)?.version??VERSION;
   const appearance=appearanceOpener()?`<button type="button" class="ag-btn ag-btn--ghost ag-btn--sm" data-open-appearance ${tip('Choose your Ashen Gate appearance')}><i class="fa-solid fa-palette" aria-hidden="true"></i> Appearance</button>`:'';
   const tabBar=tabs.map(([id,label,icon,gm])=>`<button type="button" role="tab" id="agu-tab-${id}" data-tab="${id}" aria-controls="agu-main-panel" aria-selected="${this.tab===id}" tabindex="${this.tab===id?0:-1}" class="${[this.tab===id?'active':'',gm?'ag-tab--gm':''].filter(Boolean).join(' ')}"><i class="fa-solid ${icon}" aria-hidden="true"></i>${E(label)}</button>`).join('');
@@ -395,7 +377,7 @@ class UtilitiesApp extends ApplicationV2 {
  bind(root){
   const nav=root.querySelector('.agu-tabs');
   if(nav){bindTablist(nav);for(const el of nav.querySelectorAll('[data-tab]'))el.addEventListener('click',()=>{this.selectTab(el.dataset.tab).catch(error);});}
-  // Sub-tabs (Rolls, Party Inventory): one Tab stop, arrow keys; each module handler still runs on click.
+  // Sub-tabs (Rolls): one Tab stop, arrow keys; each module handler still runs on click.
   for(const list of root.querySelectorAll('.ag-tabs--sub'))bindTablist(list);
   // Value switches (Change coins action and Whose coins): arrow keys, one Tab stop per group.
   for(const g of root.querySelectorAll('[role="radiogroup"]'))bindRadioGroups(g);
@@ -422,14 +404,13 @@ class UtilitiesApp extends ApplicationV2 {
   root.querySelector('#agu-table-message')?.addEventListener('input',e=>{this.tableDraft=e.target.value;const b=root.querySelector('[data-action="table-send"]');if(b)b.disabled=!this.tableDraft.trim();});
   root.querySelector('#agu-table-auto')?.addEventListener('change',e=>{this.tableAuto=e.target.checked;});
   if(this.tab==='setup'&&isGM())this.setupGuard?.watch(root.querySelector('.agu-setup'));
-  this.bindStash(root);
   for(const b of root.querySelectorAll('[data-action]'))b.addEventListener('click',()=>this.handle(b.dataset.action,b,root).catch(error));
  }
  /**
   * Every [data-action] button of the window and the embed. 0.27.1: when the action is done (a dialog it opened
   * confirmed or cancelled, the view re-rendered), focus goes back to the button, or after Take to the nearest Take.
   */
- async handle(action,b,root){if(b.disabled)return;b.disabled=true;const keys=action==='stash-take'||action==='stash-delete'?takeFocusKeys(b):[focusKey(b)];try{
+ async handle(action,b,root){if(b.disabled)return;b.disabled=true;const keys=[focusKey(b)];try{
   if(action==='start'){
    const val=q=>root.querySelector(q)?.value,checked=n=>[...root.querySelectorAll(`input[name="${n}"]:checked`)].map(x=>x.value);
    const session=await startRolls({mode:checked('agu-mode')[0]??this.rollMode??'group',title:val('#agu-title'),actors:checked('agu-participant'),skills:[...root.querySelectorAll('.agu-skill[aria-pressed="true"]')].map(x=>x.dataset?.skill??x.value),rollsPerActor:val('#agu-roll-count')??1,dc:val('#agu-dc')??''});
@@ -450,21 +431,6 @@ class UtilitiesApp extends ApplicationV2 {
    });
    return;
   }
-  if(action==='create-stash'){if(!isGM())throw Error('GM only.');if(stashActor())throw Error('Party Stash already exists.');await Actor.create({name:DEFAULT_STASH_NAME,type:'npc',folder:await stashFolderId(),ownership:{default:stashEnabled()?OBSERVER():0},flags:{[ID]:{partyStash:true}}});await this.render();return;}
-  if(action==='stash-take'){try{await notifyResult(withdrawItem(b.dataset.item,root.querySelector('#agu-stash-target')?.value));}finally{await this.render?.();}return;}
-  if(action==='stash-delete'){try{await notifyResult(deleteStashItem(b.dataset.item));}finally{await this.render?.();}return;}
-  if(action==='stash-add'){await addToStash(this,b,root);return;}
-  if(action==='stash-history-more'){this.historyShown+=HISTORY_PAGE;await this.render();return;}
-  if(action==='stash-history-clear'){if(!await confirmDanger('Clear the whole stash history? This cannot be undone.',{title:'Clear stash history?',yes:'Clear history'}))return;await clearStashHistory();this.historyShown=HISTORY_PAGE;ui.notifications?.info('Stash history cleared.');await this.render();return;}
-  if(action==='gold-award'){if(await awardGoldDialog())await this.render();return;}
-  if(action==='gold-undo'){
-   if(!isGM())throw Error('GM only.');
-   if(!await confirmDanger('Take this gold back from every character who still has it? Anyone who has already spent it keeps it, and you will be told who.',{title:'Undo gold award?',yes:'Undo award'}))return;
-   const res=await undoGoldAward(b.dataset.entry),ok=res.filter(r=>r.ok),no=res.filter(r=>!r.ok);
-   const msg=`${ok.length?`Took back ${ok.map(r=>`${r.removed} ${r.coin??'gp'} from ${r.actorName}`).join(', ')}.`:'Nothing was taken back.'}${no.length?` Not undone: ${no.map(r=>r.reason).join(' ')}`:''}`;
-   (no.length?ui.notifications?.warn:ui.notifications?.info)?.call(ui.notifications,msg);await this.render();return;
-  }
-  if(action==='goto-tab'){await this.selectTab(b.dataset.tab);return;}
   if(action==='table-roll'){
    if(!isGM())throw Error('GM only.');const table=game.tables.get(root.querySelector('#agu-table')?.value);if(!table)throw Error('Choose a native RollTable.');
    if(typeof table.draw!=='function')throw Error('This Foundry version has no RollTable draw.');
@@ -493,7 +459,7 @@ class UtilitiesApp extends ApplicationV2 {
   if(action==='toggle-lock'){await setUnlocked(b.dataset.actor,!isUnlocked(getUnlocks(),b.dataset.actor));return;}
   if(action==='toggle-overlay'){await game.settings.set(ID,'overlayOpen',game.settings.get(ID,'overlayOpen')!==true);await this.render();return;}
   if(action==='setup-cancel'){if(!isGM())throw Error('GM only.');this.setupGuard?.markClean();this.setupStatus='';await this.render();return;}
-  if(action==='save-access'){if(!isGM())throw Error('GM only.');await game.settings.set(ID,'playerAccessEnabled',Boolean(root.querySelector('#agu-access')?.checked));const stashBox=root.querySelector('#agu-stash-enabled');if(stashBox&&stashBox.checked!==stashEnabled())await setStashEnabled(stashBox.checked);const voteBox=root.querySelector('#agu-stash-vote');if(voteBox&&voteBox.checked!==stashVoteRequired())await setStashVoteRequired(voteBox.checked);const epBox=root.querySelector('#agu-electrum');if(epBox&&epBox.checked!==electrumEnabled())await setElectrumEnabled(epBox.checked);const ownBox=root.querySelector('#agu-owner-conditions');if(ownBox&&ownBox.checked!==ownersManage())await setOwnersManage(ownBox.checked);const ctrlBoxes=[...(root.querySelectorAll?.('input[name="agu-controller"]')??[])];if(ctrlBoxes.length)await setControllers(ctrlBoxes.filter(x=>x.checked).map(x=>x.value));const featBoxes=[...(root.querySelectorAll?.('input[data-feature]')??[])],featPatch=Object.fromEntries(featBoxes.filter(x=>isFeatureId(x.dataset.feature)&&x.checked!==featureEnabled(savedFeatures(),x.dataset.feature)).map(x=>[x.dataset.feature,x.checked]));const featChanged=Object.keys(featPatch).length?(await setFeatures(featPatch)).changed:false;this.setupGuard?.markClean();this.setupStatus='Saved';const st=root.querySelector?.('[data-setup-status]');if(st)st.textContent=this.setupStatus;ui.notifications.info(featChanged?'GM Setup saved. Reload the world to apply the feature changes.':'GM Setup saved.');if(featChanged)await this.render();return;}
+  if(action==='save-access'){if(!isGM())throw Error('GM only.');await game.settings.set(ID,'playerAccessEnabled',Boolean(root.querySelector('#agu-access')?.checked));const ownBox=root.querySelector('#agu-owner-conditions');if(ownBox&&ownBox.checked!==ownersManage())await setOwnersManage(ownBox.checked);const ctrlBoxes=[...(root.querySelectorAll?.('input[name="agu-controller"]')??[])];if(ctrlBoxes.length)await setControllers(ctrlBoxes.filter(x=>x.checked).map(x=>x.value));const featBoxes=[...(root.querySelectorAll?.('input[data-feature]')??[])],featPatch=Object.fromEntries(featBoxes.filter(x=>isFeatureId(x.dataset.feature)&&x.checked!==featureEnabled(savedFeatures(),x.dataset.feature)).map(x=>[x.dataset.feature,x.checked]));const featChanged=Object.keys(featPatch).length?(await setFeatures(featPatch)).changed:false;this.setupGuard?.markClean();this.setupStatus='Saved';const st=root.querySelector?.('[data-setup-status]');if(st)st.textContent=this.setupStatus;ui.notifications.info(featChanged?'GM Setup saved. Reload the world to apply the feature changes.':'GM Setup saved.');if(featChanged)await this.render();return;}
  }finally{b.disabled=false;refocusSoon(root,keys);}}
 }
 async function sendMessage(raw,root){if(!isGM())throw Error('GM only.');const content=String(raw).trim();if(!content||content.length>3000)throw Error('Message must be 1–3000 characters.');const selected=[...root.querySelectorAll('input[name="agu-recipient"]:checked')].map(x=>x.value),valid=selected.filter(id=>game.users.get(id)&&!game.users.get(id).isGM);if(valid.length!==selected.length)throw Error('Invalid recipients.');
@@ -601,16 +567,7 @@ const registry=createFeatureRegistry({getRaw:savedFeatures,hooks:globalThis.Hook
 const on=id=>registry.isInstalled(id);
 const GM_HANDLER_CODE={
  'remove-status':async(msg,user)=>{if(!user.isGM&&!accessFor(user))throw Error('Utilities is hidden for players.');return executeRemoval(game.actors.get(msg.actorId),String(msg.statusId??''),user);},
- 'apply-status':async(msg,user)=>{if(!user.isGM&&!accessFor(user))throw Error('Utilities is hidden for players.');return executeApply(game.actors.get(msg.actorId),String(msg.statusId??''),user);},
- 'stash-deposit':async(msg,user)=>executeDeposit(String(msg.itemUuid??''),user),
- 'stash-withdraw':async(msg,user)=>executeWithdraw(String(msg.itemId??''),String(msg.actorId??''),user),
- 'stash-delete':async(msg,user)=>executeDelete(String(msg.itemId??''),msg.quantity,user)
-};
-/** Broadcasts every client handles: the consent poll itself. */
-const POLL_HANDLER_CODE={
- 'stash-vote-request':(msg,senderId)=>{if(fromGM(senderId)&&Array.isArray(msg.voters)&&msg.voters.includes(game.user?.id))showVotePrompt(msg);},
- 'stash-poll-closed':(msg,senderId)=>{if(fromGM(senderId))closeVotePrompt(msg.pollId);},
- 'stash-vote':(msg,senderId)=>{if(isGM()&&coordinatorIsMe())receiveVote(msg,senderId);}
+ 'apply-status':async(msg,user)=>{if(!user.isGM&&!accessFor(user))throw Error('Utilities is hidden for players.');return executeApply(game.actors.get(msg.actorId),String(msg.statusId??''),user);}
 };
 async function onSocket(msg,senderId){
  if(!msg||typeof msg!=='object')return;
@@ -724,513 +681,8 @@ async function openOverlayAndRemember(){if(!permitted())throw Error('Utilities a
 function dropStaleOverlayFlag(){if(!on('conditions'))return;if(!permitted()&&game.settings.get(ID,'overlayOpen')===true)game.settings.set(ID,'overlayOpen',false).catch(error);}
 function syncOverlay(){if(!on('conditions'))return;if(!permitted()){closeOverlay().catch(error);dropStaleOverlayFlag();return;}(game.settings.get(ID,'overlayOpen')===true?openOverlay():closeOverlay()).catch(error);}
 function rerenderConditions(){if(windowInstance?.rendered&&!activeRoll)windowInstance.render().catch(error);if(overlayInstance?.rendered)overlayInstance.render().catch(error);}
-/* ---- Party stash: one Utilities-owned Actor. Players never edit it; the primary GM client moves
-   items for them. Taking an item out needs every other connected player to accept. ---- */
-const OBSERVER=()=>CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OBSERVER??2;
-const itemTypeLabel=t=>{const l=CONFIG.Item?.typeLabels?.[t];return l?game.i18n.localize(l):t;};
-async function setStashEnabled(on){
- if(!isGM())throw Error('GM only.');if(typeof on!=='boolean')throw TypeError('Boolean required.');
- await game.settings.set(ID,'stashEnabled',on);
- // Observer lets players open stash item sheets read-only; it never lets them edit the stash.
- const stash=stashActor();if(stash)await stash.update({'ownership.default':on?OBSERVER():0});
-}
-async function setStashVoteRequired(on){
- if(!isGM())throw Error('GM only.');if(typeof on!=='boolean')throw TypeError('Boolean required.');
- await game.settings.set(ID,'stashVoteRequired',on);
-}
-async function setElectrumEnabled(on){
- if(!isGM())throw Error('GM only.');if(typeof on!=='boolean')throw TypeError('Boolean required.');
- await game.settings.set(ID,'electrumEnabled',on);
-}
-/* History: read-modify-write is queued so two moves can't overwrite each other's entry. */
-let historyQueue=Promise.resolve();
-function logStash({kind,approval,user,actor,item}){
- if(!isGM())return Promise.reject(Error('GM only.'));
- const run=async()=>{
-  const entry=historyEntry({id:crypto.randomUUID(),kind,approval,user,actor,item,worldTime:game.time?.worldTime??null,realTime:Date.now()});
-  await game.settings.set(ID,'stashHistory',appendHistory(game.settings.get(ID,'stashHistory'),entry,STASH_HISTORY_CAP));
- };
- return queueHistory(run);
-}
-const queueHistory=run=>{const next=historyQueue.then(run);historyQueue=next.catch(()=>{});return next;};
-/** A move already happened or was already refused, so a failed log write is reported, not thrown. */
-const logQuietly=args=>logStash(args).catch(e=>console.warn(`[${ID}] Could not write stash history: ${e.message}`));
-/** Stash History entry kinds that belong to the party purse and shops. Ashen Gate | Party Fund copies them into its own log; they stay in this setting untouched but are no longer listed here. */
-const MOVED_KINDS=Object.freeze(['purse-deposit','purse-take','purse-adjust','purse-convert','coin-exchange','bank-exchange','shop-purchase','shop-sale']);
-function stashHistory(){
- if(!permitted())throw Error('Utilities access is hidden by the GM.');
- if(!isGM())playerStashGate(game.user);
- const list=structuredClone(Array.isArray(game.settings.get(ID,'stashHistory'))?game.settings.get(ID,'stashHistory'):[]).filter(h=>!MOVED_KINDS.includes(h?.kind));
- if(isGM())return list;
- // Players see only gold awards the GM made public, without anyone's gp totals.
- return list.filter(h=>h?.kind!=='gold-award'||h.public===true).map(h=>h?.kind!=='gold-award'?h:{...h,recipients:(h.recipients??[]).map(r=>({actorId:r.actorId,actorName:r.actorName,added:r.added,undone:r.undone})),undo:[]});
-}
-async function clearStashHistory(){
- if(!isGM())throw Error('GM only.');
- await historyQueue.catch(()=>{});
- await game.settings.set(ID,'stashHistory',[]);
-}
-/* ---- Gold awards: GM-only, one update per character to system.currency.gp, logged in stash history ---- */
-/** dnd5e Primary Party members if one is set, otherwise characters owned by connected players. */
-function goldDefaults(){
- let party=null;try{party=game.actors?.party??null;}catch{party=null;}
- if(!party){try{party=game.settings.get('dnd5e','primaryParty')?.actor??null;}catch{party=null;}}
- const members=[...(party?.system?.members??[])].map(m=>m?.actor??m).filter(a=>a?.id&&game.actors.get(a.id)&&!isLevelBackup(game.actors.get(a.id)));
- if(members.length)return {source:'party',partyName:party.name??'Primary Party',actorIds:[...new Set(members.map(a=>a.id))]};
- const players=[...game.users].filter(u=>u.active&&!u.isGM);
- return {source:'players',partyName:null,actorIds:allCharacters().filter(a=>players.some(u=>a.testUserPermission?.(u,'OWNER'))).map(a=>a.id)};
-}
-const gmWhisper=()=>[...game.users].filter(u=>u.isGM).map(u=>u.id);
-function gpOrThrow(actor,coin='gp'){const gp=readCoin(actor,coin);if(gp===null)throw Error(`${actor.name} has no dnd5e ${coin==='gp'?'gold':COIN_LABELS[coin].toLowerCase()} (system.currency.${coin}); Utilities cannot award ${coin==='gp'?'gold':'coins'} here.`);return gp;}
-/** API: award gold. mode 'each' (default) or 'split' (whole gp; any remainder is not handed out). */
-async function awardGold({amount,mode='each',actorIds,reason='',public:isPublic=false,coin='gp'}={}){
- if(coin==='ep'&&!electrumEnabled())throw Error(ELECTRUM_OFF);
- if(!isGM())throw Error('GM only.');
- return queueHistory(async()=>{
-  const actors=[...new Set(actorIds??[])].map(id=>{const a=targetActor(id);if(!a)throw Error(`Character ${id} was not found.`);return a;});
-  const plan=planGoldAward({amount,mode,coin,recipients:actors.map(a=>({id:a.id,name:a.name,held:gpOrThrow(a,coin)}))});
-  const paid=[],failed=[];
-  for(const r of plan.recipients){
-   try{await game.actors.get(r.actorId).update({[`system.currency.${plan.coin}`]:r.after});paid.push(r);}
-   catch(e){failed.push({actorName:r.actorName,reason:e?.message??String(e)});}
-  }
-  if(!paid.length)throw Error(`No gold was awarded: ${failed.map(f=>`${f.actorName}: ${f.reason}`).join('; ')}`);
-  const entry=goldAwardEntry({id:crypto.randomUUID(),plan:{...plan,recipients:paid},reason,isPublic,user:game.user,worldTime:game.time?.worldTime??null,realTime:Date.now()});
-  await game.settings.set(ID,'stashHistory',appendHistory(game.settings.get(ID,'stashHistory'),entry,STASH_HISTORY_CAP));
-  try{await ChatMessage.create({content:goldCardHTML(entry),whisper:isPublic?[]:gmWhisper(),speaker:ChatMessage.getSpeaker?.()??{}});}
-  catch(e){console.warn(`[${ID}] Could not post the gold award card`,e);ui.notifications?.warn?.(`Gold was awarded but the chat card failed (${e?.message??e}). See stash History.`);}
-  return {entry:structuredClone(entry),failed};
- });
-}
-/** API: undo a gold award from history. Reverses only characters that still hold the awarded gp; never twice. */
-async function undoGoldAward(entryId){
- if(!isGM())throw Error('GM only.');
- return queueHistory(async()=>{
-  const list=game.settings.get(ID,'stashHistory'),entry=(Array.isArray(list)?list:[]).find(h=>h?.id===entryId);
-  if(!entry)throw Error('That gold award is no longer in the stash history.');
-  const coin=entryCoin(entry),results=planGoldUndo(entry,id=>{const a=game.actors.get(id);return a?readCoin(a,coin):undefined;});
-  for(const r of results.filter(x=>x.ok)){
-   try{await game.actors.get(r.actorId).update({[`system.currency.${coin}`]:r.next});}
-   catch(e){r.ok=false;r.reason=`${r.actorName}: ${e?.message??e}`;}
-  }
-  const next=applyGoldUndo(entry,results,{user:game.user,realTime:Date.now()});
-  await game.settings.set(ID,'stashHistory',game.settings.get(ID,'stashHistory').map(h=>h?.id===entryId?next:h));
-  return results.map(r=>({actorId:r.actorId,actorName:r.actorName,ok:r.ok,reason:r.reason,removed:r.ok?r.added:0,coin}));
- });
-}
-/** GM dialog: form, then a labelled confirmation that shows each share and any remainder. */
-async function awardGoldDialog(){
- if(!isGM())throw Error('GM only.');
- const def=goldDefaults(),ids=new Set(def.actorIds);
- const pool=[...new Map([...allCharacters(),...def.actorIds.map(id=>game.actors.get(id))].filter(Boolean).map(a=>[a.id,a])).values()].sort((a,b)=>a.name.localeCompare(b.name));
- if(!pool.length)throw Error('There are no characters to award gold to.');
- const form=await formDialog('Award Gold',[
-  {name:'amount',label:'Amount',type:'number',value:''},
-  {name:'coin',label:'Coin',type:'select',value:'gp',options:coinChoices(electrumEnabled()).map(c=>({value:c,label:`${COIN_LABELS[c]} (${c})`}))},
-  {name:'mode',label:'How',type:'select',value:'each',options:[{value:'each',label:'Each character gets this amount'},{value:'split',label:'Split this amount evenly'}],hint:'Split pays whole coins only; any remainder is not handed out (it stays with you) and is shown before you confirm.'},
-  {name:'reason',label:'Reason (optional)',type:'text',value:''},
-  {name:'recipients',label:'Characters',type:'checklist',options:pool.map(a=>({value:a.id,label:a.name,checked:ids.has(a.id)})),hint:def.source==='party'?`Ticked: members of ${def.partyName}.`:'Ticked: characters owned by connected players (no dnd5e Primary Party is set).'},
-  {name:'public',label:'Also show the chat card to players',type:'checkbox',value:'1'}
- ],{ok:'Review Award'});
- if(!form)return null;
- const actorIds=[].concat(form.recipients??[]),isPublic=[].concat(form.public??[]).length>0,amount=Number(form.amount),mode=form.mode==='split'?'split':'each',coin=COINS.includes(form.coin)?form.coin:'gp';
- const plan=planGoldAward({amount,mode,coin,electrum:electrumEnabled(),recipients:actorIds.map(id=>{const a=game.actors.get(id);return {id,name:a?.name??id,held:a?gpOrThrow(a,coin):NaN};})});
- const lines=[mode==='split'?`Split ${plan.amount} ${coin} evenly: ${plan.share} ${coin} each.`:`${plan.share} ${coin} to each character.`,...plan.recipients.map(r=>`${r.actorName}: ${r.before} → ${r.after} ${coin}`)];
- if(plan.remainder)lines.push(`${plan.remainder} ${coin} left over will NOT be handed out; it stays with you.`);
- lines.push(isPublic?'The chat card will be public.':'The chat card will be whispered to the GM only.');
- if(!await confirmDialog(lines.join('\n'),{title:'Award gold?',yes:`Award ${plan.total} ${coin}`}))return null;
- const out=await awardGold({amount,mode,actorIds,reason:form.reason??'',public:isPublic,coin});
- ui.notifications?.info(`Awarded ${out.entry.recipients.reduce((n,r)=>n+r.added,0)} ${coin}.${out.failed.length?` Not paid: ${out.failed.map(f=>`${f.actorName} (${f.reason})`).join(', ')}.`:''}`);
- return out;
-}
-/** 0.11.0: read-only stash item list for partner modules. Same gate as the stash tab: GM always; players need Player Access and the stash on. */
-function listStashItems(){
- if(!permitted())throw Error('Utilities access is hidden by the GM.');
- if(!isGM())playerStashGate(game.user);
- const stash=stashActor();if(!stash)return [];
- return [...stash.items].map(i=>stashRow(i,{typeLabel:itemTypeLabel,electrum:electrumEnabled()})).sort((a,b)=>a.typeLabel.localeCompare(b.typeLabel)||a.name.localeCompare(b.name));
-}
-const randomId=()=>foundry.utils?.randomID?.(16)??Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'[b%62]).join('');
-/** Removes copies made by a move that is being called off. A failure here leaves duplicates, never a loss. */
-async function removeCopies(target,data){
- const ids=data.map(d=>d._id).filter(id=>target.items.get(id));
- if(ids.length)await target.deleteEmbeddedDocuments('Item',ids).catch(e=>console.error(`[${ID}] Could not remove partial copies from ${target.name}: ${e.message}`));
-}
-/**
- * Moves an item and everything inside it (dnd5e keeps a container's contents as separate Items pointing at it).
- * All or nothing: every copy is created in one call and checked on the target before anything is deleted from the
- * source; if any part fails the copies are removed again and the source is left as it was.
- */
-async function moveItem(item,target){
- const source=item.parent,{sourceIds,data,contents}=moveBundle(item,source.items,{randomId});
- const nothing=`Nothing was moved; ${item.name} stays with ${source.name}.`;
- try{await target.createEmbeddedDocuments('Item',data,{keepId:true});}
- catch(e){await removeCopies(target,data);throw Error(`Could not move ${item.name}: ${e?.message??e}. ${nothing}`);}
- const missing=data.filter(d=>!target.items.get(d._id)).length;
- if(missing){await removeCopies(target,data);throw Error(`Could not move ${item.name}: ${missing} of ${data.length} items did not arrive in ${target.name}. ${nothing}`);}
- try{await source.deleteEmbeddedDocuments('Item',sourceIds);}
- catch(e){
-  const left=sourceIds.filter(id=>source.items.get(id)).length;
-  if(left===sourceIds.length){await removeCopies(target,data);throw Error(`Could not move ${item.name}: ${e?.message??e}. ${nothing}`);}
-  if(left)throw Error(`${item.name} reached ${target.name}, but ${left} of ${sourceIds.length} items could not be removed from ${source.name}. Nothing was lost; delete the leftover copies there by hand.`);
- }
- return {made:target.items.get(data[0]._id),contents};
-}
-function playerStashGate(user){if(user.isGM)return;if(!accessFor(user))throw Error('Utilities is hidden for players.');if(!stashEnabled())throw Error('The GM has turned the party stash off.');}
-async function executeDeposit(uuid,user){
- playerStashGate(user);
- const stash=stashActor();if(!stash)throw Error('There is no party stash yet.');
- const item=await fromUuid(uuid);if(item?.documentName!=='Item')throw Error('Only items can go in the stash.');
- const from=item.parent;
- if(from===stash||from?.id===stash.id)return `${item.name} is already in the stash.`;
- if(!from){
-  if(!user.isGM)throw Error('Only items from your own character sheet can go in the stash.');
-  // A world or compendium item is copied, not moved; a container comes with everything inside it (from its own pack too).
-  const {data,contents}=await grantBundle(item,{quantity:item.system?.quantity});
-  try{await stash.createEmbeddedDocuments('Item',data,{keepId:true});}
-  catch(e){await removeCopies(stash,data);throw Error(`Could not copy ${item.name}: ${e?.message??e}. Nothing was added.`);}
-  const missing=data.filter(d=>!stash.items.get(d._id)).length;
-  if(missing){await removeCopies(stash,data);throw Error(`Could not copy ${item.name}: ${missing} of ${data.length} items did not arrive. Nothing was added.`);}
-  await logQuietly({kind:'deposit',approval:'gm',user,actor:null,item:{...stashRow(item),contents}});return `Copied ${item.name}${contentsNote(contents)} into the party stash.`;
- }
- if(isLevelBackup(from))throw Error(LEVEL_BACKUP_REFUSAL);
- if(from.documentName!=='Actor'||!(user.isGM||from.testUserPermission?.(user,'OWNER')))throw Error('You can only stash items from a character you own.');
- const row=stashRow(item);const {made,contents}=await moveItem(item,stash);
- await logQuietly({kind:'deposit',approval:user.isGM?'gm':'not-required',user,actor:from,item:{...row,uuid:made?.uuid??row.uuid,contents}});
- return `${from.name} put ${item.name}${contentsNote(contents)} in the party stash.`;
-}
-const takingItems=new Set();
-async function executeWithdraw(itemId,actorId,user){
- playerStashGate(user);
- const stash=stashActor(),item=stash?.items.get(itemId),actor=targetActor(actorId);
- if(!item)throw Error('That item is no longer in the stash.');
- if(!actor||actor.id===stash.id)throw Error('Choose a character to receive the item.');
- if(!(user.isGM||actor.testUserPermission?.(user,'OWNER')))throw Error(`You do not own ${actor.name}.`);
- const row={...stashRow(item),contents:containedItems(item,stash.items).length-1};let approval='gm';
- if(!user.isGM){
-  if(takingItems.has(item.id))throw Error(`${item.name} already has a request waiting for the party.`);
-  takingItems.add(item.id);
-  try{
-   if(!stashVoteRequired())approval='not-required';
-   else{
-    const outcome=await runConsent(createPoll({id:crypto.randomUUID(),requesterId:user.id,voters:consentVoters(game.users,user.id)}),{requester:user.name,item:item.name,quantity:row.quantity,contents:row.contents,actor:actor.name});
-    if(outcome!=='approved'){
-     await logQuietly({kind:'withdraw',approval:outcome==='denied'?'denied':'timed-out',user,actor,item:row});
-     throw Error(outcome==='denied'?`The party denied taking ${item.name}. It stays in the stash.`:`Not every player answered in time. ${item.name} stays in the stash.`);
-    }
-    approval='accepted';
-   }
-   if(!stash.items.get(item.id))throw Error('That item left the stash while the party was voting.');
-   const {made,contents}=await moveItem(item,actor);
-   await logQuietly({kind:'withdraw',approval,user,actor,item:{...row,uuid:made?.uuid??row.uuid,contents}});
-   return `${actor.name} took ${item.name}${contentsNote(contents)} from the party stash.`;
-  }finally{takingItems.delete(item.id);}
- }
- const {made,contents}=await moveItem(item,actor);
- await logQuietly({kind:'withdraw',approval,user,actor,item:{...row,uuid:made?.uuid??row.uuid,contents}});
- return `${actor.name} took ${item.name}${contentsNote(contents)} from the party stash.`;
-}
-const deletingItems=new Set();
-/** 0.29.0: only the GM client calls this (a player's request is checked here against the sender). */
-async function executeDelete(itemId,quantity,user){
- playerStashGate(user);
- if(!user.isGM&&!allCharacters().some(a=>isOwned(a,user)))throw Error('You need a character you own to delete from the stash.');
- const stash=stashActor(),item=stash?.items.get(itemId);
- if(!item)throw Error('That item is no longer in the stash.');
- if(takingItems.has(item.id)||deletingItems.has(item.id))throw Error(`${item.name} has another request in progress. Try again in a moment.`);
- const inside=containedItems(item,stash.items),contents=inside.length-1;
- const plan=planStashDelete({quantity:item.system?.quantity,requested:quantity,contents,name:item.name});
- if(!plan.ok)throw Error(plan.reason);
- deletingItems.add(item.id);
- try{
-  const row={...stashRow(item),quantity:plan.remove,contents:plan.whole?contents:0,left:plan.left};
-  if(plan.whole){
-   const ids=inside.map(i=>i.id);
-   try{await stash.deleteEmbeddedDocuments('Item',ids);}
-   catch(e){const left=ids.filter(id=>stash.items.get(id)).length;throw Error(left===ids.length?`Could not delete ${item.name}: ${e?.message??e}. Nothing was deleted.`:`${left} of ${ids.length} items could not be deleted from the stash. See the History.`);}
-  }else await item.update({'system.quantity':plan.left});
-  let note='';
-  try{await logStash({kind:'delete',approval:user.isGM?'gm':'not-required',user,actor:null,item:row});}
-  catch(e){console.warn(`[${ID}] Could not write stash history: ${e.message}`);note=' The History entry could not be saved.';}
-  return `${user.name} deleted ${plan.whole?'':`${plan.remove} of `}${item.name}${contentsNote(plan.whole?contents:0)} from the party stash.${note}`;
- }finally{deletingItems.delete(item.id);}
-}
-/** Asks the party; resolves 'approved', 'denied' or 'expired'. Any deny, or the deadline, cancels. */
-const polls=new Map();
-function runConsent(poll,info){
- const now=pollOutcome(poll);if(now!=='pending')return Promise.resolve(now);
- return new Promise(resolve=>{
-  let timer=null;
-  const settle=outcome=>{if(!polls.has(poll.id))return;polls.delete(poll.id);clearTimeout(timer);emitTo({type:'stash-poll-closed',pollId:poll.id,outcome},poll.voters);resolve(outcome);};
-  timer=setTimeout(()=>settle('expired'),Math.max(0,poll.expiresAt-Date.now()));
-  polls.set(poll.id,{poll,settle});
-  emitTo({type:'stash-vote-request',pollId:poll.id,voters:poll.voters,expiresAt:poll.expiresAt,...info},poll.voters);
- });
-}
-function receiveVote(msg,senderId){
- const entry=polls.get(msg.pollId);if(!entry)return;
- try{
-  if(typeof senderId==='string'&&senderId!==msg.userId)throw Error('Vote sender mismatch.');
-  recordVote(entry.poll,{userId:msg.userId,vote:msg.vote});
-  const outcome=pollOutcome(entry.poll);if(outcome!=='pending')entry.settle(outcome);
- }catch(e){console.warn(`[${ID}] Ignored stash vote from ${msg.userId}: ${e.message}`);}
-}
-const votePrompts=new Map();
-/** 0.26.0: the prompt's title and buttons name what is being approved (a purchase or a take-out, stash or purse). */
 export const __features=registry;
 export const __socket={emitTo,activeGmIds,fromGM,requestGM,pollHandlers,gmHandlers,onSocket:(m,s)=>onSocket(m,s)};
-export const votePromptText=()=>({title:'Party stash: approve take-out?',deny:'Deny take-out',allow:'Allow take-out'});
-const secondsLeft=r=>Math.max(0,Math.round((Number(r.expiresAt)-Date.now())/1000));
-class StashVotePrompt extends ApplicationV2 {
- static DEFAULT_OPTIONS={classes:['ag-app','ag-utilities','agu-vote-app'],window:{title:'Party stash: approve take-out?',minimizable:false},position:{width:380,height:'auto'}};
- constructor(request){super({id:`ashen-gate-utilities-vote-${request.pollId}`,window:{title:votePromptText().title},position:windowSize(StashVotePrompt.DEFAULT_OPTIONS.position)});this.request=request;}
- async _renderHTML(){const r=this.request,t=votePromptText(),secs=`<span data-vote-seconds>${E(secondsLeft(r))}</span>`;
-  const ask=`<p><strong>${E(r.requester)}</strong> wants to take <strong>${E(r.item)}</strong>${Number(r.quantity)>1?` (×${E(r.quantity)})`:''}${E(contentsNote(Number(r.contents)))} from the party stash for <strong>${E(r.actor)}</strong>.</p><p class="agu-note" aria-live="off">If anyone denies, or not everyone answers in ${secs} seconds, the item stays in the stash.</p>`;
-  return `<div class="agu-vote">${ask}<div class="agu-vote-actions">${btn('vote-deny',t.deny)}${btn('vote-accept',t.allow,{kind:'primary'})}</div></div>`;}
- _replaceHTML(html,content){content.innerHTML=html;guardKeys(content);
-  for(const b of content.querySelectorAll('[data-action^="vote-"]'))b.addEventListener('click',()=>{this.answer(b.dataset.action==='vote-accept'?'accept':'deny');});
-  // The countdown ticks in place (no re-render, so focus stays on the button).
-  clearInterval(this.ticker);const left=content.querySelector?.('[data-vote-seconds]');
-  if(left&&typeof setInterval==='function'){this.ticker=setInterval(()=>{left.textContent=String(secondsLeft(this.request));if(secondsLeft(this.request)<=0)clearInterval(this.ticker);},1000);this.ticker?.unref?.();}
- }
- _onClose(options){clearInterval(this.ticker);super._onClose?.(options);}
- answer(vote){emitTo({type:'stash-vote',pollId:this.request.pollId,userId:game.user.id,vote},activeGmIds());votePrompts.delete(this.request.pollId);this.close().catch(error);}
-}
-function showVotePrompt(request){if(votePrompts.has(request.pollId))return;const app=new StashVotePrompt(request);votePrompts.set(request.pollId,app);app.render({force:true}).catch(error);}
-function closeVotePrompt(pollId){const app=votePrompts.get(pollId);votePrompts.delete(pollId);if(app?.rendered)app.close().catch(error);}
-/** Public entry points. A GM acts directly; a player asks the primary GM client. */
-async function depositItem(uuid){
- if(!permitted())throw Error('Utilities access is hidden by the GM.');
- if(isGM())return executeDeposit(uuid,game.user);
- playerStashGate(game.user);return requestGM('stash-deposit',{itemUuid:uuid});
-}
-async function withdrawItem(itemId,actorId){
- if(!permitted())throw Error('Utilities access is hidden by the GM.');
- if(isGM())return executeWithdraw(itemId,actorId,game.user);
- playerStashGate(game.user);
- const actor=game.actors.get(actorId);if(!isOwned(actor))throw Error('Choose a character you own.');
- if(!stashActor()?.items.get(itemId))throw Error('That item is no longer in the stash.');
- ui.notifications?.info('Asking the party to approve…');
- return requestGM('stash-withdraw',{itemId,actorId},CONSENT_TIMEOUT_MS+15000);
-}
-/** 0.29.0 API: delete a stash item, or `quantity` of a stack (omit for all). Same gate as taking out: GM, or a player with Player Access and a character they own. No party vote. */
-async function deleteItem(itemId,quantity){
- if(!permitted())throw Error('Utilities access is hidden by the GM.');
- if(isGM())return executeDelete(String(itemId??''),quantity,game.user);
- playerStashGate(game.user);
- if(!permittedActors().length)throw Error('You need a character you own to delete from the stash.');
- if(!stashActor()?.items.get(itemId))throw Error('That item is no longer in the stash.');
- return requestGM('stash-delete',{itemId,quantity});
-}
-/** The Delete… button: a number first for a stack, then the labelled confirmation. Cancel is the default; nothing is deleted before the last click. */
-async function deleteStashItem(itemId){
- const item=stashActor()?.items.get(itemId);if(!item)throw Error('That item is no longer in the stash.');
- const stash=stashActor(),contents=containedItems(item,stash.items).length-1,have=Number(item.system?.quantity)||1;
- let n=have;
- if(have>1&&contents===0){
-  const r=await formDialog(`Delete from ${item.name}`,[{name:'count',label:`How many to delete (1 to ${have})`,type:'number',value:have,hint:`${have} deletes the whole stack.`}],{ok:'Continue…'});
-  if(!r)return;
-  const p=planStashDelete({quantity:have,requested:r.count,name:item.name});
-  if(!p.ok)throw Error(p.reason);
-  n=p.remove;
- }
- const what=n===have?(have>1?`all ${have} of ${item.name}`:item.name):`${n} of ${item.name}`;
- const message=`This permanently deletes ${what}${contentsNote(contents)} from the party stash. It cannot be undone.${contents?`\nEverything inside ${item.name} is deleted with it.`:''}\nTo keep it, choose Cancel and use Take to move it to a character instead.`;
- if(!await confirmDanger(message,{title:`Delete ${item.name}?`,yes:`Delete ${item.name}`}))return;
- return deleteItem(itemId,n===have?undefined:n);
-}
-const notifyResult=p=>p.then(msg=>{if(msg)ui.notifications?.info(msg);},error);
-/** Drag data from a drop event (shared ag-item-drop parser). */
-const dragData=event=>readDrop(event);
-const stashItemFromUuid=uuid=>{const stash=stashActor();if(!stash||typeof uuid!=='string')return null;let doc=null;try{doc=fromUuidSync(uuid);}catch{}return doc?.parent&&doc.parent.id===stash.id?doc:null;};
-/**
- * A drop on the stash list (window or embed): one Item, not a folder; dragging a stash row onto the list does nothing.
- * 0.27.0: Add to stash… hands its pick to this same function. Resolves once the deposit has been reported.
- */
-async function stashListDrop(data){
- const {ok,items:[item],reason}=await resolveItemDrop(data);
- if(!ok)return ui.notifications?.warn(reason);
- if(stashItemFromUuid(item.uuid))return;return notifyResult(depositItem(item.uuid));
-}
-/**
- * 0.27.0 (UT-31): Add to stash…, the keyboard way to drop an item on the stash (window and embed). The player picks
- * from their own characters (the GM from any, or the Items sidebar), then the pick goes through stashListDrop, so the
- * deposit is checked again exactly as a drop is. Focus goes back to the button (handle).
- */
-async function addToStash(app,b,root){
- if(!permitted())throw Error('Utilities access is hidden by the GM.');
- if(!isGM())playerStashGate(game.user);
- if(!stashActor())throw Error(isGM()?'Create the party stash first.':'There is no party stash yet.');
- try{
-  const data=await pickStashDeposit({characters:isGM()?allCharacters():permittedActors(),gm:isGM(),worldItems:isGM()?game.items?.contents??[]:[],preferred:app.takeActorId});
-  if(data)await stashListDrop(data);
- }finally{await app.render?.();}
-}
-/** After Take: the same button if the item is still there (refused or kept), else the next row's Take, else Add to stash…. */
-function takeFocusKeys(b){
- const sel=`[data-action="${b?.dataset?.action??'stash-take'}"]`,row=b?.closest?.('tr'),near=row?.nextElementSibling?.querySelector?.(sel)??row?.previousElementSibling?.querySelector?.(sel);
- return [focusKey(b),near?focusKey(near):null,'button[data-action="stash-add"]','#agu-stash-search'];
-}
-/** Native actor-sheet drops: out of the stash goes through consent, into the stash is a move, not a copy. */
-function onSheetDrop(actor,sheet,data){
- if(data?.type!=='Item'||!actor)return;
- const stash=stashActor();if(!stash)return;
- if(actor.id!==stash.id){const item=stashItemFromUuid(data.uuid);if(!item)return;notifyResult(withdrawItem(item.id,actor.id));return false;}
- if(stashItemFromUuid(data.uuid))return; // sorting inside the stash sheet
- notifyResult(depositItem(data.uuid));return false;
-}
-/** Party stash table columns, in order (0.26.0: a kit ag-table per item type). The header and every row render exactly these cells. */
-const STASH_COLUMNS=[['icon','Picture'],['item','Item'],['qty','Qty'],['weight','Weight'],['value','Value'],['type','Type'],['action','Action']];
-const STASH_HEAD_TIPS={weight:'Weight per item',value:'Value per item'};
-const STASH_HIDDEN_HEAD=new Set(['icon','action']);
-/** Items (window) or the embed. The party purse is Ashen Gate | Party Fund's since 0.49.0. */
-function stashBody(app){
- const stash=stashActor(),on=stashEnabled();
- if(!stash)return empty('No party stash yet',isGM()?'Create one in Utilities → Party Inventory.':'Your GM hasn\'t set up a party stash yet.');
- if(!on&&!isGM())return empty('The party stash is off','Your GM has turned the party stash off for now.');
- const rows=[...stash.items].map(i=>stashRow(i,{typeLabel:itemTypeLabel,electrum:electrumEnabled()}));
- const q=app.filter.trim().toLowerCase(),shown=q?rows.filter(r=>r.name.toLowerCase().includes(q)||r.typeLabel.toLowerCase().includes(q)):rows;
- const takers=isGM()?allCharacters():permittedActors();
- const target=takers.some(a=>a.id===app.takeActorId)?app.takeActorId:takers[0]?.id;
- const groups=[...new Set(shown.map(r=>r.typeLabel))].sort((a,b)=>a.localeCompare(b));
- const num=col=>col==='qty'||col==='weight'?' is-num':col==='action'?' is-actions':'';
- const head=`<thead><tr>${STASH_COLUMNS.map(([col,label])=>`<th scope="col" class="agu-col-${col}${num(col)}"${STASH_HEAD_TIPS[col]?` title="${STASH_HEAD_TIPS[col]}"`:''}>${STASH_HIDDEN_HEAD.has(col)?`<span class="ag-sr-only">${E(label)}</span>`:E(label)}</th>`).join('')}</tr></thead>`;
- const cell=(col,html)=>`<td class="agu-col-${col}${num(col)}">${html}</td>`;
- const stashRowHTML=r=>`<tr class="agu-stash-row" draggable="true" data-stash-item="${E(r.id)}" data-uuid="${E(r.uuid??'')}">${cell('icon',r.img?`<img class="agu-stash-icon" src="${E(r.img)}" alt="">`:'')}${cell('item',`<button type="button" class="agu-stash-name" data-open-item="${E(r.id)}"${uuidTipAttrs(r.uuid,`Open ${r.name}`)}>${E(r.name)}</button>`)}${cell('qty',E(r.quantity))}${cell('weight',E(r.weight))}${cell('value',coinChipsHTML(r.value))}${cell('type',E(r.typeLabel))}${cell('action',(target?btn('stash-take','Take',{kind:'sm',attrs:`data-item="${E(r.id)}" aria-label="Take ${E(r.name)}"`}):'')+(isGM()||target?btn('stash-delete','Delete…',{kind:'sm',attrs:`data-item="${E(r.id)}" aria-label="Delete ${E(r.name)}…"`}):''))}</tr>`;
- const gid=g=>`agu-stash-g-${E(g.replace(/\W+/g,'-'))}`;
- const table=groups.map(g=>{const list=shown.filter(r=>r.typeLabel===g);return `<section class="agu-stash-group"><h3 class="ag-eyebrow" id="${gid(g)}">${E(g)} · ${list.length}</h3><div class="ag-table-wrap"><table class="ag-table agu-stash-table" aria-labelledby="${gid(g)}">${head}<tbody>${list.map(stashRowHTML).join('')}</tbody></table></div></section>`;}).join('');
- const count=q?`${shown.length} of ${rows.length}`:`${rows.length} ${rows.length===1?'item':'items'}`;
- const toolbar=`<div class="ag-toolbar agu-stash-tools"><label class="ag-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" id="agu-stash-search" placeholder="Search items" value="${E(app.filter)}" aria-label="Search the stash"></label>${takers.length?`<div class="ag-toolbar__filters"><label class="ag-field ag-field--inline agu-take-into">Take into<select id="agu-stash-target">${takers.map(a=>option(a.id,a.name,target)).join('')}</select></label></div>`:''}<span class="ag-toolbar__count">${E(count)}</span>${isGM()||takers.length?`<div class="ag-toolbar__end">${btn('stash-add','Add to stash…',{kind:'sm',icon:'fa-plus'})}</div>`:''}</div>`;
- const note=isGM()?'':`<p class="ag-field__hint">Use Add to stash…, or drag an item from your character sheet onto this tab, to stash it. To take one out, use Take or drag its row onto your sheet${stashVoteRequired()?'; every other connected player must accept':''}.</p>`;
- return toolbar+(rows.length?(table||empty('Nothing matches','Clear the search to see every item.')):empty('No items yet','Use Add to stash…, or drag an item from a character sheet onto this tab.',{icon:'fa-box-open'}))+`<div class="agu-dropzone"><i class="fa-solid fa-hand-holding" aria-hidden="true"></i> Drop items anywhere on this tab to put them in the stash</div>`+note;
-}
-const STASH_SUBS=[{id:'items',label:'Items'},{id:'history',label:'History'}];
-function stashPanel(app){
- const stash=stashActor();if(!stash||(!stashEnabled()&&!isGM()))return '';
- if(!STASH_SUBS.some(t=>t.id===app.stashTab))app.stashTab='items';
- return `<section class="agu-stash" aria-label="Party stash">${subTabs({group:'agu-stash',label:'Stash sections',tabs:STASH_SUBS,selected:app.stashTab})}<div class="agu-stash-body agu-subpanel" ${tabPanelAttrs('agu-stash',app.stashTab)}>${app.stashTab==='history'?historyBody(app):stashBody(app)}</div></section>`;
-}
-const HISTORY_PAGE=50;
-/* Extra lines for a History or Log row (0.26.0: shown in the kit row's meta; the GM's Undo sits in the row's end). */
-const logLine=(text,note=false)=>`<span class="agu-log-line${note?' agu-log-line--note':''}">${E(text)}</span>`;
-/** A gold award: reason, per-character coins, remainder and the last refused undo. */
-function goldDetail(h){
- if(h.kind!=='gold-award')return '';
- const c=entryCoin(h),per=(h.recipients??[]).map(r=>`${r.actorName} +${r.added} ${c}${Number.isFinite(r.before)?` (${r.before} → ${r.after})`:''}${r.undone?' · undone':''}`).join('; ');
- const left=(h.recipients??[]).some(r=>!r.undone);
- const undo=(h.undo??[]).flatMap(u=>u.results.filter(r=>!r.ok).map(r=>r.reason)).filter(Boolean);
- return `${h.reason?logLine(h.reason):''}${logLine(`${per}${h.remainder?` · ${h.remainder} ${c} not handed out`:''}`)}${isGM()&&undo.length&&left?logLine(`Last undo refused: ${undo.slice(-3).join(' ')}`,true):''}`;
-}
-/** The GM's Undo for a row, named after what it undoes. */
-function historyActions(h){
- if(!isGM())return '';
- const named=label=>`data-entry="${E(h.id)}" aria-label="${E(`${label}: ${historyLine(h)}`)}"`;
- if(h.kind==='gold-award')return (h.recipients??[]).some(r=>!r.undone)?btn('gold-undo',(h.undo??[]).length?'Undo Remaining':'Undo',{kind:'sm',attrs:named('Undo')}):'';
- return '';
-}
-const worldClock=t=>{if(!Number.isFinite(t))return '';const d=Math.floor(t/86400),r=((t%86400)+86400)%86400,p=n=>String(Math.floor(n)).padStart(2,'0');return `World day ${d}, ${p(r/3600)}:${p((r%3600)/60)}`;};
-function historyLine(h){
- if(h.kind==='gold-award'){const c=entryCoin(h),names=(h.recipients??[]).map(r=>r.actorName).join(', ');return h.mode==='split'?`${h.userName} split ${h.amount} ${c} between ${names}`:`${h.userName} awarded ${h.share} ${c} each to ${names}`;}
- const who=`${h.userName}${h.actorName?` (${h.actorName})`:''}`,qty=h.quantity>1?` ×${h.quantity}`:'';
- const what=`${h.itemName}${qty}${contentsNote(h.contents)}`;
- if(h.kind==='delete')return `${who} deleted ${what} from the stash${h.left>0?` (${h.left} left)`:''}`;
- return h.kind==='deposit'?`${who} put ${what} in the stash`:h.moved?`${who} took ${what} out of the stash`:`${who} tried to take ${what} out of the stash`;
-}
-const historyTone=a=>a==='denied'||a==='timed-out'?'ag-badge--danger':a==='accepted'?'ag-badge--ok':a==='gm'?'ag-badge--accent':'';
-/** One stash History row, a kit row. */
-const historyRow=h=>rowHTML({cls:'agu-log-row',lead:h.img?`<img class="ag-row__icon agu-stash-icon" src="${E(h.img)}" alt="">`:'',title:E(historyLine(h)),
- meta:`${goldDetail(h)}${logLine(`${new Date(h.realTime).toLocaleString()}${Number.isFinite(h.worldTime)?` · ${worldClock(h.worldTime)}`:''}`)}`,
- end:`<span class="ag-badge ${historyTone(h.approval)}">${E(h.kind==='gold-award'?(entryCoin(h)==='gp'?'Gold':'Coins'):h.kind==='delete'?'Deleted':approvalLabel(h))}</span>${historyActions(h)}`});
-function historyBody(app){
- let list;try{list=stashHistory();}catch(e){return empty('History is unavailable',e.message);}
- const rows=list.slice().reverse(),shown=rows.slice(0,app.historyShown);
- const more=rows.length>shown.length?`<div class="agu-actions">${btn('stash-history-more',`Show more (${rows.length-shown.length} older)`,{kind:'ghost'})}</div>`:'';
- const clear=isGM()?`<div class="ag-toolbar__end">${btn('stash-history-clear','Clear History…',{kind:'danger sm',icon:'fa-trash',disabled:!rows.length})}</div>`:'';
- return `<div class="ag-toolbar"><span class="ag-toolbar__count">${rows.length} ${rows.length===1?'entry':'entries'}, newest first (the latest ${STASH_HISTORY_CAP} are kept)</span>${clear}</div>${rows.length?rowsHTML(shown.map(historyRow))+more:empty('Nothing has moved yet','Items and coins moved in or out of the stash are listed here.',{icon:'fa-clock-rotate-left'})}`;
-}
-/** Wires the stash panel inside the Utilities window: tabs, search, take-into, sheet links, row drag-out, and drop-in over the whole tab. */
-UtilitiesApp.prototype.bindStash=function(root){
-  for(const el of root.querySelectorAll('[data-stash-tab]'))el.addEventListener('click',()=>{this.stashTab=el.dataset.stashTab;this.render().catch(error);});
-  for(const el of root.querySelectorAll('.agu-stash .ag-tabs--sub [data-tab]'))el.addEventListener('click',()=>{this.stashTab=el.dataset.tab;this.render().catch(error);});
-  root.querySelector('#agu-stash-search')?.addEventListener('input',e=>{this.filter=e.target.value;const at=e.target.selectionStart;this.render().then(()=>{const q=this.element?.querySelector?.('#agu-stash-search');if(q){q.focus();q.setSelectionRange?.(at,at);}}).catch(error);});
-  root.querySelector('#agu-stash-target')?.addEventListener('change',e=>{this.takeActorId=e.target.value;});
-  for(const b of root.querySelectorAll('[data-open-item]'))b.addEventListener('click',()=>{const item=stashActor()?.items.get(b.dataset.openItem);if(!item?.sheet)return error(Error('That item could not be opened.'));item.sheet.render(true);});
-  for(const row of root.querySelectorAll('[data-stash-item]'))row.addEventListener('dragstart',ev=>{ev.dataTransfer?.setData('text/plain',JSON.stringify({type:'Item',uuid:row.dataset.uuid}));});
-  const zone=root.querySelector('.agu-main');
-  if(this.tab!=='inventory'||!zone||!root.querySelector('.agu-stash'))return;
-  zone.addEventListener('dragover',ev=>{ev.preventDefault();zone.classList.add('agu-drop-over');});
-  zone.addEventListener('dragleave',ev=>{if(!zone.contains(ev.relatedTarget))zone.classList.remove('agu-drop-over');});
-  zone.addEventListener('drop',ev=>{ev.preventDefault();zone.classList.remove('agu-drop-over');stashListDrop(dragData(ev)).catch(error);});
-};
-/** API open(): the stash lives in the Utilities window, Party Inventory tab. */
-async function openStash(){
- if(!permitted())throw Error('Utilities access is hidden by the GM.');
- if(!isGM()&&!stashEnabled())throw Error('The GM has turned the party stash off.');
- if(!stashActor())throw Error(isGM()?'Create the party stash first.':'There is no party stash yet.');
- if(!windowInstance||!windowInstance.rendered)windowInstance=new UtilitiesApp();
- windowInstance.tab='inventory';await windowInstance.render({force:true});return windowInstance;
-}
-/* ---- 0.12.0: embeddable party stash for partner modules (Character Hub's Inventory → Party stash).
-   The same Items/purse markup as the Party Inventory tab, mounted into the caller's element. Every action goes through
-   the same entry points as the window (depositItem, withdrawItem, depositCoins, takeCoins, adjustPurseDialog), so the
-   same gates apply: GM always; players need Player Access and the stash on; take-outs keep the party vote. ---- */
-const EMBED_ACTIONS=new Set(['stash-take','stash-delete','stash-add']);
-const EMBED_MODES=new Set(['stash']);
-const embeds=new Set();
-/** HTML for one embed: a refusal note when this user may not see the stash, else the stash body (purse + items). */
-function embedHTML(state){
- if(!permitted())return empty('Party stash unavailable','Utilities is hidden by the GM for now.');
- if(!isGM()&&!stashEnabled())return stashActor()?empty('The party stash is off','Your GM has turned the party stash off for now.'):empty('No party stash yet','Your GM hasn\'t set up a party stash yet.');
- return stashBody(state);
-}
-/**
- * api.embed.mount(element, {actorId, mode:'stash'}) → {unmount, refresh}.
- * actorId preselects that character for Take and coin moves when this user may use it (GM: any character; player: owned).
- */
-function mountEmbed(element,{actorId='',mode='stash'}={}){
- if(!element||typeof element.addEventListener!=='function')throw TypeError('mount needs a DOM element.');
- if(!EMBED_MODES.has(mode))throw Error(`Unknown embed mode "${mode}". Supported: ${[...EMBED_MODES].join(', ')}.`);
- const ctrl={filter:'',takeActorId:String(actorId||''),mounted:true};
- const abort=new AbortController(),on=(el,ev,fn)=>el.addEventListener(ev,fn,{signal:abort.signal});
- element.classList?.add('ag-utilities','agu-embed');
- ctrl.render=async()=>{
-  if(!ctrl.mounted)return;
-  if(element.isConnected===false){ctrl.unmount();return;}
-  const search=element.querySelector?.('#agu-stash-search'),focus=search&&search===globalThis.document?.activeElement?search.selectionStart:null;
-  element.innerHTML=`<div class="agu-embed__body">${embedHTML(ctrl)}</div>`;
-  if(focus!==null){const q=element.querySelector?.('#agu-stash-search');q?.focus?.();q?.setSelectionRange?.(focus,focus);}
- };
- ctrl.unmount=()=>{if(!ctrl.mounted)return;ctrl.mounted=false;abort.abort();embeds.delete(ctrl);element.innerHTML='';element.classList?.remove('ag-utilities','agu-embed');};
- // One set of delegated listeners on the caller's element, so re-rendering the inside never re-binds.
- on(element,'click',ev=>{
-  const t=ev.target;
-  const open=t?.closest?.('[data-open-item]');
-  if(open){const item=stashActor()?.items.get(open.dataset.openItem);if(!item?.sheet)return error(Error('That item could not be opened.'));item.sheet.render(true);return;}
-  const b=t?.closest?.('[data-action]');
-  if(!b||!element.contains(b)||!EMBED_ACTIONS.has(b.dataset.action))return;
-  ev.stopPropagation();
-  UtilitiesApp.prototype.handle.call(ctrl,b.dataset.action,b,element).catch(error);
- });
- // 0.27.1: Space/Enter on the embed's controls press them; they never reach Foundry's pause keybinding.
- on(element,'keydown',ev=>{stopActivationKeys(element,ev);});on(element,'keyup',ev=>{stopActivationKeys(element,ev);});
- on(element,'input',ev=>{
-  const t=ev.target;
-  if(t?.id==='agu-stash-search'){ctrl.filter=t.value;ctrl.render().catch(error);}
- });
- on(element,'change',ev=>{
-  const t=ev.target;ev.stopPropagation();
-  if(t?.id==='agu-stash-target')ctrl.takeActorId=t.value;
- });
- on(element,'dragstart',ev=>{const row=ev.target?.closest?.('[data-stash-item]');if(row)ev.dataTransfer?.setData('text/plain',JSON.stringify({type:'Item',uuid:row.dataset.uuid}));});
- on(element,'dragover',ev=>{ev.preventDefault();element.classList?.add('agu-drop-over');});
- on(element,'dragleave',ev=>{if(!element.contains(ev.relatedTarget))element.classList?.remove('agu-drop-over');});
- on(element,'drop',ev=>{ev.preventDefault();ev.stopPropagation();element.classList?.remove('agu-drop-over');stashListDrop(dragData(ev)).catch(error);});
- embeds.add(ctrl);
- ctrl.render().catch(error);
- return {unmount:ctrl.unmount,refresh:()=>ctrl.render()};
-}
-const refreshEmbeds=()=>{for(const e of [...embeds])e.render().catch(error);};
-function rerenderStash(doc){const stash=stashActor();if(!doc||doc.parent?.id===stash?.id||doc.id===stash?.id)refreshEmbeds();if(!windowInstance?.rendered||windowInstance.tab!=='inventory')return;if(doc&&doc.parent?.id!==stash?.id&&doc.id!==stash?.id)return;windowInstance.render().catch(error);}
 /**
  * 0.13.0, GM only: opens Rolls with the Start Rolls form filled in from {skills, dc?, mode, actorIds?, title?}.
  * Nothing is sent to players until the GM clicks Start Rolls; every field can still be changed.
@@ -1250,8 +702,8 @@ const canOpenTab=tab=>isGM()&&typeof tab==='string'&&tabAvailable(tab);
 async function openTab(tab){if(!isGM())throw Error('GM only.');if(typeof tab!=='string'||!tabAvailable(tab))throw Error(`Utilities has no ${String(tab)} tab right now.`);const app=await open();if(app.tab!==tab)await app.selectTab(tab);return app;}
 function refreshWindows(){
  if(!permitted()&&!isGM()){
-  refreshEmbeds();document.querySelectorAll(`[data-ag-launcher="${ID}"]`).forEach(x=>x.remove());if(windowInstance?.rendered)windowInstance.close({force:true}).catch(error);closeOverlay().catch(error);dropStaleOverlayFlag();
- } else {rerenderStash();rerenderConditions();if(on('conditions')&&game.settings.get(ID,'overlayOpen')===true&&!overlayInstance?.rendered)openOverlay().catch(error);}
+  document.querySelectorAll(`[data-ag-launcher="${ID}"]`).forEach(x=>x.remove());if(windowInstance?.rendered)windowInstance.close({force:true}).catch(error);closeOverlay().catch(error);dropStaleOverlayFlag();
+ } else {rerenderConditions();if(on('conditions')&&game.settings.get(ID,'overlayOpen')===true&&!overlayInstance?.rendered)openOverlay().catch(error);}
  addLauncher(ui?.actors,ui?.actors?.element);
 }
 function incomingSession(){
@@ -1284,17 +736,6 @@ Hooks.once('init',()=>{
  game.settings.register(ID,'overlayScope',{name:'Utilities: Conditions Overlay Scope',scope:'client',config:false,type:String,default:'party'});
  game.settings.register(ID,'conditionPickerSize',{name:'Utilities: Condition Picker Size',scope:'client',config:false,type:Object,default:{}});
  game.settings.register(ID,'overlayOpen',{name:'Utilities: Conditions Overlay',scope:'client',config:false,type:Boolean,default:false,onChange:syncOverlay});
- game.settings.register(ID,'stashEnabled',{name:'Utilities: Party Stash for Players',scope:'world',config:false,type:Boolean,default:false,onChange:refreshWindows});
- // Party vote on take-outs. Absent/true = vote (the 0.5.x behaviour); false = players withdraw freely.
- game.settings.register(ID,'stashVoteRequired',{name:'Utilities: Party Stash Take-Out Vote',scope:'world',config:false,type:Boolean,default:true,onChange:refreshWindows});
- // Append-only deposit/withdraw log, written only by the GM client (world settings are GM-write).
- // 0.13.2: GM Setup "Use electrum". Off (default) hides ep in Utilities; the purse still stores system.currency.ep.
- game.settings.register(ID,'electrumEnabled',{name:'Utilities: Use Electrum',scope:'world',config:false,type:Boolean,default:false,onChange:on=>{refreshWindows();Hooks.callAll?.(`${ID}.electrumChanged`,on===true);}});
- game.settings.register(ID,'stashHistory',{name:'Utilities: Party Stash History',scope:'world',config:false,type:Array,default:[],onChange:refreshWindows});
- // 1 once Utilities has filed its own documents under Ashen Gate (see folder-nesting.mjs); config:false.
- // 1 once a stash Actor still named with the old default has been renamed (see stash-rename.mjs); config:false.
- game.settings.register(ID,STASH_NAME_SETTING,{name:'Utilities: Party Stash Actor Name',scope:'world',config:false,type:String,default:''});
- game.settings.register(ID,FOLDER_SETTING,{name:'Utilities: Folder Nesting',scope:'world',config:false,type:String,default:''});
  // 0.46.0: the Features map {featureId: boolean}. A missing key means the feature's default (ON for every feature that existed before). config:false; GM Setup > Features is the editor, and writes go through setFeatures (GM only; Foundry also keeps world settings GM-write).
  game.settings.register(ID,FEATURES_SETTING,{name:'Utilities: Features',scope:'world',config:false,type:Object,default:{},onChange:refreshWindows});
  game.settings.register(ID,'overlayPosition',{name:'Utilities: Conditions Overlay Position',scope:'client',config:false,type:Object,default:{}});
@@ -1302,7 +743,6 @@ Hooks.once('init',()=>{
 /** Wires each feature's code to the registry. Nothing here runs for a feature that is OFF: its hooks, api group and socket handlers are never added. */
 function bindFeatures(){
  const gmSock=(c,...types)=>types.forEach(t=>c.socket('gm',t,GM_HANDLER_CODE[t]));
- const consent=c=>['stash-vote-request','stash-poll-closed','stash-vote'].forEach(t=>c.socket('poll',t,POLL_HANDLER_CODE[t]));
  const isBulk=(...a)=>a.some(x=>x&&typeof x==='object'&&x.agBulk===true);
  registry.bind('groupRolls',{install:c=>{
   c.api('rolls',{contract:'ag-utilities-rolls/1',modes:[...ROLL_OPEN_MODES],skills:[...SKILL_IDS],open:openRolls});
@@ -1316,19 +756,6 @@ function bindFeatures(){
   for(const ev of ['updateActor','createActiveEffect','updateActiveEffect','deleteActiveEffect'])c.hook(ev,(doc,...rest)=>{if(isBulk(...rest))return;rerenderConditions();});
   c.hook('ashenGate.bulkFinished',()=>{rerenderConditions();});
  }});
- registry.bind('stashFund',{install:c=>{
-  c.api('stash',{contract:'ag-utilities-stash/1',isEnabled:stashEnabled,setEnabled:setStashEnabled,isVoteRequired:stashVoteRequired,setVoteRequired:setStashVoteRequired,history:stashHistory,clearHistory:clearStashHistory,open:openStash,deposit:depositItem,withdraw:withdrawItem,deleteItem,listItems:listStashItems});
-  c.api('embed',{contract:'ag-utilities-embed/1',modes:[...EMBED_MODES],mount:mountEmbed});
-  c.api('currency',{contract:'ag-utilities-currency/1',electrumEnabled,setElectrumEnabled,coins:()=>coinChoices(electrumEnabled()),hook:`${ID}.electrumChanged`});
-  c.api('awardGold',awardGold);c.api('undoGoldAward',undoGoldAward);
-  c.api('gold',{contract:'ag-utilities-gold/1',award:awardGold,undo:undoGoldAward,defaultRecipients:()=>{if(!isGM())throw Error('GM only.');return goldDefaults();},openDialog:awardGoldDialog});
-  gmSock(c,'stash-deposit','stash-withdraw','stash-delete');consent(c);
-  for(const ev of ['createItem','updateItem','deleteItem'])c.hook(ev,(doc,...rest)=>{if(isBulk(...rest))return;rerenderStash(doc);});
-  c.hook('ashenGate.bulkFinished',()=>{rerenderStash(null);});
-  c.hook('dropActorSheetData',onSheetDrop);
- }});
- // 0.24.0: item tooltips and click-to-open for stash items in every window and dialog.
- registry.bind('itemTips',{install:()=>{installItemTips();}});
 }
 Hooks.once('ready',()=>{
  const m=game.modules.get(ID);
@@ -1336,12 +763,11 @@ Hooks.once('ready',()=>{
 m.api={version:VERSION,contract:'ag-utilities/0.2-alpha',open,openTab,canOpenTab,playerAccess:{contract:'ag-player-access/1',getState:()=>({contract:'ag-player-access/1',moduleId:ID,audience:'player',playerAccessEnabled:game.settings.get(ID,'playerAccessEnabled'),configurable:true}),setEnabled:async enabled=>{if(!isGM())throw Error('GM only.');if(typeof enabled!=='boolean')throw TypeError('Boolean required.');await game.settings.set(ID,'playerAccessEnabled',enabled);return m.api.playerAccess.getState();}},
   features:{contract:FEATURES_CONTRACT,list:()=>{if(!isGM())throw Error('GM only.');return featuresList();},set:async(id,enabled)=>{if(!isGM())throw Error('GM only.');if(!isFeatureId(id))throw Error(`Unknown feature ${String(id)}.`);if(typeof enabled!=='boolean')throw TypeError('Boolean required.');return setFeatures({[id]:enabled});}}};
  bindFeatures();registry.installAll();
+ installPartyShim(m.api);
  game.socket?.on?.(SOCKET,(msg,senderId)=>{void onSocket(msg,senderId).catch(error);});
  Hooks.on('renderActorDirectory',addLauncher);
  Hooks.on('updateUser',refreshWindows);addLauncher(ui?.actors,ui?.actors?.element);
  lastPromptedSession=activeSession()?.id||null;
  syncOverlay();
- if(on('stashFund'))void migrateStashName().catch(e=>console.warn(`[${ID}] Could not rename the Party Stash character: ${e?.message??e}`));
- if(on('stashFund'))void migrateFolders().catch(e=>console.warn(`[${ID}] Could not file documents under Ashen Gate: ${e?.message??e}`));
  console.info(`${ID} ${VERSION} initialized (${registry.installedIds().length} of ${FEATURE_DEFS.length} features on).`);
 });

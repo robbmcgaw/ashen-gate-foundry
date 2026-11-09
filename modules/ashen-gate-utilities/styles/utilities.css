@@ -97,82 +97,11 @@
 .ag-app.agu-overlay-app .agu-overlay button.agu-ov-x {display:inline-flex;align-items:center;justify-content:center;min-height:0;width:calc(var(--ag-icon) + var(--ag-space-2));height:calc(var(--ag-icon) + var(--ag-space-2));padding:0;border:0;border-radius:50%;background:transparent;color:var(--ag-danger);font-size:var(--ag-icon);line-height:1;vertical-align:middle;text-shadow:inherit;}
 .ag-app.agu-overlay-app .agu-overlay button.agu-ov-x:hover:not(:disabled) {background:var(--ag-danger-soft);}
 
-/* ---------- Party Inventory: stash, purse, history ---------- */
-.ag-utilities .agu-main.agu-drop-over {outline:2px dashed var(--ag-accent);outline-offset:calc(var(--ag-space-2) * -1);}
-.ag-utilities .agu-main.agu-drop-over .agu-dropzone {border-style:solid;border-color:var(--ag-accent);color:var(--ag-text);background:var(--ag-surface-hover);}
-.ag-utilities .agu-take-into {margin:0;}
-.ag-utilities .agu-take-into > select {width:auto;max-width:14rem;}
-.ag-utilities .agu-stash-group {margin-bottom:var(--ag-space-3);}
-.ag-utilities .agu-stash-group > .ag-eyebrow {margin:var(--ag-space-2) 0 var(--ag-space-1);}
-/* 0.26.0: the stash is a kit ag-table per item type; narrow windows keep picture, item and action. */
-.ag-utilities .agu-stash-table {font-size:var(--ag-text-md);}
-/* 0.30.4: stash pictures are about twice the old size (64px comfortable, 48px compact) and show the whole icon, like the character inventory rows. */
-.ag-utilities .agu-stash-table {--agu-stash-pic:calc(var(--ag-icon-chip) * 2);}
-.ag-utilities .agu-stash-table .agu-col-icon {width:calc(var(--agu-stash-pic) + var(--ag-space-2));vertical-align:middle;}
-.ag-utilities .agu-stash-table td {vertical-align:middle;}
-.ag-utilities .agu-stash-row {cursor:grab;}
-.ag-utilities .agu-stash-bar {flex-wrap:wrap;gap:var(--ag-space-2);margin:0 0 var(--ag-space-3);}
-@container (max-width:35rem) {.ag-utilities .agu-stash-table :is(.agu-col-qty,.agu-col-weight,.agu-col-value,.agu-col-type) {display:none;}}
-.ag-utilities .agu-stash-icon {width:calc(var(--ag-icon-chip) + var(--ag-space-1));height:calc(var(--ag-icon-chip) + var(--ag-space-1));object-fit:contain;border-radius:var(--ag-radius-sm);border:0;}
-.ag-utilities .agu-stash-table .agu-stash-icon {display:block;box-sizing:border-box;flex:none;width:var(--agu-stash-pic);height:var(--agu-stash-pic);min-width:var(--agu-stash-pic);aspect-ratio:1 / 1;background:var(--ag-surface-sunken);}
-.ag-app.ag-utilities button.agu-stash-name {justify-content:flex-start;min-height:0;padding:var(--ag-space-1);border:0;background:transparent;color:var(--ag-text);font-weight:600;text-align:left;overflow-wrap:anywhere;}
-.ag-app.ag-utilities button.agu-stash-name:hover {color:var(--ag-accent);text-decoration:underline;background:transparent;}
-.ag-utilities .agu-dropzone {margin:var(--ag-space-3) 0;padding:var(--ag-space-3);border:var(--ag-border-w) dashed var(--ag-border-strong);border-radius:var(--ag-radius);color:var(--ag-muted);text-align:center;}
-/* ---------- 0.24.0 Coins: one look everywhere (purses, prices, previews, chat cards) ----------
-   Shared by core.coinBoxHTML / coinStripHTML / coinChipHTML. Not scoped to .ag-utilities, so dialogs, chat cards and
-   the stash embedded in another module look the same. Each coin sets --agu-metal; the icon and the glow follow it. */
-.agu-coin--cp {--agu-metal:#b87333;} /* ag-lint-allow: copper metal colour is fixed */
-.agu-coin--sp {--agu-metal:#c3cbd3;} /* ag-lint-allow: silver metal colour is fixed */
-.agu-coin--ep {--agu-metal:#cdbb6e;} /* ag-lint-allow: electrum metal colour is fixed */
-.agu-coin--gp {--agu-metal:#e0b23c;} /* ag-lint-allow: gold metal colour is fixed */
-.agu-coin--pp {--agu-metal:#d9e4ec;} /* ag-lint-allow: platinum metal colour is fixed */
-.agu-coin__icon {display:inline-grid;place-items:center;flex:none;width:calc(var(--ag-icon) * 1.6);height:calc(var(--ag-icon) * 1.6);border-radius:50%;border:var(--ag-border-w) solid color-mix(in srgb,var(--agu-metal) 60%,var(--ag-text));background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--agu-metal) 35%,white),var(--agu-metal) 55%,color-mix(in srgb,var(--agu-metal) 70%,black));color:color-mix(in srgb,var(--agu-metal) 25%,black);font-size:var(--ag-text-xs);font-weight:800;line-height:1;box-shadow:0 0 var(--ag-space-2) color-mix(in srgb,var(--agu-metal) 55%,transparent);text-shadow:none;}
-/* Electrum is off but the purse still holds some: keep the line, dimmed, never hidden. */
-.agu-coin.agu-coin--off {opacity:.6;border-style:dashed;box-shadow:none;}
-/* Inline amounts ("1 gp 5 sp"): one chip per coin, same icon and glow. */
-.agu-coin-chips {display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--ag-space-1);vertical-align:middle;}
-.agu-coin-chip {display:inline-flex;align-items:center;justify-content:center;gap:var(--ag-space-1);padding:0 var(--ag-space-2) 0 var(--ag-space-1);border:var(--ag-border-w) solid color-mix(in srgb,var(--agu-metal) 55%,var(--ag-border));border-radius:calc(999px * var(--ag-control-round));background:color-mix(in srgb,var(--agu-metal) 10%,var(--ag-surface));box-shadow:0 0 var(--ag-space-2) color-mix(in srgb,var(--agu-metal) 35%,transparent);font-variant-numeric:tabular-nums;white-space:nowrap;line-height:calc(1.6 * var(--ag-line-scale));vertical-align:middle;}
-.agu-coin-chip .agu-coin__icon {width:calc(var(--ag-icon) * 1.2);height:calc(var(--ag-icon) * 1.2);box-shadow:none;}
-.ag-utilities-trade .agu-coin-chip {color:inherit;}
-/* 0.28.1: the stash toolbar under the purse. Wide: search, Take into, count, Add to stash… on one line. Medium:
-   search on its own line, then Take into, the count and Add to stash…. Narrow: search, Take into, then the count
-   and Add to stash…. Add to stash… always ends its line at the right. */
-.ag-utilities .agu-stash-tools {display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"search search search" "take count add";align-items:center;gap:var(--ag-space-2) var(--ag-space-3);}
-.ag-utilities .agu-stash-tools > .ag-search {grid-area:search;width:auto;}
-.ag-utilities .agu-stash-tools > .ag-toolbar__filters {grid-area:take;min-width:0;}
-.ag-utilities .agu-stash-tools > .ag-toolbar__count {grid-area:count;}
-.ag-utilities .agu-stash-tools > .ag-toolbar__end {grid-area:add;margin:0;justify-self:end;}
-.ag-utilities .agu-stash-tools .agu-take-into {flex:1 1 auto;min-width:0;white-space:nowrap;}
-.ag-utilities .agu-stash-tools .agu-take-into > select {flex:1 1 auto;min-width:0;width:auto;max-width:16rem;}
-@container (min-width:36rem) {
- .ag-utilities .agu-stash-tools {grid-template-columns:minmax(10rem,1fr) auto auto auto;grid-template-areas:"search take count add";}
-}
-@container (max-width:23.99rem) {
- .ag-utilities .agu-stash-tools {grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"search search" "take take" "count add";}
-}
-/* Party stash embedded in a partner module (api.embed.mount). The host element carries .ag-utilities.agu-embed. */
-.agu-embed {display:block;min-width:0;container-type:inline-size;}
-.agu-embed.agu-drop-over {outline:2px dashed var(--ag-accent);outline-offset:var(--ag-space-1);border-radius:var(--ag-radius);}
-.agu-embed.agu-drop-over .agu-dropzone {border-style:solid;border-color:var(--ag-accent);color:var(--ag-text);background:var(--ag-surface-hover);}
-
-/* ---------- Take-out vote prompt ---------- */
-.agu-vote-app .window-content {padding:var(--ag-space-4);}
-.agu-vote-app .agu-vote p {margin:0 0 var(--ag-space-2);}
-.agu-vote-app .agu-vote-actions {display:flex;justify-content:space-between;gap:var(--ag-space-2);margin-top:var(--ag-space-3);}
-
 /* ---------- GM Setup ---------- */
 .ag-utilities .agu-setting + .agu-setting {margin-top:var(--ag-space-4);}
 .ag-utilities .agu-setting > .ag-field {margin:0;font-weight:600;}
 .ag-utilities .agu-setting__hint {margin:var(--ag-space-1) 0 0;padding-left:var(--ag-space-6);font-size:var(--ag-text-sm);line-height:calc(1.5 * var(--ag-line-scale));}
-/* 0.24.0: the merchant from an Actor: drop zone and the reference note with Clear. */
-/* The item as a button: picture or name; hover shows the item tooltip, click opens the item. */
-.ag-app button.agu-item-link {display:inline-flex;align-items:center;justify-content:flex-start;gap:var(--ag-space-1);min-height:0;width:auto;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;overflow-wrap:anywhere;white-space:normal;cursor:pointer;}
-.ag-app button.agu-item-link:hover:not(:disabled) {background:transparent;color:var(--ag-accent);text-decoration:underline;}
-.agu-item-preview {display:flex;align-items:center;gap:var(--ag-space-3);}
-.agu-item-preview img {width:calc(var(--ag-control-h) * 2);height:calc(var(--ag-control-h) * 2);object-fit:contain;border:0;}
-.agu-item-preview__desc {margin-top:var(--ag-space-3);overflow-wrap:anywhere;}
 .ag-utilities .agu-setup > h3 {margin-top:var(--ag-space-4);}
-.ag-utilities .agu-dropzone > .ag-btn {margin-inline-end:var(--ag-space-2);}
 
 /* ---------- 0.30.0 overlay: a card per player character, header with the condition controls ---------- */
 .agu-overlay .agu-ov-head {position:sticky;top:0;z-index:1;display:flex;flex-direction:column;gap:var(--ag-space-1);margin:0 0 var(--ag-space-2);padding:var(--ag-space-1) var(--ag-space-2);background:var(--ag-surface-sunken);border-radius:var(--ag-radius);text-shadow:none;}

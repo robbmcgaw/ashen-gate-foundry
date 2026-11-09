@@ -1,3 +1,14 @@
+## 0.51.0 — 2026-11-09
+
+**The party stash moved to Ashen Gate | Party Fund.** Party Fund 0.3.0 now owns the stash character's items, **Take**, **Add to stash…**, **Delete…**, drag and drop, the stash history, **Award Gold**, the take-out vote, item tooltips and the *Use electrum* switch, in a window with Purse, Items and History tabs. Utilities keeps **Rolls**, **Roll Tables** and **Conditions**.
+
+- **Nothing is lost.** The stash character and its items are not touched. The stash history, the stash settings and the electrum switch stay in the world exactly where they are; Party Fund 0.3.0 reads them and copies them once under its own ids (it never changes or deletes Utilities' data). Utilities stops registering `stashEnabled`, `stashVoteRequired`, `electrumEnabled`, `stashHistory`, `stashNameMigration` and `folderNesting`. A saved *Party stash* feature switch is kept in `features` for Party Fund to read once.
+- **Order: update Party Fund (0.3.0) first, then Utilities, then reload.** Party Fund waits (one notice, no Dock entry, nothing served twice) while Utilities is 0.50.x. If Utilities is updated first, the stash and purse are not served until Party Fund is updated; nothing is deleted. With Party Fund missing, GM Setup shows one line to install it; with an older Party Fund, a line to update it.
+- **Gone from Utilities:** the Party Inventory tab, its Dock wording (the Utilities button says group rolls, roll tables and conditions; the Dock has one party button, the Party Fund), the *Party stash* and *Item tooltips* features, the stash vote prompt, the stash and gold GM Setup settings, `stash`/`embed`/`currency`/`gold` as real features.
+- **Deprecated shim.** While Party Fund is active, `api.stash`, `api.embed`, `api.currency`, `api.gold`, `api.awardGold` and `api.undoGoldAward` still exist and forward every call to Party Fund's api (marked `deprecated: true`; `scripts/party-shim.mjs`, no state of its own), so older Character Hub and Merchants versions and GM macros keep working. They are absent when Party Fund is not active. Nothing in this repository uses them any more. The hook `ashen-gate-utilities.electrumChanged` is relayed from Party Fund's.
+- Start Rolls still ticks the dnd5e Primary Party (else the connected players' characters) by default; that small default list is now Utilities' own.
+- Tests are mocked; check in Forge: open Utilities (Rolls, Roll Tables, Conditions work as before), GM Setup shows no stash settings, and Party Fund's Items tab holds the same stash.
+
 ## 0.50.2 — 2026-11-06
 
 **Shared kit 2.6.0: padding, gaps, corners, borders, shadows, text and line sizes now follow personal appearance tokens.**

@@ -39,16 +39,17 @@ const render=(tab,user=gm,setup=()=>{})=>as(user,async()=>{const app=await api()
 test('api.openTab opens Utilities on the named tab for the GM and canOpenTab says whether it can',async()=>{
  assert.equal(typeof api().openTab,'function');assert.equal(typeof api().canOpenTab,'function');
  await as(gm,async()=>{
-  assert.equal(api().canOpenTab('inventory'),true);assert.equal(api().canOpenTab('nope'),false);assert.equal(api().canOpenTab(),false);
-  const app=await api().openTab('inventory');
-  assert.equal(app.tab,'inventory');assert.match(await app._renderHTML(),/id="agu-tab-inventory"[^>]*aria-selected="true"/);
+  assert.equal(api().canOpenTab('rolls'),true);assert.equal(api().canOpenTab('inventory'),false,'the stash is the Party Fund\'s now');assert.equal(api().canOpenTab('nope'),false);assert.equal(api().canOpenTab(),false);
+  const app=await api().openTab('rolls');
+  assert.equal(app.tab,'rolls');assert.match(await app._renderHTML(),/id="agu-tab-rolls"[^>]*aria-selected="true"/);
   const again=await api().openTab('conditions');assert.equal(again,app,'reuses the open window');assert.equal(app.tab,'conditions');
+  await assert.rejects(api().openTab('inventory'),/no inventory tab/);
  });
 });
 test('api.openTab is GM only, enforced in the API, and refuses unknown tabs',async()=>{
  await as(alice,async()=>{
-  assert.equal(api().canOpenTab('inventory'),false);
-  await assert.rejects(api().openTab('inventory'),/GM only/);
+  assert.equal(api().canOpenTab('rolls'),false);
+  await assert.rejects(api().openTab('rolls'),/GM only/);
  });
  await as(gm,async()=>{await assert.rejects(api().openTab('bogus'),/no bogus tab/);await assert.rejects(api().openTab(),/no undefined tab/);});
 });

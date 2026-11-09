@@ -28,10 +28,14 @@ export const FEATURE_NEW_DEFAULT = false;
 export const FEATURE_DEFS = Object.freeze([
   {id: 'groupRolls', label: 'Group rolls', description: 'The Rolls tab: Group Checks and Roll Requests, and the Roll Now prompt for players.', default: true, reload: true, apiGroups: ['rolls']},
   {id: 'rollTables', label: 'Roll tables', description: 'The GM-only Roll Tables tab: draw a native RollTable and send the result to chat.', default: true, reload: true, apiGroups: []},
-  {id: 'conditions', label: 'Conditions', description: 'The party Conditions tab and overlay, condition icons, removal locks and controllers, and the Dock entry.', default: true, reload: true, apiGroups: ['conditions']},
-  {id: 'stashFund', label: 'Party stash', description: 'The Party Inventory tab: the shared stash and Award Gold.', default: true, reload: true, apiGroups: ['stash', 'currency', 'embed', 'gold']},
-  {id: 'itemTips', label: 'Item tooltips', description: 'Hover tooltips and click-to-open for items shown in the stash window.', default: true, reload: true, apiGroups: []}
+  {id: 'conditions', label: 'Conditions', description: 'The party Conditions tab and overlay, condition icons, removal locks and controllers, and the Dock entry.', default: true, reload: true, apiGroups: ['conditions']}
 ].map(def => Object.freeze({...def, apiGroups: Object.freeze([...def.apiGroups])})));
+
+/**
+ * Switches Utilities used to have and no longer does (the party stash and item tooltips moved to Ashen Gate | Party Fund in 0.51.0). They are not
+ * features any more, but a saved value is kept when GM Setup saves the map: Party Fund reads `stashFund: false` once, when it adopts the stash.
+ */
+export const RETIRED_FEATURE_IDS = Object.freeze(['stashFund', 'itemTips']);
 
 const DEF_BY_ID = new Map(FEATURE_DEFS.map(def => [def.id, def]));
 export const FEATURE_IDS = Object.freeze(FEATURE_DEFS.map(def => def.id));
@@ -66,6 +70,7 @@ export const featureStates = raw => {
  */
 export function applyFeaturePatch(raw, patch) {
   const next = cleanFeatureMap(raw);
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) for (const id of RETIRED_FEATURE_IDS) if (typeof raw[id] === 'boolean') next[id] = raw[id];
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw TypeError('An object of feature switches is required.');
   for (const [id, value] of Object.entries(patch)) {
     if (!DEF_BY_ID.has(id)) continue;

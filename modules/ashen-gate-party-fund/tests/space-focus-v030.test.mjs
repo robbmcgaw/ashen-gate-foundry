@@ -1,4 +1,4 @@
-// 0.27.1: Space on a focused Utilities control pressed Foundry's pause keybinding instead of the button, and focus fell to
+// 0.27.1: Space on a focused Party Fund control pressed Foundry's pause keybinding instead of the button, and focus fell to
 // the page after Choose Actor… and Add item…. A tiny mocked DOM (bubbling with stopPropagation, the browser's default
 // activation: Enter clicks a button on keydown, Space on keyup unless the keydown was cancelled, Space types in a field)
 // and a window-level stand-in for Foundry's Space → pause binding, which cancels the key as Foundry does. A modal dialog
@@ -115,15 +115,15 @@ await game.settings.set(ID,'playerAccessEnabled',true);await game.settings.set(I
 globalThis.document=doc;
 
 /**
- * The Utilities window with fake content: _replaceHTML (which installs the key guard) runs on every render, then the
+ * The Party Fund window with fake content: _replaceHTML (which installs the key guard) runs on every render, then the
  * render puts in fresh buttons, as a real re-render does, each clicking through the window's own handle.
  */
 async function windowWith(buttons){
- const app=await api.stash.open();app.tab='inventory';app.stashTab='items';
+ const app=await api.stash.open();app.tab='items';
  const content=new El(doc,'section',{class:'window-content'},doc.body);
  const build=()=>{for(const k of [...content.kids])k.remove();
   for(const [action,label] of buttons){const b=new El(doc,'button',{type:'button',class:'ag-btn ag-btn--sm','data-action':action},content);b.label=label;b.addEventListener('click',()=>{app.handle(action,b,content).catch(e=>notes.push(['error',e.message]));});}
-  const input=new El(doc,'input',{type:'search',id:'agu-stash-search'},content);const tab=new El(doc,'button',{type:'button',role:'tab','data-tab':'items'},content);const plain=new El(doc,'div',{class:'agu-note'},content);
+  const input=new El(doc,'input',{type:'search',id:'agpf-stash-search'},content);const tab=new El(doc,'button',{type:'button',role:'tab','data-tab':'items'},content);const plain=new El(doc,'div',{class:'agpf-note'},content);
   return {input,tab,plain};};
  app.render=async()=>{app._replaceHTML('',content);return app;};
  app._replaceHTML('',content);
@@ -157,7 +157,7 @@ test('Space and Enter on Add to stash… (and a tab, a select) press it once and
   assert.equal(dialogs.length,1,`${action}: its picker opened once`);
  }
  const {tab}=extras();reset();tab.focus();press(tab,' ');assert.equal(tab.clicks,1);assert.equal(doc.paused,false);
- const sel=new El(doc,'select',{id:'agu-stash-target'},btn('stash-add').parentElement);sel.focus();reset();
+ const sel=new El(doc,'select',{id:'agpf-stash-target'},btn('stash-add').parentElement);sel.focus();reset();
  assert.equal(press(sel,' ').down.propagationStopped,true);assert.equal(doc.paused,false);sel.remove();
 });
 test('Space in a text field still types a space (not swallowed) and does not pause; other keys and plain text pass through',async()=>{
@@ -165,7 +165,7 @@ test('Space in a text field still types a space (not swallowed) and does not pau
  reset();input.focus();const {down}=press(input,' ');press(input,' ');
  assert.equal(input.value,'  ','two spaces typed');assert.equal(down.defaultPrevented,false);assert.equal(doc.paused,false);
  reset();const a=dispatch(input,'keydown',{key:'a'});assert.equal(a.propagationStopped,false,'only Space and Enter are held back');
- reset();plain.focus();press(plain,' ');assert.equal(doc.paused,true,'outside a control (no focus on a Utilities control) Foundry\'s Space still pauses');
+ reset();plain.focus();press(plain,' ');assert.equal(doc.paused,true,'outside a control (no focus on a Party Fund control) Foundry\'s Space still pauses');
 });
 test('the guard is installed once per window, however often it re-renders, and only for its own controls',async()=>{
  const {app,content}=await setup(BUTTONS);
@@ -176,9 +176,9 @@ test('the guard is installed once per window, however often it re-renders, and o
  assert.equal(stopActivationKeys(content,{key:' ',target:other,stopPropagation(){throw Error('not ours');}}),false,'a control outside the window is left alone');
  other.remove();
 });
-test('the Party stash embed holds Space/Enter on its controls too',async()=>{
+test('the stash embed holds Space/Enter on its controls too',async()=>{
  reset();answers=[null];const el=new El(doc,'div',{},doc.body);
- const m=api.embed.mount(el,{});await sleep(5);
+ const m=api.embed.mount(el,{mode:'stash'});await sleep(5);
  const b=new El(doc,'button',{type:'button','data-action':'stash-add'},el);b.focus();
  const {down}=press(b,' ');assert.equal(down.propagationStopped,true);assert.equal(doc.paused,false);
  await sleep(150);assert.equal(dialogs.length,1,'it pressed Add to stash… once');

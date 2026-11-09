@@ -44,11 +44,11 @@ test('header: brand title, then Appearance, version (from module.json at runtime
   assert.doesNotMatch(css,/agu-header \.ag-header__meta button/,'no header button shrink override');
  }finally{modules.delete('ashen-gate-manager');}
 });
-test('tabs: role="tab" with aria-selected, icons hidden from screen readers, GM tabs marked .ag-tab--gm (0.26.0: six tabs; History is Rolls → History, Roll Tables is GM only)',async()=>{
+test('tabs: role="tab" with aria-selected, icons hidden from screen readers, GM tabs marked .ag-tab--gm (four tabs for the GM since 0.51.0; History is Rolls → History, Roll Tables is GM only)',async()=>{
  const html=await tabHtml('setup');
  assert.match(html,/<nav class="ag-tabs ag-tabs--scroll agu-tabs" role="tablist"/);
  const tabs=[...html.matchAll(/<button type="button" role="tab" id="agu-tab-([a-z]+)" data-tab="\1" aria-controls="agu-main-panel" aria-selected="(true|false)" tabindex="(?:0|-1)" class="([^"]*)"><i class="fa-solid [a-z0-9-]+" aria-hidden="true"><\/i>/g)];
- assert.deepEqual(tabs.map(t=>t[1]),['rolls','inventory','conditions','tables','setup']);
+ assert.deepEqual(tabs.map(t=>t[1]),['rolls','conditions','tables','setup']);
  assert.deepEqual(tabs.filter(t=>t[3].includes('ag-tab--gm')).map(t=>t[1]),['tables','setup']);
  assert.match(html,/<main class="agu-main" id="agu-main-panel" role="tabpanel" aria-labelledby="agu-tab-setup">/);
  assert.deepEqual(tabs.filter(t=>t[2]==='true').map(t=>t[1]),['setup']);
@@ -56,9 +56,9 @@ test('tabs: role="tab" with aria-selected, icons hidden from screen readers, GM 
  const player=await tabHtml('rolls',{...alice});
  assert.doesNotMatch(player,/ag-tab--gm|data-tab="setup"|data-tab="shops"|data-tab="tables"/,'0.26.0: no Roll Tables tab for players');
 });
-test('buttons use kit classes only; Award Gold is one button everywhere; no title= tooltips',async()=>{
+test('buttons use kit classes only; no title= tooltips',async()=>{
  await game.settings.set(ID,'playerAccessEnabled',true);
- for(const tab of ['rolls','inventory','tables','conditions','history','setup']){
+ for(const tab of ['rolls','tables','conditions','history','setup']){
   const html=await tabHtml(tab);
   for(const [,cls] of html.matchAll(/<button type="button" class="([^"]*)" data-action=/g)){
    assert.match(cls,/^(ag-btn( ag-btn--(primary|danger|ghost|sm))*( agu-[a-z-]+)?|ag-link)$/,`${tab}: ${cls}`);
@@ -66,7 +66,7 @@ test('buttons use kit classes only; Award Gold is one button everywhere; no titl
   assert.doesNotMatch(html,/\stitle=/,`${tab} has a title= attribute`);
   assert.ok((html.match(/ag-btn--primary/g)??[]).length<=1,`${tab}: at most one primary`);
  }
- assert.equal((src.match(/btn\('gold-award'/g)??[]).length,1,'every Award Gold goes through awardGoldBtn()');
+ assert.equal((src.match(/btn\('gold-award'/g)??[]).length,0,'Award Gold is the Party Fund\'s now');
  assert.doesNotMatch(src,/<button\b[^>]*\stitle=/,'no button title= in the source');
  assert.match(src,/class="agu-ov-x"[^>]*\$\{tip\(`Remove[^>]*aria-label="Remove/,'overlay remove button: tooltip and aria-label');
  assert.doesNotMatch(src,/×<\/button>/,'no Unicode glyph icons');
@@ -128,5 +128,5 @@ test('CSS: tokens only, container queries, one roll-large rule; 0.26.0: kit rows
  assert.doesNotMatch(code,/var\(--ag-(bg|panel)\)/);
  assert.equal((code.match(/\.agu-roll-large\s*\{/g)??[]).length,1);
  assert.doesNotMatch(code,/\.agu-(participant|history|stash-grid|stash-head|subtabs|shop-subtabs)\b/,'UT-12/13: rows and tables come from the kit');
- assert.match(code,/@container \(max-width:35rem\)/,'stash keeps its container query');
+ assert.doesNotMatch(code,/agu-stash|agu-coin|agu-dropzone/,'the stash styles moved to the Party Fund');
 });
