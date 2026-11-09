@@ -2,7 +2,7 @@
   "id": "ashen-gate-merchants",
   "title": "Ashen Gate | Merchants",
   "description": "Shops and merchant lists you present to the party: buying and selling, merchant tokens that open their shop on a double-click, a GM shop log and a shop importer. Works on its own with the dnd5e system; shops can pay from the Party Fund when that module is active.",
-  "version": "0.2.6",
+  "version": "0.3.0",
   "authors": [
     {
       "name": "Ashen Gate project"
@@ -33,5 +33,5 @@
   "readme": "README.md",
   "url": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry",
   "manifest": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-merchants/module.json",
-  "download": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/releases/ashen-gate-merchants-v0.2.6/ashen-gate-merchants.zip"
+  "download": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/releases/ashen-gate-merchants-v0.3.0/ashen-gate-merchants.zip"
 }

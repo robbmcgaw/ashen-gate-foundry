@@ -209,3 +209,9 @@
   .ag-merchants .agm-shop-lines tr.agm-line-main > td {border-top:0;}
   .ag-merchants .agm-shop-lines tr.agm-line-main {border-top:var(--ag-border-w) solid var(--ag-border);}
 }
+
+/* 0.3.0: the smart guess under Merchant actors (tokens). */
+.ag-merchants .agm-merchant__suggest {display:flex;flex-wrap:wrap;align-items:center;gap:var(--ag-space-2);margin-top:var(--ag-space-2);}
+.ag-merchants .agm-merchant__suggest ul {display:flex;flex-wrap:wrap;gap:var(--ag-space-2) var(--ag-space-3);margin:0;padding:0;list-style:none;}
+.ag-merchants .agm-merchant__suggest li {display:inline-flex;align-items:center;gap:var(--ag-space-1);}
+.ag-merchants .agm-merchant__why {color:var(--ag-muted);font-size:var(--ag-text-sm);}

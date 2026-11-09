@@ -1,6 +1,6 @@
 /** Ashen Gate | Merchants: pure rules for shops, merchant lists, the party purse and coin exchange. No Foundry globals. */
 export const ID = 'ashen-gate-merchants';
-export const VERSION = '0.2.6';
+export const VERSION = '0.3.0';
 /** The namespace these records lived under before Shops and Party Fund became their own module (Ashen Gate | Utilities up to 0.48.1). Read only. */
 export const LEGACY_ID = 'ashen-gate-utilities';
 export const escapeHTML = x => String(x ?? '').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));

@@ -345,3 +345,23 @@ test('ticking a row updates the Link button in place (no redraw)',()=>{
  box.checked=false;listeners[0]();assert.deepEqual([...app.linkPlan.ticked],['SHOP-B']);assert.equal(label.textContent,' Link 1');assert.equal(btn.disabled,false);
  app.linkPlan.ticked.delete('SHOP-B');box.dataset.merchantPick='SHOP-B';box.checked=false;listeners[0]();assert.equal(btn.disabled,true);assert.equal(label.textContent,' Link 0');
 });
+test('0.3.0 smart guess: the editor suggests matching Actors (one click links), never one running another shop; Choose Actor lists them first',async()=>{
+ mkActor('jed','[TEST] Jedri Coppervane');mkActor('jd2','[TEST] Jedri');
+ const app={shopDraft:{id:'SHOP-TEST-JEDRI',name:'[TEST] Jedri\'s Workshop Counter',merchant:{name:'[TEST] Jedri'}}};
+ const s=shopsMod.actorSuggestions(app.shopDraft);
+ assert.deepEqual(s.map(x=>x.row.uuid),['Actor.jd2','Actor.jed']);
+ assert.ok(!s.some(x=>x.row.uuid==='Actor.keep'),'an Actor running another shop is never suggested');
+ let html=shopsMod.tokenLinkFieldHTML(app.shopDraft);
+ assert.match(html,/<span class="ag-eyebrow" id="agm-link-suggest">Suggested<\/span>/);
+ assert.match(html,/data-action="shop-link-suggest"[^>]*data-uuid="Actor\.jd2"/);assert.match(html,/Link \[TEST\] Jedri<\/button>/);
+ await shopsMod.handleShops(app,'shop-link-suggest',{dataset:{uuid:'Actor.jd2'}},{render:async()=>{},root:null});
+ assert.deepEqual(app.shopDraft.merchantActorUuids,['Actor.jd2']);assert.equal(app.shopDirty,true,'a draft change: Save Changes keeps it');
+ assert.deepEqual(shopsMod.actorSuggestions(app.shopDraft).map(x=>x.row.uuid),['Actor.jed'],'a linked Actor leaves the suggestions');
+ html=shopsMod.tokenLinkFieldHTML({id:'SHOP-TEST-NONE',name:'[TEST] Nobody Here',merchant:{name:'[TEST] Zzyzx'}});
+ assert.doesNotMatch(html,/agm-merchant__suggest/,'no guess, no Suggested row');
+ const {merchantActorOptions}=await import('../scripts/keyboard-add.mjs');
+ const opts=merchantActorOptions(game.actors,['Actor.jed']);
+ assert.deepEqual(opts[0],{value:'Actor.jed',label:'Suggested: [TEST] Jedri Coppervane (NPC)'},'the guess first, so it is the one already chosen');
+ assert.equal(opts.filter(o=>o.value==='Actor.jed').length,1,'listed once');
+ assert.equal(opts.length,merchantActorOptions(game.actors).length);
+});
