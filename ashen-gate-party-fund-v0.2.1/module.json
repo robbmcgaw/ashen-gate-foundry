@@ -1,0 +1,37 @@
+{
+  "id": "ashen-gate-party-fund",
+  "title": "Ashen Gate | Party Fund",
+  "description": "The party's shared purse: Deposit, Take (with a party vote), Change coins at the standard rates, the GM's Adjust and Undo, and a log. Works on its own with the dnd5e system; the purse is the coins of the party stash character.",
+  "version": "0.2.1",
+  "authors": [
+    {
+      "name": "Ashen Gate project"
+    }
+  ],
+  "compatibility": {
+    "minimum": "14"
+  },
+  "relationships": {
+    "systems": [
+      {
+        "id": "dnd5e",
+        "type": "system",
+        "compatibility": {
+          "minimum": "6"
+        }
+      }
+    ]
+  },
+  "esmodules": [
+    "scripts/main.mjs"
+  ],
+  "styles": [
+    "styles/ag-ui.css",
+    "styles/party-fund.css"
+  ],
+  "socket": true,
+  "readme": "README.md",
+  "url": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry",
+  "manifest": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-party-fund/module.json",
+  "download": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/releases/ashen-gate-party-fund-v0.2.1/ashen-gate-party-fund.zip"
+}

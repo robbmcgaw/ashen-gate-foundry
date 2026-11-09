@@ -1,0 +1,25 @@
+{
+  "id": "ashen-gate-headquarters",
+  "title": "Ashen Gate | Headquarters",
+  "description": "Standalone Headquarters/Guildhall builder: facilities, decorations and hosted Hirelings on an adjustable canvas image, with compact GM controls and private Journal storage.",
+  "version": "0.21.1",
+  "authors": [
+    {
+      "name": "Ashen Gate project"
+    }
+  ],
+  "compatibility": {
+    "minimum": "14"
+  },
+  "esmodules": [
+    "js/main.mjs"
+  ],
+  "styles": [
+    "styles/ag-ui.css",
+    "styles/headquarters.css"
+  ],
+  "readme": "README.md",
+  "url": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry",
+  "manifest": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-headquarters/module.json",
+  "download": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/releases/ashen-gate-headquarters-v0.21.1/ashen-gate-headquarters.zip"
+}
