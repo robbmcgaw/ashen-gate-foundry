@@ -349,6 +349,9 @@ export function createOverland(deps) {
   /** What players may read as a place's name: a Revealed place by name, an Unidentified one by its label, a Hidden one on the Travel list by its rumor label, else "Unknown area". */
   const maskedName = (loc, st) => {
     if (!loc) return '';
+    // The public Travel copy is one world setting every player reads, so a place revealed to Selected players only is named as everyone else sees it:
+    // its unidentified label when they get the unidentified companion pin, otherwise not at all.
+    if (loc.state === 'revealed' && loc.audience?.mode === 'selected') return loc.audience.othersUnidentified === true ? short(loc.unidentifiedLabel, 80) || DEFAULT_UNIDENTIFIED_LABEL : 'Unknown area';
     if (loc.state !== 'hidden') return publicAreaName(loc);
     const e = st?.travelOn ? st.travelList.find(x => x.id === loc.id) : null;
     return e ? e.rumor || RUMOR_DEFAULT : 'Unknown area';

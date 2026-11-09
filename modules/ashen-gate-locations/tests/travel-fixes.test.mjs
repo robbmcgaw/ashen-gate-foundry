@@ -76,3 +76,27 @@ test('fix: Take Action on a request the player has since changed is refused; not
   const done = await svc.resolveAction({action: 'travel', requestUserId: 'p1'});
   assert.deepEqual([done.state.left, done.entry.by, done.state.requests.length], [2, '[TEST] Pia', 0], 'opening it again works');
 });
+
+test('fix: a place revealed to Selected players only is never named in the public Travel copy (destination, area, journal card, proposal)', async () => {
+  const places = [
+    {id: 'LOC-TEST-OWN', name: '[TEST] Piper Hideout', state: 'revealed', pinKey: 'pkown0000001', audience: {mode: 'selected', userIds: ['p1']}},
+    {id: 'LOC-TEST-TWIN', name: '[TEST] Twin Tower', state: 'revealed', pinKey: 'pktwin000001', unidentifiedLabel: '[TEST] A far tower', audience: {mode: 'selected', userIds: ['p1'], othersUnidentified: true}},
+    {id: 'LOC-TEST-OPEN', name: '[TEST] Open Road', state: 'revealed', pinKey: 'pkopen000001', audience: {mode: 'everyone', userIds: []}}
+  ];
+  const pub = {v: {}}, sec = {v: {}};
+  const svc = createOverland({isGM: () => true, playerTravel: () => true, read: () => structuredClone(pub.v), write: async v => { pub.v = structuredClone(v); },
+    readSecret: () => structuredClone(sec.v), writeSecret: async v => { sec.v = structuredClone(v); }, actors: () => [], locations: () => structuredClone(places), userLabel: () => '[TEST] Piper',
+    canSee: (uid, l) => l.state === 'revealed' && (l.audience.mode !== 'selected' || l.audience.userIds.includes(uid))});
+  await svc.setPathfinder('p1');
+  await svc.receivePropose({id: 'p1', name: '[TEST] Pia', isGM: false}, 'LOC-TEST-OWN');
+  const st = await svc.state();
+  assert.deepEqual([st.proposal.locName, st.proposal.shownAs], ['[TEST] Piper Hideout', 'Unknown area'], 'the GM sees the real name and what players are shown');
+  await svc.confirmProposal();
+  await svc.resolveAction({action: 'travel'});
+  assert.deepEqual([pub.v.destination, pub.v.area, pub.v.journal.at(-1).area], ['Unknown area', 'Unknown area', 'Unknown area']);
+  await svc.setDestination('LOC-TEST-TWIN');
+  assert.equal(pub.v.destination, '[TEST] A far tower', 'with the unidentified companion on, everyone else sees its label');
+  await svc.setDestination('LOC-TEST-OPEN');
+  assert.equal(pub.v.destination, '[TEST] Open Road', 'a place everyone can see keeps its name');
+  assert.doesNotMatch(JSON.stringify(pub.v), /Piper Hideout|Twin Tower/);
+});
