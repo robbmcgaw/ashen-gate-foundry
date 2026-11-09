@@ -409,7 +409,7 @@ test('structure: version strings, docs, kit classes, no status words, tokens-onl
   assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.9\.3'/); assert.match(read('../CHANGELOG.md'), /^## 0\.9\.3/);
   const readme = read('../README.md');
   for (const w of ['Healing, save spells and damage-only activities', 'dnd5e.preRollDamageV2', 'HealActivity#rollDamage', 'actionHistory', 'actionHistoryShowAll', 'recipients', 'Petrified', '`activities`']) assert.ok(readme.includes(w), w);
-  const main = read('../scripts/help.mjs'); assert.match(main, /Healing<\/em> \(a Heal activity/); assert.match(main, /History<\/em> button in the panel header/);
+  const main = read('../scripts/help.mjs'); assert.match(main, /Healing \(a Heal activity/); assert.match(main, /<em>History<\/em> button \(clock\) in the panel header/);
   for (const f of ['action-history.mjs', 'action-history-core.mjs', 'activity-kinds-core.mjs']) assert.doesNotMatch(strip(read(`../scripts/${f}`)), /\b(Alpha|Beta|Preview)\b/, f);
   assert.doesNotMatch(strip(read('../scripts/action-history-core.mjs')), /\.ac\b|\bac:/, 'the history core never reads or writes an AC');
   assert.doesNotMatch(read('../styles/combat-rolls.css').split('0.42.0 healing, save spells')[1], /#[0-9a-f]{3,6}\b|\d+px/i);

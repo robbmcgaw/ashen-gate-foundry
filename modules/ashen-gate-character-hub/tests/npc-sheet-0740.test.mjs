@@ -309,7 +309,10 @@ test('Help names the sheet buttons and has no status words or ids; sources use n
   assert.doesNotMatch(text, /(alpha|beta|preview|experimental|coming soon)|New/i);
   const views = read('../scripts/npc-views.mjs') + read('../scripts/npc-sheet.mjs') + read('../scripts/npc-actions.mjs') + read('../scripts/npc-codex.mjs');
   for (const label of ['Adjust HP', 'Apply', 'Spend 1', 'Restore 1', 'Refresh', 'Points this turn', 'In its lair', 'Has a lair', 'Open in Codex', 'Reveal basics', 'Boss tracker', 'Notes', 'Roll']) assert.ok(views.includes(label), label);
-  assert.equal(NPC_HELP_SECTIONS.length, 5);
+  assert.equal(NPC_HELP_SECTIONS.length, 6);
+  assert.doesNotMatch(npcHelpHtml(), /Boss tracker|Legendary Resistance|private notes|Reveal basics|Edit shop|Shop<\/strong> tab/, 'player Help has no GM groups');
+  assert.match(npcHelpHtml(true), /Bosses \(GM\)[\s\S]*Boss tracker/); assert.match(npcHelpHtml(true), /Notes and the Codex \(GM\)/);
+  assert.doesNotMatch(npcHelpHtml(true).replace(/<[^>]+>/g, ''), /(alpha|beta|preview|experimental|coming soon)|New/i);
 });
 
 test('version is 0.76.15 everywhere and the stylesheet is listed', () => {

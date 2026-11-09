@@ -59,7 +59,7 @@ export function trayClass() {
         else if (a === 'fx-refuse') await this.run('dismiss', id);
         else if (a === 'fx-all') { for (const r of queue.pending().filter(x => x.apply)) { try { await trayAction('apply', r.id); } catch { /* the row keeps its note */ } } await this.render(); }
         else if (a === 'fx-clear') { queue.clearDone(); if (queue.list().length) await this.render(); else await this.close(); }
-        else if (a === 'fx-help') infoDialog('Combat Rolls Help', '<p>Each row is one effect on one target, proposed after a hit or a failed save. <em>Apply</em> creates the effect; <em>Refuse</em> drops it. A target that is immune is skipped; <em>Apply anyway</em> overrides that. Turn on <em>Apply effects automatically</em> in the Combat Rolls options to skip the confirmation for rows that pass every check.</p>');
+        else if (a === 'fx-help') infoDialog('Combat Rolls Help', '<h3>Effects to apply</h3><ul><li>Each row is one effect on one target, proposed after a hit or a failed save.</li><li><em>Apply</em> creates the effect; <em>Refuse</em> drops it.</li><li>An immune target is skipped; <em>Apply anyway</em> overrides that.</li><li><em>Apply effects automatically from Combat Rolls</em> in the options skips this step for rows that pass every check.</li></ul>');
       });
     }
     _onClose(o) { super._onClose?.(o); if (instance === this) instance = null; }

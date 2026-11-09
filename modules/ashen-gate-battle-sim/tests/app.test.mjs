@@ -107,6 +107,7 @@ test('rules tab has the flag-write toggle (off by default); run tab discloses ot
   assert.match(windowHtml(baseCtx({tab: 'run'})), /Other installed modules may react to the sim's combat/);
   const { helpHtml } = await import('../scripts/help.mjs');
   assert.match(helpHtml(), /Writes to real actors/);
+  assert.doesNotMatch(helpHtml(), /flags\.|system\.resources|ashen-gate-battle-sim|<code>|\b0\.\d+\.\d+/, 'Help has no raw flag keys, data paths or versions');
   const res = windowHtml(baseCtx({tab: 'results', report: {winner: null, rounds: 1, reason: 'x', sides: [], timeline: [], writes: [{verdict: 'flags', text: 'Blocked a flag write on the real actor Quest.'}]}}));
   assert.match(res, /Writes to real actors/); assert.match(res, /Blocked a flag write on the real actor Quest/);
 });
