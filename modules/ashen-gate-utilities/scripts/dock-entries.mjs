@@ -21,7 +21,7 @@ async function conditionsOpen() {
 }
 
 export const DOCK_ENTRIES = [
-  launcherEntry({id: 'utilities', moduleId: MODULE_ID, label: 'Utilities', icon: 'fa-solid fa-dice-d20', tooltip: 'Open Utilities: party stash, Award Gold, group rolls and conditions', group: 'run', order: 100, gmOrder: 40}),
+  launcherEntry({id: 'utilities', moduleId: MODULE_ID, label: 'Utilities', icon: 'fa-solid fa-dice-d20', tooltip: 'Open Utilities: group rolls, roll tables and conditions', group: 'run', order: 100, gmOrder: 40}),
   {
     id: 'conditions', moduleId: MODULE_ID, label: 'Conditions', icon: 'fa-solid fa-heart-pulse', tooltip: 'Show or hide the conditions window',
     group: 'run', placement: 'button', audience: 'both', gating: 'player-access', order: 30, gmOrder: 20,

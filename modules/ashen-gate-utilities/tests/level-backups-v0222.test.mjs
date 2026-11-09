@@ -1,5 +1,5 @@
 // 0.22.2: Character Hub level backups ("<Name> - level X", flag ashen-gate-character-hub.levelBackup) are never listed
-// as party characters and never accepted as a target for rolls, gold, the purse, the stash or shops.
+// as party characters and never accepted as a target for rolls or conditions (gold, the purse and the stash are the Party Fund's, tested there).
 // Mocked Foundry globals: proves the logic, not the live Foundry UI.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,23 +41,19 @@ const refused=new RegExp(LEVEL_BACKUP_REFUSAL.replace(/\./g,'\\.'));
 
 test('lists: the copy is not a party character, the source is',async()=>{
  game.actors.party={name:'[TEST] Party',system:{members:[{actor:wren},{actor:copy}]}};
- assert.deepEqual(api.gold.defaultRecipients().actorIds,['pcA'],'Primary Party members skip the copy');
+ const first=await api.rolls.open({skills:['ath']});
+ let html=await first.app._renderHTML();
+ assert.match(html,/name="agu-participant" value="pcA"[^>]*checked/,'Primary Party members are ticked');assert.doesNotMatch(html,/value="pcA2"/,'the copy is not even listed');
  delete game.actors.party;
- assert.deepEqual(api.gold.defaultRecipients().actorIds,['pcA'],'characters of connected players skip the copy');
+ html=await (await api.rolls.open({skills:['ath']})).app._renderHTML();
+ assert.match(html,/name="agu-participant" value="pcA"[^>]*checked/,'characters of connected players: the source');assert.doesNotMatch(html,/value="pcA2"/);
  const {prefill}=await api.rolls.open({skills:['ath'],actorIds:['pcA','pcA2']});
  assert.deepEqual(prefill.actorIds,['pcA'],'roll prefill drops the copy');
 });
-test('gold: a copy is refused, nothing is paid; the source is paid',async()=>{
+test('conditions: a copy is refused as the target, for the GM too',async()=>{
  updates.length=0;
- await assert.rejects(api.awardGold({amount:5,actorIds:['pcA','pcA2']}),refused);
- assert.equal(updates.length,0);assert.equal(copy.system.currency.gp,10);
- const {failed}=await api.awardGold({amount:5,actorIds:['pcA']});assert.deepEqual(failed,[]);assert.equal(wren.system.currency.gp,15);
-});
-test('stash, conditions: a copy is refused as the target, for the GM too',async()=>{
- await api.stash.setEnabled(true);updates.length=0;
- await assert.rejects(api.stash.withdraw('it1','pcA2'),refused);
  await assert.rejects(api.conditions.setUnlocked('pcA2',true),refused);
- assert.equal(updates.length,0);assert.ok(stash.items.get('it1'),'the stash item stays put');
+ assert.equal(updates.length,0);
  await game.settings.set(ID,'playerAccessEnabled',true);game.user=alice;
  game.user=gm;
  await api.conditions.setUnlocked('pcA',true);assert.equal(api.conditions.isUnlocked('pcA'),true);

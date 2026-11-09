@@ -1,5 +1,5 @@
 // 0.26.0 UI cleanup: the window's tabs (six for the GM, no Roll Tables for players), Rolls → Current / History with a
-// Start Rolls fold, the GM stash line (no On/Off toggle outside GM Setup), the vote prompt's purpose, GM Setup's unsaved
+// Start Rolls fold, GM Setup's unsaved
 // edits guarded on tab switch, Help by topic, and the module's ui-parts helpers. Mocked Foundry globals: proves the
 // markup and the logic, not the live Foundry window, focus or keyboard.
 import test from 'node:test';
@@ -34,9 +34,9 @@ const api=()=>game.modules.get(ID).api;
 const as=async(user,fn)=>{const was=game.user;game.user=user;try{return await fn();}finally{game.user=was;}};
 const render=(tab,user=gm,setup=()=>{})=>as(user,async()=>{const app=await api().open();app.tab=tab;setup(app);return {app,html:await app._renderHTML()};});
 
-test('tabs: six for the GM (GM tabs last); players get no Roll Tables tab, and the old History tab opens Rolls → History',async()=>{
+test('tabs: four for the GM (GM tabs last); players get no Roll Tables tab, and the old History tab opens Rolls → History',async()=>{
  const {html}=await render('setup');
- assert.deepEqual([...html.matchAll(/role="tab" id="agu-tab-([a-z]+)"/g)].map(m=>m[1]),['rolls','inventory','conditions','tables','setup']);
+ assert.deepEqual([...html.matchAll(/role="tab" id="agu-tab-([a-z]+)"/g)].map(m=>m[1]),['rolls','conditions','tables','setup']);
  assert.doesNotMatch(html,/<p>Group challenges|ag-header__title"><h1>[^<]*<span[^>]*>[^<]*<\/span>[^<]*<\/h1><p>/,'no subtitle');
  await game.settings.set(ID,'playerAccessEnabled',true);
  const player=(await render('tables',alice)).html;
@@ -67,18 +67,10 @@ test('Rolls: a finished result closes the Start Rolls fold; a running check show
  assert.doesNotMatch(run,/data-start-rolls/);assert.match(run,/<ul class="ag-rows">/,'participants are kit rows');
  await game.settings.set(ID,'activeSession',{});
 });
-test('Party Inventory (GM): one toolbar line, a read-only On/Off badge linking to GM Setup, no toggle; the link switches tab',async()=>{
- let {html}=await render('inventory');
- assert.match(html,/<div class="ag-toolbar agu-stash-bar"><div class="ag-toolbar__end"><button[^>]*data-action="gold-award"/);
- assert.match(html,/<p class="ag-empty__title">No party stash yet<\/p>[\s\S]*data-action="create-stash"/);
- flags.set(`stash.${ID}.partyStash`,true);actors.push(stash);
- try{
-  const r=await render('inventory');html=r.html;
-  assert.match(html,/<div class="ag-toolbar agu-stash-bar"><span class="agu-stash-bar__name"><strong>Ashen Gate \| Party Stash<\/strong> · 0 items<\/span><span class="ag-badge "><i class="fa-solid fa-eye-slash" aria-hidden="true"><\/i> Off for players<\/span><button type="button" class="ag-link" data-action="goto-tab" data-tab="setup">Change in GM Setup<\/button><div class="ag-toolbar__end"><button[^>]*data-action="gold-award"/);
-  assert.doesNotMatch(html,/toggle-stash|Turn On for Players|NPC Actor kept by Utilities/);
-  await r.app.handle('goto-tab',{disabled:false,dataset:{tab:'setup'}},{});
-  assert.equal(r.app.tab,'setup');
- }finally{actors.length=0;flags.clear();}
+test('the party stash is not a Utilities tab any more: the old inventory tab falls back to Rolls and nothing of the stash renders',async()=>{
+ const {app,html}=await render('inventory');
+ assert.equal(app.tab,'rolls');assert.match(html,/aria-labelledby="agu-tab-rolls"/);
+ assert.doesNotMatch(html,/Party Inventory|data-action="gold-award"|create-stash|agu-stash/);
 });
 test('GM Setup: unsaved edits are guarded on a tab switch (Keep editing is the default); Discard switches',async()=>{
  const {app}=await render('setup');
@@ -88,14 +80,15 @@ test('GM Setup: unsaved edits are guarded on a tab switch (Keep editing is the d
  assert.equal(seen[0].window.title,'Discard unsaved changes?');assert.deepEqual(seen[0].buttons.map(b=>[b.label,b.default]),[['Keep editing',true],['Discard changes',false]]);
  answer='confirm';await app.selectTab('rolls');assert.equal(app.tab,'rolls');assert.equal(app.setupGuard.dirty,false);
 });
-test('vote prompt: title and buttons name what is approved (a stash item; purchases and coins are Merchants\' and the Party Fund\' own prompts)',()=>{
- assert.deepEqual(main.votePromptText({}),{title:'Party stash: approve take-out?',deny:'Deny take-out',allow:'Allow take-out'});
+test('there is no stash vote prompt here any more (the Party Fund asks the party)',()=>{
+ assert.equal(main.votePromptText,undefined);
 });
 test('Help is grouped by topic and carries the explanations that left the working screens',async()=>{
  const app=await api().open();seen=[];await app.handle('help',{disabled:false},{});
  const html=seen[0].content;
- for(const h of ['Rolls','Party Inventory','Roll Tables','Conditions','GM Setup'])assert.match(html,new RegExp(`<h3>${h}</h3>`));
- assert.match(html,/NPC Actor kept by Utilities/);assert.doesNotMatch(html,/<h3>Shops<\/h3>|Party Fund<\/em> holds/,'shops and the purse are explained in their own modules');assert.match(html,/Automatic duration, exhaustion and concentration/);
+ for(const h of ['Rolls','Roll Tables','Conditions','GM Setup'])assert.match(html,new RegExp(`<h3>${h}</h3>`));
+ assert.doesNotMatch(html,/<h3>Party Inventory<\/h3>/);
+ assert.doesNotMatch(html,/NPC Actor kept by Utilities|Add to stash/);assert.doesNotMatch(html,/<h3>Shops<\/h3>|Party Fund<\/em> holds/,'shops, the purse and the stash are explained in their own modules');assert.match(html,/Automatic duration, exhaustion and concentration/);
 });
 test('ui-parts: one button helper (kit kinds only), one empty state, kit rows',()=>{
  assert.equal(button('x','Go',{kind:'ghost sm bogus',ic:'fa-plus',attrs:'data-a="1"'}),'<button type="button" class="ag-btn ag-btn--ghost ag-btn--sm" data-action="x" data-a="1"><i class="fa-solid fa-plus" aria-hidden="true"></i> Go</button>');

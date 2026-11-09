@@ -11,7 +11,7 @@ globalThis.ui={actors:null,notifications:{info:()=>{},error:()=>{}}};
 globalThis.Hooks={once:(k,fn)=>handlers.once.set(k,fn),on:(k,fn)=>{handlers.on.set(k,fn);return 123;},off:()=>{}};
 await import('../scripts/main.mjs');
 handlers.once.get('init')();handlers.once.get('ready')();
-test('registers module-owned settings',()=>{assert.equal(settings.size,20);assert.deepEqual(settings.get(`${ID}.conditionPickerSize`).value,{});for(const gone of ['exchangeFeePercent','shopsEnabled','shopPurseVote','purseVoteRequired'])assert.equal(settings.has(`${ID}.${gone}`),false,`${gone} is Ashen Gate | Merchants' or Party Fund's now`);assert.equal(settings.get(`${ID}.electrumEnabled`).value,false);assert.equal(settings.get(`${ID}.playerAccessEnabled`).value,false);});
+test('registers module-owned settings',()=>{assert.equal(settings.size,14);assert.deepEqual(settings.get(`${ID}.conditionPickerSize`).value,{});for(const gone of ['exchangeFeePercent','shopsEnabled','shopPurseVote','purseVoteRequired','stashEnabled','stashVoteRequired','electrumEnabled','stashHistory','stashNameMigration','folderNesting'])assert.equal(settings.has(`${ID}.${gone}`),false,`${gone} is Ashen Gate | Merchants' or Party Fund's now (its saved value stays in the world, read by them)`);assert.equal(settings.get(`${ID}.playerAccessEnabled`).value,false);});
 test('publishes working and versioned public Open API',()=>{const api=game.modules.get(ID).api;assert.equal(api.version,VERSION);assert.equal(typeof api.open,'function');});
 test('Player Access conforms to ag-player-access/1',()=>{const s=game.modules.get(ID).api.playerAccess.getState();assert.deepEqual(s,{contract:'ag-player-access/1',moduleId:ID,audience:'player',playerAccessEnabled:false,configurable:true});});
 test('Player Access rejects unauthorized user writes',async()=>{const api=game.modules.get(ID).api.playerAccess;game.user={id:'player',isGM:false};await assert.rejects(api.setEnabled(true),/GM only/);game.user=gm;assert.equal(game.settings.get(ID,'playerAccessEnabled'),false);});
@@ -75,15 +75,6 @@ test('an active Group Check shows in the one Rolls tab (old ids map there) and t
  await game.settings.set(ID,'activeSession',s);
  const app=await game.modules.get(ID).api.open();
  for(const old of ['checks','rolls']){app.tab=old;const html=await app._renderHTML();assert.equal(app.tab,'rolls');assert.ok(html.includes('ONLY GROUP'));assert.ok(html.includes('Group Check'));assert.ok(!html.includes('Start Rolls'));assert.ok(html.includes('Another active interaction is in progress'));}
-});
-test('party stash stays hidden to players while the GM has it turned off, even with Observer permission',async()=>{
- const player=game.users.find(u=>u.id==='player');
- const stash={id:'stash',name:'SECRET STASH',type:'npc',getFlag:()=>true,items:[{name:'GM PRIVATE ITEM',system:{quantity:1}}],testUserPermission:()=>true};
- game.actors.push(stash);game.user=player;await game.settings.set(ID,'playerAccessEnabled',true);
- const app=await game.modules.get(ID).api.open();app.tab='inventory';
- const html=await app._renderHTML();assert.ok(html.includes('turned the party stash off'));assert.ok(!html.includes('GM PRIVATE ITEM'));assert.ok(!html.includes('Create Party Stash'));
- await assert.rejects(game.modules.get(ID).api.stash.open(),/turned the party stash off/);
- game.user=gm;
 });
 test('RollTables with document results are drawn with Foundry draw and linked',async()=>{
  let drew=0,opts=null;

@@ -62,10 +62,10 @@ test('bad users are not Test players', () => {
 });
 
 // ---- Utilities: launcher, socket handlers and stash follow the effective Player Access ----
-test('Utilities wiring: the launcher, socket handlers and stash all use accessFor', () => {
+test('Utilities wiring: the launcher and socket handlers all use accessFor', () => {
   const main = fs.readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8');
   assert.match(main, /const permitted=\(\)=>isGM\(\)\|\|accessFor\(\);/);
-  assert.equal((main.match(/!accessFor\(user\)/g) ?? []).length, 4, 'canChangeActor, remove-status, apply-status, stash gate');
+  assert.equal((main.match(/!accessFor\(user\)/g) ?? []).length, 3, 'canChangeActor, remove-status, apply-status');
   assert.match(main, /playerAccess:isGM\(\)\|\|accessFor\(\),controllers/);
   assert.match(main, /playerAccessEnabled:game\.settings\.get\(ID,'playerAccessEn/, 'getState keeps reading the world setting');
 });

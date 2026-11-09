@@ -14,7 +14,7 @@ globalThis.Hooks = {once: (k, fn) => handlers.once.set(k, fn), on: (k) => { hook
 globalThis.CONFIG = {DND5E: {skills: {}}, statusEffects: []};
 const M = await import('../scripts/main.mjs');
 handlers.once.get('init')();
-settings.set(`${ID}.features`, {value: Object.fromEntries(['groupRolls', 'rollTables', 'conditions', 'stashFund', 'itemTips'].map(k => [k, false]))});
+settings.set(`${ID}.features`, {value: Object.fromEntries(['groupRolls', 'rollTables', 'conditions'].map(k => [k, false]))});
 handlers.once.get('ready')();
 const api = () => game.modules.get(ID).api;
 test('only the base api and module hooks remain', () => {
@@ -26,7 +26,7 @@ test('only the base api and module hooks remain', () => {
 test('the GM opens an empty window with GM Setup only', async () => {
   const app = await api().open(); const html = await app._renderHTML();
   assert.equal(app.tab, 'setup'); assert.ok(html.includes('data-tab="setup"') && !html.includes('data-tab="rolls"') && !html.includes('data-tab="inventory"'));
-  assert.ok(html.includes('data-feature="stashFund"')); assert.ok(!html.includes('data-feature="shops"'), 'Shops is no longer a Utilities feature'); assert.ok(!html.includes('Condition controllers') && !html.includes('Shopping'));
+  assert.ok(html.includes('data-feature="conditions"')); assert.ok(!html.includes('data-feature="stashFund"'), 'the stash is Party Fund\'s, not a Utilities feature'); assert.ok(!html.includes('data-feature="shops"'), 'Shops is no longer a Utilities feature'); assert.ok(!html.includes('Condition controllers') && !html.includes('Shopping'));
 });
 test('a player sees an empty state, not a crash', async () => {
   game.user = player; await game.settings.set(ID, 'playerAccessEnabled', true);

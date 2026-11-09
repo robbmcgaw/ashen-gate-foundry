@@ -60,10 +60,9 @@ test('a forged receipt or GM-only message from a player is ignored; a player nev
   assert.equal(settled, 'real');
   // a request type is never handled by a player client
   emitted.length = 0; await S.onSocket({type: 'apply-status', requestId: 'x', userId: 'p2'}, 'p2'); assert.equal(emitted.length, 0);
-  // a vote request / close / presented ping from a player is ignored
+  // a GM-only message from a player is ignored; the vote handlers went with the stash to the Party Fund
   game.user = p2; assert.equal(S.fromGM('p1'), false); assert.equal(S.fromGM('gm'), true);
-  const shown = []; // the prompt is built by the real handler; a forged one must not reach it
-  assert.doesNotThrow(() => S.pollHandlers['stash-poll-closed']({pollId: 'x'}, 'p1'));
+  assert.deepEqual(Object.keys(S.pollHandlers), [], 'Utilities asks the party nothing any more');
 });
 test('audit: every game.socket emit in Utilities names its recipients, and the message types are exactly these', () => {
   const dir = new URL('../scripts/', import.meta.url); const found = [];
@@ -77,10 +76,10 @@ test('audit: every game.socket emit in Utilities names its recipients, and the m
   for (const m of all.matchAll(/emitTo\(\{(?:\.\.\.data,)?type:'([a-z-]+)'/g)) types.add(m[1]);
   for (const m of all.matchAll(/emitTo\(\{\.\.\.data,type,/g)) types.add('(requests)');
   for (const m of all.matchAll(/emit\(SOCKET,\{type:'([a-z-]+)'/g)) types.add(m[1]);
-  assert.deepEqual([...types].sort(), ['(requests)', 'receipt', 'stash-poll-closed', 'stash-vote', 'stash-vote-request']);
+  assert.deepEqual([...types].sort(), ['(requests)', 'receipt']);
 });
-test('version 0.50.3, docs', () => {
+test('version 0.51.0, docs', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
-  assert.equal(JSON.parse(read('../module.json')).version, '0.50.3'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.50\.3\/ashen-gate-utilities\.zip$/);
-  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.50\.3'/); assert.match(read('../CHANGELOG.md'), /^## 0\.50\.3/); assert.ok(read('../README.md').includes('Socket messages'));
+  assert.equal(JSON.parse(read('../module.json')).version, '0.51.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.51\.0\/ashen-gate-utilities\.zip$/);
+  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.51\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.51\.0/); assert.ok(read('../README.md').includes('Socket messages'));
 });

@@ -25,7 +25,8 @@ test('none of the Combat Rolls files, settings or hooks remain',()=>{
 });
 test('the api has every group it had, and none for the panel',()=>{
   const api=game.modules.get(ID).api;
-  for(const g of ['conditions','stash','rolls','embed','currency','gold','playerAccess','awardGold','undoGoldAward'])assert.ok(api[g]!==undefined,g);
+  for(const g of ['conditions','rolls','playerAccess'])assert.ok(api[g]!==undefined,g);
+  for(const g of ['stash','embed','currency','gold','awardGold','undoGoldAward'])assert.equal(api[g],undefined,`${g} is Party Fund's now (a deprecated shim appears only while Party Fund is active)`);
   assert.equal(api.combatRolls,undefined);
   assert.equal(api.purse,undefined); assert.equal(api.shops,undefined);
 });
@@ -36,5 +37,5 @@ test('GM Setup points to the new module only while it is not active',()=>{
   assert.match(src,/combatRollsPointer=\(\)=>combatRollsActive\(\)\?'':/);
 });
 test('the docs say where the panel went',()=>{
-  assert.match(read('../README.md'),/ashen-gate-combat-rolls/); assert.match(read('../CHANGELOG.md'),/^## 0\.50\.3/); assert.equal(JSON.parse(read('../module.json')).version,'0.50.3');
+  assert.match(read('../README.md'),/ashen-gate-combat-rolls/); assert.match(read('../CHANGELOG.md'),/^## 0\.51\.0/); assert.equal(JSON.parse(read('../module.json')).version,'0.51.0');
 });

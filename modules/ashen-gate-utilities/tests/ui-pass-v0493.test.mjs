@@ -13,7 +13,7 @@ test('Roll Tables: no tables gives an explanation instead of a blank select', ()
   assert.match(src, /tables\.length\?`<label class="ag-field">Foundry RollTable<select id="agu-table">/);
 });
 test('buttons that open a dialog end with an ellipsis; Apply names what it applies', () => {
-  assert.match(src, /btn\('gold-award','Award Gold…'/);
+  assert.doesNotMatch(src, /btn\('gold-award'/, 'Award Gold moved to the Party Fund');
   assert.match(src, /btn\('add-status','Apply condition'/);
   assert.match(src, /Send drawn results automatically/);
 });

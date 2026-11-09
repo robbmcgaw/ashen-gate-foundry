@@ -1,4 +1,4 @@
-// 0.46.0 GM Setup > Features with Conditions and Item tooltips saved OFF before the reload. Mocked Foundry: logic, not the live window.
+// 0.46.0 GM Setup > Features with Conditions saved OFF before the reload (and a retired Party stash switch kept). Mocked Foundry: logic, not the live window.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ID} from '../scripts/core.mjs';
@@ -16,23 +16,24 @@ globalThis.Hooks = {once: (k, fn) => handlers.once.set(k, fn), on: (k, fn) => { 
 globalThis.CONFIG = {DND5E: {skills: {}}, statusEffects: []};
 const M = await import('../scripts/main.mjs');
 handlers.once.get('init')();
-// Saved data that must survive: condition settings and a stash history entry.
+// Saved data that must survive: condition settings and the stash history entry Party Fund adopts.
 const keep = {conditionIcons: {prone: 'x.webp'}, conditionUnlocks: {pc1: true}, stashHistory: [{id: 'h1'}]};
 for (const [k, v] of Object.entries(keep)) settings.set(`${ID}.${k}`, {value: v});
-settings.set(`${ID}.features`, {value: {conditions: false, itemTips: false, bogus: true}});
+settings.set(`${ID}.features`, {value: {conditions: false, stashFund: false, bogus: true}});
 writes.length = 0;
 handlers.once.get('ready')();
 const api = () => game.modules.get(ID).api;
 
 test('OFF features install nothing: no hooks, no api group, no socket handler, no Dock entry', () => {
   for (const ev of ['updateActor', 'createActiveEffect', 'updateActiveEffect', 'deleteActiveEffect']) assert.ok(!hookLog.includes(ev), ev);
-  for (const ev of ['createItem', 'dropActorSheetData', 'createChatMessage']) assert.ok(hookLog.includes(ev), ev);
+  assert.ok(hookLog.includes('createChatMessage'), 'Group rolls is on');
+  for (const ev of ['createItem', 'updateItem', 'deleteItem', 'dropActorSheetData']) assert.ok(!hookLog.includes(ev), `${ev}: the stash hooks are the Party Fund's`);
   assert.equal(api().conditions, undefined);
-  for (const g of ['stash', 'embed', 'gold', 'rolls', 'awardGold']) assert.ok(api()[g], g);
+  assert.ok(api().rolls);
+  for (const g of ['stash', 'embed', 'gold', 'currency', 'awardGold', 'undoGoldAward']) assert.equal(api()[g], undefined, `${g}: no Party Fund, no shim`);
   assert.equal(M.__socket.gmHandlers['remove-status'], undefined); assert.equal(M.__socket.gmHandlers['apply-status'], undefined);
-  assert.equal(typeof M.__socket.gmHandlers['stash-deposit'], 'function');
-  assert.equal(typeof M.__socket.pollHandlers['stash-vote'], 'function');
-  assert.equal(M.__features.isInstalled('conditions'), false); assert.equal(M.__features.isInstalled('itemTips'), false);
+  assert.equal(M.__socket.gmHandlers['stash-deposit'], undefined); assert.deepEqual(Object.keys(M.__socket.pollHandlers), []);
+  assert.equal(M.__features.isInstalled('conditions'), false); assert.equal(M.__features.isInstalled('stashFund'), false, 'not a feature any more');
   assert.deepEqual(dockEntriesFor(game.settings.get(ID, 'features')).map(e => e.id), ['utilities']);
   assert.deepEqual(dockEntriesFor({}).map(e => e.id), DOCK_ENTRIES.map(e => e.id));
 });
@@ -55,15 +56,18 @@ test('the GM sees the Conditions tab and its Setup section gone, Features listed
   game.user = gm; const app = await api().open(); app.tab = 'setup';
   const html = await app._renderHTML();
   assert.ok(html.includes('Features') && html.includes('data-feature="conditions"'));
-  assert.ok(!html.includes('data-tab="conditions"')); assert.ok(html.includes('data-tab="inventory"'));
+  assert.ok(!html.includes('data-tab="conditions"')); assert.ok(!html.includes('data-tab="inventory"'));
   assert.ok(!html.includes('Condition controllers'));
   const box = id => new RegExp(`data-feature="${id}" data-setup-field (checked)?`).exec(html)?.[1];
-  assert.equal(box('conditions'), undefined); assert.equal(box('stashFund'), 'checked'); assert.equal(box('itemTips'), undefined);
+  assert.equal(box('conditions'), undefined); assert.equal(box('groupRolls'), 'checked');
+  assert.ok(!html.includes('data-feature="stashFund"') && !html.includes('data-feature="itemTips"'));
+  assert.match(html, /data-moved-pointer="ashen-gate-party-fund"[\s\S]*Ashen Gate \| Party Fund[\s\S]*Install and enable it/, 'one line says where the stash went');
 });
-test('the stash is unaffected: its tab renders and the stash api works', async () => {
-  const app = await api().open();
-  for (const tab of ['inventory']) { app.tab = tab; const html = await app._renderHTML(); assert.equal(app.tab, tab); assert.ok(html.length > 500); }
-  assert.equal(typeof api().stash.isEnabled(), 'boolean');
+test('the stash is not a Utilities tab: the old inventory tab falls back, the api has no stash group, and the stash settings are not touched', async () => {
+  const app = await api().open(); app.tab = 'inventory'; const html = await app._renderHTML();
+  assert.equal(app.tab, 'rolls'); assert.ok(!html.includes('Party Inventory'));
+  assert.equal(api().stash, undefined);
+  assert.deepEqual(game.settings.get(ID, 'stashHistory'), keep.stashHistory, 'the history is Party Fund\'s to adopt, here untouched');
 });
 test('the features api is GM only (list and set) and validates', async () => {
   game.user = player;
@@ -72,12 +76,12 @@ test('the features api is GM only (list and set) and validates', async () => {
   game.user = gm;
   const list = api().features.list();
   assert.equal(api().features.contract, 'ag-utilities-features/1');
-  assert.deepEqual(list.map(f => [f.id, f.enabled, f.active]), [['groupRolls', true, true], ['rollTables', true, true], ['conditions', false, false], ['stashFund', true, true], ['itemTips', false, false]]);
+  assert.deepEqual(list.map(f => [f.id, f.enabled, f.active]), [['groupRolls', true, true], ['rollTables', true, true], ['conditions', false, false]]);
   await assert.rejects(api().features.set('nope', true), /Unknown feature/);
   await assert.rejects(api().features.set('conditions', 'yes'), /Boolean required/);
   const r = await api().features.set('conditions', true);
   assert.equal(r.changed, true);
-  assert.deepEqual(game.settings.get(ID, 'features'), {conditions: true, itemTips: false}, 'unknown keys are dropped on save, others kept');
+  assert.deepEqual(game.settings.get(ID, 'features'), {conditions: true, stashFund: false}, 'unknown keys are dropped on save; the retired Party stash switch is kept for Party Fund to read');
 });
 test('a switched-on feature waits for a reload: still not installed, marked as pending', async () => {
   assert.equal(api().conditions, undefined);
