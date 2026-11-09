@@ -294,7 +294,7 @@ export function areaShortcuts(loc) {
 }
 
 /**
- * deps: {isGM(), playerTravel() -> is Travel for players on?, read() -> the public setting, write(object) -> Promise,
+ * deps: {isGM(), playerTravel() -> is Travel for players on?, playerAccess?(user = this client's user) -> Player Access as that user sees it (Test players count), read() -> the public setting, write(object) -> Promise,
  *        readSecret() -> the GM-only object (GM clients only), writeSecret(object) -> Promise, actors() -> party character Actors, mountItems?(actor),
  *        announce?(text), sendDeclare?(action) -> Promise (a player's client asks the primary GM's client), id?(),
  *        locations?() -> the GM's normalized Location records (GM clients only; 0.40.0: areas, persistent conditions, shortcuts)}.
@@ -304,7 +304,15 @@ export function createOverland(deps) {
   const gm = () => deps.isGM() === true;
   const enabled = () => deps.playerTravel?.() === true;
   const requireGM = () => { if (!gm()) throw new Error('Only the GM can use Travel.'); };
-  const requireView = () => { if (!gm() && !enabled()) throw new Error('Travel is not open to players. Ask your GM to turn on Travel for players.'); };
+  // Player Access as `user` sees it (main.mjs: the world setting, or a Test player). Travel lives in the Codex, so with the Codex hidden from a player their
+  // Travel calls are refused too, here and on the GM's client for socket requests. A host that does not supply the check keeps the old behaviour.
+  const access = user => { try { return typeof deps.playerAccess === 'function' ? deps.playerAccess(user) === true : true; } catch { return false; } };
+  const HIDDEN = 'The Codex is hidden from players right now.';
+  const requireView = () => {
+    if (gm()) return;
+    if (!access()) throw new Error(HIDDEN);
+    if (!enabled()) throw new Error('Travel is not open to players. Ask your GM to turn on Travel for players.');
+  };
   let queue = Promise.resolve();
   const serial = fn => { const run = queue.then(fn, fn); queue = run.catch(() => {}); return run; };
   const stored = () => joinState(deps.read(), deps.readSecret());
@@ -430,6 +438,7 @@ export function createOverland(deps) {
     /** The primary GM's client, for a player's request (the socket handler has already matched the sender): the same rules again. */
     async receiveDeclare(user, action) {
       requireGM();
+      if (!access(user)) throw new Error(HIDDEN);
       if (!enabled()) throw new Error('Travel is not open to players.');
       return serial(async () => { await commit(addRequest({...stored(), pathfinderName: nameOfUser(stored().pathfinder)}, user, action)); return {requested: true}; });
     },
@@ -452,6 +461,7 @@ export function createOverland(deps) {
     /** The primary GM's client, for a Pathfinder's proposal: the sender must be the Pathfinder and the place must be one that player can see. */
     async receivePropose(user, locId) {
       requireGM();
+      if (!access(user)) throw new Error(HIDDEN);
       if (!enabled()) throw new Error('Travel is not open to players.');
       return serial(async () => {
         const st = stored();

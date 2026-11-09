@@ -37,3 +37,27 @@ test('fix: the secret part always names travelOn and travelList, and an old stor
   assert.equal(joinState({}, {mounted: true}).travelOn, false);
   assert.equal(joinState({}, {travelOn: false, travelList: [{id: 'LOC-TEST-A', key: 'tkabcdefgh1234'}]}).travelOn, false);
 });
+
+test('fix: with Player Access off a player\'s Travel calls are refused in the service and on the GM client; a Test player and the GM are not', async () => {
+  const pub = {v: {}}, access = {on: false, test: new Set(['p3'])};
+  const accessFor = user => access.on || access.test.has(user?.id);
+  const make = (isGM, me) => createOverland({isGM: () => isGM, playerTravel: () => true, playerAccess: user => accessFor(user ?? {id: me}),
+    read: () => structuredClone(pub.v), write: async v => { pub.v = structuredClone(v); }, readSecret: () => ({}), writeSecret: async () => {}, actors: () => [],
+    userId: () => me, sendDeclare: async action => gmSvc.receiveDeclare({id: me, name: `[TEST] ${me}`, isGM: false}, action),
+    sendPropose: async ref => gmSvc.receivePropose({id: me, name: `[TEST] ${me}`, isGM: false}, ref)});
+  const gmSvc = make(true, 'gm'), p1 = make(false, 'p1'), p3 = make(false, 'p3');
+  assert.throws(() => p1.publicState(), /hidden from players/);
+  await assert.rejects(p1.declare('scout'), /hidden from players/);
+  await assert.rejects(p1.propose('LOC-TEST-A'), /hidden from players/);
+  await assert.rejects(gmSvc.receiveDeclare({id: 'p1', name: '[TEST] p1', isGM: false}, 'scout'), /hidden from players/, 'a socket request that skips the player check');
+  await assert.rejects(gmSvc.receivePropose({id: 'p1', name: '[TEST] p1', isGM: false}, 'LOC-TEST-A'), /hidden from players/);
+  assert.equal(p3.publicState().left, 3, 'a Test player counts as Player Access on');
+  await p3.declare('explore');
+  assert.deepEqual(gmSvc.state().requests.map(q => q.userId), ['p3']);
+  assert.equal(gmSvc.publicState().left, 3, 'the GM is never blocked');
+  access.on = true;
+  await p1.declare('scout');
+  assert.deepEqual(gmSvc.state().requests.map(q => q.userId).sort(), ['p1', 'p3']);
+  const old = createOverland({isGM: () => false, playerTravel: () => true, read: () => ({}), write: async () => {}, readSecret: () => ({}), writeSecret: async () => {}, actors: () => []});
+  assert.equal(old.publicState().left, 3, 'a host without the check keeps the old behaviour');
+});

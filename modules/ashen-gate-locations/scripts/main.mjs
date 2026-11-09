@@ -248,7 +248,7 @@ Hooks.once('ready', () => {
   const hubCompanions = () => { const hub = game.modules.get('ashen-gate-character-hub'); return hub?.active && typeof hub.api?.companions === 'function' ? hub.api.companions : null; };
   const travelOn = () => game.settings.get(MODULE_ID, 'travelForPlayers') === true;
   const overland = createOverland({
-    isGM, playerTravel: travelOn, read: () => game.settings.get(MODULE_ID, 'overland'), write: state => game.settings.set(MODULE_ID, 'overland', state),
+    isGM, playerTravel: travelOn, playerAccess: user => playerAccessFor(user ?? game.user), read: () => game.settings.get(MODULE_ID, 'overland'), write: state => game.settings.set(MODULE_ID, 'overland', state),
     readSecret: () => (isGM() ? readOverlandSecret() : {}), writeSecret: writeOverlandSecret, locations: () => (isGM() ? readAll() : []),
     sendDeclare: action => travel.send(action), sendPropose: locId => travel.propose(locId),
     userId: () => game.user?.id ?? '', autoConditions: () => game.settings.get(MODULE_ID, 'travelAutoConditions') === true,
