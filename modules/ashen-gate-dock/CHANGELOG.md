@@ -1,3 +1,7 @@
+## 0.2.18 — 2026-11-09
+
+- **Help rewritten.** Short sections named after what you do, with steps as lists and the same names as the buttons on screen. Players see only their own steps; GM-only parts are marked or left out of the player version, and the how-it-works detail is at the end.
+
 ## 0.2.17 — 2026-11-09
 
 The built-in Ashen table's Utilities button now says what Utilities still does ("group rolls, roll tables and conditions"): the party stash and Award Gold moved to Ashen Gate | Party Fund, whose own Dock entry is the one party button. Tooltip text only; no entry, order or setting changes. Tests are mocked; hover Utilities in the Dock in Forge to see it.

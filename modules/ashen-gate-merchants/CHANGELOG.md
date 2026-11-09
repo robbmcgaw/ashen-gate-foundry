@@ -1,3 +1,7 @@
+## 0.4.1 — 2026-11-09
+
+- **Help rewritten.** Short sections named after what you do, with steps as lists and the same names as the buttons on screen. Players see only their own steps; GM-only parts are marked or left out of the player version, and the how-it-works detail is at the end.
+
 ## 0.4.0 — 2026-11-09
 
 - **For partner modules:** `shops.forActor(actor)` (GM only) gives the shop an Actor runs, with a display summary, and `shops.edit(id)` opens the Merchants window on that shop's editor. The Character Hub's NPC Shop tab uses both.

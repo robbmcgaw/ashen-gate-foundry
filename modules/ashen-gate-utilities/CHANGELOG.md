@@ -1,3 +1,7 @@
+## 0.51.1 — 2026-11-09
+
+- **Help rewritten.** Short sections named after what you do, with steps as lists and the same names as the buttons on screen. Players see only their own steps; GM-only parts are marked or left out of the player version, and the how-it-works detail is at the end.
+
 ## 0.51.0 — 2026-11-09
 
 **The party stash moved to Ashen Gate | Party Fund.** Party Fund 0.3.0 now owns the stash character's items, **Take**, **Add to stash…**, **Delete…**, drag and drop, the stash history, **Award Gold**, the take-out vote, item tooltips and the *Use electrum* switch, in a window with Purse, Items and History tabs. Utilities keeps **Rolls**, **Roll Tables** and **Conditions**.

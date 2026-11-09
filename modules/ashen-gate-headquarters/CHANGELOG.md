@@ -1,3 +1,7 @@
+## 0.21.3 — 2026-11-09
+
+- **Help rewritten.** Short sections named after what you do, with steps as lists and the same names as the buttons on screen. Players see only their own steps; GM-only parts are marked or left out of the player version, and the how-it-works detail is at the end.
+
 ## 0.21.2 — 2026-11-09
 
 **Shared kit 2.6.0: padding, gaps, corners, borders, shadows, text and line sizes now follow personal appearance tokens.**

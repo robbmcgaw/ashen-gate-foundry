@@ -37,5 +37,5 @@ test('GM Setup points to the new module only while it is not active',()=>{
   assert.match(src,/combatRollsPointer=\(\)=>combatRollsActive\(\)\?'':/);
 });
 test('the docs say where the panel went',()=>{
-  assert.match(read('../README.md'),/ashen-gate-combat-rolls/); assert.match(read('../CHANGELOG.md'),/^## 0\.51\.0/); assert.equal(JSON.parse(read('../module.json')).version,'0.51.0');
+  assert.match(read('../README.md'),/ashen-gate-combat-rolls/); assert.match(read('../CHANGELOG.md'),/^## 0\.51\.1/); assert.equal(JSON.parse(read('../module.json')).version,'0.51.1');
 });

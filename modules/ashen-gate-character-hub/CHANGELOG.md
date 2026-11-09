@@ -1,3 +1,7 @@
+## 0.78.1 — 2026-11-09
+
+- **Help rewritten.** Short sections named after what you do, with steps as lists and the same names as the buttons on screen. Players see only their own steps; GM-only parts are marked or left out of the player version, and the how-it-works detail is at the end.
+
 ## 0.78.0 — 2026-11-09
 
 - **Shop tab on the NPC sheet (GM).** A creature that runs a shop in Ashen Gate | Merchants (one of the shop's Merchant actors (tokens)) gets a GM-only **Shop** tab: the shop, whether it is shown to players, merchant, place, the merchant's coins, whether it buys from players, and every item with its price, stock and Hidden mark. **Edit shop…** opens that shop's editor in Merchants; **Open shop** (while the shop is shown) opens it as players see it. Players never get the tab. Needs Merchants 0.4.0.

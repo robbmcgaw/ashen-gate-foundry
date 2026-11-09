@@ -1,3 +1,7 @@
+## 0.50.1 — 2026-11-09
+
+- **Help rewritten.** Short sections named after what you do, with steps as lists and the same names as the buttons on screen. Players see only their own steps; GM-only parts are marked or left out of the player version, and the how-it-works detail is at the end.
+
 ## 0.50.0 — 2026-11-09
 
 - Two public calls for partner modules (Downtime uses them): `professionCheck(actor, professionId)` gives the check this Ledger would offer for a profession (the same tool or skill as crafting, following the GM's Check mapping), and `grantRecipe(actor, recipeId)` (GM only) adds a recipe to a character's known recipes without a recipe Item. Feature-detect both.

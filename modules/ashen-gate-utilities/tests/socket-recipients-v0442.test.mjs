@@ -80,6 +80,6 @@ test('audit: every game.socket emit in Utilities names its recipients, and the m
 });
 test('version 0.51.0, docs', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
-  assert.equal(JSON.parse(read('../module.json')).version, '0.51.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.51\.0\/ashen-gate-utilities\.zip$/);
-  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.51\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.51\.0/); assert.ok(read('../README.md').includes('Socket messages'));
+  assert.equal(JSON.parse(read('../module.json')).version, '0.51.1'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.51\.1\/ashen-gate-utilities\.zip$/);
+  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.51\.1'/); assert.match(read('../CHANGELOG.md'), /^## 0\.51\.1/); assert.ok(read('../README.md').includes('Socket messages'));
 });

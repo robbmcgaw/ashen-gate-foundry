@@ -26,9 +26,9 @@ async function world() {
   game.user = gm;
   access = true; thingsOn = true; settings = {};
   const items = new Map([[SWORD.uuid, SWORD], [LAMP.uuid, LAMP]]);
-  const mod = {version: '0.59.0', active: true};
+  const mod = {version: '0.59.1', active: true};
   const playerIds = () => [player.id, p2.id, p3.id];
-  mod.api = createApi({version: '0.59.0', isGM: () => game.user.isGM, playerAccessEnabled: () => access, thingsForPlayers: () => thingsOn, setPlayerAccess: async v => { access = v; },
+  mod.api = createApi({version: '0.59.1', isGM: () => game.user.isGM, playerAccessEnabled: () => access, thingsForPlayers: () => thingsOn, setPlayerAccess: async v => { access = v; },
     readAll, writeAll, readViews, placeNote, open: () => {}, openLocation: () => {}, playerIds,
     things: {readAll: readThings, writeAll: writeThings, readViews: readThingViews, playerIds, resolveItem: async uuid => items.get(uuid) ?? null,
       canOpen: uuid => itemAccess(uuid, game.user, {fromUuidSync: u => items.get(u)}), open: async () => {}}});
@@ -422,8 +422,8 @@ test('players are still refused every Things write in the API, new methods inclu
 
 test('the window source: the module is 0.58.1 everywhere', () => {
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.59.0'); assert.match(m.download, /ashen-gate-locations-v0\.59\.0\/ashen-gate-locations\.zip$/);
-  assert.match(fs.readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8'), /const VERSION = '0\.59\.0'/);
+  assert.equal(m.version, '0.59.1'); assert.match(m.download, /ashen-gate-locations-v0\.59\.1\/ashen-gate-locations\.zip$/);
+  assert.match(fs.readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8'), /const VERSION = '0\.59\.1'/);
 });
 
 // ---------- 0.55.1: the editor tidying its HTML is not an edit ----------

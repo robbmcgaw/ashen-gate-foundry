@@ -27,9 +27,9 @@ async function world() {
   game.users = [gm, player, p2, p3];
   game.user = gm;
   const items = new Map([[SWORD.uuid, SWORD]]);
-  const mod = {version: '0.59.0', active: true};
+  const mod = {version: '0.59.1', active: true};
   const playerIds = () => [player.id, p2.id, p3.id];
-  mod.api = createApi({version: '0.59.0', isGM: () => game.user.isGM, playerAccessEnabled: () => access, setPlayerAccess: async v => { access = v; },
+  mod.api = createApi({version: '0.59.1', isGM: () => game.user.isGM, playerAccessEnabled: () => access, setPlayerAccess: async v => { access = v; },
     readAll, writeAll, readViews, placeNote, open: () => {}, openLocation: () => {}, playerIds,
     things: {readAll: readThings, writeAll: writeThings, readViews: readThingViews, playerIds, resolveItem: async uuid => items.get(uuid) ?? null,
       canOpen: uuid => itemAccess(uuid, game.user, {fromUuidSync: u => items.get(u)}), open: async () => {}}});

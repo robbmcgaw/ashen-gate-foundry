@@ -1,3 +1,7 @@
+## 0.3.1 — 2026-11-09
+
+- **Help rewritten.** Short sections named after what you do, with steps as lists and the same names as the buttons on screen. Players see only their own steps; GM-only parts are marked or left out of the player version, and the how-it-works detail is at the end.
+
 ## 0.3.0 — 2026-11-09
 
 **The party stash moved here from Utilities: Party Fund is now the one place for the purse and the stash.** The window has three tabs: **Purse** (what was the Party Fund tab), **Items** (what was Utilities → Party Inventory → Items) and **History** (the coin log and the item history in one list with a Show filter of All, Coins or Items). The item stash is called the **stash** everywhere (Add to stash…, Stash on for players, the Hub's Stash view).

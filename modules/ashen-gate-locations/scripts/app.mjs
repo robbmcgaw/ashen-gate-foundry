@@ -2763,6 +2763,7 @@ export class LocationsApp extends Base {
       topic('Places: map pins and the location card', [
         '<strong>Place on Scene</strong> (editor head), or drag a place from the list onto the map, adds a Map Note.',
         '<strong>Location card:</strong> double-click the note. It shows the banner, name, details and description revealed so far (a place with no image uses its first linked scene\'s art; switch the <em>Image</em> eye off to hide it). <strong>GM view</strong> adds the GM-only parts. <strong>Open in Codex…</strong> opens the full entry. Close it with Esc, the close button, a click elsewhere or another double-click.',
+        '<strong>Travel</strong> on the card views the place\'s linked scene (<strong>Travel to scene…</strong> when there are several). Only you move. Players get it only for a Revealed place with a scene set for travel.',
         'Each user can make a double-click open the Codex instead: <em>Configure Settings &rarr; Ashen Gate | Codex &rarr; Open options…</em>.',
         'Until a place is Revealed its pin shows the unidentified label and image, and the label is always drawn under it.',
         '<strong>Placeable on a map:</strong> untick it for places that only group others. They are left out of Place on Scene and dragging unless <em>Show representative-only too</em> (in <strong>Filters</strong>) is ticked.',
@@ -2890,7 +2891,7 @@ export class LocationsApp extends Base {
           'A <strong>Shops</strong> card appears when your GM has shown you a shop at that place. <strong>Open shop</strong> opens it.',
           'A place marked <i class="fa-solid fa-user-lock"></i> is known only to some players. If your GM allows it, <em>Share with…</em> lets other players see it (a GM must be connected).']),
         topic('On the map', [
-          'Double-click a place\'s pin for a quick card with what you know. <strong>Open in Codex…</strong> opens the full entry.',
+          'Double-click a place\'s pin for a quick card with what you know. <strong>Open in Codex…</strong> opens the full entry; <strong>Travel</strong> takes only you to its scene, when the GM has set one for travel.',
           'An unidentified pin always shows its label.',
           '<strong>Travel:</strong> where your GM allows it, right-click a pin (or a row in the list), or use the <strong>Travel</strong> button under the place\'s name, to view its scene. Only you move.']),
         topic('People', [

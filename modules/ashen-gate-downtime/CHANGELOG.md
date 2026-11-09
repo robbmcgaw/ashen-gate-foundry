@@ -1,3 +1,7 @@
+## 0.5.1 — 2026-11-09
+
+- **Help rewritten.** Short sections named after what you do, with steps as lists and the same names as the buttons on screen. Players see only their own steps; GM-only parts are marked or left out of the player version, and the how-it-works detail is at the end.
+
 ## 0.5.0 — 2026-11-09
 
 **Crafting, Research and Scribing are standard activities.** Their name, description and who pays stay yours to edit; what they do is built in. Working and your own activities are unchanged.

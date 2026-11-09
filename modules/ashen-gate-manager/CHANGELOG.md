@@ -1,3 +1,7 @@
+## 0.118.3 — 2026-11-09
+
+- **Help rewritten.** Short sections named after what you do, with steps as lists and the same names as the buttons on screen. Players see only their own steps; GM-only parts are marked or left out of the player version, and the how-it-works detail is at the end.
+
 ## 0.118.2 — 2026-11-09
 
 **Standard is back, and it is the default again.** The original Ashen Gate look (warm gold on charcoal) returns as **Ashen Gate — Standard**, first in the My Appearance skin list and the world default. It is the shared kit's own look: no stylesheet or fonts of its own, so every My Appearance slider and switch (text size, spacing, control height, corners, borders, shadows, line height, letter spacing, Contrast boost, reduced motion) works on it exactly as on the other skins. Its dark mode is the original Standard (one colour is a step lighter: the red, #e1827b instead of #e0817a, so it reads 4.5:1 on its own pale-red fill like every skin's); its light mode is the old Parchment palette (light parchment with ink and bronze), so Light, Dark and Match system all work. The id is the original `ag-default`, so a world or a person that chose Standard before 0.117.0 gets it back with no change to their setting. Tiles, Pane, Hairline, Chrome 98, Slab and Broadsheet stay as they are. The retired Parchment, High Contrast and Moss Plum ids now fall back to Standard. No world data changes. Tests are mocked; check it in Forge: open My Appearance, pick Standard, try Light, Dark and a few sliders.

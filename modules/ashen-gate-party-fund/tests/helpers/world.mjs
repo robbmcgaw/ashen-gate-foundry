@@ -27,7 +27,7 @@ export function buildWorld({stashFlags = {[ID]: {partyStash: true}}, withStash =
   const wren = mkActor('pcA', '[TEST] Wren', 'alice', {}, {cp: 0, sp: 0, ep: 0, gp: 20, pp: 0}), ash = mkActor('pcB', '[TEST] Ash', 'bob', {}, {cp: 0, sp: 0, ep: 0, gp: 5, pp: 0});
   const users = [gm, alice, bob]; users.get = id => users.find(u => u.id === id);
   const actors = [...(withStash ? [stash] : []), wren, ash]; actors.get = id => actors.find(a => a.id === id);
-  const mods = new Map([[ID, {id: ID, active: true, version: '0.3.0'}], ...modules]);
+  const mods = new Map([[ID, {id: ID, active: true, version: '0.3.1'}], ...modules]);
   let socketFn = null;
   globalThis.HTMLElement = class {};
   globalThis.foundry = {utils: {randomID: () => `rid${Math.random().toString(36).slice(2, 14)}`}, applications: {api: {ApplicationV2: class { constructor(o) { this.options = o; this.rendered = false; } async render() { this.rendered = true; return this; } async close() { this.rendered = false; } }}}};

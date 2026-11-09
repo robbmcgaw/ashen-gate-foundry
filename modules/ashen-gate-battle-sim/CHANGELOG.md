@@ -1,3 +1,7 @@
+## 0.11.7 — 2026-11-09
+
+- **Help rewritten.** Short sections named after what you do, with steps as lists and the same names as the buttons on screen. Players see only their own steps; GM-only parts are marked or left out of the player version, and the how-it-works detail is at the end.
+
 ## 0.11.6 — 2026-11-09
 
 The optional Battle Ledger look follows Manager's default skin again: it shows when General Manager is absent or on **Standard** (`ag-default`, the default again in Manager 0.118.2), and yields to any other skin, as before 0.117.0. No setting changes.

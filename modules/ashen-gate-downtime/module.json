@@ -2,7 +2,7 @@
   "id": "ashen-gate-downtime",
   "title": "Ashen Gate | Downtime",
   "description": "Downtime periods with one slot per day for each character. The GM sets a period and presents it, players fill their slots with activities, the GM approves and resolves them, and results reach each player in a pop-up when released. Works on its own with the dnd5e system.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "authors": [
     {
       "name": "Ashen Gate project"
@@ -34,5 +34,5 @@
   "readme": "README.md",
   "url": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry",
   "manifest": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-downtime/module.json",
-  "download": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/releases/ashen-gate-downtime-v0.5.0/ashen-gate-downtime.zip"
+  "download": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/releases/ashen-gate-downtime-v0.5.1/ashen-gate-downtime.zip"
 }

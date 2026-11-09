@@ -131,6 +131,6 @@ test('right corners: the Dock sets right:auto so a Manager right offset never ov
 
 test('version: 0.2.7 in module.json (version and download), package.json and config', async () => {
   const mod = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')), pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(mod.version, '0.2.17'); assert.equal(pkg.version, '0.2.17'); assert.match(mod.download, /ashen-gate-dock-v0\.2\.17\/ashen-gate-dock\.zip$/);
-  assert.equal((await import('../scripts/config.js')).VERSION, '0.2.17');
+  assert.equal(mod.version, '0.2.18'); assert.equal(pkg.version, '0.2.18'); assert.match(mod.download, /ashen-gate-dock-v0\.2\.18\/ashen-gate-dock\.zip$/);
+  assert.equal((await import('../scripts/config.js')).VERSION, '0.2.18');
 });

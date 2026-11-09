@@ -108,5 +108,5 @@ test('End & Record files the roll in History; pre-0.9 history entries still rend
  assert.ok(html.includes('[TEST] New')&&html.includes('Group Check · No Result'));
 });
 test('public API keeps the same names (no start/request functions existed to wrap; 0.10.0 adds purse, 0.12.0 embed, 0.13.0 rolls, 0.13.2 currency, 0.49.0 drops purse and shops, 0.51.0 drops stash, embed, currency and gold: Ashen Gate | Party Fund and Ashen Gate | Merchants have them now)',()=>{
- assert.deepEqual(Object.keys(api()).sort(),['canOpenTab','conditions','contract','features','open','openTab','playerAccess','rolls','version'], '0.51.0: stash, embed, currency, gold, awardGold and undoGoldAward are Ashen Gate | Party Fund\'s (a deprecated shim forwards them while Party Fund is active)');
+ assert.deepEqual(Object.keys(api()).sort(),['canOpenTab','conditions','contract','features','open','openTab','playerAccess','rolls','version'], '0.51.1: stash, embed, currency, gold, awardGold and undoGoldAward are Ashen Gate | Party Fund\'s (a deprecated shim forwards them while Party Fund is active)');
 });

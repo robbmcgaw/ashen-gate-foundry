@@ -1,3 +1,7 @@
+## 0.59.1 — 2026-11-09
+
+- **Help rewritten.** Short sections named after what you do, with steps as lists and the same names as the buttons on screen. Players see only their own steps; GM-only parts are marked or left out of the player version, and the how-it-works detail is at the end.
+
 ## 0.59.0 — 2026-11-09
 
 - **Travel from the map.** The location card that opens from a pin now has a **Travel** button (or **Travel to scene…** when there are several) whenever you can go to that place's scene: for a player, a Revealed place with a scene set for travel, the same rule as Travel in the Codex. Only you move; the card closes when the scene changes.
