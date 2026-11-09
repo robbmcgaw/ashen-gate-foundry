@@ -114,7 +114,7 @@ test('css: in the narrow layout the tab row is sticky, opaque, ruled and below m
   const r = rule('.agch-app .agch-railcol');
   assert.match(r, /position: sticky; top: 0;/);
   assert.match(r, /background: var\(--agch-bg\)/);
-  assert.match(r, /border-bottom: 1px solid var\(--ag-border\)/);
+  assert.match(r, /border-bottom: var\(--ag-border-w\) solid var\(--ag-border\)/); // kit 2.6.0 border-width token
   const z = Number(/z-index: (\d+)/.exec(r)?.[1]);
   assert.ok(z >= 5 && z < 20, `above the list bands (5) and below menus/popovers (20), got ${z}`);
   assert.match(rule('.agch-app .agch-rail {'), /overflow-x: auto/);
