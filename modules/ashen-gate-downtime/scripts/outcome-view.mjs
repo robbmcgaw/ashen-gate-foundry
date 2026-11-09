@@ -8,6 +8,28 @@ const field = (label, control, hint = '') => `<label class="ag-field"><span>${es
  * c: {request: {name, actorName}, draft: {text, goldAmount, goldTo, items: [{uuid, name, quantity, include}], search}, hits: [{uuid, name, type}],
  *     canFund, error, dirty}
  */
+/** The result step of a standard activity: Craft now (Ledger), Give recipe and Award XP (Research), Add spell to sheet (Scribing). */
+export function standardStepHtml(r) {
+  const a = r.actions ?? {}, rows = [];
+  const done = text => `<span class="ag-badge ag-badge--ok">${esc(text)}</span>`;
+  if (r.recipeId) rows.push(`<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">Craft ${esc(r.what)}</span><span class="ag-row__meta">The Profession Ledger uses the materials, makes the item and offers its XP.</span></span>
+    <span class="ag-row__end">${a.crafted ? done(a.crafted) : btn('std-craft', 'Craft now…', {kind: 'sm', aria: `Craft ${r.what} for ${r.actorName}`})}</span></li>`);
+  if (r.professionId) {
+    const passed = r.check?.success === true;
+    const meta = !r.check ? 'Set the DC with Adjust… first.' : r.check.total === null ? `${r.check.text}. A recipe can be given once the check succeeds.` : r.check.text;
+    rows.push(`<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(r.profession)} research</span><span class="ag-row__meta">${esc(meta)}</span></span>
+      <span class="ag-row__end">${a.recipe ? done(`Given: ${a.recipe}`) : btn('std-recipe', 'Give recipe…', {kind: 'sm', disabled: !passed, aria: `Give a ${r.profession} recipe to ${r.actorName}`})}${a.xp ? done(`${a.xp} XP awarded`) : btn('std-xp', 'Award XP…', {kind: 'sm', aria: `Award ${r.profession} XP to ${r.actorName}`})}</span></li>`);
+  }
+  if (r.spellUuid) {
+    const ok = r.useScroll || r.check?.success === true;
+    const meta = r.useScroll ? 'From a scroll: no check. The scroll is used up.' : r.check ? r.check.text : 'Set the DC with Adjust… first.';
+    rows.push(`<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">Scribe ${esc(r.spell)}</span><span class="ag-row__meta">${esc(meta)}</span></span>
+      <span class="ag-row__end">${a.spell ? done(a.scroll ? 'Added, scroll used' : 'Added to the sheet') : btn('std-spell', 'Add spell to sheet…', {kind: 'sm', disabled: !ok, aria: `Add ${r.spell} to ${r.actorName}`})}</span></li>`);
+  }
+  if (!rows.length) return '';
+  return `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Activity</h3><span class="ag-badge">Applies now</span></div><ul class="ag-rows">${rows.join('')}</ul></div>`;
+}
+
 export function outcomeEditorHtml(c) {
   const d = c.draft, r = c.request;
   const rows = d.items.map((l, i) => `<li class="ag-row"><span class="ag-row__main"><label class="agdt-check"><input type="checkbox" data-bind="inc:${i}"${l.include ? ' checked' : ''} aria-label="${esc(`Give ${l.name}`)}"> <span class="ag-row__title">${esc(l.name)}</span></label>
@@ -16,6 +38,7 @@ export function outcomeEditorHtml(c) {
   const hits = d.search.trim() ? (c.hits.length ? `<ul class="ag-rows" aria-label="Matching items">${c.hits.map(h => `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(h.name)}</span><span class="ag-row__meta">${esc(h.type ?? '')}</span></span><span class="ag-row__end">${btn('item-add', 'Add', {kind: 'sm', data: {uuid: h.uuid}, aria: `Add ${h.name}`})}</span></li>`).join('')}</ul>` : '<p class="ag-field__hint" role="status">No item in this world matches. Drag one from a compendium instead.</p>') : '';
   return `<div class="ag-window agdt-outcome"><div class="ag-scroll agdt-pane" data-keep="outcome">
     <p class="ag-eyebrow">${esc(r.actorName)}</p><h2 class="ag-section__title">${esc(r.name)}</h2>
+    ${standardStepHtml(r)}
     ${field('What happens', `<textarea rows="4" maxlength="2000" data-bind="text">${esc(d.text)}</textarea>`, 'Only you see this until you release results.')}
     <div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Gold</h3></div>
       <div class="ag-form-grid">${field('Gold to pay (gp)', `<input type="number" min="0" max="1000000" step="1" data-bind="goldAmount" value="${esc(d.goldAmount)}">`, 'Leave empty for none. Paid when you release results.')}

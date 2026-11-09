@@ -7,6 +7,7 @@ import {createChannel} from './channel.mjs';
 import {createApi} from './api.mjs';
 import {createCampSync} from './camp-sync.mjs';
 import {createGifts} from './gifts.mjs';
+import {createSources} from './sources.mjs';
 import {mountDowntimeLauncher} from './launcher.mjs';
 import {registerWithDock, DOCK_MODULE_ID} from './dock-entry.mjs';
 
@@ -54,7 +55,8 @@ async function openCamp() {
 async function syncCamp(hint = null) {
   if (!service) return;
   try {
-    const wanted = service.model().period?.campOpen === true || hint?.open === true;
+    const m = service.model();
+    const wanted = m.period?.campOpen === true || m.lobby?.campOpen === true || hint?.open === true;
     if (!campSync && !wanted) return;
     if (!campSync) campSync = createCampSync({service, overlay: await getCamp(), canShow: () => game.user?.isGM === true || playerAccessAllowed(game, MODULE_ID), notify});
     campSync.sync(hint);
@@ -81,6 +83,15 @@ async function showResult(payload) {
   const popup = new ResultPopup(payload, {service});
   popups.set(payload.requestId, popup);
   await popup.render({force: true});
+}
+
+/** The GM marked one of this player's characters as done picking: send what this client still had planned for it, then show the lock. */
+async function onLocked(payload) {
+  const {flushLockedPlan} = await import('./plan.mjs');
+  const {sent, failed} = await flushLockedPlan(service, await sharedPlan(), payload.actorId);
+  const name = payload.name || 'Your character';
+  notify(`The GM marked ${name} as done picking.${sent ? ` ${sent === 1 ? 'One planned activity was' : `${sent} planned activities were`} sent to the GM.` : ''}${failed.length ? ` Not sent: ${failed.join(' ')}` : ''}`, failed.length ? 'warn' : 'info');
+  redraw();
 }
 
 function redraw() {
@@ -111,6 +122,8 @@ Hooks.once('ready', () => {
       if (kind === 'result') showResult(payload).catch(err => console.warn(`${MODULE_ID} |`, err));
       if (kind === 'camp') syncCamp(payload);
       if (kind === 'presented' && playerAccessAllowed(game, MODULE_ID)) notify(`${payload?.label ?? 'Downtime'} has begun. Open Downtime from the Actors sidebar.`);
+      if (kind === 'lock' && typeof payload?.actorId === 'string') onLocked(payload).catch(err => console.warn(`${MODULE_ID} |`, err));
+      if (kind === 'unlock') { notify('The GM reopened your downtime plan.'); redraw(); }
     },
   });
   game.socket?.on?.(SOCKET, (msg, senderId) => { channel.onSocket(msg, senderId).catch(err => console.warn(`${MODULE_ID} |`, err)); });
@@ -124,6 +137,7 @@ Hooks.once('ready', () => {
     candidates: () => [...game.actors].filter(a => a.type === 'character' && [...game.users].some(u => !u.isGM && isOwner(u.id, a.id))).map(a => ({id: a.id, name: a.name, img: a.img})).sort((a, b) => a.name.localeCompare(b.name)),
     channel,
     gifts: createGifts({game}),
+    sources: createSources({game}),
     postChat: (html, alias, opts = {}) => ChatMessage.create({content: html, speaker: {alias}, ...(Array.isArray(opts.whisper) && opts.whisper.length ? {whisper: opts.whisper} : {})}),
   });
   mod.api = createApi({service, open, openCamp, game});

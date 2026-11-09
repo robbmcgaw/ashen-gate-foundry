@@ -63,7 +63,7 @@ export function campView({model, cfg, drafts = []}) {
   const state = !period ? 'quiet' : (!gm && !model.characters.length) ? 'no-character' : 'ready';
   return {
     role: model.role, gm, unit: model.unit, state, period, surface: camp.surface, image: camp.image, focal: {x: camp.focalX, y: camp.focalY},
-    places, characters: chars, planned: plan, waiting, draftCount: drafts.length, campOpen: period?.campOpen === true, unreleased: gm ? model.unreleased : 0, toResolve: gm ? model.queue.filter(r => r.status === 'approved').length : 0,
+    places, characters: chars, planned: plan, waiting, draftCount: drafts.length, campOpen: period?.campOpen === true, lobbyOpen: model.lobby?.campOpen === true, unreleased: gm ? model.unreleased : 0, toResolve: gm ? model.queue.filter(r => r.status === 'approved').length : 0,
     plannedText: `${plan.used} of ${plan.total} ${plan.total === 1 ? model.unit : `${model.unit}s`} planned`,
     waitingText: `${waiting} ${waiting === 1 ? 'request is' : 'requests are'} waiting for you`,
     periodBadge: period ? `${period.typeLabel} · ${period.lengthLabel}` : '',

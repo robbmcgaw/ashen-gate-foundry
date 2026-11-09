@@ -15,7 +15,7 @@ import {confirmDialog, confirmDanger} from './ag-dialogs.mjs';
 import {capture, restore} from './keep-view.mjs';
 import {campView} from './camp-model.mjs';
 import {campHtml} from './camp-view.mjs';
-import {checkPlanEntry, createPlanStore, submitDrafts, planCostFor, freeSlots} from './plan.mjs';
+import {checkPlanEntry, createPlanStore, submitDrafts, planCostFor, optionsFor, freeSlots} from './plan.mjs';
 import {createGmActions} from './gm-actions.mjs';
 import {mediaPlan} from './camp-media.mjs';
 import {startDraft, isDirty, pointToPercent, movePlace, nudgePlace, setCoordinate, putOnPicture, takeOffPicture, draftProblem, savePatch} from './camp-arrange.mjs';
@@ -29,7 +29,7 @@ export const NARROW = 640;
 const GAP = 8;
 const DRAG_SLOP = 4;
 
-const blankForm = () => ({activityId: '', start: '', span: '', details: '', spell: '', level: '', what: '', effort: ''});
+const blankForm = () => ({activityId: '', start: '', span: '', details: '', spell: '', level: '', what: '', effort: '', recipeId: '', professionId: '', spellUuid: '', useScroll: false});
 const first = (root, sel) => root?.querySelector?.(sel) ?? null;
 
 export class CampOverlay {
@@ -73,12 +73,13 @@ export class CampOverlay {
     if (this.view.cardId && !model.offered.some(a => a.id === this.view.cardId)) this.view.cardId = null; // the period changed under the card
     const act = model.offered.find(a => a.id === this.view.cardId);
     const form = this.form;
+    const stdOptions = !model.role || model.role === 'gm' || !ch ? null : optionsFor(this.plan, this.service, {rev: model.rev, actorId: ch.actorId, activity: act}, () => this.render());
     const plan = this.mediaPlan();
     const hasPicture = plan.kind !== 'none';
     const mode = resolveMode({stored: this.ui.get('camp-mode', null), width: this.viewport.width, hasPicture});
     const pictureNote = plan.note;
     return {
-      v, model, form, drafts: this.plan.drafts, actorId: this.plan.actorId, planError: this.planError, pins: this.pins,
+      v, model, form, drafts: this.plan.drafts, actorId: this.plan.actorId, planError: this.planError, pins: this.pins, stdOptions,
       ...planCostFor(act, form, cfg),
       ui: {...this.view, mode, hasPicture, pictureNote, arrange: arr && v.gm ? {draft: arr.draft, error: arr.error, dirty: isDirty(arr.base, arr.draft)} : null},
     };
@@ -353,11 +354,11 @@ export class CampOverlay {
     if (num) { if (!typing) this.arrangeType(num.dataset.id, num.dataset.arrange, num.value); return undefined; } // committed when the field is left, not on every key
     const el = event.target?.closest?.('[data-bind]');
     if (!el) return;
-    const bind = el.dataset.bind, value = el.value;
+    const bind = el.dataset.bind, value = el.type === 'checkbox' ? el.checked : el.value;
     if (bind === 'actorId') { this.plan.actorId = value; this.forms.delete(this.view.cardId); this.planError = ''; return this.render(); }
     this.form[bind] = value;
     this.planError = '';
-    if (typing ? bind === 'level' : ['level', 'spell', 'effort'].includes(bind)) this.render(); // the time and gold line, and the fields an effort needs
+    if (typing ? bind === 'level' : ['level', 'spell', 'effort', 'recipeId', 'professionId', 'spellUuid', 'useScroll'].includes(bind)) this.render(); // the time and gold line, and the fields an effort needs
   }
   onKey(event) {
     const pin = this.view.arrange ? event.target?.closest?.('[data-arrange-pin]') : null;
@@ -393,7 +394,13 @@ export class CampOverlay {
     const s = this.view;
     switch (action) {
       case 'skip': { const el = first(this.uiEl, '#agdt-camp-places button'); el?.focus?.({preventScroll: true}); return undefined; }
-      case 'hide': if (s.arrange && !(await this.arrangeLeave())) return undefined; return this.hide();
+      case 'hide': {
+        if (s.arrange && !(await this.arrangeLeave())) return undefined;
+        // The quiet camp the GM brought everyone to closes for everyone when the GM leaves it.
+        const m = this.service.model();
+        if (m.role === 'gm' && m.lobby?.campOpen && m.period?.status !== 'presented') await this.service.setCampOpen(false);
+        return this.hide();
+      }
       case 'arrange': return this.arrangeStart();
       case 'arrange-pin': return undefined; // a press without a drag only focuses the place; the arrow keys and the panel move it
       case 'arrange-add': return this.arrangeChange(putOnPicture(s.arrange?.draft, data.id), {focus: `#agdt-arr-x-${data.id}`});
@@ -418,6 +425,9 @@ export class CampOverlay {
       case 'req-adjust': await this.gm.approve(data.id, true); return this.render();
       case 'req-reject': await this.gm.reject(data.id); return this.render();
       case 'req-resolve': await this.gm.resolve(data.id); return this.render();
+      case 'req-roll': await this.gm.roll(data.id); return this.render();
+      case 'req-reroll': await this.gm.reroll(data.id); return this.render();
+      case 'camp-bring': await this.gm.bringToCamp(); return this.render();
       case 'release': await this.gm.release(); return this.render();
       case 'deliver': await this.gm.deliver(); return this.render();
       case 'camp-close': await this.gm.closeCamp(); return this.render();
@@ -567,7 +577,9 @@ export class CampOverlay {
     if (!ch || !this.view.cardId) return;
     const f = this.form;
     const form = {...f, start: f.start || String(freeSlots(ch, this.plan.drafts)[0] ?? '')};
-    const r = checkPlanEntry({character: ch, offered: m.offered, drafts: this.plan.drafts, form, settings: m.settings, max: m.period.maxActivities});
+    const act = m.offered.find(a => a.id === form.activityId);
+    const ctx = optionsFor(this.plan, this.service, {rev: m.rev, actorId: ch.actorId, activity: act}, () => this.render());
+    const r = checkPlanEntry({character: ch, offered: m.offered, drafts: this.plan.drafts, form, settings: m.settings, max: m.period.maxActivities, ctx});
     if (!r.ok) { this.planError = r.error; return this.render(); }
     this.plan.drafts.push(r.entry);
     this.forms.delete(this.view.cardId);

@@ -6,6 +6,7 @@ import {esc} from './ag-dialogs.mjs';
 import {subTabs, tabPanelAttrs} from './ag-html.mjs';
 import {freeSlots, draftsOf} from './plan.mjs';
 import {countLabel, extendedValue} from './rules.mjs';
+import {longestRun, scribingDC, researchSpan} from './standard.mjs';
 import {TYPE_LABELS, PERIOD_TYPES, INTERVAL_TYPES, PAY_SOURCES, PAY_LABELS} from './constants.mjs';
 
 const icon = c => (c ? `<i class="${esc(c)}" aria-hidden="true"></i> ` : '');
@@ -63,9 +64,51 @@ export const EFFORT_LABELS = {short: 'Short', long: 'Long', extended: 'Extended'
  * cost hint. Shared by the Downtime tab and the Camp view's place card, so both follow the same rules and say the same things.
  * `act` is the offered activity the form is set to (null until chosen). c needs: form, model, drafts, planCost, planLevelInvalid.
  */
+/** A one-line, read-only value inside the form grid (the effort a recipe sets). */
+const readonlyField = (label, value) => `<div class="ag-field"><span>${esc(label)}</span><output class="agdt-readonly">${esc(value)}</output></div>`;
+
+/** The form fields of a standard activity with its partner (Ledger recipes or professions, compendium spells). ctx: the choices from the GM's client. */
+function standardInputs(c, character, act, ctx, {pick, unit, offered, free}) {
+  const f = c.form, iv = c.model.settings.intervals, sc = c.model.settings.scribing;
+  const run = longestRun(free);
+  const first = `${pick ? field('Activity', `<select data-bind="activityId"><option value="">Choose an activity</option>${options(offered.map(a => [a.id, a.name]), f.activityId)}</select>`) : ''}
+      ${field(`First ${unit}`, `<select data-bind="start">${options(free.map(n => [n, `${cap(unit)} ${n}`]), f.start || free[0])}</select>`)}`;
+  const notes = hint => field('Notes for the GM (optional)', `<textarea rows="2" maxlength="500" data-bind="details">${esc(f.details)}</textarea>`, hint);
+  if (ctx.mode === 'loading') return `<div class="ag-form-grid">${first}</div>${notice('info', act.kind === 'scribing' ? 'Reading the spells you can learn…' : 'Reading your character from the Profession Ledger…')}`;
+  if (act.kind === 'crafting') {
+    const list = (ctx.recipes ?? []).filter(r => r.span <= run), sel = list.find(r => r.id === f.recipeId);
+    const none = !list.length ? notice('info', ctx.knownCount ? `No recipe your character knows fits the ${unit}s left.` : 'Your character knows no recipes yet. Learn one in the Profession Ledger.') : '';
+    return `<div class="ag-form-grid">${first}
+      ${list.length ? field('What are you making?', `<select data-bind="recipeId"><option value="">Choose a recipe</option>${options(list.map(r => [r.id, `${r.name} (${EFFORT_LABELS[r.effort]}, ${countLabel(r.span, unit)})`]), f.recipeId)}</select>`) : ''}
+      ${readonlyField('Effort', sel ? `${EFFORT_LABELS[sel.effort]}: ${countLabel(sel.span, unit)}` : 'Set by the recipe')}</div>${none}
+      ${notes(`Short takes ${countLabel(iv.short, unit)}, Long ${countLabel(iv.long, unit)}; an Extended recipe takes the whole Extended downtime and the GM confirms it. The GM crafts it with the Profession Ledger when writing the result. ${goldText(act.gold, act.payLabel)}.`)}`;
+  }
+  if (act.kind === 'research') {
+    const list = ctx.professions ?? [];
+    const span = researchSpan({intervals: iv});
+    return `<div class="ag-form-grid">${first}
+      ${list.length ? field('Profession', `<select data-bind="professionId"><option value="">Choose a profession</option>${options(list.map(p => [p.professionId, `${p.name} (${p.tier}, ${p.xp} XP)`]), f.professionId)}</select>`) : ''}
+      ${readonlyField('Time', countLabel(span, unit))}</div>${list.length ? '' : notice('info', 'Your character has no profession yet.')}
+      ${span > run ? notice('info', `Research takes ${countLabel(span, unit)} in a row, and fewer are free.`) : ''}
+      ${notes(`Say what you look into. The GM sets the DC when approving; then you roll your profession's check. ${goldText(act.gold, act.payLabel)}.`)}`;
+  }
+  const list = (ctx.spells ?? []).filter(s => s.level * sc.slotsPerLevel <= run), sel = list.find(s => s.uuid === f.spellUuid);
+  const groups = [...new Set(list.map(s => s.level))].map(l => `<optgroup label="Level ${l}">${options(list.filter(s => s.level === l).map(s => [s.uuid, s.name]), f.spellUuid)}</optgroup>`).join('');
+  const useScroll = Boolean(sel?.scrollId) && (f.useScroll === true || f.useScroll === 'true');
+  const hint = sel ? `Takes ${countLabel(sel.level * sc.slotsPerLevel, unit)} and ${sel.level * sc.goldPerLevel} gp. ${useScroll ? 'With your scroll there is no check; the scroll is used up.' : `Arcana check, DC ${scribingDC(sel.level)} unless the GM changes it.`}` : 'Choose a spell to see the time, gold and check.';
+  return `<div class="ag-form-grid">${first}
+      ${list.length ? field('Spell', `<select data-bind="spellUuid"><option value="">Choose a spell</option>${groups}</select>`) : ''}</div>
+      ${list.length ? '' : notice('info', `No spell your character can learn fits the ${unit}s left.`)}
+      ${sel?.scrollId ? checkbox('useScroll', 'Use my scroll', useScroll, `You carry a spell scroll of ${sel.name}.`) : ''}
+      ${notes(`${hint} ${act.payLabel}.`)}`;
+}
+
 export function planInputs(c, character, act, {pick = true} = {}) {
   const f = c.form, unit = c.model.unit, offered = c.model.offered, iv = c.model.settings.intervals;
   const free = freeSlots(character, c.drafts);
+  const ctx = c.stdOptions;
+  if (act && ctx && ctx.kind === act.kind && ctx.mode !== 'free') return standardInputs(c, character, act, ctx, {pick, unit, offered, free});
+  const freeNote = act && ctx?.mode === 'free' && ctx.note ? notice('info', ctx.note) : '';
   const scribing = act?.kind === 'scribing', crafting = act?.kind === 'crafting';
   const cantrip = scribing && String(f.level).trim() === '0';
   const fixed = act && act.slots !== null && !scribing && !crafting;
@@ -83,11 +126,27 @@ export function planInputs(c, character, act, {pick = true} = {}) {
       ${scribing ? field('Spell', `<input type="text" maxlength="80" data-bind="spell" value="${esc(f.spell)}">`) + field('Spell level (0 for a cantrip)', `<input type="number" min="0" max="9" step="1" data-bind="level" value="${esc(f.level)}">`) : ''}
       ${needsSpan ? field(spanLabel, `<input type="number" min="1" step="1" data-bind="span" value="${esc(fixed ? act.slots : f.span)}"${fixed ? ' readonly' : ''}>`) : ''}
     </div>
-    ${field(crafting ? 'Notes for the GM (optional)' : 'Details for the GM', `<textarea rows="2" maxlength="500" data-bind="details">${esc(f.details)}</textarea>`, hint)}`;
+    ${freeNote}${field(crafting ? 'Notes for the GM (optional)' : 'Details for the GM', `<textarea rows="2" maxlength="500" data-bind="details">${esc(f.details)}</textarea>`, hint)}`;
+}
+
+/** The one-line notice a player sees when the GM marked their character as done picking. */
+export const lockedNotice = () => notice('info', 'The GM has locked your plan for this downtime. Your requests are with the GM.', 'fa-lock');
+
+/** Words about a standard request: the profession with its XP and tier, the check, what the GM did on the result step. */
+export function standardDetail(r) {
+  return [r.profession ? `${r.profession}${r.tier ? ` (${r.tier}${r.xp !== null && r.xp !== undefined ? `, ${r.xp} XP` : ''})` : ''}` : '', r.useScroll ? 'From a scroll' : '', r.check?.text ?? ''].filter(Boolean).join(' · ');
+}
+/** Roll… for the owner or the GM on an approved request with a check; Allow a re-roll… for the GM once rolled. */
+export function checkButtons(r, {gm, mk = btn} = {}) {
+  if (!r.check || r.status !== 'approved') return '';
+  const who = `${r.name} for ${r.actorName}`;
+  return (r.check.canRoll ? mk('req-roll', 'Roll…', {kind: 'sm', data: {id: r.id}, aria: `Roll the check of ${who}`}) : '')
+    + (gm && r.check.total !== null && !r.check.reroll ? mk('req-reroll', 'Allow a re-roll…', {kind: 'sm', data: {id: r.id}, aria: `Allow a re-roll for ${who}`}) : '');
 }
 function planForm(c, character) {
   const act = c.model.offered.find(a => a.id === c.form.activityId);
   const free = freeSlots(character, c.drafts);
+  if (character.locked) return `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Add an activity</h3></div>${lockedNotice()}</div>`;
   return `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Add an activity</h3></div>
     ${free.length ? `${planInputs(c, character, act)}
     ${c.planError ? notice('danger', c.planError, 'fa-triangle-exclamation') : ''}
@@ -103,9 +162,9 @@ function slotRows(c, character) {
     if (seg.draft) return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(label)}: ${esc(seg.draft.name)}${seg.draft.what ? ` (${esc(seg.draft.what)})` : ''}</span><span class="ag-row__meta"><span class="ag-badge">Not submitted</span></span></span>
       <span class="ag-row__end">${btn('plan-remove', 'Remove', {kind: 'sm', data: {index: seg.index}, aria: `Remove ${seg.draft.name} from the plan`})}</span></li>`;
     const r = seg.request;
-    const detail = [r.spell ? `${r.spell}, level ${r.level}` : '', r.details].filter(Boolean).join(' · ');
+    const detail = [r.spell ? `${r.spell}, level ${r.level}` : '', standardDetail(r), r.details].filter(Boolean).join(' · ');
     return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(label)}: ${esc(r.name)}${r.what ? ` (${esc(r.what)})` : ''}</span><span class="ag-row__meta">${statusBadge(r)}${r.effort ? ` ${esc(EFFORT_LABELS[r.effort])} effort` : ''}${detail ? ` ${esc(detail)}` : ''}${r.reply ? ` · GM: ${esc(r.reply)}` : ''}</span></span>
-      <span class="ag-row__end">${r.status === 'pending' ? btn('request-cancel', 'Cancel request…', {kind: 'sm', data: {id: r.id}, aria: `Cancel ${r.name}`}) : ''}</span></li>`;
+      <span class="ag-row__end">${r.status === 'pending' && !character.locked ? btn('request-cancel', 'Cancel request…', {kind: 'sm', data: {id: r.id}, aria: `Cancel ${r.name}`}) : ''}${checkButtons(r)}</span></li>`;
   }).join('')}</ul>`;
 }
 
@@ -130,8 +189,11 @@ function playerDowntime(c) {
     ${planForm(c, ch)}${resultsBlock(c)}`;
 }
 
-const partyTable = m => `<div class="ag-table-wrap"><table class="ag-table"><thead><tr><th scope="col">Character</th><th scope="col">Time left</th><th scope="col">Status</th></tr></thead><tbody>
-    ${m.characters.map(x => `<tr><th scope="row">${esc(x.name)}</th><td>${esc(countLabel(x.remaining, m.unit))} of ${x.total}</td><td>${esc(x.status)}</td></tr>`).join('')}</tbody></table></div>`;
+const pickingCell = x => (x.locked
+  ? `<span class="ag-badge ag-badge--ok">Done picking</span> ${btn('char-unlock', 'Unlock…', {kind: 'sm', data: {id: x.actorId}, aria: `Unlock the plan of ${x.name}`})}`
+  : btn('char-lock', 'Mark as done picking…', {kind: 'sm', data: {id: x.actorId}, aria: `Mark ${x.name} as done picking`}));
+const partyTable = m => `<div class="ag-table-wrap"><table class="ag-table"><thead><tr><th scope="col">Character</th><th scope="col">Time left</th><th scope="col">Status</th>${m.role === 'gm' ? '<th scope="col">Picking</th>' : ''}</tr></thead><tbody>
+    ${m.characters.map(x => `<tr><th scope="row">${esc(x.name)}</th><td>${esc(countLabel(x.remaining, m.unit))} of ${x.total}</td><td>${esc(x.status)}</td>${m.role === 'gm' ? `<td>${pickingCell(x)}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
 
 function gmDowntime(c) {
   const m = c.model;
@@ -144,7 +206,7 @@ export const VIEWS = {downtime: c => (c.model.role === 'gm' ? gmDowntime(c) : pl
 
 // ---------- Activities ----------
 function activityRow(a, c) {
-  const time = a.kind === 'scribing' ? 'Time and gold per spell level (see GM Setup)' : a.kind === 'crafting' ? 'Short, Long or Extended effort' : a.slots === null ? 'Time set when you choose' : countLabel(a.slots, c.model.unit);
+  const time = a.kind === 'scribing' ? 'Time and gold per spell level (see GM Setup)' : a.kind === 'crafting' ? 'Time from the effort of the recipe: Short, Long or Extended' : a.kind === 'research' ? `Takes ${countLabel(c.model.settings.intervals.long, c.model.unit)} (as long as a Long downtime)` : a.slots === null ? 'Time set when you choose' : countLabel(a.slots, c.model.unit);
   const cost = a.kind === 'scribing' ? '' : ` · ${goldText(a.gold, a.payLabel)}`;
   const gmEnd = c.model.role === 'gm' && !a.registered ? `<span class="ag-row__end">${btn('activity-edit', 'Edit…', {kind: 'sm', data: {id: a.id}, aria: `Edit ${a.name}`})}${btn('activity-delete', 'Delete…', {kind: 'sm danger', data: {id: a.id}, aria: `Delete ${a.name}`})}</span>` : '';
   return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(a.name)}${a.visibility === 'gm' ? ' <span class="ag-badge">GM only</span>' : ''}${a.registered ? ' <span class="ag-badge">From another module</span>' : ''}</span>
@@ -163,9 +225,10 @@ export function activitiesHtml(c) {
 // ---------- Log ----------
 export function logHtml(c) {
   const rows = c.model.log;
-  if (!rows.length) return empty('Nothing has happened yet', 'Requests, approvals and results appear here.', 'fa-scroll');
+  const toolbar = c.model.role === 'gm' ? `<div class="ag-toolbar"><span class="ag-toolbar__count">${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}</span><span class="ag-toolbar__end">${btn('log-clear', 'Clear log…', {kind: 'danger', ic: 'fa-solid fa-trash', disabled: !rows.length})}</span></div>` : '';
+  if (!rows.length) return toolbar + empty('Nothing has happened yet', 'Requests, approvals and results appear here.', 'fa-scroll');
   const periods = [...new Set(rows.map(r => r.period))];
-  return periods.map(p => `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">${esc(p)}</h3></div><ol class="ag-rows agdt-log">${rows.filter(r => r.period === p).map(r => `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(r.text)}</span></span></li>`).join('')}</ol></div>`).join('');
+  return toolbar + periods.map(p => `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">${esc(p)}</h3></div><ol class="ag-rows agdt-log">${rows.filter(r => r.period === p).map(r => `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(r.text)}</span></span></li>`).join('')}</ol></div>`).join('');
 }
 
 // ---------- Period (GM) ----------
@@ -202,11 +265,11 @@ export const periodHtml = c => (c.model.period ? periodActive(c) : periodSetup(c
 
 // ---------- Requests (GM) ----------
 function requestRow(r) {
-  const detail = [r.spell ? `${r.spell}, level ${r.level}` : '', r.what, r.effort ? `${EFFORT_LABELS[r.effort]} effort` : '', r.details].filter(Boolean).join(' · ');
+  const detail = [r.spell ? `${r.spell}, level ${r.level}` : '', r.what, r.effort ? `${EFFORT_LABELS[r.effort]} effort` : '', standardDetail(r), r.details].filter(Boolean).join(' · ');
   const actions = r.status === 'pending'
     ? btn('req-approve', 'Approve…', {kind: 'sm', data: {id: r.id}, aria: `Approve ${r.name} for ${r.actorName}`}) + btn('req-reject', 'Decline…', {kind: 'sm', data: {id: r.id}, aria: `Decline ${r.name} for ${r.actorName}`})
     : r.status === 'resolved' ? btn('req-resolve', 'Edit result…', {kind: 'sm', data: {id: r.id}, aria: `Edit the result of ${r.name} for ${r.actorName}`})
-    : btn('req-resolve', 'Write result…', {kind: 'sm', data: {id: r.id}, aria: `Write the result of ${r.name} for ${r.actorName}`}) + btn('req-adjust', 'Adjust…', {kind: 'sm', data: {id: r.id}, aria: `Adjust ${r.name} for ${r.actorName}`});
+    : checkButtons(r, {gm: true}) + btn('req-resolve', 'Write result…', {kind: 'sm', data: {id: r.id}, aria: `Write the result of ${r.name} for ${r.actorName}`}) + btn('req-adjust', 'Adjust…', {kind: 'sm', data: {id: r.id}, aria: `Adjust ${r.name} for ${r.actorName}`});
   return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(r.actorName)}: ${esc(r.name)} (${esc(r.range)})</span>
     <span class="ag-row__meta">${statusBadge(r)} ${esc(goldText(r.gold, r.payLabel))}${detail ? ` · ${esc(detail)}` : ''}</span>${attachedHtml(r.outcome)}</span><span class="ag-row__end">${actions}</span></li>`;
 }
@@ -260,6 +323,7 @@ export function setupHtml(c) {
 export function footerHtml(c) {
   const status = `<span class="ag-footer__status" role="status">${c.dirty ? 'Unsaved changes' : ''}</span>`;
   if (c.tab === 'setup') return `<footer class="ag-footer">${btn('setup-cancel', 'Cancel')}${status}${btn('setup-save', 'Save Changes', {kind: 'primary'})}</footer>`;
+  if (c.tab === 'downtime' && c.model.role === 'player' && c.model.period && c.model.characters.find(x => x.actorId === c.actorId)?.locked) return `<footer class="ag-footer"><span></span>${status}${btn('plan-submit', 'Submit to GM', {kind: 'primary', disabled: true})}</footer>`;
   if (c.tab === 'downtime' && c.model.role === 'player' && c.model.period) return `<footer class="ag-footer">${btn('plan-cancel', 'Cancel', {disabled: !c.drafts.length})}${status}${btn('plan-submit', c.drafts.length ? `Submit to GM (${c.drafts.length})` : 'Submit to GM', {kind: 'primary', disabled: !c.drafts.length})}</footer>`;
   if (c.tab === 'period' && !c.model.period) return `<footer class="ag-footer">${btn('period-reset', 'Cancel')}${status}${btn('period-create', 'Set up downtime', {kind: 'primary', disabled: extendedBad(c.periodDraft)})}</footer>`;
   if (c.tab === 'requests') return `<footer class="ag-footer"><span></span>${status}${btn('release', c.unreleased ? `Release results (${c.unreleased})` : 'Release results', {kind: 'primary', disabled: !c.unreleased, ic: 'fa-solid fa-paper-plane'})}</footer>`;

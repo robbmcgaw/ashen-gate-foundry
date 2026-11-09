@@ -6,15 +6,28 @@
 import {DowntimeRefusal, refuse} from './guards.mjs';
 import {PERIOD_TYPES, TYPE_LABELS, PAY_SOURCES, LIVE_STATUSES, LIMITS} from './constants.mjs';
 import {outcomeProblems, buildOutcome} from './outcome.mjs';
-import {periodLength, requestProblems, approvalNeeded, slotMap, capacityOf, participant, requestList, liveRequests, costOf, countLabel} from './rules.mjs';
+import {periodLength, requestProblems, approvalNeeded, slotMap, capacityOf, participant, requestList, liveRequests, costOf, countLabel, lockProblem} from './rules.mjs';
+import {dcProblem, scribingDC} from './standard.mjs';
 
-export const emptyState = () => ({rev: 0, seq: 0, activeId: null, carry: {}, periods: {}});
+export const emptyState = () => ({rev: 0, seq: 0, activeId: null, carry: {}, periods: {}, camp: {open: false, seq: 0}});
 const plain = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 
 /** Stored state with its top-level shape guaranteed. A broken value reads as an empty state; it is never "repaired" in place. */
 export function readState(raw) {
   if (!plain(raw) || !plain(raw.periods)) return emptyState();
-  return {rev: Number(raw.rev) || 0, seq: Number(raw.seq) || 0, activeId: typeof raw.activeId === 'string' ? raw.activeId : null, carry: plain(raw.carry) ? raw.carry : {}, periods: raw.periods};
+  const camp = plain(raw.camp) ? {open: raw.camp.open === true, seq: Number.isSafeInteger(raw.camp.seq) ? raw.camp.seq : 0} : {open: false, seq: 0};
+  return {rev: Number(raw.rev) || 0, seq: Number(raw.seq) || 0, activeId: typeof raw.activeId === 'string' ? raw.activeId : null, carry: plain(raw.carry) ? raw.carry : {}, periods: raw.periods, camp};
+}
+
+/**
+ * The camp without a presented downtime ("Bring everyone to camp"): a world-level flag and its own opening count, so players see the
+ * quiet camp. Nothing about any period changes.
+ */
+export function setLobbyCamp(state, open) {
+  if (typeof open !== 'boolean') refuse('The camp is either open or closed.');
+  state.camp.open = open;
+  if (open) state.camp.seq += 1;
+  return {...state.camp};
 }
 const nextId = (state, prefix) => `${prefix}-${String(++state.seq).padStart(4, '0')}`;
 export const activePeriod = state => (state.activeId ? state.periods[state.activeId] ?? null : null);
@@ -143,15 +156,19 @@ export function submitRequest(state, input, who, env) {
   if (p.status !== 'presented') refuse('This downtime has not been presented to the players yet.');
   const activity = env.library[input.activityId];
   if (activity && activity.visibility === 'gm' && !who.isGM) refuse('That activity is not available in this downtime.');
-  const problems = requestProblems(p, activity, input, env.cfg);
+  const locked = lockProblem(p, input.actorId, who, env.now());
+  if (locked) refuse(locked);
+  const ctx = env.options ?? null;
+  const problems = requestProblems(p, activity, input, env.cfg, {ctx});
   if (problems.length) refuse(problems[0]);
-  const c = costOf(activity, input, env.cfg);
+  const c = costOf(activity, input, env.cfg, ctx);
   const status = who.isGM || !approvalNeeded(activity, env.cfg) ? 'approved' : 'pending';
   const r = {
     id: nextId(state, 'DT-REQ'), periodId: p.id, actorId: input.actorId, userId: who.userId, activityId: activity.id, external: null,
     start: input.start, span: c.span, inputs: c.inputs, effort: c.effort ?? null, status, gold: c.gold, pay_source: activity.pay_source, reply: '', gm_note: '',
     result: {text: '', released: false, announced: false}, created: env.now(),
   };
+  if (status === 'approved' && checkKind(r)) r.check = newCheck(r, checkKind(r) === 'scribing' ? scribingDC(r.inputs.level) : null);
   p.requests[r.id] = r;
   event(state, p, env, {type: 'request', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)} ${status === 'pending' ? 'asked to do' : 'will do'} ${activity.name}.`});
   return r;
@@ -178,10 +195,83 @@ function adjustFields(p, r, adj, env) {
   }
 }
 
+// ---------- checks (Research and Scribing with their partners) ----------
+/** Which check a request needs: 'research' (a Ledger profession), 'scribing' (a compendium spell, not from a scroll), or null (none, or an older free-text request). */
+export function checkKind(r) {
+  if (r.inputs?.professionId) return 'research';
+  if (r.inputs?.spellUuid && r.inputs.useScroll !== true) return 'scribing';
+  return null;
+}
+const newCheck = (r, dc) => ({kind: checkKind(r), dc, total: null, success: null, rolledBy: null, reroll: false});
+/** The DC on approval: required for Research, defaulting to 10 + 2 per level above 1st for Scribing. A rolled check keeps its DC. */
+function applyDc(r, adj, {approving}) {
+  const kind = checkKind(r);
+  if (!kind) return;
+  const cur = r.check ?? null;
+  const dc = adj?.dc === undefined || adj?.dc === null || adj?.dc === '' ? (cur?.dc ?? (kind === 'scribing' ? scribingDC(r.inputs.level) : null)) : adj.dc;
+  if (dc === null) refuse('Set the DC for this check before approving.');
+  const bad = dcProblem(dc);
+  if (bad) refuse(bad);
+  if (cur && cur.total !== null && cur.dc !== dc) refuse('The check has been rolled, so its DC stays. Allow a re-roll first to change it.');
+  if (!cur || approving) r.check = {...newCheck(r, dc), ...(cur && cur.total !== null ? cur : {}), dc};
+  else r.check.dc = dc;
+}
+
+/** Records a check total rolled through dnd5e (by the owner or the GM). One roll per request unless the GM allowed a re-roll. */
+export function recordRoll(state, id, {total, userId}, env) {
+  const {period: p, request: r} = requestIn(state, id);
+  if (r.status !== 'approved') refuse('Only an approved request can be rolled.');
+  if (!r.check || !Number.isSafeInteger(r.check.dc)) refuse('This request has no check to roll.');
+  if (r.check.total !== null && r.check.reroll !== true) refuse('This check has already been rolled. The GM can allow a re-roll.');
+  if (!(Number.isSafeInteger(total) && total >= -20 && total <= 100)) refuse('The roll did not give a usable total.');
+  r.check = {...r.check, total, success: total >= r.check.dc, rolledBy: typeof userId === 'string' ? userId : null, reroll: false};
+  event(state, p, env, {type: 'rolled', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)}: ${env.library[r.activityId]?.name ?? 'Activity'} check ${r.check.success ? 'succeeded' : 'did not succeed'} (${total}).`});
+  return r;
+}
+
+export function allowReroll(state, id) {
+  const {request: r} = requestIn(state, id);
+  if (r.status !== 'approved' || !r.check || r.check.total === null) refuse('There is no rolled check to roll again.');
+  r.check.reroll = true;
+  return r;
+}
+
+const ACTION_KEYS = ['crafted', 'recipe', 'xp', 'spell', 'scroll'];
+/** What the GM did on the result step (Craft now, Give recipe, Award XP, Add spell), so each is done once and the GM sees it. */
+export function markAction(state, id, patch) {
+  const {request: r} = requestIn(state, id);
+  if (!(r.status === 'approved' || (r.status === 'resolved' && !r.result.released))) refuse('That result has already been released.');
+  const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k, v]) => ACTION_KEYS.includes(k) && ['string', 'number', 'boolean'].includes(typeof v)).map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 200) : v]));
+  r.actions = {...(r.actions ?? {}), ...clean};
+  return r;
+}
+
+// ---------- done picking ----------
+/** How long a player's client may still send the plan it held when the GM locked it (the plan lives only on that client). */
+export const FINAL_GRACE_MS = 120000;
+/** GM: lock (or unlock) one character's plan for the rest of the period. Stored on the period's participant, so it ends with the period. */
+export function setLock(state, actorId, locked, env) {
+  const p = open(state);
+  const part = participant(p, actorId);
+  if (!part) refuse('That character is not part of this downtime.');
+  if (typeof locked !== 'boolean') refuse('A plan is either locked or open.');
+  if (locked) { part.locked = true; part.finalUntil = env.now() + FINAL_GRACE_MS; }
+  else { delete part.locked; delete part.finalUntil; }
+  event(state, p, env, {type: 'lock', actorId, text: `${nameOf(env, actorId)}: ${locked ? 'marked as done picking' : 'plan reopened'}.`});
+  return p;
+}
+
+/** GM: empties the log of every period. Nothing else changes. */
+export function clearLog(state) {
+  for (const p of Object.values(state.periods)) p.events = [];
+  return true;
+}
+
 export function approveRequest(state, id, adj, env) {
   const {period: p, request: r} = requestIn(state, id);
   if (r.status !== 'pending') refuse('Only a waiting request can be approved.');
   adjustFields(p, r, adj ?? {}, env);
+  applyDc(r, adj, {approving: true});
   r.status = 'approved';
   event(state, p, env, {type: 'approved', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)}: ${env.library[r.activityId]?.name ?? 'Activity'} approved.`});
   return r;
@@ -191,6 +281,7 @@ export function adjustRequest(state, id, adj, env) {
   const {period: p, request: r} = requestIn(state, id);
   if (!['pending', 'approved'].includes(r.status)) refuse('Only a waiting or approved request can be adjusted.');
   adjustFields(p, r, adj ?? {}, env);
+  if (r.status === 'approved' && adj?.dc !== undefined) applyDc(r, adj, {approving: false});
   event(state, p, env, {type: 'adjusted', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)}: ${env.library[r.activityId]?.name ?? 'Activity'} adjusted.`, gm: true});
   return r;
 }
@@ -252,8 +343,10 @@ export function markDelivered(state, id, patch) {
   return r;
 }
 
-export function cancelRequest(state, id, env) {
+export function cancelRequest(state, id, env, who = {isGM: true}) {
   const {period: p, request: r} = requestIn(state, id);
+  const locked = lockProblem(p, r.actorId, who, env.now(), {action: 'cancel'});
+  if (locked) refuse(locked);
   if (r.status !== 'pending') refuse('Only a waiting request can be cancelled.');
   r.status = 'cancelled';
   event(state, p, env, {type: 'cancelled', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)} cancelled ${env.library[r.activityId]?.name ?? 'an activity'}.`});
@@ -276,6 +369,8 @@ export function chargeSlots(state, input, who, env) {
   const p = open(state);
   if (p.status !== 'presented') refuse('This downtime has not been presented to the players yet.');
   if (!participant(p, input.actorId)) refuse('That character is not part of this downtime.');
+  const locked = lockProblem(p, input.actorId, who, env.now(), {action: 'charge'});
+  if (locked) refuse(locked);
   const amount = input.amount;
   if (!wholeIn(amount, 1, LIMITS.maxSlots)) refuse('Charge a whole number of 1 or more.');
   if (typeof input.source !== 'string' || !input.source || input.source.length > 80) refuse('Say which module is charging the time.');

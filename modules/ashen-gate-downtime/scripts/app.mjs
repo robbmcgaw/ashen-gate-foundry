@@ -3,7 +3,7 @@ import {MODULE_ID, VERSION} from './constants.mjs';
 import {windowSize, bindTablist, bindRadioGroups, bindFileButtons, fileButton, uiState, generateId, idSlug} from './ag-html.mjs';
 import {confirmDialog, confirmDanger, formDialog, infoDialog, checklistDialog, guardDirty, esc} from './ag-dialogs.mjs';
 import {windowHtml, tabsFor, popupHtml} from './view.mjs';
-import {checkPlanEntry, createPlanStore, submitDrafts, planCostFor} from './plan.mjs';
+import {checkPlanEntry, createPlanStore, submitDrafts, planCostFor, optionsFor} from './plan.mjs';
 import {extendedValue} from './rules.mjs';
 import {PERIOD_TYPES, INTERVAL_TYPES, PAY_SOURCES, PAY_LABELS, KINDS, KIND_LABELS} from './constants.mjs';
 import {capture, restore} from './keep-view.mjs';
@@ -18,7 +18,7 @@ const num = v => (v === '' || v === null || v === undefined ? null : Number(v));
 
 /** A new permanent activity id, DT-ACT-<NAME>, unique among the ids in use. */
 export const newActivityId = (name, taken) => generateId('DT', `ACT ${idSlug(name) || 'ACTIVITY'}`, taken);
-const blankForm = () => ({activityId: '', start: '', span: '', details: '', spell: '', level: '', what: '', effort: ''});
+const blankForm = () => ({activityId: '', start: '', span: '', details: '', spell: '', level: '', what: '', effort: '', recipeId: '', professionId: '', spellUuid: '', useScroll: false});
 const blankPeriod = cfg => ({type: 'short', extendedDays: '', label: '', maxActivities: str(cfg.maxActivities), carryOver: cfg.carryOver, activities: null, participants: null});
 const setupFrom = (cfg, access) => ({
   intervals: Object.fromEntries(INTERVAL_TYPES.map(t => [t, str(cfg.intervals[t])])), unit: cfg.unit, requireApproval: cfg.requireApproval, carryOver: cfg.carryOver, maxActivities: str(cfg.maxActivities),
@@ -87,10 +87,11 @@ export class DowntimeApp extends Base {
     if (ch) this.actorId = ch.actorId;
     const act = model.offered.find(a => a.id === this.planForm.activityId);
     const {planCost, planLevelInvalid} = planCostFor(act, this.planForm, this.cfg);
+    const stdOptions = !this.isGM && this.tab === 'downtime' && ch ? optionsFor(this.plan, this.service, {rev: model.rev, actorId: ch.actorId, activity: act}, () => this.redraw()) : null;
     const dirty = this.isDirty();
     dirty ? this.guard.markDirty() : this.guard.markClean();
     return {
-      version: VERSION, model, tab: this.tab, subtab: this.subtab, actorId: this.actorId, form: this.planForm, drafts: this.drafts, planError: this.planError, planCost, planLevelInvalid,
+      version: VERSION, model, tab: this.tab, subtab: this.subtab, actorId: this.actorId, form: this.planForm, drafts: this.drafts, planError: this.planError, planCost, planLevelInvalid, stdOptions,
       periodDraft: this.periodDraft, periodError: this.periodError, setupDraft: this.setupDraft, setupErrors: this.setupErrors, settings: this.cfg, dirty,
       library: model.activities, candidates: this.isGM ? this.service.candidates() : [], libraryProblems: this.isGM ? this.service.libraryProblems() : [],
       unreleased: model.unreleased, mediaNote: this.safeMediaNote(),
@@ -205,7 +206,7 @@ export class DowntimeApp extends Base {
     if (bind === 'actorId') { this.actorId = value; this.planForm = blankForm(); this.planError = ''; return this.redraw(); }
     this.planForm[bind] = value;
     this.planError = '';
-    if (typing ? bind === 'level' : ['activityId', 'level', 'spell', 'effort'].includes(bind)) this.redraw(); // typing a level refreshes the time and gold line at once (focus and caret are kept by keep-view)
+    if (typing ? bind === 'level' : ['activityId', 'level', 'spell', 'effort', 'recipeId', 'professionId', 'spellUuid', 'useScroll'].includes(bind)) this.redraw(); // typing a level refreshes the time and gold line at once (focus and caret are kept by keep-view)
   }
 
   async dispatch(action, data) {
@@ -238,6 +239,11 @@ export class DowntimeApp extends Base {
       case 'req-adjust': await this.gm.approve(data.id, true); return this.redraw();
       case 'req-reject': await this.gm.reject(data.id); return this.redraw();
       case 'req-resolve': await this.gm.resolve(data.id); return this.redraw();
+      case 'req-roll': await this.gm.roll(data.id); return this.redraw();
+      case 'req-reroll': await this.gm.reroll(data.id); return this.redraw();
+      case 'char-lock': await this.gm.lock(data.id); return this.redraw();
+      case 'char-unlock': await this.gm.unlock(data.id); return this.redraw();
+      case 'log-clear': await this.gm.clearLog(); return this.redraw();
       case 'release': await this.gm.release(); return this.redraw();
       case 'deliver': await this.gm.deliver(); return this.redraw();
       // ----- GM: activities -----
@@ -258,7 +264,9 @@ export class DowntimeApp extends Base {
     const m = this.service.model(), ch = m.characters.find(x => x.actorId === this.actorId);
     if (!ch) return;
     const form = {...this.planForm, start: this.planForm.start || String(ch.slots.find(s => !s.request && !this.drafts.some(d => s.n >= d.start && s.n < d.start + d.span))?.n ?? '')};
-    const r = checkPlanEntry({character: ch, offered: m.offered, drafts: this.drafts, form, settings: m.settings, max: m.period.maxActivities});
+    const act = m.offered.find(a => a.id === form.activityId);
+    const ctx = optionsFor(this.plan, this.service, {rev: m.rev, actorId: ch.actorId, activity: act}, () => this.redraw());
+    const r = checkPlanEntry({character: ch, offered: m.offered, drafts: this.drafts, form, settings: m.settings, max: m.period.maxActivities, ctx});
     if (!r.ok) { this.planError = r.error; return this.redraw(); }
     this.drafts.push(r.entry);
     this.planForm = {...blankForm(), activityId: this.planForm.activityId};

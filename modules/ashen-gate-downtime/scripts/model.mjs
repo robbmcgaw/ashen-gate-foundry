@@ -6,9 +6,9 @@
  * deps: {state, cfg, library ({id: activity}), user: {id, isGM}, isOwner(userId, actorId), actorInfo(actorId) -> {name, img}|null}
  */
 import {TYPE_LABELS, PAY_LABELS, KIND_LABELS, LIVE_STATUSES} from './constants.mjs';
-import {activePeriod} from './ops.mjs';
+import {activePeriod, checkKind} from './ops.mjs';
 import {outcomeView, outstanding as outcomeOutstanding} from './outcome.mjs';
-import {budgetOf, slotMap, requestList, capacityOf, countLabel, approvalNeeded} from './rules.mjs';
+import {budgetOf, slotMap, requestList, capacityOf, countLabel, approvalNeeded, participant} from './rules.mjs';
 
 const GM_STATUS = {pending: 'Waiting for approval', approved: 'Approved', rejected: 'Declined', cancelled: 'Cancelled'};
 const PLAYER_STATUS = {pending: 'Waiting for GM', approved: 'Approved', rejected: 'Declined', cancelled: 'Cancelled'};
@@ -16,6 +16,15 @@ const PLAYER_STATUS = {pending: 'Waiting for GM', approved: 'Approved', rejected
 export function statusLabel(r, gm) {
   if (r.status === 'resolved') return gm ? (r.result.released ? 'Released' : 'Resolved, not released') : (r.result.released ? 'Done' : 'Approved');
   return (gm ? GM_STATUS : PLAYER_STATUS)[r.status] ?? '';
+}
+/** A request's check as anyone may see it: the DC, the total and whether it succeeded, and whether it can be rolled now. Older requests have none. */
+export function checkView(r) {
+  const c = r.check;
+  if (!c || !Number.isSafeInteger(c.dc)) return null;
+  const rolled = Number.isSafeInteger(c.total);
+  return {kind: c.kind, dc: c.dc, total: rolled ? c.total : null, success: rolled ? c.success === true : null, reroll: c.reroll === true,
+    canRoll: r.status === 'approved' && (!rolled || c.reroll === true),
+    text: rolled ? `DC ${c.dc}: rolled ${c.total}, ${c.success ? 'success' : 'not a success'}${c.reroll ? ' (a re-roll is allowed)' : ''}` : `DC ${c.dc}, not rolled yet`};
 }
 export const rangeLabel = (r, unit) => (r.span === 1 ? `${unit} ${r.start}` : `${unit}s ${r.start} to ${r.start + r.span - 1}`);
 
@@ -33,7 +42,11 @@ export function requestView(r, deps, library = deps.library) {
     resultReady: r.status === 'resolved' && r.result.released, announced: r.result.announced === true,
     result: r.status === 'resolved' && (gm || r.result.released) ? r.result.text : '',
     outcome: r.status === 'resolved' ? outcomeView(r.result, {gm, released: r.result.released === true}) : null,
+    recipeId: r.inputs?.recipeId ?? null, professionId: r.inputs?.professionId ?? null, profession: r.inputs?.profession ?? '',
+    xp: Number.isSafeInteger(r.inputs?.xp) ? r.inputs.xp : null, tier: r.inputs?.tier ?? '', spellUuid: r.inputs?.spellUuid ?? null, useScroll: r.inputs?.useScroll === true,
+    needsCheck: checkKind(r), check: checkView(r),
   };
+  if (gm) out.actions = {...(r.actions ?? {})};
   if (gm) { out.gmNote = r.gm_note; out.released = r.result.released; out.periodId = r.periodId; }
   return out;
 }
@@ -53,7 +66,7 @@ function characterView(period, actorId, deps) {
   else if (live.length) status = `Chose: ${live.map(r => deps.library[r.activityId]?.name ?? 'Activity').filter((n, i, a) => a.indexOf(n) === i).join(', ')}`;
   return {
     actorId, name: info?.name ?? 'Unknown character', img: info?.img ?? '', mine: deps.isOwner(deps.user.id, actorId), ...b, slots, requests: mine, status,
-    summary: `${countLabel(b.remaining, period.unit)} left · ${status}`, gmView: gm,
+    summary: `${countLabel(b.remaining, period.unit)} left · ${status}`, gmView: gm, locked: participant(period, actorId)?.locked === true,
   };
 }
 
@@ -90,7 +103,8 @@ export function buildModel(deps) {
   return {
     role: gm ? 'gm' : 'player', unit: cfg.unit, settings: {unit: cfg.unit, requireApproval: cfg.requireApproval, scribing: cfg.scribing, intervals: cfg.intervals, payFund: cfg.outcomes.payFund, fundAvailable: deps.fundAvailable?.() === true, fundName: deps.fundName?.() ?? null}, period, characters, activities, queue, toRelease, unreleased, outstanding, results,
     offered: visible ? visible.activities.map(id => deps.library[id]).filter(a => a && (gm || a.visibility === 'players')).map(a => activityView(a, cfg)) : [],
-    log: logEntries(deps),
+    log: logEntries(deps), rev: state.rev,
+    lobby: {campOpen: state.camp?.open === true, campSeq: Number.isSafeInteger(state.camp?.seq) ? state.camp.seq : 0},
   };
 }
 

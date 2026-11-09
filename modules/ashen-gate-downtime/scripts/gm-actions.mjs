@@ -8,6 +8,7 @@
  */
 import {PAY_SOURCES, PAY_LABELS} from './constants.mjs';
 import {countLabel} from './rules.mjs';
+import {scribingDC, defaultXp} from './standard.mjs';
 import {confirmDialog, confirmDanger, formDialog} from './ag-dialogs.mjs';
 
 const num = v => (v === '' || v === null || v === undefined ? null : Number(v));
@@ -22,7 +23,11 @@ export function createGmActions({service, notify = () => {}, openOutcome = null}
     const unit = service.model().unit;
     let error = '';
     for (;;) {
+      const dcDefault = r.check?.dc ?? (r.needsCheck === 'scribing' ? scribingDC(r.level) : '');
+      const dcField = r.needsCheck && !(adjusting && r.status === 'pending') ? [{name: 'dc', label: r.needsCheck === 'scribing' ? 'Arcana check DC' : 'Check DC', type: 'number', value: dcDefault,
+        hint: r.needsCheck === 'scribing' ? '10 + 2 for each spell level above 1st. Change it if you like.' : `${r.profession}${r.tier ? ` (${r.tier}, ${r.xp ?? 0} XP when asked)` : ''}. Required: set the DC for this research.`}] : [];
       const v = await formDialog(`${adjusting ? 'Adjust' : 'Approve'} ${r.name} for ${r.actorName}?`, [
+        ...dcField,
         {name: 'start', label: `First ${unit}`, type: 'number', value: r.start},
         {name: 'span', label: `${unit}s it takes`, type: 'number', value: r.span, hint: error || (r.effort === 'extended' || r.level === 0 ? 'The player proposed this. Set the time you allow.' : '')},
         {name: 'gold', label: 'Gold cost', type: 'number', value: r.gold ?? '', hint: r.gold === null ? 'No cost is set. Leave empty for none.' : ''},
@@ -31,7 +36,7 @@ export function createGmActions({service, notify = () => {}, openOutcome = null}
         {name: 'gm_note', label: 'Your private note', type: 'textarea', value: r.gmNote ?? ''},
       ], {ok: adjusting ? 'Save changes' : 'Approve request'});
       if (!v) return false;
-      const adj = {start: Number(v.start), span: Number(v.span), gold: num(v.gold), pay_source: v.pay_source, reply: v.reply ?? '', gm_note: v.gm_note ?? ''};
+      const adj = {start: Number(v.start), span: Number(v.span), gold: num(v.gold), pay_source: v.pay_source, reply: v.reply ?? '', gm_note: v.gm_note ?? '', ...(dcField.length ? {dc: num(v.dc)} : {})};
       try { await (adjusting ? service.adjust(id, adj) : service.approve(id, adj)); return true; }
       catch (err) { if (!isRefusal(err)) throw err; error = err.message; }
     }
@@ -125,5 +130,88 @@ export function createGmActions({service, notify = () => {}, openOutcome = null}
     return true;
   }
 
-  return {approve, reject, resolve, release, deliver, present, closeCamp, end};
+  // ---------- checks (the owner or the GM) ----------
+  const anyRequest = id => { const m = service.model(); return [...m.queue, ...m.toRelease, ...m.characters.flatMap(c => c.requests)].find(r => r.id === id); };
+  /** Roll…: picks the check when the Ledger offers several, then rolls through dnd5e with the DC as the target. */
+  async function roll(id) {
+    const r = anyRequest(id);
+    if (!r?.check) return false;
+    const plan = service.checkChoices(id);
+    if (!plan.options.length) { notify('warn', 'The Profession Ledger names no check for this profession. The GM decides the result.'); return false; }
+    const text = `${r.actorName} rolls against DC ${r.check.dc}. The chat card shows the roll and whether it succeeded. One roll per request.`;
+    let choice = plan.selected;
+    if (plan.options.length > 1) {
+      const v = await formDialog(`Roll the check for ${r.name}?`, [{name: 'choice', label: 'Check', type: 'select', value: String(plan.selected), hint: text,
+        options: plan.options.map((o, i) => ({value: String(i), label: `${o.label}${o.kind === 'tool' ? ' (tool)' : ''}`}))}], {ok: 'Roll the check'});
+      if (!v) return false;
+      choice = Number(v.choice);
+    } else if (!(await confirmDialog(text, {title: `Roll ${plan.options[choice].label} for ${r.name}?`, yes: `Roll ${plan.options[choice].label}`}))) return false;
+    const done = await service.roll(id, {choice});
+    if (!done) return false;
+    notify('info', `${r.actorName}: ${done.check?.text ?? 'rolled'}.`);
+    return true;
+  }
+  async function reroll(id) {
+    const r = find(id);
+    if (!r) return false;
+    if (!(await confirmDialog(`${r.actorName} may roll the check of ${r.name} once more. The new roll replaces the old one.`, {title: 'Allow a re-roll?', yes: 'Allow a re-roll'}))) return false;
+    await service.allowReroll(id);
+    return true;
+  }
+
+  // ---------- done picking ----------
+  const charName = actorId => service.model().characters.find(c => c.actorId === actorId)?.name ?? 'this character';
+  async function lock(actorId) {
+    const name = charName(actorId);
+    if (!(await confirmDialog(`What ${name}'s player has planned and not sent is sent to you now (if they are online), and they can no longer add, change, cancel or send activities in this downtime. You can still change everything, and Unlock… reopens it.`, {title: `Mark ${name} as done picking?`, yes: 'Mark as done picking'}))) return false;
+    await service.lockCharacter(actorId);
+    return true;
+  }
+  async function unlock(actorId) {
+    const name = charName(actorId);
+    if (!(await confirmDialog(`${name}'s player can plan, change and send activities again.`, {title: `Unlock ${name}'s plan?`, yes: 'Unlock plan'}))) return false;
+    await service.unlockCharacter(actorId);
+    return true;
+  }
+  async function clearLog() {
+    if (!(await confirmDanger('Every entry of the Downtime log is removed. Downtimes, requests, plans and results are not touched.', {title: 'Clear the Downtime log?', yes: 'Clear log'}))) return false;
+    await service.clearLog();
+    return true;
+  }
+  async function bringToCamp() {
+    await service.bringToCamp();
+    notify('info', 'The camp opens on every player\'s screen.');
+    return true;
+  }
+
+  // ---------- the result step of the standard activities ----------
+  const report = out => { notify(out?.ok ? 'info' : 'warn', out?.message ?? 'Nothing happened.'); return out?.ok === true; };
+  async function craftNow(id) {
+    try { return report(await service.craftNow(id)); } catch (err) { if (!isRefusal(err)) throw err; notify('warn', err.message); return false; }
+  }
+  async function giveRecipe(id) {
+    const r = find(id);
+    if (!r) return false;
+    const list = await service.recipeChoices(id);
+    if (!list.length) { notify('warn', `No recipe of ${r.profession} is in this world.`); return false; }
+    const v = await formDialog(`Give a recipe to ${r.actorName}?`, [{name: 'recipeId', label: `${r.profession} recipe`, type: 'select', value: list[0].id, options: list.map(x => ({value: x.id, label: `${x.name}${x.tier ? ` (${x.tier})` : ''}`}))}], {ok: 'Give recipe'});
+    if (!v) return false;
+    try { return report(await service.giveRecipe(id, v.recipeId)); } catch (err) { if (!isRefusal(err)) throw err; notify('warn', err.message); return false; }
+  }
+  async function awardXp(id) {
+    const r = find(id);
+    if (!r) return false;
+    const v = await formDialog(`Award ${r.profession} XP to ${r.actorName}?`, [{name: 'amount', label: 'XP', type: 'number', value: defaultXp(r.tier), hint: `1 for an Apprentice, plus 1 for each tier beyond (${r.tier || 'Apprentice'}: ${defaultXp(r.tier)}). Awarded through the Profession Ledger.`}], {ok: 'Award XP'});
+    if (!v) return false;
+    try { return report(await service.awardXp(id, Number(v.amount))); } catch (err) { if (!isRefusal(err)) throw err; notify('warn', err.message); return false; }
+  }
+  async function addSpell(id) {
+    const r = find(id);
+    if (!r) return false;
+    const text = `${r.spell} is copied onto ${r.actorName}'s sheet; the player chooses whether it is prepared.${r.useScroll ? ' The spell scroll is used up.' : ''}`;
+    if (!(await confirmDialog(text, {title: `Add ${r.spell} to ${r.actorName}?`, yes: r.useScroll ? 'Add spell and use scroll' : 'Add spell'}))) return false;
+    try { return report(await service.addSpell(id)); } catch (err) { if (!isRefusal(err)) throw err; notify('warn', err.message); return false; }
+  }
+
+  return {approve, reject, resolve, release, deliver, present, closeCamp, end, roll, reroll, lock, unlock, clearLog, bringToCamp, craftNow, giveRecipe, awardXp, addSpell};
 }

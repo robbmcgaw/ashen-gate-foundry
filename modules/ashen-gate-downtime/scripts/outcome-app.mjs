@@ -6,6 +6,7 @@ import {outcomeEditorHtml} from './outcome-view.mjs';
 import {searchItems} from './outcome.mjs';
 import {readDrop, resolveItemDrop, itemIdOf} from './ag-item-drop.mjs';
 import {capture, restore} from './keep-view.mjs';
+import {createGmActions} from './gm-actions.mjs';
 
 const Base = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 
@@ -33,6 +34,14 @@ export class OutcomeEditor extends Base {
     this.service = deps.service; this.request = deps.request; this.env = deps.env ?? globalThis; this.itemsFn = deps.items ?? (() => worldItemList(this.env.game));
     this.finish = deps.done ?? (() => {}); this.draft = draftFrom(deps.request); this.error = ''; this.settled = false;
     this.guard = guardDirty({status: () => this.element?.querySelector?.('.ag-footer__status')});
+    this.gm = deps.gm ?? createGmActions({service: this.service, notify: (kind, msg) => this.env.ui?.notifications?.[kind]?.(msg)});
+  }
+  /** Runs one result-step action (it applies at once, outside the draft) and reads the request again so its state shows. */
+  async step(fn) {
+    await fn(this.request.id);
+    const m = this.service.model();
+    this.request = [...m.queue, ...m.toRelease].find(r => r.id === this.request.id) ?? this.request;
+    return this.redraw();
   }
   get canFund() { const s = this.service.model().settings; return s.payFund === true && s.fundAvailable === true; }
   context() {
@@ -91,6 +100,10 @@ export class OutcomeEditor extends Base {
     switch (action) {
       case 'item-add': { const hit = this.itemsFn().find(i => i.uuid === data.uuid); return hit ? this.addItem(hit) : undefined; }
       case 'item-remove': this.draft.items.splice(Number(data.index), 1); this.guard.markDirty(); return this.redraw();
+      case 'std-craft': return this.step(id => this.gm.craftNow(id));
+      case 'std-recipe': return this.step(id => this.gm.giveRecipe(id));
+      case 'std-xp': return this.step(id => this.gm.awardXp(id));
+      case 'std-spell': return this.step(id => this.gm.addSpell(id));
       case 'outcome-cancel': return this.close();
       case 'outcome-save': return this.save();
       default: return undefined;

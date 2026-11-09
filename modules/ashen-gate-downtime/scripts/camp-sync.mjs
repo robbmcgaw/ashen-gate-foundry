@@ -9,7 +9,14 @@
 export function createCampSync(deps) {
   let known = null; // {id, seq, open} as last seen
   let dismissed = null; // {id, seq}: the opening this viewer left
-  const periodOf = () => { try { return deps.service.model().period; } catch { return null; } };
+  /** The opening to follow: the presented downtime's camp, else the quiet camp the GM brought everyone to ("lobby"). */
+  const periodOf = () => {
+    try {
+      const m = deps.service.model(), p = m.period;
+      if (p && p.status === 'presented') return p;
+      return {id: 'lobby', campSeq: m.lobby?.campSeq ?? 0, campOpen: m.lobby?.campOpen === true};
+    } catch { return null; }
+  };
   deps.overlay.onLeave = () => { if (known?.open) dismissed = {id: known.id, seq: known.seq}; };
 
   /** hint: the socket payload {open, seq, periodId}. The settings and the push can arrive in either order, so the newer of the two wins. */

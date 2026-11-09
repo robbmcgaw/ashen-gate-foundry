@@ -12,7 +12,7 @@ export const ACTORS = {
   A3: {id: 'A3', name: '[TEST] Pip', img: 'p.webp', type: 'character', owners: ['p1']},
 };
 
-export function makeTable({access = true, testPlayers = [], gifts = null} = {}) {
+export function makeTable({access = true, testPlayers = [], gifts = null, sources = null} = {}) {
   const settings = {state: {}, library: {}, config: {}};
   const users = new Users([gmUser, userP1, userP2].map(u => [u.id, u]));
   const chat = [];
@@ -35,6 +35,7 @@ export function makeTable({access = true, testPlayers = [], gifts = null} = {}) 
       candidates: () => Object.values(ACTORS).map(a => ({id: a.id, name: a.name, img: a.img})),
       playerAccessFor: userId => (userId === 'gm1' ? true : access || testPlayers.includes(userId)),
       gifts: user.isGM ? gifts : null,
+      ...(sources ? {sources} : {}),
       channel, postChat: async (html, alias, opts = {}) => { chat.push({html, alias, by: user.id, whisper: opts.whisper ?? null}); },
     });
     const c = {user, channel, service, pushes};

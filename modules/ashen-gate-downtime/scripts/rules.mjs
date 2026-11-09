@@ -6,6 +6,7 @@
 import {LIMITS, PERIOD_TYPES, INTERVAL_TYPES, SURFACES, LIVE_STATUSES} from './constants.mjs';
 import {placesProblems, normalizePlaces} from './camp-places.mjs';
 import {mediaProblems, cleanPath} from './camp-media.mjs';
+import {researchSpan} from './standard.mjs';
 
 /**
  * Editable starting values for a fresh install. Short 1 and Long 2 intervals are Robb's answer (2026-11-03); a stored value, such as an older 7, is the GM's own and wins.
@@ -137,10 +138,12 @@ export const effortSpan = (effort, cfg) => (effort === 'extended' ? null : cfg.i
  * What a request would take: {span, gold, inputs, effort} or {error}. input: {activityId, start, span?, details?, spell?, level?, what?, effort?}.
  * Only the fields that matter are kept, so a request never stores stray data. `effort` is stored on the request as short|long|extended.
  */
-export function costOf(activity, input, cfg) {
+export function costOf(activity, input, cfg, ctx = null) {
   const details = typeof input.details === 'string' ? input.details : '';
   if (details.length > LIMITS.maxDetails) return {error: `Details are longer than ${LIMITS.maxDetails} characters.`};
   const proposed = () => (wholeIn(input.span, 1, LIMITS.maxSlots) ? input.span : null);
+  const std = standardCost(activity, input, cfg, ctx, details);
+  if (std) return std;
   if (activity.kind === 'scribing') {
     const spell = typeof input.spell === 'string' ? input.spell.trim() : '';
     if (!spell || spell.length > LIMITS.maxName) return {error: 'Name the spell to scribe (up to 80 characters).'};
@@ -167,15 +170,52 @@ export function costOf(activity, input, cfg) {
 }
 
 /**
+ * The standard activities when their partner is there (ctx from sources.mjs, worked out on the GM's client): Crafting picks a known
+ * recipe (its effort sets the time), Research picks a profession (its XP and tier are recorded), Scribing picks a learnable spell
+ * (optionally from a scroll the character owns). Returns null when ctx says free text, so the activity works as before.
+ */
+export function standardCost(activity, input, cfg, ctx, details) {
+  if (!ctx || ctx.kind !== activity.kind || ctx.mode === 'free') return null;
+  if (activity.kind === 'crafting') {
+    const r = (ctx.recipes ?? []).find(x => x.id === input.recipeId);
+    if (!r) return {error: 'Choose a recipe your character knows that fits the time left.'};
+    return {span: r.span, gold: activity.gold, inputs: {details, what: r.name, recipeId: r.id}, effort: r.effort};
+  }
+  if (activity.kind === 'research') {
+    const p = (ctx.professions ?? []).find(x => x.professionId === input.professionId);
+    if (!p) return {error: 'Choose one of your character\'s professions.'};
+    return {span: researchSpan(cfg), gold: activity.gold, inputs: {details, professionId: p.professionId, profession: p.name, xp: p.xp, tier: p.tier}};
+  }
+  if (activity.kind === 'scribing') {
+    const sp = (ctx.spells ?? []).find(x => x.uuid === input.spellUuid);
+    if (!sp) return {error: 'Choose a spell your character can learn in the time left.'};
+    const useScroll = input.useScroll === true || input.useScroll === 'true';
+    if (useScroll && !sp.scrollId) return {error: `Your character has no spell scroll of ${sp.name}.`};
+    const c = scribingCost(sp.level, cfg);
+    if (c.error || c.ask) return {error: 'Cantrips cannot be scribed.'};
+    return {span: c.span, gold: c.gold, inputs: {details, spell: sp.name, level: sp.level, spellUuid: sp.uuid, useScroll, scrollId: useScroll ? sp.scrollId : null}};
+  }
+  return null;
+}
+
+/** A locked plan (the GM marked the character done picking) refuses a player's changes; the GM is never refused. Returns a sentence or ''. */
+export function lockProblem(period, actorId, who, now, {action = 'request'} = {}) {
+  const part = participant(period, actorId);
+  if (!part?.locked || who?.isGM) return '';
+  if (action === 'request' && Number.isFinite(part.finalUntil) && now <= part.finalUntil) return '';
+  return 'The GM has locked this character\'s plan for this downtime.';
+}
+
+/**
  * Everything wrong with a request, as plain sentences (empty = it fits). ignoreId lets an adjustment move an existing request.
  * period.maxActivities (null = off) limits how many live requests one character may hold.
  */
-export function requestProblems(period, activity, input, cfg, {ignoreId = null} = {}) {
+export function requestProblems(period, activity, input, cfg, {ignoreId = null, ctx = null} = {}) {
   const e = [];
   if (!period || period.status === 'closed') return ['There is no open downtime period.'];
   if (!participant(period, input.actorId)) return ['That character is not part of this downtime.'];
   if (!activity || !period.activities.includes(activity.id)) return ['That activity is not available in this downtime.'];
-  const c = costOf(activity, input, cfg);
+  const c = costOf(activity, input, cfg, ctx);
   if (c.error) return [c.error];
   const total = capacityOf(period, input.actorId);
   if (!wholeIn(input.start, 1, total)) return [`Choose a first ${cfg.unit} from 1 to ${total}.`];

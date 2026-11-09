@@ -94,7 +94,7 @@ test('keyboard and wording rules: clickable things are buttons, buttons start wi
   const pages = [];
   for (const who of [t.p1, t.gm]) for (const tab of ['downtime', 'activities', 'log', 'period', 'requests', 'setup']) { const a = appFor(who); a.tab = tab; pages.push(await a._renderHTML()); }
   const g = appFor(t.gm); g.tab = 'setup'; for (const sub of ['periods', 'scribing', 'camp', 'access']) { g.subtab = sub; pages.push(await g._renderHTML()); }
-  const verbs = /^(Add|Remove|Cancel|Keep|Submit|Announce|Approve|Decline|Adjust|Write|Edit|Delete|Release|Present|End|Change|Set up|Save|Help|Import|New|Choose|Close|Retry|Open|Leave)/;
+  const verbs = /^(Add|Remove|Cancel|Keep|Submit|Announce|Approve|Decline|Adjust|Write|Edit|Delete|Release|Present|End|Change|Set up|Save|Help|Import|New|Choose|Close|Retry|Open|Leave|Mark|Unlock|Clear|Roll|Allow|Bring|Give|Award|Craft)/;
   for (const html of pages) {
     assert.doesNotMatch(html, /<(div|span|li|a)\b[^>]*data-action/, 'no data-action on a non-button');
     for (const [, label] of html.matchAll(/<button[^>]*class="ag-btn[^>]*>(?:<i[^>]*><\/i> )?([^<]+)<\/button>/g)) assert.match(label, verbs, label);
