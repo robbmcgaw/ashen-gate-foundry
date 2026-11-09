@@ -450,3 +450,14 @@ test('scenario: sources.hasScroll reads the inventory: a missing or empty scroll
   assert.equal((await src.hasScroll('A1', 'S2')).ok, false);
   assert.equal((await src.hasScroll('A9', 'S1')).ok, false, 'never throws for a missing character');
 });
+
+test('scenario: api.gm.presentPeriod passes the camp override through', async () => {
+  const t = makeTable();
+  await t.gm.service.seedLibrary();
+  await t.gm.service.saveConfig({camp: {image: 'camp.webp'}});
+  await t.gm.service.createPeriod({type: 'short', activities: ['DT-ACT-WORKING'], participants: ['A1']});
+  const api = createApi({service: t.gm.service, open() {}, game: {user: t.gm.user, settings: {get: () => true}}});
+  await api.gm.presentPeriod({openCamp: false});
+  assert.equal(t.gm.service.model().period.status, 'presented');
+  assert.equal(t.gm.service.model().period.campOpen, false, 'the GM asked for no camp');
+});
