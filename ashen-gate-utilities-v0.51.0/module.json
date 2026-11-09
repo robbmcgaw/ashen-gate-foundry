@@ -1,0 +1,36 @@
+{
+  "id": "ashen-gate-utilities",
+  "title": "Ashen Gate | Utilities",
+  "description": "Foundry V14 tabletop utility shell with a Rolls tab (Group Checks and Roll Requests), native RollTable sharing, and a shared party conditions view with GM removal locks and a transparent overlay. The party stash, the purse and Award Gold are Ashen Gate | Party Fund's.",
+  "version": "0.51.0",
+  "authors": [
+    {
+      "name": "Ashen Gate project"
+    }
+  ],
+  "compatibility": {
+    "minimum": "14"
+  },
+  "relationships": {
+    "systems": [
+      {
+        "id": "dnd5e",
+        "type": "system",
+        "compatibility": {
+          "minimum": "6"
+        }
+      }
+    ]
+  },
+  "esmodules": [
+    "scripts/main.mjs"
+  ],
+  "styles": [
+    "styles/ag-ui.css",
+    "styles/utilities.css"
+  ],
+  "socket": true,
+  "url": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry",
+  "manifest": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-utilities/module.json",
+  "download": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/releases/ashen-gate-utilities-v0.51.0/ashen-gate-utilities.zip"
+}
