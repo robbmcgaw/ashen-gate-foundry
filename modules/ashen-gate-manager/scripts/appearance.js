@@ -102,9 +102,9 @@ export const SKIN_TOKEN_NAMES=Object.freeze(['--ag-surface','--ag-surface-sunken
   '--ag-border','--ag-accent','--ag-accent-contrast','--ag-danger','--ag-ok','--ag-warn','--ag-focus','--ag-bg','--ag-panel']);
 export const SKIN_ROLES=Object.freeze(['surface','sunken','raised','text','muted','border','accent','onAccent','danger','ok','warn','focus']);
 // Skins live one per file in scripts/skins/ (docs/skin-contract.md). Each has a light and a dark mode; the colour roles of both are turned into kit tokens here.
-// Ids are permanent. A saved choice naming a retired skin (0.117.0: Standard, Parchment, High Contrast, Moss Plum) is never rewritten or deleted:
+// Ids are permanent. A saved choice naming a retired skin (0.117.0: Parchment, High Contrast, Moss Plum; Standard came back in 0.118.2) is never rewritten or deleted:
 // readers treat it as unset and fall back to the default, so it comes back to life if the id is ever restored. Contrast boost (My Appearance) replaced High Contrast.
-export const RETIRED_SKIN_IDS = Object.freeze(['ag-default','ag-parchment','ag-high-contrast','ag-moss-plum']);
+export const RETIRED_SKIN_IDS = Object.freeze(['ag-parchment','ag-high-contrast','ag-moss-plum']);
 const SKINS = Object.freeze(SKIN_DATA.map(d=>Object.freeze({...d,tokensByMode:Object.freeze({light:skinTokens(d.modes.light),dark:skinTokens(d.modes.dark)})})));
 export {DEFAULT_SKIN_ID};
 const findSkin = id => SKINS.find(s=>s.id===id);
@@ -118,7 +118,7 @@ export const listModes = (current=DEFAULT_MODE) => MODES.map(id=>({id,label:MODE
 const resolveScheme = (skin,mode,system) => mode==='light'||mode==='dark' ? mode : (system==='light'||system==='dark' ? system : skin.defaultMode);
 const swatchOf = t => ['--ag-surface','--ag-surface-raised','--ag-accent','--ag-text'].map(k=>t[k]);
 // swatch: four display colours for previews (surface, raised, accent, text) per mode; not the token map.
-const publicSkin = skin => ({id:skin.id,label:skin.label,description:skin.description,note:skin.note,defaultMode:skin.defaultMode,structural:true,fonts:skin.fonts.length>0,scales:skin.scales,
+const publicSkin = skin => ({id:skin.id,label:skin.label,description:skin.description,note:skin.note,defaultMode:skin.defaultMode,structural:Boolean(skin.stylesheet),base:Boolean(skin.base),fonts:skin.fonts.length>0,scales:skin.scales,
   swatches:{light:swatchOf(skin.tokensByMode.light),dark:swatchOf(skin.tokensByMode.dark)},swatch:swatchOf(skin.tokensByMode[skin.defaultMode])});
 
 /** Module-relative stylesheet path of a structural skin, or null (colour-only or unknown skin). */

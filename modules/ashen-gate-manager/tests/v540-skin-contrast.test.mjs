@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {createAppearanceController} from '../scripts/appearance.js';
 
 // The kit paints with every one of these; each pairing is checked in Light and in Dark for each of the six skins (Pane on its opaque tint).
-const SIX=['ag-tiles','ag-pane','ag-hairline','ag-chrome-98','ag-slab','ag-broadsheet'];
+const SIX=['ag-default','ag-tiles','ag-pane','ag-hairline','ag-chrome-98','ag-slab','ag-broadsheet'];  // seven since 0.118.2: Standard is back, first
 const DANGER_TINT_FLOOR={};
 const SKIN_IDS=SIX.flatMap(id=>['light','dark'].map(m=>`${id}:${m}`));
 const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
@@ -59,7 +59,7 @@ function pairsOf(id){
 }
 
 const registered=createAppearanceController({currentUser:()=>({id:'u'}),getSetting:()=>'',setSetting:async()=>{},subscribeSettings:()=>()=>{}}).listSkins().map(s=>s.id);
-test('exactly the six final skins are registered, Tiles first',()=>{assert.deepEqual(registered,SIX);});
+test('exactly the seven skins are registered, Standard first',()=>{assert.deepEqual(registered,SIX);});
 
 for(const id of SKIN_IDS){
   test(`${id}: all token pairings meet their contrast floor`,()=>{

@@ -1,6 +1,8 @@
 # Skin contract (ag-appearance/1, phase 2/3)
 
-Final set, in picker order: **Tiles (default)**, Pane, Hairline, Chrome 98, Slab, Broadsheet. Old skins (Standard, Parchment, High Contrast, Moss Plum) are retired; their saved ids fall back to Tiles. Every skin has a light AND a dark mode. Rules below are enforced by `modules/ashen-gate-manager/tests/skins-contract.test.mjs`, which runs over every skin in the registry, so a skin that breaks them fails there.
+Set, in picker order: **Standard (default, again since Manager 0.118.2)**, Tiles, Pane, Hairline, Chrome 98, Slab, Broadsheet. Retired skins (Parchment, High Contrast, Moss Plum) keep their saved ids, which fall back to Standard. Every skin has a light AND a dark mode. Rules below are enforced by `modules/ashen-gate-manager/tests/skins-contract.test.mjs`, which runs over every skin in the registry, so a skin that breaks them fails there.
+
+**Base skin (Standard, `ag-default`).** One skin may be the kit's own look: `base: true`, `stylesheet: null`, `fonts: []`, `fontSheet: null`. It still has both modes with all 12 colour roles and passes the same contrast checks; it reshapes nothing, and every My Appearance slider and switch works on it because the kit's base CSS reads the personal scale tokens itself (kit 2.6.0). Standard's dark mode is the original warm gold on charcoal; its light mode is the old Parchment palette.
 
 **Who edits what.** A skin builder adds ONLY: `scripts/skins/<name>.js`, `styles/skins/<name>.css`, `styles/skins/<name>-fonts.css`, `styles/skins/fonts/<name>/*` and, optionally, `tests/skin-<name>.test.mjs`. Do not edit `appearance.js`, `scripts/skins/index.js`, the contract test, version files, README or CHANGELOG: the integrator registers the skin and does the release bookkeeping once.
 

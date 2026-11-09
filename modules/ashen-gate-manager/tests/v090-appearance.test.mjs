@@ -5,7 +5,7 @@ import {APPEARANCE_CONTRACT,DEFAULT_SKIN_ID,createAppearanceController,registerA
 import {auditTypedReferences,renderGmReferenceMarkers} from '../scripts/manager-resolver-bridge.mjs';
 
 function world(){
-  const world=new Map([['worldSkin','ag-tiles']]),users=new Map(),listeners=new Set();
+  const world=new Map([['worldSkin','ag-default']]),users=new Map(),listeners=new Set();
   function session(id,isGM=false){
     const u={id,isGM},store=users.get(id)??new Map();users.set(id,store);
     return createAppearanceController({currentUser:()=>u,getSetting:key=>key==='worldSkin'?world.get(key):store.get(key)??'',
@@ -38,13 +38,13 @@ test('GM world default propagates to inheriting players, not an overriding user'
 test('normal player cannot change default through public API',async()=>{
   const w=world(),player=w.session('player');
   await assert.rejects(player.setWorldDefault('ag-hairline'),/Only GMs/);
-  assert.equal(w.world.get('worldSkin'),'ag-tiles');
+  assert.equal(w.world.get('worldSkin'),'ag-default');
 });
 test('malformed or unknown skin identifiers never persist',async()=>{
   const w=world(),gm=w.session('gm',true),p=w.session('p');
   await assert.rejects(gm.setWorldDefault('hidden-secret-theme'),/Unknown/);
   await assert.rejects(p.setUserOverride('__proto__'),/Unknown/);
-  assert.equal(p.getState().effective,'ag-tiles');
+  assert.equal(p.getState().effective,'ag-default');
 });
 test('theme writes only two authorized setting keys; never gameplay or access state',async()=>{
   const w=world(),gm=w.session('gm',true),p=w.session('p');
@@ -60,7 +60,7 @@ test('missing/obsolete skin falls back safely without rewriting stored preferenc
   const w=world();w.world.set('worldSkin','uninstalled');
   w.users.set('player',new Map([['userSkin','obsolete']]));
   const p=w.session('player'),state=p.getState();
-  assert.equal(state.effective,'ag-tiles');assert.equal(state.invalidWorld,true);assert.equal(state.invalidUser,true);
+  assert.equal(state.effective,'ag-default');assert.equal(state.invalidWorld,true);assert.equal(state.invalidUser,true);
   assert.equal(w.users.get('player').get('userSkin'),'obsolete');
 });
 test('applyTo changes only scoped application root CSS properties',async()=>{
@@ -100,13 +100,13 @@ test('resolver bridge remains GM-only and refuses missing ambiguous references',
  assert.equal(report.unresolvedRequired[0].status,'conflict');assert.equal(report.unresolvedOptional[0].status,'not_found');
  assert.equal(renderGmReferenceMarkers({text:'[[AGREF:MAT-ONE|One]]',resolver:r,currentUser:()=>({isGM:true})}).unresolved.length,1);
 });
-test('skin fallback order: valid personal skin, else world default skin, else Tiles',()=>{
+test('skin fallback order: valid personal skin, else world default skin, else Standard',()=>{
   const state=(world,user)=>{const w=world_(world,user);return w.session('player').getState();};
   function world_(wd,u){const w=world();if(wd!==undefined)w.world.set('worldSkin',wd);if(u!==undefined)w.users.set('player',new Map([['userSkin',u]]));return w;}
   let s=state('ag-hairline','ag-pane');assert.deepEqual([s.effective,s.source],['ag-pane','user']);
   s=state('ag-hairline','retired-skin');assert.deepEqual([s.effective,s.source,s.invalidUser,s.userOverride],['ag-hairline','world',true,null]);
   s=state('ag-pane','');assert.deepEqual([s.effective,s.source],['ag-pane','world']);
-  s=state('gone','retired-skin');assert.deepEqual([s.effective,s.source,s.invalidWorld],['ag-tiles','fallback',true]);
+  s=state('gone','retired-skin');assert.deepEqual([s.effective,s.source,s.invalidWorld],['ag-default','fallback',true]);
   s=state('gone','ag-broadsheet');assert.equal(s.effective,'ag-broadsheet');
   s=state('ag-hairline','retired-skin');
   const root={style:{setProperty(){}},dataset:{}};world_('ag-hairline','retired-skin').session('player').applyTo(root);

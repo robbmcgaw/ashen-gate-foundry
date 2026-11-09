@@ -1,4 +1,4 @@
-// docs/skin-contract.md, enforced for every skin in the registry (Tiles, Pane, Hairline, Chrome 98, Slab, Broadsheet as they are registered):
+// docs/skin-contract.md, enforced for every skin in the registry (Standard, Tiles, Pane, Hairline, Chrome 98, Slab, Broadsheet as they are registered):
 // data shape, light and dark modes, contrast in both modes, stylesheet scoping, size sets, forbidden constructs, font sheet, licences, budget, link sync.
 // Mocked controller and CSS text only: proves the data and the CSS rules, not how a skin renders in Foundry.
 import test from 'node:test';
@@ -7,7 +7,7 @@ import {readFileSync,existsSync,statSync,readdirSync} from 'node:fs';
 import {createAppearanceController,skinStylesheet,skinFontsheet,syncSkinStylesheet,SKIN_STYLESHEET_ID,SKIN_FONTS_ID,SKIN_TOKEN_NAMES,SKIN_ROLES,DEFAULT_SKIN_ID,RETIRED_SKIN_IDS} from '../scripts/appearance.js';
 import {SKIN_DATA} from '../scripts/skins/index.js';
 
-export const EXPECTED_ORDER=['ag-tiles','ag-pane','ag-hairline','ag-chrome-98','ag-slab','ag-broadsheet'];
+export const EXPECTED_ORDER=['ag-default','ag-tiles','ag-pane','ag-hairline','ag-chrome-98','ag-slab','ag-broadsheet'];
 const mk=(world='',user='',mode='system',system=null)=>createAppearanceController({currentUser:()=>({id:'u',isGM:true}),getSetting:k=>k==='worldSkin'?world:k==='userSkin'?user:k==='colourMode'?mode:'',setSetting:async()=>{},subscribeSettings:()=>()=>{},systemScheme:()=>system});
 const read=rel=>readFileSync(new URL(`../${rel}`,import.meta.url),'utf8');
 const strip=css=>css.replace(/\/\*[\s\S]*?\*\//g,'');
@@ -19,12 +19,12 @@ const mix=(a,b,p)=>a.map((v,i)=>v*p+b[i]*(1-p));
 const FONT_TREE=new URL('../styles/skins/fonts/',import.meta.url);
 const walk=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(new URL(`${e.name}/`,dir)):[new URL(e.name,dir)]);
 
-test('registry: the six skins in picker order, Tiles first and the default; retired ids are not skins',()=>{
-  assert.equal(DEFAULT_SKIN_ID,'ag-tiles');
+test('registry: the seven skins in picker order, Standard first and the default (0.118.2); retired ids are not skins',()=>{
+  assert.equal(DEFAULT_SKIN_ID,'ag-default');
   const ids=mk().listSkins().map(s=>s.id);
   assert.deepEqual(ids,EXPECTED_ORDER.filter(id=>ids.includes(id)),'registered skins keep the picker order');
   for(const id of RETIRED_SKIN_IDS)assert.ok(!ids.includes(id),id);
-  assert.deepEqual(RETIRED_SKIN_IDS,['ag-default','ag-parchment','ag-high-contrast','ag-moss-plum']);
+  assert.deepEqual(RETIRED_SKIN_IDS,['ag-parchment','ag-high-contrast','ag-moss-plum']);
   assert.equal(SKIN_DATA.length,ids.length);
 });
 
@@ -37,11 +37,12 @@ for(const data of SKIN_DATA){
     assert.ok(['light','dark'].includes(data.defaultMode));
     for(const m of ['light','dark'])for(const r of SKIN_ROLES)assert.match(data.modes[m]?.[r]??'',/^#[0-9a-f]{6}$/i,`${m}.${r}`);
     for(const k of ['radiusScale','controlRound','borderW','shadowStrength','spaceScale','fontScale','headingScale','lineScale','letterSpacing'])assert.equal(typeof data.scales?.[k],'number',k);
-    assert.equal(data.stylesheet,`styles/skins/${name}.css`);
+    // A base skin (Standard) is the kit's own look: no stylesheet and no fonts; every other skin ships both rules.
+    assert.equal(data.stylesheet,data.base?null:`styles/skins/${name}.css`);
     assert.ok(Array.isArray(data.fonts));
     assert.equal(data.fontSheet,data.fonts.length?`styles/skins/${name}-fonts.css`:null);
     for(const f of data.fonts){assert.match(f.family,/^AG /);assert.ok(['body','display','alt','mono'].includes(f.role));assert.match(f.file,/^[\w.-]+\.woff2$/);}
-    const s=mk().listSkins().find(x=>x.id===id);assert.equal(s.swatches.light.length,4);assert.equal(s.swatches.dark.length,4);assert.equal(s.structural,true);
+    const s=mk().listSkins().find(x=>x.id===id);assert.equal(s.swatches.light.length,4);assert.equal(s.swatches.dark.length,4);assert.equal(s.structural,!data.base);assert.equal(s.base,Boolean(data.base));
   });
   for(const mode of ['light','dark']){
     test(`${id} ${mode}: tokens and contrast (text 4.5:1, focus and control edge 3:1, accent button, soft fills)`,()=>{
@@ -74,6 +75,13 @@ for(const data of SKIN_DATA){
   });
   test(`${id}: stylesheet ships, every selector scoped to its own id, forbidden constructs absent, both size sets, personal scales honoured`,()=>{
     assert.equal(skinStylesheet(id),data.stylesheet);
+    if(data.base){
+      // Standard: the kit's base CSS is the look and follows every personal scale itself (kit 2.6.0), so no sheet is needed.
+      const kit=strip(read('styles/ag-ui.css'));
+      for(const n of ['--ag-font-scale','--ag-space-scale','--ag-control-scale','--ag-radius-scale','--ag-border-w','--ag-shadow-strength'])assert.ok(kit.includes(`var(${n})`),`the kit uses ${n}`);
+      assert.equal(data.fonts.length,0);assert.equal(data.fontSheet,null);
+      return;
+    }
     const body=strip(read(data.stylesheet));
     assert.doesNotMatch(body,/@font-face|@import|@keyframes|animation\s*:|url\(|https?:/);
     assert.doesNotMatch(body,/#[0-9a-f]{3,8}\b/i,'no hex literals: colours come from tokens');
@@ -132,14 +140,16 @@ test('font sheet follows the skin sheet: both links added, kept, switched and re
   for(const gone of ['unknown',...RETIRED_SKIN_IDS]){syncSkinStylesheet(doc,'ag-tiles',opts);syncSkinStylesheet(doc,gone,opts);assert.equal(doc.head.children.length,0,`${gone} loads nothing`);}
   assert.equal(syncSkinStylesheet(null,'ag-tiles',opts),null);
 });
-test('retired and unknown skin ids resolve to Tiles without a write, as world default or personal choice',()=>{
+test('retired and unknown skin ids resolve to Standard without a write, as world default or personal choice',()=>{
   for(const old of RETIRED_SKIN_IDS){
-    const w=mk(old).getState();assert.equal(w.effective,'ag-tiles',old);assert.equal(w.source,'fallback');assert.equal(w.invalidWorld,false,'a retired id is not flagged as an error');
+    const w=mk(old).getState();assert.equal(w.effective,'ag-default',old);assert.equal(w.source,'fallback');assert.equal(w.invalidWorld,false,'a retired id is not flagged as an error');
     const u=mk('ag-hairline',old).getState();assert.equal(u.effective,'ag-hairline');assert.equal(u.userOverride,null);assert.equal(u.invalidUser,false);
-    const root={style:{setProperty(){}},dataset:{}};mk(old).applyTo(root);assert.equal(root.dataset.agSkin,'ag-tiles');
+    const root={style:{setProperty(){}},dataset:{}};mk(old).applyTo(root);assert.equal(root.dataset.agSkin,'ag-default');
     assert.equal(skinStylesheet(old),null);assert.equal(skinFontsheet(old),null);
   }
-  assert.equal(mk('ag-gone').getState().invalidWorld,true);assert.equal(mk('').getState().effective,'ag-tiles');
+  assert.equal(mk('ag-gone').getState().invalidWorld,true);assert.equal(mk('').getState().effective,'ag-default');
+  // A world or person that chose Standard before 0.117.0 gets it back as a real choice.
+  assert.equal(mk('ag-default').getState().source,'world');assert.equal(mk('ag-hairline','ag-default').getState().effective,'ag-default');
 });
 test('Light / Dark / Match system: a bad stored mode reads as Match system; setMode validates',async()=>{
   assert.equal(mk('','','sepia').getState().mode,'system');

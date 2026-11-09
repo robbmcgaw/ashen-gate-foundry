@@ -15,13 +15,13 @@ test('contract is ag-appearance/1 and the old string is kept as a legacy alias o
 });
 
 test('applyTo writes data-ag-scheme beside data-ag-skin for each skin (Match system, no system answer: the skin default mode)',()=>{
-  for(const [id,scheme] of [['ag-tiles','dark'],['ag-hairline','dark'],['ag-broadsheet','light'],['ag-pane','dark']]){
+  for(const [id,scheme] of [['ag-default','dark'],['ag-tiles','dark'],['ag-hairline','dark'],['ag-broadsheet','light'],['ag-pane','dark']]){
     const root={style:{setProperty(){}},dataset:{}};
     ctl(id).applyTo(root);
     assert.equal(root.dataset.agSkin,id);assert.equal(root.dataset.agScheme,scheme,id);
   }
   const root={style:{setProperty(){}},dataset:{}};ctl('ag-gone').applyTo(root);
-  assert.deepEqual([root.dataset.agSkin,root.dataset.agScheme],['ag-tiles','dark']);
+  assert.deepEqual([root.dataset.agSkin,root.dataset.agScheme],['ag-default','dark']);
 });
 
 test('the public snapshot is appearance only; the internal state still feeds Manager\'s own player-screen code',()=>{
@@ -95,7 +95,7 @@ test('My Appearance shows the Module looks section with an empty state and appli
 
 test('the Dock entry, manifest and docs are in step with 0.111.0',()=>{
   const m=JSON.parse(read('../module.json'));
-  assert.equal(m.version,'0.118.1');assert.deepEqual(m.flags,{'ashen-gate':{defersDockTo:'ag-dock/1'}});
-  assert.match(read('../CHANGELOG.md'),/^## 0\.118\.1 /);
+  assert.equal(m.version,'0.118.2');assert.deepEqual(m.flags,{'ashen-gate':{defersDockTo:'ag-dock/1'}});
+  assert.match(read('../CHANGELOG.md'),/^## 0\.118\.2 /);
   assert.match(read('../README.md'),/ag-appearance\/1/);assert.match(read('../README.md'),/Module looks/);
 });

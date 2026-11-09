@@ -127,6 +127,6 @@ test('wiring and version', () => {
   const tpl = fs.readFileSync(new URL('../templates/manager.hbs', import.meta.url), 'utf8');
   assert.match(tpl, /data-ag-setup-items/); assert.match(tpl, /data-ag-action="itemvis-hide-scan"[^>]*>[\s\S]*?Hide…/); assert.match(tpl, /data-ag-action="itemvis-release-scan"[^>]*>[\s\S]*?Release…/);
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.118.1'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.118.1/ashen-gate-manager.zip'));
+  assert.equal(m.version, '0.118.2'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.118.2/ashen-gate-manager.zip'));
   assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /^## 0\.72\.0 /m);
 });

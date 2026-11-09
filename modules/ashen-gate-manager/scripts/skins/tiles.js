@@ -1,5 +1,5 @@
 /**
- * Ashen Gate skin data: Tiles (ag-tiles), the default. A calm canvas with content in separate rounded tiles: hairline borders, soft 16px corners
+ * Ashen Gate skin data: Tiles (ag-tiles; the default from 0.117.0 to 0.118.1). A calm canvas with content in separate rounded tiles: hairline borders, soft 16px corners
  * (controls about 10px), soft shadows, teal accent, compact density. Colours follow the Skin Lab ("Tiles / Bento grid"):
  *   surface = the canvas, raised = the tile, sunken = the Lab's surface2 (inputs, tracks).
  * The Lab's tile line (#dcd8cf / #2d2d33) is far below the 3:1 control-edge floor, so `border` here is the stronger edge colour used by controls;
@@ -11,7 +11,7 @@ export const TILES = Object.freeze({
   id: 'ag-tiles',
   label: 'Ashen Gate — Tiles',
   description: 'A calm canvas with content in rounded tiles, hairline borders, soft shadows and a teal accent',
-  note: 'The default. Calm and easy to scan: every block is its own tile.',
+  note: 'Calm and easy to scan: every block is its own tile.',
   defaultMode: 'dark',
   modes: Object.freeze({
     light: Object.freeze({surface: '#f3f1ec', sunken: '#eeece6', raised: '#ffffff', text: '#1b1a17', muted: '#5c5950', border: '#8a867b',

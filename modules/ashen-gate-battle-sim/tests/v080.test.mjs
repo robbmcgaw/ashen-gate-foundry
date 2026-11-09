@@ -44,14 +44,14 @@ function appWith({managerSkin, useDefault, settings = true}) {
 test('the window sets and removes data-bsim-skin by those rules', async () => {
   const on = appWith({managerSkin: undefined, useDefault: false}); on.app.applySkin();
   assert.equal(on.app.element.dataset.bsimSkin, 'ledger');
-  const dflt = appWith({managerSkin: 'ag-tiles', useDefault: false}); dflt.app.applySkin();
+  const dflt = appWith({managerSkin: 'ag-default', useDefault: false}); dflt.app.applySkin();
   assert.equal(dflt.app.element.dataset.bsimSkin, 'ledger');
   const off = appWith({managerSkin: undefined, useDefault: true}); off.app.element.dataset.bsimSkin = 'ledger'; off.app.applySkin();
   assert.equal('bsimSkin' in off.app.element.dataset, false, 'the attribute is removed, not left empty');
   const other = appWith({managerSkin: 'ag-pane', useDefault: false}); other.app.applySkin();
   assert.equal('bsimSkin' in other.app.element.dataset, false);
   // Checking the box applies now and is kept by the client setting.
-  const w = appWith({managerSkin: 'ag-tiles', useDefault: false}); w.app.redraw = async () => {}; w.app.applySkin();
+  const w = appWith({managerSkin: 'ag-default', useDefault: false}); w.app.redraw = async () => {}; w.app.applySkin();
   await w.app.setUseDefault(true);
   assert.equal(w.useDefault, true); assert.equal('bsimSkin' in w.app.element.dataset, false);
   await w.app.setUseDefault(false);
@@ -63,7 +63,7 @@ test('the window sets and removes data-bsim-skin by those rules', async () => {
   assert.equal(readManagerSkin(undefined), '');
 });
 test('a change of Manager\'s skin re-evaluates the look (the attribute is the contract; no Manager needed)', () => {
-  const doc = {documentElement: {dataset: {agSkin: 'ag-tiles'}}};
+  const doc = {documentElement: {dataset: {agSkin: 'ag-default'}}};
   let fire, stopped = false;
   class FakeObserver { constructor(cb) { fire = cb; } observe(el, opts) { this.opts = opts; assert.deepEqual(opts, {attributes: true, attributeFilter: ['data-ag-skin']}); } disconnect() { stopped = true; } }
   const seen = [];
@@ -86,7 +86,7 @@ test('the setting is per client and defaults to off, so the Battle Ledger look s
   assert.equal(ns, 'ashen-gate-battle-sim'); assert.equal(key, 'useDefaultLook');
   assert.equal(o.scope, 'client'); assert.equal(o.type, Boolean); assert.equal(o.default, false); assert.equal(o.name, 'Use the default look');
   assert.equal(readUseDefault({settings: {get: () => { throw new Error('unregistered'); }}}), false);
-  assert.equal(VERSION, '0.11.5');
+  assert.equal(VERSION, '0.11.6');
 });
 
 /* ---------- 3. The stylesheet ---------- */

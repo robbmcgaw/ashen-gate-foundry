@@ -12,12 +12,16 @@ const kitDefaults=Object.fromEntries([...rootBlock.matchAll(/(--ag-[a-z-]+):\s*(
 const controller=skin=>createAppearanceController({currentUser:()=>({id:'u'}),getSetting:k=>k==='worldSkin'?skin:'',setSetting:async()=>{},subscribeSettings:()=>()=>{}});
 const applied=skin=>{const values=new Map();const root={style:{setProperty:(k,v)=>values.set(k,v)},dataset:{}};controller(skin).applyTo(root);return {values,root};};
 
-test('kit :root defaults are the fallback theme modules show without Manager (warm gold on charcoal); with Manager the default skin is Tiles',()=>{
-  // 0.117.0: the retired Standard skin used to equal these values. They stay as the no-Manager fallback, so modules never change when Manager is absent
-  // (a kit change would ship in all 16 modules); Manager always applies a skin, Tiles by default.
+test('kit :root defaults are the fallback theme modules show without Manager (warm gold on charcoal); with Manager the default skin is Standard, the same look',()=>{
+  // These values are the no-Manager fallback, so modules never change when Manager is absent (a kit change would ship in all 16 modules).
+  // 0.118.2: Manager's default skin is Standard again, whose dark mode is exactly these values (it was retired in 0.117.0, Tiles meanwhile).
   const base=SKIN_TOKEN_NAMES.filter(k=>!['--ag-bg','--ag-panel'].includes(k));
   for(const token of base)assert.match(kitDefaults[token]??'',/^#[0-9a-f]{6}$/i,token);
-  assert.equal(DEFAULT_SKIN_ID,'ag-tiles');
+  assert.equal(DEFAULT_SKIN_ID,'ag-default');
+  const {values}=applied('ag-default','dark');
+  // One step lighter danger in Standard (#e1827b) so it meets 4.5:1 on its soft fill; everything else is the kit default exactly.
+  for(const token of base)if(token!=='--ag-danger')assert.equal(values.get(token)?.toLowerCase(),kitDefaults[token]?.toLowerCase(),`Standard dark ${token} is the kit default`);
+  assert.equal(values.get('--ag-danger'),'#e1827b');
 });
 test('every skin sets every base token, including the pre-kit --ag-bg/--ag-panel aliases',()=>{
   const ids=controller(DEFAULT_SKIN_ID).listSkins().map(s=>s.id);
