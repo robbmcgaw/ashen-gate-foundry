@@ -141,7 +141,9 @@ export const splitState = state => ({
     pathfinder: state.pathfinder ?? '', destination: state.destination ?? '', proposalBy: state.proposal?.userId ?? '', mods: structuredClone(state.mods ?? normalizePubMods(null)),
     ...(state.travelPlaces ? {travelPlaces: state.travelPlaces} : {}), ...(state.destKey ? {destKey: state.destKey} : {})},
   secret: {mounted: state.mounted, announce: state.announce, conditions: {...state.conditions}, areaConditions: structuredClone(state.areaConditions ?? {}),
-    areaRef: state.areaRef ? {...state.areaRef} : null, destRef: state.destRef ? {...state.destRef} : null, proposal: state.proposal ? {...state.proposal} : null, ...(state.travelOn === true ? {travelOn: true, travelList: (state.travelList ?? []).map(e => ({...e}))} : {}), moves: (state.moves ?? []).map(m => ({entryId: m.entryId, prevRef: m.prevRef ? {...m.prevRef} : null}))}
+    areaRef: state.areaRef ? {...state.areaRef} : null, destRef: state.destRef ? {...state.destRef} : null, proposal: state.proposal ? {...state.proposal} : null,
+    // Always written, also when off: the GM Data Journal's flag is MERGED on update (as Foundry does), so a key left out would keep its old value and the list could never be turned off.
+    travelOn: state.travelOn === true, travelList: state.travelOn === true ? (state.travelList ?? []).map(e => ({...e})) : [], moves: (state.moves ?? []).map(m => ({entryId: m.entryId, prevRef: m.prevRef ? {...m.prevRef} : null}))}
 });
 
 /**

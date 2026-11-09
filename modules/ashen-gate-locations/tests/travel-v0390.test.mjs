@@ -215,7 +215,7 @@ test('migration: moves severities, Mounted and Announce out of the public settin
   assert.deepEqual(await gmSvc.migrate(), {moved: true, journal: 2});
   assert.deepEqual(Object.keys(world.pub).sort(), PUB_KEYS);
   assert.doesNotMatch(JSON.stringify(world.pub), SECRET_WORDS);
-  assert.deepEqual(world.sec, {mounted: true, announce: true, areaConditions: {}, areaRef: null, destRef: null, proposal: null, moves: [], conditions: {'harsh-weather': 3, 'hard-ground': 0, 'poor-visibility': 0, 'warped-paths': 1, 'blight-taint': 0, 'ashen-menace': 0}});
+  assert.deepEqual(world.sec, {mounted: true, announce: true, areaConditions: {}, areaRef: null, destRef: null, proposal: null, moves: [], travelOn: false, travelList: [], conditions: {'harsh-weather': 3, 'hard-ground': 0, 'poor-visibility': 0, 'warped-paths': 1, 'blight-taint': 0, 'ashen-menace': 0}});
   assert.deepEqual(world.pub.journal, [{id: 'old-1', day: 3, kind: 'travel', text: '', by: null}, {id: 'old-2', day: 4, kind: 'scout', text: '', by: null}]);
   assert.deepEqual([world.pub.day, world.pub.used], [4, 2]);
   const st = gmSvc.state();
