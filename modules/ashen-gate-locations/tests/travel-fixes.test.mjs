@@ -4,6 +4,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {installFoundry} from './foundry-mock.mjs';
 import {readOverlandSecret, writeOverlandSecret} from '../scripts/store.mjs';
 import {createOverland, splitState, joinState} from '../scripts/overland.mjs';
@@ -99,4 +100,12 @@ test('fix: a place revealed to Selected players only is never named in the publi
   await svc.setDestination('LOC-TEST-OPEN');
   assert.equal(pub.v.destination, '[TEST] Open Road', 'a place everyone can see keeps its name');
   assert.doesNotMatch(JSON.stringify(pub.v), /Piper Hideout|Twin Tower/);
+});
+
+test('fix: the location card footer spaces its buttons (Travel no longer touches Open in Codex…) and wraps when narrow', () => {
+  const css = fs.readFileSync(new URL('../styles/locations.css', import.meta.url), 'utf8');
+  const rule = css.match(/\.agl-card__foot\s*\{([^}]*)\}/)?.[1] ?? '';
+  assert.match(rule, /display:\s*flex/);
+  assert.match(rule, /gap:\s*var\(--ag-space-2\)/);
+  assert.match(rule, /flex-wrap:\s*wrap/);
 });

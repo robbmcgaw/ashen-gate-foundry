@@ -513,7 +513,7 @@
 .agl-card__gmbox strong { display: block; font-size: var(--ag-text-xs); letter-spacing: .08em; text-transform: uppercase; }
 .agl-card__gmrow { display: flex; justify-content: space-between; align-items: center; gap: var(--ag-space-2); padding: var(--ag-space-2) var(--ag-space-4) 0; font-size: var(--ag-text-xs); color: var(--ag-muted-strong); }
 .agl-card__toggle[aria-pressed="true"] { background: var(--ag-warn-soft); border-color: var(--ag-warn); }
-.agl-card__foot { display: flex; justify-content: flex-end; padding: var(--ag-space-2) var(--ag-space-4) var(--ag-space-3); border-top: var(--ag-border-w) solid var(--ag-border); background: var(--ag-surface-raised); margin-top: var(--ag-space-2); }
+.agl-card__foot { display: flex; flex-wrap: wrap; gap: var(--ag-space-2); justify-content: flex-end; padding: var(--ag-space-2) var(--ag-space-4) var(--ag-space-3); border-top: var(--ag-border-w) solid var(--ag-border); background: var(--ag-surface-raised); margin-top: var(--ag-space-2); }
 @media (prefers-reduced-motion: reduce) { .agl-card { animation: none; } }
 @media (forced-colors: active) { .agl-card, .agl-card__chip { border: var(--ag-border-w) solid CanvasText; } }
 
