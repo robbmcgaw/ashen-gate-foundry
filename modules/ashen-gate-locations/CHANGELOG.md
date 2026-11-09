@@ -1,3 +1,7 @@
+## 0.58.11 — 2026-11-09
+
+**Codex > Things cards read better.** A table's label column never breaks inside a word any more ("Attuneme / nt", "Sponso / r"): it is never narrower than its longest word and wraps only between words (so "Absent from Fosstryn" can still take two lines). The picture now floats at the top left of the card: the heading and the first lines sit beside it, and the tables and text below use the card's full width instead of a narrow column beside the picture. Presentation only; no data or settings change. Tests are mocked; check it in Forge: Codex > Things, any item with a table.
+
 ## 0.58.10 — 2026-11-09
 
 **Shared kit 2.6.0: padding, gaps, corners, borders, shadows, text and line sizes now follow personal appearance tokens.**

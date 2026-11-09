@@ -351,8 +351,10 @@
 .agl-things--cards { display: grid; gap: var(--ag-space-3); padding: var(--ag-space-3); align-content: start; }
 .agl-things.agl-dragover, .agl-things [data-thing-drop].agl-dragover { outline: 2px dashed var(--ag-accent); outline-offset: -2px; }
 .agl-thing__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: var(--ag-space-3); align-items: start; }
-.agl-thing__body { display: flex; gap: var(--ag-space-3); align-items: flex-start; }
-.agl-thing__img { flex: none; width: 4.5rem; height: 4.5rem; object-fit: contain; border-radius: var(--ag-radius); background: var(--ag-surface-sunken); }
+.agl-thing__body { display: flow-root; }
+/* 0.58.11: the picture floats at the top left; the heading and first lines sit beside it and everything after (tables, text) uses the
+   card's full width below it, instead of the picture holding a whole column. */
+.agl-thing__img { float: left; width: 4.5rem; height: 4.5rem; margin: 0 var(--ag-space-3) var(--ag-space-2) 0; object-fit: contain; border-radius: var(--ag-radius); background: var(--ag-surface-sunken); }
 .agl-thing__lore { min-width: 0; overflow-wrap: anywhere; }
 .agl-thing__lore > :first-child { margin-top: 0; }
 .agl-thing__lore > :last-child { margin-bottom: 0; }
@@ -426,6 +428,10 @@
 .agl-rich { overflow-wrap: anywhere; }
 .agl-rich table { border-collapse: collapse; max-width: 100%; display: block; overflow-x: auto; }
 .agl-rich th, .agl-rich td { border: var(--ag-border-w) solid var(--ag-border); padding: var(--ag-space-1) var(--ag-space-2); vertical-align: top; text-align: left; }
+/* 0.58.11: a table's label column never breaks inside a word ("Attuneme / nt"): it is never narrower than its longest word, and words wrap
+   only at spaces. The table itself still scrolls sideways (display: block above) if a card is narrower than that. */
+.agl-rich th { min-width: min-content; overflow-wrap: normal; word-break: normal; }
+.agl-rich td { overflow-wrap: break-word; }
 .agl-rich img { max-width: 100%; height: auto; }
 .agl-rich figure { margin: var(--ag-space-2) 0; }
 .agl-rich figcaption { color: var(--ag-muted); font-size: var(--ag-text-sm); }
