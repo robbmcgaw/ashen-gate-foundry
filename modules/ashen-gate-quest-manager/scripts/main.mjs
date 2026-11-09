@@ -450,15 +450,86 @@ class QuestLogApplication extends Base {
  }
  showHelp(){
   const gm=hasGM();
-  return infoDialog('Quest Log Help',`<p><strong>Quest Log</strong> shows the quests, work orders and contracts your party is working on.</p>
-  <h3>Party and Individual</h3><ul><li><strong>Party</strong> lists the quests the whole party can see. Pick one to read its objectives; choose a character in the <em>Character notes</em> heading to write that character's notes.</li><li><strong>Individual</strong> lists a character's own quests; choose the character in the toolbar.</li><li>Tick <em>Track</em> on a quest to show it in your objectives overlay; the overlay's header has an <em>Open Quest Log</em> button. <em>Show objectives overlay</em> (right of the toolbar) shows or hides it. Drag the overlay by its header to move it; the slider fades its background (text stays solid); the minus button by a quest stops tracking it. Its place and fade are kept for you only.</li>${gm?'<li>Players see only the quests you reveal; Journal and Actor permissions apply.</li>':''}</ul>
-  <h3>Journal</h3><p>Session notes. <em>New session</em> starts one with a party journal and a journal for each player${gm?'':' (a player needs a GM connected for this)'}. Pick a session on the left; ${gm?'choose <em>Whose journal</em> to read':'switch between <em>My journal</em> and <em>Party journal</em>'} above the book. Your own journal is only yours${gm?' (the GM can read it)':''}; everyone can write the party journal. Pages save when you click away and with <em>Save</em> (Ctrl+S). <em><em>Export</em> opens the list of downloads: <em>Export Journal</em> (on a player journal) and <em>Export Group Journal</em> download every session of that journal as one Markdown file. The GM and whoever started a session can rename it (pencil); the GM can also set its date and its <em>Session number</em> (the first session is 0). <em>More… &gt; Next session number…</em> sets the number the next <em>New session</em> uses. The toolbar has bold, italic, underline, strikethrough, highlight, headings, lists, quote and divider; <em>Auto format…</em> shows what it would tidy (spaces, blank lines, bullet and numbered lines, punctuation spacing) and <em>Undo auto format</em> puts the text back.${gm?' Under the party journal, <em>GM-only notes</em> is a section players cannot see. <em>Export GM Journal</em>, <em>Export This Session</em>, <em>Archive session</em> and, for an archived session, <em>Delete session…</em> sit under the session title.':''}</p>
-  <h3>Bounty Board</h3><p>${gm?'Postings you pin for the players: hunts, deliveries, work orders and the like. Pin any quest, order or contract with <em>Post to board</em> at the top of its editor, or tick several quests and use <em>Post to board…</em>. Pinning does not reveal the quest: players see only the posting card (title, short pitch, poster, difficulty, expiry note, reward and tags) until you reveal the quest, drafts and GM-only quests cannot be posted, and objectives and notes are never on a card. On the <em>Bounty Board</em> tab pick a posting to edit its card (<em>Save posting</em>); an empty field uses the quest\'s own text where there is one. <em>Move up</em> and <em>Move down</em> change the order players see (they work from the keyboard), <em>Unpin</em> takes a posting off the board and keeps its text, and each row says who accepted it. The expiry note is text only; nothing is removed automatically.':'Work your GM has posted. Cards are grouped by tag (open or close a group). <em>Accept posting</em> adds the job to your tracked quests; <em>Open quest</em> appears once your GM has shared the quest with you. A card shows whether it is Open, Accepted, Completed or Failed.'}</p>
-  ${gm?`<h3>Quests (GM)</h3><ul><li>Every quest is one line: the title and status, then progress, visibility, kind, level, location, giver and last change as the list gets wider (a long title ends in an ellipsis; hover it for the full name). The chevron at the end of a row opens every fact in place. The views under the tabs (All, Drafts, Hidden, Active, Completed / Failed, Orders, Contracts) show counts and are remembered for you, with your sort and grouping. Search matches title, location, giver and tags; <em>Filters</em> opens type, location, level, region, giver and visibility; group by status, location, type, level, region or giver. Each group header folds open and closed (Enter or Space on it too), with the <em>Collapse all groups</em> and <em>Expand all groups</em> icon buttons next to Sort; while a search or filter is on, groups with matches stay open. Your open and closed choices are remembered for you, per grouping.</li><li>Tick cards to set status, hide, reveal, duplicate or delete several at once; the actions appear in a row above the list (drafts are never revealed that way).</li><li>Pick a card to edit it. Its sections fold open and closed, and one <em>Save changes</em> at the bottom saves the whole quest. Objective progress and rewards are GM controlled; nothing is granted automatically. Drafts stay GM only.</li><li>A new quest's ID is made from its title and never changes; you never type one. In <em>Links</em>, pick the quest giver, faction, locations and prerequisite quests by name. A link to something that has been deleted reads <em>Missing</em> with <em>Replace…</em>.</li><li>Item rewards save as you change them (<em>Applies now</em>). Delegated assignments have their own section and <em>Save assignment</em>.</li><li>General Manager is the usual way to import quest files. Quest Log's own <em>Import JSON…</em> is under <em>Advanced</em> at the end of the list; it shows what a file adds before writing anything.</li></ul>
-  <h3>Select, Archive and Delete (GM)</h3><ul><li>Tick quests on the Quests list (or <em>Select all N shown</em> after narrowing the list: Search, <em>Filters</em> → Type, Location, Source pack, <em>Id starts with</em> such as <code>QUEST-FRONTIER-</code>, and the rest). A bar above the list counts what is selected.</li><li><strong>Archive…</strong> shows which quests it will archive, then takes them off the list and away from players, as if Hidden. Status, progress, notes and rewards are kept. <em>Undo</em> shows for 30 seconds; the <strong>Archived</strong> view (with its count) lists them, where <strong>Restore…</strong> brings them back exactly as they were.</li><li><strong>Delete…</strong> lists what goes, downloads a JSON backup of exactly those quests (the same file <em>Export JSON</em> writes, with their play state under <code>states</code>), then asks <em>Delete N quests</em>; Cancel is the default. Quests with assignments are left alone until the assignments are removed. Character notes are kept in a GM archive. Codex and other modules that still name a deleted or archived quest just ignore the link.</li><li>A quest that Manager imports again keeps its archived state: an import never changes play state.</li></ul>
-  <h3>Show to Players and Reveal</h3><p>At the top of a quest's editor, <em>Show to Players</em> pops the small <em>Tracked objectives</em> window on every other connected player's screen that may see the quest (a character-only quest goes to that character's players) and tells you how many players it reached. It does not open or switch the players' Quest Log; one that is already open is just refreshed. If a player tracks nothing they can see, the quest is tracked for them; if they already track something, their choice is kept, the window shows their tracked quests and they get a notification naming the new quest. A player with nothing to see yet (no revealed objective) only gets the notification. The window has an <em>Open Quest Log</em> button in its header, and their saved Show/Hide choice for it is not changed. If the quest is not visible to players yet, you are asked <em>Reveal it, then show it?</em> first; drafts and GM-only quests are never revealed this way. With <em>Open the tracked-objectives window on players' screens when the GM shows or reveals a quest</em> on in GM Setup (one setting), a newly revealed quest does the same without the button. Turn it off to send notifications only.</p><h3>Hide from players</h3><p>On <em>Party</em> and <em>Individual</em>, each quest row has a <em>More actions</em> button (the three dots, GM only); its menu holds <em>Hide from players</em>. It takes the quest away from every player at once (an Individual quest from that character's players): their lists, tracker, API and exports. Nothing is deleted: status, progress, notes and what was revealed are kept, and the quest stays in your list marked <em>Hidden from players</em>. <em>Reveal to players</em> in the same menu brings it back as it was and pops the tracker like any reveal, with no confirmation either way. Individual quests are visible only to their character's players, so hiding one hides it from them only.</p>
-  <h3>GM Setup</h3><p>Player access (whether players see the Quest Log) and other settings; they save together with <em>Save Changes</em>.</p>
-  <p>Deleting a quest or an assignment, or leaving a quest with unsaved changes, asks you to confirm first.</p>`:''}`);
+  // GM-only items are '' for players and dropped here, so the player version never carries them.
+  const sec=(title,items,tag='ul')=>`<h3>${title}</h3><${tag}>${items.filter(Boolean).map(i=>`<li>${i}</li>`).join('')}</${tag}>`;
+  const parts=[
+   '<p><strong>Quest Log</strong> shows the quests, work orders and contracts your party is working on.</p>',
+   sec('Party and Individual: read your quests',[
+    '<strong>Party:</strong> the quests the whole party can see. Pick one to read its objectives.',
+    '<strong>Individual:</strong> one character\'s own quests. Choose the character in the toolbar.',
+    '<strong>Character notes:</strong> choose a character in that heading, then write its notes.',
+    gm?'<strong>GM:</strong> players see only the quests you reveal. Journal and Actor permissions apply.':'',
+    gm?'<strong>GM:</strong> each row\'s <em>More actions</em> menu (the three dots) holds <em>Hide from players</em> and <em>Reveal to players</em>.':'']),
+   sec('Track objectives',[
+    'Tick <em>Track</em> on a quest to show it in your objectives overlay.',
+    '<em>Show objectives overlay</em> (right of the toolbar) shows or hides it.',
+    'Drag the overlay by its header to move it. The slider fades its background (the text stays solid). The minus button by a quest stops tracking it.',
+    '<em>Open Quest Log</em> in its header opens this window.',
+    'Its place and fade are kept for you only.']),
+   sec('Journal: session notes',[
+    `<strong>New session:</strong> starts a session with a party journal and a journal for each player${gm?'':' (a GM must be connected)'}.`,
+    gm?'Pick a session on the left, then choose <em>Whose journal</em> to read above the book.':'Pick a session on the left, then switch between <em>My journal</em> and <em>Party journal</em> above the book.',
+    gm?'Everyone can write the party journal. A player\'s journal is theirs: you can read it, only they can write it.':'Your journal is only yours (the GM can read it). Everyone can write the party journal.',
+    '<strong>Save:</strong> pages save when you click away, and with <em>Save</em> (Ctrl+S).',
+    `<strong>Rename:</strong> the pencil, for the GM and whoever started the session.${gm?' You can also set its date and its <em>Session number</em> (the first session is 0).':''}`,
+    '<strong>Format:</strong> the toolbar has bold, italic, underline, strikethrough, highlight, headings, lists, quote and divider. <em>Auto format…</em> shows what it would tidy (spaces, blank lines, bullet and numbered lines, punctuation spacing); <em>Undo auto format</em> puts the text back.',
+    `<strong>Export:</strong> <em>Export Journal</em> (on ${gm?'a player journal':'My journal'}) and <em>Export Group Journal</em> download every session of that journal as one Markdown file.`,
+    gm?'<strong>GM:</strong> <em>GM-only notes</em>, under the party journal, is a section players cannot see. <em>Export</em> also has <em>Export GM Journal</em> and <em>Export This Session</em>.':'',
+    gm?'<strong>GM:</strong> <em>Archive session</em> (under the session title) hides it from players and makes it read only. <em>Show archived sessions</em> lists them; an archived session has <em>Restore session</em> and <em>Delete session</em>.':'',
+    gm?'<strong>GM:</strong> <em>Next session number…</em> sets the number the next <em>New session</em> uses.':'']),
+   gm?sec('Bounty Board: post work',[
+    'Pin a quest, order or contract with <em>Post to board</em> at the top of its editor, or tick several quests and use <em>Post to board…</em>.',
+    'On the <em>Bounty Board</em> tab, pick a posting, edit its card, then <em>Save posting</em>. An empty field uses the quest\'s own text where there is one.',
+    '<em>Move up</em> and <em>Move down</em> set the order players see (they work from the keyboard). <em>Unpin</em> takes a posting off the board and keeps its text.'],'ol')
+    +sec('Bounty Board: what players see',[
+    'Posting does not reveal the quest. Players see only the card (title, short pitch, poster, difficulty, expiry note, reward and tags) until you reveal it. Objectives and notes are never on a card.',
+    'Drafts and GM-only quests cannot be posted.',
+    'Each row says who accepted the posting.',
+    'The expiry note is text only; nothing is removed automatically.'])
+   :sec('Bounty Board: work your GM has posted',[
+    'Cards are grouped by tag. Open or close a group.',
+    '<em>Accept posting</em> adds the job to your tracked quests.',
+    '<em>Open quest</em> appears once your GM has shared the quest with you.',
+    'A card shows whether it is Open, Accepted, Completed or Failed.'])
+  ];
+  if(gm)parts.push(
+   sec('Quests: find a quest',[
+    'Each quest is one row: title and status, then progress, visibility, kind, level, location, giver and last change as the window gets wider. Hover a long title for its full name; the chevron at the end of a row opens every fact.',
+    'Views under the tabs: All, Drafts, Hidden, Active, Completed / Failed, Orders, Contracts and Archived, with counts.',
+    'Search matches title, location, giver and tags. <em>Filters</em> opens type, location, level, region, giver and visibility. Group by status, location, type, level, region or giver.',
+    'Group headers fold open and closed (Enter or Space on one too). <em>Collapse all groups</em> and <em>Expand all groups</em> sit next to Sort. While a search or filter is on, groups with matches stay open.',
+    'Your view, sort, grouping and folds are remembered for you.']),
+   sec('Quests: edit a quest',[
+    'Pick a quest to edit it. Its sections fold; one <em>Save changes</em> at the bottom saves the whole quest.',
+    'A new quest\'s ID is made from its title and never changes. You never type one.',
+    '<em>Links:</em> pick the quest giver, faction, locations and prerequisite quests by name. A link to something deleted reads <em>Missing</em>, with <em>Replace…</em>.',
+    'Objective progress and rewards are yours to set; nothing is granted automatically. Drafts stay GM only.',
+    'Item rewards save as you change them (<em>Applies now</em>). Delegated assignments have their own section and <em>Save assignment</em>.',
+    'Deleting a quest or an assignment, or leaving a quest with unsaved changes, asks first.',
+    '<strong>Import:</strong> General Manager is the usual way. Quest Log\'s own <em>Import JSON…</em> is in the <em>Advanced</em> fold at the end of the list; it shows what a file adds before writing anything.']),
+   sec('Quests: change several at once',[
+    'Tick quests, or narrow the list and click <em>Select all N shown</em> (Search, <em>Filters</em> → Type, Location, Source pack, <em>Id starts with</em> and the rest). A bar above the list counts the selection and holds the actions: set status, hide, reveal, duplicate or delete. Drafts are never revealed this way.',
+    '<strong>Archive…</strong> lists the quests, then takes them off the list and away from players. Status, progress, notes and rewards are kept. <em>Undo</em> shows for 30 seconds; in the <strong>Archived</strong> view, <strong>Restore…</strong> brings them back exactly as they were.',
+    '<strong>Delete…</strong> lists what goes, downloads a JSON backup of exactly those quests (the file <em>Export JSON</em> writes, plus their play state), then asks <em>Delete N quests</em>. Cancel is the default. Quests with assignments are left alone until the assignments are removed. Character notes are kept in a GM archive.',
+    'A quest General Manager imports again keeps its archived state: an import never changes play state.',
+    'Codex and other modules ignore links to a deleted or archived quest.']),
+   sec('Show to Players and Reveal',[
+    '<em>Show to Players</em> (top of a quest\'s editor) pops the small <em>Tracked objectives</em> window for every connected player who may see the quest (a character-only quest goes to that character\'s players). It tells you how many it reached.',
+    'It does not open or switch the players\' Quest Log; one already open just refreshes. Their own Show/Hide choice for the window is kept.',
+    'A player who tracks nothing they can see gets the quest tracked. A player who tracks something keeps their choice and gets a notification naming the quest. A player with no revealed objective yet only gets the notification.',
+    'Not visible to players yet? You are asked <em>Reveal it, then show it?</em> first. Drafts and GM-only quests are never revealed this way.',
+    '<em>Open the tracked-objectives window on players\' screens when the GM shows or reveals a quest</em> (GM Setup): on, a newly revealed quest pops the window too; off, players get notifications only.']),
+   sec('Hide from players',[
+    'On <em>Party</em> or <em>Individual</em>, open a row\'s <em>More actions</em> menu and choose <em>Hide from players</em>. The quest leaves every player\'s list and tracker at once (an Individual quest: that character\'s players only).',
+    'Nothing is deleted. Status, progress, notes and what was revealed are kept, and the quest stays in your list marked <em>Hidden from players</em>.',
+    '<em>Reveal to players</em> in the same menu brings it back as it was and pops the tracker like any reveal. Neither asks first.']),
+   sec('GM Setup',[
+    '<em>Show Quest Log to players</em> and the other settings save together with <em>Save Changes</em>.',
+    'With Character Hub active, the Journal tab also follows Character Hub\'s Quests visibility.']),
+   sec('How it works',[
+    'A hidden or archived quest is also left out of the Quest Log API and of player exports.'])
+  );
+  return infoDialog('Quest Log Help',parts.join(''));
  }
  // Appearance is inherited: the kit's --ag-* tokens live on the document, kept in sync by General Manager when active.
  // 0.14.0 A redraw keeps each panel's scroll place and the field being typed in (view-state.mjs). Unsaved text is put
