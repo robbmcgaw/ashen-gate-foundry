@@ -263,7 +263,7 @@ test('structure: version, docs, setting, no status words, css tokens only, the s
   assert.equal(JSON.parse(read('../module.json')).version, '0.9.3'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-combat-rolls-v0\.9\.3\/ashen-gate-combat-rolls\.zip$/);
   assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.9\.3'/); assert.match(read('../CHANGELOG.md'), /^## 0\.9\.3/);
   const readme = read('../README.md'); for (const w of ['dnd5e.preUseActivity', 'attackPanelCastStep', 'scaledClone', 'CastUnsupported', 'postUseActivity']) assert.ok(readme.includes(w), w);
-  const main = read('../scripts/help.mjs'); assert.match(read('../scripts/options.mjs'), /Start with the Cast step/); assert.match(main, /<em>Cast<\/em> \(or <em>Use<\/em>\)/);
+  const main = read('../scripts/help.mjs'); assert.match(read('../scripts/options.mjs'), /Start with the Cast step/); assert.match(main, /sec\('Cast or use'/); assert.match(main, /<em>Start with the Cast step<\/em>/);
   assert.match(read('../scripts/attack-panel.mjs'), /Cast, the first step|first step, <strong>Cast<\/strong>/);
   for (const f of ['cast-core.mjs', 'cast-dnd5e.mjs', 'cast-view.mjs']) { const src = strip(read(`../scripts/${f}`)); assert.doesNotMatch(src, /\b(Alpha|Beta|Preview)\b/, f); assert.doesNotMatch(src, /\.use\(/, `${f} never calls use`); }
   assert.doesNotMatch(strip(read('../scripts/attack-panel.mjs').split('export function onPreUse')[1].split('/* ---------- attack step')[0]), /\.use\(/);

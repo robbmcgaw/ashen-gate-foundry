@@ -90,6 +90,12 @@ test('Help is grouped by topic and carries the explanations that left the workin
  assert.doesNotMatch(html,/<h3>Party Inventory<\/h3>/);
  assert.doesNotMatch(html,/NPC Actor kept by Utilities|Add to stash/);assert.doesNotMatch(html,/<h3>Shops<\/h3>|Party Fund<\/em> holds/,'shops, the purse and the stash are explained in their own modules');assert.match(html,/Automatic duration, exhaustion and concentration/);
 });
+test('player Help has only player steps: no GM Setup, Roll Tables or GM condition tools',async()=>{
+ await game.settings.set(ID,'playerAccessEnabled',true);
+ const html=await as(alice,async()=>{const app=await api().open();seen=[];await app.handle('help',{disabled:false},{});return seen[0].content;});
+ assert.match(html,/<h3>Rolls<\/h3>/);assert.match(html,/<h3>Conditions<\/h3>/);assert.match(html,/Roll Now/);
+ assert.doesNotMatch(html,/GM Setup|<h3>Roll Tables<\/h3>|Start Rolls|End &amp; Record|Choose icon|Revoke|Player Access|Features/);
+});
 test('ui-parts: one button helper (kit kinds only), one empty state, kit rows',()=>{
  assert.equal(button('x','Go',{kind:'ghost sm bogus',ic:'fa-plus',attrs:'data-a="1"'}),'<button type="button" class="ag-btn ag-btn--ghost ag-btn--sm" data-action="x" data-a="1"><i class="fa-solid fa-plus" aria-hidden="true"></i> Go</button>');
  assert.equal(button('x','<b>',{disabled:true,cls:'agu-y'}),'<button type="button" class="ag-btn agu-y" data-action="x" disabled >&lt;b&gt;</button>');

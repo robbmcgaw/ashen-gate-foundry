@@ -17,3 +17,9 @@ test('Clear finished is disabled while no row is finished', () => {
   const src = read('../scripts/effects-tray.mjs');
   assert.match(src, /button\('fx-clear', 'Clear finished', \{kind: 'ghost', disabled: !rows\.some\(r => r\.state !== 'pending'\)\}\)/);
 });
+test('player Help has no GM section; GM Help does', async () => {
+  const {helpHtml} = await import('../scripts/help.mjs');
+  const player = helpHtml(), gm = helpHtml({gm: true});
+  assert.doesNotMatch(player, /<h3>GM<\/h3>|GM whisper for player rolls|Apply anyway|Show everyone/);
+  assert.match(gm, /<h3>GM<\/h3>/); assert.match(gm, /GM whisper for player rolls/);
+});

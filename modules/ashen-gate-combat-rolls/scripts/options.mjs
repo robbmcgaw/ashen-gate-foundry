@@ -96,7 +96,7 @@ export function optionsClass() {
       });
       for (const b of root.querySelectorAll?.('[data-action]') ?? []) b.addEventListener('click', () => {
         const a = b.dataset.action;
-        if (a === 'help') infoDialog('Combat Rolls Help', helpHtml()).catch?.(fail);
+        if (a === 'help') infoDialog('Combat Rolls Help', helpHtml({gm: isGM()})).catch?.(fail);
         else if (a === 'agp-history') openHistory().catch?.(fail);
         else if (a === 'agcr-close') this.close();
       });

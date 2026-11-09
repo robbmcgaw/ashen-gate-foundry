@@ -296,14 +296,52 @@ function historyView(app){if(!isGM())return '';
   return rowHTML({title:E(s.name),meta:`${E(detail)}<br>${E(when)}`,end:`<span class="ag-badge ${outcome==='Success'?'ag-badge--ok':outcome==='Failure'?'ag-badge--danger':''}">${E(sessionKind(s))} · ${E(outcome)}</span>`,cls:'agu-log-row'});
  }),{cls:'agu-roll-history'})}`;
 }
-/** Help, grouped by tab (0.26.0: the explanations that used to sit on the working screens live here). */
-function helpHtml(){const gm=isGM(),sec=(title,body)=>`<h3>${title}</h3>${body}`;
- const rolls=sec('Rolls',gm?'<p>Open <em>Start Rolls</em>, pick characters and skills, and send a roll to players. <em>Group result</em> averages everyone\'s rolls against the DC for one pass or fail (a Group Check); <em>Individual rolls</em> asks each character for one roll of one skill and shows each result (a Roll Request). Only one can run at a time; it ends when everyone has rolled, or you can end it early with <em>End &amp; Record</em>. <em>History</em> lists finished and cancelled checks.</p>':'<p>When the GM asks for a roll, roll it here for your character.</p>');
- const tables=gm?sec('Roll Tables','<p>Roll a table with Foundry\'s own draw and send the result to chat or selected players. Text, document and compendium results are supported; documents are linked in the message.</p>'):'';
- const cond=sec('Conditions',`<p>See the conditions on party characters. Players can apply and remove native conditions on their own character and on any monster, NPC or creature (the Character Hub's Target switch reaches tokens); another player's character is the GM's, or a condition controller's${gm?'':controlsConditions()?' (you are one)':''}. Statuses Foundry does not list (shown as Custom) are traced to the effect that grants them, and only the GM can remove them. Read-only statuses such as the Strain chip are changed where they come from (Cinders or the Character Hub Strain bar). Automatic duration, exhaustion and concentration management are not part of Utilities. The overlay has a background slider (only for you).</p><p>The condition picker shows each condition's icon beside its name, under small headers (Incapacitating, Movement restricting, Sensory and mental, Debilitating, Buffs and stances, Other). Open it with a click, Enter, Space or the Down arrow; Up, Down, Home and End move, Enter or Space choose, Escape closes, and typing the first letters jumps to a name. You can resize the open list: drag the corner handle at its bottom right, press Shift with an arrow key while it is open (Shift and Backspace resets), or use Smaller, Larger and Reset size under the list. It is never larger than the screen, and your size is remembered on this browser for next time. A condition listed twice under the same name and icon shows once. The overlay lists your own character first; its small person/group button switches between only your character and the whole party (remembered on this browser; it only changes what you see, not what you may do).</p>`);
- const setup=gm?sec('GM Setup','<p>Player Access and the other settings; nothing changes until Save Changes. Skipping a contribution, ending or cancelling a check and removing a non-native condition ask you to confirm first.</p>'):'';
- const feat=gm?sec('Features','<p>GM Setup → Features switches each part of Utilities on or off: Group rolls, Roll tables and Conditions. A change is saved with Save Changes and applies after you reload the world. A feature that is off has no tab, no Dock entry and nothing in the API other modules read; what it saved (condition settings) is kept untouched and returns when you switch it back on. The party stash, the purse and Award Gold belong to Ashen Gate | Party Fund.</p>'):'';
- return `<p><strong>Utilities</strong> holds the party tools for running a session. Requests you make (a condition) are sent only to the GM, and the answer only to you.</p>${on('groupRolls')?rolls:''}${on('rollTables')?tables:''}${on('conditions')?cond:''}${setup}${feat}`;}
+/** Help, grouped by tab, steps as lists. A player sees only their own steps; the GM also sees the GM parts. */
+function helpHtml(){const gm=isGM(),sec=(title,body)=>`<h3>${title}</h3>${body}`,ul=items=>`<ul>${items.filter(Boolean).map(i=>`<li>${i}</li>`).join('')}</ul>`;
+ const rolls=sec('Rolls',gm?ul([
+  '<strong>Start a check:</strong> open <em>Start Rolls</em>, choose the <em>Result</em> type, tick the <em>Participating characters</em> and <em>Skills</em>, set the <em>DC</em>, then <em>Start Rolls</em>. An empty DC records rolls without a pass or fail. Players pick advantage or disadvantage when they roll.',
+  '<em>Group result</em> (a Group Check): everyone rolls; the average is compared with the DC for one pass or fail.',
+  '<em>Individual rolls</em> (a Roll Request): each character makes one roll of one skill; each result is shown.',
+  'Only one check runs at a time. It ends when everyone has rolled. <em>End &amp; Record</em> ends it early; <em>Cancel Session</em> drops it; <em>Skip One</em> skips one roll.',
+  '<em>History</em> lists finished and cancelled checks, newest first.'
+ ]):ul([
+  'When the GM asks for a roll, <em>Your roll is requested</em> shows here.',
+  'Pick the character, the skill (for a group check, one of the allowed skills) and the roll mode, then <em>Roll Now</em>.'
+ ]));
+ const tables=gm?sec('Roll Tables',ul([
+  'Pick a <em>Foundry RollTable</em>, then <em>Roll Privately</em>. The draw uses Foundry\'s own RollTable.',
+  'Edit the <em>Outgoing message</em>, then <em>Send Message</em>. Tick players to whisper it to them only (GMs always see it).',
+  'Text, document and compendium results work; documents are linked in the message and open with <em>Open</em>.'
+ ])):'';
+ const cond=sec('Conditions',ul([
+  '<strong>See:</strong> pick a character under <em>Party Characters</em> to list its conditions.',
+  '<strong>Apply:</strong> pick a <em>Native condition</em>, then <em>Apply condition</em>. <strong>Remove:</strong> <em>Remove</em> on its row.',
+  `<strong>Who may change what:</strong> players change native conditions on their own character and on any monster, NPC or creature (the Character Hub's Target switch reaches tokens). Another player's character is for the GM or a condition controller${gm?'':controlsConditions()?' (you are one)':''}.`,
+  '<em>Custom</em> statuses (not listed by Foundry) are traced to the effect that grants them; only the GM can remove them.',
+  '<em>Read only</em> statuses, such as the Strain chip, are changed where they come from: Ashen Gate | Cinders or the Character Hub Strain bar.',
+  'Automatic duration, exhaustion and concentration management are not part of Utilities.'
+ ])+'<p><strong>Overlay</strong></p>'+ul([
+  '<em>Pop Out Overlay</em> opens it; <em>Close Overlay</em> closes it. You can apply a condition from it too.',
+  'Your own character is listed first. The person/group button switches between only your character and the whole party. It changes what you see, not what you may do.',
+  'The background slider fades the overlay for you only. Both are remembered on this browser.'
+ ])+'<p><strong>Condition picker</strong></p>'+ul([
+  'Conditions show with their icon, under headers (Incapacitating, Movement restricting, Sensory and mental, Debilitating, Buffs and stances, Other). A condition listed twice under the same name and icon shows once.',
+  'Open with a click, Enter, Space or Down. Up, Down, Home and End move; Enter or Space choose; Escape closes; typing jumps to a name.',
+  'Resize the open list: drag its bottom-right corner, press Shift with an arrow key (Shift and Backspace resets), or use <em>Smaller</em>, <em>Larger</em> and <em>Reset size</em>. It never grows past the screen; your size is remembered on this browser.'
+ ])+(gm?'<p><strong>GM</strong></p>'+ul([
+  '<em>Condition controllers</em> (granted in GM Setup) may also change other players\' characters. <em>Revoke</em> on the Conditions tab removes it at once, after you confirm.',
+  '<em>Condition icons</em>: <em>Choose icon…</em> and <em>Reset icon</em> change a condition\'s picture at once, here, in the overlay and in the Character Hub. Token status icons stay as they are.',
+  'Removing a Custom status asks you to confirm first.'
+ ]):''));
+ const setup=gm?sec('GM Setup',ul([
+  '<em>Player Access</em> shows the Utilities launcher to players. Actor ownership is not changed.',
+  '<em>Condition controllers</em>: tick the players who may change conditions on every character.',
+  '<strong>Features:</strong> switch <em>Group rolls</em>, <em>Roll tables</em> and <em>Conditions</em> on or off. A feature that is off has no tab, no Dock entry and nothing for other modules; its saved settings are kept for when it comes back.',
+  'Nothing changes until <em>Save Changes</em>; <em>Cancel</em> discards. A Features change applies after you reload the world.',
+  'Skipping a roll, ending or cancelling a check and removing a Custom status ask you to confirm first.',
+  'The party stash, the purse and Award Gold are in Ashen Gate | Party Fund.'
+ ])):'';
+ return `<p><strong>Utilities</strong> holds the party tools for running a session. A request you make (a condition) goes only to the GM, and the answer only to you.</p>${on('groupRolls')?rolls:''}${on('rollTables')?tables:''}${on('conditions')?cond:''}${setup}`;}
 /** 0.45.0: the Combat Rolls panel left for its own module. A one-line pointer, shown to the GM only while that module is not active. */
 const COMBAT_ROLLS_ID='ashen-gate-combat-rolls';
 const combatRollsActive=()=>game.modules?.get?.(COMBAT_ROLLS_ID)?.active===true;

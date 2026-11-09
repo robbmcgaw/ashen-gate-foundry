@@ -91,5 +91,5 @@ test('no group is empty and every bullet is short', () => {
       assert.ok(text(item).trim().length > 10);
     }
   }
-  assert.deepEqual(HELP_SECTIONS.map(([t]) => t), ['Getting started', 'Your character', 'Lists and tabs', 'Marks and the quick bar', 'Ashen Gate modules', 'Keyboard and accessibility']);
+  assert.deepEqual(HELP_SECTIONS.map(([t]) => t), ['Getting started', 'Your character', 'Item tabs', 'Effects, Companions and Journey', 'Marks and the quick bar', 'Ashen Gate tab', 'Keyboard and accessibility']);
 });
