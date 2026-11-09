@@ -61,3 +61,18 @@ test('fix: with Player Access off a player\'s Travel calls are refused in the se
   const old = createOverland({isGM: () => false, playerTravel: () => true, read: () => ({}), write: async () => {}, readSecret: () => ({}), writeSecret: async () => {}, actors: () => []});
   assert.equal(old.publicState().left, 3, 'a host without the check keeps the old behaviour');
 });
+
+test('fix: Take Action on a request the player has since changed is refused; nothing is spent and the new request still waits', async () => {
+  const pub = {v: {}};
+  const svc = createOverland({isGM: () => true, playerTravel: () => true, read: () => structuredClone(pub.v), write: async v => { pub.v = structuredClone(v); },
+    readSecret: () => ({}), writeSecret: async () => {}, actors: () => []});
+  const pia = {id: 'p1', name: '[TEST] Pia', isGM: false};
+  await svc.receiveDeclare(pia, 'scout');
+  assert.equal(svc.previewAction({action: 'scout', requestUserId: 'p1'}).action, 'scout');   // the GM opened Resolve… on the Scout request
+  await svc.receiveDeclare(pia, 'travel');                                                    // the player asks for Travel instead
+  await assert.rejects(svc.resolveAction({action: 'scout', requestUserId: 'p1'}), /Pia now asks to Travel\. Open the request again\./);
+  const s = svc.state();
+  assert.deepEqual([s.left, s.journal.length, s.requests.map(q => q.action)], [3, 0, ['travel']]);
+  const done = await svc.resolveAction({action: 'travel', requestUserId: 'p1'});
+  assert.deepEqual([done.state.left, done.entry.by, done.state.requests.length], [2, '[TEST] Pia', 0], 'opening it again works');
+});

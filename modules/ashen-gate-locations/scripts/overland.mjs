@@ -517,6 +517,8 @@ export function createOverland(deps) {
         if (!Number.isSafeInteger(cost) || cost < 0 || cost > COST_MAX) throw new Error(`The cost is a whole number from 0 to ${COST_MAX}.`);
         if (actionsLeft(s, mods.bonus.actions) < cost) throw new Error(pv.blocked?.reason ?? 'No actions left today. Start a New day when the party has rested.');
         const taken = typeof r.requestUserId === 'string' && r.requestUserId ? takeRequest(s, r.requestUserId) : {request: null, state: s};
+        // The player may have asked for something else since the GM opened this request (one request per user, a new ask replaces it): never spend the old action on the new request.
+        if (taken.request && taken.request.action !== pv.action) throw new Error(`${taken.request.name || 'That player'} now asks to ${ACTIONS[taken.request.action]}. Open the request again.`);
         const all = locs();
         let areaRef = s.areaRef, here = pv.area?.id ? all.find(l => l.id === pv.area.id) : null;
         if (pv.action === 'travel') {
