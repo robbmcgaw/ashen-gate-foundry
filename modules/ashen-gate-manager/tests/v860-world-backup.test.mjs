@@ -147,7 +147,7 @@ test('the action lives in the Export area and the settings in GM Setup; help exp
   assert.match(hbs, /\{\{\{backupSettingsHtml\}\}\}/); assert.match(hbs, /\{\{\{backupExportHtml\}\}\}/);
   assert.ok(hbs.indexOf('backupSettingsHtml') < hbs.indexOf('setupPanels.screen'));
   assert.match(main, /case "backup-run"/); assert.match(main, /case "backup-token-clear"/);
-  assert.match(main, /Back up world to GitLab<\/strong>/);
+  assert.match(main, /<strong>Back up world to GitLab:<\/strong>/);
   const view = exportView({target: {branch: 'world-backup'}, lastLabel: '2 hours ago', message: {tone: 'ok', text: 'Done.', url: 'https://gitlab.com/o/r/-/commit/x'}});
   assert.match(view, /Back up world now…/); assert.match(view, /2 hours ago/); assert.match(view, /rel="noopener/); assert.match(view, /View the commit on GitLab/);
   const setup = settingsView({});

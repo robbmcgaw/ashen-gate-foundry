@@ -178,7 +178,7 @@ test('README, Help and CHANGELOG say where the NPC Codex went; api.codex is mark
   const readme = read('../README.md'), main = read('../scripts/main.js'), log = read('../CHANGELOG.md').split('\n## 0.103.1')[0];
   assert.match(readme, /NPC Codex moved to Codex > People/);
   assert.match(readme, /`codex` \(\*\*deprecated since 0\.104\.0\*\*/);
-  assert.match(main, /NPC Codex moved to Codex &gt; People/);
+  assert.match(main, /the NPC Codex is now Codex &gt; People/);
   assert.match(log, /\n## 0\.104\.0 /);
   assert.match(log, /NPC Codex moved to Codex > People/);
   assert.doesNotMatch(log, /\b(Alpha|Beta|Preview)\b/);

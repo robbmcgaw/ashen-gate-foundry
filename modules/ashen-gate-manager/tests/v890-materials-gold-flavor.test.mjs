@@ -112,7 +112,7 @@ test('gold flavour: validatePackage refuses it, accepts it, stores the definitio
 test('wiring and version', () => {
   const main = fs.readFileSync(new URL('../scripts/main.js', import.meta.url), 'utf8');
   assert.match(main, /sourceId:record\.id\},kind/);
-  assert.match(main, /Materials are visible to players \(0\.89\.0\)/);
+  assert.match(main, /Approved Materials marked <em>player<\/em> are readable even while new Items are GM-only/);
   assert.doesNotMatch(main, /matvis-run|materialVisAction|material-visibility\.js"/, '0.113.1: the standalone button is gone');
   const tpl = fs.readFileSync(new URL('../templates/manager.hbs', import.meta.url), 'utf8');
   assert.doesNotMatch(tpl, /Make materials visible to players|agmatvis/);

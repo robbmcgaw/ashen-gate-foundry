@@ -146,7 +146,7 @@ test('the wiring: GM check, preview re-run (scroll pane and Refused fold kept), 
   assert.match(main, /sync:\{allowRetiredIds:ids=>allowRetiredIds\(game,MODULE_ID,ids,\{set:activeApp\?\.sync\?\.set\?\?null\}\)\}/);
   assert.match(main, /register\(MODULE_ID,SYNC_SUPERSEDED_SETTING,\{[^}]*type:Array,default:\[\]\}/);
   assert.equal((main.match(/await noteSupersededIds\(game,MODULE_ID,Object\.keys\(map\)\)/g) ?? []).length, 2, 'both supersedes rebind sites record the old ids');
-  assert.match(main, /<strong>Allow ids again<\/strong>/);
+  assert.match(main, /<em>Allow these ids again…<\/em>/);
   const view = fs.readFileSync(new URL('../scripts/sync-view.js', import.meta.url), 'utf8');
   assert.doesNotMatch(view, /\b(Alpha|Beta)\b/);
 });

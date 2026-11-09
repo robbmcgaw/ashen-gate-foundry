@@ -154,7 +154,7 @@ test('the world default is edited only in GM Setup; the header button opens My A
 
 test('Help and GM Setup point to the new places', () => {
   assert.match(main, /<strong>My Appearance<\/strong> in the header is your own skin and size/);
-  assert.match(main, /Turn on for players<\/strong> and <strong>Turn off for players<\/strong> change that module’s own Player Access setting/);
+  assert.match(main, /Turn on for players<\/em> and <em>Turn off for players<\/em> change that module’s own Player Access setting/);
   const setup = tpl.slice(tpl.indexOf('\n  {{#if setupActive}}'), tpl.indexOf('agm-setup-footer'));
   // 0.46.0: GM Setup → General is the only world-default editor.
   assert.match(setup, /World appearance/);

@@ -420,7 +420,7 @@ test('player dock behaviour is unchanged: same exports and constants', async () 
 test('README, Help and CHANGELOG describe the GM dock; version 0.106.0, 0.x only', () => {
   const readme = read('../README.md'), main = read('../scripts/main.js'), log = read('../CHANGELOG.md');
   assert.match(readme, /\*\*GM dock\*\* \(0\.105\.0\)/); assert.match(readme, /gmDockLayout/); assert.match(readme, /dock-core\.js/);
-  assert.match(main, /GM dock \(0\.105\.0\)/); assert.match(main, /Reset to defaults/);
+  assert.match(main, /helpSec\('GM Setup: GM Dock'/); assert.match(main, /Reset to defaults/);
   assert.match(log, /^## 0\.105\.0/m); assert.match(log, /Check in Forge/); assert.match(log, /Customize…/);
   const m = JSON.parse(read('../module.json'));
   assert.equal(m.version, '0.118.2'); assert.match(m.version, /^0\./); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.118.2/ashen-gate-manager.zip'));
