@@ -236,17 +236,26 @@ export function createService(deps) {
     if (!deps.sources?.awardXp) return noSources;
     return act(id, () => deps.sources.awardXp(r.actorId, r.inputs.professionId, amount), () => ({xp: amount}));
   }));
-  /** Adds the scribed spell to the character (after a success, or from a scroll) and uses up the scroll when one was used. */
+  /**
+   * Adds the scribed spell to the character (after a success, or from a scroll) and uses up the scroll when one was used. With a scroll, the
+   * scroll must still be in the inventory before the spell is added; if the spell went on but the scroll could not be used up, pressing again
+   * only uses up the scroll.
+   */
   const addSpell = guard(id => queued(async () => {
     const r = resultRequest(id);
     if (!r.inputs?.spellUuid) refuse('This request has no spell to add.');
+    const scroll = r.inputs.useScroll === true && Boolean(r.inputs.scrollId);
     if (!(r.inputs.useScroll === true || r.check?.success === true)) refuse('The spell can only be added after a successful check, or from a scroll.');
-    if (r.actions?.spell) refuse('The spell has already been added.');
+    if (r.actions?.spell && !(scroll && !r.actions?.scroll)) refuse('The spell has already been added.');
     if (!deps.sources?.addSpell) return noSources;
-    const added = await act(id, () => deps.sources.addSpell(r.actorId, r.inputs.spellUuid), () => ({spell: true}));
-    if (!added.ok || r.inputs.useScroll !== true || !r.inputs.scrollId) return added;
+    if (scroll && !r.actions?.spell && typeof deps.sources.hasScroll === 'function') {
+      const here = await deps.sources.hasScroll(r.actorId, r.inputs.scrollId);
+      if (!here?.ok) return {ok: false, message: here?.message || 'The spell scroll is no longer in the inventory, so the spell was not added.'};
+    }
+    const added = r.actions?.spell ? {ok: true, message: ''} : await act(id, () => deps.sources.addSpell(r.actorId, r.inputs.spellUuid), () => ({spell: true}));
+    if (!added.ok || !scroll) return added;
     const used = await act(id, () => deps.sources.useScroll(r.actorId, r.inputs.scrollId), () => ({scroll: true}));
-    return {ok: used.ok, message: `${added.message} ${used.message}`};
+    return {ok: used.ok, message: [added.message, used.message].filter(Boolean).join(' ')};
   }));
   const resolve = guard(async (id, input) => {
     const r = await mutate((s, e) => ops.resolveRequest(s, id, input, e));

@@ -208,8 +208,10 @@ export function createGmActions({service, notify = () => {}, openOutcome = null}
   async function addSpell(id) {
     const r = find(id);
     if (!r) return false;
-    const text = `${r.spell} is copied onto ${r.actorName}'s sheet; the player chooses whether it is prepared.${r.useScroll ? ' The spell scroll is used up.' : ''}`;
-    if (!(await confirmDialog(text, {title: `Add ${r.spell} to ${r.actorName}?`, yes: r.useScroll ? 'Add spell and use scroll' : 'Add spell'}))) return false;
+    const scrollOnly = r.useScroll && r.actions?.spell === true && r.actions?.scroll !== true;
+    const text = scrollOnly ? `${r.spell} is already on ${r.actorName}'s sheet. The spell scroll is used up now.` : `${r.spell} is copied onto ${r.actorName}'s sheet; the player chooses whether it is prepared.${r.useScroll ? ' The spell scroll is used up.' : ''}`;
+    const title = scrollOnly ? `Use up the spell scroll of ${r.spell}?` : `Add ${r.spell} to ${r.actorName}?`;
+    if (!(await confirmDialog(text, {title, yes: scrollOnly ? 'Use up scroll' : r.useScroll ? 'Add spell and use scroll' : 'Add spell'}))) return false;
     try { return report(await service.addSpell(id)); } catch (err) { if (!isRefusal(err)) throw err; notify('warn', err.message); return false; }
   }
 

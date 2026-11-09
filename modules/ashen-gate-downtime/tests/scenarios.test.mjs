@@ -407,3 +407,46 @@ test('scenario: Craft now failing in the Ledger (refused, thrown, cancelled) nev
   assert.equal((await t.gm.service.craftNow(r.id)).ok, true);
   assert.match(standardStepHtml(gmView(t, r.id)), /\[TEST\] Crafted\./);
 });
+
+test('scenario: the scroll is used up between the plan and the result: the spell is not added for free', async () => {
+  const {t, sources} = await table();
+  const r = await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-SCRIBING', start: 1, spellUuid: 'C.s.blaze', useScroll: true});
+  await t.gm.service.approve(r.id, {});
+  assert.equal(gmView(t, r.id).check, null, 'a scroll means no check');
+  sources.scrollHere = false; // the player read the scroll, sold it or lost it
+  const out = await t.gm.service.addSpell(r.id);
+  assert.equal(out.ok, false);
+  assert.match(out.message, /no longer in .*inventory, so the spell was not added/);
+  assert.equal(sources.calls.some(c => c[0] === 'spell'), false, 'the spell never reached the sheet');
+  assert.deepEqual(stored(t, r.id).actions ?? {}, {});
+  sources.scrollHere = true;
+  assert.equal((await t.gm.service.addSpell(r.id)).ok, true);
+  assert.deepEqual(stored(t, r.id).actions, {spell: true, scroll: true});
+  await assert.rejects(t.gm.service.addSpell(r.id), /already been added/);
+});
+
+test('scenario: the spell went on but the scroll could not be used up: pressing again only uses up the scroll', async () => {
+  const {t, sources} = await table();
+  const r = await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-SCRIBING', start: 1, spellUuid: 'C.s.blaze', useScroll: true});
+  await t.gm.service.approve(r.id, {});
+  const realUse = sources.useScroll;
+  sources.useScroll = async () => ({ok: false, message: '[TEST] The sheet is locked.'});
+  assert.equal((await t.gm.service.addSpell(r.id)).ok, false);
+  assert.deepEqual(stored(t, r.id).actions, {spell: true});
+  assert.match(standardStepHtml(gmView(t, r.id)), /Use up the scroll…/);
+  sources.useScroll = realUse;
+  assert.equal((await t.gm.service.addSpell(r.id)).ok, true);
+  assert.equal(sources.calls.filter(c => c[0] === 'spell').length, 1, 'the spell is added once');
+  assert.deepEqual(stored(t, r.id).actions, {spell: true, scroll: true});
+  assert.match(standardStepHtml(gmView(t, r.id)), /Added, scroll used/);
+});
+
+test('scenario: sources.hasScroll reads the inventory: a missing or empty scroll is reported by name', async () => {
+  const items = Object.assign([{id: 'S1', name: 'Spell Scroll: [TEST] Ward', type: 'consumable', system: {type: {value: 'scroll'}, quantity: 1}}], {get(id) { return this.find(i => i.id === id); }});
+  const src = createSources({game: {modules: new Map(), actors: new Map([['A1', {id: 'A1', name: '[TEST] Mira', items}]])}});
+  assert.deepEqual(await src.hasScroll('A1', 'S1'), {ok: true, message: ''});
+  items[0].system.quantity = 0;
+  assert.match((await src.hasScroll('A1', 'S1')).message, /\[TEST\] Mira's inventory/);
+  assert.equal((await src.hasScroll('A1', 'S2')).ok, false);
+  assert.equal((await src.hasScroll('A9', 'S1')).ok, false, 'never throws for a missing character');
+});

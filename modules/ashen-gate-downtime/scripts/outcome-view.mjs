@@ -24,7 +24,8 @@ export function standardStepHtml(r) {
     const ok = r.useScroll || r.check?.success === true;
     const meta = r.useScroll ? 'From a scroll: no check. The scroll is used up.' : r.check ? r.check.text : 'Set the DC with Adjust… first.';
     rows.push(`<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">Scribe ${esc(r.spell)}</span><span class="ag-row__meta">${esc(meta)}</span></span>
-      <span class="ag-row__end">${a.spell ? done(a.scroll ? 'Added, scroll used' : 'Added to the sheet') : btn('std-spell', 'Add spell to sheet…', {kind: 'sm', disabled: !ok, aria: `Add ${r.spell} to ${r.actorName}`})}</span></li>`);
+      <span class="ag-row__end">${a.spell && r.useScroll && !a.scroll ? done('Added to the sheet') + btn('std-spell', 'Use up the scroll…', {kind: 'sm', aria: `Use up the spell scroll of ${r.spell} for ${r.actorName}`})
+        : a.spell ? done(a.scroll ? 'Added, scroll used' : 'Added to the sheet') : btn('std-spell', 'Add spell to sheet…', {kind: 'sm', disabled: !ok, aria: `Add ${r.spell} to ${r.actorName}`})}</span></li>`);
   }
   if (!rows.length) return '';
   return `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Activity</h3><span class="ag-badge">Applies now</span></div><ul class="ag-rows">${rows.join('')}</ul></div>`;
