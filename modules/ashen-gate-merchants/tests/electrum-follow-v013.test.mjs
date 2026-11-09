@@ -1,4 +1,4 @@
-// 0.1.3 Use electrum: Utilities' switch first, else the Party Fund's (trade api), else Merchants' own setting. Mocked Foundry; no saved value changes.
+// 0.1.3 Use electrum: the Party Fund's switch (trade api) first, else an older Utilities' (0.2.4), else Merchants' own setting. Mocked Foundry; no saved value changes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ID} from '../scripts/core.mjs';
@@ -21,9 +21,13 @@ test('with the Party Fund active, Merchants follows its switch and ignores its o
   assert.equal(electrumOn(world({fund: {on: true}, own: false})), true);
   assert.equal(electrumOn(world({fund: {on: false}, own: true})), false);
 });
-test('Utilities still wins when both are there', () => {
+test('the Party Fund wins when both are there (Utilities\' group is only a forwarding shim since 0.51.0); an older Utilities alone is still followed', () => {
   const g = world({utilities: {on: true}, fund: {on: false}});
-  assert.equal(electrumFollows(g), 'utilities'); assert.equal(electrumOn(g), true);
+  assert.equal(electrumFollows(g), 'party-fund'); assert.equal(electrumOn(g), false);
+  const old = world({utilities: {on: true}, own: false});
+  assert.equal(electrumFollows(old), 'utilities'); assert.equal(electrumOn(old), true);
+  const waiting = { modules: new Map([['ashen-gate-party-fund', {active: true, api: {waiting: true}}], ['ashen-gate-utilities', {active: true, api: {currency: {electrumEnabled: () => true}}}]]), settings: {get: () => false} };
+  assert.equal(electrumFollows(waiting), 'utilities', 'a waiting Party Fund offers nothing to follow');
 });
 test('an inactive Party Fund, another contract or one without the function is not followed', () => {
   assert.equal(partyFundElectrum(world({fund: {on: true, active: false}})), null);

@@ -10,7 +10,7 @@ import {electrumOn} from './electrum.mjs';
 import {itemTypeLabel} from './stash.mjs';
 import {uuidTipAttrs} from './item-tips.mjs';
 import {linkButton} from './ag-html.mjs';
-import {button, emptyState, rowHTML} from './ui-parts.mjs';
+import {button, emptyState, rowHTML, leadIcon} from './ui-parts.mjs';
 
 const option = (id, title, selected) => `<option value="${E(id)}" ${id === selected ? 'selected' : ''}>${E(title)}</option>`;
 const empty = (title, text = '', opts) => emptyState(title, text, opts);
@@ -87,6 +87,6 @@ function stashActions(h) {
 }
 const tone = a => a === 'denied' || a === 'timed-out' ? 'ag-badge--danger' : a === 'accepted' ? 'ag-badge--ok' : a === 'gm' ? 'ag-badge--accent' : '';
 /** One stash history row, a kit row. */
-export const stashRowHTML = h => rowHTML({cls: 'agpf-log-row', lead: h.img ? `<img class="ag-row__icon agpf-stash-icon" src="${E(h.img)}" alt="">` : '', title: E(stashLine(h)),
+export const stashRowHTML = h => rowHTML({cls: 'agpf-log-row', lead: h.img ? `<img class="ag-row__icon agpf-stash-icon" src="${E(h.img)}" alt="">` : leadIcon(h.kind === 'gold-award' ? 'fa-coins' : 'fa-box'), title: E(stashLine(h)),
   meta: `${goldDetail(h)}${logLine(whenText(h))}`,
   end: `<span class="ag-badge ${tone(h.approval)}">${E(h.kind === 'gold-award' ? (entryCoin(h) === 'gp' ? 'Gold' : 'Coins') : h.kind === 'delete' ? 'Deleted' : approvalLabel(h))}</span>${stashActions(h)}`});

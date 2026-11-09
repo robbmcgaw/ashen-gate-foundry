@@ -24,7 +24,7 @@ import {registerPrepSettings, guardPrepareUpdate} from './spell-prep.mjs';
 import {registerFavouriteSettings, retireRecentConditions} from './condition-favourites.mjs';
 import {flushQueue, QUEUE_FLAG} from './level-backup.mjs';
 import {backupsFor, restoreBackup} from './level-restore.mjs';
-import {registerVisibilitySetting, PARTS, PRESETS, readVisibility, setVisibility, applyPreset, hiddenReason, canSee} from './visibility.mjs';
+import {registerVisibilitySetting, PARTS, PRESETS, readVisibility, setVisibility, applyPreset, hiddenReason, canSee, UTILITIES_ID, PARTY_FUND_ID} from './visibility.mjs';
 
 let HubSheet = null;
 
@@ -61,8 +61,8 @@ export function renderAllHubs(delay = 50) {
   clearTimeout(allPending);
   allPending = setTimeout(() => { allPending = null; for (const app of globalThis.foundry?.applications?.instances?.values?.() ?? []) if (HubSheet && app instanceof HubSheet && app.rendered) app.render(); }, delay);
 }
-/** Modules whose world settings (Player Access, the stash switch, Manager's Codex access) change what players see in the Hub. */
-const PARTNER_IDS = new Set([...PARTS.map(p => p.partner).filter(Boolean), 'ashen-gate-manager']);  // Manager: Codex player access, appearance (0.31.0)
+/** Modules whose world settings (Player Access, the purse and stash switches, Manager's Codex access) change what players see in the Hub. */
+const PARTNER_IDS = new Set([...PARTS.map(p => p.partner).filter(Boolean), 'ashen-gate-manager', UTILITIES_ID, PARTY_FUND_ID]);  // Manager: Codex player access, appearance (0.31.0)
 /** True for a changed Setting document of a partner module. Only the key is looked at, never the value: the Hub re-reads their public APIs. */
 export const isPartnerSetting = setting => { const key = String(setting?.key ?? ''); return PARTNER_IDS.has(key.split('.')[0]); };
 
@@ -220,8 +220,8 @@ if (globalThis.Hooks) {
   Hooks.on('renderHotbar', () => { if (!game.user?.isGM) void hotbarLink.foundryChanged(); });
   // The GM hid the quick bar from players: forget the link (the bars stay as they are).
   Hooks.on('updateSetting', setting => { if (String(setting?.key ?? '').startsWith(`${MODULE_ID}.`) && !globalThis.game?.user?.isGM && hotbarLink.linked && !canSee('hotbars')) hotbarLink.unlink(); });
-  // Utilities' "Use electrum" changed: redraw so the coin boxes follow it.
-  Hooks.on('ashen-gate-utilities.electrumChanged', () => renderAllHubs());
+  // "Use electrum" changed (the Party Fund's switch; Utilities' own, up to 0.50.x): redraw so the coin boxes follow it.
+  for (const hook of ['ashen-gate-party-fund.electrumChanged', 'ashen-gate-utilities.electrumChanged']) Hooks.on(hook, () => renderAllHubs());
   // 0.45.2: conditions on a creature you target changed (someone else applied or removed one): redraw the chips.
   for (const hook of ['createActiveEffect', 'updateActiveEffect', 'deleteActiveEffect']) Hooks.on(hook, effect => {
     const actor = effect?.parent;
@@ -234,7 +234,7 @@ if (globalThis.Hooks) {
   for (const hook of ['updateActor', 'createItem', 'updateItem', 'deleteItem', 'createActiveEffect', 'updateActiveEffect', 'deleteActiveEffect']) {
     Hooks.on(hook, (doc, ...rest) => { if (isBulk(...rest)) return; scheduleRender(actorOf(doc)); });
   }
-  // A partner's Player Access (or the Utilities stash switch) changed: re-draw so its part appears or vanishes for players.
+  // A partner's Player Access (or the Party Fund's purse or stash switch) changed: re-draw so its part appears or vanishes for players.
   for (const hook of ['createSetting', 'updateSetting', 'deleteSetting']) Hooks.on(hook, setting => { if (isPartnerSetting(setting)) renderAllHubs(); });
   // Profession Ledger announces progression changes (its public hook); refresh any open Hub for that Actor.
   Hooks.on('ashenGateLedger.progressionChanged', data => { const actor = game.actors?.get?.(data?.actorId); if (actor) scheduleRender(actor); });

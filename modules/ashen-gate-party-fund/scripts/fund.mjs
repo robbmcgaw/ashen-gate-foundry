@@ -15,7 +15,7 @@ import {isGM, accessFor, fundActor, fundEnabled, fundVisible, purseVoteRequired,
 import {postTradeCard} from './trade.mjs';
 import {requestGM, runConsent} from './socket.mjs';
 import {formDialog, confirmDialog} from './ag-dialogs.mjs';
-import {button, emptyState, rowHTML} from './ui-parts.mjs';
+import {button, emptyState, rowHTML, leadIcon} from './ui-parts.mjs';
 import {createStashAction} from './stash-view.mjs';
 import {exchangeHTML} from './party-fund.mjs';
 export {fundActor, fundEnabled, fundVisible, purseVoteRequired, fundGate, takers, queuePurse, logFund, fundLog};
@@ -278,7 +278,7 @@ function logActions(h) {
   if (h.kind === 'purse-convert') return h.undone ? '' : button('purse-convert-undo', 'Undo', {kind: 'sm', attrs: named('Undo')});
   return PURSE_KINDS.includes(h.kind) && purseUndoable(h) ? button('purse-undo', 'Undo', {kind: 'sm', attrs: named('Undo')}) : '';
 }
-export const logRow = h => rowHTML({cls: 'agpf-log-row', title: E(logEntryLine(h)),
+export const logRow = h => rowHTML({cls: 'agpf-log-row', lead: leadIcon(h.kind === 'purse-convert' || h.kind === COIN_EXCHANGE || h.kind === 'bank-exchange' ? 'fa-scale-balanced' : h.kind?.startsWith('shop-') ? 'fa-store' : 'fa-sack-dollar'), title: E(logEntryLine(h)),
   meta: `${purseDetail(h)}${logLine(`${new Date(h.realTime).toLocaleString()}${Number.isFinite(h.worldTime) ? ` · ${worldClock(h.worldTime)}` : ''}`)}`,
   end: `<span class="ag-badge ${historyTone(h.approval)}">${E((PURSE_KINDS.includes(h.kind) || h.kind === 'purse-convert') && h.approval === 'gm' ? 'Purse · GM' : (h.kind === 'bank-exchange' || h.kind === COIN_EXCHANGE) ? 'Exchange' : approvalLabel(h))}</span>${logActions(h)}`});
 /** The Purse tab: the purse and Deposit / Take / Change coins. One Character picker at the top drives every form. The coin log is in the History tab. */

@@ -154,7 +154,7 @@ function visibilityCard() {
   }).join('');
   const key = sectionKey('gm', 'visibility');
   return `<section class="ag-card"><h3 class="agch-sec__head">${toggleButton(key, 'Player visibility')}</h3><div${bodyAttrs(key)}>
-    <p class="agch-muted">Choose which parts of the Character Hub players see, so you can bring systems in one at a time. You always see everything; hidden parts carry a "Hidden from players" badge. An Ashen Gate part is also hidden from players while its module is not active or its own Player Access is off (change that in the module's own GM Setup). Hiding a part changes no character data. The Hub refuses players' actions in Rests, Equipment slots, Companions, Hotbars and the party stash while they are hidden; items, spells and features stay usable on dnd5e's own sheet.</p>
+    <p class="agch-muted">Choose which parts of the Character Hub players see, so you can bring systems in one at a time. You always see everything; hidden parts carry a "Hidden from players" badge. An Ashen Gate part is also hidden from players while its module is not active or its own Player Access is off (change that in the module's own GM Setup). Hiding a part changes no character data. The Hub refuses players' actions in Rests, Equipment slots, Companions, Hotbars and the stash while they are hidden; items, spells and features stay usable on dnd5e's own sheet.</p>
     <div class="agch-vis__presets"><span class="agch-muted">Quick set:</span>${PRESETS.map(p => btn('visibility-preset', p.label, {kind: 'sm', data: {preset: p.id}})).join('')}</div>
     <ul class="agch-vis">${rows}</ul></div></section>`;
 }
@@ -175,7 +175,7 @@ export const CTYPE_PAGE = 50;
 /**
  * GM Setup → Companion types (0.58.3): the GM's override of what kind of companion an NPC Actor counts as. Rows are grouped (Overrides
  * open; Pets, Mounts and Not companions closed) with counts, 50 shown per group ("Show more"), and Actors that don't matter (people and
- * other non-companions nobody owns) stay behind "Show all NPC Actors (n)". Search reaches every row. The party stash and other
+ * other non-companions nobody owns) stay behind "Show all NPC Actors (n)". Search reaches every row. The stash and other
  * non-creatures are never listed unless the GM has put an override on one (so it can be cleared). Display only: the saved flag is unchanged.
  */
 function companionTypesCard() {

@@ -13,7 +13,7 @@ Everything Shops saved inside Utilities (up to 0.48.1) is read safely and copied
 - **What is copied:** the GM Data journal's shops (with their sales logs), merchant lists and retired ids, and the settings *Player Access*, *Shops on for players*, *Party vote on shop purchases* (only if you had saved one; otherwise it keeps following the Party Fund's coin vote) and *Use electrum*. The players' view journal is rebuilt, not copied. Shop-purchase and coin-exchange entries that Utilities wrote to its stash History belong to the Party Fund and are copied by that module.
 - **When:** the first time Merchants starts in a world that still holds Utilities' shop journal, once Utilities has been updated to 0.49.0 (which no longer runs shops). While Utilities 0.48.x still runs Shops, Merchants stays quiet (no token double-click, no Token HUD button, no Dock entry, no shops api, no `api.open`) and the GM sees one notice to update Utilities, so a shop never opens twice.
 - **Again:** **Shops → Maintenance → Utilities data → Copy from Utilities…** previews and runs the same copy. The section shows only while Utilities still holds shop data to copy; in a world without any it is not shown and only **Link merchant actors…** is available. It adds only records Merchants does not have (matched by permanent id) and never overwrites one. Nothing is ever copied back.
-- **Electrum:** while Utilities is active Merchants follows its *Use electrum* switch; otherwise, while the Party Fund is active, it follows the Party Fund's (so the two never disagree); with neither, Merchants uses its own saved setting. Nothing is copied and no saved value changes.
+- **Electrum:** while the Party Fund is active Merchants follows its *Use electrum* switch (the Party Fund owns the switch since 0.3.0; the two never disagree); otherwise, while an older Utilities (up to 0.50.x, or its deprecated forwarding shim) offers one, it follows that; with neither, Merchants uses its own saved setting. Nothing is copied and no saved value changes.
 
 ## Party Fund
 
@@ -118,7 +118,7 @@ You always get a **preview** first: each shop with its merchant, every Actor it 
 
 ## GM Setup
 
-*Player Access*, *Shops on for players* (off by default), *Party must accept when a player spends the party purse*, and *Use electrum* (follows Utilities while it is active). Nothing changes until Save Changes; Cancel discards.
+*Player Access*, *Shops on for players* (off by default), *Party must accept when a player spends the party purse*, and *Use electrum* (follows the Party Fund while it is active). Nothing changes until Save Changes; Cancel discards.
 
 
 ## Public API

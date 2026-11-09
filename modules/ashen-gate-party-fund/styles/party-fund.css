@@ -147,3 +147,8 @@
 .ag-party-fund .agpf-history-tools {flex-wrap:wrap;gap:var(--ag-space-2) var(--ag-space-3);}
 .ag-party-fund .agpf-history-tools > .ag-toolbar__end {display:flex;flex-wrap:wrap;gap:var(--ag-space-2);}
 
+/* Take and Delete… sit side by side in the last column with a small gap (the kit table cell does not space them). */
+.ag-party-fund .agpf-stash-table td.is-actions {white-space:nowrap;}
+.ag-party-fund .agpf-stash-table td.is-actions .ag-btn + .ag-btn {margin-inline-start:var(--ag-space-1);}
+/* History rows without an item picture keep its slot, so the text of every row starts in the same place. */
+.ag-party-fund .agpf-lead {display:inline-grid;place-items:center;flex:none;width:calc(var(--ag-icon-chip) + var(--ag-space-1));height:calc(var(--ag-icon-chip) + var(--ag-space-1));color:var(--ag-muted);}

@@ -27,9 +27,11 @@ function setup({user = users.owner, actors = []} = {}) {
 }
 const STASH = () => npc('stash', {name: 'Ashen Gate | Party Stash', stash: true});
 
-test('the stash is detected by Utilities\' partyStash flag and is not a companion of any kind', () => {
+test('the stash is detected by its partyStash flag (the Party Fund\'s own or the one Utilities set) and is not a companion of any kind', () => {
+  const own = npc('stash2', {name: 'Party'}); own.flags = {'ashen-gate-party-fund': {partyStash: true}};
+  assert.equal(c.notACreature(own), 'the stash'); assert.equal(c.companionKindOf(own).kind, 'none');
   const s = STASH();
-  assert.equal(c.notACreature(s), 'the party stash');
+  assert.equal(c.notACreature(s), 'the stash');
   assert.equal(c.companionKindOf(s).kind, 'none'); assert.equal(c.companionKindOf(s).source, 'utility');
   assert.match(c.companionKindOf(s).label, /Can't be a companion/);
   assert.equal(c.companionKindOf(npc('wolf')).kind, 'pet');
@@ -53,7 +55,7 @@ test('typed-name find, drop and dropdown link are refused with a clear message, 
     assert.equal(found.ok, false); assert.match(found.error, /No Actor/);
     for (const kind of ['pet', 'mount']) {
       const r = await c.addActorCompanion(hero, stash, kind);   // a drop
-      assert.equal(r.ok, false); assert.match(r.error, /party stash, not a creature, so it can't be a/);
+      assert.equal(r.ok, false); assert.match(r.error, /the stash, not a creature, so it can't be a/);
     }
     const viaMenu = await c.activateCompanion(hero, 'pet', stash.uuid);
     assert.equal(viaMenu.ok, false);

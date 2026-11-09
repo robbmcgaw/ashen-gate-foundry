@@ -1,3 +1,7 @@
+## 0.2.4 — 2026-11-09
+
+**Use electrum follows the Party Fund first.** The Party Fund took over the party stash and the electrum switch from Utilities (Party Fund 0.3.0, Utilities 0.51.0), so Merchants now follows the Party Fund's switch (its trade api's `electrumEnabled`) while that module is active, then an older Utilities' (up to 0.50.x, or its deprecated forwarding shim), then its own setting. GM Setup's hint says which. Nothing is saved or changed; shops and the party purse work as before. Tests are mocked; check in Forge: GM Setup → Use electrum reads "Follows Ashen Gate | Party Fund".
+
 ## 0.2.3 — 2026-11-06
 
 **Shared kit 2.6.0: padding, gaps, corners, borders, shadows, text and line sizes now follow personal appearance tokens.**

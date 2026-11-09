@@ -140,6 +140,6 @@ test('Professions CSS: one column, names wrap, tighter rows', () => {
 
 test('version strings', () => {
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(VERSION, '0.76.14'); assert.equal(m.version, '0.76.14');
-  assert.match(m.download, /ashen-gate-character-hub-v0\.76\.14\/ashen-gate-character-hub\.zip$/);
+  assert.equal(VERSION, '0.77.0'); assert.equal(m.version, '0.77.0');
+  assert.match(m.download, /ashen-gate-character-hub-v0\.77\.0\/ashen-gate-character-hub\.zip$/);
 });

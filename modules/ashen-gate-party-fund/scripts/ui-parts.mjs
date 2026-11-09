@@ -4,6 +4,8 @@ import {escapeHTML as E} from './core.mjs';
 
 export const tip=text=>`data-tooltip="${E(text)}" data-tooltip-class="ag-tooltip"`;
 export const icon=name=>`<i class="fa-solid ${E(name)}" aria-hidden="true"></i>`;
+/** The picture slot of a history row that has no item picture (coins, a gold award), so every row's text starts at the same place. */
+export const leadIcon=name=>`<span class="ag-row__icon agpf-lead" aria-hidden="true"><i class="fa-solid ${E(name)}"></i></span>`;
 /** Kit button kinds: primary, danger, ghost, sm, icon (space-separated to combine, e.g. 'ghost sm'). */
 const KINDS=new Set(['primary','danger','ghost','sm','icon']);
 /** One button helper for the whole module. `ic` (or `icon`) is a Font Awesome solid icon name; `cls` adds a class. */
