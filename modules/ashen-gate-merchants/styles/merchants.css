@@ -114,10 +114,12 @@
 .ag-merchants .agm-shop-portrait {display:grid;place-items:center;flex:none;width:calc(var(--ag-control-h) * 2);height:calc(var(--ag-control-h) * 2);border-radius:var(--ag-radius);border:var(--ag-border-w) solid var(--ag-border);background:var(--ag-surface-sunken);color:var(--ag-accent);font-weight:700;object-fit:cover;}
 .ag-merchants .agm-shop-strips {display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:var(--ag-space-3);}
 /* 0.26.0: "Paying as [character]" and its coins on one line; the other purses in the Coins fold. */
-.ag-merchants .agm-shop-coinbar {margin:0 0 var(--ag-space-3);}
-.ag-merchants .agm-shop-paying {display:flex;flex-wrap:wrap;align-items:center;gap:var(--ag-space-2) var(--ag-space-3);margin:0 0 var(--ag-space-2);}
-.ag-merchants .agm-shop-paying > .ag-field {margin:0;}
-.ag-merchants .agm-shop-paying select {width:auto;max-width:14rem;}
+/* 0.2.6: two coin rows in two columns: the labels on the left, the dropdown and coins lined up on the right. */
+.ag-merchants .agm-shop-coinbar {display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:var(--ag-space-2) var(--ag-space-3);margin:0 0 var(--ag-space-3);}
+.ag-merchants .agm-shop-paying {display:contents;}
+.ag-merchants .agm-shop-paying__label {font-weight:600;}
+.ag-merchants .agm-shop-paying__value {display:flex;flex-wrap:wrap;align-items:center;gap:var(--ag-space-2);min-width:0;}
+.ag-merchants .agm-shop-paying__value select {width:auto;max-width:100%;}
 .ag-merchants .agm-shop-coins > .ag-eyebrow {margin:0 0 var(--ag-space-1);}
 /* 0.24.0: wares (buy and sell) as cards, grouped by category: picture, name, what it is, then price, stock and the action. */
 .ag-merchants .agm-ware-group {margin:0 0 var(--ag-space-3);}

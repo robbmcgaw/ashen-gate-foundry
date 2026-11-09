@@ -6,7 +6,7 @@
    it out all or nothing: A items, B coins, C shop page, D history. Each failure puts the earlier steps back. ---- */
 import {ID,merchantActorUuidsOf,isLevelBackup,escapeHTML as E,COIN_LABELS,coinChoices,shownCoins,strandedElectrum,coinsText,readCoins,projectShop,planShopPayment,checkPurchase,
  shopPurchaseEntry,shopPriceText,SHOP_REFUSALS,CONSENT_TIMEOUT_MS,consentVoters,createPoll,initials,shopLineName,purchaseCount,purchaseItemData,
- nothingCharged,purchaseText,presentedOwnership,quotePurchase,projectMerchantList,entrySummary,tradeCardHTML,coinStripHTML,coinChipsHTML,groupByCategory,normalizeMerchantList,audiencePresented} from './core.mjs';
+ nothingCharged,purchaseText,presentedOwnership,quotePurchase,projectMerchantList,entrySummary,tradeCardHTML,coinChipsHTML,coinChipHTML,CP_VALUE,groupByCategory,normalizeMerchantList,audiencePresented} from './core.mjs';
 import {electrumOn} from './electrum.mjs';
 import {itemButton} from './item-tips.mjs';
 import {isTestPlayer} from './ag-test-players.mjs';
@@ -14,7 +14,7 @@ import {shopsFolderId} from './folder-nesting.mjs';
 import {focusKey,restoreFocus,refocusSoon,guardKeys} from './ui-parts.mjs';
 import {readAll,mustGet,writeShop,queueShops,appendLog,norm,locationsApi,randomId,purseDialog,button,icon,tip,readMeta} from './shops.mjs';
 import {confirmDialog,formDialog,choiceDialog} from './ag-dialogs.mjs';
-import {windowSize,subTabs,tabPanelAttrs,fold,bindFolds,bindRadioGroups,uiState} from './ag-html.mjs';
+import {windowSize,subTabs,tabPanelAttrs,bindFolds,bindRadioGroups,uiState} from './ag-html.mjs';
 import {modeSwitch,sellViewHTML,sellFlow,sellDrop,quoteSell,sell} from './shop-sell.mjs';
 
 export const VIEW_STORE='shops-player',VIEW_JOURNAL_NAME='Merchants Shops (Player View)';
@@ -382,7 +382,6 @@ export async function buy(req={}){
 }
 
 /* ---------- Player shop window and the Buy dialog ---------- */
-const coinStrip=(coins,ep)=>coinStripHTML(coins,ep);
 const portrait=m=>m?.img?`<img class="agm-shop-portrait" src="${E(m.img)}" alt="">`:`<span class="agm-shop-portrait" aria-hidden="true">${E(initials(m?.name))}</span>`;
 const stockBadge=l=>l.soldOut?'<span class="ag-badge ag-badge--danger">Sold out</span>':l.stock===null||l.stock===undefined?'<span class="ag-badge">In stock</span>':`<span class="ag-badge">${E(l.stock)} left</span>`;
 /** 0.24.0: the item as a button: dnd5e's tooltip from the player view's trimmed copy, a click opens it read only. */
@@ -408,14 +407,14 @@ export function shopViewHTML(view,state={}){
  const meta=[view.merchant?.name,view.location?.name].filter(Boolean).map(E).join(' · ');
  const head=`<header class="agm-shop-head">${portrait(view.merchant)}<div class="agm-shop-head__text"><h2>${E(view.name)}</h2>${meta?`<p class="agm-note">${meta}</p>`:''}${view.flavour?`<p>${E(view.flavour)}</p>`:''}</div>${ro?`<span class="ag-badge">${icon('fa-book-open')} Browsing only</span>`:`<span class="ag-badge ag-badge--ok">${icon('fa-door-open')} Open for you</span>`}</header>`;
  const own=actor?readCoins(actor):null;
- // 0.26.0: one compact line, "Paying as [character]" and that character's coins as chips; the party purse and the
- // merchant's coins sit in a closed Coins fold (the Buy preview shows every before → after anyway).
- const ownText=own?coinsText(Object.fromEntries(shownCoins(own,ep).map(c=>[c,own[c]]))):null;
- const ownChips=ownText===null?'This character has no dnd5e coins.':ownText==='nothing'?'No coins':coinChipsHTML(ownText);
- const paying=chars.length?`<div class="agm-shop-paying"><label class="ag-field ag-field--inline">Paying as<select id="agm-shop-actor-${E(view.id)}" data-shop-actor>${chars.map(a=>`<option value="${E(a.id)}"${a.id===actor?.id?' selected':''}>${E(a.name)}</option>`).join('')}</select></label><span class="agm-shop-paying__coins">${ownChips}</span></div>`:'';
- const more=[purse?`<section class="agm-shop-coins"><h3 class="ag-eyebrow">Party purse</h3>${coinStrip(readCoins(purse),ep)}</section>`:'',
-  view.purse?`<section class="agm-shop-coins"><h3 class="ag-eyebrow">Merchant's coins</h3>${coinStrip(view.purse,ep)}<p class="ag-field__hint">Change comes from here.</p></section>`:''].filter(Boolean).join('');
- const strips=`${paying}${more?fold({key:'shop-coins',title:'Coins',hint:[purse?'Party purse':'',view.purse?"Merchant's coins":''].filter(Boolean).join(' · '),body:`<div class="agm-shop-strips">${more}</div>`}):''}`;
+ // 0.2.6: two rows, nothing folded. "Paying as [character]" with every coin that character could hold (zeros too), then
+ // the party purse the same way while Party Fund is on. The merchant's coins are not shown (the Buy preview says what happens).
+ const allChips=coins=>`<span class="agm-coin-chips">${shownCoins(coins,ep).sort((a,b)=>CP_VALUE[b]-CP_VALUE[a]).map(c=>coinChipHTML(c,Math.max(0,Math.floor(Number(coins?.[c])||0)))).join('')}</span>`;
+ const ownChips=own?allChips(own):'This character has no dnd5e coins.';
+ const paying=chars.length?`<div class="agm-shop-paying"><label class="agm-shop-paying__label" for="agm-shop-actor-${E(view.id)}">Paying as</label><div class="agm-shop-paying__value"><select id="agm-shop-actor-${E(view.id)}" data-shop-actor>${chars.map(a=>`<option value="${E(a.id)}"${a.id===actor?.id?' selected':''}>${E(a.name)}</option>`).join('')}</select><span class="agm-shop-paying__coins">${ownChips}</span></div></div>`:'';
+ const purseCoins=purse?readCoins(purse):null;
+ const purseRow=purse?`<div class="agm-shop-paying agm-shop-purse"><span class="agm-shop-paying__label">Party purse</span><div class="agm-shop-paying__value"><span class="agm-shop-paying__coins">${purseCoins?allChips(purseCoins):'No coins'}</span></div></div>`:'';
+ const strips=`${paying}${purseRow}`;
  const wares=view.lines.length?`<div class="agm-wares">${waresHTML(view,{ro,chars})}</div>`:empty('Nothing for sale right now','The merchant has nothing out on the counter yet.');
  const none=ro?`<p class="ag-notice ag-notice--info">${icon('fa-circle-info')}<span>Ask the GM to open this. You can look, but you can't buy${view.buys?' or sell':''} here until your GM shows you this shop.</span></p>`:chars.length?'':`<p class="ag-notice ag-notice--warn">${icon('fa-triangle-exclamation')}<span>You need a character of your own to ${view.buys?'buy or sell':'buy'} here.</span></p>`;
  // 0.19.0: a shop that buys from players gets a Buy / Sell switch.
