@@ -1,0 +1,332 @@
+/**
+ * Travel scenarios: whole flows through the real Travel service (overland.mjs), the real socket channel (overland-socket.mjs) and the real API,
+ * with one GM client and several player clients in one process. Mocked Foundry: a fake socket bus that delivers addressed messages with the
+ * sender's id (as Foundry does), a world setting that is replaced on write, and the GM Data Journal from foundry-mock.mjs, whose update MERGES
+ * object flags the way Foundry does. Synthetic [TEST] data. These prove logic and permissions, not the live window.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Journal} from './foundry-mock.mjs';
+import {createApi} from '../scripts/api.mjs';
+import {createOverland} from '../scripts/overland.mjs';
+import {createTravelChannel} from '../scripts/overland-socket.mjs';
+import {inAudience} from '../scripts/model.mjs';
+
+const MOD = 'ashen-gate-locations';
+class Users extends Map { *[Symbol.iterator]() { yield* this.values(); } }
+const GM = {id: 'gm', name: 'GM', isGM: true, active: true};
+const P1 = {id: 'p1', name: '[TEST] Pia', character: '[TEST] Piper', isGM: false, active: true};
+const P2 = {id: 'p2', name: '[TEST] Caleb', character: '[TEST] Cal', isGM: false, active: true};
+const P3 = {id: 'p3', name: '[TEST] Tess', character: '', isGM: false, active: true};   // a Test player in some scenarios
+const everyone = {mode: 'everyone', userIds: []};
+const LOCS = [
+  {id: 'LOC-TEST-CAMP', name: '[TEST] Camp', state: 'revealed', pinKey: 'pkcamp000010', audience: everyone, type: 'Camp'},
+  {id: 'LOC-TEST-FORD', name: '[TEST] Ford', state: 'revealed', pinKey: 'pkford000010', audience: everyone, type: 'Marsh', overlandConditions: {'hard-ground': 2}},
+  {id: 'LOC-TEST-MIST', name: '[TEST] Mist Vale', state: 'unidentified', unidentifiedLabel: '[TEST] Odd lights', pinKey: 'pkmist000010', audience: everyone},
+  {id: 'LOC-TEST-HOLLOW', name: '[TEST] Hollow Shrine', state: 'hidden', pinKey: 'pkhollow0010', audience: everyone},
+  {id: 'LOC-TEST-OWN', name: '[TEST] Piper Hideout', state: 'revealed', pinKey: 'pkown0000010', audience: {mode: 'selected', userIds: ['p1']}},
+  {id: 'LOC-TEST-TRAIL', name: '[TEST] Ghost Trail', state: 'hidden', type: 'Route', pinKey: 'pktrail00010', audience: everyone, parentLocationId: 'LOC-TEST-HOLLOW'}
+];
+
+/** A socket bus: emit(event, msg, {recipients}) reaches only the named clients, a moment later, with the sender's id. */
+function bus() {
+  const channels = new Map(), log = [];
+  const socketFor = from => ({emit: (event, msg, opts) => {
+    log.push({from, type: msg.type, to: opts?.recipients ?? null});
+    for (const to of opts?.recipients ?? []) { const ch = channels.get(to); if (ch) setImmediate(() => ch.onSocket(structuredClone(msg), from)); }
+  }});
+  return {channels, log, socketFor};
+}
+
+/** The player's own views of the world's places (what readViews() gives a player): revealed in audience by name, unidentified by label, hidden never. */
+const viewsFor = (world, userId) => world.locs.filter(l => !l.archived && inAudience(l, userId) && l.state !== 'hidden')
+  .map(l => (l.state === 'revealed' ? {key: l.pinKey, id: l.id, state: 'revealed', name: l.name} : {key: l.pinKey, state: 'unidentified', name: l.unidentifiedLabel}));
+
+function table({access = true, travel = true, testPlayers = [], actors = [], gmConnected = true} = {}) {
+  const world = {pub: {}, gmData: new Journal({flags: {}}), access, travel, testPlayers: new Set(testPlayers), n: 0, locs: structuredClone(LOCS), chat: []};
+  const users = new Users([['gm', {...GM, active: gmConnected}], ['p1', P1], ['p2', P2], ['p3', P3]]);
+  const b = bus();
+  const accessFor = user => world.access || world.testPlayers.has(user?.id);
+  const clients = {};
+  for (const me of users.keys()) {
+    const isGM = users.get(me).isGM;
+    const svc = createOverland({
+      isGM: () => isGM, playerTravel: () => world.travel, playerAccess: user => accessFor(user ?? users.get(me)),
+      read: () => structuredClone(world.pub), write: async v => { world.pub = structuredClone(v); },
+      readSecret: () => { if (!isGM) throw new Error('Only the GM can do that.'); return structuredClone(world.gmData.flags?.[MOD]?.overland ?? {}); },
+      writeSecret: async v => { if (!isGM) throw new Error('Only the GM can do that.'); await world.gmData.update({[`flags.${MOD}.overland`]: v}); },
+      locations: () => (isGM ? structuredClone(world.locs) : []), actors: () => actors, id: () => `e${++world.n}`,
+      userId: () => me, userLabel: id => users.get(id)?.character || users.get(id)?.name || '',
+      isPlayer: id => !!users.get(id) && !users.get(id).isGM,
+      players: () => [...users.values()].filter(u => !u.isGM).map(u => ({id: u.id, name: u.name, character: u.character ?? ''})),
+      canSee: (uid, l) => l.state === 'revealed' && inAudience(l, uid),
+      sendDeclare: a => clients[me].channel.send(a), sendPropose: k => clients[me].channel.propose(k),
+      announce: async t => { world.chat.push(t); }
+    });
+    const channel = createTravelChannel({users, currentUser: () => users.get(me), isPrimaryGM: () => isGM, service: svc, socket: b.socketFor(me), timeout: 300, randomId: () => `rq${++world.n}`});
+    if (me !== 'gm' || gmConnected) b.channels.set(me, channel);
+    const api = createApi({version: '0.0.0-test', isGM: () => isGM, playerAccessEnabled: () => accessFor(users.get(me)), overland: svc, readViews: () => viewsFor(world, me)});
+    clients[me] = {svc, channel, api, o: api.overland};
+  }
+  const gm = clients.gm.o;
+  /** The GM reveals or hides a place (what Publish does to the records the Travel service reads), then the primary GM's client refreshes the public copy. */
+  const setState = async (id, state) => { world.locs = world.locs.map(l => (l.id === id ? {...l, state} : l)); await gm.state(); await clients.gm.svc.syncPublic(); };
+  const quiet = async fn => { const w = console.warn; console.warn = () => {}; try { return await fn(); } finally { console.warn = w; } };
+  return {world, users, bus: b, clients, gm, gs: clients.gm.svc, p1: clients.p1.o, p2: clients.p2.o, p3: clients.p3.o, setState, quiet};
+}
+
+// ---------------------------------------------------------------------------------------------------------- a whole day
+test('scenario: a whole day. Pathfinder proposes over the socket, GM confirms, Travel costs 2 in hard ground, Scout, then no actions left, New day', async () => {
+  const t = table();
+  await t.gm.setPathfinder('p1');
+  await t.gm.setTravelList([{id: 'LOC-TEST-FORD'}, {id: 'LOC-TEST-HOLLOW', rumor: '[TEST] Smoke on the ridge'}, {id: 'LOC-TEST-MIST'}]);
+  await t.gs.setArea('LOC-TEST-CAMP');
+  await t.gm.setCondition('hard-ground', 2);
+
+  // The Pathfinder's picker: three groups, masked names, opaque keys only.
+  const groups = t.p1.places().groups;
+  assert.deepEqual(groups.map(g => [g.id, g.places.map(p => p.name)]), [['known', ['[TEST] Ford']], ['heard', ['[TEST] Odd lights']], ['rumor', ['[TEST] Smoke on the ridge']]]);
+  assert.ok(groups.flatMap(g => g.places).every(p => /^tk/.test(p.ref)), 'refs are opaque Travel list keys, never LOC ids');
+  const ford = groups[0].places[0].ref;
+
+  await t.p1.propose(ford);
+  assert.equal(t.gm.state().proposal.locId, 'LOC-TEST-FORD');
+  assert.equal(t.p1.publicState().proposalBy, 'p1');
+  await t.gm.confirmProposal();
+  assert.equal(t.p2.publicState().destination, '[TEST] Ford');
+  assert.equal(t.p2.publicState().canAsk, false, 'another player cannot ask while a Pathfinder is set');
+  await assert.rejects(t.p2.declare('travel'), /Only \[TEST\] Piper can ask/);
+
+  await t.p1.declare('travel');
+  assert.deepEqual(t.gm.state().requests, [{userId: 'p1', name: '[TEST] Pia', action: 'travel'}]);
+  const pv = t.gm.previewAction({action: 'travel', requestUserId: 'p1'});
+  assert.equal(pv.cost, 2, 'Difficult Terrain 2 adds one action');
+  assert.equal(pv.destination.name, '[TEST] Ford');
+  const r = await t.gm.resolveAction({action: 'travel', requestUserId: 'p1', text: '[TEST] Knee-deep mud.'});
+  assert.equal(r.cost, 2);
+  assert.equal(r.state.left, 1);
+  assert.equal(r.state.area.id, 'LOC-TEST-FORD', 'the party moved to the destination');
+  assert.deepEqual(t.gm.state().requests, [], 'the request is cleared in the same step');
+
+  const pub = t.p2.publicState();
+  assert.equal(pub.left, 1);
+  assert.equal(pub.area, '[TEST] Ford');
+  assert.deepEqual(pub.journal.map(e => [e.kind, e.cost, e.by, e.area, e.text]), [['travel', 2, '[TEST] Pia', '[TEST] Ford', '[TEST] Knee-deep mud.']]);
+
+  await t.p1.declare('scout');
+  await t.gm.resolveAction({action: 'scout', requestUserId: 'p1'});
+  assert.equal(t.p1.publicState().left, 0);
+  await assert.rejects(t.p1.declare('explore'), /No actions left/, 'the player client refuses with no actions left');
+  await t.quiet(() => assert.rejects(t.clients.p1.channel.send('explore'), /No actions left/, 'and the GM client refuses a request that skips that check'));
+  const blocked = t.gm.previewAction({action: 'explore'});
+  assert.match(blocked.blocked.reason, /No actions are left today/);
+  await assert.rejects(t.gm.resolveAction({action: 'explore'}), /No actions/);
+
+  await t.gs.newDay();
+  const next = t.p1.publicState();
+  assert.deepEqual([next.day, next.left, next.destination, next.pathfinder.userId], [2, 3, '', 'p1'], 'actions back, destination cleared, Pathfinder kept');
+  assert.equal(next.journal.length, 2, 'the journal stays');
+  assert.equal(t.gm.state().conditions['hard-ground'], 0, 'the levers go back to 0');
+});
+
+test('scenario: two players ask at once with no Pathfinder; one waiting request each, a second ask replaces the first; the GM resolves both', async () => {
+  const t = table();
+  await Promise.all([t.p1.declare('scout'), t.p2.declare('explore')]);
+  assert.deepEqual(t.gm.state().requests.map(q => [q.userId, q.action]).sort(), [['p1', 'scout'], ['p2', 'explore']]);
+  await t.p1.declare('travel');
+  assert.deepEqual(t.gm.state().requests.map(q => [q.userId, q.action]).sort(), [['p1', 'travel'], ['p2', 'explore']], 'p1 changed their mind');
+  await Promise.all([t.gm.resolveAction({action: 'explore', requestUserId: 'p2'}), t.gm.resolveAction({action: 'travel', requestUserId: 'p1'})]);
+  const s = t.gm.state();
+  assert.equal(s.left, 1);
+  assert.deepEqual(s.journal.map(e => e.by).sort(), ['[TEST] Caleb', '[TEST] Pia']);
+  assert.deepEqual(s.requests, []);
+});
+
+test('scenario: every socket message is addressed (requests to the GM, receipts to the asker), never broadcast', async () => {
+  const t = table();
+  await t.p1.declare('scout');
+  await t.quiet(() => assert.rejects(t.p2.propose('LOC-TEST-FORD'), /Pathfinder/));
+  assert.ok(t.bus.log.every(m => Array.isArray(m.to) && m.to.length === 1), JSON.stringify(t.bus.log));
+  assert.deepEqual(t.bus.log.map(m => [m.from, m.type, m.to[0]]), [['p1', 'travel-declare', 'gm'], ['gm', 'travel-receipt', 'p1']]);
+});
+
+// ---------------------------------------------------------------------------------------------------------- races and stale state
+test('race: the player changes their request while the GM has it open; Take Action refuses instead of spending the old action', async () => {
+  const t = table();
+  await t.p1.declare('scout');
+  const open = t.gm.previewAction({action: 'scout', requestUserId: 'p1'});   // the GM opened Resolve… on the Scout request
+  assert.equal(open.action, 'scout');
+  await t.p1.declare('travel');                                             // meanwhile the player asks for Travel instead
+  await assert.rejects(t.gm.resolveAction({action: 'scout', requestUserId: 'p1'}), /now asks to Travel/);
+  const s = t.gm.state();
+  assert.equal(s.left, 3, 'nothing was spent');
+  assert.deepEqual(s.requests.map(q => q.action), ['travel'], 'the new request is still waiting');
+  assert.equal(s.journal.length, 0);
+});
+
+test('race: a request dismissed by another GM action is gone; Take Action says so and spends nothing', async () => {
+  const t = table();
+  await t.p1.declare('scout');
+  await t.gs.dismiss('p1');
+  await assert.rejects(t.gm.resolveAction({action: 'scout', requestUserId: 'p1'}), /no longer waiting/);
+  assert.equal(t.gm.state().left, 3);
+});
+
+test('stale: Undo after a resolved request gives the actions and the area back; the request does not come back', async () => {
+  const t = table();
+  await t.gs.setArea('LOC-TEST-CAMP'); await t.gm.setDestination('LOC-TEST-FORD'); await t.gm.setCondition('hard-ground', 2);
+  await t.p1.declare('travel');
+  await t.gm.resolveAction({action: 'travel', requestUserId: 'p1'});
+  assert.equal(t.gm.state().area.id, 'LOC-TEST-FORD');
+  const back = await t.gs.undo();
+  assert.equal(back.left, 3, 'the cost of 2 comes back');
+  assert.equal(back.area.id, 'LOC-TEST-CAMP');
+  assert.deepEqual(back.requests, []);
+});
+
+// ---------------------------------------------------------------------------------------------------------- permissions
+test('permissions: with Player Access off a player cannot read or use Travel (API and GM client); a Test player still can', async () => {
+  const t = table({access: false, testPlayers: ['p3']});
+  assert.throws(() => t.p1.publicState(), /hidden from players/);
+  await assert.rejects(t.p1.declare('scout'), /hidden from players/);
+  assert.throws(() => t.p1.places(), /hidden from players/);
+  await t.quiet(() => assert.rejects(t.clients.p1.channel.send('scout'), /hidden from players/, 'a request that skips the API is refused on the GM client'));
+  await t.quiet(() => assert.rejects(t.clients.p1.channel.propose('LOC-TEST-FORD'), /hidden from players|Pathfinder/));
+  assert.deepEqual(t.gm.state().requests, []);
+  assert.equal(t.p3.publicState().left, 3, 'a Test player counts as Player Access on');
+  await t.p3.declare('explore');
+  assert.deepEqual(t.gm.state().requests.map(q => q.userId), ['p3']);
+  assert.equal(t.gm.state().left, 3, 'the GM is never blocked by Player Access');
+});
+
+test('permissions: Travel for players off refuses every player call, also over the socket; the GM keeps working', async () => {
+  const t = table({travel: false});
+  assert.throws(() => t.p1.publicState(), /not open to players/);
+  await assert.rejects(t.p1.declare('scout'), /not open to players/);
+  await t.quiet(() => assert.rejects(t.clients.p1.channel.send('scout'), /not open to players/));
+  await t.gm.resolveAction({action: 'scout'});
+  assert.equal(t.gm.state().left, 2);
+});
+
+test('permissions: players can never call the GM side, and the GM-only store is never in the world setting', async () => {
+  const t = table();
+  await t.gs.setMounted(true); await t.gm.setCondition('warped-paths', 2); await t.gm.setDestination('LOC-TEST-HOLLOW');
+  for (const call of [() => t.p1.state(), () => t.p1.partyModifiers(), () => t.p1.previewAction({action: 'travel'}), () => t.p1.travelList()]) assert.throws(call, /Only the GM/);
+  for (const call of [() => t.p1.resolveAction({action: 'travel'}), () => t.p1.setDestination('LOC-TEST-FORD'), () => t.p1.setPathfinder('p1'), () => t.p1.resetDay({}), () => t.p1.setTravelList([])])
+    await assert.rejects(call(), /Only the GM/);
+  const pub = JSON.stringify(t.world.pub);
+  assert.doesNotMatch(pub, /Hollow Shrine|LOC-TEST|mounted|announce|destRef|areaRef|guidance/i);
+  assert.deepEqual(t.world.pub.mods.conditions, {"warped-paths": 2}, "the levels in play are public by design (0.49.0)");
+  assert.equal(t.p1.publicState().destination, 'Unknown area', 'a hidden destination not on the list reads Unknown area');
+});
+
+test('permissions: a place revealed only to one player is never named to the others, as destination, area or journal card', async () => {
+  const t = table();
+  await t.gm.setPathfinder('p1');
+  const own = t.p1.places().groups.find(g => g.id === 'known').places.find(p => p.name === '[TEST] Piper Hideout');
+  assert.ok(own, 'the player in its audience may propose it');
+  assert.equal(t.p2.places().groups.flatMap(g => g.places).some(p => p.name === '[TEST] Piper Hideout'), false, 'another player is never offered it');
+  await t.p1.propose(own.ref);
+  assert.equal(t.gm.state().proposal.locName, '[TEST] Piper Hideout');
+  assert.notEqual(t.gm.state().proposal.shownAs, '[TEST] Piper Hideout', 'the GM is told players see something else');
+  await t.gm.confirmProposal();
+  await t.gm.resolveAction({action: 'travel'});
+  assert.notEqual(t.p2.publicState().destination, '[TEST] Piper Hideout');
+  assert.doesNotMatch(JSON.stringify(t.world.pub), /Piper Hideout/, 'the world setting every client reads does not carry the name');
+});
+
+test('route between unrevealed places: the GM travels a hidden Route between hidden places; players read only Unknown area', async () => {
+  const t = table();
+  await t.gs.setArea('LOC-TEST-HOLLOW');
+  await t.gm.setDestination('LOC-TEST-TRAIL');
+  const pv = t.gm.previewAction({action: 'travel'});
+  assert.equal(pv.destination.name, '[TEST] Ghost Trail', 'the GM sees the real names');
+  await t.gm.resolveAction({action: 'travel'});
+  const pub = t.p1.publicState();
+  assert.deepEqual([pub.area, pub.destination, pub.journal[0].area], ['Unknown area', 'Unknown area', 'Unknown area']);
+  assert.doesNotMatch(JSON.stringify(t.world.pub), /Ghost Trail|Hollow Shrine/);
+});
+
+// ---------------------------------------------------------------------------------------------------------- the Travel list
+test('travel list: Use every revealed place really turns the list off, and it stays off after the next change (GM-only store merges flags)', async () => {
+  const t = table();
+  await t.gm.setTravelList([{id: 'LOC-TEST-FORD'}, {id: 'LOC-TEST-HOLLOW'}]);
+  assert.equal(t.gm.travelList().configured, true);
+  assert.ok(Array.isArray(t.p1.publicState().travelPlaces));
+  const off = await t.gm.setTravelList(null);
+  assert.equal(off.configured, false);
+  assert.equal(t.gm.travelList().configured, false, 'read back from the store');
+  await t.gm.setCondition('harsh-weather', 1);   // any later change commits the stored state again
+  assert.equal(t.gm.travelList().configured, false, 'still off');
+  assert.equal(t.p1.publicState().travelPlaces, undefined, 'players choose from every revealed place again');
+  assert.deepEqual(t.p1.places().groups.map(g => g.id), ['known']);
+  assert.equal(t.p1.places().limited, false);
+});
+
+test('travel list: a place revealed mid-session moves from Heard of / Rumored to Known places by its real name', async () => {
+  const t = table();
+  await t.gm.setPathfinder('p1');
+  await t.gm.setTravelList([{id: 'LOC-TEST-MIST'}, {id: 'LOC-TEST-HOLLOW', rumor: '[TEST] Smoke'}]);
+  assert.deepEqual(t.p1.places().groups.map(g => [g.id, g.places.map(p => p.name)]), [['heard', ['[TEST] Odd lights']], ['rumor', ['[TEST] Smoke']]]);
+  const keyBefore = t.p1.places().groups[0].places[0].ref;
+  await t.setState('LOC-TEST-MIST', 'revealed');
+  await t.setState('LOC-TEST-HOLLOW', 'revealed');
+  const groups = t.p1.places().groups;
+  assert.deepEqual(groups.map(g => [g.id, g.places.map(p => p.name)]), [['known', ['[TEST] Hollow Shrine', '[TEST] Mist Vale']]]);
+  assert.ok(groups[0].places.some(p => p.ref === keyBefore), 'the entry keeps its key, so a pending pick still matches');
+  await t.p1.propose(groups[0].places.find(p => p.name === '[TEST] Mist Vale').ref);
+  assert.equal(t.gm.state().proposal.locId, 'LOC-TEST-MIST');
+});
+
+test('travel list: a key that is not on the list, or a real LOC id, is refused on the player client and again on the GM client', async () => {
+  const t = table();
+  await t.gm.setPathfinder('p1');
+  await t.gm.setTravelList([{id: 'LOC-TEST-FORD'}]);
+  await assert.rejects(t.p1.propose('LOC-TEST-FORD'), /isn't on the Travel list/);
+  await assert.rejects(t.p1.propose('tkzzzzzzzzzz'), /isn't on the Travel list/);
+  await t.quiet(() => assert.rejects(t.clients.p1.channel.propose('LOC-TEST-FORD'), /isn't on the Travel list/, 'skipping the player check does not help'));
+  assert.equal(t.gm.state().proposal, null);
+});
+
+// ---------------------------------------------------------------------------------------------------------- connections and partners
+test('no GM connected, or a GM client that never answers: a plain message and nothing changes', async () => {
+  const away = table({gmConnected: false});
+  await assert.rejects(away.p1.declare('scout'), /No GM is connected/);
+  const t = table();
+  t.bus.channels.delete('gm');    // connected, but the client does not answer (slow, or reloading)
+  await assert.rejects(t.p1.declare('scout'), /did not answer\. Nothing was changed/);
+  assert.deepEqual(t.gm.state().requests, []);
+});
+
+test('missing partners: no Character Hub (mount items), no chat, no party characters; Travel still works and shows no bonuses', async () => {
+  const t = table();
+  const lone = createOverland({isGM: () => true, playerTravel: () => true, read: () => structuredClone(t.world.pub), write: async v => { t.world.pub = v; },
+    readSecret: () => ({}), writeSecret: async () => {}, actors: () => []});
+  const s = await lone.setAnnounce(true);
+  assert.equal(s.announce, true);
+  const r = await lone.resolveAction({action: 'explore'});
+  assert.equal(r.state.left, 2, 'Announce on without a chat function does not throw');
+  assert.deepEqual(lone.partyModifiers().rows, []);
+  const noService = createApi({version: '0.0.0-test', isGM: () => true, playerAccessEnabled: () => true});
+  assert.throws(() => noService.overland.state(), /Travel is unavailable/);
+  const noSocket = createOverland({isGM: () => false, playerTravel: () => true, read: () => ({}), write: async () => {}, readSecret: () => ({}), writeSecret: async () => {}, actors: () => []});
+  await assert.rejects(noSocket.declare('scout'), /Travel is unavailable/);
+});
+
+test('announce: one plain chat line per action with the cost and what is left; nothing secret', async () => {
+  const t = table();
+  await t.gs.setAnnounce(true); await t.gm.setCondition('hard-ground', 2); await t.gm.setDestination('LOC-TEST-FORD');
+  await t.gm.resolveAction({action: 'travel'});
+  assert.deepEqual(t.world.chat, ['Travel: the party uses 2 travel actions (1 left today).']);
+});
+
+test('reset travel day (testing aid): back to day 1 with actions restored; the journal and waiting requests stay unless ticked', async () => {
+  const t = table();
+  await t.p1.declare('scout');
+  await t.gm.resolveAction({action: 'explore'});
+  await t.gs.newDay();
+  const r = await t.gm.resetDay({day: 1});
+  assert.deepEqual([r.day, r.left, r.journal.length, r.requests.length], [1, 3, 1, 1]);
+  const all = await t.gm.resetDay({day: 1, clearJournal: true, clearRequests: true});
+  assert.deepEqual([all.journal.length, all.requests.length], [0, 0]);
+});
