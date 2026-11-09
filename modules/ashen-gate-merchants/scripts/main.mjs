@@ -6,7 +6,7 @@
  */
 import {ID, VERSION, LEGACY_ID, escapeHTML as E} from './core.mjs';
 import {electrumOn, electrumFollows} from './electrum.mjs';
-import {shopsApi, shopsView, shopsFooter, bindShops, handleShops, shopHooks, shopsDirty} from './shops.mjs';
+import {shopsApi, shopsView, shopsFooter, bindShops, handleShops, shopHooks, shopsDirty, editShopIn} from './shops.mjs';
 import {configureTrade, tradeApi, tradeHooks, playerShopsView, bindPlayerShops, accessFor, shopsVisible, shopsOn, shopVoteRequired, refreshShopWindows, executeBuy, syncPlayerView, handleTrade, tradeSocketHandlers} from './shop-buy.mjs';
 import {executeSell} from './shop-sell.mjs';
 import {merchantsApi, migrateLists} from './merchant-lists.mjs';
@@ -142,6 +142,15 @@ function refreshWindows() {
   if (!permitted() && !isGM()) { if (windowInstance?.rendered) windowInstance.close({force: true}).catch(error); }
   else if (windowInstance?.rendered) windowInstance.render().catch(error);
 }
+/** 0.4.0 GM only: the Merchants window on this shop's editor (for partners such as the Character Hub's NPC Shop tab). */
+async function editShop(id) {
+  if (!isGM()) throw Error('GM only.');
+  if (!windowInstance || !windowInstance.rendered) windowInstance = new MerchantsApp();
+  windowInstance.tab = 'shops';
+  await editShopIn(windowInstance, id);
+  await windowInstance.render({force: true});
+  return windowInstance;
+}
 async function open() { if (!permitted()) throw Error('Merchants access is hidden by the GM.'); if (!windowInstance || !windowInstance.rendered) windowInstance = new MerchantsApp(); await windowInstance.render({force: true}); return windowInstance; }
 
 Hooks.once('init', () => {
@@ -169,7 +178,7 @@ Hooks.once('ready', () => {
     version: VERSION, contract: 'ag-merchants/0.1', open,
     playerAccess: {contract: 'ag-player-access/1', getState: () => ({contract: 'ag-player-access/1', moduleId: ID, audience: 'player', playerAccessEnabled: game.settings.get(ID, 'playerAccessEnabled'), configurable: true}),
       setEnabled: async enabled => { if (!isGM()) throw Error('GM only.'); if (typeof enabled !== 'boolean') throw TypeError('Boolean required.'); await game.settings.set(ID, 'playerAccessEnabled', enabled); return m.api.playerAccess.getState(); }},
-    shops: {...shopsApi(), ...tradeApi(), ...importApi(), merchants: merchantsApi(), merchantTokens: {contract: 'ag-merchants-merchant-tokens/1', status: merchantTokenStatus, ...merchantLinkApi()}}
+    shops: {...shopsApi(), edit: editShop, ...tradeApi(), ...importApi(), merchants: merchantsApi(), merchantTokens: {contract: 'ag-merchants-merchant-tokens/1', status: merchantTokenStatus, ...merchantLinkApi()}}
   };
   gmHandlers['shop-buy'] = async (msg, user) => executeBuy(msg, user);
   gmHandlers['shop-sell'] = async (msg, user) => executeSell(msg, user);

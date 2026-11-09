@@ -3,7 +3,7 @@
    per shop holds the record (flags.<id>.shop) and its log (flags.<id>.log); one page holds retiredIds and lists.
    Every API call checks GM inside the API. 0.18.0: presenting and buying live in shop-buy.mjs, which uses the storage
    helpers exported here. ---- */
-import {ID,isLevelBackup as isBackupActor,escapeHTML as E,COIN_LABELS,CP_VALUE,coinChoices,shownCoins,strandedElectrum,coinsText,normalizeShop,normalizeLine,normalizePurse,
+import {ID,isLevelBackup as isBackupActor,baseActorUuid,shopPriceText,escapeHTML as E,COIN_LABELS,CP_VALUE,coinChoices,shownCoins,strandedElectrum,coinsText,normalizeShop,normalizeLine,normalizePurse,
  priceToCp,shopIdFromName,validId,SHOPS_CONTRACT,SHOP_SORTS,SHOP_BUY_TYPES,SHOP_LOG_CAP,listShops,shopPlace,initials,lineFromItem,lineRepeats,
  duplicateShop,restockLines,placeIdSet,shopsAtPlaces,planShopPurseAdjust,shopLogEntry,MERCHANT_NAME_MAX,SHOP_FLAVOUR_MAX,LINE_FLAVOUR_MAX,coinStripHTML,coinChipsHTML,isSettlementLocation,groupByCategory,
  merchantActorRef,SETTLEMENT_WORDS,assertMerchantLinkFree,merchantActorUuidOf,merchantActorUuidsOf,merchantLinkOwner} from './core.mjs';
@@ -121,6 +121,21 @@ function list({search='',sort='location'}={}){gmOnly();return listShops(readAll(
 /** 0.35.0: GM only. The shops linked to a place, optionally with the places inside it (for Locations' "Shops here"). */
 function atPlace(locationId,{includeChildren=false}={}){gmOnly();return shopsAtPlaces(readAll(),placeIdSet(locationId,locationMap(),includeChildren===true));}
 function get(id){gmOnly();const s=readAll().find(x=>x.id===id);return s?clone(s):null;}
+/** 0.4.0 GM only: the shop this Actor runs (one of its Merchant actors (tokens)), or null. An Actor, a token's Actor or an Actor uuid. */
+function forActor(actorOrUuid){
+ gmOnly();
+ const uuid=typeof actorOrUuid==='string'?actorOrUuid:baseActorUuid(actorOrUuid);
+ if(!uuid)return null;
+ const s=readAll().find(r=>merchantActorUuidsOf(r).includes(uuid));return s?{...clone(s),summary:shopSummary(s)}:null;
+}
+/** 0.4.0: the facts a partner shows about a shop, as display text (no Merchants code needed to read them). */
+function shopSummary(s){
+ const ep=electrumEnabled(),shown=!s.presented?'Not shown to players':s.presented.mode==='all'?'Shown to all players':`Shown to ${s.presented.userIds.length} ${s.presented.userIds.length===1?'player':'players'}`;
+ const where=placeOf(s,locationMap());
+ return {shown,place:where.place||'',cash:s.purse?coinsText(s.purse):'Unlimited cash',buys:s.buys?.enabled?`Buys from players at ${s.buys.percent}% of the price`:'Does not buy from players',
+  lines:(s.lines??[]).map(l=>({name:l.item?.name||'Unnamed item',img:String(l.item?.img??''),price:shopPriceText(l.priceCp,l.priceCoin,{electrum:ep}),
+   stock:l.stock===null||l.stock===undefined?'Unlimited':`${l.stock} left`,hidden:l.hidden===true}))};
+}
 async function create(data={}){
  gmOnly();
  return queueShops(async()=>{
@@ -215,7 +230,7 @@ async function restockCash(id){
  });
 }
 export function shopsApi(){
- return {contract:SHOPS_CONTRACT,sorts:[...SHOP_SORTS],list,atPlace,get,create,save,duplicate,delete:remove,addItems,restock,adjustPurse,setPurse,restockCash,
+ return {contract:SHOPS_CONTRACT,sorts:[...SHOP_SORTS],list,atPlace,get,forActor,create,save,duplicate,delete:remove,addItems,restock,adjustPurse,setPurse,restockCash,
   log:id=>{gmOnly();mustGet(id);return clone(logOf(id));}};
 }
 
@@ -579,6 +594,12 @@ function openArtPicker(app,render){
  new FP({type:'image',current:app.shopDraft?.merchant?.img??'',callback:path=>{if(!app.shopDraft)return;app.shopDraft.merchant={...app.shopDraft.merchant,img:path};app.shopDirty=true;app.shopStatus='Unsaved changes';render();}}).render(true);
 }
 const discardOk=async app=>!app.shopDirty||confirmDanger('Your changes to this shop are not saved. Discard them?',{title:'Discard unsaved changes?',yes:'Discard changes',no:'Keep editing'});
+/** 0.4.0: the Merchants window's Shops tab with this shop's editor open (asks first when another shop has unsaved changes). False when it asked and you kept editing. */
+export async function editShopIn(app,id){
+ gmOnly();const s=mustGet(id);
+ if(app.shopDraft?.id!==s.id){if(!await discardOk(app))return false;openDraft(app,s);}else app.shopSub='list';
+ return true;
+}
 const openDraft=(app,record)=>{const same=app.shopDraft?.id&&app.shopDraft.id===record?.id;app.shopDraft=draftFrom(record);app.shopDirty=false;app.shopStatus='';app.shopSub='list';if(!same)app.shopEdTab='details';};
 /** Shops tab actions. Returns false when the action isn't a Shops one. */
 export async function handleShops(app,action,b,{render,root}){

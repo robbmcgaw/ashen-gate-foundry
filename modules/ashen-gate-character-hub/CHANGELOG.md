@@ -1,3 +1,7 @@
+## 0.78.0 — 2026-11-09
+
+- **Shop tab on the NPC sheet (GM).** A creature that runs a shop in Ashen Gate | Merchants (one of the shop's Merchant actors (tokens)) gets a GM-only **Shop** tab: the shop, whether it is shown to players, merchant, place, the merchant's coins, whether it buys from players, and every item with its price, stock and Hidden mark. **Edit shop…** opens that shop's editor in Merchants; **Open shop** (while the shop is shown) opens it as players see it. Players never get the tab. Needs Merchants 0.4.0.
+
 ## 0.77.0 — 2026-11-09
 
 **The stash is the Party Fund's.** Ashen Gate | Party Fund 0.3.0 now holds the stash (Utilities 0.51.0 let it go), so Inventory → **Stash** (was Party stash) shows the Party Fund's stash view and **Move to stash** (was Move to party stash) deposits through the Party Fund. The Hub reads the Party Fund first and an older Utilities (up to 0.50.x) second, never both, and ignores Utilities' deprecated forwarding shim, so nothing is drawn or moved twice. The electrum switch (Use electrum) is read from the Party Fund first too, and the Hub redraws when it changes.

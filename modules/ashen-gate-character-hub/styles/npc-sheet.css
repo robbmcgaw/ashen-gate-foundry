@@ -87,3 +87,13 @@
 .agnpc-app .agnpc-conds .agch-conds__quick { display: inline-flex; align-items: center; gap: var(--ag-space-1); max-width: 100%; }
 .agnpc-app .agnpc-conds { position: static; max-height: 20rem; overflow-y: auto; overscroll-behavior: contain; }
 @container (max-width: 640px) { .agnpc-app .agnpc-conds__controls { justify-content: flex-start; width: 100%; } .agnpc-app .agnpc-conds__pick { flex: 1 1 9rem; } .agnpc-app .agnpc-conds__chips { min-height: 5rem; max-height: 9rem; } }
+
+/* 0.78.0: Shop tab (GM), the shop this creature runs in Merchants. */
+.agnpc-shop {display: flex; flex-direction: column; gap: var(--ag-space-3);}
+.agnpc-shop__head {display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-2);}
+.agnpc-shop__head h3 {margin: 0;}
+.agnpc-shop p {margin: 0;}
+.agnpc-shop__facts {display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--ag-space-1) var(--ag-space-3); margin: 0;}
+.agnpc-shop__fact {display: contents;}
+.agnpc-shop__fact dt {color: var(--ag-muted); margin: 0;}
+.agnpc-shop__fact dd {margin: 0;}

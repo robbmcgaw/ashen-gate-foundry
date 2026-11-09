@@ -365,3 +365,15 @@ test('0.3.0 smart guess: the editor suggests matching Actors (one click links), 
  assert.equal(opts.filter(o=>o.value==='Actor.jed').length,1,'listed once');
  assert.equal(opts.length,merchantActorOptions(game.actors).length);
 });
+test('0.4.0 shops.forActor: the shop an Actor runs (Actor, token Actor or uuid), null otherwise; GM only',async()=>{
+ const sh=game.modules.get(ID).api.shops;
+ assert.equal(typeof sh.forActor,'function');assert.equal(typeof sh.edit,'function');
+ const owner=api.list().find(s=>(s.merchantActorUuids??[]).includes('Actor.keep'));
+ assert.ok(owner,'fixture: a shop runs Actor.keep');
+ assert.equal(sh.forActor('Actor.keep')?.id,owner.id);
+ const sum=sh.forActor('Actor.keep').summary;assert.equal(typeof sum.shown,'string');assert.equal(typeof sum.cash,'string');assert.ok(Array.isArray(sum.lines));
+ assert.equal(sh.forActor(actors.find(a=>a.id==='keep'))?.id,owner.id);
+ assert.equal(sh.forActor({isToken:true,uuid:'Scene.s.Token.t.Actor.keep',baseActor:actors.find(a=>a.id==='keep'),token:{baseActor:actors.find(a=>a.id==='keep')}})?.id,owner.id,'an unlinked token\'s Actor reads as its sidebar Actor');
+ assert.equal(sh.forActor('Actor.nobody'),null);assert.equal(sh.forActor(null),null);
+ await as(alice,()=>assert.throws(()=>sh.forActor('Actor.keep'),/GM only/));
+});

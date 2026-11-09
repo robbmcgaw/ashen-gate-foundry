@@ -2,7 +2,7 @@
   "name": "ashen-gate-merchants",
   "private": true,
   "type": "module",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Foundry V14 Ashen Gate | Merchants; no runtime dependencies",
   "scripts": {
     "test": "node --test tests/*.test.mjs"

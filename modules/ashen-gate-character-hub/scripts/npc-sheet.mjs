@@ -24,6 +24,7 @@ import {shellHtml, errorHtml} from './npc-views.mjs';
 import {npcAccess, activationOf, lairState} from './npc-data.mjs';
 import * as npc from './npc-actions.mjs';
 import * as codex from './npc-codex.mjs';
+import * as shop from './npc-shop.mjs';
 import * as gms from './npc-gm-sections.mjs';
 import {readNotes} from './npc-actions.mjs';
 
@@ -105,6 +106,8 @@ export const NPC_ACTIONS = {
   'npc-recharge-roll': async (s, t) => { const r = await npc.rollRecharge(s.document, t.dataset.id); if (r.ok) s.render(); return r; },
   'npc-recharge-set': async (s, t) => { const r = await npc.setCharged(s.document, t.dataset.id, t.dataset.charged === '1'); if (r.ok) s.render(); return r; },
   'npc-codex-open': s => codex.openInCodex(s.document),
+  'npc-shop-edit': s => shop.editShop(s.document),
+  'npc-shop-open': s => shop.openShop(s.document),
   'npc-codex-reveal': s => codex.revealBasics(s.document),
   'npc-art': (s, t) => {
     if (!s.npcContext.access.editable) return null;

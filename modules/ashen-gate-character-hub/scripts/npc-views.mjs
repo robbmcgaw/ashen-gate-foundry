@@ -16,6 +16,7 @@ import {configAttrs} from './configure.mjs';
 import {appearanceHtml, popOutBtn, panelId} from './views.mjs';
 import {toggleButton, bodyAttrs} from './collapse.mjs';
 import {codexLinksHtml} from './npc-codex.mjs';
+import {shopOf, shopTab} from './npc-shop.mjs';
 import {readNotes} from './npc-actions.mjs';
 import {gmSectionsOf} from './npc-gm-sections.mjs';
 import {npcHeader, actionGroups, traitRows, multiattackHint, bossData, hasSpells, sensesAndLanguages, tokenInfo, identityOf, crText, HP_HINT} from './npc-data.mjs';
@@ -198,6 +199,8 @@ export function npcTabs(ctx) {
     ...(hasSpells(ctx.actor) ? [{id: 'spells', label: 'Spells', icon: 'fa-solid fa-wand-sparkles', render: spellsTab}] : []),
     {id: 'effects', label: 'Effects', icon: 'fa-solid fa-bolt', render: effectsPane},
     {id: 'info', label: 'Info', icon: 'fa-solid fa-circle-info', render: infoTab},
+    // 0.78.0: Shop, GM only, for a creature that runs a shop in Ashen Gate | Merchants.
+    ...(ctx.access.gm && shopOf(ctx.actor) ? [{id: 'shop', label: 'Shop', icon: 'fa-solid fa-store', render: shopTab, gmOnly: true}] : []),
     ...(ctx.access.gm ? [{id: 'notes', label: 'Notes', icon: 'fa-solid fa-note-sticky', render: notesTab, gmOnly: true}] : [])
   ];
 }

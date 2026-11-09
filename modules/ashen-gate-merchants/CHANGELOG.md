@@ -1,3 +1,7 @@
+## 0.4.0 — 2026-11-09
+
+- **For partner modules:** `shops.forActor(actor)` (GM only) gives the shop an Actor runs, with a display summary, and `shops.edit(id)` opens the Merchants window on that shop's editor. The Character Hub's NPC Shop tab uses both.
+
 ## 0.3.0 — 2026-11-09
 
 - **Smart guess for Merchant actors (tokens).** In the shop editor's Details, **Suggested** offers up to three Actors that likely run this shop: the NPC the shop's record names first, then Actors whose name (or token name) matches the merchant, then the shop's name. Player characters, level backups and Actors already running another shop are never offered. **Link <name>** adds one to the draft (Save Changes keeps it), and **Choose Actor…** lists the same Actors first with the best one already chosen. Nothing is linked without your click.
