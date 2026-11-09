@@ -213,8 +213,8 @@ test('scenario: Clear log mid-downtime empties the log only, and new lines keep 
   assert.deepEqual(t.p1.service.model().log.map(e => e.text), ['[TEST] Mira: Working approved.']);
 });
 
-test('scenario: Bring everyone to camp with no downtime; the GM leaving it closes it for everyone', async () => {
-  for (const how of ['leave']) {
+test('scenario: Bring everyone to camp with no downtime; the GM leaving it, by Leave camp or by Esc, closes it for everyone', async () => {
+  for (const how of ['leave', 'esc']) {
     const t = makeTable();
     await t.gm.service.seedLibrary();
     const gmCamp = new CampOverlay({service: t.gm.service, plan: createPlanStore(), env: {game: {user: t.gm.user}, ui: {notifications: quiet}}});
