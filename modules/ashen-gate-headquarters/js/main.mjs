@@ -300,18 +300,75 @@ class HeadquartersApp extends HandlebarsApplicationMixin(ApplicationV2){
    :empty('No facility definitions yet.','Import a facilities file in Ashen Gate | General Manager.');
   return `<div class="aghq-pane aghq-activation"><section class="ag-card"><h3 class="ag-card__title">Guildhall not activated</h3><p>Link the Guildhall to an existing Guildhall record and Location from your campaign's source records before players can enter.</p><form data-aghq-form="activate"><div class="ag-form-grid">${picker('aghq-hq-ref','Guildhall record',hq,'Ashen Gate | General Manager is not active, so Guildhall records cannot be listed.','No Guildhall record found. Import your Guildhall record in General Manager first.')}${picker('aghq-location-ref','Location',locs,'Ashen Gate | Codex is not active, so locations cannot be listed.','No locations yet. Add the Guildhall place in Locations first.')}</div>${fold({key:'activation-keys',title:'Advanced: keys',hint:'Filled in for you',body:`<div class="ag-form-grid">${field('Campaign key','campaign_key',defaultCampaignKey(game.world),'Names this campaign in saved data.')}${field('Guild key','guild_key','primary','Lowercase letters, digits, - or _.')}</div>`})}<p class="aghq-hint">Pick the records by name. Activating does not create a Location.</p><div class="ag-card__actions"><button type="submit" class="ag-btn ag-btn--primary">Activate Guildhall</button></div></form></section><section class="ag-section" data-hq-section="library"><div class="ag-section__head"><h3 class="ag-section__title">Facility library (${s.catalog.length})</h3></div><p class="aghq-hint">Imported facility definitions. Nothing is unlocked or acquired until the Guildhall is activated (then the Facilities tab).</p>${library}</section></div>`;
  }
- /** Help, grouped by topic in the names the window uses. GM-only topics are shown to the GM only. */
+ /** Help, grouped by task in the names the window uses. GM-only items and topics are shown to the GM only. */
  help(){const gm=game.user?.isGM===true;
-  return `<p>Headquarters is where the guild lays out its Guildhall and personal rooms. Facility benefits are for information: character sheets and rolls don't change.</p>
-<h4>Guildhall Builder</h4><p>Choose Edit Guildhall to arrange the shared Guildhall; one person edits at a time, and Finish Editing hands it back. Drag a facility from Available Facilities onto the grid, or select Place to put it in the first free space. Select a placed facility to read its description and suggested cost, rotate it, move it with the arrow buttons${gm?', upgrade it':''} or uninstall it. Available Decorations works the same way: decorations are just for show, so they use no facility slot, have no stages or staff, and may overlap other pieces.</p>
-<h4>Personal Quarters</h4><p>Each player has a room they can arrange; everyone in the guild can look at it. Place a personal facility and decorations the same way: drag them, or use Place. Select a decoration to rotate it, move it or take it down; it goes back to the acquired decorations. Decorations don't use facility slots.${gm?' Create missing player rooms, at the top right of the tab, adds a room for every player who doesn\'t have one. Remove personal room… (next to it) deletes the selected room, for a player who has left the game: its facilities and decorations go back to the acquired pool, stationed hirelings are unassigned and the shared Guildhall is untouched. It asks first, and the room can be created again later.':''}</p>
-<h4>Benefits</h4><p>What the installed facilities offer, and whether each one is active right now. Only real benefits are listed here: a facility's description and suggested cost appear in Guildhall Builder and Personal Quarters when you select it.</p>
-<h4>Suggested costs</h4><p>A facility can list a suggested cost for each stage, such as Build 300 gp, 21 days, with an upkeep figure when it has one. It is for information only: Headquarters never charges it, so the GM collects the gold and time at the table.</p>
-${gm?`<h4>Hirelings (GM)</h4><p>Add hirelings imported in General Manager to the roster, station them at a facility and tick whether they are working. A hireling who isn't working keeps their station. Permanent departure keeps their history.</p>
-<h4>Facilities (GM)</h4><p>Unlock a facility, then Acquire +1 to get a copy that can be placed. To take it back, use Remove copy… on an acquired facility (it asks which copy when there are several, and says where it is placed: a copy in a room is taken out of the room, and its stationed hirelings are unassigned and stay on the roster) and, once no copy is left, Lock again… to return it to Locked. Lock again… is refused while any copy is owned. A facility that the current guild rank unlocks shows 'Unlocked by Guild Rank N' instead and cannot be locked: lower the guild rank or take it off that rank's unlock list in GM Setup. Removing a copy never deletes the facility, its unlock, or other copies. Set the guild rank at the top of the tab; the rank decides how many shared facilities fit (decorations don't count). The Facilities list shows each facility's category and can be grouped or filtered by it. Each row shows the facility's description and suggested cost per stage; a GM notes fold holds the GM-only notes, which players never receive. Under Advanced, Import facility definitions… adds facilities that are new, and Update definitions from a file… replaces the definition of facilities that are already there (name, category, placements, description, GM notes, stages with benefits and costs): it matches stages by key, shows what is new, updated, unchanged or refused before it asks, and keeps every acquired copy, placement, unlock and the guild rank. It refuses a facility that would lose a stage some copy is at, or shrink a piece so it no longer fits its room. The Decorations sub-tab lists decoration objects: cosmetic things with a name, a short description and an optional image, and no stages, upkeep or staff. They work like facilities (Unlock, Acquire +1, Remove copy…, Lock again…), and the same Import and Update buttons add and refresh them. Players can place a copy in their personal room or in the shared Guildhall.</p>
-<h4>GM Setup</h4><p>Player access, the Guildhall name and canvas, and the guild rank table. Hiding Headquarters from players keeps everything saved.</p>
-<h4>If the private vault is lost (GM)</h4><p>If a GM-only Journal that Headquarters keeps its private details in is deleted or can't be found, a window explains it when you open Headquarters. Look again checks for the Journal and reconnects it. Pick a vault journal lets you choose it when one exists. Start a new private vault builds a fresh one from the public Guildhall copy after you type NEW VAULT; hireling rosters, notes and other private-only details can't be recovered that way. Nothing is deleted, and players never see this window.</p>`:''}
-<h4>Keyboard</h4><p>Shift+H opens Headquarters. Arrow keys move between tabs. Tab to a placed piece and press Enter to select it; its Move buttons nudge it one square.</p>`;}
+  // GM-only items are '' for players and dropped here, so the player version never carries them.
+  const sec=(title,items,tag='ul')=>`<h4>${title}</h4><${tag}>${items.filter(Boolean).map(i=>`<li>${i}</li>`).join('')}</${tag}>`;
+  return [
+   '<p>Headquarters is where the guild lays out its Guildhall and personal rooms. Facility benefits are for information: character sheets and rolls don\'t change.</p>',
+   sec('Guildhall Builder',[
+    'Choose Edit Guildhall. One person edits at a time.',
+    'Drag a facility from Available Facilities onto the grid, or select Place to put it in the first free space.',
+    `Select a placed piece to read its description and suggested cost, Rotate 90°, move it with the arrow buttons${gm?', upgrade it':''} or Uninstall… it.`,
+    'Finish Editing hands the Guildhall back.'],'ol'),
+   sec('Guildhall Builder: decorations',[
+    'Available Decorations works the same way.',
+    'Decorations are just for show: they use no facility slot, have no stages or staff, and may overlap other pieces.',
+    gm?'<strong>GM:</strong> GM Take Over takes the Guildhall from whoever is editing it.':'',
+    gm?'<strong>GM:</strong> Upgrade stage, then Apply upgrade, changes a selected facility\'s stage.':'']),
+   sec('Personal Quarters',[
+    'Each player has a room they can arrange; everyone in the guild can look at it.',
+    '<strong>Place:</strong> drag a personal facility or a decoration into the room, or use Place.',
+    '<strong>Decorations:</strong> select one to rotate it, move it or Take down… it; it goes back to the acquired decorations. Decorations don\'t use facility slots.',
+    gm?'<strong>GM:</strong> Create missing player rooms (top right of the tab) adds a room for every player who doesn\'t have one.':'',
+    gm?'<strong>GM:</strong> Remove personal room… (next to it) deletes the selected room, for a player who has left the game. Its facilities and decorations go back to the acquired pool, stationed hirelings are unassigned and the shared Guildhall is untouched. It asks first, and the room can be created again later.':'']),
+   sec('Benefits',[
+    'What the installed facilities offer, and whether each one is active right now.',
+    'Only real benefits are listed. A facility\'s description and suggested cost appear in Guildhall Builder and Personal Quarters when you select it.']),
+   sec('Suggested costs',[
+    'A facility can list a suggested cost for each stage, such as Build 300 gp, 21 days, with an upkeep figure when it has one.',
+    'It is for information only: Headquarters never charges it, so the GM collects the gold and time at the table.']),
+   gm?[
+    sec('Activation (GM)',[
+     'Before the Guildhall is active, the Activation tab asks for a Guildhall record and a Location. Pick both by name.',
+     'Activate Guildhall. Activating does not create a Location.',
+     'The Guildhall record comes from Ashen Gate | General Manager and the Location from Ashen Gate | Codex.',
+     'The Facility library lists the imported definitions. Nothing is unlocked or acquired until the Guildhall is active.']),
+    sec('Hirelings (GM)',[
+     '<strong>Add to roster:</strong> adds a hireling imported in General Manager.',
+     '<strong>Station:</strong> pick the facility they work at.',
+     '<strong>Working:</strong> tick it while they work. A hireling who isn\'t working keeps their station.',
+     '<strong>Record departure…:</strong> a permanent departure. Their history is kept.']),
+    sec('Facilities (GM)',[
+     'Unlock a facility, then Acquire +1 to get a copy that can be placed.',
+     'Set the guild rank at the top of the tab (New rank, then Set rank…). The rank decides how many shared facilities fit; decorations don\'t count.',
+     '<strong>Remove copy…</strong> takes back an acquired copy. It asks which copy when there are several and says where it is placed: a copy in a room is taken out of the room, and its stationed hirelings are unassigned and stay on the roster. It never deletes the facility, its unlock or other copies.',
+     '<strong>Lock again…</strong> returns a facility to Locked once no copy is left. It is refused while any copy is owned.',
+     'A facility the current guild rank unlocks shows \'Unlocked by Guild Rank N\' and cannot be locked: lower the guild rank, or take it off that rank\'s unlock list in GM Setup.',
+     'The list shows each facility\'s category (group or filter by it), description and suggested cost per stage. The GM notes fold holds the GM-only notes, which players never receive.']),
+    sec('Import and update definitions (GM)',[
+     'Under Advanced, <strong>Import facility definitions…</strong> adds facilities that are new.',
+     '<strong>Update definitions from a file…</strong> replaces the definition of facilities that are already there (name, category, placements, description, GM notes, stages with benefits and costs). It matches stages by key and shows what is new, updated, unchanged or refused before it asks.',
+     'An update keeps every acquired copy, placement, unlock and the guild rank. It refuses a facility that would lose a stage some copy is at, or shrink a piece so it no longer fits its room.']),
+    sec('Decorations (GM)',[
+     'The Decorations sub-tab lists decoration objects: cosmetic things with a name, a short description and an optional image, and no stages, upkeep or staff.',
+     'They work like facilities (Unlock, Acquire +1, Remove copy…, Lock again…), and the same Import and Update buttons add and refresh them.',
+     'Players can place a copy in their personal room or in the shared Guildhall.']),
+    sec('GM Setup',[
+     'Player access, the Guildhall name and canvas, and the guild rank table.',
+     'Hiding Headquarters from players keeps everything saved.']),
+    sec('If the private vault is lost (GM)',[
+     'Headquarters keeps its private details in a GM-only Journal. If that Journal is deleted or can\'t be found, a window explains it when you open Headquarters. Players never see this window.',
+     '<strong>Look again</strong> checks for the Journal and reconnects it.',
+     '<strong>Pick a vault journal…</strong> lets you choose it when one exists.',
+     '<strong>Start a new private vault…</strong> builds a fresh one from the public Guildhall copy after you type NEW VAULT. Hireling rosters, notes and other private-only details can\'t be recovered that way.',
+     'Nothing is deleted.'])
+   ].join(''):'',
+   sec('Keyboard',[
+    'Shift+H opens Headquarters.',
+    'Arrow keys move between tabs.',
+    'Tab to a placed piece and press Enter to select it; its Move buttons nudge it one square.'])
+  ].join('');}
  /** A hireling's display name from its imported definition, never the HIRE id. */
  hirelingName(id){try{return this.nativeHirelingRecords().records.get(id)?.name||'this hireling';}catch{return 'this hireling';}}
  builder(s,editable){
