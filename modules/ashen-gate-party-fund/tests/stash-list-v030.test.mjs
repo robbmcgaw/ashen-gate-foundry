@@ -36,9 +36,9 @@ test('GM lists every stash item, sorted by type then name, even with the stash o
 test('players are refused while Player Access is off or the stash is off; allowed when both are on',async()=>{
  game.user=alice;
  await set('playerAccessEnabled',false);await set('stashEnabled',true);
- assert.throws(()=>api.stash.listItems(),/hidden by the GM/);
+ assert.throws(()=>api.stash.listItems(),/Party Fund is hidden/);
  await set('playerAccessEnabled',true);await set('stashEnabled',false);
- assert.throws(()=>api.stash.listItems(),/turned the party stash off/);
+ assert.throws(()=>api.stash.listItems(),/turned the stash off/);
  await set('stashEnabled',true);
  assert.equal(api.stash.listItems().length,3);
 });

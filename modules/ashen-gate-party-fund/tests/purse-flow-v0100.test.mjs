@@ -168,15 +168,14 @@ test('GM adjust dialog: coin/op/amount/reason, labelled confirmation, Cancel cha
 });
 
 // ---- v0.10.1 separate coin vote ----
-test('coin vote: never saved, it follows the stash item vote Utilities saved; once saved it is independent',async()=>{
+test('coin vote: never saved, it follows the stash item vote; once saved it is independent',async()=>{
  await game.settings.set(ID,'purseVoteRequired','');
- const saved={};game.settings.storage={get:()=>({getSetting:key=>key in saved?{key,_source:{value:JSON.stringify(saved[key])}}:undefined})};
- assert.equal(api.purse.isVoteRequired(),true,'Utilities saved nothing: the item vote is on unless turned off');
- saved['ashen-gate-utilities.stashVoteRequired']=false;assert.equal(api.purse.isVoteRequired(),false,'follows the saved item vote while unset');
- saved['ashen-gate-utilities.stashVoteRequired']=true;assert.equal(api.purse.isVoteRequired(),true);
- await api.purse.setVoteRequired(true);saved['ashen-gate-utilities.stashVoteRequired']=false;
+ assert.equal(api.purse.isVoteRequired(),true,'the item vote is on unless turned off');
+ await api.stash.setVoteRequired(false);assert.equal(api.purse.isVoteRequired(),false,'follows the item vote while unset');
+ await api.stash.setVoteRequired(true);assert.equal(api.purse.isVoteRequired(),true);
+ await api.purse.setVoteRequired(true);await api.stash.setVoteRequired(false);
  assert.equal(api.purse.isVoteRequired(),true,'independent once saved');assert.equal(game.settings.get(ID,'purseVoteRequired'),'on');
- delete game.settings.storage;
+ await api.stash.setVoteRequired(true);
 });
 test('player cannot change the coin vote',async()=>{
  game.user=alice;

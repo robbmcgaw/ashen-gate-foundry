@@ -1,8 +1,11 @@
 /** Ashen Gate | Party Fund: pure rules for the party purse, coin moves, electrum and coin exchange. No Foundry globals. */
 export const ID = 'ashen-gate-party-fund';
-export const VERSION = '0.2.2';
-/** The namespace the purse settings and log lived under before the Party Fund became its own module (Ashen Gate | Utilities up to 0.48.1). Read only. */
+export const VERSION = '0.3.0';
+/** The namespace the purse and stash settings, logs and the stash marker lived under before they moved here (Ashen Gate | Utilities up to 0.50.x). Read only. */
 export const LEGACY_ID = 'ashen-gate-utilities';
+/** The name a new stash character gets (the GM may rename it: the stash is found by its marker flag, not its name). */
+export const DEFAULT_STASH_NAME = 'Party';
+export const LEVEL_BACKUP_REFUSAL = 'That is a level backup copy, not a playable character.';
 export const escapeHTML = x => String(x ?? '').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const num = v => { const n = Number(v); return Number.isFinite(n) ? n : null; };
 const str = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : null);

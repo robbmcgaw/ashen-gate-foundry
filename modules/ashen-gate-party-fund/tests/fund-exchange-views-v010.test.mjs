@@ -139,20 +139,27 @@ test('Party Fund tab markup: purse with Deposit / Take, Change coins with previe
  assert.match(html,/class="ag-btn ag-btn--primary" data-action="fund-exchange"/);
  assert.doesNotMatch(html.match(/id="agpf-fund-from"[\s\S]*?<\/select>/)[0],/value="ep"/,'no electrum while it is off');
  assert.match(html,/You give<\/dt><dd>1 gp<\/dd><dt>You get<\/dt><dd>10 sp<\/dd>/);assert.match(html,/No fee\./);
- assert.match(html,/<div class="agpf-fund-log"><details class="ag-fold" data-ag-fold-key="fund-log" open>[\s\S]*?Alice changed 200 cp into 2 gp/);
- assert.doesNotMatch(html.slice(html.indexOf('agpf-fund-log')),/Bob changed/,'another player\'s own coins are not in the log');
- assert.doesNotMatch(html,/data-action="purse-undo"|data-action="fund-log-clear"|data-action="purse-adjust"/,'GM tools are not shown to players');
+ assert.doesNotMatch(html,/agpf-fund-log|Alice changed/,'the coin log is in the History tab now');
+ app.tab='history';const hist=await as(alice,()=>app._renderHTML());
+ assert.match(hist,/Alice changed 200 cp into 2 gp/);
+ assert.doesNotMatch(hist,/Bob changed/,'another player\'s own coins are not in the log');
+ assert.doesNotMatch(hist,/data-action="purse-undo"|data-action="fund-log-clear"|data-action="stash-history-clear"/,'GM tools are not shown to players');
+ assert.doesNotMatch(html,/data-action="purse-adjust"|data-action="gold-award"/,'GM tools are not shown to players');
  const gmHtml=await as(gm,()=>{app.tab='fund';return app._renderHTML();});
- assert.match(gmHtml,/data-action="purse-adjust"/);assert.match(gmHtml,/data-action="fund-log-clear"/);assert.match(gmHtml,/data-tab="setup"[^>]*class="[^"]*ag-tab--gm/);
+ assert.match(gmHtml,/data-action="purse-adjust"/);assert.match(gmHtml,/data-action="gold-award"/);assert.match(gmHtml,/data-tab="setup"[^>]*class="[^"]*ag-tab--gm/);
+ const gmHist=await as(gm,()=>{app.tab='history';return app._renderHTML();});
+ assert.match(gmHist,/data-action="fund-log-clear"/);assert.match(gmHist,/data-action="stash-history-clear"/);
+ app.tab='fund';
 });
-test('GM Setup is GM-only and saves with the footer; electrum follows Utilities while it is active', async () => {
+test('GM Setup is GM-only and saves with the footer; the electrum switch is this module\'s own, whatever Utilities offers', async () => {
  const app=await as(gm,()=>api.open());app.tab='setup';
  const html=await as(gm,()=>app._renderHTML());
  assert.match(html,/id="agpf-access" type="checkbox" data-setup-field checked>Player Access/);
  assert.match(html,/id="agpf-electrum" type="checkbox" data-setup-field >Use electrum/);assert.doesNotMatch(html,/id="agpf-electrum"[^>]*disabled/);
  game.modules.set('ashen-gate-utilities',{active:true,api:{currency:{electrumEnabled:()=>true}}});
- const followed=await as(gm,()=>app._renderHTML());
- assert.match(followed,/id="agpf-electrum" type="checkbox" data-setup-field checked disabled>Use electrum/);assert.match(followed,/Follows Ashen Gate \| Utilities/);
+ const other=await as(gm,()=>app._renderHTML());
+ assert.match(other,/id="agpf-electrum" type="checkbox" data-setup-field >Use electrum/,'Utilities\' switch (a deprecated shim) is not followed');assert.doesNotMatch(other,/Follows Ashen Gate/);
+ assert.match(other,/<h3>Purse<\/h3>[\s\S]*<h3>Stash<\/h3>[\s\S]*<h3>Coins<\/h3>/,'Purse, Stash and Coins settings');
  game.modules.delete('ashen-gate-utilities');
  app.tab='fund';
 });
@@ -161,8 +168,8 @@ test('GM Setup is GM-only and saves with the footer; electrum follows Utilities 
 const fakeEl=()=>{const ls={};return {innerHTML:'',isConnected:true,classList:{add(){},remove(){}},contains:()=>true,addEventListener:(t,fn)=>{ls[t]=fn;},querySelector:()=>null,ls};};
 const tick=()=>new Promise(r=>setTimeout(r,5));
 test('embed: modes, bad arguments, the GM and a player, gated by Player Access and the Party Fund switch, and only purse actions run',async()=>{
- assert.deepEqual(api.embed.modes,['fund']);
- assert.throws(()=>api.embed.mount(null,{}),/DOM element/);assert.throws(()=>api.embed.mount(fakeEl(),{mode:'stash'}),/Unknown embed mode/);
+ assert.deepEqual(api.embed.modes,['fund','stash']);
+ assert.throws(()=>api.embed.mount(null,{}),/DOM element/);assert.throws(()=>api.embed.mount(fakeEl(),{mode:'bank'}),/Unknown embed mode/);
  const el=fakeEl();game.user=gm;const view=api.embed.mount(el,{actorId:'kestrel'});await tick();
  assert.match(el.innerHTML,/class="agpf-purse"/);assert.match(el.innerHTML,/data-action="purse-adjust"/);assert.match(el.innerHTML,/<option value="kestrel" selected>/);view.unmount();assert.equal(el.innerHTML,'');
  game.user=alice;const pe=fakeEl();const pv=api.embed.mount(pe,{actorId:'kestrel'});await tick();

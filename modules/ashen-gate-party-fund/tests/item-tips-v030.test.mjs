@@ -9,14 +9,14 @@ test('item tips: a real Item gets dnd5e\'s loading tooltip (or a plain one witho
  globalThis.game={dnd5e:{tooltips:{}}};
  const a=tips.uuidTipAttrs('Actor.k.Item.i1','Open Rope');
  assert.match(a,/data-tooltip-html="&lt;section class=&quot;loading&quot; data-uuid=&quot;Actor\.k\.Item\.i1&quot;&gt;/);assert.match(a,/data-tooltip-class="dnd5e2 dnd5e-tooltip item-tooltip"/);
- assert.match(a,/data-agu-item-uuid="Actor\.k\.Item\.i1"/);assert.doesNotMatch(a,/ data-tooltip="/);
+ assert.match(a,/data-agpf-item-uuid="Actor\.k\.Item\.i1"/);assert.doesNotMatch(a,/ data-tooltip="/);
  globalThis.game={};
- assert.equal(tips.uuidTipAttrs('Actor.k.Item.i1','Open Rope'),' data-tooltip="Open Rope" data-agu-item-uuid="Actor.k.Item.i1"');
+ assert.equal(tips.uuidTipAttrs('Actor.k.Item.i1','Open Rope'),' data-tooltip="Open Rope" data-agpf-item-uuid="Actor.k.Item.i1"');
  const d=tips.dataTipAttrs('SHOP-A:l1',{name:'Rope',type:'loot',system:{}},'Open Rope');
- assert.equal(d,' data-agu-item-tip="SHOP-A:l1" data-tooltip="Open Rope"');assert.equal(tips.registeredTip('SHOP-A:l1').name,'Rope');
+ assert.equal(d,' data-agpf-item-tip="SHOP-A:l1" data-tooltip="Open Rope"');assert.equal(tips.registeredTip('SHOP-A:l1').name,'Rope');
  tips.dataTipAttrs('SHOP-A:l1',{name:'Rope v2'});assert.equal(tips.registeredTip('SHOP-A:l1').name,'Rope v2','a re-render replaces the entry');
- const b=tips.itemButton({key:'SHOP-A:l2',data:{name:'Torch'},name:'Torch <lit>',cls:'agu-item-link x'});
- assert.match(b,/^<button type="button" class="agu-item-link x" data-agu-item-open data-agu-item-tip="SHOP-A:l2" data-tooltip="Open Torch &lt;lit&gt;" aria-label="Open Torch &lt;lit&gt;">Torch &lt;lit&gt;<\/button>$/);
+ const b=tips.itemButton({key:'SHOP-A:l2',data:{name:'Torch'},name:'Torch <lit>',cls:'agpf-item-link x'});
+ assert.match(b,/^<button type="button" class="agpf-item-link x" data-agpf-item-open data-agpf-item-tip="SHOP-A:l2" data-tooltip="Open Torch &lt;lit&gt;" aria-label="Open Torch &lt;lit&gt;">Torch &lt;lit&gt;<\/button>$/);
 });
 test('item tips: the temporary Item is never created in the world, readable by the viewer, built without flags; richTooltip fills the tooltip',async()=>{
  const made=[];
@@ -38,13 +38,13 @@ test('item tips: one delegated listener per client; hover builds the rich toolti
  const opened=[];globalThis.fromUuid=async u=>({sheet:{render:()=>opened.push(u)}});
  assert.equal(tips.installItemTips(root),true);assert.equal(tips.installItemTips(root),false,'installed once');
  tips.dataTipAttrs('SHOP-B:l1',{name:'Lantern',type:'loot',system:{}});
- const el={dataset:{aguItemTip:'SHOP-B:l1',tooltip:'Open Lantern'},matches:()=>true,closest:()=>el,tagName:'BUTTON'};
+ const el={dataset:{agpfItemTip:'SHOP-B:l1',tooltip:'Open Lantern'},matches:()=>true,closest:()=>el,tagName:'BUTTON'};
  listeners.pointerover({target:el});await new Promise(r=>setTimeout(r,0));await new Promise(r=>setTimeout(r,0));
  assert.equal(el.dataset.tooltipHtml,'<b>Rich</b>');assert.match(el.dataset.tooltipClass,/dnd5e2 dnd5e-tooltip item-tooltip c1/);assert.equal('tooltip' in el.dataset,false);assert.deepEqual(activated,[el]);
  const click=(target)=>listeners.click({target,preventDefault:()=>{}});
- click({closest:()=>({dataset:{aguItemTip:'SHOP-B:l1'}})});await new Promise(r=>setTimeout(r,0));
+ click({closest:()=>({dataset:{agpfItemTip:'SHOP-B:l1'}})});await new Promise(r=>setTimeout(r,0));
  assert.ok(openedData.includes('Lantern'),'the shop data opens as a temporary Item');
- click({closest:()=>({dataset:{aguItemUuid:'Actor.k.Item.i9'}})});await new Promise(r=>setTimeout(r,0));
+ click({closest:()=>({dataset:{agpfItemUuid:'Actor.k.Item.i9'}})});await new Promise(r=>setTimeout(r,0));
  assert.deepEqual(opened,['Actor.k.Item.i9'],'a real Item opens its own sheet');
  delete globalThis.CONFIG;delete globalThis.fromUuid;
 });

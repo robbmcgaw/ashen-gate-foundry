@@ -2,7 +2,9 @@
 // Mocked Foundry globals: proves the logic, not the live Foundry UI.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ID,planGoldAward,goldAwardEntry,planGoldUndo,readGp,goldCardHTML} from '../scripts/core.mjs';
+import {ID,readCoin} from '../scripts/core.mjs';
+import {planGoldAward,goldAwardEntry,planGoldUndo,goldCardHTML} from '../scripts/stash-core.mjs';
+const readGp=a=>readCoin(a,'gp');
 import {readForm} from '../scripts/ag-dialogs.mjs';
 
 test('plan: each vs split, remainder kept back, bad input refused',()=>{
@@ -62,8 +64,8 @@ const coins=a=>({...a.system.currency});
 
 test('players are rejected by the API itself, nothing changes',async()=>{
  game.user=alice;
- await assert.rejects(api.awardGold({amount:200,actorIds:['pcA']}),/GM only/);
- await assert.rejects(api.undoGoldAward('x'),/GM only/);
+ await assert.rejects(api.gold.award({amount:200,actorIds:['pcA']}),/GM only/);
+ await assert.rejects(api.gold.undo('x'),/GM only/);
  assert.throws(()=>api.gold.defaultRecipients(),/GM only/);
  game.user=gm;assert.equal(wren.system.currency.gp,10);assert.equal(updates.length,0);assert.equal(hist().length,0);
 });
@@ -76,7 +78,7 @@ test('default recipients: dnd5e primary party members, else characters of connec
 });
 test('award each: one update per actor, only gp changes, history + GM-whispered card',async()=>{
  updates.length=0;chat.length=0;const before=coins(ash);
- const {entry,failed}=await api.awardGold({amount:200,actorIds:['pcA','pcB'],reason:'Session 1'});
+ const {entry,failed}=await api.gold.award({amount:200,actorIds:['pcA','pcB'],reason:'Session 1'});
  assert.deepEqual(failed,[]);
  assert.deepEqual(updates,[{id:'pcA',d:{'system.currency.gp':210}},{id:'pcB',d:{'system.currency.gp':210}}]);
  assert.deepEqual(coins(ash),{...before,gp:210});assert.equal(ash.system.hp.value,9);
@@ -89,37 +91,37 @@ test('award each: one update per actor, only gp changes, history + GM-whispered 
 });
 test('award split: remainder is not paid and is recorded; public card has no whisper',async()=>{
  chat.length=0;
- const {entry}=await api.awardGold({amount:100,mode:'split',actorIds:['pcA','pcB','pcC'],public:true});
+ const {entry}=await api.gold.award({amount:100,mode:'split',actorIds:['pcA','pcB','pcC'],public:true});
  assert.deepEqual([entry.share,entry.remainder],[33,1]);assert.equal(rook.system.currency.gp,43);
  assert.deepEqual(chat[0].whisper,[]);assert.match(chat[0].content,/1 gp left over/);
 });
 test('missing dnd5e currency fails clearly before anyone is paid',async()=>{
  updates.length=0;const odd=mkActor('npcX','[TEST] Odd',null);delete odd.system.currency;actors.push(odd);
- await assert.rejects(api.awardGold({amount:5,actorIds:['pcA','npcX']}),/no dnd5e gold \(system\.currency\.gp\)/);
+ await assert.rejects(api.gold.award({amount:5,actorIds:['pcA','npcX']}),/no dnd5e gold \(system\.currency\.gp\)/);
  assert.equal(updates.length,0);actors.pop();
 });
 test('undo: full, then double undo refused',async()=>{
- const {entry}=await api.awardGold({amount:50,actorIds:['pcA','pcB']});const a=wren.system.currency.gp,b=ash.system.currency.gp;
- const res=await api.undoGoldAward(entry.id);
+ const {entry}=await api.gold.award({amount:50,actorIds:['pcA','pcB']});const a=wren.system.currency.gp,b=ash.system.currency.gp;
+ const res=await api.gold.undo(entry.id);
  assert.deepEqual(res.map(r=>[r.ok,r.removed]),[[true,50],[true,50]]);
  assert.deepEqual([wren.system.currency.gp,ash.system.currency.gp],[a-50,b-50]);
  const h=hist().find(x=>x.id===entry.id);assert.ok(h.recipients.every(r=>r.undone));assert.equal(h.undo.length,1);
- await assert.rejects(api.undoGoldAward(entry.id),/already undone/);
+ await assert.rejects(api.gold.undo(entry.id),/already undone/);
  assert.equal(wren.system.currency.gp,a-50);
 });
 test('undo partial: spent gold is refused per actor, never negative; a later retry only touches the rest',async()=>{
- const {entry}=await api.awardGold({amount:500,actorIds:['pcA','pcD']});
+ const {entry}=await api.gold.award({amount:500,actorIds:['pcA','pcD']});
  vale.system.currency.gp=100;// spent most of it
- const res=await api.undoGoldAward(entry.id);
+ const res=await api.gold.undo(entry.id);
  assert.deepEqual(res.map(r=>r.ok),[true,false]);assert.match(res[1].reason,/\[TEST\] Vale has 100 gp, fewer than the 500 gp awarded/);
  assert.equal(vale.system.currency.gp,100);
  vale.system.currency.gp=600;updates.length=0;
- const again=await api.undoGoldAward(entry.id);
+ const again=await api.gold.undo(entry.id);
  assert.deepEqual(again.map(r=>[r.actorId,r.ok]),[['pcD',true]]);assert.deepEqual(updates,[{id:'pcD',d:{'system.currency.gp':100}}]);
- await assert.rejects(api.undoGoldAward(entry.id),/already undone/);
+ await assert.rejects(api.gold.undo(entry.id),/already undone/);
 });
 test('a failed actor update is reported, the rest are paid and logged',async()=>{
- ash.failNext=true;const {entry,failed}=await api.awardGold({amount:1,actorIds:['pcA','pcB']});
+ ash.failNext=true;const {entry,failed}=await api.gold.award({amount:1,actorIds:['pcA','pcB']});
  assert.deepEqual(entry.recipients.map(r=>r.actorId),['pcA']);assert.deepEqual(failed,[{actorName:'[TEST] Ash',reason:'locked'}]);
 });
 test('players see only public gold awards, without gp totals; old entries pass through',async()=>{
@@ -138,7 +140,7 @@ test('GM History tab renders old entries and gold rows with Undo only while some
  const stash={...mkActor('stash','Ashen Gate | Party Stash',null),type:'npc',items:Object.assign([],{size:0,get:()=>null}),getFlag:(ns,k)=>ns===ID&&k==='partyStash'?true:undefined,flags:{[ID]:{partyStash:true}}};
  actors.push(stash);
  try{
-  const app=await api.open();app.tab='inventory';app.stashTab='history';
+  const app=await api.open();app.tab='history';
   const html=await app._renderHTML();
   assert.match(html,/Alice \(Wren\) put Rope in the stash/,'old deposit row still renders');
   assert.match(html,/GM awarded 200 gp each to \[TEST\] Wren, \[TEST\] Ash/);
@@ -147,7 +149,7 @@ test('GM History tab renders old entries and gold rows with Undo only while some
   const undoButtons=html.match(/data-action="gold-undo"/g)??[];
   const open=hist().filter(h=>h.kind==='gold-award'&&h.recipients.some(r=>!r.undone)).length;
   assert.equal(undoButtons.length,open);assert.ok(open>0);
-  assert.match(html,/data-action="gold-award"/);
+  app.tab='purse';assert.match(await app._renderHTML(),/data-action="gold-award"/,'Award Gold is on the Purse tab');
  }finally{actors.pop();}
 });
 test('dialog: party ticked by default, confirmation shows each share and the remainder, Cancel is left',async()=>{

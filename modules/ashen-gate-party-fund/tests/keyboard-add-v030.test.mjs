@@ -59,7 +59,7 @@ const reset=()=>{dialogs.length=0;answers=[];notes.length=0;sent.length=0;};
 /** A Bag holding Rope ×3 on `actor`. */
 function bagFor(actor){const bag=actor.items.add({name:'[TEST] Bag',type:'container',system:{quantity:1,container:null}});actor.items.add({name:'[TEST] Rope',type:'loot',system:{quantity:3,container:bag.id}});return bag;}
 /** Window app on the Party Inventory tab; `root` stands in for its content element. */
-const windowApp=async()=>{const app=await api.stash.open();app.tab='inventory';app.stashTab='items';return app;};
+const windowApp=async()=>{const app=await api.stash.open();app.tab='items';return app;};
 const root={querySelector:()=>null,contains:()=>true};
 const click=(app,action,dataset={})=>app.handle(action,{disabled:false,dataset},root);
 
@@ -97,7 +97,7 @@ test('Add to stash… is in the stash toolbar (window and embed) for the GM and 
  const carol={id:'carol',name:'Carol',isGM:false,active:true};users.push(carol);
  try{assert.doesNotMatch(await as(carol,async()=>(await windowApp())._renderHTML()),/data-action="stash-add"/,'no character to add from: no button');}finally{users.pop();}
  const el={innerHTML:'',classList:{add(){},remove(){}},addEventListener(){},querySelector:()=>null,contains:()=>true,isConnected:true};
- const m=api.embed.mount(el,{});await tick();assert.match(el.innerHTML,/data-action="stash-add"/,'the embed has it too');m.unmount();
+ const m=api.embed.mount(el,{mode:'stash'});await tick();assert.match(el.innerHTML,/data-action="stash-add"/,'the embed has it too');m.unmount();
 });
 test('GM: Add to stash… moves the item (and a container\'s contents) exactly as a drop on the stash does',async()=>{
  const app=await windowApp();
@@ -148,13 +148,13 @@ test('player: only their own characters are offered; the deposit goes to the GM 
 });
 test('player: refused before any dialog while the stash is off for players',async()=>{
  reset();await game.settings.set(ID,'stashEnabled',false);
- try{await as(alice,async()=>{const app=new (Object.getPrototypeOf(await api.open()).constructor)();await assert.rejects(()=>click(app,'stash-add'),/turned the party stash off/);});}
+ try{await as(alice,async()=>{const app=new (Object.getPrototypeOf(await api.open()).constructor)();await assert.rejects(()=>click(app,'stash-add'),/turned the stash off/);});}
  finally{await game.settings.set(ID,'stashEnabled',true);}
  assert.equal(dialogs.length,0);
 });
 test('Take is still the button for a stash item, through the same withdraw as a drag onto a sheet',async()=>{
  const app=await windowApp();const shield=byName(stash,'[TEST] Shield');
- const rootWith={querySelector:q=>q==='#agu-stash-target'?{value:'pcB'}:null,contains:()=>true};
+ const rootWith={querySelector:q=>q==='#agpf-stash-target'?{value:'pcB'}:null,contains:()=>true};
  await app.handle('stash-take',{disabled:false,dataset:{item:shield.id}},rootWith);
  assert.ok(byName(pcB,'[TEST] Shield'));assert.equal(api.stash.history().at(-1).kind,'withdraw');
 });
