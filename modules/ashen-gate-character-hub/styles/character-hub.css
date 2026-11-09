@@ -124,7 +124,7 @@
 /* 0.41.0: the narrow window's tab row (CH-09), after the rail rules above so it wins: small icon and name side by side,
    one row at the kit's small control height, sticky at the top of the split and scrolling sideways when it does not fit. */
 @container (max-width: 900px) {
-  .agch-app .agch-railcol { position: sticky; top: 0; z-index: 6; flex-direction: row; min-width: 0; padding-bottom: var(--ag-space-1); background: var(--agch-bg); border-bottom: 1px solid var(--ag-border); }
+  .agch-app .agch-railcol { position: sticky; top: 0; z-index: 6; flex-direction: row; min-width: 0; padding-bottom: var(--ag-space-1); background: var(--agch-bg); border-bottom: var(--ag-border-w) solid var(--ag-border); }
   /* 0.76.14: the tab row stays pinned at the top of the scrolling split (opaque surface, a rule below, under dialogs and
      menus); its measured height (--agch-rail-h-measured, syncRailHeight) lets the list bands pin just under it. */
   .agch-app .agch-rail { flex: 1 1 auto; flex-direction: row; flex-wrap: nowrap; min-width: 0; overflow-x: auto; overflow-y: hidden; align-self: stretch; scrollbar-width: none; }
