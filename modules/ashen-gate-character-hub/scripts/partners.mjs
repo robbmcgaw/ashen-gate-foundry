@@ -8,7 +8,7 @@ import {esc, num} from './constants.mjs';
 import {displayProfessionName} from './profession-name.mjs';
 import {btn} from './buttons.mjs';
 import {coinChip} from './coins.mjs';
-import {canSee, requirePart, hiddenBadge, hiddenReason, partForPartner} from './visibility.mjs';
+import {canSee, requirePart, hiddenBadge, hiddenReason, partForPartner, stashModuleId, UTILITIES_ID, PARTY_FUND_ID} from './visibility.mjs';
 import {isTestPlayer} from './ag-test-players.mjs';
 import {cindersSummary, skillTreeBtn, boundCinders} from './cinders.mjs';
 import {toggleButton, bodyAttrs, sectionKey} from './collapse.mjs';
@@ -22,15 +22,17 @@ export function partnerApi(id) {
   return m?.active ? m.api ?? null : null;
 }
 /**
- * Electrum follows Utilities' GM setting "Use electrum" (0.13.2+, api.currency.electrumEnabled()). Returns true/false,
- * or null when Utilities (or that API) is not there: then the Hub keeps showing electrum as before.
+ * Electrum follows the GM setting "Use electrum": the Party Fund's (0.3.0+, api.currency.electrumEnabled()), else Utilities' (0.13.2 up to 0.50.x).
+ * Returns true/false, or null when neither (or that API) is there: then the Hub keeps showing electrum as before.
  */
 export function electrumEnabled() {
-  const api = partnerApi('ashen-gate-utilities')?.currency;
-  if (typeof api?.electrumEnabled !== 'function') return null;
-  try { return api.electrumEnabled() === true; } catch { return null; }
+  for (const id of [PARTY_FUND_ID, UTILITIES_ID]) {
+    const fn = partnerApi(id)?.currency?.electrumEnabled;
+    if (typeof fn === 'function') { try { return fn() === true; } catch { return null; } }
+  }
+  return null;
 }
-/** Hide electrum? Only when Utilities says it is off. */
+/** Hide electrum? Only when the module that owns the switch says it is off. */
 export const electrumHidden = () => electrumEnabled() === false;
 
 const list = (rows, empty) => rows.length ? `<ul class="agch-plist">${rows.join('')}</ul>` : `<p class="agch-muted">${esc(empty)}</p>`;
@@ -285,14 +287,14 @@ const STASH_SHOWN = Infinity;
  * The party purse api: Ashen Gate | Party Fund's `purse` (0.1.0+) first, Utilities' older `purse` (up to 0.48.1) second, else null.
  * `utilitiesApi` is the Utilities api the caller already holds, if any.
  */
-export function purseApi(utilitiesApi = partnerApi('ashen-gate-utilities')) {
+export function purseApi(utilitiesApi = partnerApi(UTILITIES_ID)) {
   const fund = partnerApi('ashen-gate-party-fund')?.purse;
   if (typeof fund?.totals === 'function') return fund;
   const legacy = utilitiesApi?.purse;
   return typeof legacy?.totals === 'function' ? legacy : null;
 }
 /** Where the electrum of the party purse is converted: the module that supplies the purse (Party Fund, else Utilities up to 0.48.1). */
-export function purseConvertPlace(utilitiesApi = partnerApi('ashen-gate-utilities')) {
+export function purseConvertPlace(utilitiesApi = partnerApi(UTILITIES_ID)) {
   const fund = partnerApi('ashen-gate-party-fund')?.purse;
   if (typeof fund?.totals === 'function') return 'the Party Fund';
   return typeof utilitiesApi?.purse?.totals === 'function' ? 'Utilities' : null;
@@ -306,12 +308,13 @@ function purseSummary(api) {
   if (!purse) return '<p class="agch-muted">Party purse unavailable.</p>';
   const offEp = electrumHidden();
   return `<p class="agch-purseline">Party purse: ${['pp', 'gp', 'ep', 'sp', 'cp'].filter(k => num(purse[k]) && !(offEp && k === 'ep')).map(k => coinChip(k, num(purse[k]))).join(' ') || 'empty'}</p>`
-    + (offEp && num(purse.ep) ? `<p class="agch-muted agch-ep-off">Also ${num(purse.ep)} ep (electrum is off in Utilities; the GM can convert it in ${esc(purseConvertPlace(api) ?? 'the module that holds the purse')}).</p>` : '');
+    + (offEp && num(purse.ep) ? `<p class="agch-muted agch-ep-off">Also ${num(purse.ep)} ep (electrum is off; the GM can convert it in ${esc(purseConvertPlace(api) ?? 'the module that holds the purse')}).</p>` : '');
 }
+/** The stash items (and, from Utilities up to 0.48.1 only, the purse line) as a summary, read from the module that holds the stash. */
 function utilities(actor, api, {shown = STASH_SHOWN} = {}) {
   // The Party Fund card follows the stash and shows the purse itself: no second purse line while that module is active.
   const coins = partnerApi(FUND_ID) ? '' : purseSummary(api);
-  // Stash items (Utilities 0.11.0+). A refusal just leaves the item list out.
+  // Stash items (Party Fund 0.3.0+, Utilities 0.11.0 up to 0.50.x). A refusal just leaves the item list out.
   let items = null;
   try { items = typeof api.stash?.listItems === 'function' ? api.stash.listItems() : null; } catch { items = null; }
   if (!Array.isArray(items)) return coins;
@@ -339,8 +342,9 @@ export const PANELS = [
     open: (api, actor, ref) => ref ? api.openLocation(ref) : api.open()},
   {id: 'ashen-gate-headquarters', embedMode: 'character', tab: 'Headquarters', label: 'Headquarters', icon: 'fa-solid fa-chess-rook', summary: headquarters,
     open: api => api.open()},
-  {id: 'ashen-gate-utilities', embedMode: 'stash', label: 'Utilities', icon: 'fa-solid fa-toolbox', summary: utilities,
-    open: api => api.stash?.open ? api.stash.open() : api.open(), openLabel: 'Open party stash'}
+  // The stash card of an older Utilities (up to 0.50.x). Since 0.3.0 the Party Fund holds the stash (FUND_STASH_PANEL, below).
+  {id: UTILITIES_ID, embedMode: 'stash', openRef: 'stash', label: 'Stash', icon: 'fa-solid fa-boxes-stacked', summary: utilities,
+    open: api => api.stash?.open ? api.stash.open() : api.open(), openLabel: 'Open stash'}
 ];
 
 /** One panel's state: 'missing' (not active), 'error' (API threw or is absent), or 'ok' with its summary HTML. */
@@ -362,10 +366,10 @@ export function panelState(panel, actor) {
 export function panelHtml(panel, actor, s = panelState(panel, actor)) {
   const extra = s.state === 'ok' && panel.headActions ? panel.headActions(actor) : '';
   return `<section class="ag-card agch-panel" data-partner="${panel.id}" data-state="${s.state}"><header class="agch-panel__head"><span class="agch-panel__title"><h3><i class="${panel.icon}" aria-hidden="true"></i> ${esc(panel.label)}${panel.badge ?? ''}</h3>${extra}</span>
-    ${s.state === 'missing' || panel.bodyOpen ? '' : btn('partner-open', panel.openLabel ?? `Open ${panel.label}`, {kind: 'sm', icon: 'fa-solid fa-up-right-from-square', data: {partner: panel.id}, always: true})}</header>${s.html}</section>`;
+    ${s.state === 'missing' || panel.bodyOpen ? '' : btn('partner-open', panel.openLabel ?? `Open ${panel.label}`, {kind: 'sm', icon: 'fa-solid fa-up-right-from-square', data: {partner: panel.id, ...(panel.openRef ? {ref: panel.openRef} : {})}, always: true})}</header>${s.html}</section>`;
 }
 
-/** Panels shown as Ashen Gate sub-tabs (Utilities lives in Inventory → Party stash). */
+/** Panels shown as Ashen Gate sub-tabs (the stash and the purse live in Inventory → Stash). */
 export const AG_PANELS = PANELS.filter(p => p.tab);
 
 /**
@@ -446,11 +450,23 @@ export function unmountEmbeds(mounted) {
   mounted.clear();
 }
 
-// ---------- Party stash (Utilities) ----------
+// ---------- Stash (Party Fund; Utilities up to 0.50.x) ----------
 
-/** Inventory → Party stash: Utilities' own stash view when it offers one (0.12.0+), else the purse and item list. */
+/**
+ * The stash card of the Party Fund (0.3.0+): its Items view (`embed` mode 'stash') or the item list, and the Open button for the Items tab. Both
+ * the stash and the purse card carry the module's id; `openRef: 'stash'` tells openPartner which one was clicked.
+ */
+export const FUND_STASH_PANEL = {id: PARTY_FUND_ID, embedMode: 'stash', openRef: 'stash', label: 'Stash', icon: 'fa-solid fa-boxes-stacked', summary: utilities,
+  open: api => api.stash.open(), openLabel: 'Open stash'};
+/** The module that holds the stash right now ('fund', 'utilities') and its api; the Party Fund first. */
+export function stashProvider() {
+  const id = stashModuleId(), api = partnerApi(id);
+  return api?.stash && typeof api.stash === 'object' ? {id, api, panel: id === UTILITIES_ID ? PANELS.find(p => p.id === UTILITIES_ID) : FUND_STASH_PANEL} : null;
+}
+/** Inventory → Stash: the provider's own stash view when it offers one, else the item list; then the purse card. */
 export function partyStashHtml(actor) {
-  const panel = {...PANELS.find(p => p.id === 'ashen-gate-utilities'), label: 'Party stash', badge: hiddenBadge('partyStash')};
+  const found = stashProvider();
+  const panel = {...(found?.panel ?? FUND_STASH_PANEL), badge: hiddenBadge('partyStash')};
   const fund = canSee('partyFund') ? partyFundHtml(actor) : '';
   if (!canSee('partyStash')) return fund;
   if (embedApi(panel.id, 'stash')) return panelHtml({...panel, summary: () => embedSlot(panel.id, 'stash', actor)}, actor) + fund;
@@ -472,11 +488,11 @@ export function partyFundHtml(actor) {
 }
 
 /**
- * True when this user could put items in the party stash: Utilities offers deposit, and (for players) the GM shows the
- * party stash in the Hub and Utilities' Player Access and stash are on.
+ * True when this user could put items in the stash: the module that holds it (Party Fund, else Utilities up to 0.50.x) offers deposit, and
+ * (for players) the GM shows the stash in the Hub and that module's Player Access and stash are on.
  */
 export function partyStashUsable(user = globalThis.game?.user) {
-  const api = partnerApi('ashen-gate-utilities');
+  const api = stashProvider()?.api;
   if (typeof api?.stash?.deposit !== 'function') return false;
   if (user?.isGM) return true;
   if (!canSee('partyStash', user)) return false;
@@ -484,7 +500,7 @@ export function partyStashUsable(user = globalThis.game?.user) {
 }
 
 /**
- * Moves one of this character's items into the party stash through Utilities' own deposit (its checks apply: player
+ * Moves one of this character's items into the stash through the stash module's own deposit (its checks apply: player
  * deposits are carried out by the GM client). Only the character's owner may ask.
  */
 export async function depositToParty(actor, itemId, canEdit) {
@@ -492,22 +508,23 @@ export async function depositToParty(actor, itemId, canEdit) {
   const hidden = requirePart('partyStash'); if (hidden) return hidden;
   const item = actor?.items?.get?.(itemId);
   if (!item) return {ok: false, error: 'That item is no longer on this character.'};
-  const api = partnerApi('ashen-gate-utilities');
-  if (typeof api?.stash?.deposit !== 'function') return {ok: false, error: 'Utilities (party stash) is not active.'};
+  const api = stashProvider()?.api;
+  if (typeof api?.stash?.deposit !== 'function') return {ok: false, error: 'The stash (Ashen Gate | Party Fund) is not active.'};
   try {
     const message = await api.stash.deposit(item.uuid);
     if (message) globalThis.ui?.notifications?.info?.(message);
     return {ok: true, result: message};
-  } catch (err) { return {ok: false, error: `Party stash: ${err?.message ?? err}`}; }
+  } catch (err) { return {ok: false, error: `Stash: ${err?.message ?? err}`}; }
 }
 
 export async function openPartner(actor, id, ref = null) {
-  const panel = [...PANELS, FUND_PANEL].find(p => p.id === id), api = partnerApi(id);
+  const stashCard = ref === 'stash' && (id === PARTY_FUND_ID || id === UTILITIES_ID);
+  const panel = stashCard ? (id === UTILITIES_ID ? PANELS.find(p => p.id === UTILITIES_ID) : FUND_STASH_PANEL) : [...PANELS, FUND_PANEL].find(p => p.id === id), api = partnerApi(id);
   if (!panel || !api) return {ok: false, error: 'That module is not active.'};
   // A part hidden from players can't be opened from the Hub either (the module still checks its own permissions).
-  const part = partForPartner(id), hidden = part ? requirePart(part) : null;
+  const part = stashCard ? 'partyStash' : partForPartner(id), hidden = part ? requirePart(part) : null;
   if (hidden) return hidden;
-  try { return {ok: true, result: await panel.open(api, actor, ref || null)}; } catch (err) {
+  try { return {ok: true, result: await panel.open(api, actor, stashCard ? null : ref || null)}; } catch (err) {
     return {ok: false, error: `${panel.label}: ${err?.message ?? err}`};
   }
 }

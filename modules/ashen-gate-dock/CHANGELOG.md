@@ -1,5 +1,9 @@
 ## 0.2.16 — 2026-11-09
 
+The built-in Ashen table's Utilities button now says what Utilities still does ("group rolls, roll tables and conditions"): the party stash and Award Gold moved to Ashen Gate | Party Fund, whose own Dock entry is the one party button. Tooltip text only; no entry, order or setting changes. Tests are mocked; hover Utilities in the Dock in Forge to see it.
+
+## 0.2.16 — 2026-11-09
+
 **Shared kit 2.6.0: padding, gaps, corners, borders, shadows, text and line sizes now follow personal appearance tokens.**
 
 - Nothing looks different today. Spacing, control height, corner radius, border width, shadow strength, text and heading size, line height and letter spacing are multiplied by scale tokens that stay at 1 until a person changes them in General Manager > My Appearance (a later Manager version). The module's own styles now use those tokens for hairline borders, corners and heading sizes.

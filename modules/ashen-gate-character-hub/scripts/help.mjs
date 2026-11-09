@@ -44,7 +44,7 @@ export const HELP_SECTIONS = [
     'The bar shows current HP first, then temp HP in silver stripes, then missing HP. A blue outline is extra max HP. Dark green hatching is max HP lost. Hover for the numbers.',
     '<strong>Rests:</strong> the cup is a Short Rest and the tent is a Long Rest, beside Hit Dice. Both open dnd5e\'s rest dialogs.',
     '<strong>Equipment slots:</strong> hover for the item name. Click to open the item. Right-click to unequip it. Click an empty slot to equip a carried item that fits.',
-    'The small <strong>⋯</strong> on a slot has Use, Attune, Swap, Move to party stash and Move to…. A glow means attuned. The border colour is the item\'s rarity.',
+    'The small <strong>⋯</strong> on a slot has Use, Attune, Swap, Move to stash and Move to…. A glow means attuned. The border colour is the item\'s rarity.',
     'Equipping an item that needs attunement asks whether to attune. At your limit, it lets you unattune another item.',
     '<strong>Level up</strong> (arrow button, top right) starts dnd5e\'s level-up. Pick a class to advance, or <strong>Add a class</strong> to multiclass. You can level up if your GM uses milestone levelling, or once you have enough XP.',
     'A note in the title bar tells you whether your character carries a resurrection diamond. In a narrow window or Compact view, it becomes a gem button. Hover or click it to read it.'
@@ -61,7 +61,7 @@ export const HELP_SECTIONS = [
     '<strong>Preparing spells:</strong> the strip under the search shows prepared spells against your class limit, for example <em>Wizard 4/6</em>. Cantrips, always-prepared, at-will, innate and ritual-only spells do not count.',
     'Over the limit, the Hub offers to swap one spell for another, or you can Cancel. If dnd5e gives a class no limit, nothing is blocked.',
     '<strong>Features</strong> can be grouped by <strong>Origin</strong>: class, species, feats, professions and Cinders. A profession heading has <strong>Hide</strong>. <strong>Hidden groups (n)</strong> shows it again. Nothing is deleted.',
-    '<strong>Inventory:</strong> <strong>Character</strong> shows your items, coins and weight. <strong>Party stash</strong> shows the shared stash. Use <strong>Move to party stash</strong> to hand an item over.',
+    '<strong>Inventory:</strong> <strong>Character</strong> shows your items, coins and weight. <strong>Stash</strong> shows the shared stash and the purse (the Party Fund). Use <strong>Move to stash</strong> to hand an item over.',
     '<strong>Add</strong> an item with <strong>Add attack…</strong>, <strong>Add item…</strong>, <strong>Add spell…</strong> or <strong>Add feature…</strong> at the right of the toolbar. Choose <strong>Browse compendiums…</strong> to tick several entries, or <strong>Create new…</strong> for a blank one.',
     'You can also drag an item onto the list from the sidebar, a compendium or another character. Classes are added with Level up.',
     '<strong>Delete</strong> an item: right-click its row (or press the Menu key or Shift+F10) and choose <strong>Delete…</strong>. It asks first. Perks are refunded in Skill Trees instead. The GM removes Cinder items, companion gear, profession features, classes, species and backgrounds.',

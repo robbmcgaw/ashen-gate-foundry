@@ -245,12 +245,12 @@ export function companionKindOf(actor, {automatic = false} = {}) {
 }
 /**
  * 0.58.2: why an Actor is not a creature at all, or ''. Utility Actors are never auto-listed, found by name, dropped or typed in as a
- * companion: Utilities' Party Stash (its documented Actor flag flags.ashen-gate-utilities.partyStash, feature-detected: no module
- * needed), and Actors of type loot, vehicle or group. Only the GM's companionType flag (pet, mount or either) overrides this.
+ * companion: the stash character (its documented Actor flag, this module's `flags.ashen-gate-party-fund.partyStash` or the
+ * `flags.ashen-gate-utilities.partyStash` Utilities set before the stash moved; feature-detected: no module needed), and Actors of type loot, vehicle or group. Only the GM's companionType flag (pet, mount or either) overrides this.
  */
 export function notACreature(actor) {
   if (!actor) return '';
-  if (actor.flags?.['ashen-gate-utilities']?.partyStash === true) return 'the party stash';
+  if (actor.flags?.['ashen-gate-party-fund']?.partyStash === true || actor.flags?.['ashen-gate-utilities']?.partyStash === true) return 'the stash';
   if (['loot', 'vehicle', 'group'].includes(actor.type)) return `a ${actor.type} Actor`;
   return '';
 }

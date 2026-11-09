@@ -65,7 +65,7 @@ test('party purse summary (when Utilities has no stash view): ep left out while 
   assert.deepEqual(amounts(html), ['1 pp', '42 gp', '5 sp']); assert.doesNotMatch(html, /agch-coin--ep|\d ep/);
   world({electrum: false, purse: {pp: 0, gp: 42, ep: 6, sp: 0, cp: 0}});
   html = panelState(panel, actor).html;
-  assert.match(html, /Party purse: <span class="agch-coinchip agch-coin--gp"><span class="agch-coin__icon" aria-hidden="true">G<\/span><span>42 gp<\/span><\/span><\/p><p class="agch-muted agch-ep-off">Also 6 ep \(electrum is off in Utilities; the GM can convert it in Utilities\)/);
+  assert.match(html, /Party purse: <span class="agch-coinchip agch-coin--gp"><span class="agch-coin__icon" aria-hidden="true">G<\/span><span>42 gp<\/span><\/span><\/p><p class="agch-muted agch-ep-off">Also 6 ep \(electrum is off; the GM can convert it in Utilities\)/);
   world({electrum: true, purse: {pp: 0, gp: 42, ep: 6, sp: 0, cp: 0}});
   assert.deepEqual(amounts(panelState(panel, actor).html), ['42 gp', '6 ep']);
 });

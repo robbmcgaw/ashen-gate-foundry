@@ -12,9 +12,9 @@ Fourteen Foundry VTT (V14, dnd5e) modules for the Ashen Gate D&D 2024 supplement
 | Profession Ledger | Crafting, recipes, gathering, Actor-owned profession XP | Actors sidebar → Professions |
 | Quest Manager | Quests, orders and contracts with Party and Individual logs | Actors sidebar → Quests |
 | Skill Trees | Perk-based progression trees | Actors sidebar → Skill Trees |
-| Utilities | Group checks, roll requests, conditions, party stash, RollTable sharing | Actors sidebar → Utilities |
+| Utilities | Group checks, roll requests, conditions, RollTable sharing (the party stash and Award Gold moved to the Party Fund in 0.51.0) | Actors sidebar → Utilities |
 | Merchants | Shops, merchant tokens, linked merchant Actors, the shop windows (buy and sell) and the GM log; moved out of Utilities 0.49.0 with its data kept | Dock menu → Merchants; GM: Configure Settings → Ashen Gate \| Merchants |
-| Party Fund | The shared purse (Deposit, Take, Adjust, Undo, Change coins), the Party Fund log and consent votes; moved out of Utilities 0.49.0 with its data kept | Dock menu → Party Fund; also a panel in the Character Hub |
+| Party Fund | The shared purse and stash in one window: Purse (Deposit, Take, Adjust, Undo, Change coins, Award Gold), Items (the stash) and History, with consent votes; the purse moved out of Utilities 0.49.0 and the stash in 0.51.0, both with their data kept | Dock menu → Party Fund (the one party button); also panels in the Character Hub |
 | Combat Rolls | The Combat Rolls panel: casting or using an item, the attack and its damage, healing and save-spell damage in one window in place of dnd5e's roll windows, with a History of your recent actions | Opens by itself when you roll; History from the Dock, options in Configure Settings → Ashen Gate \| Combat Rolls |
 | Cinders | Cinder instances with their own powers and points, sockets, Push and Backfire, and the shared Strain resource (with a Strain chip on tokens) | Actors sidebar → Cinders; also a tab in the Character Hub |
 | Battle Sim | GM-only fight simulator: plays a fight out on a test copy or sim scene with real dnd5e rolls, a running report and a results report | GM: Scenes sidebar → Battle Sim |

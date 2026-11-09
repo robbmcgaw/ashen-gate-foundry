@@ -336,10 +336,10 @@ test('inventory toggle switches to the party view; search filter hides non-match
   await sheet.dispatch('inv-view', {dataset: {view: 'party'}}, {});
   assert.equal(sheet.invView, 'party');
   const html = await sheet._renderHTML();
-  assert.match(html, /Party stash[\s\S]*Not installed or not active/);
-  assert.match(html, /Hidden from players: Utilities is not active/, 'the GM sees why players do not get it');
+  assert.match(html, /Stash[\s\S]*Not installed or not active/);
+  assert.match(html, /Hidden from players: Party Fund is not active/, 'the GM sees why players do not get it');
   assert.doesNotMatch(html, /Healing Potion/);
-  // A player without Utilities gets no Party stash view at all, only the character's items.
+  // A player without the Party Fund gets no Stash view at all, only the character's items.
   installGlobals({user: users.owner});
   const player = await sheet._renderHTML();
   assert.doesNotMatch(player, /data-view="party"|Not installed/);

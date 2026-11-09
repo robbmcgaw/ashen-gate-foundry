@@ -1,3 +1,10 @@
+## 0.77.0 — 2026-11-09
+
+**The stash is the Party Fund's.** Ashen Gate | Party Fund 0.3.0 now holds the stash (Utilities 0.51.0 let it go), so Inventory → **Stash** (was Party stash) shows the Party Fund's stash view and **Move to stash** (was Move to party stash) deposits through the Party Fund. The Hub reads the Party Fund first and an older Utilities (up to 0.50.x) second, never both, and ignores Utilities' deprecated forwarding shim, so nothing is drawn or moved twice. The electrum switch (Use electrum) is read from the Party Fund first too, and the Hub redraws when it changes.
+
+- **Nothing is lost and no setting changes.** The saved Player visibility keys are the same (`partyStash`, `partyFund`); only their labels read *Inventory: stash* and *Inventory: purse*. The GM's "Hidden from players" badge says the stash is off in the Party Fund, or that Party Fund is not active. The Stash card's Open button opens the Party Fund's Items tab; the Party Fund card opens its window. A stash character flagged by the Party Fund or by Utilities is never a companion.
+- Without any module that holds a stash, the Stash view says so to the GM and is hidden from players, as before. Tests are mocked; check in Forge: Inventory → Stash lists the same items, Move to stash and Take work, and Open stash lands on the Party Fund's Items tab.
+
 ## 0.76.15 — 2026-11-09
 
 **Shared kit 2.6.0: padding, gaps, corners, borders, shadows, text and line sizes now follow personal appearance tokens.**

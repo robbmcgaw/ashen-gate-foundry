@@ -17,12 +17,12 @@ const ITEMS = () => [
   {id: 'shield', name: '[TEST] Shield', type: 'equipment', system: {quantity: 1, equipped: true, type: {value: 'shield'}}}
 ];
 const access = on => ({getState: () => ({contract: 'ag-player-access/1', playerAccessEnabled: on})});
-/** Every partner active with the given Player Access; Utilities also has a stash that is on. */
+/** Every partner active with the given Player Access; the Party Fund also has a stash that is on (Utilities, up to 0.50.x, is tested below). */
 function partners(on = true) {
   const mods = {};
   for (const p of v.PARTS.filter(x => x.partner)) mods[p.partner] = {active: true, api: {playerAccess: access(on), open() {}}};
-  mods['ashen-gate-utilities'].api.stash = {isEnabled: () => true, deposit: async () => 'Stashed.'};
-  mods['ashen-gate-utilities'].api.purse = {totals: () => ({gp: 1})};
+  mods['ashen-gate-party-fund'].api.stash = {isEnabled: () => true, deposit: async () => 'Stashed.'};
+  mods['ashen-gate-party-fund'].api.purse = {totals: () => ({gp: 1})};
   mods['ashen-gate-factions'].api.getFactions = () => [{name: '[TEST] Lantern Guild'}];
   return mods;
 }
@@ -122,7 +122,7 @@ test('enforced in the action layer: companions, slot overrides, rests and stash 
   assert.equal(partyStashUsable(), false);
   assert.equal((await ia.equipItem(actor, 'shield')).ok, true, 'plain equip (Inventory) still works');
   // A hidden partner (Player Access off) blocks the stash move the same way.
-  const mods = partners(); mods['ashen-gate-utilities'].api.playerAccess = access(false);
+  const mods = partners(); mods['ashen-gate-party-fund'].api.playerAccess = access(false);
   installGlobals({user: users.owner, modules: mods});
   assert.match((await depositToParty(actor, 'sword', canEdit)).error, /The GM hasn't shared/);
   // The GM is never blocked.
@@ -174,7 +174,7 @@ test('public API and live refresh: playerVisibility reads, GM-only writes; partn
   assert.equal(api.hiddenReason('quests'), 'turned off in GM Setup');
   assert.equal((await api.set({quests: true})).ok, false);
   assert.equal(isPartnerSetting({key: 'ashen-gate-factions.playerAccessEnabled'}), true);
-  assert.equal(isPartnerSetting({key: 'ashen-gate-utilities.stashEnabled'}), true);
+  assert.equal(isPartnerSetting({key: 'ashen-gate-utilities.stashEnabled'}), true); assert.equal(isPartnerSetting({key: 'ashen-gate-party-fund.stashEnabled'}), true);
   assert.equal(isPartnerSetting({key: 'core.time'}), false);
 });
 

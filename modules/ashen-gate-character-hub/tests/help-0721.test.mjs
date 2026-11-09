@@ -68,7 +68,7 @@ test('every UI name in the Help exists in the Hub code', () => {
   }
   assert.deepEqual(unknown, [], 'names not found in the Hub code');
   // The plain-word names above are checked directly, so a rename is caught too.
-  for (const name of ['Compact', 'Full', 'Level up', 'Cancel', 'Apply', 'Self', 'Target', 'Undo', 'Origin', 'Group', 'Sort', 'Prepared', 'Always', 'Attach', 'Swap', 'Detach', 'Remove', 'Features', 'Character', 'Party stash', 'Ashen Gate Character Hub']) {
+  for (const name of ['Compact', 'Full', 'Level up', 'Cancel', 'Apply', 'Self', 'Target', 'Undo', 'Origin', 'Group', 'Sort', 'Prepared', 'Always', 'Attach', 'Swap', 'Detach', 'Remove', 'Features', 'Character', 'Stash', 'Ashen Gate Character Hub']) {
     assert.ok(source.includes(name), `${name} is not in the Hub code`);
   }
 });

@@ -1,5 +1,5 @@
 /**
- * Combat, Inventory (character or party stash), Magic and Features views. Every list is a column-headed list of item
+ * Combat, Inventory (character or stash), Magic and Features views. Every list is a column-headed list of item
  * cards (cards.mjs). The paper doll, initiative and rests are in character.mjs.
  */
 import {esc} from './constants.mjs';
@@ -158,12 +158,12 @@ function inventoryTab(ctx, d = inventoryData(ctx.actor)) {
     r.usable && r.type === 'consumable' ? useBtn(r, off, true) : slot('use'),
     r.equippable ? toggle(r.equipped ? 'item-unequip' : 'item-equip', r.equipped, 'Equip', 'Equipped', 'fa-shield-halved', 'equip', r, {id: r.id}, `${r.equipped ? 'Unequip' : 'Equip'} ${r.name}`) : slot('equip'),
     r.canAttune ? toggle('item-attune', r.attuned, 'Attune', 'Attuned', 'fa-sun', 'attune', r, {id: r.id, attuned: r.attuned ? 0 : 1}, `${r.attuned ? 'End attunement to' : 'Attune to'} ${r.name}${r.attunement === 'optional' ? ' (attunement optional)' : ' (requires attunement)'}`) : slot('attune'),
-    toParty ? btn('item-deposit', '', {kind: 'sm', extra: 'agch-act agch-act--stash', icon: 'fa-solid fa-people-carry-box', data: {id: r.id}, title: `Move ${r.name} to the party stash`, disabled: off}) : slot('stash')
+    toParty ? btn('item-deposit', '', {kind: 'sm', extra: 'agch-act agch-act--stash', icon: 'fa-solid fa-people-carry-box', data: {id: r.id}, title: `Move ${r.name} to the stash`, disabled: off}) : slot('stash')
   ].join('') : [
     r.usable && r.type === 'consumable' ? useBtn(r, off) : '',
     r.equippable ? btn(r.equipped ? 'item-unequip' : 'item-equip', r.equipped ? 'Unequip' : 'Equip', {kind: r.equipped ? 'primary' : 'sm', data: {id: r.id}, disabled: off}) : '',
     r.canAttune ? btn('item-attune', r.attuned ? 'Unattune' : 'Attune', {kind: 'sm', data: {id: r.id, attuned: r.attuned ? 0 : 1}, title: r.attunement === 'optional' ? 'Attunement optional' : 'Requires attunement', disabled: off}) : '',
-    toParty ? btn('item-deposit', '', {kind: 'sm', icon: 'fa-solid fa-people-carry-box', data: {id: r.id}, title: `Move ${r.name} to the party stash`, disabled: off}) : ''
+    toParty ? btn('item-deposit', '', {kind: 'sm', icon: 'fa-solid fa-people-carry-box', data: {id: r.id}, title: `Move ${r.name} to the stash`, disabled: off}) : ''
   ].join('');
   // 0.57.1: minus and plus are always here; the number field joins them once Qty has left the line (CSS shows agch-crow__qtyfield at that step).
   const qtyRow = r => `<div class="agch-crow__qtyrow"><span>Quantity</span>${minusBtn(r)}<span class="agch-crow__qtyfield">${qtyField(r)}</span>${plusBtn(r)}</div>`;
@@ -174,15 +174,15 @@ function inventoryTab(ctx, d = inventoryData(ctx.actor)) {
   const after = r => r.contents?.length ? `<li class="agch-contents"${containerAttrs(r)}>${list(r.contents, columns, {card, expanded, listKey: `inv-${r.id}`, nested: true})}</li>` : '';
   const groups = d.groups.map(g => sectionHtml(sectionKey('inventory', g.type), esc(g.label), list(g.items, columns, {card, after, expanded, listKey: `inv-${g.type}`}))).join('') || empty('No items yet.', 'Items on this character show here.');
   return `${groups}
-    <p class="agch-muted agch-hint">Equipped items also show in the slots around the portrait.${toParty ? ' <i class="fa-solid fa-people-carry-box" aria-hidden="true"></i> moves an item to the party stash; take items back from Party stash.' : ''}</p>`;
+    <p class="agch-muted agch-hint">Equipped items also show in the slots around the portrait.${toParty ? ' <i class="fa-solid fa-people-carry-box" aria-hidden="true"></i> moves an item to the stash; take items back from Stash.' : ''}</p>`;
 }
 
-/** Inventory: this character's items, or (toggle) the Utilities party stash and purse. Players only get the views shown to them. */
+/** Inventory: this character's items, or (toggle) the stash and purse (Ashen Gate | Party Fund). Players only get the views shown to them. */
 function inventoryShell(ctx) {
   const mine = canSee('inventory'), stash = canSee('partyStash') || canSee('partyFund');
   const party = stash && (ctx.sheet?.invView === 'party' || !mine), d = party ? null : inventoryData(ctx.actor);
   const seg = (view, label, part) => `<button type="button" data-action="inv-view" data-view="${view}" data-ag-always role="radio" aria-checked="${(view === 'party') === party}">${esc(label)}${hiddenBadge(part)}</button>`;
-  const segs = mine && stash ? `<div class="ag-segmented agch-seg" role="radiogroup" aria-label="Whose items">${seg('character', 'Character', 'inventory')}${seg('party', 'Party stash', 'partyStash')}</div>` : '';
+  const segs = mine && stash ? `<div class="ag-segmented agch-seg" role="radiogroup" aria-label="Whose items">${seg('character', 'Character', 'inventory')}${seg('party', 'Stash', 'partyStash')}</div>` : '';
   const html = `${stickyBand(`<div class="ag-toolbar agch-toolbar">${segs}
     ${searchBox(ctx, 'items')}${d ? filtersControl(ctx, 'inventory', '', `<div class="agch-filtermenu__opts">${itemDescriptionsToggle()}</div>`, {label: 'View', title: 'View', icon: 'fa-sliders'}) : ''}
     ${d ? `<span class="ag-badge${d.attunement.value > d.attunement.max ? ' ag-badge--danger' : ''}" data-tooltip="Attuned items">Attuned ${d.attunement.value} / ${d.attunement.max}</span>` : ''}${d ? addEnd(ctx, 'inventory') : ''}</div>`)}
