@@ -1,0 +1,43 @@
+{
+  "id": "ashen-gate-dock",
+  "title": "Ashen Gate | Dock",
+  "description": "The player dock and the GM dock, and the player-screen chrome that goes with them: sidebar tabs, players list, scene controls and collapse. Other modules add their own buttons. For Foundry V14.",
+  "version": "0.2.18",
+  "authors": [
+    {
+      "name": "Ashen Gate project"
+    }
+  ],
+  "compatibility": {
+    "minimum": "14"
+  },
+  "relationships": {
+    "systems": [
+      {
+        "id": "dnd5e",
+        "type": "system",
+        "compatibility": {
+          "minimum": "6"
+        }
+      }
+    ]
+  },
+  "flags": {
+    "ashen-gate-dock": {
+      "provides": [
+        "ag-dock/1"
+      ]
+    }
+  },
+  "esmodules": [
+    "scripts/main.js"
+  ],
+  "styles": [
+    "styles/ag-ui.css",
+    "styles/player-dock.css",
+    "styles/dock-setup.css"
+  ],
+  "url": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry",
+  "manifest": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-dock/module.json",
+  "download": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/releases/ashen-gate-dock-v0.2.18/ashen-gate-dock.zip"
+}

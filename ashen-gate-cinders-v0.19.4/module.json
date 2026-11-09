@@ -1,0 +1,45 @@
+{
+  "id": "ashen-gate-cinders",
+  "title": "Ashen Gate | Cinders",
+  "description": "Cinder instances that keep their own powers and points and move between bearers, Push and Backfire, and the shared Strain resource that other Ashen Gate modules read and change. Uses Ashen Gate | Skill Trees 0.17.0+ for Cinder trees. The GM can switch player access on or off.",
+  "version": "0.19.4",
+  "authors": [
+    {
+      "name": "Ashen Gate project"
+    }
+  ],
+  "compatibility": {
+    "minimum": "14",
+    "maximum": "14"
+  },
+  "relationships": {
+    "systems": [
+      {
+        "id": "dnd5e",
+        "type": "system",
+        "compatibility": {
+          "minimum": "6"
+        }
+      }
+    ],
+    "recommends": [
+      {
+        "id": "ashen-gate-skill-trees",
+        "type": "module",
+        "reason": "Cinder trees, powers and points (0.17.0 or later)."
+      }
+    ]
+  },
+  "esmodules": [
+    "scripts/main.mjs"
+  ],
+  "styles": [
+    "styles/ag-ui.css",
+    "styles/cinders.css"
+  ],
+  "socket": true,
+  "readme": "README.md",
+  "url": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry",
+  "manifest": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-cinders/module.json",
+  "download": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/releases/ashen-gate-cinders-v0.19.4/ashen-gate-cinders.zip"
+}
