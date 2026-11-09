@@ -235,22 +235,39 @@ const inGroup=(item,group)=>{const g=TOOL_GROUPS[group];if(!g)return false;
   return type===g.type||toolGroupMembers(group).includes(base)||Object.values(INSTRUMENT_LABELS).some(n=>group==='music'&&norm(n)===norm(item?.name));};
 /** 0.32.2: a tool name compared loosely: no brackets or (source book) tags, no punctuation, apostrophe style or case, and
  * no plural "s", so "Cartographer’s Tools (XGE)", "Cartographers Tool" and "cartographers-tools" are one name. */
-export const looseToolName=v=>norm(String(v??'').replace(/\([^)]*\)|\[[^\]]*\]/g,'')).replace(/s$/,'');
+const looseNames=new Map();
+export const looseToolName=v=>{const k=String(v??'');let out=looseNames.get(k);if(out!==undefined)return out;
+  out=norm(k.replace(/\([^)]*\)|\[[^\]]*\]/g,'')).replace(/s$/,'');if(looseNames.size>5000)looseNames.clear();looseNames.set(k,out);return out;};
+/**
+ * 0.50.0: one render asks the same questions about the same character hundreds of times (every recipe row × every carried
+ * Item). Answers live for one synchronous pass only and are dropped at the next microtask, so an Item gained or used up
+ * since is never read stale. Keyed by the Actor object.
+ */
+let passCache=null;
+const toolNames=new Map();
+function startPass(){if(!passCache){passCache=new WeakMap();toolNames.clear();queueMicrotask(()=>{passCache=null;});}}
+function passFor(actor){
+  startPass();
+  if(!actor||typeof actor!=='object')return null;
+  let c=passCache.get(actor);if(!c)passCache.set(actor,c={gear:null,held:new Map()});return c;
+}
 const PHYSICAL_TYPES=new Set(['tool','loot','equipment','consumable','weapon','container','backpack']);
 /** Items a character carries, flattened: the Actor's own Items (a container's contents are Actor Items that point at the
  * container, so they are included) plus any synchronous `system.contents` list. Quantity 0 and non-gear Items are left out. */
 function carriedGear(actor){
+  const c=passFor(actor);if(c?.gear)return c.gear;
   const out=[],seen=new Set(),walk=list=>{for(const i of Array.from(list??[])){
     if(!i||typeof i!=='object'||seen.has(i))continue;seen.add(i);
     if(PHYSICAL_TYPES.has(i.type)&&Number(i.system?.quantity??1)>0)out.push(i);
     const inner=i.system?.contents;if(inner&&typeof inner!=='string'&&typeof inner.then!=='function'&&typeof inner[Symbol.iterator]==='function')walk(inner);}};
-  walk(actor?.items);return out;
+  walk(actor?.items);if(c)c.gear=out;return out;
 }
+const toolNamesOf=key=>{startPass();let s=toolNames.get(key);if(!s)toolNames.set(key,s=new Set([toolLabel(key),TOOL_LABELS[key],INSTRUMENT_LABELS[key]].filter(Boolean).map(looseToolName)));return s;};
 /** Does this Item stand for the tool key? dnd5e base item, identifier or name (any case, punctuation, plural, source tag). */
 function itemIsTool(item,key){
   const base=item.system?.type?.baseItem??item.system?.baseItem;
   if(base&&base===key)return true;
-  const names=new Set([toolLabel(key),TOOL_LABELS[key],INSTRUMENT_LABELS[key]].filter(Boolean).map(looseToolName));
+  const names=toolNamesOf(key);
   if(!names.size)return false;
   return [item.name,item.system?.identifier].some(n=>n&&names.has(looseToolName(n)));
 }
@@ -259,6 +276,11 @@ function itemIsTool(item,key){
  * name or identifier as well; Items inside containers count; quantity 0 and Items that are not gear do not. */
 export function heldTool(actor,ref){
   if(!ref)return null;
+  const c=passFor(actor),k=`${ref.key??''}|${ref.uuid??''}|${ref.name??''}`;
+  if(c?.held.has(k))return c.held.get(k);
+  const hit=findHeldTool(actor,ref);c?.held.set(k,hit);return hit;
+}
+function findHeldTool(actor,ref){
   const gear=carriedGear(actor);
   if(isToolGroup(ref.key))return gear.find(i=>(i.type==='tool'||i.system?.type?.value==='tool')&&inGroup(i,ref.key))??null;
   return gear.find(i=>

@@ -96,7 +96,7 @@ test('Ledger catalog prefers native source definitions to stale world-setting su
   game.settings.get=()=>({source:'legacy',recipes:[{id:fixture.chain_ids[1],name:'Stale',visibility:'player'}],
     materials:[{id:fixture.chain_ids[0],name:'Stale',visibility:'player'}]});
   const sandbox={game,ID:'ashen-gate-profession-ledger',lookupWorldDefinition,readWorldDefinition,
-    normalizeRecipe,sourceAvailableToPlayer,classify};
+    normalizeRecipe,sourceAvailableToPlayer,classify,passMemo:(ns,key,make)=>make()};
   const result=vm.runInNewContext(`${catalogFn}\ncatalog()`,sandbox);
   const recipe=result.recipes.find(x=>x.id===fixture.chain_ids[1]);
   const material=result.materials.find(x=>x.id===fixture.chain_ids[0]);

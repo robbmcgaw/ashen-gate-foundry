@@ -42,7 +42,7 @@ import {adoptDock} from './ag-dock-register.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const ID='ashen-gate-profession-ledger';
-const VERSION='0.49.2';
+const VERSION='0.49.3';
 const MAX_PROFESSION_LEVEL=16;
 /** Called on the GM client whenever a gather or craft chat card offers an XP award. Nothing listens yet:
  * this is the seam for later automation. Payload: {kind, actorId, professionId, professionName, suggested, messageId, ...};
@@ -472,7 +472,9 @@ function effectBlockHtml(fx,{needs='',cost=''}={}){
 }
 /** 0.33.4: each fact once. The summary is the description minus the badge-restating first sentence and minus the effect text; the effect shows once.
  * "(the GM decides at the table)" only where a character is about to complete the activity (craft context). */
-const recipeTextHtml=(recipe,{gmNote=false}={})=>{
+// 0.50.0: once per recipe per render pass (the text clean-up was redone for every row and every character).
+const recipeTextHtml=(recipe,{gmNote=false}={})=>passMemo('recipeText',`${gmNote?1:0}|${recipe?.id??''}|${recipe?.name??''}`,()=>recipeTextHtmlOf(recipe,{gmNote}));
+const recipeTextHtmlOf=(recipe,{gmNote=false}={})=>{
   const {summary,effect}=recipeTexts({name:recipe.name,tier:tierLabel(recipe.tier),effort:recipe.effort,description:recipe.description,effect:isActivity(recipe)?effectNote(recipe):null});
   return `${summary?`<p class="agl-recipe-summary">${esc(summary)}</p>`:''}${effect?`<p class="agl-recipe-effect"><span class="agl-label">Effect</span> ${esc(effect)}${gmNote?' <small class="agl-sub">(the GM decides at the table)</small>':''}</p>`:''}`;};
 
@@ -512,7 +514,9 @@ function draftBadge(status,visibility){
   return out.join(' ');
 }
 // `libraryData` is a world setting: every client receives it, so player views filter it in code and the raw copy is readable from a player's browser console.
-function catalog(){
+// 0.50.0: built once per render pass (it copies every recipe Item); outside a render it is built fresh as before.
+function catalog(){return passMemo('catalog',game.user?.isGM?'gm':'player',buildCatalog);}
+function buildCatalog(){
   const stored=game.settings.get(ID,'libraryData');
   // Native world definitions override cached catalogue snapshots. A stale
   // snapshot must never bypass an archived/hidden world definition.
