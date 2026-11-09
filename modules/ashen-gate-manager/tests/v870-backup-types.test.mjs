@@ -1,16 +1,17 @@
 // 0.87.0: Back up world: quests.json and factions.json are the modules' own exports, and the GM picks the types.
-// Mocked Foundry globals and a mocked GitHub (fetch); synthetic [TEST] data only. Proves logic, not the live Forge dialog.
+// Mocked Foundry globals and a mocked GitLab (fetch); synthetic [TEST] data only. Proves logic, not the live Forge dialog.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import * as bk from '../scripts/github-backup.js';
+import * as bk from '../scripts/world-backup.js';
+import {fakeGitlabWrite} from './fake-gitlab.mjs';
 import {confirmFields, typeLabel} from '../scripts/backup-view.js';
 
-const TOKEN = 'github_pat_TESTBACKUP0123456789abcdef';
+const TOKEN = 'glpat-TESTBACKUP0123456789abcd';
 const sha = n => String(n).padStart(40, '0');
 const H = {commit: sha(1), tree: sha(2), newTree: sha(3), newCommit: sha(4)};
 const GM = {isGM: true};
-const mkStore = (init = {}) => { const data = {backupToken: TOKEN, backupConfig: {repo: 'owner/priv', branch: 'world-backup'}, backupLast: {}, ...init}; return {data, get: k => data[k], set: async (k, v) => { data[k] = v; }}; };
+const mkStore = (init = {}) => { const data = {backupTokenGitlab: TOKEN, backupConfig: {repo: 'owner/priv', branch: 'world-backup'}, backupLast: {}, ...init}; return {data, get: k => data[k], set: async (k, v) => { data[k] = v; }}; };
 const doc = (id, name, extra = {}) => ({id, name, uuid: `X.${id}`, ...extra});
 const QUEST_PKG = {schema_version: 'ag-quest-source/0.1', domain: 'quests_orders', version: '0.4.0', records: [{id: 'QUEST-TEST', name: '[TEST] Quest'}]};
 const FAC_PKG = {schema_version: 'ag-factions-source-export/0.4', definitions: [{id: 'FAC-TEST'}], note: 'Excludes all mutable campaign state and user discovery state.'};
@@ -29,22 +30,7 @@ function mkGame(mods = {}) {
   const list = contents => ({contents, [Symbol.iterator]: () => contents[Symbol.iterator]()});
   return {user: GM, world: {id: 'w'}, modules: new Map(Object.entries(modules)), items: list([]), journal: list([]), actors: list([]), tables: list([]), macros: list([])};
 }
-function fakeGithub() {
-  const calls = [];
-  const res = (status, body) => ({ok: status < 300, status, headers: {get: () => null}, text: async () => JSON.stringify(body), json: async () => body});
-  const fetch = async (url, opts = {}) => {
-    const p = decodeURIComponent(new URL(url).pathname), method = opts.method ?? 'GET';
-    calls.push({method, p, body: opts.body ? JSON.parse(opts.body) : null});
-    if (method === 'GET' && p === '/repos/owner/priv') return res(200, {private: true, default_branch: 'main'});
-    if (method === 'GET' && p.includes('/git/ref/heads/world-backup')) return res(200, {object: {sha: H.commit}});
-    if (method === 'GET' && p.includes('/git/commits/')) return res(200, {tree: {sha: H.tree}});
-    if (method === 'POST' && p.endsWith('/git/trees')) return res(201, {sha: H.newTree});
-    if (method === 'POST' && p.endsWith('/git/commits')) return res(201, {sha: H.newCommit});
-    if (method === 'PATCH') return res(200, {});
-    return res(404, {});
-  };
-  return {fetch, calls, writes: () => calls.filter(c => c.method !== 'GET')};
-}
+const fakeGitlab = ({isPrivate = true, defaultBranch = 'main'} = {}) => fakeGitlabWrite({visibility: isPrivate ? 'private' : 'public', defaultBranch});
 
 test('quests.json and factions.json are byte-identical to the modules\' own exports, with the schema values the reconcile script reads', () => {
   const p = bk.collectBackup(mkGame());
@@ -58,7 +44,7 @@ test('quests.json and factions.json are byte-identical to the modules\' own expo
   assert.deepEqual(Object.keys(JSON.parse(by('quests').text)).filter(k => k === 'states' || k === 'kind'), []);
   // No custom wrapper any more.
   assert.ok(!p.files.some(f => /ag-world-backup/.test(f.text)));
-  assert.doesNotMatch(fs.readFileSync(new URL('../scripts/github-backup.js', import.meta.url), 'utf8'), /ag-world-backup|getGMSource|getGMState|listQuests|getFactions/);
+  assert.doesNotMatch(fs.readFileSync(new URL('../scripts/world-backup.js', import.meta.url), 'utf8'), /ag-world-backup|getGMSource|getGMState|listQuests|getFactions/);
 });
 
 test('Quest Log or Renown too old to export is skipped with a plain reason; the rest is still written', () => {
@@ -97,14 +83,14 @@ test('only the ticked types are read and written; Manager gets exactly the ticke
 });
 
 test('a type left unticked is not written and not removed from the branch', async () => {
-  const g = mkGame(), gh = fakeGithub();
+  const g = mkGame(), gh = fakeGitlab();
   const plan = bk.collectBackup(g, {selection: ['quests']});
   const r = await bk.runBackup(g, {store: mkStore(), fetch: gh.fetch, plan});
   assert.equal(r.ok, true); assert.equal(r.count, 1);
-  const tree = gh.writes().find(c => /git\/trees$/.test(c.p));
-  assert.equal(tree.body.base_tree, H.tree, 'built on top of the branch\'s tree, so earlier files stay');
-  assert.deepEqual(tree.body.tree.map(t => t.path), ['world-backup/quests.json']);
-  assert.ok(tree.body.tree.every(t => t.sha !== null && t.content), 'nothing is deleted');
+  const tree = {tree: gh.committed()};
+  assert.equal(gh.commits().length, 1, 'one commit that only writes these files, so earlier files on the branch stay');
+  assert.deepEqual(tree.tree.map(t => t.path), ['world-backup/quests.json']);
+  assert.ok(tree.tree.every(t => t.content && t.action !== 'delete'), 'nothing is deleted');
 });
 
 test('the selection is remembered per device: all by default, saved, cleaned, GM only', async () => {
@@ -141,14 +127,13 @@ test('the confirmation has one tick box per available type, remembered ones tick
 
 test('wiring: dialog is a form dialog with Back up as the action, choice saved on confirm only, help and setting updated', () => {
   const main = fs.readFileSync(new URL('../scripts/main.js', import.meta.url), 'utf8');
-  // 0.117.0: the title names the chosen service (GitLab or GitHub).
-  assert.match(main, /formDialog\(`Back up world to \$\{service\}`,backupConfirmFields\(everything,target\.config,remembered\),\{ok:'Back up'\}\)/);
+  assert.match(main, /formDialog\('Back up world to GitLab',backupConfirmFields\(everything,target\.config,remembered\),\{ok:'Back up'\}\)/);
   assert.match(main, /BACKUP_SETTINGS\.types,\{[^}]*scope:"client"/);
   assert.ok(main.indexOf("if(!form)return;\n      const picked") > 0, 'cancel returns before anything is saved or sent');
   assert.match(main, /not written and not removed/);
   assert.match(main, /one tick box per type/);
   assert.doesNotMatch(main, /sends five files/);
-  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.117.0');
+  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.118.0');
 });
 
 test('the Shops backup reads Merchants first and Utilities\' older shop export second', () => {

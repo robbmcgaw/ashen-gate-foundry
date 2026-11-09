@@ -1,16 +1,16 @@
 /**
- * Back up world to GitHub (0.86.0): writes the GM's current content state, as pretty JSON, to a branch of a PRIVATE GitHub
- * repository, so it can be read from GitHub without pasting exports. GM only: every exported function checks the user itself
- * (hiding the button is not the guard).
+ * Back up world to GitLab (0.86.0 for GitHub; GitLab only since 0.118.0): writes the GM's current content state, as pretty
+ * JSON, to a branch of a PRIVATE GitLab project, so it can be read there without pasting exports. GM only: every exported
+ * function checks the user itself (hiding the button is not the guard).
  *
  *  - The write token is a CLIENT-scope setting (this browser only; a world setting is readable by every player). It is
- *    separate from the read-only Pull token, is sent to https://api.github.com only, is never logged, never put in an
+ *    separate from the read-only Pull token, is sent to https://gitlab.com/api/v4 only, is never logged, never put in an
  *    error or a notification, and is shown back only masked.
  *  - Nothing in the world is modified by a backup. The only thing remembered is "last backed up", on this device.
- *  - Before any write the repository is read: it must be private (play state never goes to a public repository) and the
- *    target branch must not be the repository's default branch.
- *  - One commit holds every file (Git Data API: tree on top of the branch's tree, commit, move the branch). A failure at any
- *    step leaves the branch as it was; a new branch is only created at the very end, pointing at the finished commit.
+ *  - Before any write the project is read: it must be private (play state never goes to a public project), the target
+ *    branch must not be the project's default branch, and the token's account needs at least the Developer role.
+ *  - One commit holds every file (GitLab's commits API applies all actions or none); a file whose content is unchanged
+ *    (its git blob id) is not sent, and a backup where nothing changed sends no commit.
  *  - Which types are backed up is the GM's choice (0.87.0). A type left out is not written and is not removed from the branch:
  *    the commit is a tree on top of the branch's tree that replaces only the files that were written, so earlier files stay.
  *  - Each content file is in the format the content pack's reconcile script reads: Quests are Quest Log's own Export JSON
@@ -33,29 +33,23 @@
  *
  * `store` is {get(name), set(name, value)} over client-scope settings; `fetch` defaults to the browser's.
  */
-import {parseRepo, parseBranch, encodePath, isSha, maskToken, cleanToken, tokenProblem, scrub, mapGithubError} from './github-paths.js';
+import {parseBranch, isSha, maskToken, cleanToken, tokenProblem, scrub} from './pack-paths.js';
 import {scanWorldEdits, buildEditsFile, EDIT_TYPES} from './world-edits.js';
 import {buildArtExport, ART_FILE} from './art-export.js';
 import {buildPartySheets} from './party-sheets.js';
 import {legacyBackupLayer} from './legacy-codex-backup.js';
 import {MODULE_ID} from './core.js';
-import {GITLAB_API, GITLAB_WEB, hostOf, hostName, parseGitlabRepo, projectPath, mapGitlabError, nextPage, gitBlobSha} from './gitlab-paths.js';
+import {GITLAB_API, GITLAB_WEB, parseGitlabRepo, projectPath, mapGitlabError, nextPage, gitBlobSha, migrateRepo, CAMPAIGN_PROJECT} from './gitlab-paths.js';
 
-export const GITHUB_API = 'https://api.github.com';
-export const API_VERSION = '2022-11-28';
-export const JSON_ACCEPT = 'application/vnd.github+json';
-/** Settings (all client scope), registered by main.js. */
-export const BACKUP_SETTINGS = Object.freeze({token: 'backupToken', config: 'backupConfig', last: 'backupLast', types: 'backupTypes', gitlabToken: 'backupTokenGitlab'});
-/** 0.116.0: each service keeps its own write token. */
-const tokenKey = host => (host === 'gitlab' ? 'gitlabToken' : 'token');
-export const DEFAULT_REPO = 'robbmcgaw/ashen-gate-supplement';
-export const DEFAULT_REPO_GITLAB = 'ashen-gate-group/ashen-gate-supplement';
-const defaultRepo = host => (host === 'gitlab' ? DEFAULT_REPO_GITLAB : DEFAULT_REPO);
+/** Settings (all client scope), registered by main.js. `oldGithubToken` (the GitHub write token before 0.118.0) is only
+ * read once to clear it. */
+export const BACKUP_SETTINGS = Object.freeze({token: 'backupTokenGitlab', config: 'backupConfig', last: 'backupLast', types: 'backupTypes', oldGithubToken: 'backupToken'});
+export const DEFAULT_REPO = CAMPAIGN_PROJECT;
 export const DEFAULT_BRANCH = 'world-backup';
 export const FOLDER = 'world-backup';
 /** Branches that are never a backup target, whatever the repository calls its default. */
 export const PROTECTED_BRANCHES = Object.freeze(['main', 'master']);
-export const GM_ONLY = 'Only a GM can back up the world to GitHub or GitLab.';
+export const GM_ONLY = 'Only a GM can back up the world to GitLab.';
 export const MAX_TOTAL_BYTES = 40_000_000;
 
 const isGM = user => Boolean(user?.isGM);
@@ -68,39 +62,40 @@ class BackupError extends Error {
 // ---------- Settings (client scope) ----------
 const readStore = (store, name, fallback) => { try { return store?.get?.(BACKUP_SETTINGS[name]) ?? fallback; } catch { return fallback; } };
 
-/** Repository and branch with their defaults. */
+/** Project and branch with their defaults. A project saved for GitHub before 0.118.0 reads as its GitLab home. */
 export function loadBackupConfig(user, {store} = {}) {
   if (!isGM(user)) return denied({config: {repo: DEFAULT_REPO, branch: DEFAULT_BRANCH}});
-  const c = readStore(store, 'config', {}) ?? {}, host = hostOf(c);
-  const config = {repo: String(c.repo ?? '').trim() || defaultRepo(host), branch: String(c.branch ?? '').trim() || DEFAULT_BRANCH};
-  return {ok: true, config: host === 'gitlab' ? {host, ...config} : config};
+  const c = readStore(store, 'config', {}) ?? {};
+  return {ok: true, config: {repo: migrateRepo(String(c.repo ?? '').trim()) || DEFAULT_REPO, branch: String(c.branch ?? '').trim() || DEFAULT_BRANCH}};
 }
 
 /** Whether a write token is kept on this device, and how it ends. The token itself is never returned. */
-export function backupTokenStatus(user, {store, host = hostOf(readStore(store, 'config', {}))} = {}) {
+export function backupTokenStatus(user, {store} = {}) {
   if (!isGM(user)) return denied({saved: false, masked: ''});
-  const token = String(readStore(store, tokenKey(host), '') ?? '');
+  const token = String(readStore(store, 'token', '') ?? '');
   return {ok: true, saved: Boolean(token), masked: maskToken(token)};
+}
+
+/** 0.118.0: a GitHub write token left on this device from before is removed. -> {ok, cleared}. */
+export async function clearOldGithubBackupToken(user, {store} = {}) {
+  if (!isGM(user)) return denied({cleared: false});
+  if (!String(readStore(store, 'oldGithubToken', '') ?? '')) return {ok: true, cleared: false};
+  try { await store.set(BACKUP_SETTINGS.oldGithubToken, ''); return {ok: true, cleared: true}; } catch { return {ok: false, cleared: false, message: 'The old GitHub token could not be cleared.'}; }
 }
 
 /** Checks the backup settings form without saving anything. */
 export function checkBackupInput(input = {}) {
-  const host = hostOf(input);
-  let typedRepo = String(input.repo ?? '').trim() || defaultRepo(host);
-  // Switching to GitLab with the old GitHub default still in the box means the same campaign repository, now on GitLab.
-  if (host === 'gitlab' && typedRepo === DEFAULT_REPO) typedRepo = DEFAULT_REPO_GITLAB;
-  const repo = host === 'gitlab' ? parseGitlabRepo(typedRepo) : parseRepo(typedRepo);
+  const repo = parseGitlabRepo(migrateRepo(String(input.repo ?? '').trim()) || DEFAULT_REPO);
   if (!repo.ok) return repo;
-  const branch = parseBranch(String(input.branch ?? '').trim() || DEFAULT_BRANCH, hostName(host));
+  const branch = parseBranch(String(input.branch ?? '').trim() || DEFAULT_BRANCH);
   if (!branch.ok) return branch;
   if (PROTECTED_BRANCHES.includes(branch.branch.toLowerCase()))
     return {ok: false, message: `The backup branch cannot be ${branch.branch}. Use a branch of its own, for example ${DEFAULT_BRANCH}.`};
-  const config = {repo: repo.repo, branch: branch.branch};
-  return {ok: true, host, repo, config: host === 'gitlab' ? {host, ...config} : config};
+  return {ok: true, repo, config: {repo: repo.repo, branch: branch.branch}};
 }
 
 /**
- * Saves the GM Setup values: repository and branch, and the token only when one was typed (an empty box leaves the saved
+ * Saves the GM Setup values: project and branch, and the token only when one was typed (an empty box leaves the saved
  * token alone). Nothing is saved if any value is refused. Returns {ok, message, saved:[labels]}.
  */
 export async function saveBackupSettings(user, {store, input} = {}) {
@@ -110,23 +105,23 @@ export async function saveBackupSettings(user, {store, input} = {}) {
   const typed = String(input?.token ?? '').trim();
   let token = '';
   if (typed) {
-    const problem = tokenProblem(typed, checked.host);
+    const problem = tokenProblem(typed);
     if (problem) return {ok: false, saved: [], message: problem};
     token = cleanToken(typed);
   }
   const saved = [];
-  const before = loadBackupConfig(user, {store}).config;
-  if (before.repo !== checked.config.repo || before.branch !== checked.config.branch || hostOf(before) !== checked.host) {
+  const stored = readStore(store, 'config', {}) ?? {};
+  if (stored.repo !== checked.config.repo || stored.branch !== checked.config.branch) {
     await store.set(BACKUP_SETTINGS.config, checked.config);
-    saved.push(hostOf(before) !== checked.host ? `backup service (${hostName(checked.host)}), repository and branch` : 'backup repository and branch');
+    saved.push('backup project and branch');
   }
-  if (token) { await store.set(BACKUP_SETTINGS[tokenKey(checked.host)], token); saved.push(`${hostName(checked.host)} backup token`); }
+  if (token) { await store.set(BACKUP_SETTINGS.token, token); saved.push('backup token'); }
   return {ok: true, saved, message: saved.length ? `Saved: ${saved.join(' and ')}.` : 'Nothing had changed.'};
 }
 
-export async function clearBackupToken(user, {store, host = hostOf(readStore(store, 'config', {}))} = {}) {
+export async function clearBackupToken(user, {store} = {}) {
   if (!isGM(user)) return denied();
-  await store.set(BACKUP_SETTINGS[tokenKey(host)], '');
+  await store.set(BACKUP_SETTINGS.token, '');
   return {ok: true, message: 'Backup token removed from this device.', saved: false, masked: ''};
 }
 
@@ -334,46 +329,6 @@ export function collectBackup(game, {now = new Date(), selection} = {}) {
   return {ok: true, files, skipped, types, bytes};
 }
 
-// ---------- GitHub requests ----------
-function writeErrorMessage(status, {headers, bodyText = '', what, step}) {
-  const lower = String(bodyText).toLowerCase();
-  const base = mapGithubError(status, {headers, bodyText, what});
-  if (status === 401) return {kind: 'token', message: 'GitHub did not accept the backup token. It may have expired or been revoked. Make a new token on GitHub, then save it in GM Setup.'};
-  if (base.kind === 'rate') return {kind: 'rate', message: base.message};
-  if (status === 403) return {kind: 'access', message: /not accessible|permission/.test(lower) || step !== 'repo'
-    ? 'The token is not allowed to write to that repository. Make a fine-grained token for this repository only, with Contents set to Read and write, and save it in GM Setup.'
-    : 'The token is not allowed to use that repository. Check that it was made for this repository and has not expired.'};
-  if (status === 404) return {kind: 'missing', message: step === 'repo'
-    ? `GitHub cannot find ${what}, or the token was not granted that repository. Check the name in GM Setup, and that the token was made for this repository.`
-    : 'GitHub could not find the repository or branch while writing. The token may lack Contents Read and write for this repository.'};
-  if (status === 409) return {kind: 'conflict', message: 'GitHub could not take the backup: the repository is empty or the branch changed while the backup ran. Try again.'};
-  if (status === 422) return {kind: 'refused', message: 'GitHub refused the backup (error 422). The branch may have changed while it ran, or a branch rule blocks the write. Try again, or choose another backup branch in GM Setup.'};
-  return base;
-}
-
-async function call(ctx, method, path, {body, what, step} = {}) {
-  if (!ctx.fetch) throw new BackupError('This browser cannot reach GitHub from here.', 'network');
-  let res;
-  try {
-    res = await ctx.fetch(`${GITHUB_API}${path}`, {
-      method, mode: 'cors', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
-      headers: {Accept: JSON_ACCEPT, Authorization: `Bearer ${ctx.token}`, 'X-GitHub-Api-Version': API_VERSION, ...(body ? {'Content-Type': 'application/json'} : {})},
-      ...(body ? {body: JSON.stringify(body)} : {})
-    });
-  } catch {
-    throw new BackupError('Could not reach GitHub. Check your connection and try again. Nothing was written.', 'network');
-  }
-  if (!res.ok) {
-    let bodyText = '';
-    try { bodyText = (await res.text()).slice(0, 400); } catch { /* the status is enough */ }
-    const mapped = writeErrorMessage(res.status, {headers: res.headers, bodyText, what, step});
-    const error = new BackupError(scrub(mapped.message, ctx.token), mapped.kind);
-    error.status = res.status;
-    throw error;
-  }
-  try { return await res.json(); } catch { throw new BackupError('GitHub sent an answer that could not be read. Try again.', 'other'); }
-}
-
 const two = n => String(n).padStart(2, '0');
 /** "World backup 2026-10-30 14:05" in the GM's local time. */
 export const commitMessage = (now = new Date()) =>
@@ -385,7 +340,7 @@ export function backupTarget(user, {store} = {}) {
   const loaded = loadBackupConfig(user, {store});
   const checked = checkBackupInput(loaded.config);
   if (!checked.ok) return checked;
-  return {ok: true, host: checked.host, repo: checked.repo, config: checked.config};
+  return {ok: true, repo: checked.repo, config: checked.config};
 }
 
 /**
@@ -397,59 +352,15 @@ export async function runBackup(game, {store, fetch: fetchImpl, plan, now = new 
   if (!isGM(game?.user)) return denied();
   const target = backupTarget(game.user, {store});
   if (!target.ok) return {...target, kind: 'settings'};
-  const token = String(readStore(store, tokenKey(target.host), '') ?? '');
-  if (!token) return {ok: false, kind: 'token', message: `Save a ${hostName(target.host)} backup token first (GM Setup, World backup).`};
+  const token = String(readStore(store, 'token', '') ?? '');
+  if (!token) return {ok: false, kind: 'token', message: 'Save a GitLab backup token first (GM Setup, World backup).'};
   const files = plan?.files;
   if (!plan?.ok || !Array.isArray(files) || !files.length) return {ok: false, kind: 'plan', message: plan?.message ?? 'There is nothing to back up.'};
-  if (target.host === 'gitlab') return runGitlabBackup({store, token, fetchImpl, files, target, now});
-  const {owner, name} = target.repo, repoName = target.config.repo, branch = target.config.branch;
-  const ctx = {token, fetch: fetchImpl ?? globalThis.fetch?.bind(globalThis)};
-  const base = `/repos/${owner}/${name}`;
-  try {
-    const repo = await call(ctx, 'GET', base, {what: repoName, step: 'repo'});
-    if (repo?.private !== true)
-      return {ok: false, kind: 'public', message: `Backup stopped: ${repoName} is not a private repository, and a backup holds play state (reveals, notes and standings). Nothing was sent. Use a private repository.`};
-    const defaultBranch = String(repo.default_branch ?? '');
-    if (!defaultBranch || branch === defaultBranch || PROTECTED_BRANCHES.includes(branch.toLowerCase()))
-      return {ok: false, kind: 'default-branch', message: `Backup stopped: ${branch} is the default branch of ${repoName}. A backup never writes there. Choose a branch of its own in GM Setup. Nothing was sent.`};
-    if (repo.permissions && repo.permissions.push === false)
-      return {ok: false, kind: 'access', message: 'The token cannot write to that repository. Make a fine-grained token for this repository only, with Contents set to Read and write, and save it in GM Setup. Nothing was sent.'};
-
-    let created = false, parent;
-    try {
-      const ref = await call(ctx, 'GET', `${base}/git/ref/heads/${encodePath(branch)}`, {step: 'ref'});
-      parent = ref?.object?.sha;
-    } catch (error) {
-      if (!(error instanceof BackupError) || error.status !== 404) throw error;
-      const from = await call(ctx, 'GET', `${base}/git/ref/heads/${encodePath(defaultBranch)}`, {step: 'ref'});
-      parent = from?.object?.sha;
-      created = true;
-    }
-    if (!isSha(parent)) throw new BackupError('GitHub sent an unexpected answer for the branch. Try again.', 'other');
-    const parentCommit = await call(ctx, 'GET', `${base}/git/commits/${parent}`, {step: 'commit'});
-    const baseTree = parentCommit?.tree?.sha;
-    if (!isSha(baseTree)) throw new BackupError('GitHub sent an unexpected answer for the branch. Try again.', 'other');
-    // A tree on top of the branch's tree replaces these paths and leaves everything else alone; no blob sha is needed.
-    const tree = await call(ctx, 'POST', `${base}/git/trees`, {step: 'tree', body: {base_tree: baseTree,
-      tree: files.map(f => ({path: f.path, mode: '100644', type: 'blob', content: f.text}))}});
-    if (!created && tree?.sha === baseTree)
-      return {ok: true, unchanged: true, created: false, branch, count: files.length, message: `Nothing has changed since the last backup on ${branch}, so nothing was sent.`};
-    const commit = await call(ctx, 'POST', `${base}/git/commits`, {step: 'commit', body: {message: commitMessage(now), tree: tree?.sha, parents: [parent]}});
-    if (!isSha(commit?.sha)) throw new BackupError('GitHub sent an unexpected answer for the commit. Try again.', 'other');
-    if (created) await call(ctx, 'POST', `${base}/git/refs`, {step: 'ref', body: {ref: `refs/heads/${branch}`, sha: commit.sha}});
-    else await call(ctx, 'PATCH', `${base}/git/refs/heads/${encodePath(branch)}`, {step: 'ref', body: {sha: commit.sha, force: false}});
-    const commitUrl = typeof commit.html_url === 'string' && commit.html_url.startsWith('https://github.com/') ? commit.html_url : `https://github.com/${owner}/${name}/commit/${commit.sha}`;
-    try { await store.set(BACKUP_SETTINGS.last, {at: now.getTime()}); } catch { /* the label is a convenience */ }
-    return {ok: true, created, unchanged: false, branch, commitUrl, count: files.length,
-      message: `Backed up ${files.length} file${files.length === 1 ? '' : 's'} to the ${branch} branch${created ? ' (new branch)' : ''}.`};
-  } catch (error) {
-    if (error instanceof BackupError) return {ok: false, kind: error.kind, message: scrub(error.message, token)};
-    return {ok: false, kind: 'other', message: 'The backup could not be completed. Nothing in your world changed.'};
-  }
+  return runGitlabBackup({store, token, fetchImpl, files, target, now});
 }
 
 // ---------- GitLab (0.116.0) ----------
-// The same promises as the GitHub backup: the project must be private, the branch is never the default branch, every file goes
+// The promises: the project must be private, the branch is never the default branch, every file goes
 // in ONE commit (GitLab's commits API applies all actions or none), and a file whose content is unchanged is not sent.
 
 /** GitLab's role numbers: 30 is Developer, the lowest role that may push to an unprotected branch. */

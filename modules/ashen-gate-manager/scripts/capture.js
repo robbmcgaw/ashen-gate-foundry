@@ -77,7 +77,7 @@ export function buildCapturePackage(items, {exportedAt = new Date().toISOString(
       source_world_id:worldId,
       record_count:captures.length,
       review_status:'unreviewed',
-      purpose:'Review and reconcile for potential GitHub source migration; NOT a canonical import package',
+      purpose:'Review and reconcile for potential source migration into the content pack; NOT a canonical import package',
       includes:'World Items only; not Actor inventory, macros, or Skill Tree Journals'
     },
     records:captures

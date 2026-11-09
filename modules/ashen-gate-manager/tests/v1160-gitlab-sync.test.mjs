@@ -1,12 +1,12 @@
-// 0.117.0: Pull from GitLab and Back up world to GitLab, next to the GitHub routes. A fake GitLab answers the REST calls.
+// 0.116.0: Pull from GitLab and Back up world to GitLab (the only service since 0.118.0). A fake GitLab answers the REST calls.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import * as gh from '../scripts/github-pull.js';
-import * as bk from '../scripts/github-backup.js';
-import {validateConfig, tokenProblem} from '../scripts/github-paths.js';
-import {hostOf, parseGitlabRepo, gitBlobSha, mapGitlabError} from '../scripts/gitlab-paths.js';
-import {githubView} from '../scripts/github-view.js';
+import * as gh from '../scripts/pack-pull.js';
+import * as bk from '../scripts/world-backup.js';
+import {validateConfig, tokenProblem} from '../scripts/pack-paths.js';
+import {parseGitlabRepo, gitBlobSha, mapGitlabError, migrateRepo} from '../scripts/gitlab-paths.js';
+import {pullView as githubView} from '../scripts/pull-view.js';
 import {settingsView, exportView} from '../scripts/backup-view.js';
 import {readGmSetupForm} from '../scripts/gm-setup.js';
 
@@ -18,7 +18,7 @@ const sha = n => String(n).padStart(40, '0');
 const API = 'https://gitlab.com/api/v4';
 const PROJECT = 'ashen-gate-group/ashen-gate-supplement';
 const ENC = encodeURIComponent(PROJECT);
-const CFG = {host: 'gitlab', repo: PROJECT, branch: 'main', paths: ['packs/main']};
+const CFG = {repo: PROJECT, branch: 'main', paths: ['packs/main']};
 const mkStore = (init = {}) => { const data = {githubToken: GH_TOKEN, gitlabToken: GL_TOKEN, githubConfig: {}, githubPullState: {}, ...init}; return {data, get: k => data[k], set: async (k, v) => { data[k] = v; }}; };
 const item = id => JSON.stringify({manifest: {schema_version: 'ag-foundry-import/0.2', package_id: 'PKG-TEST'}, records: [{id, entity_type: 'Item', name: `[TEST] ${id}`}]});
 const MANIFEST = JSON.stringify({schema: 'ag-alpha-manifest/1', name: 'Main pack', ordered_files: ['L02_b.json', './sub/L01_a.json', '../shared/L03_c.json']});
@@ -56,19 +56,19 @@ function fakeGitlab(files, {commit = C1, perPage = 2, fail = {}, filler = 0} = {
   return {fetch, calls, tree};
 }
 
-test('settings: GitLab projects (with subgroups) are accepted, web addresses refused; a GitHub config keeps its old shape', () => {
+test('settings: GitLab projects (with subgroups) are accepted, web addresses refused; the old GitHub name reads as the GitLab project', () => {
   assert.equal(parseGitlabRepo('group/sub/project').ok, true);
   for (const bad of ['', 'project', 'https://gitlab.com/a/b', 'a/b.git', 'a /b', 'a/../b']) assert.equal(parseGitlabRepo(bad).ok, false, bad);
   assert.deepEqual(validateConfig({...CFG, paths: 'packs/main'}).config, CFG);
   assert.deepEqual(validateConfig({repo: 'owner/repo', branch: 'main', paths: 'a'}).config, {repo: 'owner/repo', branch: 'main', paths: ['a']});
-  assert.equal(hostOf({repo: 'owner/repo'}), 'github', 'saved before 0.117.0: GitHub');
-  assert.equal(hostOf({}), 'gitlab', 'a new device starts on GitLab');
-  assert.equal(hostOf({host: 'github'}), 'github');
+  assert.equal(migrateRepo('robbmcgaw/ashen-gate-supplement'), PROJECT);
+  assert.equal(migrateRepo('group/other'), 'group/other');
+  assert.deepEqual(gh.loadConfig(GM, {store: mkStore({githubConfig: {repo: 'robbmcgaw/ashen-gate-supplement', branch: 'main', paths: ['packs/main']}})}).config, CFG);
   assert.equal(tokenProblem('glpat-abcdefghijklmnop.01.qrstuvwx', 'gitlab'), '');
   assert.notEqual(tokenProblem('••••••••abcd', 'gitlab'), '');
 });
 
-test('find and pull: every page of the file list is read, files are read by blob id at one commit, packs resolve as on GitHub', async () => {
+test('find and pull: every page of the file list is read, files are read by blob id at one commit, packs resolve', async () => {
   const g = fakeGitlab(PACK(), {perPage: 2, filler: 5});
   const found = await gh.findPacks(GM, {store: mkStore(), fetch: g.fetch, config: CFG});
   assert.equal(found.ok, true, found.message);
@@ -86,7 +86,7 @@ test('find and pull: every page of the file list is read, files are read by blob
   assert.equal(synced.files[0].size, new TextEncoder().encode(item('MAT-B')).length, 'size comes from the body when GitLab lists none');
 });
 
-test('the GitLab token goes only to gitlab.com/api/v4, as a Bearer header; the GitHub token is never sent there', async () => {
+test('the GitLab token goes only to gitlab.com/api/v4, as a Bearer header; an old GitHub token is never sent', async () => {
   const g = fakeGitlab(PACK());
   await gh.pullPacks(GM, {store: mkStore(), fetch: g.fetch, config: CFG, manifestPaths: ['packs/main/pack-manifest.json']});
   assert.ok(g.calls.length > 3);
@@ -98,18 +98,21 @@ test('the GitLab token goes only to gitlab.com/api/v4, as a Bearer header; the G
   }
 });
 
-test('tokens are kept per service: saving or removing the GitLab token leaves the GitHub token alone', async () => {
+test('saving and removing the token; an old GitHub token left on the device is cleared once and never used', async () => {
   const store = mkStore({gitlabToken: ''});
   const g = fakeGitlab(PACK());
   const saved = await gh.saveToken(GM, {store, token: ` ${GL_TOKEN}\n`, config: CFG, fetch: g.fetch});
   assert.equal(saved.ok, true, saved.message);
   assert.match(saved.message, /GitLab accepted the token/);
   assert.equal(store.data.gitlabToken, GL_TOKEN);
-  assert.equal(store.data.githubToken, GH_TOKEN);
-  assert.equal(gh.tokenStatus(GM, {store, host: 'gitlab'}).saved, true);
-  await gh.removeToken(GM, {store, host: 'gitlab'});
+  assert.equal(gh.tokenStatus(GM, {store}).saved, true);
+  assert.equal((await gh.clearOldGithubToken(PLAYER, {store})).ok, false);
+  assert.equal(store.data.githubToken, GH_TOKEN, 'a player clears nothing');
+  assert.equal((await gh.clearOldGithubToken(GM, {store})).cleared, true);
+  assert.equal(store.data.githubToken, '');
+  assert.equal((await gh.clearOldGithubToken(GM, {store})).cleared, false);
+  await gh.removeToken(GM, {store});
   assert.equal(store.data.gitlabToken, '');
-  assert.equal(store.data.githubToken, GH_TOKEN);
 });
 
 test('verify: GitLab 401 and 404 are told apart and nothing is saved; the token never appears in a message', async () => {
@@ -124,7 +127,7 @@ test('verify: GitLab 401 and 404 are told apart and nothing is saved; the token 
   }
 });
 
-test('check for updates: one request when the branch has not moved; state is kept apart from GitHub pulls', async () => {
+test('check for updates: one request when the branch has not moved; GitLab pulls are kept under their own key', async () => {
   const store = mkStore(), g = fakeGitlab(PACK());
   const pulled = await gh.pullPacks(GM, {store, fetch: g.fetch, config: CFG, manifestPaths: ['packs/main/pack-manifest.json']});
   await gh.recordPull(GM, {store, config: CFG, state: pulled.state});
@@ -158,7 +161,7 @@ test('git blob ids match git hash-object (so an unchanged backup file is recogni
 
 // ---------- Backup ----------
 const BK_TOKEN = 'glpat-TESTBACKUP0123456789abcd';
-const bkStore = (init = {}) => { const data = {backupToken: GH_TOKEN, backupTokenGitlab: BK_TOKEN, backupConfig: {host: 'gitlab', repo: PROJECT, branch: 'world-backup'}, backupLast: {}, ...init}; return {data, get: k => data[k], set: async (k, v) => { data[k] = v; }}; };
+const bkStore = (init = {}) => { const data = {backupToken: GH_TOKEN, backupTokenGitlab: BK_TOKEN, backupConfig: {repo: PROJECT, branch: 'world-backup'}, backupLast: {}, ...init}; return {data, get: k => data[k], set: async (k, v) => { data[k] = v; }}; };
 const GAME = {user: GM};
 const PLAN = {ok: true, files: [{path: 'world-backup/quests.json', text: '{"q":1}\n', bytes: 8}, {path: 'world-backup/locations.json', text: '{"l":2}\n', bytes: 8}]};
 
@@ -241,29 +244,39 @@ test('backup: the GitLab write token goes only to gitlab.com; failures are plain
   assert.equal(none.kind, 'token'); assert.match(none.message, /GitLab backup token/);
 });
 
-test('backup settings: the service is saved; the old GitHub default becomes the GitLab project; tokens stay per service', async () => {
-  const store = bkStore({backupConfig: {repo: bk.DEFAULT_REPO, branch: 'world-backup'}, backupTokenGitlab: ''});
-  const r = await bk.saveBackupSettings(GM, {store, input: {host: 'gitlab', repo: bk.DEFAULT_REPO, branch: 'world-backup', token: BK_TOKEN}});
+test('backup settings: the old GitHub repository name is saved as the GitLab project; the old GitHub token is not used', async () => {
+  const store = bkStore({backupConfig: {repo: 'robbmcgaw/ashen-gate-supplement', branch: 'world-backup'}, backupTokenGitlab: ''});
+  assert.equal(bk.loadBackupConfig(GM, {store}).config.repo, PROJECT);
+  assert.equal(bk.backupTokenStatus(GM, {store}).saved, false, 'the GitHub token does not count');
+  const r = await bk.saveBackupSettings(GM, {store, input: {repo: 'robbmcgaw/ashen-gate-supplement', branch: 'world-backup', token: BK_TOKEN}});
   assert.equal(r.ok, true, r.message);
-  assert.deepEqual(store.data.backupConfig, {host: 'gitlab', repo: bk.DEFAULT_REPO_GITLAB, branch: 'world-backup'});
+  assert.deepEqual(store.data.backupConfig, {repo: PROJECT, branch: 'world-backup'});
   assert.equal(store.data.backupTokenGitlab, BK_TOKEN);
-  assert.equal(store.data.backupToken, GH_TOKEN);
   assert.equal(bk.backupTokenStatus(GM, {store}).saved, true);
-  assert.equal((await bk.saveBackupSettings(GM, {store, input: {host: 'gitlab', repo: 'main', branch: 'x'}})).ok, false);
+  assert.equal((await bk.saveBackupSettings(GM, {store, input: {repo: 'main', branch: 'x'}})).ok, false);
 });
 
-test('screens: the Service choice, GitLab labels and token steps; GM Setup reads the service', () => {
-  const pull = githubView({draft: {host: 'gitlab', repo: PROJECT}, token: {saved: false}, packs: []});
-  assert.match(pull, /Pull from GitLab/); assert.match(pull, /data-ag-gh-field="host"/); assert.match(pull, /Project \(group\/project\)/); assert.match(pull, /read_api/);
-  assert.match(githubView({draft: {}, token: {saved: false}, packs: []}), /Pull from GitHub/);
-  const setup = settingsView({host: 'gitlab', repo: PROJECT, branch: 'world-backup', token: {saved: false}});
-  assert.match(setup, /data-ag-setup-backup-host/); assert.match(setup, /Backup project \(group\/project\)/); assert.match(setup, /api scope/);
-  const exp = exportView({host: 'gitlab', target: {repo: PROJECT, branch: 'world-backup'}});
+test('screens: GitLab only; once a project and token are saved the settings fold into one line; GM Setup has no service field', () => {
+  const fresh = githubView({draft: {repo: '', branch: 'main', paths: ''}, token: {saved: false}, packs: [], configured: false});
+  assert.match(fresh, /Pull from GitLab/); assert.match(fresh, /Project \(group\/project\)/); assert.match(fresh, /read_api/);
+  assert.doesNotMatch(fresh, /GitHub|data-ag-gh-field="host"|data-ag-action="gh-edit"/);
+  assert.doesNotMatch(fresh, /data-ag-action="gh-pull"/, 'no Pull button before packs are found');
+  const ready = githubView({draft: {repo: PROJECT, branch: 'main', paths: 'packs/main'}, token: {saved: true, masked: '••••abcd'}, packs: [], configured: true, editing: false});
+  assert.match(ready, /<strong>ashen-gate-group\/ashen-gate-supplement<\/strong> · main · packs\/main/);
+  assert.match(ready, /data-ag-action="gh-edit"/); assert.match(ready, /Change settings/);
+  assert.doesNotMatch(ready, /id="agm-gh-repo"|data-ag-action="gh-save"/, 'the fields are folded away');
+  assert.ok(ready.indexOf('gh-check') < ready.indexOf('gh-find'), 'Check for updates comes first');
+  const editing = githubView({draft: {repo: PROJECT, branch: 'main', paths: 'packs/main'}, token: {saved: true, masked: '••••abcd'}, packs: [], configured: true, editing: true});
+  assert.match(editing, /id="agm-gh-repo"/); assert.match(editing, /data-ag-action="gh-edit-cancel"/);
+  const setup = settingsView({repo: PROJECT, branch: 'world-backup', token: {saved: false}});
+  assert.doesNotMatch(setup, /data-ag-setup-backup-host|GitHub/); assert.match(setup, /Backup project \(group\/project\)/); assert.match(setup, /api scope/);
+  const exp = exportView({target: {repo: PROJECT, branch: 'world-backup'}});
   assert.match(exp, /Back up world to GitLab/); assert.match(exp, /fa-gitlab/);
-  const els = {'[data-ag-setup-backup-host]': {value: 'gitlab'}, '[data-ag-setup-backup-repo]': {value: PROJECT}, '[data-ag-setup-backup-branch]': {value: 'bk'}, '[data-ag-setup-backup-token]': {value: ''}};
+  const els = {'[data-ag-setup-backup-repo]': {value: PROJECT}, '[data-ag-setup-backup-branch]': {value: 'bk'}, '[data-ag-setup-backup-token]': {value: ''}};
   const values = readGmSetupForm({querySelector: s => els[s] ?? null, querySelectorAll: () => []});
-  assert.equal(values.backup.host, 'gitlab');
+  assert.deepEqual(values.backup, {repo: PROJECT, branch: 'bk', token: ''});
   const main = fs.readFileSync(new URL('../scripts/main.js', import.meta.url), 'utf8');
-  for (const key of ['github.GITHUB_SETTINGS.gitlabToken', 'backup.BACKUP_SETTINGS.gitlabToken'])
+  for (const key of ['github.PULL_SETTINGS.token', 'backup.BACKUP_SETTINGS.token', 'github.PULL_SETTINGS.oldGithubToken', 'backup.BACKUP_SETTINGS.oldGithubToken'])
     assert.match(main, new RegExp(`${key.replaceAll('.', '\\.')},\\{[^}]*scope:"client"`));
+  assert.match(main, /case "gh-edit"/); assert.match(main, /case "gh-edit-cancel"/);
 });

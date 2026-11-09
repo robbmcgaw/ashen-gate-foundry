@@ -1,16 +1,17 @@
 // 0.97.0: Back up world: skill-trees.json, cinders.json, ledger.json, headquarters.json (partner play state, each module's own api.exportState()).
-// Mocked Foundry globals and a mocked GitHub (fetch); synthetic [TEST] data only. Proves logic, not the live Forge dialog or a real commit.
+// Mocked Foundry globals and a mocked GitLab (fetch); synthetic [TEST] data only. Proves logic, not the live Forge dialog or a real commit.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import * as bk from '../scripts/github-backup.js';
+import * as bk from '../scripts/world-backup.js';
+import {fakeGitlabWrite} from './fake-gitlab.mjs';
 import {confirmFields, confirmHint, exportView} from '../scripts/backup-view.js';
 
-const TOKEN = 'github_pat_TESTBACKUP0123456789abcdef';
+const TOKEN = 'glpat-TESTBACKUP0123456789abcd';
 const sha = n => String(n).padStart(40, '0');
 const H = {commit: sha(1), tree: sha(2), newTree: sha(3), newCommit: sha(4)};
 const GM = {isGM: true};
-const mkStore = (init = {}) => { const data = {backupToken: TOKEN, backupConfig: {repo: 'owner/priv', branch: 'world-backup'}, backupLast: {}, ...init}; return {data, get: k => data[k], set: async (k, v) => { data[k] = v; }}; };
+const mkStore = (init = {}) => { const data = {backupTokenGitlab: TOKEN, backupConfig: {repo: 'owner/priv', branch: 'world-backup'}, backupLast: {}, ...init}; return {data, get: k => data[k], set: async (k, v) => { data[k] = v; }}; };
 
 const TYPES = [
   {id: 'skilltrees', module: 'ashen-gate-skill-trees', file: 'skill-trees.json', schema: 'ag-skill-trees-state-export/0.1', name: 'Skill Trees', label: /Skill Trees layouts and progress/},
@@ -27,22 +28,7 @@ function mkGame(only = TYPES, overrides = {}) {
   for (const k of Object.keys(modules)) if (modules[k] === undefined) delete modules[k];
   return {user: GM, world: {id: 'w'}, modules: new Map(Object.entries(modules)), items: list([]), journal: list([]), actors: list([]), tables: list([]), macros: list([])};
 }
-function fakeGithub({isPrivate = true, defaultBranch = 'main'} = {}) {
-  const calls = [];
-  const res = (status, body) => ({ok: status < 300, status, headers: {get: () => null}, text: async () => JSON.stringify(body), json: async () => body});
-  const fetch = async (url, opts = {}) => {
-    const p = decodeURIComponent(new URL(url).pathname), method = opts.method ?? 'GET';
-    calls.push({method, p, auth: opts.headers?.Authorization, body: opts.body ? JSON.parse(opts.body) : null});
-    if (method === 'GET' && p === '/repos/owner/priv') return res(200, {private: isPrivate, default_branch: defaultBranch});
-    if (method === 'GET' && p.includes('/git/ref/heads/world-backup')) return res(200, {object: {sha: H.commit}});
-    if (method === 'GET' && p.includes('/git/commits/')) return res(200, {tree: {sha: H.tree}});
-    if (method === 'POST' && p.endsWith('/git/trees')) return res(201, {sha: H.newTree});
-    if (method === 'POST' && p.endsWith('/git/commits')) return res(201, {sha: H.newCommit});
-    if (method === 'PATCH') return res(200, {});
-    return res(404, {});
-  };
-  return {fetch, calls, writes: () => calls.filter(c => c.method !== 'GET')};
-}
+const fakeGitlab = ({isPrivate = true, defaultBranch = 'main'} = {}) => fakeGitlabWrite({visibility: isPrivate ? 'private' : 'public', defaultBranch});
 
 for (const t of TYPES) {
   test(`${t.id}: ${t.file} is ${t.name}'s exportState byte for byte, in its own play-state schema`, () => {
@@ -103,14 +89,14 @@ test('the hint and the section text name the four partner types as play state', 
 });
 
 test('unticked means untouched: a run without the four writes none of their paths and removes nothing', async () => {
-  const g = mkGame(), gh = fakeGithub();
+  const g = mkGame(), gh = fakeGitlab();
   const plan = bk.collectBackup(g, {selection: ['skilltrees']});
   const r = await bk.runBackup(g, {store: mkStore(), fetch: gh.fetch, plan});
   assert.equal(r.ok, true);
-  const tree = gh.writes().find(c => /git\/trees$/.test(c.p));
-  assert.equal(tree.body.base_tree, H.tree);
-  assert.deepEqual(tree.body.tree.map(t => t.path), ['world-backup/skill-trees.json']);
-  assert.ok(tree.body.tree.every(t => t.content && t.sha !== null), 'nothing is deleted');
+  const tree = {tree: gh.committed()};
+  assert.equal(gh.commits().length, 1, 'one commit; earlier files on the branch stay (nothing is deleted)');
+  assert.deepEqual(tree.tree.map(t => t.path), ['world-backup/skill-trees.json']);
+  assert.ok(tree.tree.every(t => t.content && t.action !== 'delete'), 'nothing is deleted');
   // The plan for everything but the four lists none of them and reads none of them.
   let read = 0;
   const spy = mkGame(TYPES.map(t => ({...t})), {});
@@ -121,25 +107,25 @@ test('unticked means untouched: a run without the four writes none of their path
 });
 
 test('all four go through the same write path: one commit, private-repo and default-branch checks first, GM only', async () => {
-  const g = mkGame(), gh = fakeGithub();
+  const g = mkGame(), gh = fakeGitlab();
   const plan = bk.collectBackup(g, {selection: TYPES.map(t => t.id)});
   const r = await bk.runBackup(g, {store: mkStore(), fetch: gh.fetch, plan});
   assert.equal(r.ok, true);
-  const trees = gh.writes().filter(c => /git\/trees$/.test(c.p));
-  assert.equal(trees.length, 1); assert.equal(gh.writes().filter(c => /git\/commits$/.test(c.p)).length, 1);
+  const trees = [{body: {tree: gh.committed()}}];
+  assert.equal(gh.commits().length, 1);
   assert.deepEqual(trees[0].body.tree.map(t => t.path), TYPES.map(t => `world-backup/${t.file}`));
-  assert.equal(gh.calls[0].p, '/repos/owner/priv', 'the repository is read before any write');
-  const pub = fakeGithub({isPrivate: false});
+  assert.equal(new URL(gh.calls[0].url).pathname, '/api/v4/projects/owner%2Fpriv', 'the project is read before any write');
+  const pub = fakeGitlab({isPrivate: false});
   const refused = await bk.runBackup(g, {store: mkStore(), fetch: pub.fetch, plan});
   assert.equal(refused.ok, false); assert.equal(refused.kind, 'public'); assert.equal(pub.writes().length, 0);
-  const dflt = fakeGithub({defaultBranch: 'world-backup'});
+  const dflt = fakeGitlab({defaultBranch: 'world-backup'});
   const refusedBranch = await bk.runBackup(g, {store: mkStore(), fetch: dflt.fetch, plan});
   assert.equal(refusedBranch.ok, false); assert.equal(refusedBranch.kind, 'default-branch'); assert.equal(dflt.writes().length, 0);
   assert.equal(bk.collectBackup({...g, user: {isGM: false}}, {selection: TYPES.map(t => t.id)}).ok, false);
 });
 
 test('the token is never in the plan, the result, the saved selection or any message', async () => {
-  const g = mkGame(), gh = fakeGithub(), store = mkStore();
+  const g = mkGame(), gh = fakeGitlab(), store = mkStore();
   const plan = bk.collectBackup(g, {selection: TYPES.map(t => t.id)});
   const r = await bk.runBackup(g, {store, fetch: gh.fetch, plan});
   assert.doesNotMatch(JSON.stringify({plan, r, selection: store.data.backupTypes, fields: confirmFields(plan, {repo: 'owner/priv', branch: 'world-backup'}, TYPES.map(t => t.id))}), new RegExp(TOKEN));
@@ -164,7 +150,7 @@ test('the new boxes start ticked: no saved choice, a choice saved before 0.97.0,
 test('version 0.97.0, 0.x only, download URL, changelog, README and the GPT docs mention the four files', () => {
   const read = p => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.117.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.117.0/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
+  assert.equal(m.version, '0.118.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.118.0/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
   assert.match(read('../CHANGELOG.md'), /^## 0\.102\.0 /m);
   const docs = read('../../../docs/world-backup.md'), gpt = read('../../../docs/perks-and-modifiers-for-gpt.md'), readme = read('../README.md');
   for (const t of TYPES) {

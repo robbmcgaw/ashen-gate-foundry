@@ -1,7 +1,7 @@
 /**
  * Legacy NPC Codex state, READ ONLY (Manager 0.104.0). The NPC Codex moved to Codex > People (Ashen Gate | Codex, `api.people`).
  * This file only exists so the world backup can still write the `npc_codex` layer when Codex is missing or too old to supply it
- * (github-backup.js asks `api.people.backupLayer()` first). It reads `flags.ashen-gate-manager.codex` and the stored NPC definition,
+ * (world-backup.js asks `api.people.backupLayer()` first). It reads `flags.ashen-gate-manager.codex` and the stored NPC definition,
  * and never writes, edits or deletes either. Pure model, no Foundry globals except through the `game` handed to legacyBackupLayer.
  */
 export const CODEX_FLAG = 'codex';

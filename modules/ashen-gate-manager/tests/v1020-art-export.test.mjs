@@ -6,7 +6,7 @@ import {MODULE_ID, exportedFields} from '../scripts/core.js';
 import {sourceMetadata} from '../scripts/source-projection.mjs';
 import {ART_SCHEMA, buildArtExport, normalisePath} from '../scripts/art-export.js';
 import {scanWorldEdits, buildEditsFile} from '../scripts/world-edits.js';
-import {collectBackup, BACKUP_TYPES, loadBackupSelection} from '../scripts/github-backup.js';
+import {collectBackup, BACKUP_TYPES, loadBackupSelection} from '../scripts/world-backup.js';
 
 const clone = v => structuredClone(v);
 const read = rel => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
@@ -151,7 +151,7 @@ test('the backup writes world-backup/art.json, offers the box ticked, and leaves
 test('api and version wiring', () => {
   assert.match(read('../scripts/main.js'), /exportArt:\(\)=>buildArtExport\(game\)/);
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.117.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.117.0/ashen-gate-manager.zip'));
+  assert.equal(m.version, '0.118.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.118.0/ashen-gate-manager.zip'));
   assert.match(read('../CHANGELOG.md'), /^## 0\.102\.0 /m);
   assert.match(read('../../../docs/world-backup.md'), /art\.json/);
 });

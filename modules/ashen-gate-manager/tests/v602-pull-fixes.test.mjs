@@ -1,33 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {fakeGitlab, API} from './fake-gitlab.mjs';
 import fs from 'node:fs';
-import * as gh from '../scripts/github-pull.js';
-import {cleanToken, tokenProblem, readableName, readManifest} from '../scripts/github-paths.js';
-import {githubView} from '../scripts/github-view.js';
+import * as gh from '../scripts/pack-pull.js';
+import {cleanToken, tokenProblem, readableName, readManifest} from '../scripts/pack-paths.js';
+import {pullView as githubView} from '../scripts/pull-view.js';
 
 const GM = {isGM: true};
-const TOKEN = 'github_pat_TESTTOKEN0123456789abcdefABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_abcdefghijklmn';
+const TOKEN = 'glpat-TESTTOKEN0123456789abcdefABCDEFGHIJ';
 const sha = n => String(n).padStart(40, '0');
-const mkStore = (init = {}) => { const data = {githubToken: TOKEN, githubConfig: {}, githubPullState: {}, ...init}; return {data, get: k => data[k], set: async (k, v) => { data[k] = v; }}; };
+const mkStore = (init = {}) => { const data = {gitlabToken: TOKEN, githubConfig: {}, githubPullState: {}, ...init}; return {data, get: k => data[k], set: async (k, v) => { data[k] = v; }}; };
 const item = id => JSON.stringify({manifest: {schema_version: 'ag-foundry-import/0.2', package_id: 'PKG-TEST'}, records: [{id, entity_type: 'Item', name: `[TEST] ${id}`}]});
-function fakeGithub(files, {fail = {}} = {}) {
-  const calls = [], tree = [], blobs = new Map();
-  let n = 1;
-  for (const [path, body] of Object.entries(files)) { const s = sha(n++); blobs.set(s, body); tree.push({path, type: 'blob', sha: s, size: body.length}); }
-  const res = (status, body) => ({ok: status < 300, status, headers: {get: () => null}, text: async () => (typeof body === 'string' ? body : JSON.stringify(body)), json: async () => body});
-  const fetch = async (url, opts) => {
-    calls.push({url, opts});
-    const p = decodeURIComponent(new URL(url).pathname);
-    for (const [frag, r] of Object.entries(fail)) if (p.includes(frag)) return res(...r);
-    if (/\/commits\//.test(p)) return res(200, 'a'.repeat(40));
-    if (/\/git\/trees\//.test(p)) return res(200, {truncated: false, tree});
-    const m = /\/contents\/(.+)$/.exec(p);
-    if (m) return m[1] in files ? res(200, files[m[1]]) : res(404, {});
-    if (/\/repos\/[^/]+\/[^/]+$/.test(p)) return res(200, {full_name: 'owner/repo'});
-    return res(404, {});
-  };
-  return {fetch, calls};
-}
+/** The shared pretend GitLab (0.118.0); `fail` keys are GitLab path fragments. */
+const fakeGithub = (files, {commit = 'a'.repeat(40), fail = {}} = {}) => { const g = fakeGitlab(files, {project: 'owner/repo', commit, fail}); return {...g, bySha: g.shaOf}; };
 
 // Same shape as the real pack: a manifest in one folder listing REPO-ROOT paths into a sibling folder (synthetic names).
 const ROOT = 'content/packs';
@@ -113,31 +98,31 @@ test('pasted tokens are cleaned: newline, zero-width characters, quotes and Bear
 });
 
 test('the 10 dots seen in Forge are told apart from a real refusal', () => {
-  assert.match(tokenProblem('•'.repeat(10)), /does not look like a token: it contains characters/);
+  assert.match(tokenProblem('•'.repeat(10)), /does not look like a GitLab token: it contains characters/);
   assert.match(tokenProblem('hunter2hunt'), /only 11 characters/);
   assert.match(tokenProblem('   '), /box is empty/);
   assert.ok(!tokenProblem('hunter2hunt').includes('hunter2'));
 });
 
-test('saving a token checks it with GitHub first and reports saved only when accepted', async () => {
+test('saving a token checks it with GitLab first and reports saved only when accepted', async () => {
   const cfg = {repo: 'owner/repo', branch: 'main', paths: ['x']};
-  const rejected = mkStore({githubToken: ''});
-  const r401 = await gh.saveToken(GM, {store: rejected, token: TOKEN, config: cfg, fetch: fakeGithub(REPO, {fail: {'/repos/owner/repo': [401, {}]}}).fetch});
+  const rejected = mkStore({gitlabToken: ''});
+  const r401 = await gh.saveToken(GM, {store: rejected, token: TOKEN, config: cfg, fetch: fakeGithub(REPO, {fail: {'/projects/owner%2Frepo': [401, {}]}}).fetch});
   assert.equal(r401.ok, false);
-  assert.match(r401.message, /GitHub rejected the token \(401\)/);
+  assert.match(r401.message, /GitLab rejected the token \(401\)/);
   assert.match(r401.message, /was not saved/);
-  assert.equal(rejected.data.githubToken, '');
-  const r404 = await gh.saveToken(GM, {store: rejected, token: TOKEN, config: cfg, fetch: fakeGithub(REPO, {fail: {'/repos/owner/repo': [404, {}]}}).fetch});
-  assert.match(r404.message, /well-formed token, but GitHub cannot see owner\/repo/);
+  assert.equal(rejected.data.gitlabToken, '');
+  const r404 = await gh.saveToken(GM, {store: rejected, token: TOKEN, config: cfg, fetch: fakeGithub(REPO, {fail: {'/projects/owner%2Frepo': [404, {}]}}).fetch});
+  assert.match(r404.message, /well-formed token, but GitLab cannot see owner\/repo/);
   const offline = await gh.saveToken(GM, {store: rejected, token: TOKEN, config: cfg, fetch: async () => { throw new TypeError('x'); }});
-  assert.match(offline.message, /Could not reach GitHub/);
+  assert.match(offline.message, /Could not reach GitLab/);
   const text = await gh.saveToken(GM, {store: rejected, token: '•'.repeat(10), config: cfg, fetch: async () => { throw new Error('no request for non-tokens'); }});
   assert.equal(text.kind, 'text');
   const ok = fakeGithub(REPO);
   const good = await gh.saveToken(GM, {store: rejected, token: `"${TOKEN}"\n`, config: cfg, fetch: ok.fetch});
   assert.ok(good.ok);
-  assert.equal(rejected.data.githubToken, TOKEN);
-  assert.ok(ok.calls.every(c => c.url === 'https://api.github.com/repos/owner/repo'));
+  assert.equal(rejected.data.gitlabToken, TOKEN);
+  assert.ok(ok.calls.every(c => c.url === 'https://gitlab.com/api/v4/projects/owner%2Frepo'));
   for (const result of [r401, r404, offline, text, good]) assert.ok(!JSON.stringify(result).includes(TOKEN));
 });
 
@@ -154,7 +139,7 @@ test('the token box is not a password field, so browsers and password managers d
 });
 
 // 0.60.6: logic only (mocked Foundry, no live window). A folder with no manifest starts unticked and carries a plain note.
-import {defaultSelection, NO_MANIFEST_NOTE} from '../scripts/github-view.js';
+import {defaultSelection, NO_MANIFEST_NOTE} from '../scripts/pull-view.js';
 test('0.60.6 folder packs without a manifest start unticked, manifest packs stay ticked', async () => {
   const files = {'content/main/MANIFEST_x.json': JSON.stringify({schema: 'ag-alpha-manifest/1', ordered_files: ['content/main/a.json']}), 'content/main/a.json': item('MAT-a'), 'content/archive/old.json': item('MAT-old')};
   const g = fakeGithub(files), store = mkStore();

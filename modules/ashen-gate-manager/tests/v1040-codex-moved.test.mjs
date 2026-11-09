@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createCodexForwarder, FORWARDED, PEOPLE_MOVED, PEOPLE_OLD, peopleApi} from '../scripts/codex-forwarder.js';
-import {npcLayer} from '../scripts/github-backup.js';
+import {npcLayer} from '../scripts/world-backup.js';
 import {legacyBackupLayer, CODEX_ACCESS_SETTING} from '../scripts/legacy-codex-backup.js';
 import {MANAGER_TABS, resolveTab} from '../scripts/item-filters.js';
 import {renameManagerRefs} from '../scripts/supersede-run.js';
@@ -128,8 +128,8 @@ test('npc_codex layer: from api.people.backupLayer() when Codex has it, else the
   assert.throws(() => legacyBackupLayer({game: {user: {isGM: false}, actors: {contents: []}}, moduleId: 'ashen-gate-manager'}), /Only a GM/);
 });
 
-test('github-backup.js writes the layer under the same npc_codex key', () => {
-  const src = read('../scripts/github-backup.js');
+test('world-backup.js writes the layer under the same npc_codex key', () => {
+  const src = read('../scripts/world-backup.js');
   assert.match(src, /file\.npc_codex = npcLayer\(game\)/);
   assert.doesNotMatch(src, /codex-service/);
 });
@@ -186,7 +186,7 @@ test('README, Help and CHANGELOG say where the NPC Codex went; api.codex is mark
 
 test('version 0.110.1, 0.x only, download URL', () => {
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.117.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.117.0/ashen-gate-manager.zip'));
+  assert.equal(m.version, '0.118.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.118.0/ashen-gate-manager.zip'));
 });
 
 test('codex-record.js keeps what the content validator imports, unchanged', async () => {

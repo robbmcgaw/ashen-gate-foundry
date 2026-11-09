@@ -69,8 +69,9 @@ test('the proposed one-line hints are in place', () => {
     'Removing a layer puts back only the fields it changed.'
   ]) assert.ok(tpl.includes(hint), hint);
   assert.equal(TEST_PLAYERS_HINT, 'These users see every Ashen Gate module as if Player Access were on.');
-  assert.equal(BACKUP_INTRO, 'Copies your Ashen Gate content to a private GitHub repository. The token stays on this device.');
-  assert.equal(TOKEN_STEPS, 'Use a fine-grained token with Contents set to Read and write for the backup repository.');
+  // 0.118.0: GitLab only.
+  assert.equal(BACKUP_INTRO, 'Copies your Ashen Gate content to a private GitLab project. The token stays on this device.');
+  assert.equal(TOKEN_STEPS, 'On GitLab, open Preferences, Access tokens, and add a token with the api scope. Its account needs at least the Developer role in the backup project.');
 });
 
 test('Help holds what the hints gave up', () => {

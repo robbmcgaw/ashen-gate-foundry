@@ -1,3 +1,7 @@
+## 0.118.0 — 2026-11-09
+
+**Pull and Back up are GitLab only, and the Pull section is tidier.** The GitHub option is gone from Pull (Import tab) and Back up world (GM Setup, Export): no Service choice, no GitHub code path, and any GitHub token still saved on a device is cleared the first time a GM opens the world. A project saved under its old GitHub name (`robbmcgaw/ashen-gate-supplement`) reads as its GitLab home `ashen-gate-group/ashen-gate-supplement`. The section is now **Pull from GitLab**: once a project and a token are saved, the settings fold into one line (project · branch · folders · token saved) with **Change settings**; **Check for updates** and **Find packs** lead, and **Pull selected packs** appears once there are packs to pull. Sync's notices say GitLab. Nothing in the world changes; Sync, its preview and the backup's safety rules work exactly as before.
+
 ## 0.117.0 — 2026-11-09
 
 **Six new skins, each in Light and Dark. Tiles is the new default.**

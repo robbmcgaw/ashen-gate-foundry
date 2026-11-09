@@ -102,5 +102,5 @@ test('Sync names the unmanaged document that blocks a new record: folder and id'
 
 test('module.json and the changelog carry 0.117.0', () => {
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.117.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.117.0/ashen-gate-manager.zip'));
+  assert.equal(m.version, '0.118.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.118.0/ashen-gate-manager.zip'));
 });

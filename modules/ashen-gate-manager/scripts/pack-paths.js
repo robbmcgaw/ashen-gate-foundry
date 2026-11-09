@@ -1,32 +1,22 @@
 /**
- * Pull from GitHub (0.59.0): the pure helpers. Nothing here touches the network, a setting or a document, so the GM check
- * lives in github-pull.js, which is the only caller. Repository, branch and path strings come from the GM's own input and
+ * Pull from GitLab (0.59.0; GitLab only since 0.118.0): the pure helpers. Nothing here touches the network, a setting or a document, so the GM check
+ * lives in pack-pull.js, which is the only caller. Repository, branch and path strings come from the GM's own input and
  * are validated before they reach a URL; errors are worded here so no token can ever be part of one.
  */
 
-import {hostOf, parseGitlabRepo} from './gitlab-paths.js';
+import {parseGitlabRepo} from './gitlab-paths.js';
 
-const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
-const REPO_NAME = /^[A-Za-z0-9._-]{1,100}$/;
 const SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 const FORBIDDEN_BRANCH = /[\u0000- \u007f~^:?*[\\]|\.\.|@\{|\/\/|\.lock$|[./]$|^[/.-]/;
 
 export const MAX_PATH_LINES = 8;
 export const MAX_PATH_LENGTH = 300;
 
-/** "owner/name" → {ok, owner, name, repo} or {ok:false, message}. A URL, a space or any extra segment is refused. */
-export function parseRepo(text) {
-  const value = String(text ?? '').trim();
-  const parts = value.split('/');
-  if (parts.length !== 2 || !OWNER.test(parts[0]) || !REPO_NAME.test(parts[1]) || parts[1] === '.' || parts[1] === '..')
-    return {ok: false, message: 'Enter the repository as owner/name, for example owner/repository (no web address).'};
-  return {ok: true, owner: parts[0], name: parts[1], repo: `${parts[0]}/${parts[1]}`};
-}
 
 /** A branch name git would accept; empty means main. */
-export function parseBranch(text, service = 'GitHub') {
+export function parseBranch(text) {
   const value = String(text ?? '').trim() || 'main';
-  if (value.length > 200 || FORBIDDEN_BRANCH.test(value)) return {ok: false, message: `That branch name is not valid. Use the name exactly as ${service} shows it, for example main.`};
+  if (value.length > 200 || FORBIDDEN_BRANCH.test(value)) return {ok: false, message: `That branch name is not valid. Use the name exactly as GitLab shows it, for example main.`};
   return {ok: true, branch: value};
 }
 
@@ -54,17 +44,13 @@ export function parsePaths(text) {
 
 /** The GM's form → {ok, config:{repo, branch, paths}} or {ok:false, message}. */
 export function validateConfig(input) {
-  // 0.116.0: `host: 'gitlab'` takes a GitLab project path (group/project, subgroups allowed); anything else is GitHub as before,
-  // and a GitHub config keeps exactly its old shape (no host key).
-  const gitlab = hostOf(input) === 'gitlab';
-  const repo = gitlab ? parseGitlabRepo(input?.repo) : parseRepo(input?.repo);
+  const repo = parseGitlabRepo(input?.repo);
   if (!repo.ok) return repo;
-  const branch = parseBranch(input?.branch, gitlab ? 'GitLab' : 'GitHub');
+  const branch = parseBranch(input?.branch);
   if (!branch.ok) return branch;
   const paths = parsePaths(Array.isArray(input?.paths) ? input.paths.join('\n') : input?.paths);
   if (!paths.ok) return paths;
-  const config = {repo: repo.repo, branch: branch.branch, paths: paths.paths};
-  return {ok: true, config: gitlab ? {host: 'gitlab', ...config} : config, owner: repo.owner, name: repo.name};
+  return {ok: true, config: {repo: repo.repo, branch: branch.branch, paths: paths.paths}, owner: repo.owner, name: repo.name};
 }
 
 /** Each path segment encoded, so a space or # in a folder name cannot change the request. */
@@ -153,28 +139,7 @@ export function folderFiles(paths, dir) {
 /** Pack manifests are named like pack-manifest.json or manifest_v0.1.json. */
 export const looksLikeManifest = path => /manifest[^/]*\.json$/i.test(path);
 
-/** Errors → {kind, message}. Only our own wording is used; nothing from GitHub's reply and never the token. */
-export function mapGithubError(status, {headers, bodyText = '', what = 'that', now = Date.now()} = {}) {
-  const header = name => { try { return headers?.get?.(name) ?? null; } catch { return null; } };
-  const lower = String(bodyText).toLowerCase();
-  if (status === 401) return {kind: 'token', message: 'GitHub did not accept the token. It may have expired or been revoked. Make a new read-only token on GitHub, then save it here.'};
-  const limited = status === 429 || (status === 403 && (header('x-ratelimit-remaining') === '0' || header('retry-after') !== null || /rate limit|abuse/.test(lower)));
-  if (limited) {
-    const reset = Number(header('x-ratelimit-reset')), retry = Number(header('retry-after'));
-    let when = '';
-    if (Number.isFinite(retry) && retry > 0) when = ` Try again in about ${Math.max(1, Math.ceil(retry))} second${retry > 1 ? 's' : ''}.`;
-    else if (Number.isFinite(reset) && reset * 1000 > now) when = ` Try again after ${new Date(reset * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}.`;
-    return {kind: 'rate', message: `GitHub is limiting requests from this token right now.${when || ' Wait a little and try again.'}`};
-  }
-  if (status === 403) return {kind: 'access', message: 'This token cannot read that repository. Check that it was made for this repository with Contents set to read-only, and that it has not expired.'};
-  if (status === 404) return {kind: 'missing', message: `GitHub could not find ${what}. Check the repository, branch and path. A token without access to a private repository is also shown as not found.`};
-  if (status === 451) return {kind: 'access', message: 'GitHub has blocked access to that content.'};
-  if (status >= 500) return {kind: 'server', message: `GitHub had a problem (error ${status}). Try again in a moment.`};
-  return {kind: 'other', message: `GitHub could not complete the request (error ${status}).`};
-}
 
-/** True when GitHub says the contents API will not return this file's body (over its size limit). */
-export const isTooLarge = (status, bodyText) => status === 403 && /too[\s_-]*large|exceeds the maximum size/i.test(String(bodyText ?? ''));
 
 /** The token shown back to the GM: never the token, only whether one is kept and how it ends. */
 export function maskToken(token) {
@@ -195,22 +160,15 @@ export function cleanToken(text) {
 }
 
 /**
- * Why pasted text cannot be a token, in words that say what was wrong with the TEXT (as opposed to GitHub refusing a real
+ * Why pasted text cannot be a token, in words that say what was wrong with the TEXT (as opposed to GitLab refusing a real
  * token). Empty string when it looks like one. Never repeats the text.
  */
-export function tokenProblem(text, host = 'github') {
+export function tokenProblem(text) {
   const value = cleanToken(text);
-  if (host === 'gitlab') {
-    // 0.116.0: a GitLab token (glpat-…) may contain dots in its newer formats.
-    if (!value) return 'The token box is empty. Paste the token exactly as GitLab showed it.';
-    if (/[^A-Za-z0-9_.-]/.test(value)) return 'The pasted text does not look like a GitLab token: it contains characters a token never has (such as \u2022 or a slash). The box may hold a masked value or a saved password. Paste the token itself.';
-    if (value.length < 20) return `The pasted text does not look like a GitLab token: it is only ${value.length} characters long. A GitLab token starts with glpat- and is longer. It may be a password or a cut-off copy.`;
-    if (value.length > 255) return 'The pasted text does not look like a token: it is too long. Paste only the token.';
-    return '';
-  }
-  if (!value) return 'The token box is empty. Paste the token exactly as GitHub showed it.';
-  if (/[^A-Za-z0-9_-]/.test(value)) return 'The pasted text does not look like a token: it contains characters a GitHub token never has (such as \u2022, a dot or a slash). The box may hold a masked value, a saved password or the wrong text. Clear it and paste the token again.';
-  if (value.length < 20) return `The pasted text does not look like a token: it is only ${value.length} characters long and a GitHub token is longer (a fine-grained token is about 90). It may be a password or a cut-off copy. Clear the box and paste the token again.`;
+  // A GitLab token (glpat-…) may contain dots in its newer formats.
+  if (!value) return 'The token box is empty. Paste the token exactly as GitLab showed it.';
+  if (/[^A-Za-z0-9_.-]/.test(value)) return 'The pasted text does not look like a GitLab token: it contains characters a token never has (such as \u2022 or a slash). The box may hold a masked value or a saved password. Paste the token itself.';
+  if (value.length < 20) return `The pasted text does not look like a GitLab token: it is only ${value.length} characters long. A GitLab token starts with glpat- and is longer. It may be a password or a cut-off copy.`;
   if (value.length > 255) return 'The pasted text does not look like a token: it is too long. Paste only the token.';
   return '';
 }

@@ -1,42 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {fakeGitlab, API} from './fake-gitlab.mjs';
 import fs from 'node:fs';
-import * as gh from '../scripts/github-pull.js';
-import {updateSummary, resolveRelative, parseRepo, validateConfig, mapGithubError, maskToken} from '../scripts/github-paths.js';
+import * as gh from '../scripts/pack-pull.js';
+import {updateSummary, resolveRelative, validateConfig, maskToken} from '../scripts/pack-paths.js';
+import {mapGitlabError, parseGitlabRepo} from '../scripts/gitlab-paths.js';
 import {readSyncInput, joinSyncInputs} from '../scripts/sync-load.js';
-import {githubView} from '../scripts/github-view.js';
+import {pullView as githubView} from '../scripts/pull-view.js';
 
 const GM = {isGM: true}, PLAYER = {isGM: false};
-const TOKEN = 'github_pat_TESTTOKEN0123456789abcdef';
+const TOKEN = 'glpat-TESTTOKEN0123456789abcdefABCDEFGHIJ';
 const C1 = 'a'.repeat(40), C2 = 'b'.repeat(40);
 const sha = n => String(n).padStart(40, '0');
-const mkStore = (init = {}) => { const data = {githubToken: TOKEN, githubConfig: {}, githubPullState: {}, ...init}; return {data, get: k => data[k], set: async (k, v) => { data[k] = v; }}; };
+const mkStore = (init = {}) => { const data = {gitlabToken: TOKEN, githubConfig: {}, githubPullState: {}, ...init}; return {data, get: k => data[k], set: async (k, v) => { data[k] = v; }}; };
 const item = id => JSON.stringify({manifest: {schema_version: 'ag-foundry-import/0.2', package_id: 'PKG-TEST'}, records: [{id, entity_type: 'Item', name: `[TEST] ${id}`}]});
 const CFG = {repo: 'owner/repo', branch: 'main', paths: ['packs/main']};
 
-/** A fake GitHub: files {path: body}, tree entries get sizes; records every call. */
-function fakeGithub(files, {commit = C1, sizes = {}, fail = {}, truncated = false} = {}) {
-  const calls = [];
-  const blobs = new Map(), tree = [];
-  let n = 1;
-  for (const [path, body] of Object.entries(files)) { const s = sha(n++); blobs.set(s, body); tree.push({path, type: 'blob', sha: s, size: sizes[path] ?? body.length}); }
-  const bySha = path => tree.find(t => t.path === path).sha;
-  const res = (status, body, headers = {}) => ({ok: status < 300, status, headers: {get: k => headers[k.toLowerCase()] ?? null}, text: async () => (typeof body === 'string' ? body : JSON.stringify(body)), json: async () => body});
-  const fetch = async (url, opts) => {
-    calls.push({url, opts});
-    const u = new URL(url);
-    const p = decodeURIComponent(u.pathname);
-    for (const [frag, r] of Object.entries(fail)) if (p.includes(frag)) return res(...r);
-    if (/\/commits\//.test(p)) return res(200, commit);
-    if (/\/git\/trees\//.test(p)) return res(200, {truncated, tree});
-    let m = /\/git\/blobs\/([0-9a-f]+)$/.exec(p);
-    if (m) return res(200, blobs.get(m[1]));
-    m = /\/contents\/(.+)$/.exec(p);
-    if (m) { const path = m[1]; if (!(path in files)) return res(404, {}); if ((sizes[path] ?? 0) > 1_000_000) return res(403, {message: 'This file is too large to display; use the blobs API', errors: [{code: 'too_large'}]}); return res(200, files[path]); }
-    return res(404, {});
-  };
-  return {fetch, calls, bySha};
-}
+/** The shared pretend GitLab (0.118.0); `fail` keys are GitLab path fragments. */
+const fakeGithub = (files, {commit = 'a'.repeat(40), fail = {}} = {}) => { const g = fakeGitlab(files, {project: 'owner/repo', commit, fail}); return {...g, bySha: g.shaOf}; };
 const MANIFEST = JSON.stringify({schema: 'ag-alpha-manifest/1', name: 'Main pack', ordered_files: ['L02_b.json', './sub/L01_a.json', '../shared/L03_c.json']});
 const PACK = () => ({
   'packs/main/pack-manifest.json': MANIFEST,
@@ -53,15 +34,15 @@ test('relative paths resolve against the manifest folder and cannot leave the re
   assert.equal(resolveRelative('packs', 'a\\b.json'), null);
 });
 
-test('repository, branch and paths are validated', () => {
-  assert.ok(parseRepo('owner/repo').ok);
-  for (const bad of ['', 'owner', 'https://github.com/o/r', 'o/r/extra', 'o/..', 'o r/x']) assert.equal(parseRepo(bad).ok, false, bad);
+test('project, branch and paths are validated', () => {
+  assert.ok(parseGitlabRepo('owner/repo').ok); assert.ok(parseGitlabRepo('group/sub/project').ok, 'GitLab subgroups');
+  for (const bad of ['', 'owner', 'https://gitlab.com/o/r', 'o/..', 'o r/x', 'o/r.git']) assert.equal(parseGitlabRepo(bad).ok, false, bad);
   assert.equal(validateConfig({repo: 'o/r', branch: 'a..b', paths: 'x'}).ok, false);
   assert.equal(validateConfig({repo: 'o/r', branch: '', paths: '../x'}).ok, false);
   assert.deepEqual(validateConfig({repo: 'o/r', branch: '', paths: 'a/b\n\n/a/b/'}).config, {repo: 'o/r', branch: 'main', paths: ['a/b']});
 });
 
-test('find packs: manifest discovery, ordering and relative resolution; token only goes to api.github.com', async () => {
+test('find packs: manifest discovery, ordering and relative resolution; token only goes to gitlab.com/api/v4', async () => {
   const g = fakeGithub(PACK());
   const r = await gh.findPacks(GM, {store: mkStore(), fetch: g.fetch, config: CFG});
   assert.ok(r.ok, r.message);
@@ -69,10 +50,10 @@ test('find packs: manifest discovery, ordering and relative resolution; token on
   assert.equal(r.packs.length, 1);
   assert.deepEqual(r.packs[0].files.map(f => f.path), ['packs/main/L02_b.json', 'packs/main/sub/L01_a.json', 'packs/shared/L03_c.json']);
   for (const c of g.calls) {
-    assert.ok(c.url.startsWith('https://api.github.com/'), c.url);
+    assert.ok(c.url.startsWith(`${API}/`), c.url);
     assert.equal(c.opts.headers.Authorization, `Bearer ${TOKEN}`);
   }
-  assert.ok(g.calls.some(c => c.opts.headers.Accept === 'application/vnd.github.raw+json'));
+  assert.ok(g.calls.some(c => /\/repository\/blobs\/[0-9a-f]{40}\/raw$/.test(c.url)), 'files are read by blob id');
 });
 
 test('pull reads files in manifest order, at one commit, and they reach Sync input unchanged', async () => {
@@ -82,7 +63,7 @@ test('pull reads files in manifest order, at one commit, and they reach Sync inp
   const r = await gh.pullPacks(GM, {store, fetch: g.fetch, config: CFG, manifestPaths: ['packs/main/pack-manifest.json'], onProgress: e => seen.push(e)});
   assert.ok(r.ok, r.message);
   assert.deepEqual(r.files.map(f => f.path), ['packs/main/L02_b.json', 'packs/main/sub/L01_a.json', 'packs/shared/L03_c.json']);
-  assert.ok(g.calls.filter(c => /\/contents\//.test(c.url)).every(c => c.url.includes(`ref=${C1}`)));
+  assert.ok(g.calls.filter(c => /\/repository\/tree/.test(c.url)).every(c => c.url.includes(`ref=${C1}`)), 'listed at the pulled commit; blobs are fixed by id');
   assert.ok(seen.some(e => e.status === 'done'));
   const made = gh.syncFiles(GM, {files: r.files});
   const inputs = [];
@@ -95,47 +76,33 @@ test('pull reads files in manifest order, at one commit, and they reach Sync inp
   assert.deepEqual(joined.sources[0].payload, JSON.parse(files['packs/main/L02_b.json']));
 });
 
-test('files over 1 MB use the blobs API; a too-large answer from contents falls back to it', async () => {
-  const files = PACK();
-  const g = fakeGithub(files, {sizes: {'packs/main/L02_b.json': 2_000_000, 'packs/main/sub/L01_a.json': 500_000}});
-  // the second is under the threshold in the tree but contents says too large
-  const g2 = fakeGithub(files, {sizes: {'packs/main/sub/L01_a.json': 1_200_000}});
-  const a = await gh.pullPacks(GM, {store: mkStore(), fetch: g.fetch, config: CFG, manifestPaths: ['packs/main/pack-manifest.json']});
-  assert.ok(a.ok, a.message);
-  assert.ok(g.calls.some(c => /\/git\/blobs\//.test(c.url) && c.opts.headers.Accept === 'application/vnd.github.raw+json'));
-  assert.ok(!g.calls.some(c => /contents\/packs\/main\/L02_b/.test(c.url)));
-  const b = await gh.pullPacks(GM, {store: mkStore(), fetch: g2.fetch, config: CFG, manifestPaths: ['packs/main/pack-manifest.json']});
-  assert.ok(b.ok, b.message);
-  assert.equal(b.files.find(f => f.path.endsWith('L01_a.json')).body, files['packs/main/sub/L01_a.json']);
-});
-
 test('concurrency never exceeds four', async () => {
   const names = Array.from({length: 12}, (_, i) => `f${i}.json`);
   const files = {'packs/main/pack-manifest.json': JSON.stringify({schema: 'ag-alpha-manifest/1', ordered_files: names})};
   for (const n of names) files[`packs/main/${n}`] = item(`MAT-${n}`);
   const g = fakeGithub(files);
   let live = 0, peak = 0;
-  const wrapped = async (url, o) => { const contents = /\/contents\/packs\/main\/f/.test(url); if (contents) { live++; peak = Math.max(peak, live); await new Promise(r => setTimeout(r, 5)); } try { return await g.fetch(url, o); } finally { if (contents) live--; } };
+  const wrapped = async (url, o) => { const contents = /\/repository\/blobs\//.test(url); if (contents) { live++; peak = Math.max(peak, live); await new Promise(r => setTimeout(r, 5)); } try { return await g.fetch(url, o); } finally { if (contents) live--; } };
   const r = await gh.pullPacks(GM, {store: mkStore(), fetch: wrapped, config: CFG, manifestPaths: ['packs/main/pack-manifest.json'], concurrency: 99});
   assert.ok(r.ok);
   assert.ok(peak <= 4 && peak > 1, `peak ${peak}`);
 });
 
 test('errors are mapped to plain language and never contain the token', async () => {
-  const cases = [[401, /did not accept the token/], [403, /cannot read that repository/], [404, /could not find/], [500, /GitHub had a problem/]];
+  const cases = [[401, /did not accept the token/], [403, /may not do that/], [404, /could not find/], [500, /GitLab had a problem/]];
   for (const [status, re] of cases) {
-    const g = fakeGithub(PACK(), {fail: {'/commits/': [status, {message: `bad ${TOKEN}`}]}});
+    const g = fakeGithub(PACK(), {fail: {'/repository/branches/': [status, {message: `bad ${TOKEN}`}]}});
     const r = await gh.findPacks(GM, {store: mkStore(), fetch: g.fetch, config: CFG});
     assert.equal(r.ok, false);
     assert.match(r.message, re);
     assert.ok(!JSON.stringify(r).includes(TOKEN));
   }
-  const limited = mapGithubError(403, {headers: {get: k => ({'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(Math.floor(Date.now() / 1000) + 600)})[k] ?? null}});
+  const limited = mapGitlabError(429, {headers: {get: k => ({'ratelimit-reset': String(Math.floor(Date.now() / 1000) + 600)})[k] ?? null}});
   assert.equal(limited.kind, 'rate');
   assert.match(limited.message, /limiting requests/);
   const offline = await gh.findPacks(GM, {store: mkStore(), fetch: async () => { throw new TypeError('Failed to fetch'); }, config: CFG});
-  assert.match(offline.message, /Could not reach GitHub/);
-  const noToken = await gh.findPacks(GM, {store: mkStore({githubToken: ''}), fetch: async () => { throw new Error('should not be called'); }, config: CFG});
+  assert.match(offline.message, /Could not reach GitLab/);
+  const noToken = await gh.findPacks(GM, {store: mkStore({gitlabToken: ''}), fetch: async () => { throw new Error('should not be called'); }, config: CFG});
   assert.match(noToken.message, /token/i);
 });
 
@@ -150,7 +117,7 @@ test('a missing file stops the pull and nothing is handed to Sync', async () => 
 });
 
 test('a bad token mid-pull stops everything with one message', async () => {
-  const g = fakeGithub(PACK(), {fail: {'/contents/packs/main/L02_b': [401, {}]}});
+  const g = fakeGithub(PACK(), {fail: {['/repository/blobs/' + '2'.padStart(40, '0')]: [401, {}]}});
   const r = await gh.pullPacks(GM, {store: mkStore(), fetch: g.fetch, config: CFG, manifestPaths: ['packs/main/pack-manifest.json']});
   assert.equal(r.ok, false);
   assert.equal(r.kind, 'token');
@@ -159,7 +126,7 @@ test('a bad token mid-pull stops everything with one message', async () => {
 test('cancel stops the pull and sends nothing', async () => {
   const g = fakeGithub(PACK());
   const ac = new AbortController();
-  const r = await gh.pullPacks(GM, {store: mkStore(), fetch: async (u, o) => { if (/contents\/packs\/main\/L/.test(u)) ac.abort(); return g.fetch(u, o); }, signal: ac.signal, config: CFG, manifestPaths: ['packs/main/pack-manifest.json']});
+  const r = await gh.pullPacks(GM, {store: mkStore(), fetch: async (u, o) => { if (u.includes('/repository/blobs/' + '2'.padStart(40, '0'))) ac.abort(); return g.fetch(u, o); }, signal: ac.signal, config: CFG, manifestPaths: ['packs/main/pack-manifest.json']});
   assert.equal(r.ok, false);
   assert.ok(r.cancelled);
   assert.deepEqual(r.files, []);
@@ -190,7 +157,7 @@ test('change detection: up to date, changed files per pack line, and no request 
   // same file contents keep SHAs only if the fake numbers them the same: only L02_b's body differs, so SHAs are identical by position;
   // force a difference by renumbering that file's sha
   const tree = edited;
-  const r2 = await gh.checkForUpdates(GM, {store, fetch: async (u, o) => { const res = await g2.fetch(u, o); if (/git\/trees/.test(u)) { const body = await res.json(); body.tree = body.tree.map(t => t.path.endsWith('L02_b.json') ? {...t, sha: sha(99)} : t); return {...res, json: async () => body}; } return res; }, config: CFG});
+  const r2 = await gh.checkForUpdates(GM, {store, fetch: async (u, o) => { const res = await g2.fetch(u, o); if (/repository\/tree/.test(u)) { const body = await res.json(); const tree = body.map(t => t.path.endsWith('L02_b.json') ? {...t, id: sha(99)} : t); return {...res, json: async () => tree}; } return res; }, config: CFG});
   assert.ok(r2.ok);
   assert.equal(r2.upToDate, false);
   assert.equal(r2.changed, 1);
@@ -200,9 +167,9 @@ test('change detection: up to date, changed files per pack line, and no request 
 test('token, settings and pull state are client scope; the token is masked and removable', async () => {
   const main = fs.readFileSync(new URL('../scripts/main.js', import.meta.url), 'utf8');
   for (const key of ['token', 'config', 'state'])
-    assert.match(main, new RegExp(`github\\.GITHUB_SETTINGS\\.${key},\\{[^}]*scope:"client"`));
-  assert.doesNotMatch(main, /GITHUB_SETTINGS[^\n]*scope:"world"/);
-  const store = mkStore({githubToken: ''});
+    assert.match(main, new RegExp(`github\\.PULL_SETTINGS\\.${key},\\{[^}]*scope:"client"`));
+  assert.doesNotMatch(main, /PULL_SETTINGS[^\n]*scope:"world"/);
+  const store = mkStore({gitlabToken: ''});
   assert.equal((await gh.saveToken(GM, {store, token: 'short'})).ok, false);
   const saved = await gh.saveToken(GM, {store, token: TOKEN});
   assert.ok(saved.ok);
@@ -214,7 +181,7 @@ test('token, settings and pull state are client scope; the token is masked and r
   assert.match(html, /Remove token…/);
   assert.match(html, /this device only/);
   assert.ok((await gh.removeToken(GM, {store})).ok);
-  assert.equal(store.data.githubToken, '');
+  assert.equal(store.data.gitlabToken, '');
 });
 
 test('the token is never logged', async () => {
@@ -222,11 +189,11 @@ test('the token is never logged', async () => {
   const orig = {log: console.log, warn: console.warn, error: console.error};
   for (const k of Object.keys(orig)) console[k] = (...a) => seen.push(a.join(' '));
   try {
-    await gh.findPacks(GM, {store: mkStore(), fetch: fakeGithub(PACK(), {fail: {'/trees/': [403, {}]}}).fetch, config: CFG});
+    await gh.findPacks(GM, {store: mkStore(), fetch: fakeGithub(PACK(), {fail: {'/repository/tree': [403, {}]}}).fetch, config: CFG});
     await gh.pullPacks(GM, {store: mkStore(), fetch: async () => { throw new TypeError('x'); }, config: CFG, manifestPaths: ['a.json']});
   } finally { Object.assign(console, orig); }
   assert.ok(!seen.join('\n').includes(TOKEN));
-  assert.doesNotMatch(fs.readFileSync(new URL('../scripts/github-pull.js', import.meta.url), 'utf8'), /console\./);
+  assert.doesNotMatch(fs.readFileSync(new URL('../scripts/pack-pull.js', import.meta.url), 'utf8'), /console\./);
 });
 
 test('every exported function refuses a non-GM before any request or write', async () => {
@@ -249,6 +216,6 @@ test('the section is wired into the Import tab without startup requests', () => 
   const hbs = fs.readFileSync(new URL('../templates/manager.hbs', import.meta.url), 'utf8');
   assert.match(hbs, /\{\{\{githubHtml\}\}\}/);
   assert.match(main, /case "gh-pull"/);
-  assert.doesNotMatch(fs.readFileSync(new URL('../scripts/github-pull.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('../scripts/github-paths.js', import.meta.url), 'utf8'), /\beval\(|new Function|robbmcgaw|ashen-gate-supplement/);
-  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.117.0');
+  assert.doesNotMatch(fs.readFileSync(new URL('../scripts/pack-pull.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('../scripts/pack-paths.js', import.meta.url), 'utf8'), /\beval\(|new Function|robbmcgaw|ashen-gate-supplement/);
+  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.118.0');
 });

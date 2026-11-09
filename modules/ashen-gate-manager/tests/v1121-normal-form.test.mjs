@@ -170,7 +170,7 @@ test('B8: Save as layer, Save as mood and Apply to scene are disabled with a rea
 });
 
 test('B10: Sync text names no person and no sandbox pack', () => {
-  for (const file of ['../scripts/sync-view.js', '../scripts/main.js', '../scripts/github-view.js', '../README.md']) {
+  for (const file of ['../scripts/sync-view.js', '../scripts/main.js', '../scripts/pull-view.js', '../README.md']) {
     const text = read(file);
     assert.doesNotMatch(text, /for Robb's pack|main and sandbox|the sandbox ZIP|a main pack and a sandbox pack|a separate sandbox pack/, file);
   }

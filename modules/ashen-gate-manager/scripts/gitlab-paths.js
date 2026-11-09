@@ -1,20 +1,13 @@
 /**
- * GitLab (0.116.0): the pure helpers Pull from GitLab and Back up world to GitLab share. Nothing here touches the network, a
- * setting or a document. GitLab is a second service next to GitHub: a saved setting without `host: 'gitlab'` still means
- * GitHub, and each service keeps its own token, so a token is only ever sent to the service it was made for.
+ * GitLab (0.116.0; the only service since 0.118.0): the pure helpers Pull from GitLab and Back up world to GitLab share.
+ * Nothing here touches the network, a setting or a document.
  */
 export const GITLAB_API = 'https://gitlab.com/api/v4';
 export const GITLAB_WEB = 'https://gitlab.com';
-export const HOSTS = Object.freeze(['gitlab', 'github']);
-/**
- * The service a saved or typed setting names. An explicit host wins. A setting with a repository but no host was saved before
- * 0.116.0 and is GitHub; a setting with nothing in it (a new device) is GitLab.
- */
-export const hostOf = config => {
-  if (config?.host === 'gitlab' || config?.host === 'github') return config.host;
-  return String(config?.repo ?? '').trim() ? 'github' : 'gitlab';
-};
-export const hostName = host => (host === 'gitlab' ? 'GitLab' : 'GitHub');
+/** The campaign repository's GitHub name (before 2026-11-09) and its GitLab home. A setting saved with the old name reads as the new one. */
+export const OLD_GITHUB_REPO = 'robbmcgaw/ashen-gate-supplement';
+export const CAMPAIGN_PROJECT = 'ashen-gate-group/ashen-gate-supplement';
+export const migrateRepo = repo => (String(repo ?? '').trim() === OLD_GITHUB_REPO ? CAMPAIGN_PROJECT : String(repo ?? ''));
 
 const SEGMENT = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,254}$/;
 /** "group/project" or "group/subgroup/project" → {ok, repo} or {ok:false, message}. A web address, a space or ".git" is refused. */
