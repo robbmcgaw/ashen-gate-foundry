@@ -471,3 +471,10 @@ test('scenario: the GM\'s camp card states the real time of Research and Craftin
   assert.doesNotMatch(camp.html(), /Extended proposed by the player/);
   assert.match(campHtml(camp.context()), /Extended set by the GM when approving/);
 });
+
+test('camp panels let a row\'s buttons wrap below its text (the GM drawer squeezed titles to a few letters a line)', async () => {
+  const {readFile} = await import('node:fs/promises');
+  const css = await readFile(new URL('../styles/downtime.css', import.meta.url), 'utf8');
+  assert.match(css, /\.agdt-camp-pop \.ag-row\{flex-wrap:wrap\}/);
+  assert.match(css, /\.agdt-camp-pop \.ag-row__main\{flex:1 1 14rem\}/);
+});
