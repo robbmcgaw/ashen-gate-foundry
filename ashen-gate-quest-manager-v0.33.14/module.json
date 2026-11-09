@@ -1,0 +1,36 @@
+{
+  "id": "ashen-gate-quest-manager",
+  "title": "Ashen Gate | Quest Log",
+  "description": "Quest Log: quests, work orders and contracts with Party and Individual logs, a session journal, rewards, and GM-controlled reveal and progress.",
+  "version": "0.33.14",
+  "authors": [
+    {
+      "name": "Ashen Gate project"
+    }
+  ],
+  "compatibility": {
+    "minimum": "14"
+  },
+  "esmodules": [
+    "scripts/main.mjs"
+  ],
+  "styles": [
+    "styles/ag-ui.css",
+    "styles/quest.css"
+  ],
+  "socket": true,
+  "relationships": {
+    "systems": [
+      {
+        "id": "dnd5e",
+        "type": "system",
+        "compatibility": {
+          "minimum": "5"
+        }
+      }
+    ]
+  },
+  "url": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry",
+  "manifest": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-quest-manager/module.json",
+  "download": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/releases/ashen-gate-quest-manager-v0.33.14/ashen-gate-quest-manager.zip"
+}

@@ -1,0 +1,27 @@
+{
+  "id": "ashen-gate-skill-trees",
+  "title": "Ashen Gate | Skill Trees",
+  "description": "Independent Skill Trees for Professions, Cinders and future progression. Each node is a world perk; unlocking adds the perk to the character sheet (refund removes it). The GM can switch player access on or off.",
+  "version": "0.29.3",
+  "authors": [
+    {
+      "name": "Ashen Gate project"
+    }
+  ],
+  "compatibility": {
+    "minimum": "14",
+    "maximum": "14"
+  },
+  "esmodules": [
+    "scripts/main.js"
+  ],
+  "styles": [
+    "styles/ag-ui.css",
+    "styles/trees.css"
+  ],
+  "socket": true,
+  "readme": "README.md",
+  "url": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry",
+  "manifest": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-skill-trees/module.json",
+  "download": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/releases/ashen-gate-skill-trees-v0.29.3/ashen-gate-skill-trees.zip"
+}
