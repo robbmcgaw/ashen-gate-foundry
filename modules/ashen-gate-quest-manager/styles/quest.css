@@ -293,3 +293,8 @@
 .agb-row__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--ag-space-1); padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; font-weight: 400; text-align: left; }
 .agb-row__main:hover:not(:disabled) { background: transparent; }
 .agb-form { display: flex; flex-direction: column; gap: var(--ag-space-3); }
+/* 0.34.0: a quest's name folds its objectives in the tracker overlay. */
+.agq-tracker__toggle { display: flex; align-items: flex-start; gap: var(--ag-space-1); flex: 1 1 auto; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.agq-tracker__toggle > i { margin-top: 0.2em; width: 1em; flex: none; }
+.agq-tracker__toggle > span { display: flex; flex-direction: column; min-width: 0; }
+.agq-tracker__toggle:focus-visible { outline: 2px solid var(--ag-focus); outline-offset: 2px; }

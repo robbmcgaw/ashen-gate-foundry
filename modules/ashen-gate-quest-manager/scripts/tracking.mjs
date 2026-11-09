@@ -19,6 +19,8 @@ export function overlayState(raw){
  const input=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};
  const out={opacity:clampOpacity(input.opacity)};
  if(Number.isFinite(input.left)&&Number.isFinite(input.top)){out.left=Math.round(input.left);out.top=Math.round(input.top);}
+ // 0.34.0: quests whose objectives this user folded away in the overlay (kept once set, even empty, so a save replaces the old list).
+ if(Array.isArray(input.collapsed))out.collapsed=[...new Set(input.collapsed.filter(validTrackedId))].slice(0,100);
  return out;
 }
 /** Keeps a box of `size` fully on a screen of `screen` (both {width,height}); a box bigger than the screen sits at 0. */

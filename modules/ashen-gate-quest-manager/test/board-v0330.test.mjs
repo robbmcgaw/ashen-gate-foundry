@@ -298,7 +298,7 @@ test('GM markup: empty state, and the order buttons are offered only while the l
 test('version strings agree: module.json, download URL, CHANGELOG, README',()=>{
  const dir=new URL('..',import.meta.url),read=f=>fs.readFileSync(new URL(f,dir),'utf8');
  const m=JSON.parse(read('module.json'));
- assert.equal(m.version,'0.33.15');assert.match(m.download,/ashen-gate-quest-manager-v0\.33\.15\/ashen-gate-quest-manager\.zip$/);
+ assert.equal(m.version,'0.34.0');assert.match(m.download,/ashen-gate-quest-manager-v0\.34\.0\/ashen-gate-quest-manager\.zip$/);
  assert.match(read('CHANGELOG.md'),/^## 0\.33\.8 /m);assert.match(read('CHANGELOG.md'),/^## 0\.33\.1 /m);assert.match(read('CHANGELOG.md'),/^## 0\.33\.0 /m);assert.match(read('README.md'),/Bounty Board \(0\.33\.0\)/);assert.match(read('README.md'),/ag-bounty-board\/1/);
- assert.match(read('scripts/main.mjs'),/const VERSION='0\.33\.15'/);
+ assert.match(read('scripts/main.mjs'),/const VERSION='0\.34\.0'/);
 });

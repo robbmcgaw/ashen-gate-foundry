@@ -1,3 +1,7 @@
+## 0.34.0 — 2026-11-09
+
+- **Fold a quest in the objectives overlay.** Click a quest's name in the Tracked objectives overlay to hide its objectives; while folded it shows how many are done. Click again to open it. Each person's overlay remembers which quests they folded.
+
 ## 0.33.15 — 2026-11-09
 
 - **Help rewritten.** Short sections named after what you do, with steps as lists and the same names as the buttons on screen. Players see only their own steps; GM-only parts are marked or left out of the player version, and the how-it-works detail is at the end.

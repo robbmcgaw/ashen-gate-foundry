@@ -33,7 +33,7 @@ import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const cardsMatching=(cards,search)=>cards.filter(c=>matchesCard(c,search)).length;
 
-const VERSION='0.33.15';
+const VERSION='0.34.0';
 let instance=null;
 let objectiveConsumer=null;
 let questDefinitionReader=null;
@@ -464,6 +464,7 @@ class QuestLogApplication extends Base {
     'Tick <em>Track</em> on a quest to show it in your objectives overlay.',
     '<em>Show objectives overlay</em> (right of the toolbar) shows or hides it.',
     'Drag the overlay by its header to move it. The slider fades its background (the text stays solid). The minus button by a quest stops tracking it.',
+    'Click a quest\'s name to fold its objectives away (it then shows how many are done); click again to open them. The overlay remembers this for you.',
     '<em>Open Quest Log</em> in its header opens this window.',
     'Its place and fade are kept for you only.']),
    sec('Journal: session notes',[
@@ -1024,10 +1025,14 @@ function renderTracker(){
  el.setAttribute('aria-label','Tracked quest objectives');
  const mark=o=>o.complete?' <i class="fa-solid fa-check" role="img" aria-label="Complete"></i>':o.failed?' <i class="fa-solid fa-xmark" role="img" aria-label="Failed"></i>':'';
  const fade='Overlay background (only for you): 100% solid, 0% see-through. Text stays solid.';
- el.innerHTML=`<header class="agq-tracker__head"${tipAttr('Drag to move')}><strong>Tracked objectives</strong><span class="agq-tracker__tools"><button type="button" class="ag-btn ag-btn--ghost ag-btn--icon agq-tracker__open" data-open-log${trackerTip('Open Quest Log')}><i class="fa-solid fa-scroll" aria-hidden="true"></i></button><label class="agq-tracker__fade"${tipAttr(fade)}><i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i><input type="range" min="0" max="100" step="5" value="${prefs.opacity}" data-overlay-opacity aria-label="${E(fade)}"></label><button type="button" class="ag-btn ag-btn--ghost ag-btn--icon agq-tracker__close" data-hide-tracker${trackerTip('Hide objectives overlay')}><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></span></header><div class="agq-tracker__body">${views.length?views.map(v=>`<section data-quest="${E(v.id)}"><div class="agq-tracker__quest"><span><strong>${E(v.name)}</strong><small>${E(v.status)}</small></span><button type="button" class="ag-btn ag-btn--ghost ag-btn--icon ag-btn--sm" data-untrack="${E(v.id)}"${trackerTip(`Stop tracking ${v.name}`)}><i class="fa-solid fa-circle-minus" aria-hidden="true"></i></button></div><ul>${v.objectives.map(o=>`<li class="${o.complete?'is-complete':o.failed?'is-failed':''}">${E(o.goal)}${mark(o)}</li>`).join('')||'<li>No revealed objectives</li>'}</ul></section>`).join(''):'<p>No tracked quests are currently visible to you.</p>'}</div>`;
+ // 0.34.0: a quest's name folds its objectives away (only for you; remembered with the overlay's place and fade).
+ const collapsed=new Set(prefs.collapsed??[]),folded=v=>collapsed.has(v.id);
+ el.innerHTML=`<header class="agq-tracker__head"${tipAttr('Drag to move')}><strong>Tracked objectives</strong><span class="agq-tracker__tools"><button type="button" class="ag-btn ag-btn--ghost ag-btn--icon agq-tracker__open" data-open-log${trackerTip('Open Quest Log')}><i class="fa-solid fa-scroll" aria-hidden="true"></i></button><label class="agq-tracker__fade"${tipAttr(fade)}><i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i><input type="range" min="0" max="100" step="5" value="${prefs.opacity}" data-overlay-opacity aria-label="${E(fade)}"></label><button type="button" class="ag-btn ag-btn--ghost ag-btn--icon agq-tracker__close" data-hide-tracker${trackerTip('Hide objectives overlay')}><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></span></header><div class="agq-tracker__body">${views.length?views.map(v=>`<section data-quest="${E(v.id)}"${folded(v)?' class="is-collapsed"':''}><div class="agq-tracker__quest"><button type="button" class="agq-tracker__toggle" data-collapse-quest="${E(v.id)}" aria-expanded="${folded(v)?'false':'true'}" aria-controls="agq-tr-${E(v.id)}"${trackerTip(folded(v)?`Show the objectives of ${v.name}`:`Hide the objectives of ${v.name}`)}><i class="fa-solid fa-chevron-${folded(v)?'right':'down'}" aria-hidden="true"></i><span><strong>${E(v.name)}</strong><small>${E(v.status)}${folded(v)?` · ${v.objectives.filter(o=>o.complete).length} of ${v.objectives.length} done`:''}</small></span></button><button type="button" class="ag-btn ag-btn--ghost ag-btn--icon ag-btn--sm" data-untrack="${E(v.id)}"${trackerTip(`Stop tracking ${v.name}`)}><i class="fa-solid fa-circle-minus" aria-hidden="true"></i></button></div><ul id="agq-tr-${E(v.id)}"${folded(v)?' hidden':''}>${v.objectives.map(o=>`<li class="${o.complete?'is-complete':o.failed?'is-failed':''}">${E(o.goal)}${mark(o)}</li>`).join('')||'<li>No revealed objectives</li>'}</ul></section>`).join(''):'<p>No tracked quests are currently visible to you.</p>'}</div>`;
  const after=()=>instance?.rendered&&instance.render();
  el.querySelector('[data-open-log]')?.addEventListener('click',()=>open().catch(notifyError));
  el.querySelector('[data-hide-tracker]')?.addEventListener('click',()=>changeTracking({visible:false}).then(after).catch(notifyError));
+ for(const b of el.querySelectorAll?.('[data-collapse-quest]')??[])b.addEventListener('click',()=>{const id=b.dataset.collapseQuest,now=new Set(overlayPrefs().collapsed??[]);if(now.has(id))now.delete(id);else now.add(id);
+  saveOverlay({collapsed:[...now]}).then(()=>{renderTracker();document.querySelector?.(`#ag-quest-objectives-overlay [data-collapse-quest="${id}"]`)?.focus?.();}).catch(notifyError);});
  for(const b of el.querySelectorAll?.('[data-untrack]')??[])b.addEventListener('click',()=>changeTracking({ids:trackedIds().filter(x=>x!==b.dataset.untrack)}).then(after).catch(notifyError));
  const slider=el.querySelector?.('[data-overlay-opacity]');
  slider?.addEventListener?.('input',()=>fadeTracker(el,slider.value));
