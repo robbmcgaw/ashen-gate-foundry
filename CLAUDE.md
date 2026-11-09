@@ -7,20 +7,23 @@ Foundry VTT **V14** (Stable 9, build 367) hosted on **The Forge**, system **dnd5
 1. Robb describes a feature or bug in chat.
 2. Work on a branch, keep the change focused on what was asked. Don't invent mechanics or rules content — ask.
 3. Bump the module's version (see below), add a short CHANGELOG entry, run `node scripts/check.mjs <module-id>`.
-4. Merge to `main` when Robb asks (or open a PR if he wants to review). The Release workflow publishes it; Robb clicks update in Forge and tests.
+4. Merge to `main` when Robb asks (or open a merge request if he wants to review), then run `scripts/release.sh` on `main` and push `main`, `releases` and the new tags to GitLab. Robb clicks update in Forge and tests.
 5. Iterate on his feedback.
 
-No work queues, handoff docs, delivery receipts, evidence files, SHA files or per-version READMEs. Git history and GitHub Releases are the record.
+No work queues, handoff docs, delivery receipts, evidence files, SHA files or per-version READMEs. Git history, the `<id>-v<version>` tags and the `releases` branch are the record.
 
 ## Versioning — a bump touches these places
-- `module.json`: `version` **and** the `download` URL (`.../releases/download/<id>-v<version>/<id>.zip`). `scripts/check.mjs` fails if they disagree.
+- `module.json`: `version` **and** the `download` URL (`https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/releases/<id>-v<version>/<id>.zip`). `scripts/check.mjs` fails if they disagree.
 - Some modules also hard-code the version in code/tests (e.g. `const VERSION=` in scripts, header text in templates, `assert.equal(...version, 'x.y.z')` in tests). Search the module for the old version string and update them all.
 - Patch for fixes, minor for features. Never re-release an existing version.
 - **The suite is pre-release: every module stays on 0.x.** Never introduce a 1.x version. Locations was renumbered from 1.18.0 to 0.18.0 (its 1.x tags stay as history; never reuse a tag). `scripts/check.mjs` fails on a non-0.x version, on a `module.json` relationship pinning an Ashen Gate module at 1.x, and on code that compares a Locations version: partners feature-detect its API instead.
-- **Reinstalling Locations after the renumber** (Foundry won't offer a lower number as an update): Forge → Setup → Add-on Modules → uninstall *Ashen Gate | Locations* → Install Module → Manifest URL `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-locations/module.json` → Install → launch the world and enable Locations in Manage Modules. World data (locations, routes, pins, Party Notes) lives in the world and is kept.
+- **Reinstalling Locations after the renumber** (Foundry won't offer a lower number as an update): Forge → Setup → Add-on Modules → uninstall *Ashen Gate | Locations* → Install Module → Manifest URL `https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-locations/module.json` → Install → launch the world and enable Locations in Manage Modules. World data (locations, routes, pins, Party Notes) lives in the world and is kept.
+
+## Hosting (since 2026-11-09)
+The repos live on GitLab (`gitlab.com/ashen-gate-group`); the old GitHub account is suspended, so never push or link there. Forge reads each `module.json` from `main` and downloads the zip from the `releases` branch, both as raw file URLs of this public project. `scripts/release.sh` builds the zips; there is no CI release job.
 
 ## Public repo
-This repo is public (so Forge can read the manifest URLs). Never put setting spoilers, campaign notes or GM-secret content here — test data must be synthetic (`[TEST]`-style names). Design/setting material lives in the private `robbmcgaw/ashen-gate-supplement` repo (read it for rules/design context when needed; its `governance/` process docs are historical, don't follow them).
+This repo is public (so Forge can read the manifest URLs). Never put setting spoilers, campaign notes or GM-secret content here — test data must be synthetic (`[TEST]`-style names). Design/setting material lives in the private `ashen-gate-group/ashen-gate-supplement` GitLab repo (read it for rules/design context when needed; its `governance/` process docs are historical, don't follow them).
 
 ## Module rules worth keeping
 - **Independent modules.** Each keeps its own id, settings/flag namespace and public API (`game.modules.get(id)?.api`). Missing optional partners (including General Manager) must never stop a module from opening. Feature-detect, don't reach into another module's internals.

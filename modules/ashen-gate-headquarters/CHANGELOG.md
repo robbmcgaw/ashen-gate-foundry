@@ -1,3 +1,7 @@
+## 0.21.1 — 2026-11-09
+
+Updates now come from GitLab: the manifest and download addresses point at `gitlab.com/ashen-gate-group/ashen-gate-foundry`. Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.
+
 ## 0.21.0 — 2026-11-06
 
 **Decorations are their own thing, not facilities.** A decoration is a cosmetic object players place in their rooms for fun: a name, a short description, an optional image, optional GM-only notes, and nothing else (no stages, upkeep, staff, slots, placement rules or links). It is a record type of its own (`entity_type: "Decoration"`, id `FAC-DECOR-*`), and the facility catalog and the old art images are now one concept.

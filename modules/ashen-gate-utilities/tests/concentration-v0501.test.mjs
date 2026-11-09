@@ -1,4 +1,4 @@
-// 0.50.1: Concentrating comes off through dnd5e's Actor#endConcentration. Foundry's toggleStatusEffect only finds an effect
+// 0.50.2: Concentrating comes off through dnd5e's Actor#endConcentration. Foundry's toggleStatusEffect only finds an effect
 // with the status's fixed id; the effect dnd5e makes when a spell is cast has a random one (live dnd5e 6.0.6), so the toggle
 // changed nothing and Utilities said "still on". Mocked Foundry: proves the logic, not the live window.
 import test from 'node:test';

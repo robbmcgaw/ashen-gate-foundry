@@ -21,7 +21,7 @@ import { runUiLint } from './ui-lint.mjs';
 import { locationsVersionCompare, relationshipProblems } from './version-rules.mjs';
 import { ownLookProblems } from './appearance-rules.mjs';
 
-const REPO = 'robbmcgaw/ashen-gate-foundry';
+const REPO_URL = 'https://gitlab.com/ashen-gate-group/ashen-gate-foundry';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const modulesDir = path.join(root, 'modules');
 const wanted = process.argv.slice(2);
@@ -63,8 +63,8 @@ for (const id of ids) {
     for (const problem of ownLookProblems(manifest, readme)) fail(id, problem);
   }
   const expected = {
-    manifest: `https://raw.githubusercontent.com/${REPO}/main/modules/${id}/module.json`,
-    download: `https://github.com/${REPO}/releases/download/${id}-v${v}/${id}.zip`,
+    manifest: `${REPO_URL}/-/raw/main/modules/${id}/module.json`,
+    download: `${REPO_URL}/-/raw/releases/${id}-v${v}/${id}.zip`,
   };
   for (const [key, url] of Object.entries(expected)) {
     if (manifest[key] !== url) fail(id, `${key} should be ${url}`);

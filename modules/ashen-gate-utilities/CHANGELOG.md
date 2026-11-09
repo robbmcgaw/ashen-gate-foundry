@@ -1,3 +1,7 @@
+## 0.50.2 — 2026-11-09
+
+Updates now come from GitLab: the manifest and download addresses point at `gitlab.com/ashen-gate-group/ashen-gate-foundry`. Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.
+
 ## 0.50.1 — 2026-11-06
 
 Fix: removing **Concentrating** from the Conditions window (or the overlay, or on a player's request) no longer fails with "Concentrating is still on <name>: another effect or module keeps it".

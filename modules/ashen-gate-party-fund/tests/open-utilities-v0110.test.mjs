@@ -1,4 +1,4 @@
-// 0.2.0 The empty state has an "Open Utilities…" button when Utilities' optional GM-only api.openTab exists and the GM can use it.
+// 0.2.1 The empty state has an "Open Utilities…" button when Utilities' optional GM-only api.openTab exists and the GM can use it.
 // Mocked Foundry globals: proves the markup and the feature detection, not the live window.
 import test from 'node:test';
 import assert from 'node:assert/strict';

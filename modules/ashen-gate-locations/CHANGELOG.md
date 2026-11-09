@@ -1,3 +1,7 @@
+## 0.58.9 — 2026-11-09
+
+Updates now come from GitLab: the manifest and download addresses point at `gitlab.com/ashen-gate-group/ashen-gate-foundry`. Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.
+
 ## 0.58.8 — 2026-11-06
 
 UI pass: the location editor had two Delete buttons. The one in the header row is gone; **Delete location…** beside Publish stays, and it still shows a preview of what is removed, downloads a backup, then asks for a labelled confirmation (Cancel is the default). The same Delete… is still in a list row's right-click menu and in Select mode. No settings or saved data change.

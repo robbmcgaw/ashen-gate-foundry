@@ -102,7 +102,7 @@ test('Facilities tab is GM-only in the shell and the data layer still enforces G
  assert.match(code,/Headquarters facility import is GM-only/);
  for(const k of ['importFacilities','previewFacilityImport'])assert.match(code,new RegExp(k));
 });
-test('manifest bumped',()=>{assert.equal(manifest.version,'0.21.0');assert.ok(manifest.download.includes('ashen-gate-headquarters-v0.21.0'));});
+test('manifest bumped',()=>{assert.equal(manifest.version,'0.21.1');assert.ok(manifest.download.includes('ashen-gate-headquarters-v0.21.1'));});
 test('Facilities toolbar: search, Sort and Group in the row; Status and Placement behind Filters (n); no toolbar with nothing to filter',()=>{
  const html=facilitiesPanel({},listFacilitiesTab(rows));
  const bar=html.slice(html.indexOf('class="ag-toolbar"'),html.indexOf('data-catalog-count'));

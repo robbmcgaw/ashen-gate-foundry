@@ -30,30 +30,31 @@ After that, updates show up through Foundry's normal **Check for Updates** / For
 
 | Module | ID | Manifest URL |
 |---|---|---|
-| Character Hub | `ashen-gate-character-hub` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-character-hub/module.json` |
-| Renown | `ashen-gate-factions` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-factions/module.json` |
-| Headquarters | `ashen-gate-headquarters` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-headquarters/module.json` |
-| Codex (Locations) | `ashen-gate-locations` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-locations/module.json` |
-| General Manager | `ashen-gate-manager` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-manager/module.json` |
-| Profession Ledger | `ashen-gate-profession-ledger` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-profession-ledger/module.json` |
-| Quest Manager | `ashen-gate-quest-manager` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-quest-manager/module.json` |
-| Skill Trees | `ashen-gate-skill-trees` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-skill-trees/module.json` |
-| Utilities | `ashen-gate-utilities` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-utilities/module.json` |
-| Merchants | `ashen-gate-merchants` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-merchants/module.json` |
-| Party Fund | `ashen-gate-party-fund` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-party-fund/module.json` |
-| Combat Rolls | `ashen-gate-combat-rolls` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-combat-rolls/module.json` |
-| Cinders | `ashen-gate-cinders` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-cinders/module.json` |
-| Battle Sim | `ashen-gate-battle-sim` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-battle-sim/module.json` |
-| Downtime | `ashen-gate-downtime` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-downtime/module.json` |
-| Dock | `ashen-gate-dock` | `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-dock/module.json` |
+| Character Hub | `ashen-gate-character-hub` | `https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-character-hub/module.json` |
+| Renown | `ashen-gate-factions` | `https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-factions/module.json` |
+| Headquarters | `ashen-gate-headquarters` | `https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-headquarters/module.json` |
+| Codex (Locations) | `ashen-gate-locations` | `https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-locations/module.json` |
+| General Manager | `ashen-gate-manager` | `https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-manager/module.json` |
+| Profession Ledger | `ashen-gate-profession-ledger` | `https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-profession-ledger/module.json` |
+| Quest Manager | `ashen-gate-quest-manager` | `https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-quest-manager/module.json` |
+| Skill Trees | `ashen-gate-skill-trees` | `https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-skill-trees/module.json` |
+| Utilities | `ashen-gate-utilities` | `https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-utilities/module.json` |
+| Merchants | `ashen-gate-merchants` | `https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-merchants/module.json` |
+| Party Fund | `ashen-gate-party-fund` | `https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-party-fund/module.json` |
+| Combat Rolls | `ashen-gate-combat-rolls` | `https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-combat-rolls/module.json` |
+| Cinders | `ashen-gate-cinders` | `https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-cinders/module.json` |
+| Battle Sim | `ashen-gate-battle-sim` | `https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-battle-sim/module.json` |
+| Downtime | `ashen-gate-downtime` | `https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-downtime/module.json` |
+| Dock | `ashen-gate-dock` | `https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-dock/module.json` |
 
-Every version is also on the [Releases page](https://github.com/robbmcgaw/ashen-gate-foundry/releases) for manual install or rollback. Each module's `CHANGELOG.md` and the Releases page are the change history.
+Every version from 2026-11-09 on is also kept on the [`releases` branch](https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/tree/releases) for manual install or rollback. Each module's `CHANGELOG.md` is the change history.
 
 ## How releases work
 
 1. Change a module and bump `version` (and the matching `download` URL) in its `module.json`, add a `CHANGELOG.md` entry.
 2. Merge to `main`.
-3. The **Release** workflow runs all checks, then builds `<id>.zip` and publishes a GitHub Release tagged `<id>-v<version>` for every module whose version isn't released yet.
+3. On `main`, run `scripts/release.sh`. It runs all checks, then for every module whose version isn't released yet builds `<id>.zip` into `releases/<id>-v<version>/` on the `releases` branch and tags the commit `<id>-v<version>`.
+4. Push `main`, `releases` and the new tags to GitLab. Forge offers the update.
 
 ## Checks
 
@@ -77,9 +78,9 @@ Files in a folder named `invalid` must be rejected (examples of common mistakes)
 ```
 modules/<module-id>/     module source, tests, README, CHANGELOG
 test-fixtures/           shared test data used by more than one module
-scripts/check.mjs        the one check script (CI runs this too)
+scripts/check.mjs        the one check script
 scripts/validate-content.mjs  runs content files through the import validators
-.github/workflows/       check.yml (branches/PRs) and release.yml (main)
+scripts/release.sh       builds and records new module versions on the releases branch
 ```
 
 Design documents, setting content and campaign material live in the private `ashen-gate-supplement` repository. Keep this repository free of spoilers: it is public.

@@ -82,7 +82,7 @@ Channel `module.ashen-gate-combat-rolls`, addressed with `recipients` as in Util
 
 ## Install
 
-Foundry or The Forge: **Add-on Modules → Install Module → Manifest URL**: `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-combat-rolls/module.json`. Then enable it in the world's **Manage Modules**.
+Foundry or The Forge: **Add-on Modules → Install Module → Manifest URL**: `https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-combat-rolls/module.json`. Then enable it in the world's **Manage Modules**.
 
 ## Cast step (0.43.0)
 

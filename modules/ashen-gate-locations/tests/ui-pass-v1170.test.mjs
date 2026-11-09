@@ -97,7 +97,7 @@ test('location editor: Cancel bottom-left, Save Changes (the only gold button) b
   assert.doesNotMatch(foot, /data-action="place"/, '0.19.0: Place on Scene is an action in the editor head, not beside Save');
   assert.doesNotMatch(foot, /data-action="delete"/, 'Delete never sits by Cancel');
   const head = html.slice(html.indexOf('<div class="agl-editor__head">'), html.indexOf('<div class="agl-title">'));
-  assert.doesNotMatch(head, /Delete location|data-action="delete"/, '0.58.8: no Delete in the editor header');
+  assert.doesNotMatch(head, /Delete location|data-action="delete"/, '0.58.9: no Delete in the editor header');
   assert.equal((html.match(/data-action="delete(-one)?"/g) ?? []).length, 1, 'one Delete in the editor');
   assert.match(html, /class="ag-btn ag-btn--danger ag-btn--sm" data-action="delete-one"[^>]*><i class="fa-solid fa-trash" aria-hidden="true"><\/i><span>Delete location…<\/span>/);
   const editor = html.slice(html.indexOf('<form class="agl-editor"'));

@@ -1,3 +1,7 @@
+## 0.2.1 — 2026-11-09
+
+Updates now come from GitLab: the manifest and download addresses point at `gitlab.com/ashen-gate-group/ashen-gate-foundry`. Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.
+
 ## 0.2.0 — 2026-11-06
 
 The "No party purse yet" empty state (in the Party Fund window and in the Character Hub embed) now has an **Open Utilities…** button for the GM. It opens Ashen Gate | Utilities on Party Inventory, where the party stash is created. The button needs Utilities 0.50.0 or later (it uses `api.openTab`, feature-detected); with an older Utilities, or for a player, there is no button and nothing else changes. Paired with Utilities 0.50.0. No settings or saved data change.

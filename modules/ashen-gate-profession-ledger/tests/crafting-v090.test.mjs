@@ -110,7 +110,7 @@ test('player Individual view: own materials, professions with XP, known recipes 
  assert.match(h,/\[TEST\] Belwar/);
  assert.match(h,/\[TEST\] Leaf<\/span>(<span class="ag-row__meta">.*?<\/span>)?<\/span><span class="ag-row__end"><b>× 1/,'a draft-status material the character holds is shown');
  assert.doesNotMatch(h,/Secret Ore/,'GM-only materials stay hidden');
- assert.match(h,/<strong>\[TEST\] Alchemy<\/strong>/);assert.match(h,/Level 1/);assert.match(h,/agl-xp__now[^>]*>0 XP<\/span>.*aria-label="\[TEST\] Alchemy XP: 0 of 5 toward level 2" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0".*agl-xp__goal[^>]*>5 XP<\/span>/s,'0.49.0: current XP left, target right, a named progressbar');assert.doesNotMatch(h,/XP to level|No XP awarded/,'0.49.0: the bar says it; no filler text');
+ assert.match(h,/<strong>\[TEST\] Alchemy<\/strong>/);assert.match(h,/Level 1/);assert.match(h,/agl-xp__now[^>]*>0 XP<\/span>.*aria-label="\[TEST\] Alchemy XP: 0 of 5 toward level 2" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0".*agl-xp__goal[^>]*>5 XP<\/span>/s,'0.49.1: current XP left, target right, a named progressbar');assert.doesNotMatch(h,/XP to level|No XP awarded/,'0.49.1: the bar says it; no filler text');
  assert.match(h,/XP is stored on \[TEST\] Belwar by the Profession Ledger/);
  assert.match(h,/data-agl-group="testalchemy"/,'known recipes foldered by profession');
  assert.match(h,/\[TEST\] Salve/);assert.match(h,/Fee: 20 gp, paid by the crafter when crafted/);

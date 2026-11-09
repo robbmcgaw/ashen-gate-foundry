@@ -8,6 +8,8 @@ The Use a maneuver? prompt now says when each maneuver is really used, instead o
 - **Fixes:** the Maneuver Options feature (the one that grants the maneuvers) is no longer listed as a maneuver, and a known maneuver takes its timing from the table even when dnd5e marks its activation as a reaction (Precision Attack does).
 - Tests are mocked Foundry; they prove the logic and the markup, not the live Forge.
 
+Updates now come from GitLab: the manifest and download addresses point at `gitlab.com/ashen-gate-group/ashen-gate-foundry`. Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual.
+
 ## 0.9.1 — 2026-11-06
 
 Wording and 2024 rules text pass. No settings or saved data change.

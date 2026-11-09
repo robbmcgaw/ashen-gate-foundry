@@ -10,9 +10,9 @@ Module ID `ashen-gate-locations` · Foundry V14, dnd5e. Works on its own; Quest 
 
 Foundry or The Forge: **Add-on Modules → Install Module → Manifest URL**, paste
 
-`https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-locations/module.json`
+`https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-locations/module.json`
 
-and Install. Updates arrive through Check for Updates / Forge's update button. Every version is also on the [GitHub Releases](https://github.com/robbmcgaw/ashen-gate-foundry/releases) page for manual install or rollback. Change history is in [CHANGELOG.md](CHANGELOG.md).
+and Install. Updates arrive through Check for Updates / Forge's update button. Every version from 2026-11-09 on is also kept on the [`releases` branch](https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/tree/releases) (folder `ashen-gate-locations-v<version>`) for manual install or rollback. Change history is in [CHANGELOG.md](CHANGELOG.md).
 
 **Version numbers:** the Ashen Gate suite is pre-release, so Locations was renumbered from 1.18.0 to **0.18.0** (October 2026). Feature notes below that say "1.x.0" refer to the old numbering and are all included in 0.18.0 and later. Foundry will not offer 0.18.0 as an update to 1.18.0 because the number is lower: uninstall Locations and install it again from the manifest URL above. Your locations, pins and Party Notes are kept: they live in the world, not in the module.
 

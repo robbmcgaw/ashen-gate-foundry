@@ -6,6 +6,8 @@ Fix (narrow Hub window): the row of tabs (Overview, Combat, Inventory ...) now s
 - The wide Full window and Compact are unchanged: there each tab's list still starts at its top the first time.
 - Tests are mocked Foundry and a stylesheet check; the layout was also checked in a browser harness with the real kit styles. Live Forge is not verified.
 
+Updates now come from GitLab: the manifest and download addresses point at `gitlab.com/ashen-gate-group/ashen-gate-foundry`. Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual.
+
 ## 0.76.13 — 2026-11-06
 
 Professions panel (the summary shown when the Profession Ledger offers no embedded view): a profession reads "Level 3 · 20 XP" and no longer adds "5 XP to level 4", which the Ledger's own cards show beside the XP bar. At the top level it still says "maximum level". The Ledger's recipe and profession cards (0.49.0) show in the Hub embed unchanged.

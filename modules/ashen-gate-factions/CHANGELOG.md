@@ -1,3 +1,7 @@
+## 0.30.1 — 2026-11-09
+
+Updates now come from GitLab: the manifest and download addresses point at `gitlab.com/ashen-gate-group/ashen-gate-foundry`. Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.
+
 ## 0.30.0 — 2026-11-06
 
 - Fix: in the faction editor's Profile tab, each rank in **Character ranks** (and **Group ranks**, and a deity's **Rank titles**) is now a card: Rank, Threshold and Reward mode in a wrapping grid, **Text** and **Flavor when locked** full width, and the hint under the field in a normal line. Before, the row had six fields in a five-column grid, so **Flavor when locked** fell into the narrow number column and was crushed to a sliver. Saved rank data is unchanged.

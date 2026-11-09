@@ -1,3 +1,7 @@
+## 0.115.1 — 2026-11-09
+
+Updates now come from GitLab: the manifest and download addresses point at `gitlab.com/ashen-gate-group/ashen-gate-foundry`. Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.
+
 ## 0.115.0 — 2026-11-06
 
 **Headquarters files can carry Decoration records.** Headquarters 0.21.0 makes decorations a record type of their own (`entity_type: "Decoration"`, id `FAC-DECOR-*`), kept in the same facilities file as the Facility records. Manager now recognises a file whose records are all Facility or Decoration (a bare list, or `records[]` with no `schema_version`) as a Headquarters file, previews each row as Facility or Decoration and hands the file to Headquarters as before. Sync and the result panel list Decoration rows with the other Headquarters records, and the link check finds a decoration through Headquarters' own list. Nothing else changes: Headquarters still adds only ids it does not have yet (an existing id is kept), and an older Headquarters keeps working with a Facility-only file.

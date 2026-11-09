@@ -1,3 +1,7 @@
+## 0.33.13 — 2026-11-09
+
+Updates now come from GitLab: the manifest and download addresses point at `gitlab.com/ashen-gate-group/ashen-gate-foundry`. Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.
+
 ## 0.33.12 — 2026-11-06
 
 The player dock's tracked-objectives button is named **Objectives** (it was "Objectives overlay"). It matches Dock 0.2.14. The Quest Log's own **Show objectives overlay** toolbar button is unchanged. No settings or saved data change.
