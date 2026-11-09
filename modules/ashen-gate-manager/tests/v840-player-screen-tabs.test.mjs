@@ -215,7 +215,7 @@ test('wiring: Player screen sub-tab with five labelled groups, old switches gone
   assert.doesNotMatch(panel,/<details/,'no folds: nothing nested');
   assert.match(panel,/<button type="button" class="ag-btn ag-btn--sm" data-ag-tab-preset="everything">Keep everything<\/button>/);
   assert.match(panel,/role="status"/);assert.doesNotMatch(panel,/\b(Alpha|Beta|Preview)\b|\bNew\b/);
-  assert.match(main,/<strong>Hide Foundry\\'s own interface<\/strong>: <em>Tabs players keep<\/em> is one checklist/);assert.match(main,/<em>Keep Chat only<\/em>/);assert.match(main,/<strong>Launchers<\/strong>/);
+  assert.match(main,/<strong>Hide Foundry\\'s own interface:<\/strong> <em>Tabs players keep<\/em> is one checklist/);assert.match(main,/<em>Keep Chat only<\/em>/);assert.match(main,/<strong>Launchers:<\/strong>/);
   assert.doesNotMatch(main,/<em>Hide the Journals tab from players<\/em>/);
   assert.match(main,/migrateSidebarTabs/);
   assert.equal(man.version,'0.118.2');assert.ok(man.download.endsWith('/ashen-gate-manager-v0.118.2/ashen-gate-manager.zip'));assert.match(log,/^## 0\.85\.0 /m);assert.match(log,/^## 0\.84\.1 /m);assert.match(log,/^## 0\.84\.0 /m);

@@ -227,7 +227,7 @@ test('wiring: button, GM check, labelled confirmation, no chat, version and docs
   const code = logic.split('// ---------- Facts')[0] + logic.split('// ---------- Plan')[1];
   assert.doesNotMatch(code.replace(/\/\*[\s\S]*?\*\//g, ''), /ChatMessage|ui\.notifications|\bgame\.|globalThis\./, 'planning and writing stay free of Foundry globals; facts take the game as an argument');
   assert.match(tpl, /data-ag-action="inuse-run"[^>]*>[\s\S]*Release items in use…/);
-  assert.match(main, /Release items in use \(0\.95\.0\)/);
+  assert.match(main, /<strong>Release items in use…<\/strong> releases just what the current party uses/);
   const m = JSON.parse(read('../module.json'));
   assert.equal(m.version, '0.118.2'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.118.2/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
   assert.match(read('../CHANGELOG.md'), /^## 0\.95\.0 /m);

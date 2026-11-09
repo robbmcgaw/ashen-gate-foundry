@@ -77,7 +77,7 @@ test('the proposed one-line hints are in place', () => {
 test('Help holds what the hints gave up', () => {
   for (const text of [
     'Foundry\\\'s colored glow around the screen edges is switched off too', 'Pause glow',
-    'Journals and Actors keep their own rule', '<strong>Test players:</strong>', '<strong>Developer Tools</strong>', '<code>template_ref</code>', '<code>foundry.folder_path</code>',
+    'Journals and Actors keep their own rule', "helpSec('Test players'", '<strong>Developer Tools</strong>', '<code>template_ref</code>', '<code>foundry.folder_path</code>',
     'is never saved in the world or shown to players', 'Conditions and Quest Log show only when', 'Foundry centers the scene navigation bar',
     'any click, key press or mouse movement restarts the count', 'A roll adds one weather and up to two other layers', 'Use No weather if that happens',
     'Nothing was removed.', 'GM Setup then has no <em>Player Dock</em> or <em>GM Dock</em> sub-tab'
