@@ -89,7 +89,7 @@
 .agl-ing.warn::before{content:'✗ ';color:var(--ag-danger)}
 .agl-recipe-summary{margin:0;font-size:var(--ag-text-sm);color:var(--ag-muted);font-style:italic}
 .agl-recipe-effect{margin:0;font-size:var(--ag-text-sm)}
-/* 0.47.0: structured activity effect (Needs / Check / On success / Lasts and Limit / Earn) */
+/* 0.47.0: structured activity effect (Needs / Check / On completion / Lasts and Limit / Earn) */
 .agl-fx{display:flex;flex-direction:column;gap:var(--ag-space-1);min-width:0;overflow-wrap:anywhere}
 .agl-fx-row{margin:0;font-size:var(--ag-text-sm)}
 .agl-fx-row>.agl-label{display:inline;margin-right:var(--ag-space-1)}

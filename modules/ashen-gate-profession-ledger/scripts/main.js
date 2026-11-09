@@ -462,13 +462,13 @@ const recipeWord=(recipe,opts={})=>pickRecipeLabel(recipeLabelsFor(labelKeyOf(re
 const recipeEffect=recipe=>isActivity(recipe)&&!isGmApplied(recipe)?(recipe?.effect??effectOf(recipe?.sourceDefinition)):null;
 /** 0.47.0: with a structured `effect` and no `effect_note`, the dialog and chat card get the effect as one plain sentence run. */
 const effectNote=recipe=>recipe?.effectNote??effectNoteOf(recipe?.sourceDefinition)??effectPlainText(recipeEffect(recipe));
-/** 0.47.0: the organized activity block (activities with a structured `effect`): Needs, Check, On success, Lasts and Limit, Earn.
+/** 0.47.0: the organized activity block (activities with a structured `effect`): Needs, Check, On completion (0.49.2; was On success), Lasts and Limit, Earn.
  * Labels are text, rows are paragraphs and a list; every value is escaped plain text. `needs` is trusted markup built here. */
 function effectBlockHtml(fx,{needs='',cost=''}={}){
   const row=(label,html,cls='')=>`<p class="agl-fx-row${cls}"><span class="agl-label">${label}</span> ${html}</p>`;
   const needsHtml=needs||cost?`<div class="agl-fx-row agl-fx-needs"><span class="agl-label">Needs</span> ${needs}${cost}</div>`:'';
   const meta=[fx.lasts&&`<span><span class="agl-label">Lasts</span> ${esc(fx.lasts)}</span>`,fx.limit&&`<span><span class="agl-label">Limit</span> ${esc(fx.limit)}</span>`].filter(Boolean);
-  return `<div class="agl-fx" role="group" aria-label="Effect">${needsHtml}${fx.check?row('Check',esc(fx.check)):''}${fx.success.length?`<div class="agl-fx-row"><span class="agl-label">On success</span><ul class="agl-fx-list">${fx.success.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}${meta.length?`<p class="agl-fx-row agl-fx-meta">${meta.join('')}</p>`:''}${fx.earn?row('Earn',esc(fx.earn)):''}</div>`;
+  return `<div class="agl-fx" role="group" aria-label="Effect">${needsHtml}${fx.check?row('Check',esc(fx.check)):''}${fx.success.length?`<div class="agl-fx-row"><span class="agl-label">On completion</span><ul class="agl-fx-list">${fx.success.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}${meta.length?`<p class="agl-fx-row agl-fx-meta">${meta.join('')}</p>`:''}${fx.earn?row('Earn',esc(fx.earn)):''}</div>`;
 }
 /** 0.33.4: each fact once. The summary is the description minus the badge-restating first sentence and minus the effect text; the effect shows once.
  * "(the GM decides at the table)" only where a character is about to complete the activity (craft context). */
@@ -1564,7 +1564,7 @@ function recipeRow(recipe,lib,{actor=null,craft=null,knownBy=[],foundBy=[],showS
     :`<span class="agl-reason">${gm&&recipe.resultItemId?'The result item is not imported yet':'Not available yet'}</span>`;
   // 0.33.4: lists with no craft context (Party, Catalog) fold the body under the title; Known by stays visible.
   const compact=!craft&&!learnItem;
-  // 0.47.0: an activity with a structured `effect` is laid out as Needs / Check / On success / Lasts and Limit / Earn, then the flavour line.
+  // 0.47.0: an activity with a structured `effect` is laid out as Needs / Check / On completion / Lasts and Limit / Earn, then the flavour line.
   // The rules summary (when it says something the description does not) is all that is left for the Details fold; effect_note is not shown.
   let fxHtml='',fxExtra='';
   if(fx){

@@ -1,4 +1,4 @@
-// 0.47.0: activity recipes with a structured `effect` get an organized card (Needs / Check / On success / Lasts and Limit / Earn); records without it render as before.
+// 0.47.0: activity recipes with a structured `effect` get an organized card (Needs / Check / On completion / Lasts and Limit / Earn); records without it render as before.
 // Mocked Foundry and a tiny fake DOM: logic and markup only, not the live Foundry UI.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -55,10 +55,10 @@ const visible=h=>h.replace(/<[^>]*>/g,' ');
 const cards=async()=>{const h=await html();return h.split('<article ').slice(1).map(c=>'<article '+c.slice(0,c.indexOf('</article>')+10));};
 const cardOf=async name=>(await cards()).find(c=>c.includes(`<strong>${name}</strong>`));
 
-test('an activity with `effect` is laid out as Needs, Check, On success, Lasts and Limit, Earn, then the flavour line',async()=>{
+test('an activity with `effect` is laid out as Needs, Check, On completion, Lasts and Limit, Earn, then the flavour line',async()=>{
   const c=await cardOf('[TEST] Hearth Tune');
   assert.ok(c,'card drawn');
-  const order=['agl-fx-needs','>Check<','>On success<','>Lasts<','>Limit<','>Earn<','agl-fx-flavour'].map(k=>c.indexOf(k));
+  const order=['agl-fx-needs','>Check<','>On completion<','>Lasts<','>Limit<','>Earn<','agl-fx-flavour'].map(k=>c.indexOf(k));
   assert.ok(order.every(i=>i>0),JSON.stringify(order));
   assert.deepEqual(order,[...order].sort((a,b)=>a-b),'rows are in order');
   assert.match(c,/Charisma \(Performance\) against the GM&#39;s DC|Charisma \(Performance\) against the GM's DC/);
@@ -126,7 +126,7 @@ test('search finds the effect text; the structured effect is a normalized, limit
   assert.equal(n.effect.family,null);assert.equal(n.effect.check,'a b');assert.equal(n.effect.success.length,4);assert.ok(n.effect.lasts.length<=80);assert.ok(!('extra' in n.effect));
   assert.equal(core.normalizeRecipe({flags:{'ashen-gate-manager':{source:{definition:rec('REC-TEST-Y',{name:'y',ingredients:[{material_id:'MAT-TEST-LEAF',quantity:1}],effect:{check:'c',success:['s']}})}}}}).effect,null,'a craft recipe has no effect');
   assert.equal(core.effectOf({effect:'text'}),null);assert.equal(core.effectOf({effect:{family:'soothe'}}),null,'needs a check or a success bullet');
-  assert.match(core.effectPlainText(core.effectOf({effect:EFFECT})),/^Charisma .*On success: .*Lasts 1 hour\. Limit: Once per Long Rest\./);
+  assert.match(core.effectPlainText(core.effectOf({effect:EFFECT})),/^Charisma .*On completion: .*Lasts 1 hour\. Limit: Once per Long Rest\./);
 });
 
 test('the card is drawn in place: no timers or scroll resets are added, and the CSS keeps it compact on narrow widths',async()=>{

@@ -92,7 +92,7 @@ export function effectOf(...sources){
 export function effectPlainText(effect){
   if(!effect)return null;
   const end=t=>/[.!?…]$/.test(t)?t:`${t}.`;
-  const parts=[effect.check&&end(effect.check),effect.success?.length&&`On success: ${effect.success.map(s=>s.replace(/[.!?…]+$/,'')).join('; ')}.`,effect.lasts&&`Lasts ${effect.lasts}.`,effect.limit&&`Limit: ${effect.limit}.`,effect.earn&&end(effect.earn)].filter(Boolean);
+  const parts=[effect.check&&end(effect.check),effect.success?.length&&`On completion: ${effect.success.map(s=>s.replace(/[.!?…]+$/,'')).join('; ')}.`,effect.lasts&&`Lasts ${effect.lasts}.`,effect.limit&&`Limit: ${effect.limit}.`,effect.earn&&end(effect.earn)].filter(Boolean);
   const text=parts.join(' ');
   return text?(text.length>EFFECT_NOTE_MAX?`${text.slice(0,EFFECT_NOTE_MAX-1).trimEnd()}…`:text):null;
 }

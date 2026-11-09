@@ -1,6 +1,6 @@
 # Activity effect: `effect` on an activity Recipe
 
-Built in Profession Ledger 0.47.0. A `REC-*` recipe with `kind: "activity"` (Artistry, Enchanting) may carry an optional structured `effect`. The Ledger draws the recipe card from it: **Needs**, **Check**, **On success** (bullets), **Lasts** and **Limit** on one line, **Earn**, then the flavour `description` as one italic line, with a family chip in the header. It is **display only**: the GM still decides the outcome at the table and nothing is automated. Manager stores the record's definition whole, so the field round-trips with no Manager change.
+Built in Profession Ledger 0.47.0. A `REC-*` recipe with `kind: "activity"` (Artistry, Enchanting) may carry an optional structured `effect`. The Ledger draws the recipe card from it: **Needs**, **Check**, **On completion** (bullets; labelled On success before Ledger 0.49.2), **Lasts** and **Limit** on one line, **Earn**, then the flavour `description` as one italic line, with a family chip in the header. It is **display only**: the GM still decides the outcome at the table and nothing is automated. Manager stores the record's definition whole, so the field round-trips with no Manager change.
 
 ```json
 "effect": {
