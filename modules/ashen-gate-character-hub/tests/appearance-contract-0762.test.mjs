@@ -39,6 +39,6 @@ test('without Manager the Hub keeps its own Dark/Light and Compact/Comfortable f
 });
 
 test('version is 0.76.15 in the code, module.json and its download URL', () => {
-  assert.equal(VERSION, '0.76.15'); assert.equal(manifest.version, '0.76.15');
-  assert.match(manifest.download, /ashen-gate-character-hub-v0\.76\.15\/ashen-gate-character-hub\.zip$/);
+  assert.equal(VERSION, '0.77.0'); assert.equal(manifest.version, '0.77.0');
+  assert.match(manifest.download, /ashen-gate-character-hub-v0\.77\.0\/ashen-gate-character-hub\.zip$/);
 });

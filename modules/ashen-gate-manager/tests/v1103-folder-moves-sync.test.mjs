@@ -135,6 +135,6 @@ test('wiring: Sync previews and runs the moves; startup and Import do not run th
   assert.match(main, /Doc\.updateDocuments\(docs\.slice\(i,i\+25\)/);
   assert.match(view, /group\('Folder moves'/); assert.match(view, /folder move/);
   assert.doesNotMatch(folders.slice(folders.indexOf('FOLDER_MOVES')), /\.delete\(/);
-  assert.equal(JSON.parse(read('../module.json')).version, '0.118.0');
-  assert.match(read('../CHANGELOG.md'), /^## 0\.118\.0 /);
+  assert.equal(JSON.parse(read('../module.json')).version, '0.118.1');
+  assert.match(read('../CHANGELOG.md'), /^## 0\.118\.1 /);
 });

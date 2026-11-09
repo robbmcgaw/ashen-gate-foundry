@@ -1,4 +1,4 @@
-## 0.117.1 — 2026-11-09
+## 0.118.1 — 2026-11-09
 
 The GM Dock layout's Utilities button tooltip now says "group rolls, roll tables and conditions" (the party stash and Award Gold moved to Ashen Gate | Party Fund, which has its own Dock entry). Text only; no layout, order or setting changes. Tests are mocked.
 
