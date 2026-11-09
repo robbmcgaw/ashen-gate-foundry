@@ -1,3 +1,7 @@
+## 0.50.2 — 2026-11-09
+
+- **Party and Individual open without the hang.** Every recipe row asked dnd5e for the name of every tool (and sorted all tools by name), and dnd5e looks each one up by UUID, which took seconds in a real world. Tool names and the sorted tool list are now worked out once per render. Nothing is kept after the render.
+
 ## 0.50.1 — 2026-11-09
 
 - **Help rewritten.** Short sections named after what you do, with steps as lists and the same names as the buttons on screen. Players see only their own steps; GM-only parts are marked or left out of the player version, and the how-it-works detail is at the end.

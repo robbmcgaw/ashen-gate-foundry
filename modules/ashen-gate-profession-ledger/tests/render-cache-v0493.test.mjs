@@ -19,3 +19,20 @@ test('loose tool names are unchanged by the cache', () => {
   assert.equal(looseToolName('Cartographer’s Tools (XGE)'),looseToolName('cartographers-tool'));
   assert.equal(looseToolName('Cartographer’s Tools (XGE)'),looseToolName('Cartographer’s Tools (XGE)'));
 });
+
+test('0.50.2: dnd5e keyLabel is asked once per tool per pass; toolKeys sorts by name; a new pass asks again', async () => {
+  const {toolLabel, toolKeys} = await import('../scripts/checks.mjs');
+  const calls = new Map();
+  globalThis.dnd5e = {documents: {Trait: {keyLabel: (k) => { calls.set(k, (calls.get(k) ?? 0) + 1); return `[TEST] ${k === 'smith' ? 'Anvil' : 'Zz ' + k}`; }}}};
+  globalThis.CONFIG = {DND5E: {tools: {smith: {}, alchemist: {}, herb: {}}}};
+  try {
+    await Promise.resolve();
+    for (let i = 0; i < 50; i++) { toolKeys(); toolLabel('smith'); toolLabel('herb'); }
+    assert.ok([...calls.values()].every(n => n === 1), JSON.stringify(Object.fromEntries(calls)));
+    assert.equal(toolKeys()[0], 'smith', 'sorted by the shown name');
+    assert.equal(toolLabel('smith'), '[TEST] Anvil');
+    await Promise.resolve();
+    toolLabel('smith');
+    assert.equal(calls.get('smith'), 2, 'the next pass reads the name again');
+  } finally { delete globalThis.dnd5e; delete globalThis.CONFIG; }
+});

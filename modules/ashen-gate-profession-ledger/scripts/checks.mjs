@@ -138,9 +138,19 @@ export const advantageToolsOf=(map,key)=>GATHERING_PROFESSION_KEYS.includes(key)
 export const advantageItemsOf=(map,key)=>GATHERING_PROFESSION_KEYS.includes(key)?[...(map?.advantageItems?.[key]??[])]:[];
 
 const dnd5eTools=()=>globalThis.CONFIG?.DND5E?.tools??{};
-export const toolKeys=()=>[...new Set([...Object.keys(TOOL_LABELS),...Object.keys(dnd5eTools())])].sort((a,b)=>toolLabel(a).localeCompare(toolLabel(b)));
+// 0.50.2: dnd5e's Trait.keyLabel resolves each tool's base item by UUID, which is slow in a real world; the Party view asked for every
+// tool's name several times per recipe row (toolKeys sorted with it), seconds in all. Names and the sorted list are worked out once per
+// synchronous pass (the same pass cache as heldTool, dropped at the next microtask).
+const toolLabelCache=new Map();let toolKeysCache=null;
+export const toolKeys=()=>{startPass();if(toolKeysCache)return [...toolKeysCache];
+  const keys=[...new Set([...Object.keys(TOOL_LABELS),...Object.keys(dnd5eTools())])],named=new Map(keys.map(k=>[k,toolLabel(k)]));
+  toolKeysCache=keys.sort((a,b)=>named.get(a).localeCompare(named.get(b)));return [...toolKeysCache];};
 export function toolLabel(key){
   if(!key)return '';
+  startPass();if(toolLabelCache.has(key))return toolLabelCache.get(key);
+  const label=toolLabelOf(key);toolLabelCache.set(key,label);return label;
+}
+function toolLabelOf(key){
   if(isToolGroup(key))return TOOL_GROUPS[key].label;
   try{const label=globalThis.dnd5e?.documents?.Trait?.keyLabel?.(key,{trait:'tool'});if(typeof label==='string'&&label&&label!==key)return label;}catch{}
   const cfg=dnd5eTools()[key];
@@ -245,7 +255,7 @@ export const looseToolName=v=>{const k=String(v??'');let out=looseNames.get(k);i
  */
 let passCache=null;
 const toolNames=new Map();
-function startPass(){if(!passCache){passCache=new WeakMap();toolNames.clear();queueMicrotask(()=>{passCache=null;});}}
+function startPass(){if(!passCache){passCache=new WeakMap();toolNames.clear();toolLabelCache.clear();toolKeysCache=null;queueMicrotask(()=>{passCache=null;});}}
 function passFor(actor){
   startPass();
   if(!actor||typeof actor!=='object')return null;
