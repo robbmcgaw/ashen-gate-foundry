@@ -2,6 +2,10 @@
 
 - Two public calls for partner modules (Downtime uses them): `professionCheck(actor, professionId)` gives the check this Ledger would offer for a profession (the same tool or skill as crafting, following the GM's Check mapping), and `grantRecipe(actor, recipeId)` (GM only) adds a recipe to a character's known recipes without a recipe Item. Feature-detect both.
 
+## 0.49.3 — 2026-11-09
+
+- **Party and Individual open faster.** Each recipe row checked every Item a character carries for its tool, so a big party with many recipes and full inventories took seconds to show. A character's gear is now read once per render, recipe text is prepared once per recipe, and the catalog is built once per render (Individual built it twice). Nothing is remembered past the render, so a tool gained or used up shows at once.
+
 ## 0.49.2 — 2026-11-09
 
 **Shared kit 2.6.0: padding, gaps, corners, borders, shadows, text and line sizes now follow personal appearance tokens.**

@@ -3,7 +3,7 @@
    per shop holds the record (flags.<id>.shop) and its log (flags.<id>.log); one page holds retiredIds and lists.
    Every API call checks GM inside the API. 0.18.0: presenting and buying live in shop-buy.mjs, which uses the storage
    helpers exported here. ---- */
-import {ID,escapeHTML as E,COIN_LABELS,CP_VALUE,coinChoices,shownCoins,strandedElectrum,coinsText,normalizeShop,normalizeLine,normalizePurse,
+import {ID,isLevelBackup as isBackupActor,escapeHTML as E,COIN_LABELS,CP_VALUE,coinChoices,shownCoins,strandedElectrum,coinsText,normalizeShop,normalizeLine,normalizePurse,
  priceToCp,shopIdFromName,validId,SHOPS_CONTRACT,SHOP_SORTS,SHOP_BUY_TYPES,SHOP_LOG_CAP,listShops,shopPlace,initials,lineFromItem,lineRepeats,
  duplicateShop,restockLines,placeIdSet,shopsAtPlaces,planShopPurseAdjust,shopLogEntry,MERCHANT_NAME_MAX,SHOP_FLAVOUR_MAX,LINE_FLAVOUR_MAX,coinStripHTML,coinChipsHTML,isSettlementLocation,groupByCategory,
  merchantActorRef,SETTLEMENT_WORDS,assertMerchantLinkFree,merchantActorUuidOf,merchantActorUuidsOf,merchantLinkOwner} from './core.mjs';
@@ -14,6 +14,7 @@ import {confirmDialog,confirmDanger,formDialog} from './ag-dialogs.mjs';
 import {subTabs,tabPanelAttrs,fileButton,bindFileButtons} from './ag-html.mjs';
 import {tip,icon,button,emptyState} from './ui-parts.mjs';
 import {pickShopItems,pickMerchantActor} from './keyboard-add.mjs';
+import {describeActor,suggestActors} from './actor-match.mjs';
 import {readDrop,resolveItemDrop,bundleOf} from './ag-item-drop.mjs';
 import {listsView,listsFooter,bindLists,handleLists} from './merchant-lists.mjs';
 import {importView,importFooter,bindImport,handleImport,openImportFile} from './shop-import.mjs';
@@ -351,6 +352,18 @@ function actorGone(ref){
 }
 /** 0.47.0: the world Actor for a merchant-token link, or null when it is gone. */
 function linkActor(uuid){try{const f=globalThis.fromUuidSync;const a=typeof f==='function'&&uuid?f(uuid):null;return a?.documentName==='Actor'?a:null;}catch{return null;}}
+/**
+ * 0.3.0: the smart guess. World Actors (no player characters, no level backups) whose name matches the merchant or the shop, or whose
+ * General Manager id is on the shop's NPC list; never one already linked here or running another shop. Only suggests.
+ */
+export function actorSuggestions(d,{actors=game.actors??[],shops=readAll()}={}){
+ if(!d)return [];
+ const here=merchantActorUuidsOf(d),rows=[];
+ for(const a of actors){if(!a?.uuid||isBackupActor(a))continue;rows.push(describeActor(a));}
+ const skip=new Set([...here,...rows.map(r=>r.uuid).filter(u=>merchantLinkOwner(shops,u,d.id))]);
+ return suggestActors({merchantName:d.merchant?.name??'',shopName:d.name??'',npcIds:Array.isArray(d.merchantNpcIds)?d.merchantNpcIds:[]},rows,{skip});
+}
+const suggestHTML=list=>!list.length?'':`<div class="agm-merchant__suggest"><span class="ag-eyebrow" id="agm-link-suggest">Suggested</span><ul class="ag-chip-group" role="list" aria-labelledby="agm-link-suggest">${list.map(s=>`<li>${button('shop-link-suggest',`Link ${s.row.name}`,{kind:'sm',ic:'fa-wand-magic-sparkles',attrs:`data-uuid="${E(s.row.uuid)}" ${tip(`Suggested: ${s.reason}. Save Changes to keep the link.`)}`})}<span class="agm-merchant__why">${E(s.reason)}</span></li>`).join('')}</ul></div>`;
 /** 0.48.0: "Merchant actors (tokens)": the Actors whose tokens open this shop for players (only while it is shown to them). */
 export function tokenLinkFieldHTML(d){
  const list=merchantActorUuidsOf(d);
@@ -360,7 +373,7 @@ export function tokenLinkFieldHTML(d){
   return `<li class="ag-chip agm-merchant__chip">${icon(a?'fa-user-tag':'fa-user-slash')} <strong>${name}</strong>${art}<button type="button" class="ag-btn ag-btn--ghost ag-btn--sm" data-action="shop-link-remove" data-uuid="${E(uuid)}" aria-label="Remove ${a?E(a.name):'this Actor'}" ${tip('Unlink this Actor. Its tokens stop opening this shop.')}>${icon('fa-xmark')}</button></li>`;
  }).join('');
  return `<div class="ag-field ag-field--wide agm-merchant" data-merchant-link-drop><span id="agm-link-label">Merchant actors (tokens)</span>${list.length?`<ul class="agm-merchant__linked ag-chip-group" role="list" aria-labelledby="agm-link-label">${chips}</ul>`:'<p class="agm-merchant__linked" role="status"><span class="agm-merchant__none">No Actors linked</span></p>'}
-  <div class="agm-dropzone agm-merchant__drop">${button('shop-link-pick','Choose Actor…',{kind:'sm',ic:'fa-user-plus'})}${list.length?button('shop-link-clear','Unlink all',{kind:'sm',ic:'fa-eraser',attrs:tip('Unlink every Actor. Their tokens stop opening this shop.')}):''}<span>or drop an Actor here to add it. Players double-click any of these Actors\' tokens to open the shop, only while it is shown to them. You keep the Actor sheet; use the Token HUD to open the shop. One Actor can run one shop; one shop can have several Actors.</span></div></div>`;
+  <div class="agm-dropzone agm-merchant__drop">${button('shop-link-pick','Choose Actor…',{kind:'sm',ic:'fa-user-plus'})}${list.length?button('shop-link-clear','Unlink all',{kind:'sm',ic:'fa-eraser',attrs:tip('Unlink every Actor. Their tokens stop opening this shop.')}):''}<span>or drop an Actor here to add it. Players double-click any of these Actors\' tokens to open the shop, only while it is shown to them. You keep the Actor sheet; use the Token HUD to open the shop. One Actor can run one shop; one shop can have several Actors.</span></div>${suggestHTML(actorSuggestions(d))}</div>`;
 }
 /** Merchant name, art, the Actor drop and (when one was dropped) the reference note with Clear. */
 function merchantFields(d){
@@ -591,16 +604,17 @@ export async function handleShops(app,action,b,{render,root}){
   }
   case 'shop-merchant-pick':{
    if(!d)return true;
-   try{const data=await pickMerchantActor({actors:game.actors??[]});if(data)await dropMerchant(app,data);}
+   try{const data=await pickMerchantActor({actors:game.actors??[],suggested:actorSuggestions(d,{shops:[]}).map(s=>s.row.uuid)});if(data)await dropMerchant(app,data);}
    finally{await render();}
    return true;
   }
   case 'shop-link-pick':{
    if(!d)return true;
-   try{const data=await pickMerchantActor({actors:game.actors??[],title:'Choose the merchant token Actor',ok:'Link this Actor',hint:'Players double-click this Actor\'s token to open the shop, only while it is shown to them.'});if(data)await linkMerchantActor(app,data);}
+   try{const data=await pickMerchantActor({actors:game.actors??[],suggested:actorSuggestions(d).map(s=>s.row.uuid),title:'Choose the merchant token Actor',ok:'Link this Actor',hint:'Players double-click this Actor\'s token to open the shop, only while it is shown to them.'});if(data)await linkMerchantActor(app,data);}
    finally{await render();}
    return true;
   }
+  case 'shop-link-suggest':{if(!d)return true;try{await linkMerchantActor(app,{type:'Actor',uuid:b.dataset.uuid});}finally{await render();}return true;}
   case 'shop-link-remove':{if(!d)return true;d.merchantActorUuids=merchantActorUuidsOf(d).filter(u=>u!==b.dataset.uuid);delete d.merchantActorUuid;if(!d.merchantActorUuids.length)delete d.merchantActorUuids;app.shopDirty=true;app.shopStatus='Unsaved changes';break;}
   case 'shop-link-clear':{if(!d)return true;delete d.merchantActorUuid;delete d.merchantActorUuids;app.shopDirty=true;app.shopStatus='Unsaved changes';break;}
   case 'shop-link-art':{

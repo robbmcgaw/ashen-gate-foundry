@@ -1,3 +1,11 @@
+## 0.3.0 — 2026-11-09
+
+- **Smart guess for Merchant actors (tokens).** In the shop editor's Details, **Suggested** offers up to three Actors that likely run this shop: the NPC the shop's record names first, then Actors whose name (or token name) matches the merchant, then the shop's name. Player characters, level backups and Actors already running another shop are never offered. **Link <name>** adds one to the draft (Save Changes keeps it), and **Choose Actor…** lists the same Actors first with the best one already chosen. Nothing is linked without your click.
+
+## 0.2.6 — 2026-11-09
+
+- **Shop window coins, two rows, nothing folded.** **Paying as** the chosen character now shows every coin (platinum, gold, silver, copper; electrum while it is on), zeros included. The **Party purse** sits on the row below with every coin too, while Party Fund is active. The closed Coins fold is gone, and with it the merchant's coins in the shop window; the Buy preview still shows what you pay and any change.
+
 ## 0.2.5 — 2026-11-09
 
 **Use electrum follows the Party Fund first.** The Party Fund took over the party stash and the electrum switch from Utilities (Party Fund 0.3.0, Utilities 0.51.0), so Merchants now follows the Party Fund's switch (its trade api's `electrumEnabled`) while that module is active, then an older Utilities' (up to 0.50.x, or its deprecated forwarding shim), then its own setting. GM Setup's hint says which. Nothing is saved or changed; shops and the party purse work as before. Tests are mocked; check in Forge: GM Setup → Use electrum reads "Follows Ashen Gate | Party Fund".

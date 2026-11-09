@@ -305,7 +305,7 @@ test('stop showing removes the page; the shop window says it is closed',async()=
  await restocked();const w=await as(alice,()=>api.open(SHOP));
  const html=await as(alice,()=>w._renderHTML());
  assert.match(html,/<span class="ag-badge ag-badge--ok"><i class="fa-solid fa-door-open" aria-hidden="true"><\/i> Open for you<\/span>/);
- assert.match(html,/<h3 class="ag-eyebrow">Party purse<\/h3>/);assert.match(html,/<div class="agm-wares"><section class="agm-ware-group" aria-label="[^"]+"><h4 class="ag-eyebrow">[^<]+ · \d+<\/h4><ul class="ag-card-grid agm-ware-grid"><li class="ag-card ag-card--compact agm-ware-card"/,'0.24.0: wares as cards grouped by category');
+ assert.match(html,/<div class="agm-shop-paying agm-shop-purse"><span class="agm-shop-paying__label">Party purse<\/span><div class="agm-shop-paying__value"><span class="agm-shop-paying__coins"><span class="agm-coin-chips">/,'0.2.6: the party purse is a row of its own, never folded');assert.doesNotMatch(html,/data-ag-fold-key="shop-coins"|Merchant\'s coins/);assert.match(html,/<div class="agm-wares"><section class="agm-ware-group" aria-label="[^"]+"><h4 class="ag-eyebrow">[^<]+ · \d+<\/h4><ul class="ag-card-grid agm-ware-grid"><li class="ag-card ag-card--compact agm-ware-card"/,'0.24.0: wares as cards grouped by category');
  assert.match(html,/data-action="shop-buy" data-shop="SHOP-TEST-THE-COPPER-KETTLE" data-line-id="ln_rope" aria-label="Buy Rope, Hempen \(50 ft\)"/);
  assert.doesNotMatch(html,/title=|Sealed Crate|GM only text|<option value="ep"/);
  await api.stopShowing(SHOP);

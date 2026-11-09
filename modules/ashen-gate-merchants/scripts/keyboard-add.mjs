@@ -76,8 +76,15 @@ export async function pickShopItems({actors=[],folders=[],worldItems=[],notify=g
  return uuid?{type:'Item',uuid}:null;
 }
 /** Choose Actor…: the merchant's name and portrait from an Actor in the Actors sidebar. Resolves {type:'Actor', uuid}, or null. */
-export async function pickMerchantActor({actors=[],notify=globalThis.ui?.notifications,title='Choose the merchant',ok='Use this Actor',hint='Its name and portrait become the merchant\'s. You can still change both by hand.'}={}){
- const options=listOf(actors).filter(a=>a?.uuid&&!isLevelBackup(a)).sort(byName).map(a=>({value:a.uuid,label:a.type==='npc'?`${a.name} (NPC)`:a.name}));
+/** 0.3.0: Choose Actor…'s list. The smart guess's Actors come first, marked Suggested (the first is the one already chosen); then A to Z. */
+export function merchantActorOptions(actors=[],suggested=[]){
+ const label=a=>a.type==='npc'?`${a.name} (NPC)`:a.name;
+ const all=listOf(actors).filter(a=>a?.uuid&&!isLevelBackup(a)).sort(byName);
+ const top=listOf(suggested).map(u=>all.find(a=>a.uuid===u)).filter(Boolean);
+ return [...top.map(a=>({value:a.uuid,label:`Suggested: ${label(a)}`})),...all.filter(a=>!top.includes(a)).map(a=>({value:a.uuid,label:label(a)}))];
+}
+export async function pickMerchantActor({actors=[],suggested=[],notify=globalThis.ui?.notifications,title='Choose the merchant',ok='Use this Actor',hint='Its name and portrait become the merchant\'s. You can still change both by hand.'}={}){
+ const options=merchantActorOptions(actors,suggested);
  if(!options.length){notify?.info?.('There are no Actors in the Actors sidebar.');return null;}
  const uuid=await pickOne(title,'Actor',options,{ok,hint});
  return uuid?{type:'Actor',uuid}:null;

@@ -209,8 +209,11 @@ test('merchant from a dropped Actor: name and portrait (token art for a default 
 test('coins everywhere: the party purse and the shop window strips use the shared boxes',async()=>{
  const w=await as(alice,()=>api.open(SHOP));w.mode='buy';const html=await as(alice,()=>w._renderHTML());
  // 0.26.0: one "Paying as" line with that character's coins as chips; the party purse and merchant's coins in a closed Coins fold.
- assert.match(html,/<div class="agm-shop-paying"><label class="ag-field ag-field--inline">Paying as<select id="agm-shop-actor-[^"]+" data-shop-actor>[\s\S]*?<\/select><\/label><span class="agm-shop-paying__coins">(<span class="agm-coin-chips">|No coins)/);
+ assert.match(html,/<div class="agm-shop-paying"><label class="agm-shop-paying__label" for="agm-shop-actor-[^"]+">Paying as<\/label><div class="agm-shop-paying__value"><select id="agm-shop-actor-[^"]+" data-shop-actor>[\s\S]*?<\/select><span class="agm-shop-paying__coins">(<span class="agm-coin-chips">|No coins)/);
  assert.match(html,/Paying as[\s\S]*?<span class="agm-coin-chip agm-coin--gp" data-coin="gp"><span class="agm-coin__icon" aria-hidden="true">G<\/span><span>9 gp<\/span>/);
  assert.doesNotMatch(html,/data-ag-fold-key="shop-coins"/,'no party purse or merchant purse here: no Coins fold');
+ // 0.2.6: every coin the character could hold, zeros too (pp, gp, sp, cp while electrum is off), largest first.
+ assert.deepEqual([...html.split('Paying as')[1].split('</div>')[0].matchAll(/data-coin="(\w+)"/g)].map(m=>m[1]),['pp','gp','sp','cp']);
+ assert.match(html,/Paying as[\s\S]*?<span>0 pp<\/span>/,'a coin with none still shows');
  assert.doesNotMatch(html,/data-coin="ep"/,'no electrum while it is off');
 });
