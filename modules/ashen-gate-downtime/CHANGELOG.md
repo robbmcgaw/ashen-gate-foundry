@@ -1,3 +1,18 @@
+## 0.5.0 — 2026-11-09
+
+**Crafting, Research and Scribing are standard activities.** Their name, description and who pays stay yours to edit; what they do is built in. Working and your own activities are unchanged.
+
+- **Crafting** (with Ashen Gate | Profession Ledger): the player picks one of the character's known recipes. Only recipes whose effort fits the days left are listed, and the effort comes from the recipe (shown, not chosen). An Extended recipe needs an Extended downtime and takes all of it; you confirm the time when approving. In **Write result…**, **Craft now…** runs the Ledger's own craft for that character and recipe (materials, item, XP) and tells you what happened.
+- **Research** (with the Profession Ledger): the player picks a profession. The request shows its XP and tier at the time of asking. It takes as many days as a Long downtime. When approving you set the DC (required). The player or you press **Roll…**: the Ledger's check for that profession is rolled with the DC as the target, so the chat card shows the roll and whether it succeeded. One roll per request; **Allow a re-roll…** gives one more. In **Write result…**, **Give recipe…** (after a success; any recipe of that profession) and **Award XP…** (either way; 1 for an Apprentice plus 1 per tier beyond, editable).
+- **Scribing** (with dnd5e's 2024 spells compendium): the player picks a spell from a list grouped by level: spells on their class lists, at a level they can cast, not on the character yet, that fit the days left. Cantrips are not offered. Time and gold per level stay in GM Setup. The check is Arcana, DC 10 at level 1 and 2 more per level above, which you can change when approving. A player carrying a spell scroll of that spell can tick **Use my scroll**: no check. After a success (or with the scroll), **Add spell to sheet…** copies the spell onto the character and uses up the scroll, behind one confirmation.
+- Without the Profession Ledger (or without the spells compendium) these activities take free text exactly as before, and the form says why. Requests saved by older versions read as before.
+- **Mark as done picking…** (GM, Downtime and Period tabs): what the player has planned but not sent is sent to you (when they are online) and the character's plan is locked for the rest of the downtime: the player can no longer add, change, cancel or send activities and sees a one-line notice. You can still do everything. The character shows **Done picking**; **Unlock…** reopens it. The lock ends with the downtime.
+- **Clear log…** (GM, Log tab) empties the Log. Downtimes, requests, plans, locks and results are not touched.
+- **Bring everyone to camp** (GM, camp header): with no downtime presented, the quiet camp opens on every player's screen. Players cannot plan anything there. Leaving it, or **Close camp for everyone…**, closes it for everyone. No downtime is created or presented.
+- Every GM action is refused for a player in the data layer, not only hidden.
+
+Check it in Forge: with the Profession Ledger active, present a Long downtime; as a player pick Crafting (a known recipe), Research (a profession) and Scribing (a spell); as GM approve Research with a DC, press **Roll…**, then in **Write result…** try **Craft now…**, **Give recipe…**, **Award XP…** and **Add spell to sheet…**. Then try **Mark as done picking…**, **Clear log…**, and, with no downtime presented, **Bring everyone to camp** in the camp. Tests prove the logic with a mocked Ledger and dnd5e, not the live dialogs or compendium.
+
 ## 0.4.10 — 2026-11-09
 
 **Shared kit 2.6.0: padding, gaps, corners, borders, shadows, text and line sizes now follow personal appearance tokens.**

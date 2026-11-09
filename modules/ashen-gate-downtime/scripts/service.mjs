@@ -136,6 +136,7 @@ export function createService(deps) {
     const wantCamp = (plain(opts) && typeof opts.openCamp === 'boolean' ? opts.openCamp : config().camp.autoOpen) && Boolean(config().camp.image);
     if (cur?.status === 'presented' && !wantCamp) refuse('This downtime has already been presented.');
     let p = cur;
+    if (readState().camp.open) await mutate(s => ops.setLobbyCamp(s, false)); // the downtime's own camp takes over from the quiet one
     if (!cur || cur.status === 'setup') {
       p = await mutate((s, e) => ops.presentPeriod(s, e));
       const owners = [...new Set(p.participants.flatMap(x => deps.ownerIds(x.actorId)))];
