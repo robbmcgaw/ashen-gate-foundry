@@ -461,3 +461,13 @@ test('scenario: api.gm.presentPeriod passes the camp override through', async ()
   assert.equal(t.gm.service.model().period.status, 'presented');
   assert.equal(t.gm.service.model().period.campOpen, false, 'the GM asked for no camp');
 });
+
+test('scenario: the GM\'s camp card states the real time of Research and Crafting', async () => {
+  const {t} = await table();
+  const camp = new CampOverlay({service: t.gm.service, plan: createPlanStore(), env: {game: {user: t.gm.user}, ui: {notifications: quiet}}});
+  await camp.dispatch('place', {id: 'DT-ACT-RESEARCH'});
+  assert.match(camp.html(), /<dt>Time<\/dt><dd>2 days \(as long as a Long downtime\)<\/dd>/);
+  await camp.dispatch('place', {id: 'DT-ACT-CRAFTING'});
+  assert.doesNotMatch(camp.html(), /Extended proposed by the player/);
+  assert.match(campHtml(camp.context()), /Extended set by the GM when approving/);
+});
