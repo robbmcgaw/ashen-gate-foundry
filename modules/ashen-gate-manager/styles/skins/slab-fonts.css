@@ -1,0 +1,3 @@
+/* Slab (ag-slab) web fonts: Bricolage Grotesque (text) and Dela Gothic One (titles), SIL OFL 1.1, latin subset. Loaded with slab.css only while Slab is the effective skin. */
+@font-face { font-family: "AG Bricolage Grotesque"; src: url("fonts/slab/bricolage-grotesque.woff2") format("woff2"); font-weight: 200 800; font-style: normal; font-display: swap; }
+@font-face { font-family: "AG Dela Gothic One"; src: url("fonts/slab/dela-gothic-one.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }

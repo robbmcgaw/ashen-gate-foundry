@@ -1,0 +1,6 @@
+/*
+ * Ashen Gate skin Pane (ag-pane): font faces. Loaded by General Manager only while Pane is the effective skin.
+ * Plus Jakarta Sans (variable weight), SIL Open Font License 1.1, latin subset, woff2; licence text in fonts/pane/OFL.txt.
+ * The family name carries the "AG " prefix so it never shadows an installed font.
+ */
+@font-face { font-family: "AG Plus Jakarta Sans"; font-style: normal; font-weight: 200 800; font-display: swap; src: url("fonts/pane/PlusJakartaSans-Variable.woff2") format("woff2"); }

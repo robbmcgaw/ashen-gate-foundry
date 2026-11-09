@@ -97,6 +97,6 @@ assert.deepEqual([...types].sort(),['(requests: request, share)','receipt','refr
 
 // Version and docs.
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8'),manifest=JSON.parse(read('../module.json'));
-test(manifest.version==='0.30.1'&&manifest.download.endsWith('/ashen-gate-factions-v0.30.1/ashen-gate-factions.zip'),'version 0.29.1 with its download URL');
-test(/^## 0\.30\.1/.test(read('../CHANGELOG.md'))&&read('../README.md').includes('Socket messages'),'changelog and README');
+test(manifest.version==='0.30.2'&&manifest.download.endsWith('/ashen-gate-factions-v0.30.2/ashen-gate-factions.zip'),'version 0.29.1 with its download URL');
+test(/^## 0\.30\.2/.test(read('../CHANGELOG.md'))&&read('../README.md').includes('Socket messages'),'changelog and README');
 console.log(`socket recipients: ${checks} checks`);

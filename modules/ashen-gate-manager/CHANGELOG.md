@@ -1,3 +1,29 @@
+## 0.117.0 — 2026-11-09
+
+**Six new skins, each in Light and Dark. Tiles is the new default.**
+
+- The skins are **Tiles** (the default: a calm canvas with content in rounded tiles), **Pane** (restrained frosted glass), **Hairline** (quiet one-pixel rules, dark by default), **Chrome 98** (grey bevelled desktop), **Slab** (flat, bold, thick borders) and **Broadsheet** (editorial print). Standard, Parchment, High Contrast and Moss Plum are retired: **Contrast boost** (My Appearance > Accessibility) replaces High Contrast on every skin, and a saved choice of a retired skin simply shows Tiles. Nothing saved is rewritten.
+- My Appearance > Skin has a new **Light or dark** setting (Light, Dark or Match system; default Match system, saved on this device and applied at once). Each skin card previews both looks. `html[data-ag-scheme]` now follows the mode in use, and `api.appearance` state gains `mode`.
+- Each skin ships its own fonts (OFL licence texts beside them), loaded only while that skin is in use. Pane has a Low effects fallback (no blur).
+- A skin is now one data file in `scripts/skins/` plus one stylesheet; `docs/skin-contract.md` says how, and one test (`skins-contract.test.mjs`) checks every skin in both modes (contrast, scoping, fonts, licences).
+- Windows of modules without Manager keep the shared kit look (warm gold on charcoal); Battle Sim's Battle Ledger look now yields to any Manager skin except Tiles (Battle Sim 0.11.5).
+- Tests are mocked: in Forge open My Appearance > Skin, try each skin in Light, Dark and Match system, then open a few Ashen Gate windows.
+
+**My Appearance: make the look your own (sliders, colours, accessibility), applied at once.**
+
+- New sections in My Appearance: **Skin**, **Colours** (accent hue, saturation and lightness, background and text lightness), **Type & size** (text size, heading size, line height, letter spacing, plus the existing Compact and Comfortable size), **Spacing & shape** (padding and gaps, control height, corner radius, control corners, border width and strength, shadow strength) and **Accessibility** (Contrast boost, Reduce motion, Low effects). Every control has a number box, a reset arrow, and a live preview strip and contrast readout beside it. **Reset all…**, **Copy preset** and **Paste preset…** move your settings to another browser or to a friend.
+- Everything applies as you make it and is saved on this device; there is no Save or Cancel any more (skin, size, chat style and module looks included). Done closes the window.
+- Text stays readable: a setting that would drop text below 4.5:1 or control edges below 3:1 is limited, and the Contrast box and the slider say why. **Contrast boost** raises the targets in any skin (Boosted: text 7:1, edges 4.5:1; Maximum: 12:1 and 7:1 with 2px borders). **Low effects** turns off backdrop blur and glow and softens shadows.
+- GM Setup > General: **Set default look…** opens the same window for everyone's default values (text size, spacing, colours and so on); **Clear default look…** removes them. A player's own value always wins, key by key; the world skin is still chosen in the skin cards.
+- `api.appearance` gains `listSliders`, `getOverrides`, `setOverride(s)`, `resetOverride(s)`, `getAdjustments`, `exportPreset`, `importPreset` and the GM-only `getWorldOverrides`, `setWorldOverrides`, `resetWorldOverrides`; `getState()` adds `overrides` and `adjustments`. The contract stays `ag-appearance/1`; `<html>` gains `data-ag-motion`, `data-ag-effects` and `data-ag-contrast` while a person has asked for them. Details in docs/ui-ux-guidelines.md section 13b.
+- Two new settings: `appearanceOverrides` (client, one JSON string, validated on every read) and `worldAppearanceOverrides` (world, GM only). Nothing existing is changed or migrated; with no values set every window looks as before.
+- Tests are mocked: open My Appearance in Forge, drag a slider and watch a window change.
+
+**Shared kit 2.6.0: padding, gaps, corners, borders, shadows, text and line sizes now follow personal appearance tokens.**
+
+- Nothing looks different today. Spacing, control height, corner radius, border width, shadow strength, text and heading size, line height and letter spacing are multiplied by scale tokens that stay at 1 until a person changes them in General Manager > My Appearance (a later Manager version). The module's own styles now use those tokens for hairline borders, corners and heading sizes.
+- No settings, saved data or behaviour change. Tests prove the CSS is unchanged at default values; check the look in Forge with the Standard skin at both sizes.
+
 ## 0.116.0 — 2026-11-09
 
 **Pull and Back up work with GitLab.** Pull from GitHub (Import tab) and Back up world to GitHub (GM Setup and Export) each get a *Service* choice: GitLab or GitHub. For GitLab, enter the project as `group/project` and use a GitLab token (Preferences > Access tokens): `read_api` to pull, `api` to back up. Pull reads the branch, the whole file list and every file at one commit, as before; Check for updates works the same. A GitLab backup keeps every safety rule (private project only, never the default branch, one commit for all files), refuses a token whose account is below the Developer role, and sends only the files whose content changed. Each service keeps its own token on this device, so a token is only ever sent to the service it was made for. A device with nothing saved starts on GitLab; settings saved before this version stay on GitHub until you switch, and switching Backup to GitLab with the old default repository in the box picks the GitLab project `ashen-gate-group/ashen-gate-supplement`. No world data changes.

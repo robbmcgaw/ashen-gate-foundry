@@ -48,7 +48,7 @@ const click=async(action,id,extra={})=>{const app=await api.open();const btn={da
 test('the API is there, frozen, and says its contract',()=>{
  assert.equal(api.board.contract,'ag-bounty-board/1');assert.ok(Object.isFrozen(api.board));
  assert.deepEqual(Object.keys(api.board).sort(),['accept','contract','list','mine','pin','reorder','tags','unpin','update']);
- assert.equal(api.version,'0.33.13');
+ assert.equal(api.version,'0.33.14');
 });
 test('tabs: players get four, the GM six with Bounty Board before the GM-only tabs; same tabs every time',async()=>{
  const tabsOf=h=>[...h.matchAll(/data-tab="(\w+)"/g)].map(m=>m[1]);

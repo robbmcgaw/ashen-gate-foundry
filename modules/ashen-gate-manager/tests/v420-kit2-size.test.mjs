@@ -8,10 +8,10 @@ import {bindSkinPicker} from '../scripts/skin-picker.js';
 import {windowSize,COMFORTABLE_SCALE} from '../scripts/ag-html.mjs';
 
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
-const VERSION='0.116.0';
+const VERSION='0.117.0';
 
 // One browser: client settings live per device, world/user settings are shared.
-function device(user,{world=new Map([['worldSkin','ag-default']]),client=new Map()}={}){
+function device(user,{world=new Map([['worldSkin','ag-tiles']]),client=new Map()}={}){
   const writes=[];
   const c=createAppearanceController({currentUser:()=>user,
     getSetting:k=>k===SIZE_KEY?client.get(k)??DEFAULT_SIZE:world.get(k)??'',
@@ -37,11 +37,11 @@ test('applyTo writes data-ag-size for comfortable and removes it for compact',as
   c.applyTo(r);assert.equal('agSize' in r.dataset,false,'compact is the kit default: no attribute');
   await c.setSize('comfortable');c.applyTo(r);assert.equal(r.dataset.agSize,'comfortable');
   await c.setSize('compact');c.applyTo(r);assert.equal('agSize' in r.dataset,false);
-  assert.equal(r.dataset.agSkin,'ag-default','skin attribute still written');
+  assert.equal(r.dataset.agSkin,'ag-tiles','skin attribute still written');
 });
 
 test('size is per device: a client setting, not shared through world or user settings',async()=>{
-  const world=new Map([['worldSkin','ag-default']]);
+  const world=new Map([['worldSkin','ag-tiles']]);
   const laptop=device({id:'robb',isGM:true},{world}),phone=device({id:'robb',isGM:true},{world});
   await phone.c.setSize('comfortable');
   assert.equal(phone.c.getState().size,'comfortable');assert.equal(laptop.c.getState().size,'compact');
@@ -86,13 +86,13 @@ test('Size switch: a two-option radiogroup in My Appearance with the agreed copy
     assert.match(t,new RegExp(`class="ag-segmented" role="radiogroup" aria-labelledby="ag-size-label-${key}"[^>]*data-ag-size-picker="${key}"`));
     assert.match(t,new RegExp(`\\{\\{#each ${list}\\}\\}<button type="button" role="radio" aria-checked=`));
     assert.match(t,/data-ag-size-value="\{\{id\}\}">\{\{label\}\}<\/button>/);
-    assert.match(t,/Comfortable makes text and controls larger on this device only\./);
+    assert.match(t,/Comfortable makes text and controls larger on this device\. The sliders below multiply on top of it\./);
   }
   const my=read('../templates/my-appearance.hbs');
   assert.ok(my.indexOf('data-ag-size-picker')>my.indexOf('data-ag-skin-picker="my"'),'under the skin cards');
   const main=read('../scripts/main.js');
-  assert.match(main,/bindSkinPicker\(root\.querySelector\('\[data-ag-size-picker="my"\]'\),value=>\{this\.sizeSelection=value;this\.guard\.markDirty\(\);\},\{valueKey:'agSizeValue'\}\)/);
-  assert.match(main,/if\(this\.sizeSelection&&this\.sizeSelection!==state\.size\)await appearanceController\.setSize\(this\.sizeSelection\);/);
+  assert.match(main,/bindSkinPicker\(root\.querySelector\('\[data-ag-size-picker="my"\]'\),value=>void this\.#setSize\(value\),\{valueKey:'agSizeValue'\}\)/);
+  assert.match(main,/await appearanceController\.setSize\(value\)/);
   assert.match(main,/listSizes:\(\)=>appearanceController\.listSizes\(\),\s*setSize:value=>appearanceController\.setSize\(value\)/);
 });
 
@@ -122,18 +122,24 @@ test('windowSize scales by 1.2 at Comfortable, is unchanged at Compact, and fits
 
 test('kit 2: both size sets carry the same tokens; skins set the shape tokens; Manager rarity moved to the kit',()=>{
   const kit=read('../styles/ag-ui.css');
-  assert.match(kit,/^\/\* ag-ui kit 2\.5\.1 \*\/\n/);
+  assert.match(kit,/^\/\* ag-ui kit 2\.6\.0 \*\/\n/);
   const names=block=>[...block.matchAll(/(--ag-[a-z0-9-]+):/g)].map(m=>m[1]);
   const comfy=names(kit.match(/html\[data-ag-size="comfortable"\] \{([^}]*)\}/)[1]);
   const root=names(kit.match(/:root \{([^}]*)\}/)[1]);
   assert.ok(comfy.length>=19);for(const n of comfy)assert.ok(root.includes(n),n);
   assert.ok(!comfy.some(n=>n.includes('radius')),'shape is not size');
-  for(const [token,value] of [['--ag-control-h','28px'],['--ag-radius-control','999px'],['--ag-radius-window','16px'],['--ag-radius-field','10px'],['--ag-row-h','32px']])
-    assert.match(kit,new RegExp(`${token}: ${value};`));
-  for(const [file,values] of [['moss-plum',{'--ag-radius-control':'10px','--ag-radius-window':'22px'}]]){
+  // 2.6.0: the same numbers, written as calc(<n>px * var(--ag-*-scale)) so a person's scale multiplies them (1 by default)
+  for(const [token,value] of [['--ag-control-h','max(24px, calc(28px * var(--ag-control-scale)))'],['--ag-radius-control','calc(999px * var(--ag-control-round))'],['--ag-radius-window','calc(16px * var(--ag-radius-scale))'],['--ag-radius-field','calc(10px * var(--ag-radius-scale))'],['--ag-row-h','calc(32px * var(--ag-control-scale))']])
+    assert.ok(kit.includes(`${token}: ${value};`),token);
+  for(const [file,values] of [['tiles',{'--ag-radius-control':'calc(10px * var(--ag-control-round))','--ag-radius-window':'calc(18px * var(--ag-radius-scale))'}],['hairline',{'--ag-radius-control':'calc(6px * var(--ag-control-round))'}]]){
     const css=read(`../styles/skins/${file}.css`);
-    for(const [t,value] of Object.entries(values))assert.match(css,new RegExp(`${t}: ${value};`),`${file} ${t}`);
-    assert.doesNotMatch(css,/\.ag-slot[^{]*\{[^}]*border-radius/,`${file}: slots stay circles`);
+    for(const [t,value] of Object.entries(values))assert.ok(css.includes(`${t}: ${value};`),`${file} ${t}`);
+  }
+  for(const file of ['tiles','pane','hairline','chrome-98','slab','broadsheet']){
+    const css=read(`../styles/skins/${file}.css`);
+    assert.ok(css.includes('--ag-radius-window:'),`${file} sets the window corner`);assert.ok(css.includes('--ag-radius-control:')||css.includes('--ag-radius:'),`${file} sets a control corner`);
+    // Slots stay circles in the rounded skins; Slab and Chrome 98 draw every control square on purpose.
+    if(!['slab','chrome-98'].includes(file))assert.doesNotMatch(css,/\.ag-slot[^{]*\{[^}]*border-radius/,`${file}: slots stay circles`);
   }
   assert.match(kit,/\.ag-slot \{[^}]*border-radius: 50%/);
   assert.doesNotMatch(read('../styles/manager.css'),/:root\{--ag-rarity/);
@@ -152,7 +158,7 @@ test(`docs and version ${VERSION} are consistent`,()=>{
 });
 test('kit 2.5.0: no text token is smaller than 13px in Compact, and Comfortable is never smaller than Compact',()=>{
   const kit=read('../styles/ag-ui.css');
-  const sizes=block=>Object.fromEntries([...block.matchAll(/(--ag-text-(?:xs|sm|md|lg|xl)):\s*([\d.]+)px/g)].map(m=>[m[1],Number(m[2])]));
+  const sizes=block=>Object.fromEntries([...block.matchAll(/(--ag-text-(?:xs|sm|md|lg|xl)):\s*calc\(([\d.]+)px \* var\(--ag-font-scale\)\)/g)].map(m=>[m[1],Number(m[2])]));
   const compact=sizes(kit.match(/:root \{([^}]*)\}/)[1]),comfy=sizes(kit.match(/html\[data-ag-size="comfortable"\] \{([^}]*)\}/)[1]);
   assert.equal(Object.keys(compact).length,5);
   for(const [t,px] of Object.entries(compact)){assert.ok(px>=13,`${t} ${px}px is below 13px`);assert.ok(comfy[t]>=px,`${t} Comfortable is not smaller`);}
@@ -164,5 +170,5 @@ test('kit 2.5.1: inline code keeps the 13px floor, segmented buttons are 24px, t
   assert.match(kit,/\.ag-window \{[^}]*container-name: ag-window/);
   assert.match(kit,/@container ag-window \(max-width: 40rem\) \{\s*\.ag-split \{/);
   assert.doesNotMatch(kit,/@container \(max-width: 40rem\)/);
-  assert.match(kit,/\.ag-app input\[type="radio"\] \{[^}]*border: 2px solid var\(--ag-muted\)/);
+  assert.match(kit,/\.ag-app input\[type="radio"\] \{[^}]*border: calc\(var\(--ag-border-w\) \* 2\) solid var\(--ag-muted\)/);
 });

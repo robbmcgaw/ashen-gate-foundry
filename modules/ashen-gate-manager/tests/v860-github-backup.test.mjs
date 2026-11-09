@@ -175,7 +175,7 @@ test('the token stays out of console, notifications and thrown errors; it is sen
 
 test('settings: defaults, validation, token kept when the box is empty, token cleared', async () => {
   const GM = {isGM: true}, store = mkStore({backupToken: '', backupConfig: {}});
-  // 0.116.0: a device with nothing saved starts on GitLab; a saved repository without a service stays GitHub.
+  // 0.117.0: a device with nothing saved starts on GitLab; a saved repository without a service stays GitHub.
   assert.deepEqual(bk.loadBackupConfig(GM, {store}).config, {host: 'gitlab', repo: bk.DEFAULT_REPO_GITLAB, branch: 'world-backup'});
   assert.deepEqual(bk.loadBackupConfig(GM, {store: mkStore({backupConfig: {repo: 'owner/priv'}})}).config, {repo: 'owner/priv', branch: 'world-backup'});
   assert.equal((await bk.saveBackupSettings(GM, {store, input: {repo: 'not a repo', branch: ''}})).ok, false);
@@ -216,5 +216,5 @@ test('the action lives in the Export area and the settings in GM Setup; help exp
   const view = exportView({target: {branch: 'world-backup'}, lastLabel: '2 hours ago', message: {tone: 'ok', text: 'Done.', url: 'https://github.com/o/r/commit/x'}});
   assert.match(view, /Back up world now…/); assert.match(view, /2 hours ago/); assert.match(view, /rel="noopener/);
   assert.doesNotMatch(settingsView({}) + view + JSON.stringify(confirmFields({types: []}, {repo: 'a/b', branch: 'c'})), /\b(Alpha|Beta|Preview)\b/);
-  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.116.0');
+  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.117.0');
 });

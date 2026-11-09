@@ -1,4 +1,4 @@
-/** 0.116.0: a Headquarters file may mix Facility and Decoration records (Headquarters 0.21.0+). Manager still only previews and forwards.
+/** 0.117.0: a Headquarters file may mix Facility and Decoration records (Headquarters 0.21.0+). Manager still only previews and forwards.
  * Logic only (mocked APIs, no Foundry runtime). */
 import test from 'node:test';
 import assert from 'node:assert/strict';

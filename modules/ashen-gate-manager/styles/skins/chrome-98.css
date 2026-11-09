@@ -1,0 +1,204 @@
+/*
+ * Ashen Gate skin: Chrome 98 (ag-chrome-98). A nostalgic desktop look: square corners, two-tone bevels drawn with stacked inset
+ * box-shadows (no images), a coloured title bar on every window, raised buttons that depress, sunken fields, no motion, compact density.
+ * Loaded by General Manager only while this skin is the effective one, and every rule is scoped to html[data-ag-skin="ag-chrome-98"], so it
+ * is inert otherwise. Colours come from the skin's --ag-* tokens (scripts/skins/chrome-98.js); this file holds no colour of its own.
+ * The four bevel tones (--agx-hi, --agx-hi2, --agx-mid, --agx-lo) are built from the tokens, one set per scheme.
+ * Fonts: AG Pixelify Sans for titles (chrome-98-fonts.css); the body is Trebuchet MS or the system face, so reading text stays plain.
+ * Motion: the skin sets --ag-dur and --ag-dur-fast to 0ms. Bevel width follows --ag-border-w, so the Border width slider thickens the bevels.
+ * Compact tokens apply unless html[data-ag-size="comfortable"]; Compact is the kit's spacing times .85, Comfortable is Compact scaled the kit's way.
+ * Generic element rules use :where() (zero specificity) like the kit, so module CSS still wins.
+ */
+html[data-ag-skin="ag-chrome-98"] {
+  --ag-font-body: "Trebuchet MS", "Tahoma", "Verdana", system-ui, sans-serif;
+  --ag-font-display: "AG Pixelify Sans", "Pixelify Sans", "Trebuchet MS", "Tahoma", system-ui, sans-serif;
+  --ag-radius-sm: 0px;
+  --ag-radius: 0px;
+  --ag-radius-lg: 0px;
+  --ag-radius-window: 0px;
+  --ag-radius-control: 0px;
+  --ag-radius-field: 0px;
+  --ag-dur: 0ms;
+  --ag-dur-fast: 0ms;
+  --agx-b: var(--ag-border-w);
+  --agx-nb: calc(var(--ag-border-w) * -1);
+  --agx-b2: calc(var(--ag-border-w) * 2);
+  --agx-nb2: calc(var(--ag-border-w) * -2);
+  --agx-hi: var(--ag-surface-sunken);
+  --agx-hi2: var(--ag-surface-raised);
+  --agx-mid: var(--ag-border);
+  --agx-lo: var(--ag-text);
+  --agx-bar: var(--ag-accent);
+  --agx-bar-text: var(--ag-accent-contrast);
+  --agx-raised: inset var(--agx-nb) var(--agx-nb) 0 var(--agx-lo), inset var(--agx-b) var(--agx-b) 0 var(--agx-hi), inset var(--agx-nb2) var(--agx-nb2) 0 var(--agx-mid), inset var(--agx-b2) var(--agx-b2) 0 var(--agx-hi2);
+  --agx-pressed: inset var(--agx-b) var(--agx-b) 0 var(--agx-lo), inset var(--agx-nb) var(--agx-nb) 0 var(--agx-hi), inset var(--agx-b2) var(--agx-b2) 0 var(--agx-mid), inset var(--agx-nb2) var(--agx-nb2) 0 var(--agx-hi2);
+  --agx-sunken: inset var(--agx-b) var(--agx-b) 0 var(--agx-mid), inset var(--agx-nb) var(--agx-nb) 0 var(--agx-hi), inset var(--agx-b2) var(--agx-b2) 0 var(--agx-lo), inset var(--agx-nb2) var(--agx-nb2) 0 var(--agx-hi2);
+  --agx-etched: inset var(--agx-b) var(--agx-b) 0 var(--agx-mid), inset var(--agx-nb) var(--agx-nb) 0 var(--agx-hi), 0 0 0 0 transparent;
+  --ag-shadow: var(--agx-raised);
+  --ag-shadow-sm: none;
+}
+html[data-ag-skin="ag-chrome-98"][data-ag-scheme="dark"] {
+  --agx-hi: color-mix(in srgb, var(--ag-text) 28%, var(--ag-surface));
+  --agx-hi2: var(--ag-surface-raised);
+  --agx-mid: var(--ag-surface-sunken);
+  --agx-lo: color-mix(in srgb, var(--ag-surface-sunken) 45%, black);
+  --agx-bar: color-mix(in srgb, var(--ag-accent) 45%, var(--ag-surface-sunken));
+  --agx-bar-text: var(--ag-text);
+}
+html[data-ag-skin="ag-chrome-98"]:not([data-ag-size="comfortable"]) {
+  --ag-text-xs: calc(13px * var(--ag-font-scale));
+  --ag-text-sm: calc(13px * var(--ag-font-scale));
+  --ag-text-md: calc(14px * var(--ag-font-scale));
+  --ag-text-lg: calc(15px * var(--ag-font-scale));
+  --ag-text-xl: calc(18px * var(--ag-font-scale));
+  --ag-space-1: calc(3px * var(--ag-space-scale));
+  --ag-space-2: calc(5px * var(--ag-space-scale));
+  --ag-space-3: calc(8px * var(--ag-space-scale));
+  --ag-space-4: calc(11px * var(--ag-space-scale));
+  --ag-space-5: calc(15px * var(--ag-space-scale));
+  --ag-space-6: calc(22px * var(--ag-space-scale));
+  --ag-control-h: max(24px, calc(27px * var(--ag-control-scale)));
+  --ag-control-h-sm: max(24px, calc(24px * var(--ag-control-scale)));
+  --ag-row-h: calc(28px * var(--ag-control-scale));
+}
+html[data-ag-skin="ag-chrome-98"][data-ag-size="comfortable"] {
+  --ag-text-xs: calc(14px * var(--ag-font-scale));
+  --ag-text-sm: calc(14px * var(--ag-font-scale));
+  --ag-text-md: calc(15px * var(--ag-font-scale));
+  --ag-text-lg: calc(16.5px * var(--ag-font-scale));
+  --ag-text-xl: calc(20px * var(--ag-font-scale));
+  --ag-space-1: calc(4px * var(--ag-space-scale));
+  --ag-space-2: calc(7px * var(--ag-space-scale));
+  --ag-space-3: calc(10px * var(--ag-space-scale));
+  --ag-space-4: calc(14px * var(--ag-space-scale));
+  --ag-space-5: calc(20px * var(--ag-space-scale));
+  --ag-space-6: calc(29px * var(--ag-space-scale));
+  --ag-control-h: max(24px, calc(33px * var(--ag-control-scale)));
+  --ag-control-h-sm: max(24px, calc(29px * var(--ag-control-scale)));
+  --ag-row-h: calc(34px * var(--ag-control-scale));
+}
+html[data-ag-skin="ag-chrome-98"] :is(.ag-app, .ag-launchers, .ag-sidebar-launch-group) {
+  --ag-shadow: var(--agx-raised);
+  --ag-shadow-sm: none;
+}
+
+/* ---------- Window and header: raised frame, coloured title bar ---------- */
+html[data-ag-skin="ag-chrome-98"] .application.ag-app {
+  border: 0;
+  padding: var(--agx-b2);
+  background-color: var(--ag-surface);
+  box-shadow: var(--agx-raised);
+}
+html[data-ag-skin="ag-chrome-98"] .application.ag-app > .window-header {
+  background-color: var(--agx-bar);
+  color: var(--agx-bar-text);
+  border-bottom: 0;
+}
+html[data-ag-skin="ag-chrome-98"] .application.ag-app > .window-header :is(.window-title, button, a, i, .header-control) { color: var(--agx-bar-text); }
+html[data-ag-skin="ag-chrome-98"] .application.ag-app > .window-header .window-title { font-family: var(--ag-font-display); font-weight: 700; letter-spacing: .02em; }
+html[data-ag-skin="ag-chrome-98"] .application.ag-app > .window-content { background-color: var(--ag-surface); }
+html[data-ag-skin="ag-chrome-98"] .ag-window { background-color: var(--ag-surface); }
+html[data-ag-skin="ag-chrome-98"] .ag-header { background-color: var(--agx-bar); color: var(--agx-bar-text); border-bottom: 0; }
+html[data-ag-skin="ag-chrome-98"] .ag-header :where(h1, h2) { font-family: var(--ag-font-display); font-weight: 700; letter-spacing: .02em; color: var(--agx-bar-text); }
+html[data-ag-skin="ag-chrome-98"] .ag-header :where(p, .ag-header__meta, .ag-header__actions, .ag-header__brand) { color: var(--agx-bar-text); }
+
+/* ---------- Titles and section rules: etched lines ---------- */
+:where(html[data-ag-skin="ag-chrome-98"]) :where(.ag-app) :where(h1, h2, h3, h4, legend) { font-family: var(--ag-font-display); font-weight: 700; }
+html[data-ag-skin="ag-chrome-98"] .ag-section__title { font-family: var(--ag-font-display); font-weight: 700; }
+html[data-ag-skin="ag-chrome-98"] .ag-section__head { border-bottom: 0; box-shadow: inset 0 var(--agx-nb) 0 var(--agx-hi), inset 0 var(--agx-nb2) 0 var(--agx-mid); }
+html[data-ag-skin="ag-chrome-98"] .ag-footer { background-color: var(--ag-surface); border-top: 0; box-shadow: inset 0 var(--agx-b) 0 var(--agx-mid), inset 0 var(--agx-b2) 0 var(--agx-hi); }
+html[data-ag-skin="ag-chrome-98"] .application.ag-dialog .form-footer { border-top: 0; box-shadow: inset 0 var(--agx-b) 0 var(--agx-mid), inset 0 var(--agx-b2) 0 var(--agx-hi); padding-top: var(--ag-space-3); }
+
+/* ---------- Tabs: raised buttons, the selected one is pressed and bold ---------- */
+html[data-ag-skin="ag-chrome-98"] .ag-tabs {
+  background-color: var(--ag-surface);
+  border-bottom: 0;
+  box-shadow: inset 0 var(--agx-b) 0 var(--agx-mid), inset 0 var(--agx-b2) 0 var(--agx-hi);
+}
+html[data-ag-skin="ag-chrome-98"] .ag-tabs > :where(button, a, .ag-tab) {
+  border: 0;
+  border-radius: 0;
+  background: var(--ag-surface);
+  color: var(--ag-text);
+  box-shadow: var(--agx-raised);
+}
+html[data-ag-skin="ag-chrome-98"] .ag-tabs > :where(button, a, .ag-tab):where(:hover:not(:disabled)) { background: var(--ag-surface-raised); }
+html[data-ag-skin="ag-chrome-98"] .ag-tabs > :where(.active, [aria-current="page"], [aria-selected="true"], .is-active) {
+  color: var(--ag-text);
+  background: var(--ag-surface-raised);
+  font-weight: 800;
+  box-shadow: var(--agx-pressed);
+}
+
+/* ---------- Controls: sunken fields, dotted focus ring ---------- */
+:where(html[data-ag-skin="ag-chrome-98"]) :where(.ag-app) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea) {
+  border: 0;
+  border-radius: 0;
+  background-color: var(--ag-surface-sunken);
+  box-shadow: var(--agx-sunken);
+}
+:where(html[data-ag-skin="ag-chrome-98"]) :where(.ag-app) :where(input, select, textarea):focus { border-color: transparent; }
+html[data-ag-skin="ag-chrome-98"] :is(.ag-app, .ag-launchers, .ag-sidebar-launch-group) :where(button, input, select, textarea, summary, a, [tabindex]):focus-visible,
+html[data-ag-skin="ag-chrome-98"] :is(.ag-launcher, .ag-sidebar-launch-button):focus-visible {
+  outline: var(--agx-b2) dotted var(--ag-focus);
+  outline-offset: var(--agx-b2);
+}
+
+/* ---------- Buttons: raised, they depress ---------- */
+html[data-ag-skin="ag-chrome-98"] :is(.ag-btn, .ag-app button.primary) {
+  border: 0;
+  border-radius: 0;
+  background: var(--ag-surface);
+  color: var(--ag-text);
+  font-weight: 600;
+  box-shadow: var(--agx-raised);
+}
+html[data-ag-skin="ag-chrome-98"] :is(.ag-btn, .ag-app button.primary):hover:not(:disabled) { background: var(--ag-surface-raised); }
+html[data-ag-skin="ag-chrome-98"] :is(.ag-btn, .ag-app button.primary, .ag-chip, .ag-launcher, .ag-sidebar-launch-button):active:not(:disabled) { box-shadow: var(--agx-pressed); padding-top: calc(var(--ag-space-1) + var(--agx-b)); padding-left: calc(var(--ag-space-4) + var(--agx-b)); }
+html[data-ag-skin="ag-chrome-98"] :is(.ag-btn--primary, .ag-app button.primary) { background: var(--ag-accent); color: var(--ag-accent-contrast); font-weight: 800; }
+html[data-ag-skin="ag-chrome-98"] :is(.ag-btn--primary, .ag-app button.primary):hover:not(:disabled) { background: var(--ag-accent-hover); }
+html[data-ag-skin="ag-chrome-98"] .ag-btn--ghost { background: transparent; box-shadow: none; color: var(--ag-text); }
+html[data-ag-skin="ag-chrome-98"] .ag-btn--ghost:hover:not(:disabled) { box-shadow: var(--agx-raised); background: var(--ag-surface); }
+html[data-ag-skin="ag-chrome-98"] .ag-btn--danger { background: var(--ag-surface); color: var(--ag-danger-ink); }
+html[data-ag-skin="ag-chrome-98"] .ag-btn:disabled { box-shadow: var(--agx-raised); }
+
+/* ---------- Cards, lists and tables: etched panels and sunken lists ---------- */
+html[data-ag-skin="ag-chrome-98"] .ag-card {
+  border: 0;
+  border-radius: 0;
+  background: var(--ag-surface);
+  box-shadow: inset var(--agx-b) var(--agx-b) 0 var(--agx-mid), inset var(--agx-nb) var(--agx-nb) 0 var(--agx-hi), inset var(--agx-b2) var(--agx-b2) 0 var(--agx-hi), inset var(--agx-nb2) var(--agx-nb2) 0 var(--agx-mid);
+}
+html[data-ag-skin="ag-chrome-98"] :is(.ag-rows, .ag-table-wrap, .ag-picker__box, .ag-fold) { border: 0; border-radius: 0; background: var(--ag-surface-sunken); box-shadow: var(--agx-sunken); }
+html[data-ag-skin="ag-chrome-98"] .ag-reflist__item { border: 0; border-radius: 0; background: var(--ag-surface-sunken); box-shadow: var(--agx-sunken); }
+html[data-ag-skin="ag-chrome-98"] .ag-row { border-left-width: 0; }
+html[data-ag-skin="ag-chrome-98"] .ag-rows > .ag-row:nth-child(even of .ag-row) { background: var(--ag-surface); }
+html[data-ag-skin="ag-chrome-98"] :is(.ag-row.is-selected, .ag-row[aria-current="true"], .ag-table tbody tr.is-selected) { background: var(--agx-bar); color: var(--agx-bar-text); border-left-color: transparent; }
+html[data-ag-skin="ag-chrome-98"] .ag-row.ag-row.ag-row:is(.is-selected, [aria-current="true"]) :is(.ag-row__title, .ag-row__meta, .ag-row__main, .ag-row__end) { color: var(--agx-bar-text); }
+html[data-ag-skin="ag-chrome-98"] .ag-table tbody tr.is-selected td { color: var(--agx-bar-text); }
+html[data-ag-skin="ag-chrome-98"] .ag-table thead th { background: var(--ag-surface); color: var(--ag-text); border-bottom: 0; box-shadow: var(--agx-raised); font-weight: 700; letter-spacing: .03em; }
+html[data-ag-skin="ag-chrome-98"] .ag-empty { border: var(--agx-b) dotted var(--ag-text); }
+html[data-ag-skin="ag-chrome-98"] .ag-devtools { border-style: dotted; }
+html[data-ag-skin="ag-chrome-98"] .ag-fold__summary { background: var(--ag-surface); box-shadow: var(--agx-raised); }
+
+/* ---------- Chips, badges, notices, meters and tooltips ---------- */
+html[data-ag-skin="ag-chrome-98"] :is(.ag-chip, .ag-segmented, .ag-badge, .ag-rarity-badge, .ag-tab__count, .ag-meter__track, .ag-meter__fill, .ag-notice, .ag-icon-chip, .ag-portrait, .ag-orb, .ag-slot) { border-radius: 0; }
+html[data-ag-skin="ag-chrome-98"] .ag-chip { border: 0; background: var(--ag-surface); color: var(--ag-text); box-shadow: var(--agx-raised); }
+html[data-ag-skin="ag-chrome-98"] .ag-chip:hover { background: var(--ag-surface-raised); }
+html[data-ag-skin="ag-chrome-98"] .ag-chip[aria-pressed="true"] { background: var(--ag-surface-raised); color: var(--ag-text); box-shadow: var(--agx-pressed); }
+html[data-ag-skin="ag-chrome-98"] .ag-chip[aria-pressed="true"]::before { color: var(--ag-text); }
+html[data-ag-skin="ag-chrome-98"] .ag-segmented { border: 0; padding: var(--agx-b2); background: var(--ag-surface); box-shadow: var(--agx-sunken); }
+html[data-ag-skin="ag-chrome-98"] .ag-segmented > button { border: 0; border-radius: 0; box-shadow: var(--agx-raised); background: var(--ag-surface); color: var(--ag-text); }
+html[data-ag-skin="ag-chrome-98"] .ag-segmented > :is([aria-checked="true"], [aria-pressed="true"], [aria-checked="true"]:hover, [aria-pressed="true"]:hover) { background: var(--ag-surface-raised); color: var(--ag-text); font-weight: 800; box-shadow: var(--agx-pressed); }
+html[data-ag-skin="ag-chrome-98"] .ag-badge, html[data-ag-skin="ag-chrome-98"] .ag-rarity-badge { box-shadow: var(--agx-etched); }
+html[data-ag-skin="ag-chrome-98"] .ag-notice { border: 0; box-shadow: var(--agx-raised); background: var(--ag-surface); color: var(--ag-text); }
+html[data-ag-skin="ag-chrome-98"] .ag-notice :is(.ag-notice__text, p, strong) { color: var(--ag-text); }
+html[data-ag-skin="ag-chrome-98"] .ag-meter__track { border: 0; box-shadow: var(--agx-sunken); background: var(--ag-surface-sunken); height: calc(var(--ag-text-md) * 1.1); }
+html[data-ag-skin="ag-chrome-98"] :is(#tooltip.ag-tooltip, .locked-tooltip.ag-tooltip) { border: var(--agx-b) solid var(--agx-lo); border-radius: 0; background: var(--ag-surface-raised); color: var(--ag-text); box-shadow: var(--agx-b2) var(--agx-b2) 0 var(--agx-lo); }
+html[data-ag-skin="ag-chrome-98"] :is(#ashen-gate-launchers.ag-launchers, .ag-sidebar-launch-group[data-ag-launch-group]) { border: 0; border-radius: 0; background: var(--ag-surface); box-shadow: var(--agx-raised); }
+html[data-ag-skin="ag-chrome-98"] :is(#ashen-gate-launchers > .ag-launcher, .ag-sidebar-launch-group[data-ag-launch-group] > .ag-sidebar-launch-button) { border-radius: 0; }
+
+/* ---------- Kit parts that keep the kit look in this skin ----------
+ * .ag-app .ag-launchers .ag-sidebar-launch-group .ag-field .ag-launcher .ag-sidebar-launch-button .ag-header .ag-tabs .ag-tab .ag-btn .ag-card .ag-list .ag-badge .ag-empty .ag-toolbar .ag-footer .ag-version .ag-siderail .ag-search .ag-chip .ag-chip-group .ag-btn-group .ag-segmented .ag-table-wrap .ag-table .ag-rows .ag-row .ag-card-grid .ag-kv .ag-section .ag-eyebrow .ag-notice .ag-meter .ag-pips .ag-rarity-badge .ag-rarity-edge .ag-hotbar .ag-slot .ag-portrait .ag-orb .ag-steps .ag-icon-chip .ag-stack .ag-cluster .ag-scroll .ag-pad .ag-window .ag-split .ag-form-grid .ag-devtools .ag-gm-flag .ag-dialog .ag-fold .ag-file .ag-link .ag-tooltip .ag-sr-only .ag-picker .ag-reflist
+ * (the parts listed above read the skin tokens; only the rules in this file differ)
+ */

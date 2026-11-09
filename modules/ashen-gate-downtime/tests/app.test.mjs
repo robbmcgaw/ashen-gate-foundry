@@ -71,7 +71,7 @@ test('roles: a player gets three tabs, the GM six with the GM ones last and mark
   assert.equal((g.match(/ag-tab--gm/g) ?? []).length, 3);
   assert.doesNotMatch(p, /GM Setup|data-tab="(period|requests|setup)"/);
   assert.match(g, /<h1><span class="ag-header__brand">Ashen Gate<\/span> \| Downtime<\/h1>/);
-  assert.match(p, /class="ag-version">v0\.4\.9/);
+  assert.match(p, /class="ag-version">v0\.4\.10/);
 });
 
 test('a player never gets a GM control, another player\'s name, or a result before release', async () => {

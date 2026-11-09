@@ -2,7 +2,7 @@
   "id": "ashen-gate-profession-ledger",
   "title": "Ashen Gate | Profession Ledger",
   "description": "Player-facing Profession Ledger: crafting bench, recipe learning, Actor-owned profession XP, party materials and recipes, and a Tidy5e Professions sheet tab.",
-  "version": "0.49.1",
+  "version": "0.49.2",
   "authors": [
     {
       "name": "Ashen Gate project"
@@ -22,6 +22,6 @@
   "readme": "README.md",
   "url": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry",
   "manifest": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-profession-ledger/module.json",
-  "download": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/releases/ashen-gate-profession-ledger-v0.49.1/ashen-gate-profession-ledger.zip",
+  "download": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/releases/ashen-gate-profession-ledger-v0.49.2/ashen-gate-profession-ledger.zip",
   "socket": true
 }

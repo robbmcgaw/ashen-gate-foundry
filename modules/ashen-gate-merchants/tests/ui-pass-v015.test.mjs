@@ -6,7 +6,7 @@ const read = p => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 const css = read('../styles/merchants.css'), shops = read('../scripts/shops.mjs');
 
 test('the drop zone has its own base look (dashed box, spaced buttons), not only the drag-over variants', () => {
-  assert.match(css, /\.ag-merchants \.agm-dropzone \{[^}]*border:1px dashed var\(--ag-border-strong\)/);
+  assert.match(css, /\.ag-merchants \.agm-dropzone \{[^}]*border:var\(--ag-border-w\) dashed var\(--ag-border-strong\)/);
   assert.match(css, /\.ag-merchants \.agm-dropzone > \.ag-btn \{margin-inline-end:var\(--ag-space-2\);\}/);
 });
 test('the party-purse vote window keeps its padding and its button row', () => {

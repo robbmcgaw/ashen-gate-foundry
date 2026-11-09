@@ -1,3 +1,10 @@
+## 0.4.10 — 2026-11-09
+
+**Shared kit 2.6.0: padding, gaps, corners, borders, shadows, text and line sizes now follow personal appearance tokens.**
+
+- Nothing looks different today. Spacing, control height, corner radius, border width, shadow strength, text and heading size, line height and letter spacing are multiplied by scale tokens that stay at 1 until a person changes them in General Manager > My Appearance (a later Manager version). The module's own styles now use those tokens for hairline borders, corners and heading sizes.
+- No settings, saved data or behaviour change. Tests prove the CSS is unchanged at default values; check the look in Forge with the Standard skin at both sizes.
+
 ## 0.4.9 — 2026-11-06
 
 **Camp: "Your plan" opens again.** Setting up the camp picture replaced the player's plan with the picture settings, so Your plan failed with "Cannot read properties of undefined (reading 'length')". The picture settings now have their own place and the plan is left alone.

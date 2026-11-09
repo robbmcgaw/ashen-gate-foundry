@@ -1,4 +1,4 @@
-// 0.9.2 maneuver timing tags. Mocked Foundry; proves the table and the markup, not the live Forge.
+// 0.9.3 maneuver timing tags. Mocked Foundry; proves the table and the markup, not the live Forge.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {timingOf, costOf, maneuverOffer, MANEUVER_TIMING, TIMING} from '../scripts/maneuver-core.mjs';

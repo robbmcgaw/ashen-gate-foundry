@@ -17,7 +17,7 @@ const folders=[
 const actors=[{id:'aRoot',folder:'fP'},{id:'aSub',folder:{id:'fPc'}},{id:'aNpc',folder:'fNpc'},{id:'aNone',folder:null},{id:'aNest',folder:'fNest'}];
 function ctl({isGM=true,value}={}){
   const store=new Map(value===undefined?[]:[[PLAYERS_FOLDER_KEY,value]]),writes=[];
-  const c=createAppearanceController({currentUser:()=>({id:'u',isGM}),getSetting:k=>k==='worldSkin'?'ag-default':store.get(k),
+  const c=createAppearanceController({currentUser:()=>({id:'u',isGM}),getSetting:k=>k==='worldSkin'?'ag-tiles':store.get(k),
     setSetting:async(k,v)=>{writes.push([k,v]);store.set(k,v);}});
   return {c,writes};
 }
@@ -85,7 +85,7 @@ test('GM Setup form, save and wiring',async()=>{
   const form=b=>({querySelector:s=>s==='[data-ag-setup-players-only]'?b:null,querySelectorAll:()=>[]});
   assert.equal(readGmSetupForm(form({checked:true})).playersFolderOnly,true);assert.equal(readGmSetupForm(form(null)).playersFolderOnly,undefined);
   const mk=(isGM,cur)=>{const w=[];return {w,ctx:{game:{user:{isGM},settings:{get:()=>false}},moduleId:'m',codexAccessKey:'k',
-    appearance:{listSkins:()=>[],getState:()=>({playersFolderOnly:cur,worldDefault:'ag-default'}),setPlayersFolderOnly:async v=>w.push(v)}}};};
+    appearance:{listSkins:()=>[],getState:()=>({playersFolderOnly:cur,worldDefault:'ag-tiles'}),setPlayersFolderOnly:async v=>w.push(v)}}};};
   let t=mk(true,false);await saveGmSetup({playersFolderOnly:true},t.ctx);assert.deepEqual(t.w,[true]);
   t=mk(true,true);await saveGmSetup({playersFolderOnly:true},t.ctx);assert.deepEqual(t.w,[]);
   t=mk(false,false);await assert.rejects(()=>saveGmSetup({playersFolderOnly:true},t.ctx),/Only the GM/);

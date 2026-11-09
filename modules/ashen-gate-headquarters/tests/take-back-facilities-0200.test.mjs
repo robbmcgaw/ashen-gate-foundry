@@ -175,7 +175,7 @@ globalThis.Hooks = {once: (k, f) => { hooks.once[k] = f; }, on: (k, f) => { (hoo
 globalThis.ui = {notifications: {warn: m => warnings.push(m), info: m => infos.push(m), error: m => warnings.push(m)}};
 globalThis.document = {querySelectorAll: () => []};
 let menu;
-const mod = {id: 'ashen-gate-headquarters', version: '0.21.1'};
+const mod = {id: 'ashen-gate-headquarters', version: '0.21.2'};
 globalThis.game = {user: gm, users: Object.assign(new Map([['gm', gm], ['alice', player]]), {activeGM: gm}), modules: {get: () => mod},
   settings: {register: () => {}, registerMenu: (_m, _k, o) => { menu = o; }, get: (m, k) => structuredClone(settings.get(`${m}.${k}`)), set: async (m, k, v) => { writes.push({[k]: v}); settings.set(`${m}.${k}`, v); }},
   keybindings: {register: () => {}}, journal: {contents: [], get: () => null}, items: {contents: []}, actors: {contents: []}};

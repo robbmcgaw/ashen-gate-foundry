@@ -1,7 +1,8 @@
 import {bindSkinPicker} from "./skin-picker.js";
 import {windowSize, uiState, subTabs, tabPanelAttrs, bindTablist, bindSplitNav, bindFolds, fileButton, bindFileButtons, linkButton} from "./ag-html.mjs";
 import {focusSelector, restoreFocus} from "./focus-key.js";
-import {confirmDialog, confirmDanger, guardDirty, infoDialog, promptText, formDialog, choiceDialog} from "./ag-dialogs.mjs";
+import {confirmDialog, confirmDanger, guardDirty, infoDialog, promptText, formDialog, choiceDialog, esc} from "./ag-dialogs.mjs";
+import {AP_TABS, knownTab, buildContext, refreshInPlace, bindAppearance, copyText} from "./my-appearance-view.js";
 import {collapseItemDescriptions} from "./chat-style.js";
 import {installPauseMirror} from "./pause-indicator.js";
 import {installSidebarTabHider, listExtraTabs} from "./sidebar-tabs.js";
@@ -1025,6 +1026,8 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       backupSettingsHtml: this.tab === "setup" ? this.#backupSettingsHtml() : '',
       backupExportHtml: items&&view==='export' ? this.#backupExportHtml() : '',
       setupSkins,
+      worldDefaultsCount: this.tab === "setup" ? Object.keys(appearanceController?.getState?.()?.worldOverrides ?? {}).length : 0,
+      worldDefaultsText: this.tab === "setup" ? (n=>n?`${n} default value${n===1?'':'s'} set.`:'No default values set.')(Object.keys(appearanceController?.getState?.()?.worldOverrides ?? {}).length) : '',
       dockOwns,
       gmDock: this.tab === "setup" ? Boolean(this.setupDraft?.gmDock ?? (game.settings.get(MODULE_ID,GM_DOCK_KEY) !== false)) : true,
       compactPause: this.tab === "setup" ? Boolean(this.setupDraft?.compactPause ?? appearanceController?.getState?.()?.compactPause) : false,
@@ -1609,6 +1612,16 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       case "appearance-my-appearance": {
         myAppearanceApp ??= new AshenGateMyAppearance();
         await myAppearanceApp.render({force:true});break;
+      }
+      case "appearance-world-defaults": {
+        if(!game.user?.isGM)break;
+        worldAppearanceApp ??= new AshenGateMyAppearance({mode:'world'});
+        await worldAppearanceApp.render({force:true});break;
+      }
+      case "appearance-world-defaults-clear": {
+        if(!game.user?.isGM)break;
+        if(!(await confirmDanger('Every default value goes back to the skin\u2019s own. Players keep their own values.',{title:'Clear the default look?',yes:'Clear default look'})))break;
+        await appearanceController.resetWorldOverrides();await this.render();break;
       }
       case "player-access-refresh": this.playerAccessMessage="Reading each module’s live Player Access state.";this.playerAccessReport=null;await this.render();break;
       case "player-access-hide-all": await this.#hideAllPlayerAccess();break;
@@ -4552,69 +4565,111 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
 
 
 // Separate player-safe view; never inherits General Manager's Library or Import handlers.
+// 0.116.0: everything here applies at once (no Save or Cancel). `mode: 'world'` is the GM's default look for everyone, opened from GM Setup.
 class AshenGateMyAppearance extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS={
     id:'ashen-gate-my-appearance',classes:['ag-app','agm-my-appearance'],
     window:{title:'Ashen Gate | My Appearance',icon:'fa-solid fa-palette',resizable:true},
-    position:{width:560,height:520}
+    position:{width:760,height:640}
   };
-  static PARTS={main:{template:`modules/${MODULE_ID}/templates/my-appearance.hbs`}};
+  static PARTS={main:{template:`modules/${MODULE_ID}/templates/my-appearance.hbs`,scrollable:['[data-ap-scroll]']}};
   constructor(options={}){
-    super({...options,position:{...windowSize(AshenGateMyAppearance.DEFAULT_OPTIONS.position),...options.position}});
-    myAppearanceApp=this;this.selection=null;this.sizeSelection=null;this.chatSelection=null;this.looksSelection={};this.status='Select a skin, or inherit the GM world default.';
-    // 0.46.0: skin and size both wait for Save My Appearance; closing with a change asks first.
-    this.guard=guardDirty({status:()=>this.element?.querySelector('[data-ag-my-appearance-status]')});
+    const world=options.mode==='world'&&Boolean(game.user?.isGM);
+    super({...options,...(world?{id:'ashen-gate-world-appearance',window:{title:'Ashen Gate | Default look for everyone',icon:'fa-solid fa-palette',resizable:true}}:{}),position:{...windowSize(AshenGateMyAppearance.DEFAULT_OPTIONS.position),...options.position}});
+    this.mode=world?'world':'personal';
+    if(!world)myAppearanceApp=this;
+    this.ui=uiState(MODULE_ID);
+    this.tab=knownTab(this.ui.get(world?'worldAppearanceTab':'appearanceTab','skin',AP_TABS.map(t=>t.id)),this.mode);
+    this.looksSelection={};
+    this.status=world?'Changes are saved for everyone as you release a slider. A player\u2019s own values win.':'Changes apply as you make them and are saved on this device.';
   }
   async _prepareContext(options){
     const ctx=await super._prepareContext(options);
     if(!game.user?.id)throw new Error('Sign in to change My Appearance');
-    const state=appearanceController.getState();
-    const selected=this.selection===null ? (state.userOverride??'') : this.selection;
-    const size=this.sizeSelection??state.size;
-    return {...ctx,version:game.modules.get(MODULE_ID)?.version??'',worldDefault:appearanceController.listSkins().find(s=>s.id===state.worldDefault)?.label??state.worldDefault,
-      effective:appearanceController.listSkins().find(s=>s.id===state.effective)?.label??state.effective,
-      selected,isInherit:selected==='',status:this.status,
-      skins:appearanceController.listSkins().map(s=>({...s,current:s.id===state.effective,selected:s.id===selected})),
-      sizes:appearanceController.listSizes().map(s=>({...s,selected:s.id===size})),
-      styleChat:this.chatSelection??state.chat,
-      looks:listModuleLooks(game).map(row=>({...row,checked:this.looksSelection[row.moduleId]??row.wants,disabled:!row.available}))};
+    const state=appearanceController.getState(),skins=appearanceController.listSkins();
+    const selected=state.userOverride??'';
+    const extras=this.mode==='world'?{status:this.status}:{status:this.status,
+      worldDefault:skins.find(s=>s.id===state.worldDefault)?.label??state.worldDefault,
+      effective:skins.find(s=>s.id===state.effective)?.label??state.effective,
+      isInherit:selected==='',
+      skins:skins.map(s=>({...s,current:s.id===state.effective,selected:s.id===selected})),
+      sizes:appearanceController.listSizes(),
+      modes:appearanceController.listModes(),schemeLabel:state.scheme==='dark'?'Dark':'Light',
+      styleChat:state.chat,
+      looks:listModuleLooks(game).map(row=>({...row,checked:row.wants,disabled:!row.available}))};
+    if(this.mode==='world')extras.sizes=[];
+    return {...ctx,...buildContext({controller:appearanceController,mode:this.mode,tab:this.tab,version:game.modules.get(MODULE_ID)?.version??'',extras})};
+  }
+  async render(options,_options){
+    // Keep the pane's scroll position and the focused control across a re-render (kit guideline 9.13).
+    const root=this.element;
+    this.keep={scroll:root?.querySelector?.('[data-ap-scroll]')?.scrollTop??0,focus:focusSelector(root?.ownerDocument?.activeElement,root)};
+    return super.render(options,_options);
+  }
+  async _onFirstRender(ctx,options){
+    await super._onFirstRender?.(ctx,options);
+    this.unbind=bindAppearance(this.element,this.#handlers());
+    // Every window under <html> follows a change by itself; this keeps this window's own readouts current, in place.
+    this.unsubscribe=appearanceController.subscribe(()=>this.#refresh());
   }
   async _onRender(ctx,options){
     await super._onRender(ctx,options);
     const root=this.element;
-    bindSkinPicker(root.querySelector('[data-ag-skin-picker="my"]'),value=>{this.selection=value;this.guard.markDirty();});
-    bindSkinPicker(root.querySelector('[data-ag-size-picker="my"]'),value=>{this.sizeSelection=value;this.guard.markDirty();},{valueKey:'agSizeValue'});
-    root.querySelector('[data-ag-chat-style]')?.addEventListener('change',e=>{this.chatSelection=e.currentTarget.checked;this.guard.markDirty();});
-    for(const box of root.querySelectorAll('[data-ag-module-look]'))box.addEventListener('change',e=>{this.looksSelection[e.currentTarget.dataset.agModuleLook]=e.currentTarget.checked;this.guard.markDirty();});
-    if(this.guard.dirty)this.guard.markDirty();
-    root.querySelector('[data-ag-my-help]')?.addEventListener('click',e=>{e.preventDefault();
-      void infoDialog('My Appearance help','<p>Pick a skin for every Ashen Gate window, or <strong>Inherit world default</strong> to follow the GM\u2019s choice. <strong>Size</strong> makes text and controls larger on this device only. Nothing changes until <strong>Save My Appearance</strong>; Cancel puts back what is saved.</p><p>A skin restyles Ashen Gate windows, the chat panel (if you keep it on) and the Paused indicator. Foundry\u2019s own sidebar, scene controls and canvas keep their usual look.</p><p><strong>Module looks</strong> lists any module that has a look of its own; tick one to use it on this device. It shows only while Standard is the skin, and the choice is kept when you pick another skin.</p><p>This never opens GM tools, and it never changes Player Access, progress or permissions.</p>');});
-    root.querySelector('[data-ag-my-cancel]')?.addEventListener('click',async e=>{
-      e.preventDefault();this.selection=null;this.sizeSelection=null;this.chatSelection=null;this.looksSelection={};this.guard.markClean();this.status='Changes discarded.';await this.render();
-    });
-    root.querySelector('[data-ag-my-save]')?.addEventListener('click',async e=>{
-      e.preventDefault();const button=e.currentTarget;button.disabled=true;
-      try {const state=appearanceController.getState();
-        const chosen=this.selection===null ? (state.userOverride??'') : this.selection;
-        // Written only when the choice changed, so a saved id for a retired skin (shown as Inherit) is left as it is until the person picks something.
-        if(this.selection!==null&&this.selection!==(state.userOverride??''))await appearanceController.setUserOverride(chosen);
-        if(this.sizeSelection&&this.sizeSelection!==state.size)await appearanceController.setSize(this.sizeSelection);
-        if(this.chatSelection!==null&&this.chatSelection!==state.chat)await appearanceController.setChat(this.chatSelection);
-        const lookProblems=[];
-        for(const row of listModuleLooks(game)){
-          const want=this.looksSelection[row.moduleId];
-          if(want===undefined||want===row.wants||!row.available)continue;
-          try{await setModuleLook(game,row.moduleId,want);}catch(error){lookProblems.push(error.message);}
-        }
-        this.status=lookProblems.length?`Saved, except: ${lookProblems.join(' ')}`:(chosen?'Your personal Ashen Gate appearance is saved.':'You now inherit the GM world default.');
-        this.selection=null;this.sizeSelection=null;this.chatSelection=null;this.looksSelection={};this.guard.markClean();await this.render();
-      }catch(error){this.status=`Unable to save appearance: ${error.message}`;await this.render();}
-      finally{button.disabled=false;}
-    });
+    bindSkinPicker(root.querySelector('[data-ag-skin-picker="my"]'),value=>void this.#setSkin(value));
+    bindSkinPicker(root.querySelector('[data-ag-size-picker="my"]'),value=>void this.#setSize(value),{valueKey:'agSizeValue'});
+    bindSkinPicker(root.querySelector('[data-ag-mode-picker="my"]'),value=>void this.#setMode(value),{valueKey:'agModeValue'});
+    bindTablist(root.querySelector('nav.ag-tabs'));
+    const keep=this.keep;
+    if(keep){
+      const pane=root.querySelector('[data-ap-scroll]');if(pane)pane.scrollTop=keep.scroll;
+      if(keep.focus)restoreFocus(root,keep.focus);
+      this.keep=null;
+    }
+  }
+  #refresh(){refreshInPlace(this.element,{controller:appearanceController,mode:this.mode,tab:this.tab});}
+  #say(text){this.status=text;const el=this.element?.querySelector?.('[data-ag-my-appearance-status]');if(el)el.textContent=text;}
+  async #setSkin(value){
+    try{await appearanceController.setUserOverride(value||null);this.#say(value?'Skin saved on this device.':'You now inherit the GM world default.');await this.render();}
+    catch(error){this.#say(`Not saved: ${error.message}`);}
+  }
+  async #setMode(value){try{await appearanceController.setMode(value);this.#say('Light or dark saved on this device.');this.#refresh();const now=this.element?.querySelector?.('[data-ap-current-mode]');if(now)now.textContent=appearanceController.getState().scheme==='dark'?'Dark':'Light';}catch(error){this.#say(`Not saved: ${error.message}`);}}
+  async #setSize(value){try{await appearanceController.setSize(value);this.#say('Size saved on this device.');this.#refresh();}catch(error){this.#say(`Not saved: ${error.message}`);}}
+  #handlers(){
+    return {
+      controller:appearanceController,mode:()=>this.mode,tab:()=>this.tab,announce:text=>this.#say(text),
+      restoreFocus:selector=>this.element?.querySelector(selector)?.focus?.({preventScroll:true}),
+      onTab:id=>{this.tab=knownTab(id,this.mode);this.ui.set(this.mode==='world'?'worldAppearanceTab':'appearanceTab',this.tab);void this.render();},
+      onSkin:value=>this.#setSkin(value),onSize:value=>this.#setSize(value),
+      onChat:async on=>{try{await appearanceController.setChat(on);this.#say('Chat style saved on this device.');}catch(error){this.#say(`Not saved: ${error.message}`);}},
+      onLook:async(moduleId,on)=>{try{await setModuleLook(game,moduleId,on);this.#say('Module look saved on this device.');}catch(error){this.#say(error.message);await this.render();}},
+      onResetAll:async()=>{
+        const world=this.mode==='world';
+        if(!(await confirmDanger(world?'Every default value goes back to the skin\u2019s own. Players keep their own values.':'Every slider, colour and switch goes back to the skin\u2019s own values. Your skin and size stay as they are.',
+          {title:world?'Reset the default look?':'Reset all appearance settings?',yes:world?'Reset default look':'Reset all settings'})))return;
+        try{await (world?appearanceController.resetWorldOverrides():appearanceController.resetOverrides());this.#say(world?'The default look is reset.':'All settings are reset.');await this.render();}
+        catch(error){this.#say(`Not reset: ${error.message}`);}
+      },
+      onCopy:async()=>{const ok=await copyText(appearanceController.exportPreset());this.#say(ok?'Preset copied. Paste it into another browser or send it to a friend.':'Your browser would not copy it. Select the text in the next window instead.');
+        if(!ok)await infoDialog('Your preset',`<p>Select and copy this text.</p><textarea readonly rows="4" style="width:100%" aria-label="Preset text">${esc(appearanceController.exportPreset())}</textarea>`);},
+      onPaste:async()=>{
+        const r=await formDialog('Paste preset',[{name:'preset',label:'Preset',type:'textarea',value:'',hint:'Paste text you copied with Copy preset.'}],{ok:'Apply preset'});
+        if(!r)return;
+        const result=await appearanceController.importPreset(r.preset);
+        this.#say(result.ok?`Preset applied.${result.warnings.length?` ${result.warnings.length} part${result.warnings.length===1?'':'s'} skipped or adjusted.`:''}`:result.error);
+        if(result.ok)await this.render();
+      },
+      onDone:()=>void this.close(),
+      onHelp:()=>void infoDialog(this.mode==='world'?'Default look help':'My Appearance help',
+        `<p>Everything here applies as you make it and is saved on this device; there is no Save button. Drag a slider or type a number; the arrow beside a control puts it back to the skin\u2019s own value.</p>
+        <p><strong>Skin</strong> picks the overall look. <strong>Colours</strong> change the accent, background and text. <strong>Type &amp; size</strong>, <strong>Spacing &amp; shape</strong> and <strong>Accessibility</strong> change how large, roomy and strong things are, with a contrast boost, reduced motion and low effects.</p>
+        <p>Text always stays readable: when a setting would hide text or control edges, it is limited and the Contrast box says why. <strong>Copy preset</strong> and <strong>Paste preset…</strong> move your settings to another browser or to a friend. <strong>Reset all…</strong> puts every slider back; your skin and size stay.</p>
+        <p>The GM can set a default look for everyone in GM Setup; your own values always win.</p>`)
+    };
   }
   async close(options){
-    if(!(await this.guard.confirm()))return this;
-    this.selection=null;this.sizeSelection=null;this.chatSelection=null;this.looksSelection={};
+    this.unbind?.();this.unsubscribe?.();this.unbind=this.unsubscribe=null;
+    if(this.mode==='personal'&&myAppearanceApp===this)myAppearanceApp=null;
+    if(this.mode==='world'&&worldAppearanceApp===this)worldAppearanceApp=null;
     return super.close(options);
   }
 }
@@ -4783,6 +4838,7 @@ let dockOwns=false;
 const sceneControlHider=(()=>{try{return typeof Hooks!=='undefined'&&typeof Hooks.on==='function'?installSceneControlHider({game:{get user(){return globalThis.game?.user;}},hooks:Hooks,doc:globalThis.document}):null;}catch(error){console.warn(`[${MODULE_ID}] Scene controls setting not installed`,error);return null;}})();
 let definitionsReader=null;
 let myAppearanceApp=null;
+let worldAppearanceApp=null;
 let activeApp;
 let sceneMoodsApi=null;
 let browseApi=null;
@@ -4918,7 +4974,7 @@ Hooks.once("ready",()=>{
   // Every Ashen Gate window and launcher inherits the kit's --ag-* tokens from <html>, so
   // writing the effective skin there re-themes all modules live, with no per-app wiring.
   // Presentation only: no Actor/Item/source or specialist-state writes.
-  // A structural skin (Moss Plum) also loads its own stylesheet, only while active.
+  // Every skin loads its own stylesheet and font sheet, only while active.
   const applyDocumentSkin=()=>{try{
     appearanceController.applyTo(document.documentElement);
     syncSkinStylesheet(document,document.documentElement.dataset.agSkin,{basePath:globalThis.foundry?.utils?.getRoute?.(`modules/${MODULE_ID}`)??`modules/${MODULE_ID}`,version:game.modules.get(MODULE_ID)?.version});
@@ -4927,6 +4983,8 @@ Hooks.once("ready",()=>{
   }catch(error){console.warn(`[${MODULE_ID}] Appearance not applied`,error);}};
   applyDocumentSkin();
   appearanceController.subscribe(applyDocumentSkin);
+  // Match system: follow the computer's light or dark preference live (0.117.0). Only matters while the person's setting is Match system.
+  try{globalThis.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change',()=>appearanceController.refresh());}catch{/* optional */}
   // Compact pause: mirror Foundry's paused state to html[data-ag-paused]; styles/pause.css only acts when the GM setting is on.
   try{installPauseMirror({game,hooks:Hooks,doc:document});}catch(error){console.warn(`[${MODULE_ID}] Pause indicator not installed`,error);}
   // 0.108.0: when the Dock module is active it draws the docks and the player-screen chrome, so none of that is installed here (the directory
@@ -4997,6 +5055,20 @@ Hooks.once("ready",()=>{
       // Kit 2 size set for this device: 'compact' (default) or 'comfortable'.
       listSizes:()=>appearanceController.listSizes(),
       setSize:value=>appearanceController.setSize(value),
+      // Personal appearance values (0.116.0, ag-appearance/1 additions). Any user may set their own (this device); the world defaults are GM only and enforced in the controller.
+      // Ids and ranges: listSliders(). Values are validated and clamped; the contrast guard limits any that would hide text (getAdjustments tells why).
+      listSliders:()=>appearanceController.listSliders(),
+      getOverrides:()=>appearanceController.getOverrides(),
+      setOverride:(id,value)=>appearanceController.setOverride(id,value),
+      setOverrides:patch=>appearanceController.setOverrides(patch),
+      resetOverride:id=>appearanceController.resetOverride(id),
+      resetOverrides:()=>appearanceController.resetOverrides(),
+      getAdjustments:()=>appearanceController.getAdjustments(),
+      exportPreset:()=>appearanceController.exportPreset(),
+      importPreset:(text,options)=>appearanceController.importPreset(text,options),
+      getWorldOverrides:()=>appearanceController.getWorldOverrides(),
+      setWorldOverrides:patch=>appearanceController.setWorldOverrides(patch),
+      resetWorldOverrides:()=>appearanceController.resetWorldOverrides(),
       // Player-safe personal appearance window (never the GM Manager).
       openMyAppearance:()=>{myAppearanceApp??=new AshenGateMyAppearance();return myAppearanceApp.render({force:true});}
     },

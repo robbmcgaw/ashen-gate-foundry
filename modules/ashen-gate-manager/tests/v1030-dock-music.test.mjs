@@ -102,7 +102,7 @@ test('CSS (0.104.0): small round buttons (28px) with a 36px hit area, visible fo
   const css = read('../styles/player-dock.css');
   assert.match(css, /\.agm-dock__btn\.agm-dock__round \{[^}]*width: 1\.75rem[^}]*height: 1\.75rem[^}]*border-radius: 50%/);
   assert.match(css, /\.agm-dock__round::after \{[^}]*inset: -0\.25rem/, '28px + 2x4px = 36px effective target');
-  assert.match(css, /\.agm-dock__btn:focus-visible/); assert.match(css, /\.agm-dock__btn\[aria-pressed="true"\] \{[^}]*border-width: 2px/);
+  assert.match(css, /\.agm-dock__btn:focus-visible/); assert.match(css, /\.agm-dock__btn\[aria-pressed="true"\] \{[^}]*border-width: calc\(var\(--ag-border-w\) \* 2\)/);
   assert.doesNotMatch(css, /data-agm-dock-slot="ashen-gate"\] > \[data-agm-dock="ashen-gate"\]/, 'Ashen Gate / Combat rows back to normal width');
   assert.doesNotMatch(css, /data-agm-dock-slot="combat"\] \{ display: flex/);
   assert.doesNotMatch(css.slice(css.indexOf('/* ---- 0.104.0')).split('/* ---- 0.85.4')[0], /animation|transition/);
@@ -128,7 +128,7 @@ test('layout: the tools group is a Manager element, present with an empty portra
 test('popout position memory and the other toggles are untouched', async () => {
   const src = read('../scripts/player-dock.js');
   assert.match(src, /combat: \(\) => toggleTab\('combat', 'popout'/); assert.match(src, /music: \(\) => toggleTab\('playlists', 'tab'/);
-  const m = JSON.parse(read('../module.json')); assert.equal(m.version, '0.116.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.116.0/ashen-gate-manager.zip'));
+  const m = JSON.parse(read('../module.json')); assert.equal(m.version, '0.117.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.117.0/ashen-gate-manager.zip'));
 });
 
 // ---- Macros button (beside Combat)

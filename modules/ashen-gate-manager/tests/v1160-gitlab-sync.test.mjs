@@ -1,4 +1,4 @@
-// 0.116.0: Pull from GitLab and Back up world to GitLab, next to the GitHub routes. A fake GitLab answers the REST calls.
+// 0.117.0: Pull from GitLab and Back up world to GitLab, next to the GitHub routes. A fake GitLab answers the REST calls.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -61,7 +61,7 @@ test('settings: GitLab projects (with subgroups) are accepted, web addresses ref
   for (const bad of ['', 'project', 'https://gitlab.com/a/b', 'a/b.git', 'a /b', 'a/../b']) assert.equal(parseGitlabRepo(bad).ok, false, bad);
   assert.deepEqual(validateConfig({...CFG, paths: 'packs/main'}).config, CFG);
   assert.deepEqual(validateConfig({repo: 'owner/repo', branch: 'main', paths: 'a'}).config, {repo: 'owner/repo', branch: 'main', paths: ['a']});
-  assert.equal(hostOf({repo: 'owner/repo'}), 'github', 'saved before 0.116.0: GitHub');
+  assert.equal(hostOf({repo: 'owner/repo'}), 'github', 'saved before 0.117.0: GitHub');
   assert.equal(hostOf({}), 'gitlab', 'a new device starts on GitLab');
   assert.equal(hostOf({host: 'github'}), 'github');
   assert.equal(tokenProblem('glpat-abcdefghijklmnop.01.qrstuvwx', 'gitlab'), '');

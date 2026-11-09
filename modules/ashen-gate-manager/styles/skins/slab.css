@@ -1,0 +1,216 @@
+/*
+ * Ashen Gate skin: Slab (ag-slab). Neo-brutalism: flat bold colour, thick solid borders, hard offset shadows with no blur, square corners,
+ * an accent header bar, uppercase small labels and tab buttons, buttons that press down (translate plus a collapsing shadow).
+ * Loaded by General Manager only while this skin is the effective one, and every rule is scoped to html[data-ag-skin="ag-slab"], so it
+ * is inert otherwise. Colours come from the skin's --ag-* tokens (scripts/skins/slab.js); this file holds no colour of its own.
+ * Fonts: AG Bricolage Grotesque for text and AG Dela Gothic One for titles, from slab-fonts.css, with safe fallbacks in the stacks.
+ * Border width: the skin draws 3px edges (--agx-edge); a person's Border width slider above 3px thickens them, below 3px does not thin them.
+ * Shadows are offsets, not blur: --agx-off follows --ag-shadow-strength, so Low effects (which caps it) shrinks them rather than removing them.
+ * Compact tokens apply unless html[data-ag-size="comfortable"]; the Comfortable block scales them the way the kit's own Comfortable set does.
+ * Generic element rules use :where() (zero specificity) like the kit, so module CSS still wins.
+ */
+html[data-ag-skin="ag-slab"] {
+  --ag-dur: 70ms;
+  --ag-dur-fast: 70ms;
+  --ag-ease: linear;
+  --ag-font-body: "AG Bricolage Grotesque", "Bricolage Grotesque", "Archivo", system-ui, sans-serif;
+  --ag-font-display: "AG Dela Gothic One", "Dela Gothic One", "Archivo Black", "Arial Black", "Impact", system-ui, sans-serif;
+  --ag-radius-sm: 0px;
+  --ag-radius: 0px;
+  --ag-radius-lg: 0px;
+  --ag-radius-window: 0px;
+  --ag-radius-control: 0px;
+  --ag-radius-field: 0px;
+  --agx-edge: max(3px, var(--ag-border-w));
+  --agx-off: calc(4px * var(--ag-shadow-strength));
+  --agx-off-lg: calc(8px * var(--ag-shadow-strength));
+  --agx-shc: var(--ag-border);
+  --ag-shadow: var(--agx-off-lg) var(--agx-off-lg) 0 var(--agx-shc);
+  --ag-shadow-sm: var(--agx-off) var(--agx-off) 0 var(--agx-shc);
+  --agx-label-ls: .06em;
+}
+html[data-ag-skin="ag-slab"][data-ag-scheme="dark"] { --agx-shc: var(--ag-accent); }
+html[data-ag-skin="ag-slab"]:not([data-ag-size="comfortable"]) {
+  --ag-text-xs: calc(13px * var(--ag-font-scale));
+  --ag-text-sm: calc(13.5px * var(--ag-font-scale));
+  --ag-text-md: calc(15px * var(--ag-font-scale));
+  --ag-text-lg: calc(17px * var(--ag-font-scale));
+  --ag-text-xl: calc(20px * var(--ag-font-scale));
+  --ag-space-1: calc(4px * var(--ag-space-scale));
+  --ag-space-2: calc(7px * var(--ag-space-scale));
+  --ag-space-3: calc(10px * var(--ag-space-scale));
+  --ag-space-4: calc(14px * var(--ag-space-scale));
+  --ag-space-5: calc(19px * var(--ag-space-scale));
+  --ag-space-6: calc(27px * var(--ag-space-scale));
+  --ag-control-h: max(24px, calc(38px * var(--ag-control-scale)));
+  --ag-control-h-sm: max(24px, calc(30px * var(--ag-control-scale)));
+  --ag-row-h: calc(42px * var(--ag-control-scale));
+}
+html[data-ag-skin="ag-slab"][data-ag-size="comfortable"] {
+  --ag-text-xs: calc(14px * var(--ag-font-scale));
+  --ag-text-sm: calc(14.5px * var(--ag-font-scale));
+  --ag-text-md: calc(16px * var(--ag-font-scale));
+  --ag-text-lg: calc(18.5px * var(--ag-font-scale));
+  --ag-text-xl: calc(22px * var(--ag-font-scale));
+  --ag-space-1: calc(5px * var(--ag-space-scale));
+  --ag-space-2: calc(9px * var(--ag-space-scale));
+  --ag-space-3: calc(13px * var(--ag-space-scale));
+  --ag-space-4: calc(18px * var(--ag-space-scale));
+  --ag-space-5: calc(25px * var(--ag-space-scale));
+  --ag-space-6: calc(35px * var(--ag-space-scale));
+  --ag-control-h: max(24px, calc(46px * var(--ag-control-scale)));
+  --ag-control-h-sm: max(24px, calc(36px * var(--ag-control-scale)));
+  --ag-row-h: calc(50px * var(--ag-control-scale));
+}
+html[data-ag-skin="ag-slab"] :is(.ag-app, .ag-launchers, .ag-sidebar-launch-group) {
+  --ag-shadow: var(--agx-off-lg) var(--agx-off-lg) 0 var(--agx-shc);
+  --ag-shadow-sm: var(--agx-off) var(--agx-off) 0 var(--agx-shc);
+}
+
+/* ---------- Window and header: an accent bar on top, thick frame ---------- */
+html[data-ag-skin="ag-slab"] .application.ag-app {
+  border: var(--agx-edge) solid var(--ag-border);
+  box-shadow: var(--ag-shadow);
+}
+html[data-ag-skin="ag-slab"] .application.ag-app > .window-header {
+  background-color: var(--ag-accent);
+  color: var(--ag-accent-contrast);
+  border-bottom: var(--agx-edge) solid var(--ag-border);
+}
+html[data-ag-skin="ag-slab"] .application.ag-app > .window-header :is(.window-title, button, a, i, .header-control) { color: var(--ag-accent-contrast); }
+html[data-ag-skin="ag-slab"] .application.ag-app > .window-header .window-title {
+  font-family: var(--ag-font-display);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: var(--agx-label-ls);
+}
+html[data-ag-skin="ag-slab"] .application.ag-app > .window-content { background-color: var(--ag-surface); }
+html[data-ag-skin="ag-slab"] .ag-window { background-color: var(--ag-surface); }
+html[data-ag-skin="ag-slab"] .ag-header {
+  background-color: var(--ag-accent);
+  color: var(--ag-accent-contrast);
+  border-bottom: var(--agx-edge) solid var(--ag-border);
+}
+html[data-ag-skin="ag-slab"] .ag-header :where(h1, h2) {
+  font-family: var(--ag-font-display);
+  font-weight: 400;
+  font-size: calc(.85 * var(--ag-head-xl));
+  text-transform: uppercase;
+  letter-spacing: .03em;
+  color: var(--ag-accent-contrast);
+}
+html[data-ag-skin="ag-slab"] .ag-header :where(p, .ag-header__meta, .ag-header__actions, .ag-header__brand) { color: var(--ag-accent-contrast); }
+html[data-ag-skin="ag-slab"] .ag-header :is(.ag-btn, button) { background: var(--ag-surface); color: var(--ag-text); border-color: var(--ag-border); }
+
+/* ---------- Titles and labels ---------- */
+:where(html[data-ag-skin="ag-slab"]) :where(.ag-app) :where(h1, h2, h3, h4, legend) {
+  font-family: var(--ag-font-display);
+  font-weight: 400;
+  letter-spacing: .02em;
+}
+html[data-ag-skin="ag-slab"] .ag-section__title { font-family: var(--ag-font-display); font-weight: 400; font-size: calc(.85 * var(--ag-head-lg)); text-transform: uppercase; letter-spacing: .03em; }
+html[data-ag-skin="ag-slab"] .ag-section__head { border-bottom: var(--agx-edge) solid var(--ag-border); }
+html[data-ag-skin="ag-slab"] :is(.ag-eyebrow, .ag-badge, .ag-rarity-badge, .ag-tab__count, .ag-chip, .ag-gm-flag) { text-transform: uppercase; letter-spacing: var(--agx-label-ls); font-weight: 700; }
+html[data-ag-skin="ag-slab"] .ag-footer { background-color: var(--ag-surface-raised); border-top: var(--agx-edge) solid var(--ag-border); }
+
+/* ---------- Tabs: uppercase, the selected tab is a solid accent slab ---------- */
+html[data-ag-skin="ag-slab"] .ag-tabs {
+  background-color: var(--ag-surface-raised);
+  border-bottom: var(--agx-edge) solid var(--ag-border);
+  gap: var(--ag-space-2);
+}
+html[data-ag-skin="ag-slab"] .ag-tabs > :where(button, a, .ag-tab) {
+  border: var(--agx-edge) solid var(--ag-border);
+  border-radius: 0;
+  background: var(--ag-surface);
+  color: var(--ag-text);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: var(--agx-label-ls);
+}
+html[data-ag-skin="ag-slab"] .ag-tabs > :where(button, a, .ag-tab):where(:hover:not(:disabled)) { background: var(--ag-accent-soft); color: var(--ag-text); border-color: var(--ag-border); }
+html[data-ag-skin="ag-slab"] .ag-tabs > :where(.active, [aria-current="page"], [aria-selected="true"], .is-active) {
+  color: var(--ag-accent-contrast);
+  background: var(--ag-accent);
+  border-color: var(--ag-border);
+  box-shadow: var(--ag-shadow-sm);
+  text-decoration: underline;
+  text-decoration-thickness: var(--ag-border-w);
+  text-underline-offset: .25em;
+}
+html[data-ag-skin="ag-slab"] .ag-tabs--sub > :where(button, a, .ag-tab) { text-transform: none; }
+
+/* ---------- Controls: thick edges, thick focus rings ---------- */
+:where(html[data-ag-skin="ag-slab"]) :where(.ag-app) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea) {
+  border-width: var(--agx-edge);
+  border-color: var(--ag-border);
+  border-radius: 0;
+}
+:where(html[data-ag-skin="ag-slab"]) :where(.ag-app) :where(input, select, textarea):focus { border-color: var(--ag-border); }
+html[data-ag-skin="ag-slab"] :is(.ag-app, .ag-launchers, .ag-sidebar-launch-group) :where(button, input, select, textarea, summary, a, [tabindex]):focus-visible,
+html[data-ag-skin="ag-slab"] :is(.ag-launcher, .ag-sidebar-launch-button):focus-visible {
+  outline: calc(var(--agx-edge)) solid var(--ag-focus);
+  outline-offset: 2px;
+}
+html[data-ag-skin="ag-slab"] .ag-app input[type="radio"] { border-width: var(--agx-edge); }
+
+/* ---------- Buttons: raised on a hard shadow, they press down ---------- */
+html[data-ag-skin="ag-slab"] :is(.ag-btn, .ag-app button.primary) {
+  border: var(--agx-edge) solid var(--ag-border);
+  border-radius: 0;
+  font-weight: 800;
+  box-shadow: var(--ag-shadow-sm);
+}
+html[data-ag-skin="ag-slab"] :is(.ag-btn:not(.ag-btn--primary, .ag-btn--danger), .ag-btn--ghost) { background: var(--ag-surface-raised); color: var(--ag-text); border-color: var(--ag-border); }
+html[data-ag-skin="ag-slab"] .ag-btn--ghost { box-shadow: none; }
+html[data-ag-skin="ag-slab"] :is(.ag-btn--primary, .ag-app button.primary) { background: var(--ag-accent); color: var(--ag-accent-contrast); border-color: var(--ag-border); }
+html[data-ag-skin="ag-slab"] :is(.ag-btn--primary, .ag-app button.primary):hover:not(:disabled) { background: var(--ag-accent-hover); }
+html[data-ag-skin="ag-slab"] .ag-btn--danger { border-color: var(--ag-border); }
+html[data-ag-skin="ag-slab"] :is(.ag-btn, .ag-app button.primary, .ag-chip, .ag-tabs > *, .ag-segmented > button, .ag-launcher, .ag-sidebar-launch-button):active:not(:disabled) {
+  transform: translate(var(--agx-off), var(--agx-off));
+  box-shadow: 0 0 0 0 transparent;
+}
+html[data-ag-skin="ag-slab"]:not([data-ag-motion="reduce"]) :is(.ag-btn, .ag-app button.primary, .ag-chip, .ag-tabs > *, .ag-segmented > button) { transition: transform var(--ag-dur) var(--ag-ease), box-shadow var(--ag-dur) var(--ag-ease), background-color var(--ag-dur) var(--ag-ease); }
+html[data-ag-skin="ag-slab"] .ag-btn:disabled { box-shadow: none; }
+
+/* ---------- Cards, lists and tables ---------- */
+html[data-ag-skin="ag-slab"] .ag-card {
+  border: var(--agx-edge) solid var(--ag-border);
+  border-radius: 0;
+  background: var(--ag-surface-raised);
+  box-shadow: var(--ag-shadow-sm);
+}
+html[data-ag-skin="ag-slab"] .ag-card--accent { border-color: var(--ag-border); box-shadow: var(--agx-off) var(--agx-off) 0 var(--ag-accent); }
+html[data-ag-skin="ag-slab"] .ag-card__title { font-family: var(--ag-font-display); font-weight: 400; letter-spacing: .02em; }
+html[data-ag-skin="ag-slab"] :is(.ag-rows, .ag-table-wrap, .ag-reflist__item, .ag-picker__box, .ag-fold) { border: var(--agx-edge) solid var(--ag-border); border-radius: 0; }
+html[data-ag-skin="ag-slab"] .ag-row { border-bottom: var(--ag-border-w) solid var(--ag-border); border-left-width: calc(var(--agx-edge) * 2); }
+html[data-ag-skin="ag-slab"] .ag-row:last-child { border-bottom-width: 0; }
+html[data-ag-skin="ag-slab"] .ag-row.is-selected, html[data-ag-skin="ag-slab"] .ag-row[aria-current="true"] { background: var(--ag-row-selected); border-left-color: var(--ag-accent); font-weight: 700; }
+html[data-ag-skin="ag-slab"] .ag-row.is-selected .ag-row__title, html[data-ag-skin="ag-slab"] .ag-row[aria-current="true"] .ag-row__title { text-decoration: underline; text-decoration-thickness: var(--ag-border-w); }
+html[data-ag-skin="ag-slab"] .ag-table thead th { background: var(--ag-text); color: var(--ag-surface); border-bottom: var(--agx-edge) solid var(--ag-border); }
+html[data-ag-skin="ag-slab"] .ag-table tbody td { border-bottom: var(--ag-border-w) solid var(--ag-border); }
+html[data-ag-skin="ag-slab"] .ag-empty { border: var(--agx-edge) dashed var(--ag-border); }
+html[data-ag-skin="ag-slab"] .ag-devtools { border-style: dashed; }
+html[data-ag-skin="ag-slab"] .ag-fold__summary { font-weight: 800; }
+
+/* ---------- Chips, badges, notices, meters and tooltips ---------- */
+html[data-ag-skin="ag-slab"] :is(.ag-chip, .ag-segmented, .ag-badge, .ag-rarity-badge, .ag-tab__count, .ag-meter__track, .ag-meter__fill, .ag-notice, .ag-icon-chip, .ag-portrait, .ag-orb, .ag-slot) { border-radius: 0; }
+html[data-ag-skin="ag-slab"] :is(.ag-chip, .ag-segmented, .ag-meter__track, .ag-slot) { border: var(--agx-edge) solid var(--ag-border); }
+html[data-ag-skin="ag-slab"] .ag-badge, html[data-ag-skin="ag-slab"] .ag-rarity-badge { border: calc(var(--agx-edge) * .67) solid currentColor; }
+html[data-ag-skin="ag-slab"] .ag-chip[aria-pressed="true"] { background: var(--ag-text); color: var(--ag-surface); border-color: var(--ag-border); }
+html[data-ag-skin="ag-slab"] .ag-chip[aria-pressed="true"]::before { color: var(--ag-surface); }
+html[data-ag-skin="ag-slab"] .ag-segmented { background: var(--ag-surface-raised); }
+html[data-ag-skin="ag-slab"] .ag-segmented > button { border: 0; border-radius: 0; font-weight: 700; text-transform: uppercase; letter-spacing: var(--agx-label-ls); box-shadow: none; }
+html[data-ag-skin="ag-slab"] .ag-segmented > :is([aria-checked="true"], [aria-pressed="true"], [aria-checked="true"]:hover, [aria-pressed="true"]:hover) { background: var(--ag-text); color: var(--ag-surface); box-shadow: none; }
+html[data-ag-skin="ag-slab"] .ag-notice { border: var(--agx-edge) solid var(--ag-border); border-left-width: calc(var(--agx-edge) * 3); box-shadow: var(--ag-shadow-sm); }
+html[data-ag-skin="ag-slab"] .ag-meter__track { height: calc(var(--ag-text-md) * .95); }
+html[data-ag-skin="ag-slab"] .ag-meter__fill { border-right: var(--agx-edge) solid var(--ag-border); }
+html[data-ag-skin="ag-slab"] :is(#tooltip.ag-tooltip, .locked-tooltip.ag-tooltip) { border: var(--agx-edge) solid var(--ag-border); border-radius: 0; box-shadow: var(--ag-shadow-sm); }
+html[data-ag-skin="ag-slab"] :is(#ashen-gate-launchers.ag-launchers, .ag-sidebar-launch-group[data-ag-launch-group]) { border: var(--agx-edge) solid var(--ag-border); border-radius: 0; box-shadow: var(--ag-shadow-sm); }
+html[data-ag-skin="ag-slab"] :is(#ashen-gate-launchers > .ag-launcher, .ag-sidebar-launch-group[data-ag-launch-group] > .ag-sidebar-launch-button) { border-radius: 0; }
+html[data-ag-skin="ag-slab"] .application.ag-dialog .form-footer { border-top: var(--agx-edge) solid var(--ag-border); padding-top: var(--ag-space-3); }
+
+/* ---------- Kit parts that keep the kit look in this skin ----------
+ * .ag-app .ag-launchers .ag-sidebar-launch-group .ag-field .ag-launcher .ag-sidebar-launch-button .ag-header .ag-tabs .ag-tab .ag-btn .ag-card .ag-list .ag-badge .ag-empty .ag-toolbar .ag-footer .ag-version .ag-siderail .ag-search .ag-chip .ag-chip-group .ag-btn-group .ag-segmented .ag-table-wrap .ag-table .ag-rows .ag-row .ag-card-grid .ag-kv .ag-section .ag-eyebrow .ag-notice .ag-meter .ag-pips .ag-rarity-badge .ag-rarity-edge .ag-hotbar .ag-slot .ag-portrait .ag-orb .ag-steps .ag-icon-chip .ag-stack .ag-cluster .ag-scroll .ag-pad .ag-window .ag-split .ag-form-grid .ag-devtools .ag-gm-flag .ag-dialog .ag-fold .ag-file .ag-link .ag-tooltip .ag-sr-only .ag-picker .ag-reflist
+ * (the parts listed above read the skin tokens; only the rules in this file differ)
+ */

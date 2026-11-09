@@ -3,7 +3,7 @@
 .application.ag-app.agp-app > .window-content {padding:0;overflow:hidden;}
 .agp {display:flex;flex-direction:column;min-height:0;height:100%;color:var(--ag-text);}
 .agp-top {display:flex;align-items:center;justify-content:space-between;gap:var(--ag-space-2);padding:var(--ag-space-2) var(--ag-space-3) 0;}
-.agp-title {margin:0;font-size:var(--ag-text-lg);}
+.agp-title {margin:0;font-size:var(--ag-head-lg);}
 .agp-title small {color:var(--ag-muted);font-weight:400;font-size:var(--ag-text-sm);}
 .agp-steps {display:flex;gap:var(--ag-space-3);margin:0;padding:var(--ag-space-1) var(--ag-space-3);list-style:none;color:var(--ag-muted);font-size:var(--ag-text-sm);}
 .agp-steps .is-current {color:var(--ag-text);font-weight:800;text-decoration:underline;}
@@ -84,10 +84,10 @@
 .agcr-root {color:var(--ag-text);}
 .agcr-body {padding:var(--ag-space-3);overflow-y:auto;min-height:0;}
 /* The card title ("Options", "Effects to apply") is a heading, not Foundry's page-size h2. */
-.agcr-root .ag-card > h2 {margin:0 0 var(--ag-space-2);font-size:var(--ag-text-lg);}
+.agcr-root .ag-card > h2 {margin:0 0 var(--ag-space-2);font-size:var(--ag-head-lg);}
 .agcr-setting + .agcr-setting {margin-top:var(--ag-space-4);}
 .agcr-setting > .ag-field {margin:0;font-weight:600;}
-.agcr-setting__hint {margin:var(--ag-space-1) 0 0;padding-left:var(--ag-space-6);font-size:var(--ag-text-sm);line-height:1.5;}
+.agcr-setting__hint {margin:var(--ag-space-1) 0 0;padding-left:var(--ag-space-6);font-size:var(--ag-text-sm);line-height:calc(1.5 * var(--ag-line-scale));}
 .agcr-panel-options {border:0;padding:0;margin:var(--ag-space-4) 0 0;}
 .agcr-panel-options legend {font-weight:700;padding:0;}
 .agcr-root .ag-footer {flex:none;}
@@ -96,7 +96,7 @@
 .agp--surface {position:relative;container-type:inline-size;}
 .agp-hd {display:flex;align-items:center;gap:var(--ag-space-3);padding:var(--ag-space-3) var(--ag-space-4);border-bottom:thin solid var(--ag-border);}
 .agp-hd-t {min-width:0;flex:1;}
-.agp-hd .agp-title {font-size:var(--ag-text-lg);line-height:1.2;overflow-wrap:anywhere;}
+.agp-hd .agp-title {font-size:var(--ag-head-lg);line-height:calc(1.2 * var(--ag-line-scale));overflow-wrap:anywhere;}
 .agp-sub {margin:0;font-size:var(--ag-text-md);color:var(--ag-muted-strong);}
 .agp-hd-end {display:flex;gap:var(--ag-space-1);align-items:center;flex:none;}
 .agp--surface .agp-scroll {min-height:0;padding:var(--ag-space-4);gap:var(--ag-space-3);}
@@ -112,7 +112,7 @@
 .agp-dot {display:inline-block;width:var(--ag-space-3);height:var(--ag-space-3);margin-right:var(--ag-space-1);border-radius:50%;background:var(--ag-ok);vertical-align:middle;}
 .agp-dot.is-used {background:transparent;border:medium solid var(--ag-muted);box-sizing:border-box;}
 .agp-chips {display:flex;flex-wrap:wrap;gap:var(--ag-space-2);align-items:center;}
-.agp--surface .agp-chips .ag-chip {font-size:var(--ag-text-md);min-height:0;padding:var(--ag-space-1) var(--ag-space-2);line-height:1.5;}
+.agp--surface .agp-chips .ag-chip {font-size:var(--ag-text-md);min-height:0;padding:var(--ag-space-1) var(--ag-space-2);line-height:calc(1.5 * var(--ag-line-scale));}
 .agp-sec {display:grid;gap:var(--ag-space-2);}
 .agp-sechd {display:flex;justify-content:space-between;align-items:baseline;gap:var(--ag-space-3);flex-wrap:wrap;}
 .agp-lbl {font-size:var(--ag-text-md);text-transform:uppercase;letter-spacing:.06em;color:var(--ag-muted-strong);font-weight:700;}

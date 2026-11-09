@@ -12,10 +12,12 @@ const kitDefaults=Object.fromEntries([...rootBlock.matchAll(/(--ag-[a-z-]+):\s*(
 const controller=skin=>createAppearanceController({currentUser:()=>({id:'u'}),getSetting:k=>k==='worldSkin'?skin:'',setSetting:async()=>{},subscribeSettings:()=>()=>{}});
 const applied=skin=>{const values=new Map();const root={style:{setProperty:(k,v)=>values.set(k,v)},dataset:{}};controller(skin).applyTo(root);return {values,root};};
 
-test('kit :root defaults equal the Standard skin, so modules look the same with or without Manager',()=>{
-  const {values}=applied(DEFAULT_SKIN_ID);
+test('kit :root defaults are the fallback theme modules show without Manager (warm gold on charcoal); with Manager the default skin is Tiles',()=>{
+  // 0.117.0: the retired Standard skin used to equal these values. They stay as the no-Manager fallback, so modules never change when Manager is absent
+  // (a kit change would ship in all 16 modules); Manager always applies a skin, Tiles by default.
   const base=SKIN_TOKEN_NAMES.filter(k=>!['--ag-bg','--ag-panel'].includes(k));
-  for(const token of base)assert.equal(kitDefaults[token],values.get(token),token);
+  for(const token of base)assert.match(kitDefaults[token]??'',/^#[0-9a-f]{6}$/i,token);
+  assert.equal(DEFAULT_SKIN_ID,'ag-tiles');
 });
 test('every skin sets every base token, including the pre-kit --ag-bg/--ag-panel aliases',()=>{
   const ids=controller(DEFAULT_SKIN_ID).listSkins().map(s=>s.id);

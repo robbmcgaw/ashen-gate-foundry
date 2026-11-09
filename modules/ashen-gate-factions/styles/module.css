@@ -7,7 +7,7 @@
 .agf-shell { height:100%; background:var(--ag-surface); color:var(--ag-text); }
 .agf-notice { margin:var(--ag-space-2) var(--ag-space-4) 0; }
 .agf-pane { padding:var(--ag-space-3) var(--ag-space-4); }
-.agf-hint { margin:0; color:var(--ag-muted); font-size:var(--ag-text-sm); font-weight:400; line-height:1.45; }
+.agf-hint { margin:0; color:var(--ag-muted); font-size:var(--ag-text-sm); font-weight:400; line-height:calc(1.45 * var(--ag-line-scale)); }
 .agf-details { font-size:var(--ag-text-xs); }
 .agf-details > summary { cursor:pointer; color:var(--ag-muted); }
 .agf-details code { font-family:var(--ag-font-mono); overflow-wrap:anywhere; }
@@ -24,19 +24,19 @@
 .agf-folder__title > i { color:var(--ag-accent); }
 .agf-folder__count { margin-left:auto; font-variant-numeric:tabular-nums; }
 .agf-group-title .agf-folder__count { margin-left:0; }
-.agf-folder__drop { margin:0 var(--ag-space-1); padding:var(--ag-space-2); border:1px dashed var(--ag-border); border-radius:var(--ag-radius); }
+.agf-folder__drop { margin:0 var(--ag-space-1); padding:var(--ag-space-2); border:var(--ag-border-w) dashed var(--ag-border); border-radius:var(--ag-radius); }
 .agf-row--locked { color:var(--ag-muted); font-style:italic; }
 .agf-row--locked .ag-row__icon { color:var(--ag-muted); }
 
 /* Dossier: the selected faction's name, leader and score above Group and Player. */
-.agf-dossier { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:var(--ag-space-3) var(--ag-space-4); padding-bottom:var(--ag-space-3); margin-bottom:var(--ag-space-4); border-bottom:1px solid var(--ag-border); }
+.agf-dossier { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:var(--ag-space-3) var(--ag-space-4); padding-bottom:var(--ag-space-3); margin-bottom:var(--ag-space-4); border-bottom:var(--ag-border-w) solid var(--ag-border); }
 .agf-dossier__text { flex:1 1 18rem; min-width:0; }
 .agf-dossier__name,
-.agf-deity-head__name { margin:var(--ag-space-1) 0; border:0; color:var(--ag-text); font:700 var(--ag-text-xl)/1.2 var(--ag-font-display); overflow-wrap:anywhere; }
+.agf-deity-head__name { margin:var(--ag-space-1) 0; border:0; color:var(--ag-text); font:700 var(--ag-text-xl)/calc(1.2 * var(--ag-line-scale)) var(--ag-font-display); overflow-wrap:anywhere; }
 .agf-dossier__leader { margin:0 0 var(--ag-space-1); color:var(--ag-accent); font-weight:600; }
 .agf-dossier__role { margin:0; max-width:60ch; color:var(--ag-muted); }
 .agf-dossier__end { display:flex; flex-wrap:wrap; align-items:flex-start; gap:var(--ag-space-3); }
-.agf-score-box { display:grid; justify-items:center; gap:var(--ag-space-1); min-width:7rem; padding:var(--ag-space-2) var(--ag-space-3); border:1px solid var(--ag-border); border-radius:var(--ag-radius-lg); background:var(--ag-surface-raised); text-align:center; }
+.agf-score-box { display:grid; justify-items:center; gap:var(--ag-space-1); min-width:7rem; padding:var(--ag-space-2) var(--ag-space-3); border:var(--ag-border-w) solid var(--ag-border); border-radius:var(--ag-radius-lg); background:var(--ag-surface-raised); text-align:center; }
 .agf-score-box__value { color:var(--ag-text); font:700 var(--ag-text-xl)/1 var(--ag-font-display); font-variant-numeric:tabular-nums; }
 .agf-score-box__rank { color:var(--ag-accent); font-size:var(--ag-text-sm); font-weight:600; }
 
@@ -45,13 +45,13 @@
 .agf-standing .ag-steps > li { display:flex; flex-direction:column; padding:0 var(--ag-space-1); overflow-wrap:anywhere; }
 .agf-step__at { font-variant-numeric:tabular-nums; }
 .agf-milestones { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,11rem),1fr)); gap:var(--ag-space-2); }
-.agf-milestone { display:flex; flex-direction:column; gap:var(--ag-space-2); min-width:0; padding:var(--ag-space-2) var(--ag-space-3); border:1px solid var(--ag-border); border-radius:var(--ag-radius); background:var(--ag-surface-raised); }
+.agf-milestone { display:flex; flex-direction:column; gap:var(--ag-space-2); min-width:0; padding:var(--ag-space-2) var(--ag-space-3); border:var(--ag-border-w) solid var(--ag-border); border-radius:var(--ag-radius); background:var(--ag-surface-raised); }
 .agf-milestone:not(.is-unlocked) { border-style:dashed; background:var(--ag-surface); }
-.agf-milestone.is-active { border-color:var(--ag-accent); box-shadow:inset 0 0 0 1px var(--ag-accent); }
+.agf-milestone.is-active { border-color:var(--ag-accent); box-shadow:inset 0 0 0 var(--ag-border-w) var(--ag-accent); }
 .agf-milestone__head { display:flex; align-items:flex-start; justify-content:space-between; gap:var(--ag-space-2); }
 .agf-milestone__name { font-size:var(--ag-text-md); font-weight:700; overflow-wrap:anywhere; }
-.agf-milestone__text { margin:0; white-space:pre-line; font-size:var(--ag-text-sm); line-height:1.45; overflow-wrap:anywhere; }
-.agf-reward { display:grid; gap:var(--ag-space-1); padding-top:var(--ag-space-2); border-top:1px solid var(--ag-border); font-size:var(--ag-text-sm); overflow-wrap:anywhere; }
+.agf-milestone__text { margin:0; white-space:pre-line; font-size:var(--ag-text-sm); line-height:calc(1.45 * var(--ag-line-scale)); overflow-wrap:anywhere; }
+.agf-reward { display:grid; gap:var(--ag-space-1); padding-top:var(--ag-space-2); border-top:var(--ag-border-w) solid var(--ag-border); font-size:var(--ag-text-sm); overflow-wrap:anywhere; }
 .agf-reward__name { font-weight:600; }
 .agf-reward.is-locked .agf-reward__name,
 .agf-reward__text { color:var(--ag-muted); }
@@ -69,20 +69,20 @@
 /* History and discovered information. */
 .agf-history__delta { min-width:2.5rem; color:var(--ag-accent); font-variant-numeric:tabular-nums; }
 .agf-history__score { color:var(--ag-muted); font-size:var(--ag-text-sm); font-variant-numeric:tabular-nums; }
-.agf-knowledge { padding:var(--ag-space-2) var(--ag-space-3); border:1px solid var(--ag-border); border-radius:var(--ag-radius); overflow-wrap:anywhere; }
+.agf-knowledge { padding:var(--ag-space-2) var(--ag-space-3); border:var(--ag-border-w) solid var(--ag-border); border-radius:var(--ag-radius); overflow-wrap:anywhere; }
 .agf-knowledge__name { color:var(--ag-accent); font-weight:600; }
-.agf-knowledge__text { margin:var(--ag-space-1) 0; line-height:1.45; white-space:pre-wrap; }
+.agf-knowledge__text { margin:var(--ag-space-1) 0; line-height:calc(1.45 * var(--ag-line-scale)); white-space:pre-wrap; }
 
 /* Factions tab (FR-01): toolbar across the top, roster on the left, the picked faction's or deity's editor on the
    right with one row of sub-tabs, one scrolling body and a footer pinned to the bottom of the editor pane. */
 .agf-authoring { display:flex; flex-direction:column; flex:1; min-height:0; }
-.agf-roster-toolbar { margin:0; padding:var(--ag-space-2) var(--ag-space-4); border-bottom:1px solid var(--ag-border); }
+.agf-roster-toolbar { margin:0; padding:var(--ag-space-2) var(--ag-space-4); border-bottom:var(--ag-border-w) solid var(--ag-border); }
 .agf-roster { padding:var(--ag-space-2); }
 .agf-shell .agf-editor { display:flex; flex-direction:column; min-height:0; padding:0; overflow:hidden; }
 .agf-editor > .ag-empty { margin:auto; }
 .agf-editor__head { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:var(--ag-space-2) var(--ag-space-4); padding:var(--ag-space-3) var(--ag-space-4) var(--ag-space-2); }
 .agf-editor__title { min-width:0; }
-.agf-editor__name { margin:0; border:0; color:var(--ag-text); font:700 var(--ag-text-lg)/1.2 var(--ag-font-display); overflow-wrap:anywhere; }
+.agf-editor__name { margin:0; border:0; color:var(--ag-text); font:700 var(--ag-text-lg)/calc(1.2 * var(--ag-line-scale)) var(--ag-font-display); overflow-wrap:anywhere; }
 .agf-editor__body { flex:1; display:grid; align-content:start; gap:var(--ag-space-3); padding:var(--ag-space-3) var(--ag-space-4); }
 .agf-editor__body > .ag-section { margin:0; }
 .agf-panel { display:grid; gap:var(--ag-space-3); min-width:0; }
@@ -99,18 +99,18 @@
 .agf-inline-form { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ag-space-2) var(--ag-space-3); }
 .agf-inline-form { align-items:flex-end; }
 .agf-inline-form > .ag-field { flex:1 1 12rem; margin:0; }
-/* Rank editor (0.30.0): one card per rank. The old row was a 5-track grid holding six children, so the sixth (Flavor when locked)
+/* Rank editor (0.30.1): one card per rank. The old row was a 5-track grid holding six children, so the sixth (Flavor when locked)
    auto-placed into the 1.5rem number track on a second row and was crushed to a sliver. Now a wrapping form grid with explicit
    full-width cells for the two text areas, whatever the width of the editor pane. */
-.agf-rank { display:grid; gap:var(--ag-space-2); min-width:0; margin:var(--ag-space-2) 0; padding:var(--ag-space-2) var(--ag-space-3); border:1px solid var(--ag-border); border-radius:var(--ag-radius); background:var(--ag-surface); }
+.agf-rank { display:grid; gap:var(--ag-space-2); min-width:0; margin:var(--ag-space-2) 0; padding:var(--ag-space-2) var(--ag-space-3); border:var(--ag-border-w) solid var(--ag-border); border-radius:var(--ag-radius); background:var(--ag-surface); }
 .agf-rank__title { margin:0; color:var(--ag-accent); font-size:var(--ag-text-sm); font-weight:700; }
 .agf-rank__fields { grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr)); gap:var(--ag-space-2) var(--ag-space-3); }
 .agf-rank__fields > .ag-field { margin:0; }
 .agf-rank__fields > .ag-field--wide { grid-column:1 / -1; }
 .agf-rank__fields textarea { width:100%; min-width:0; resize:vertical; }
 .agf-level { padding:var(--ag-space-2) 0; }
-.agf-level + .agf-level { border-top:1px solid var(--ag-border); }
-.agf-drop { margin-top:var(--ag-space-2); padding:var(--ag-space-2) var(--ag-space-3); border:1px dashed var(--ag-border-strong); border-radius:var(--ag-radius); }
+.agf-level + .agf-level { border-top:var(--ag-border-w) solid var(--ag-border); }
+.agf-drop { margin-top:var(--ag-space-2); padding:var(--ag-space-2) var(--ag-space-3); border:var(--ag-border-w) dashed var(--ag-border-strong); border-radius:var(--ag-radius); }
 .agf-drop > summary { cursor:pointer; color:var(--ag-accent); font-size:var(--ag-text-sm); }
 .agf-drop[open] { display:grid; gap:var(--ag-space-2); }
 .agf-drop .ag-field { margin:0; }
@@ -123,13 +123,13 @@
 .agf-shell .agf-deity-tile:hover { border-color:var(--ag-accent); }
 .agf-deity-tile.is-unknown { border-style:dashed; }
 .agf-deity-tile.is-unknown .agf-symbol { opacity:.7; }
-.agf-deity-tile__name { font-size:var(--ag-text-lg); font-weight:700; overflow-wrap:anywhere; }
+.agf-deity-tile__name { font-size:var(--ag-head-lg); font-weight:700; overflow-wrap:anywhere; }
 .agf-deity-tile__title { color:var(--ag-muted); font-size:var(--ag-text-sm); font-style:italic; overflow-wrap:anywhere; }
 .agf-deity-tile__rank { color:var(--ag-accent); font-size:var(--ag-text-sm); }
 /* 0.11.1: holy symbols are line-art PNGs (dark ink, some on white). They always sit on a fixed light parchment plate,
    whatever the skin or a host window's opacity, so the ink stays readable. Game art, deliberately not a theme token. */
 .agf-shell,.agf-embed{--agf-symbol-plate:#f3ead6;--agf-symbol-ink:#4a3b22} /* ag-lint-allow: holy-symbol plate is game art */
-.agf-symbol{position:relative;display:grid;place-items:center;width:4rem;height:4rem;border-radius:50%;border:2px solid var(--ag-border-strong);background:var(--agf-symbol-plate);box-shadow:inset 0 0 0 3px var(--agf-symbol-plate),inset 0 0 10px color-mix(in srgb,var(--agf-symbol-ink) 25%,transparent);overflow:hidden;flex:none;isolation:isolate}
+.agf-symbol{position:relative;display:grid;place-items:center;width:4rem;height:4rem;border-radius:50%;border:calc(var(--ag-border-w) * 2) solid var(--ag-border-strong);background:var(--agf-symbol-plate);box-shadow:inset 0 0 0 calc(var(--ag-border-w) * 3) var(--agf-symbol-plate),inset 0 0 10px color-mix(in srgb,var(--agf-symbol-ink) 25%,transparent);overflow:hidden;flex:none;isolation:isolate}
 .agf-symbol--large { width:7rem; height:7rem; }
 .agf-symbol--small { width:var(--ag-icon-chip); height:var(--ag-icon-chip); }
 .agf-symbol-img { position:relative; z-index:1; width:84%; height:84%; object-fit:contain; border:0; background:transparent; opacity:1; }
@@ -137,14 +137,14 @@
 .agf-symbol-glyph { position:absolute; color:var(--agf-symbol-ink); font-size:calc(var(--ag-text-xl) * 1.5); }
 .agf-symbol--large .agf-symbol-glyph { font-size:calc(var(--ag-text-xl) * 2.6); }
 .agf-symbol--small .agf-symbol-glyph { font-size:var(--ag-text-sm); }
-.agf-deity-card { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:var(--ag-space-3) var(--ag-space-4); align-items:start; margin:0 0 var(--ag-space-4); padding:var(--ag-space-4); border:1px solid var(--ag-border); border-radius:var(--ag-radius-lg); background:radial-gradient(circle at 8% 0,var(--ag-accent-soft) 0,transparent 45%),var(--ag-surface-raised); }
+.agf-deity-card { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:var(--ag-space-3) var(--ag-space-4); align-items:start; margin:0 0 var(--ag-space-4); padding:var(--ag-space-4); border:var(--ag-border-w) solid var(--ag-border); border-radius:var(--ag-radius-lg); background:radial-gradient(circle at 8% 0,var(--ag-accent-soft) 0,transparent 45%),var(--ag-surface-raised); }
 .agf-deity-card--lesser { border-style:dashed; }
 .agf-deity-title { margin:0 0 var(--ag-space-2); color:var(--ag-accent); font-style:italic; }
-.agf-deity-blurb { margin:0; line-height:1.45; }
+.agf-deity-blurb { margin:0; line-height:calc(1.45 * var(--ag-line-scale)); }
 .agf-deity-facts { grid-column:1 / -1; }
 .agf-deity-facts > dd { white-space:pre-line; }
-.agf-deity-saying { grid-column:1 / -1; margin:0; padding:var(--ag-space-2) var(--ag-space-3); border-left:3px solid var(--ag-accent); border-radius:var(--ag-radius-sm); background:var(--ag-surface-sunken); }
-.agf-deity-saying p { margin:0; font-size:var(--ag-text-lg); font-style:italic; line-height:1.4; }
+.agf-deity-saying { grid-column:1 / -1; margin:0; padding:var(--ag-space-2) var(--ag-space-3); border-left:calc(var(--ag-border-w) * 3) solid var(--ag-accent); border-radius:var(--ag-radius-sm); background:var(--ag-surface-sunken); }
+.agf-deity-saying p { margin:0; font-size:var(--ag-text-lg); font-style:italic; line-height:calc(1.4 * var(--ag-line-scale)); }
 .agf-deity-saying cite { display:block; margin-top:var(--ag-space-1); color:var(--ag-muted); font-size:var(--ag-text-sm); }
 .agf-deity-card .agf-share { grid-column:1 / -1; justify-self:end; }
 .agf-resonance { flex-wrap:wrap; }
@@ -174,11 +174,11 @@
 /* 0.9.0: compact standing list embedded in a partner module (api.embed.mount). The host element carries .agf-embed. */
 .agf-embed{display:block;min-width:0;color:var(--ag-text)}
 .agf-embed .agf-embed__body{display:grid;gap:var(--ag-space-2)}
-.agf-embed .agf-embed__row{border:1px solid var(--ag-border);border-radius:var(--ag-radius);background:var(--ag-surface-raised);padding:var(--ag-space-2) var(--ag-space-3)}
+.agf-embed .agf-embed__row{border:var(--ag-border-w) solid var(--ag-border);border-radius:var(--ag-radius);background:var(--ag-surface-raised);padding:var(--ag-space-2) var(--ag-space-3)}
 .agf-embed .agf-embed__row>header{display:flex;flex-wrap:wrap;gap:var(--ag-space-2);align-items:center}
 .agf-embed .agf-embed__row>header .ag-btn{margin-left:auto}
 .agf-embed .agf-embed__cells{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:var(--ag-space-2);margin-top:var(--ag-space-1)}
-.agf-embed .agf-embed__cell{display:grid;gap:0;padding:var(--ag-space-1) var(--ag-space-2);border:1px solid var(--ag-border);border-radius:var(--ag-radius-sm);background:var(--ag-surface-sunken)}
+.agf-embed .agf-embed__cell{display:grid;gap:0;padding:var(--ag-space-1) var(--ag-space-2);border:var(--ag-border-w) solid var(--ag-border);border-radius:var(--ag-radius-sm);background:var(--ag-surface-sunken)}
 .agf-embed .agf-embed__cell small{font-size:var(--ag-text-xs);text-transform:uppercase;letter-spacing:.05em;color:var(--ag-muted);overflow-wrap:anywhere}
 .agf-embed .agf-embed__score{font-variant-numeric:tabular-nums;color:var(--ag-accent)}
 .agf-embed .agf-embed__next,.agf-embed .agf-embed__note{font-size:var(--ag-text-sm);color:var(--ag-muted)}
@@ -188,31 +188,31 @@
 .agf-embed .ag-empty{border-radius:var(--ag-radius)}
 
 /* 0.19.0: reward and rank text as paragraphs; a blank line in the source is a visible gap. */
-.agf-prose > p { margin:0; white-space:pre-line; overflow-wrap:anywhere; line-height:1.45; }
+.agf-prose > p { margin:0; white-space:pre-line; overflow-wrap:anywhere; line-height:calc(1.45 * var(--ag-line-scale)); }
 .agf-prose > p + p { margin-top:var(--ag-space-2); }
 .agf-milestone__empty { margin:0; }
 /* Locked rank (0.25.0): number, threshold and one line of flavor only. Lock icon and the word Locked, never colour alone. */
 .agf-milestone.is-locked-card { border-style:dashed; background:var(--ag-surface); }
 .agf-milestone.is-locked-card .agf-milestone__name { font-weight:600; }
-.agf-milestone__flavor { margin:0; font-style:italic; font-size:var(--ag-text-sm); line-height:1.45; overflow-wrap:anywhere; }
+.agf-milestone__flavor { margin:0; font-style:italic; font-size:var(--ag-text-sm); line-height:calc(1.45 * var(--ag-line-scale)); overflow-wrap:anywhere; }
 .agf-vows { margin:0 0 var(--ag-space-3); }
 .agf-vows > div { min-width:0; }
 .agf-vows__list { margin:var(--ag-space-1) 0 0; padding-left:1.2em; }
 .agf-vows__list li { margin:0; overflow-wrap:anywhere; }
 .agf-vowbar { display:flex; flex-wrap:wrap; gap:var(--ag-space-2); margin-top:var(--ag-space-2); }
-.agf-vowbar .is-on { font-weight:700; border-style:double; border-width:3px; }
+.agf-vowbar .is-on { font-weight:700; border-style:double; border-width:calc(var(--ag-border-w) * 3); }
 .agf-vow-status { margin:0 0 var(--ag-space-2); }
 .agf-embed__vow { margin:0 0 var(--ag-space-1); font-weight:600; }
 .agf-deity-tile.is-placeholder { display:flex; cursor:default; color:var(--ag-muted); }
 .agf-shell .agf-deity-tile.is-placeholder:hover { border-color:var(--ag-border); }
 
-/* Access matrix (0.30.0, GM only): characters down, factions and pantheons across. The matrix scrolls inside its own box with the
+/* Access matrix (0.30.1, GM only): characters down, factions and pantheons across. The matrix scrolls inside its own box with the
    character column and the header rows pinned; the page around it does not scroll sideways. */
 .agf-access { display:flex; flex-direction:column; flex:1; min-height:0; }
-.agf-access__title { margin:0; font-size:var(--ag-text-lg); }
+.agf-access__title { margin:0; font-size:var(--ag-head-lg); }
 .agf-access__body { flex:1; display:flex; flex-direction:column; gap:var(--ag-space-3); padding:var(--ag-space-3) var(--ag-space-4); }
 .agf-access__body > .ag-toolbar { padding:0; border:0; }
-.agf-access__bulk { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ag-space-2) var(--ag-space-3); padding:var(--ag-space-2) var(--ag-space-3); border:1px solid var(--ag-accent); border-radius:var(--ag-radius); background:var(--ag-accent-soft); color:var(--ag-text); }
+.agf-access__bulk { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ag-space-2) var(--ag-space-3); padding:var(--ag-space-2) var(--ag-space-3); border:var(--ag-border-w) solid var(--ag-accent); border-radius:var(--ag-radius); background:var(--ag-accent-soft); color:var(--ag-text); }
 .agf-access__bulk[hidden] { display:none; }
 .agf-access__bulk .ag-field { margin:0; }
 .agf-access__wrap { flex:0 1 auto; max-width:100%; max-height:70vh; }
@@ -231,9 +231,9 @@
 .agf-access__control { display:flex; align-items:center; gap:var(--ag-space-2); }
 .agf-access__control select { width:auto; min-width:0; flex:1 1 auto; }
 .agf-access__cell { min-width:10rem; }
-.agf-access__cell.is-changed { box-shadow:inset 0 0 0 2px var(--ag-accent); }
+.agf-access__cell.is-changed { box-shadow:inset 0 0 0 calc(var(--ag-border-w) * 2) var(--ag-accent); }
 .agf-access__state { display:flex; flex-wrap:wrap; gap:var(--ag-space-1); }
 .agf-access__cell > .agf-hint, .agf-access__cell > .ag-badge { display:block; margin-top:var(--ag-space-1); }
-.agf-access__party th, .agf-access__party td { border-bottom:1px solid var(--ag-border-strong); }
+.agf-access__party th, .agf-access__party td { border-bottom:var(--ag-border-w) solid var(--ag-border-strong); }
 .agf-access__summary ul { margin:var(--ag-space-1) 0 0; padding-left:1.2em; }
 .agf-access__hint { max-width:70ch; }

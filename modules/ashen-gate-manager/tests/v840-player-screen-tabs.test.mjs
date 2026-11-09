@@ -13,7 +13,7 @@ const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const player={user:{isGM:false}},gm={user:{isGM:true}};
 function world({isGM=true,values={}}={}){
   const store=new Map(Object.entries(values)),writes=[];
-  const c=createAppearanceController({currentUser:()=>({id:'u',isGM}),getSetting:k=>k==='worldSkin'?'ag-default':store.get(k),
+  const c=createAppearanceController({currentUser:()=>({id:'u',isGM}),getSetting:k=>k==='worldSkin'?'ag-tiles':store.get(k),
     setSetting:async(k,v)=>{writes.push([k,v]);store.set(k,v);}});
   return {c,store,writes};
 }
@@ -218,7 +218,7 @@ test('wiring: Player screen sub-tab with five labelled groups, old switches gone
   assert.match(main,/<strong>Hide Foundry\\'s own interface<\/strong>: <em>Tabs players keep<\/em> is one checklist/);assert.match(main,/<em>Keep Chat only<\/em>/);assert.match(main,/<strong>Launchers<\/strong>/);
   assert.doesNotMatch(main,/<em>Hide the Journals tab from players<\/em>/);
   assert.match(main,/migrateSidebarTabs/);
-  assert.equal(man.version,'0.116.0');assert.ok(man.download.endsWith('/ashen-gate-manager-v0.116.0/ashen-gate-manager.zip'));assert.match(log,/^## 0\.85\.0 /m);assert.match(log,/^## 0\.84\.1 /m);assert.match(log,/^## 0\.84\.0 /m);
+  assert.equal(man.version,'0.117.0');assert.ok(man.download.endsWith('/ashen-gate-manager-v0.117.0/ashen-gate-manager.zip'));assert.match(log,/^## 0\.85\.0 /m);assert.match(log,/^## 0\.84\.1 /m);assert.match(log,/^## 0\.84\.0 /m);
   assert.match(log,/Why the Journals and Compendiums switches seemed to do nothing/);assert.match(log,/playerSidebarTabs/);assert.match(log,/Show players only the Chat tab\* on: Chat kept/);
   const src=read('../scripts/sidebar-tabs.js').replace(/\/\*[\s\S]*?\*\//g,'')+read('../scripts/sidebar-policy.js').replace(/\/\*[\s\S]*?\*\//g,'');
   assert.doesNotMatch(src,/ownership|permission|setFlag|update\(|updateDocuments|settings\.set/);

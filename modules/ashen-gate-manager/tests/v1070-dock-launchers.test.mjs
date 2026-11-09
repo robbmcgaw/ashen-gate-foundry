@@ -164,7 +164,7 @@ test('setting: on by default, world scope, GM-only, plain wording; the controlle
   assert.doesNotMatch(`${s.name} ${s.hint}`, /\b(new|beta|alpha|preview)\b|[A-Z]{3,}-/i);
   for (const other of PLAYER_SCREEN_FLAGS.filter(f => f !== flag)) assert.equal(reg.find(r => r.k === other.key).v.default, false, `${other.key} default unchanged`);
   const store = new Map(), writes = [];
-  const make = isGM => createAppearanceController({currentUser: () => ({id: 'u', isGM}), getSetting: k => k === 'worldSkin' ? 'ag-default' : store.get(k), setSetting: async (k, v) => { writes.push([k, v]); store.set(k, v); }});
+  const make = isGM => createAppearanceController({currentUser: () => ({id: 'u', isGM}), getSetting: k => k === 'worldSkin' ? 'ag-tiles' : store.get(k), setSetting: async (k, v) => { writes.push([k, v]); store.set(k, v); }});
   assert.equal(make(false).getState().hideLaunchersWithDock, true, 'unset reads as on');
   await assert.rejects(() => make(false).setHideLaunchersWithDock(false), /Only GMs/);
   await make(true).setHideLaunchersWithDock(false);
@@ -173,7 +173,7 @@ test('setting: on by default, world scope, GM-only, plain wording; the controlle
 
 test('GM Setup save: the new switch and the moved controls write the same keys as before', async () => {
   const store = new Map(), writes = [];
-  const c = createAppearanceController({currentUser: () => ({id: 'u', isGM: true}), getSetting: k => k === 'worldSkin' ? 'ag-default' : store.get(k), setSetting: async (k, v) => { writes.push([k, v]); store.set(k, v); }});
+  const c = createAppearanceController({currentUser: () => ({id: 'u', isGM: true}), getSetting: k => k === 'worldSkin' ? 'ag-tiles' : store.get(k), setSetting: async (k, v) => { writes.push([k, v]); store.set(k, v); }});
   const doc = new FakeDocument(), root = doc.createElement('div');
   const box = (attrs, checked) => { const el = doc.createElement('input', attrs); el.checked = checked; root.append(el); return el; };
   for (const state of ['playerDock', 'hidePlayersList', 'dockSceneControls', 'pullSceneNavigationLeft', 'hideSceneTools', 'collapsePlayerSidebar']) box({'data-ag-setup-screen': state}, true);
@@ -244,5 +244,5 @@ test('copy: Help, README and changelog name the new place and the behaviour; no 
   assert.match(main, /A minimized dock still counts as showing/); assert.match(main, /<em>GM Setup &rarr; GM Dock<\/em> \(or <em>Modules &rarr; GM Dock<\/em> when the Dock module is on\) has/);
   assert.match(readme, /Player dock sub-tab and Actors-sidebar launchers\*\* \(0\.107\.0\)/); assert.match(log, /^## 0\.107\.0 — /m);
   assert.doesNotMatch(panel('screen'), /\b(Alpha|Beta|Preview)\b|\bNew\b/);
-  const man = JSON.parse(read('../module.json')); assert.equal(man.version, '0.116.0'); assert.ok(man.download.endsWith('/ashen-gate-manager-v0.116.0/ashen-gate-manager.zip')); assert.match(man.version, /^0\./);
+  const man = JSON.parse(read('../module.json')); assert.equal(man.version, '0.117.0'); assert.ok(man.download.endsWith('/ashen-gate-manager-v0.117.0/ashen-gate-manager.zip')); assert.match(man.version, /^0\./);
 });

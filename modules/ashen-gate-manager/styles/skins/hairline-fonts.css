@@ -1,0 +1,3 @@
+/* Ashen Gate skin fonts: Hairline (ag-hairline). Geist and Public Sans, SIL OFL 1.1 (fonts/hairline/OFL-*.txt), variable weight, latin subset. Loaded by General Manager only while Hairline is the effective skin. */
+@font-face { font-family: "AG Geist"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("fonts/hairline/geist-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "AG Public Sans"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("fonts/hairline/public-sans-latin-wght-normal.woff2") format("woff2"); }

@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {bindSkinPicker,nextRadioIndex} from '../scripts/skin-picker.js';
 
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
-const SKINS=['ag-default','ag-parchment','ag-high-contrast','ag-moss-plum'];
+const SKINS=['ag-tiles','ag-hairline','ag-broadsheet','ag-pane'];
 
 function fakePicker(values,selected){
   const listeners={};
@@ -18,14 +18,14 @@ function fakePicker(values,selected){
 }
 
 test('clicking a card selects it, only one stays checked, and the value is reported',()=>{
-  const p=fakePicker(['',...SKINS],'ag-parchment');let got;bindSkinPicker(p.group,v=>{got=v;});
-  const at=SKINS.indexOf('ag-moss-plum')+1;p.fire('click',p.radios[at]);
-  assert.equal(got,'ag-moss-plum');assert.deepEqual(p.checked(),['ag-moss-plum']);
+  const p=fakePicker(['',...SKINS],'ag-hairline');let got;bindSkinPicker(p.group,v=>{got=v;});
+  const at=SKINS.indexOf('ag-pane')+1;p.fire('click',p.radios[at]);
+  assert.equal(got,'ag-pane');assert.deepEqual(p.checked(),['ag-pane']);
   assert.equal(p.radios[at].getAttribute('tabindex'),'0');assert.equal(p.radios[2].getAttribute('tabindex'),'-1');
   assert.equal(p.radios[at].classList.has('is-selected'),true);assert.equal(p.radios[2].classList.has('is-selected'),false);
 });
 test('the Inherit card reports an empty value',()=>{
-  const p=fakePicker(['',...SKINS],'ag-high-contrast');let got='unset';bindSkinPicker(p.group,v=>{got=v;});
+  const p=fakePicker(['',...SKINS],'ag-broadsheet');let got='unset';bindSkinPicker(p.group,v=>{got=v;});
   p.fire('click',p.radios[0]);assert.equal(got,'');assert.deepEqual(p.checked(),['']);
 });
 test('arrow keys move and select with wrap, move focus, and ignore other keys',()=>{
@@ -35,7 +35,7 @@ test('arrow keys move and select with wrap, move focus, and ignore other keys',(
   assert.equal(nextRadioIndex('a',1,8),null);assert.equal(nextRadioIndex('ArrowRight',0,0),null);
   const p=fakePicker(['',...SKINS],'');let got;bindSkinPicker(p.group,v=>{got=v;});
   const e=p.fire('keydown',p.radios[0],{key:'ArrowRight'});
-  assert.equal(e.prevented,true);assert.equal(got,'ag-default');assert.equal(p.radios[1].focused,true);assert.deepEqual(p.checked(),['ag-default']);
+  assert.equal(e.prevented,true);assert.equal(got,'ag-tiles');assert.equal(p.radios[1].focused,true);assert.deepEqual(p.checked(),['ag-tiles']);
   const tab=p.fire('keydown',p.radios[1],{key:'Tab'});assert.equal(tab.prevented,false);
 });
 
@@ -44,25 +44,25 @@ for(const [name,path] of [['My Appearance','../templates/my-appearance.hbs'],['M
     let t=read(path);
     // 0.46.0: the world default is edited only in GM Setup → General (skin cards), not in a header popover.
     if(path.includes('manager'))t=t.slice(t.indexOf('aria-label="World appearance"'),t.indexOf('aria-label="Items and players"'));
+    // 0.117.0: My Appearance also shows a preview strip (with a sample select); only the skin cards are the picker.
+    else t=t.slice(t.indexOf('<div class="agm-skin-picker"'),t.indexOf('GM world default'));
     assert.match(t,/role="radiogroup"/);assert.match(t,/role="radio"/);assert.match(t,/aria-checked=/);assert.match(t,/aria-describedby=/);
     assert.doesNotMatch(t,/<select/);assert.doesNotMatch(t,/<option/);
   });
 }
-test('My Appearance has a labelled Inherit card and keeps its status lines and Save button',()=>{
+test('My Appearance has a labelled Inherit card and keeps its status lines; it applies at once, so there is no Save button (0.117.0)',()=>{
   const t=read('../templates/my-appearance.hbs');
   assert.match(t,/data-ag-skin-value=""/);assert.match(t,/Inherit world default/);
-  assert.match(t,/GM world default: <strong>\{\{worldDefault\}\}<\/strong> · Currently displayed: <strong>\{\{effective\}\}<\/strong>/);
-  assert.match(t,/role="status"[^>]*>\{\{status\}\}/);assert.match(t,/data-ag-my-save/);
+  assert.match(t,/GM world default: <strong>\{\{worldDefault\}\}<\/strong> · Currently displayed: <strong data-ap-current-skin>\{\{effective\}\}<\/strong>/);
+  assert.match(t,/role="status"[^>]*>\{\{status\}\}/);assert.match(t,/data-ap-done/);assert.doesNotMatch(t,/data-ag-my-save|data-ag-my-cancel|Save My Appearance/);
 });
 
-test('both pickers feed the existing selection state; save semantics are unchanged; GM gate intact',()=>{
+test('the skin card applies at once; GM Setup still writes the world default with Save Changes; GM gate intact',()=>{
   const m=read('../scripts/main.js');
   // 0.46.0: GM Setup's skin cards write the GM Setup draft; saveGmSetup writes the world default with Save Changes.
   assert.match(m,/bindSkinPicker\(form\.querySelector\('\[data-ag-skin-picker="world"\]'\),\(\)=>note\(\)\)/);
-  assert.match(m,/bindSkinPicker\(root\.querySelector\('\[data-ag-skin-picker="my"\]'\),value=>\{this\.selection=value;this\.guard\.markDirty\(\);\}\)/);
-  assert.match(m,/const chosen=this\.selection===null \? \(state\.userOverride\?\?''\) : this\.selection;[\s\S]*?await appearanceController\.setUserOverride\(chosen\)/);
-  // 0.111.0: the personal skin is written only when the choice changed, so a saved retired id is not overwritten by an unrelated Save.
-  assert.match(m,/if\(this\.selection!==null&&this\.selection!==\(state\.userOverride\?\?''\)\)await appearanceController\.setUserOverride\(chosen\)/);
+  assert.match(m,/bindSkinPicker\(root\.querySelector\('\[data-ag-skin-picker="my"\]'\),value=>void this\.#setSkin\(value\)\)/);
+  assert.match(m,/await appearanceController\.setUserOverride\(value\|\|null\)/);
   assert.match(read('../scripts/gm-setup.js'),/await appearance\.setWorldDefault\(values\.worldSkin\)/);
   assert.doesNotMatch(m,/appearance-save-world|appearanceSelection/);
   assert.doesNotMatch(m,/data-ag-world-skin|data-ag-my-skin/);

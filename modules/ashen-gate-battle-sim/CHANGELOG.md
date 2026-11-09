@@ -1,3 +1,12 @@
+## 0.11.5 — 2026-11-09
+
+**The Battle Ledger look follows Manager's new default skin.** General Manager 0.117.0 makes Tiles its default skin, so the Ledger look now shows when Manager is absent or on Tiles (and the per-device "Use the default look" setting is off); any other Manager skin still wins. Tests are mocked: in Forge, with Manager on Tiles, open Battle Sim and check the Ledger look, then pick Slab in My Appearance and check it yields.
+
+**Shared kit 2.6.0: padding, gaps, corners, borders, shadows, text and line sizes now follow personal appearance tokens.**
+
+- Nothing looks different today. Spacing, control height, corner radius, border width, shadow strength, text and heading size, line height and letter spacing are multiplied by scale tokens that stay at 1 until a person changes them in General Manager > My Appearance (a later Manager version). The module's own styles now use those tokens for hairline borders, corners and heading sizes.
+- No settings, saved data or behaviour change. Tests prove the CSS is unchanged at default values; check the look in Forge with the Standard skin at both sizes.
+
 ## 0.11.4 — 2026-11-09
 
 Updates now come from GitLab: the manifest and download addresses point at `gitlab.com/ashen-gate-group/ashen-gate-foundry`. Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.

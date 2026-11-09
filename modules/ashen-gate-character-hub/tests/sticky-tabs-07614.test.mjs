@@ -1,5 +1,5 @@
 /**
- * 0.76.14: in a narrow Full window the tab row stays pinned at the top of the scrolling window and switching tabs keeps
+ * 0.76.15: in a narrow Full window the tab row stays pinned at the top of the scrolling window and switching tabs keeps
  * the reader's scroll position. Mocked Foundry and a tiny fake DOM: these prove the logic and the stylesheet rules, not
  * real layout or the live Foundry window (checked separately in a browser harness).
  */

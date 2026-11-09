@@ -9,13 +9,13 @@
 .application.agpf-window {min-width:22.5rem;min-height:30rem;}
 .ag-party-fund .window-content {padding:0;}
 .ag-party-fund .agpf-root {display:flex;flex-direction:column;min-width:0;height:100%;min-height:30rem;container:agpf-window/inline-size;}
-.ag-party-fund h2 {font-size:var(--ag-text-lg);margin:0 0 var(--ag-space-2);}
+.ag-party-fund h2 {font-size:var(--ag-head-lg);margin:0 0 var(--ag-space-2);}
 .ag-party-fund h3 {font-size:var(--ag-text-md);margin:var(--ag-space-2) 0;}
 .ag-party-fund .agpf-main {flex:1;overflow-y:auto;padding:var(--ag-space-4);min-height:0;container-type:inline-size;}
 @container agpf-window (max-width:38rem) {.ag-party-fund .agpf-main {padding:var(--ag-space-2);}.ag-party-fund .agpf-card {padding:var(--ag-space-3);}}
 
 /* ---------- Shared bits ---------- */
-.ag-party-fund .agpf-note {color:var(--ag-muted);font-size:var(--ag-text-sm);line-height:1.5;margin:var(--ag-space-2) 0 var(--ag-space-3);}
+.ag-party-fund .agpf-note {color:var(--ag-muted);font-size:var(--ag-text-sm);line-height:calc(1.5 * var(--ag-line-scale));margin:var(--ag-space-2) 0 var(--ag-space-3);}
 .ag-party-fund .agpf-actions {display:flex;justify-content:flex-end;gap:var(--ag-space-2);flex-wrap:wrap;margin-top:var(--ag-space-4);}
 .ag-party-fund textarea {min-height:calc(var(--ag-control-h) * 2.5);}
 /* 0.26.0: a sub-tab's panel sits a little below its tab row; kit rows used by Rolls, History, Conditions and the logs. */
@@ -24,7 +24,7 @@
 .ag-party-fund .agpf-log-line--note {font-style:italic;}
 
 /* ---------- Party Inventory: stash, purse, history ---------- */
-.ag-party-fund .agpf-purse {margin:0 0 var(--ag-space-3);padding:var(--ag-space-3);border:1px solid var(--ag-border);border-radius:var(--ag-radius);}
+.ag-party-fund .agpf-purse {margin:0 0 var(--ag-space-3);padding:var(--ag-space-3);border:var(--ag-border-w) solid var(--ag-border);border-radius:var(--ag-radius);}
 .ag-party-fund .agpf-purse h3 {margin:0;}
 /* ---------- 0.24.0 Coins: one look everywhere (purses, prices, previews, chat cards) ----------
    Shared by core.coinBoxHTML / coinStripHTML / coinChipHTML. Not scoped to .ag-party-fund, so dialogs, chat cards and
@@ -36,15 +36,15 @@
 .agpf-coin--pp {--agpf-metal:#d9e4ec;} /* ag-lint-allow: platinum metal colour is fixed */
 /* 0.28.0: one line per coin ("[icon] Copper 124"), the entries in one row that wraps. */
 .agpf-coins {display:flex;flex-wrap:wrap;gap:var(--ag-space-2);margin:var(--ag-space-2) 0;}
-.agpf-coin {display:inline-flex;flex-direction:row;align-items:center;gap:var(--ag-space-2);min-width:0;padding:var(--ag-space-1) var(--ag-space-3) var(--ag-space-1) var(--ag-space-2);white-space:nowrap;border:1px solid color-mix(in srgb,var(--agpf-metal,var(--ag-border)) 55%,var(--ag-border));border-radius:var(--ag-radius-sm);background:color-mix(in srgb,var(--agpf-metal,var(--ag-surface)) 8%,var(--ag-surface));box-shadow:0 0 var(--ag-space-3) color-mix(in srgb,var(--agpf-metal,transparent) 40%,transparent),inset 0 0 var(--ag-space-2) color-mix(in srgb,var(--agpf-metal,transparent) 18%,transparent);}
-.agpf-coin__icon {display:inline-grid;place-items:center;flex:none;width:calc(var(--ag-icon) * 1.6);height:calc(var(--ag-icon) * 1.6);border-radius:50%;border:1px solid color-mix(in srgb,var(--agpf-metal) 60%,var(--ag-text));background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--agpf-metal) 35%,white),var(--agpf-metal) 55%,color-mix(in srgb,var(--agpf-metal) 70%,black));color:color-mix(in srgb,var(--agpf-metal) 25%,black);font-size:var(--ag-text-xs);font-weight:800;line-height:1;box-shadow:0 0 var(--ag-space-2) color-mix(in srgb,var(--agpf-metal) 55%,transparent);text-shadow:none;}
+.agpf-coin {display:inline-flex;flex-direction:row;align-items:center;gap:var(--ag-space-2);min-width:0;padding:var(--ag-space-1) var(--ag-space-3) var(--ag-space-1) var(--ag-space-2);white-space:nowrap;border:var(--ag-border-w) solid color-mix(in srgb,var(--agpf-metal,var(--ag-border)) 55%,var(--ag-border));border-radius:var(--ag-radius-sm);background:color-mix(in srgb,var(--agpf-metal,var(--ag-surface)) 8%,var(--ag-surface));box-shadow:0 0 var(--ag-space-3) color-mix(in srgb,var(--agpf-metal,transparent) 40%,transparent),inset 0 0 var(--ag-space-2) color-mix(in srgb,var(--agpf-metal,transparent) 18%,transparent);}
+.agpf-coin__icon {display:inline-grid;place-items:center;flex:none;width:calc(var(--ag-icon) * 1.6);height:calc(var(--ag-icon) * 1.6);border-radius:50%;border:var(--ag-border-w) solid color-mix(in srgb,var(--agpf-metal) 60%,var(--ag-text));background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--agpf-metal) 35%,white),var(--agpf-metal) 55%,color-mix(in srgb,var(--agpf-metal) 70%,black));color:color-mix(in srgb,var(--agpf-metal) 25%,black);font-size:var(--ag-text-xs);font-weight:800;line-height:1;box-shadow:0 0 var(--ag-space-2) color-mix(in srgb,var(--agpf-metal) 55%,transparent);text-shadow:none;}
 .agpf-coin__label {color:var(--ag-muted);font-size:var(--ag-text-sm);}
 .agpf-coin__value {font-variant-numeric:tabular-nums;font-size:var(--ag-text-md);}
 /* Electrum is off but the purse still holds some: keep the line, dimmed, never hidden. */
 .agpf-coin.agpf-coin--off {opacity:.6;border-style:dashed;box-shadow:none;}
 /* Inline amounts ("1 gp 5 sp"): one chip per coin, same icon and glow. */
 .agpf-coin-chips {display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--ag-space-1);vertical-align:middle;}
-.agpf-coin-chip {display:inline-flex;align-items:center;justify-content:center;gap:var(--ag-space-1);padding:0 var(--ag-space-2) 0 var(--ag-space-1);border:1px solid color-mix(in srgb,var(--agpf-metal) 55%,var(--ag-border));border-radius:999px;background:color-mix(in srgb,var(--agpf-metal) 10%,var(--ag-surface));box-shadow:0 0 var(--ag-space-2) color-mix(in srgb,var(--agpf-metal) 35%,transparent);font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.6;vertical-align:middle;}
+.agpf-coin-chip {display:inline-flex;align-items:center;justify-content:center;gap:var(--ag-space-1);padding:0 var(--ag-space-2) 0 var(--ag-space-1);border:var(--ag-border-w) solid color-mix(in srgb,var(--agpf-metal) 55%,var(--ag-border));border-radius:calc(999px * var(--ag-control-round));background:color-mix(in srgb,var(--agpf-metal) 10%,var(--ag-surface));box-shadow:0 0 var(--ag-space-2) color-mix(in srgb,var(--agpf-metal) 35%,transparent);font-variant-numeric:tabular-nums;white-space:nowrap;line-height:calc(1.6 * var(--ag-line-scale));vertical-align:middle;}
 .agpf-coin-chip .agpf-coin__icon {width:calc(var(--ag-icon) * 1.2);height:calc(var(--ag-icon) * 1.2);box-shadow:none;}
 .ag-party-fund-trade .agpf-coin-chip {color:inherit;}
 .ag-party-fund .agpf-ep-note {margin:var(--ag-space-2) 0;}
@@ -90,12 +90,12 @@
 /* ---------- GM Setup ---------- */
 .ag-party-fund .agpf-setting + .agpf-setting {margin-top:var(--ag-space-4);}
 .ag-party-fund .agpf-setting > .ag-field {margin:0;font-weight:600;}
-.ag-party-fund .agpf-setting__hint {margin:var(--ag-space-1) 0 0;padding-left:var(--ag-space-6);font-size:var(--ag-text-sm);line-height:1.5;}
+.ag-party-fund .agpf-setting__hint {margin:var(--ag-space-1) 0 0;padding-left:var(--ag-space-6);font-size:var(--ag-text-sm);line-height:calc(1.5 * var(--ag-line-scale));}
 .ag-party-fund .agpf-setup > h3 {margin-top:var(--ag-space-4);}
 /* 0.25.0: Party Fund (Change coins, log), the Items purse line, merchant list sharing and Open switches. */
 .ag-party-fund .agpf-fund-who {margin:0 0 var(--ag-space-3);}
 .ag-party-fund .agpf-fund-who > select {width:auto;max-width:16rem;}
-.ag-party-fund .agpf-fund-panel {margin:0 0 var(--ag-space-3);padding:var(--ag-space-3);border:1px solid var(--ag-border);border-radius:var(--ag-radius);}
+.ag-party-fund .agpf-fund-panel {margin:0 0 var(--ag-space-3);padding:var(--ag-space-3);border:var(--ag-border-w) solid var(--ag-border);border-radius:var(--ag-radius);}
 .ag-party-fund .agpf-fund-actions {margin:0 0 var(--ag-space-3);}
 .ag-party-fund .agpf-fund-exchange h3 {margin:0 0 var(--ag-space-2);}
 .ag-party-fund .agpf-fund-log {margin:var(--ag-space-3) 0;}

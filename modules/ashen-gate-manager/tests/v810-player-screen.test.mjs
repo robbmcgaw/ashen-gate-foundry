@@ -16,7 +16,7 @@ import {DOCK_ID,DOCK_SLOTS,DOCK_LAUNCHERS,listDockLaunchers,applyPlayerDock,inst
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 function ctl({isGM=true,values={}}={}){
   const store=new Map(Object.entries(values)),writes=[];
-  const c=createAppearanceController({currentUser:()=>({id:'u',isGM}),getSetting:k=>k==='worldSkin'?'ag-default':store.get(k),
+  const c=createAppearanceController({currentUser:()=>({id:'u',isGM}),getSetting:k=>k==='worldSkin'?'ag-tiles':store.get(k),
     setSetting:async(k,v)=>{writes.push([k,v]);store.set(k,v);}});
   return {c,writes,store};
 }
@@ -247,7 +247,7 @@ test('wiring: settings in GM Setup > Player screen, Help, stylesheet, no core ov
   assert.match(main,/startSidebarCollapsed\(/);assert.match(main,/installPlayerDock\(\{game,hooks:Hooks/);
   assert.match(main,/<em>Show the player dock<\/em>/);
   assert.ok(man.styles.includes('styles/player-dock.css'));
-  assert.ok(man.version==='0.116.0'&&man.download.endsWith('/ashen-gate-manager-v0.116.0/ashen-gate-manager.zip'));
+  assert.ok(man.version==='0.117.0'&&man.download.endsWith('/ashen-gate-manager-v0.117.0/ashen-gate-manager.zip'));
   for(const f of ['scene-controls','sidebar-collapse','player-dock','sidebar-tabs']){
     const src=read(`../scripts/${f}.js`).replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/.*$/gm,'');
     assert.doesNotMatch(src,/\.prototype|libWrapper|Object\.defineProperty|ownership|setFlag|updateDocuments|settings\.set/,f);

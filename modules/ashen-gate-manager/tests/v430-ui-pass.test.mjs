@@ -15,11 +15,11 @@ const css = read('../styles/manager.css');
 const MODULE = 'ashen-gate-manager', KEY = 'codexPlayerAccess';
 
 // ---- D4: GM Setup saves only with Save Changes ----
-function world({gm = true, access = false, skin = 'ag-default', sources = {auto: true, packs: [], folders: []}} = {}) {
+function world({gm = true, access = false, skin = 'ag-tiles', sources = {auto: true, packs: [], folders: []}} = {}) {
   const store = new Map([[KEY, access]]), writes = [];
   let worldSkin = skin, saved = structuredClone(sources);
   const game = {user: {isGM: gm}, settings: {get: (ns, k) => store.get(k), set: async (ns, k, v) => {writes.push([k, v]); store.set(k, v);}}};
-  const appearance = {listSkins: () => [{id: 'ag-default'}, {id: 'ag-parchment'}], getState: () => ({worldDefault: worldSkin}),
+  const appearance = {listSkins: () => [{id: 'ag-tiles'}, {id: 'ag-hairline'}], getState: () => ({worldDefault: worldSkin}),
     setWorldDefault: async id => {writes.push(['worldSkin', id]); worldSkin = id;}};
   const coreLinks = {describeSources: () => ({auto: saved.auto, packs: [{id: 'world.core', configured: saved.packs.includes('world.core')}, {id: 'world.ddb', configured: saved.packs.includes('world.ddb')}],
     folders: [{id: 'f1', configured: saved.folders.includes('f1')}]}),
@@ -27,7 +27,7 @@ function world({gm = true, access = false, skin = 'ag-default', sources = {auto:
   return {game, appearance, coreLinks, writes, store, ctx: {game, moduleId: MODULE, codexAccessKey: KEY, appearance, coreLinks}};
 }
 const box = (data, checked) => ({checked, dataset: data});
-function form({skin = 'ag-default', auto = true, packs = [], folders = []} = {}) {
+function form({skin = 'ag-tiles', auto = true, packs = [], folders = []} = {}) {
   const els = {
     '[data-ag-setup-skin]': {value: skin}, '[data-ag-setup-auto]': box({}, auto)};
   const lists = {
@@ -49,15 +49,15 @@ test('D4: GM Setup saves nothing on its own; the NPC Codex switch is gone (0.104
 
 test('D4: Save Changes writes the changed settings together, same keys, and only what changed', async () => {
   const w = world();
-  const values = readGmSetupForm(form({skin: 'ag-parchment', packs: ['world.ddb']}));
-  assert.deepEqual(values, {worldSkin: 'ag-parchment', sources: {auto: true, packs: ['world.ddb'], folders: []}});
+  const values = readGmSetupForm(form({skin: 'ag-hairline', packs: ['world.ddb']}));
+  assert.deepEqual(values, {worldSkin: 'ag-hairline', sources: {auto: true, packs: ['world.ddb'], folders: []}});
   assert.equal(w.writes.length, 0, 'reading the form writes nothing');
   const out = await saveGmSetup(values, w.ctx);
   assert.equal(out.ok, true);
   assert.deepEqual(w.writes.map(([k]) => k), ['worldSkin', 'sources']);
   assert.match(out.message, /GM Setup saved: world appearance, core sources\./);
   // Saving again with nothing changed writes nothing.
-  const again = await saveGmSetup(readGmSetupForm(form({skin: 'ag-parchment', packs: ['world.ddb']})), w.ctx);
+  const again = await saveGmSetup(readGmSetupForm(form({skin: 'ag-hairline', packs: ['world.ddb']})), w.ctx);
   assert.equal(w.writes.length, 2);
   assert.equal(again.message, 'GM Setup saved. Nothing had changed.');
 });
@@ -67,7 +67,7 @@ test('D4: a player is rejected in the data layer; an unknown skin is refused', a
   await saveGmSetup(readGmSetupForm(form()), w.ctx);
   assert.ok(!w.writes.some(([k]) => k === KEY), 'the old codexPlayerAccess setting is never written');
   const p = world({gm: false});
-  await assert.rejects(saveGmSetup({worldSkin: 'ag-parchment'}, p.ctx), /Only the GM can change GM Setup/);
+  await assert.rejects(saveGmSetup({worldSkin: 'ag-hairline'}, p.ctx), /Only the GM can change GM Setup/);
   assert.equal(p.writes.length, 0);
   const bad = await saveGmSetup({worldSkin: 'not-a-skin'}, world().ctx);
   assert.equal(bad.ok, false);

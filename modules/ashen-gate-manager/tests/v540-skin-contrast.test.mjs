@@ -1,26 +1,24 @@
-// Contrast for every skin, computed from the skin's own tokens and the kit's colour mixes (styles/ag-ui.css).
-// Text 4.5:1; large text, control boundaries and the focus ring 3:1. High Contrast: text 7:1, borders 4.5:1.
-// Proves the numbers, not how a skin looks in live Foundry. Set AG_SKIN_TABLE=1 to print every ratio.
+// Contrast for every skin in both modes, computed from the skin's own tokens and the kit's colour mixes (styles/ag-ui.css).
+// Text 4.5:1; large text, control boundaries and the focus ring 3:1. (The personal Contrast boost replaced the High Contrast skin in 0.117.0; its
+// 7:1 and 4.5:1 targets are tested in v1160-appearance-overrides.test.mjs.) Proves the numbers, not how a skin looks in live Foundry.
+// Set AG_SKIN_TABLE=1 to print every ratio.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createAppearanceController} from '../scripts/appearance.js';
 
-// 0.111.0: four skins ship; every one is checked.
-// Control edges (WCAG 1.4.11) are checked at 3:1 in every skin: the resting edge --ag-border itself (what the kit paints on buttons, inputs and selects) and the
-// hover/strong edge. Standard's danger on its own tint is 4.47:1, a recorded gap; the floor keeps it from growing. Every body-text pair meets 4.5:1 in all four skins.
-// Standard's border is the shared kit default (styles/ag-ui.css :root, identical in every module; v013-ui-kit-appearance.test.mjs ties them together).
-// It is #6e727a (kit 2.5.0, 3.3 to 3.9:1 on the three Standard surfaces); before that it was #34373d at 1.3 to 1.6:1.
-const DANGER_TINT_FLOOR={'ag-default':4.4};
-const SKIN_IDS=['ag-default','ag-parchment','ag-high-contrast','ag-moss-plum'];
+// The kit paints with every one of these; each pairing is checked in Light and in Dark for each of the six skins (Pane on its opaque tint).
+const SIX=['ag-tiles','ag-pane','ag-hairline','ag-chrome-98','ag-slab','ag-broadsheet'];
+const DANGER_TINT_FLOOR={};
+const SKIN_IDS=SIX.flatMap(id=>['light','dark'].map(m=>`${id}:${m}`));
 const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
 const lin=v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;};
 const lum=c=>{const [r,g,b]=c.map(lin);return .2126*r+.7152*g+.0722*b;};
 const ratio=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05);};
 const mix=(a,b,p)=>a.map((v,i)=>v*p+b[i]*(1-p));   // p of a over b, like color-mix(in srgb, a p%, b)
 
-function tokensOf(id){
-  const v=new Map();
-  createAppearanceController({currentUser:()=>({id:'u'}),getSetting:k=>k==='worldSkin'?id:'',setSetting:async()=>{},subscribeSettings:()=>()=>{}})
+function tokensOf(key){
+  const [id,mode]=key.split(':'),v=new Map();
+  createAppearanceController({currentUser:()=>({id:'u'}),getSetting:k=>k==='worldSkin'?id:k==='colourMode'?mode:'',setSetting:async()=>{},subscribeSettings:()=>()=>{}})
     .applyTo({style:{setProperty:(k,x)=>v.set(k,x)},dataset:{}});
   const c=k=>rgb(v.get(k));
   return {c,id};
@@ -29,15 +27,15 @@ function tokensOf(id){
 /** Every [label, foreground, background, minimum] the kit paints with this skin's tokens. */
 function pairsOf(id){
   const {c}=tokensOf(id);
-  const hc=id==='ag-high-contrast';
-  const text=hc?7:4.5, edge=hc?4.5:3;
+  const hc=false; // kept so the pairing list below reads as before
+  const text=4.5, edge=3;
   const out=[];
   const surfaces=['--ag-surface','--ag-surface-sunken','--ag-surface-raised'];
   for(const bg of surfaces){
     for(const fg of ['--ag-text','--ag-muted','--ag-accent','--ag-danger','--ag-ok','--ag-warn'])out.push([`${fg} on ${bg}`,c(fg),c(bg),text]);
     out.push([`--ag-focus ring on ${bg}`,c('--ag-focus'),c(bg),3]);
-    // Resting control edge: the kit paints buttons, inputs and selects with --ag-border (Moss Plum's sheet uses the strong edge, tested below).
-    if(id!=='ag-moss-plum')out.push([`--ag-border (resting control edge) on ${bg}`,c('--ag-border'),c(bg),edge]);
+    // Resting control edge: the kit paints buttons, inputs and selects with --ag-border.
+    out.push([`--ag-border (resting control edge) on ${bg}`,c('--ag-border'),c(bg),edge]);
     // Control edges are painted with --ag-border-strong (kit: text 22% over border); the hairline --ag-border itself is decoration.
     out.push([`--ag-border-strong (control boundary) on ${bg}`,mix(c('--ag-text'),c('--ag-border'),.22),c(bg),edge]);
   }
@@ -60,8 +58,8 @@ function pairsOf(id){
   return out;
 }
 
-const ids=new Set(createAppearanceController({currentUser:()=>({id:'u'}),getSetting:()=>'',setSetting:async()=>{},subscribeSettings:()=>()=>{}}).listSkins().map(s=>s.id));
-test('exactly the four kept skins are registered',()=>{assert.deepEqual([...ids].sort(),[...SKIN_IDS].sort());});
+const registered=createAppearanceController({currentUser:()=>({id:'u'}),getSetting:()=>'',setSetting:async()=>{},subscribeSettings:()=>()=>{}}).listSkins().map(s=>s.id);
+test('exactly the six final skins are registered, Tiles first',()=>{assert.deepEqual(registered,SIX);});
 
 for(const id of SKIN_IDS){
   test(`${id}: all token pairings meet their contrast floor`,()=>{
@@ -74,24 +72,3 @@ for(const id of SKIN_IDS){
     assert.deepEqual(bad,[]);
   });
 }
-test('High Contrast is pure black and white with a yellow focus ring',()=>{
-  const {c}=tokensOf('ag-high-contrast');
-  assert.deepEqual(c('--ag-surface'),[0,0,0]);assert.deepEqual(c('--ag-text'),[255,255,255]);
-  const [r,g,b]=c('--ag-focus');assert.ok(r>=240&&g>=200&&b<=60,'yellow');
-});
-test('each skin declares a scheme and it matches its surface tokens (data-ag-scheme)',()=>{
-  const want={'ag-default':'dark','ag-parchment':'light','ag-high-contrast':'dark','ag-moss-plum':'dark'};
-  const c=createAppearanceController({currentUser:()=>({id:'u'}),getSetting:()=>'',setSetting:async()=>{},subscribeSettings:()=>()=>{}});
-  for(const skin of c.listSkins()){
-    assert.ok(['dark','light'].includes(skin.scheme),`${skin.id} declares a scheme`);
-    assert.equal(skin.scheme,want[skin.id],skin.id);
-    const {c:tok}=tokensOf(skin.id);
-    assert.equal(lum(tok('--ag-surface'))>.3?'light':'dark',skin.scheme,`${skin.id} tokens agree with the declared scheme`);
-  }
-});
-test('Standard and Parchment resting control edge is at least 3:1 on every surface (non-text contrast)',()=>{
-  for(const id of ['ag-default','ag-parchment']){
-    const {c}=tokensOf(id);
-    for(const bg of ['--ag-surface','--ag-surface-sunken','--ag-surface-raised'])assert.ok(ratio(c('--ag-border'),c(bg))>=3,`${id} --ag-border on ${bg}: ${ratio(c('--ag-border'),c(bg)).toFixed(2)}`);
-  }
-});

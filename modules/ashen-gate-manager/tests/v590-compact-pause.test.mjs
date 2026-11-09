@@ -13,7 +13,7 @@ const root=()=>({style:{setProperty(){}},dataset:{}});
 function ctl({isGM=true,value}={}){
   const store=new Map(value===undefined?[]:[[PAUSE_KEY,value]]),writes=[];
   const c=createAppearanceController({currentUser:()=>({id:'u',isGM}),
-    getSetting:k=>k==='worldSkin'?'ag-default':store.get(k),
+    getSetting:k=>k==='worldSkin'?'ag-tiles':store.get(k),
     setSetting:async(k,v)=>{writes.push([k,v]);store.set(k,v);}});
   return {c,writes};
 }
@@ -48,7 +48,7 @@ test('GM Setup reads the box and saves only on change, GM only, no migration nee
   assert.equal(readGmSetupForm(form(box(true))).compactPause,true);
   assert.equal(readGmSetupForm(form(null)).compactPause,undefined,'missing control leaves the setting alone');
   const mk=(isGM,on)=>{const w=[];let cur=on;return {w,ctx:{game:{user:{isGM},settings:{get(){},set(){}}},moduleId:'m',codexAccessKey:'k',
-    appearance:{listSkins:()=>[],getState:()=>({compactPause:cur,worldDefault:'ag-default'}),setCompactPause:async v=>{w.push(v);cur=v;}}}};};
+    appearance:{listSkins:()=>[],getState:()=>({compactPause:cur,worldDefault:'ag-tiles'}),setCompactPause:async v=>{w.push(v);cur=v;}}}};};
   let t=mk(true,false);await saveGmSetup({compactPause:true},t.ctx);assert.deepEqual(t.w,[true]);
   t=mk(true,true);await saveGmSetup({compactPause:true},t.ctx);assert.deepEqual(t.w,[],'unchanged: no write');
   t=mk(false,false);await assert.rejects(()=>saveGmSetup({compactPause:true},t.ctx),/Only the GM/);assert.deepEqual(t.w,[]);
@@ -111,7 +111,7 @@ test('the indicator is out of the way, quiet, token-coloured and has no animatio
   assert.doesNotMatch(css,/animation|transition|@keyframes/);
   assert.doesNotMatch(css,/#[0-9a-fA-F]{3,8}\b|\brgba?\(/,'no colour literals');
   for(const t of new Set([...css.matchAll(/var\((--ag-[a-z0-9-]+)\)/g)].map(m=>m[1]))){
-    if(/^--ag-(text|space)-|^--ag-font-body$|^--ag-radius/.test(t))continue;
+    if(/^--ag-(text|space)-|^--ag-font-body$|^--ag-radius|^--ag-border-w$|^--ag-[a-z-]+-scale$|^--ag-control-round$/.test(t))continue;
     assert.ok(SKIN_TOKEN_NAMES.includes(t),`${t} is not a base skin token`);
   }
 });

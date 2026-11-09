@@ -328,7 +328,7 @@ export function migrateDecorations(s){
   if(legacy.has(url))return legacy.get(url);
   const id=`FAC-DECOR-ART-${hash8(url)}`;legacy.set(url,id);
   if(!s.decor_catalog.some(d=>d.id===id)){
-   s.decor_catalog.push({id,entity_type:"Decoration",status:"draft",version:"0.1.0",scope:"generic_rules",provenance:{sources:["Headquarters decoration art library, converted to a decoration object (0.21.0)"]},visibility:"player",refs:[],name:artName(url),art:url,width:2,height:2});
+   s.decor_catalog.push({id,entity_type:"Decoration",status:"draft",version:"0.1.0",scope:"generic_rules",provenance:{sources:["Headquarters decoration art library, converted to a decoration object (0.21.1)"]},visibility:"player",refs:[],name:artName(url),art:url,width:2,height:2});
    s.config.manual_unlock_refs ||= [];if(!s.config.manual_unlock_refs.includes(id))s.config.manual_unlock_refs.push(id);
   }
   return id;

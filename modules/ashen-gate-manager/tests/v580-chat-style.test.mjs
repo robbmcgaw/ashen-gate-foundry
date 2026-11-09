@@ -10,7 +10,7 @@ const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const css=read('../styles/chat.css').replace(/\/\*[\s\S]*?\*\//g,'');
 const root=()=>({style:{setProperty(){}},dataset:{}});
 const ctl=(chat)=>createAppearanceController({currentUser:()=>({id:'u',isGM:false}),
-  getSetting:k=>k==='styleChat'?chat:(k==='worldSkin'?'ag-default':''),setSetting:async()=>{}});
+  getSetting:k=>k==='styleChat'?chat:(k==='worldSkin'?'ag-tiles':''),setSetting:async()=>{}});
 
 test('chat.css is listed in module.json after the kit',()=>{
   const m=JSON.parse(read('../module.json'));
@@ -30,7 +30,7 @@ test('every rule is scoped to html[data-ag-chat="on"] and to chat markup',()=>{
 test('colours come from tokens that every skin defines',()=>{
   assert.doesNotMatch(css,/#[0-9a-fA-F]{3,8}\b|\brgba?\(/,'no colour literals');
   const used=new Set([...css.matchAll(/var\((--ag-[a-z0-9-]+)\)/g)].map(m=>m[1]));
-  const kitOnly=new Set(['--ag-radius','--ag-radius-sm','--ag-radius-control','--ag-radius-field','--ag-font-body','--ag-font-display','--ag-font-mono','--ag-control-h','--ag-control-h-sm']);
+  const kitOnly=new Set(['--ag-radius','--ag-radius-sm','--ag-radius-control','--ag-radius-field','--ag-font-body','--ag-font-display','--ag-font-mono','--ag-control-h','--ag-control-h-sm','--ag-border-w','--ag-line-scale','--ag-head-md','--ag-head-lg','--ag-head-xl']);
   for(const t of used){if(kitOnly.has(t)||/^--ag-(text|space)-/.test(t))continue;assert.ok(SKIN_TOKEN_NAMES.includes(t),`${t} is not a base skin token`);}
   const kit=read('../styles/ag-ui.css');for(const t of kitOnly)assert.ok(kit.includes(`${t}:`),`${t} missing from kit`);
 });
@@ -47,7 +47,7 @@ test('styleChat is a client boolean, on by default, written as data-ag-chat, no 
   let r=root();ctl(true).applyTo(r);assert.equal(r.dataset.agChat,'on');
   r=root();ctl(undefined).applyTo(r);assert.equal(r.dataset.agChat,'on','unset reads as on');
   r=root();r.dataset.agChat='on';ctl(false).applyTo(r);assert.equal('agChat' in r.dataset,false);
-  assert.equal(r.dataset.agSkin,'ag-default');
+  assert.equal(r.dataset.agSkin,'ag-tiles');
 });
 test('collapseItemDescriptions closes only dnd5e collapsibles, only while chat styling is on',()=>{
   const el=()=>{const c=new Set();return {classList:{add:x=>c.add(x),has:x=>c.has(x)}};};
