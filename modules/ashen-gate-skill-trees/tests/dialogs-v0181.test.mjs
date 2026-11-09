@@ -22,6 +22,15 @@ test('Help opens through infoDialog with one Close button and the kit classes',a
   assert.equal(seen.ok.label,'Close');
   assert.ok(seen.classes.includes('ag-app')&&seen.classes.includes('ag-dialog'));
   assert.equal(seen.window.title,'Skill Trees help');
+  assert.match(seen.content,/Edit a tree \(GM\)/);
+});
+
+test('player Help has the player steps only: no GM sections, GM Setup or storage detail',async()=>{
+  let seen;foundry.applications.api.DialogV2={prompt:async o=>{seen=o;}};
+  game.user.isGM=false;
+  try{await app._help();}finally{game.user.isGM=true;}
+  assert.match(seen.content,/Unlock a perk/);
+  assert.doesNotMatch(seen.content,/\(GM\)|GM Setup|Edit layout|Developer Tools|console|world setting/);
 });
 
 test('Clearing the legacy setting is a danger confirm; Cancel writes nothing',async()=>{

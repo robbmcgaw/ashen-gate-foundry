@@ -439,17 +439,56 @@ class CindersApp extends HandlebarsApplicationMixin(ApplicationV2){
     notify('GM Setup saved.');
   }
   async _help(){
-    const gm=game.user.isGM?`<h3>Managing Cinders (GM)</h3>
-      <p>Each Cinder keeps its own points and unlocked powers and moves between bearers with them. A bearer cannot release a Cinder; only the GM binds, transfers, unbinds or deletes it (Manage → Cinders). Delete Cinder… lists what it removes first and refuses a Cinder that still has a bearer (Unbind… it first). Strain stays with each character.</p>
-      <p><strong>Sockets</strong> (Manage → Sockets): drag an Item from the Items sidebar onto a socket to copy it to the bearer and attach it, or use Attach…. Attached items stay in the bearer's inventory; on a transfer or unbind they stay with the old bearer, detached. Only the GM can detach an item; players can attach and swap.</p>
-      <p><strong>Stage art</strong> (Manage → Cinders): give a whole Cinder its art stages, with or without a bearer. Every bearer follows them unless their own Cinder has Stages… (Binding card); a re-import keeps them. General Manager's Assets tab fills them from files such as Echo_Cinder_Stage_1.webp.</p>
-      <p><strong>Check</strong> (Manage → Check) lists anything out of step (it changes nothing).</p>
-      <p><strong>GM Setup</strong>: General holds Player Access, the Cinder limits, the Strain chip, art rotation and the Push offer; Strain holds the Strain editor. Both save with one Save Changes.</p>`:'';
-    await infoDialog('Cinders help',`<h3>Strain</h3><p>Strain is one number per character. Pushes, crafting, hazards, items and spells can change it; a long rest removes ${strain.config().rest_recovery.long}. The band name and Backfire chance come from the GM's Strain config.</p>
-      <h3>Push</h3><p>Push a Cinder power for a stronger effect. Every Push gains Strain, and the Backfire chance uses the Strain after that gain. From Strain ${strain.config().guarantee_at} every Push backfires, and every normal use of a Cinder power does too. A Backfire never kills or removes a character.</p>
-      <h3>Cinders</h3><p>A Cinder keeps its own points and powers. Only the GM binds, transfers or unbinds it. Unlock powers in the Skill Trees window.</p>
-      <h3>Signature ability and passive</h3><p>From the moment a Cinder is bound, its bearer has its signature ability and its always-on passive as items on their sheet (no points, not on the tree). They are the first rows of Powers. Use the signature ability from the character sheet: you are offered a Push, or use it without one. Only the GM can change these items.</p>
-      <h3>On this device</h3><p>Under the orb: turn off the art rotation or the Push offer for your own browser only. These save at once.</p>${gm}`);
+    const cfg=strain.config();
+    const gm=game.user.isGM?`<h3>Strain (GM)</h3>
+      <ul><li><strong>Add Strain…</strong>, <strong>Remove Strain…</strong> and <strong>Set Strain…</strong> change the chosen character’s Strain.</li></ul>
+      <h3>Manage → Cinders (GM)</h3>
+      <ul><li><strong>New Cinder…</strong> makes a Cinder from an imported definition. Import Cinder definitions through General Manager first.</li>
+        <li>Only the GM binds, transfers, unbinds or deletes a Cinder. A bearer cannot release one.</li>
+        <li>Each Cinder keeps its own points and unlocked powers, and moves between bearers with them. Strain stays with each character.</li>
+        <li><strong>Delete Cinder…</strong> lists what it removes first. It refuses a Cinder that still has a bearer: <strong>Unbind…</strong> it first.</li>
+        <li><strong>Stage art…</strong> gives a whole Cinder its art stages, with or without a bearer. Every bearer follows them unless their own Cinder has <strong>Stages…</strong> (Binding card). A re-import keeps them. General Manager’s Assets tab can fill them from stage files.</li></ul>
+      <h3>Binding card (GM)</h3>
+      <ul><li><strong>Change art…</strong> picks this Cinder’s image; <strong>Reset to default orb</strong> puts the default back.</li>
+        <li><strong>Hold this stage</strong> keeps the current art stage; <strong>Auto again</strong> lets it follow the unlocks. <strong>Set stage…</strong> picks one.</li></ul>
+      <h3>Manage → Sockets (GM)</h3>
+      <ul><li>Drag an Item from the Items sidebar onto a socket to copy it to the bearer and attach it, or use <strong>Attach…</strong>.</li>
+        <li>Only the GM can detach an item (<strong>Detach…</strong>).</li>
+        <li><strong>Lock for players</strong> stops players attaching and swapping on that Cinder. <strong>Unlock for players</strong> allows it again.</li>
+        <li><strong>Socket count…</strong> sets this Cinder’s sockets (0 to 12; empty uses the default from GM Setup → General). Perks and items can add more. If the number drops, extra items stay attached but inactive until one is removed. Nothing is deleted.</li></ul>
+      <h3>Manage → Check (GM)</h3>
+      <ul><li>Lists anything out of step between Cinders, bearers and power Items. It changes nothing.</li></ul>
+      <h3>GM Setup</h3>
+      <ul><li><strong>General:</strong> Player Access, the Cinder limits, the Strain chip, Cinder art rotation and the Push offer.</li>
+        <li><strong>Strain:</strong> the Strain editor (bands, Backfire chances, rest recovery). <strong>Export Strain config</strong> and <strong>Reset Strain to defaults…</strong> work on the saved config.</li>
+        <li>Both save with one <strong>Save Changes</strong>.</li></ul>`:'';
+    await infoDialog('Cinders help',`<h3>Strain</h3>
+      <ul><li>One number per character. Pushes, crafting, hazards, items and spells can change it.</li>
+        <li>A long rest removes ${cfg.rest_recovery.long}.</li>
+        <li>The band name and Backfire chance come from the GM’s Strain settings.</li></ul>
+      <h3>Push</h3>
+      <ol><li>On a Cinder power, press <strong>Push</strong> for a stronger effect.</li>
+        <li>The confirmation shows the Strain gain and the Backfire chance (using the Strain after the gain). The result is posted to chat.</li></ol>
+      <ul><li>Every Push gains Strain.</li>
+        <li>From Strain ${cfg.guarantee_at}, every Push backfires${cfg.allow_prevention_at_guarantee?' unless a modifier prevents it':''}.</li>
+        <li>From Strain ${cfg.normal_use_backfire_at}, every normal use of a Cinder power backfires too.</li>
+        <li>A Backfire never kills or removes a character.</li></ul>
+      <h3>Cinders</h3>
+      <ul><li>A Cinder keeps its own points and powers. Only the GM binds, transfers or unbinds it.</li>
+        <li>Unlock powers in the Skill Trees window: <strong>Open skill tree</strong>, while Ashen Gate | Skill Trees is active.</li></ul>
+      <h3>Signature ability and passive</h3>
+      <ul><li>Once a Cinder is bound, its bearer has its signature ability and its always-on passive as items on their sheet (no points, not on the tree). They are the first rows of Powers.</li>
+        <li>Use the signature ability from the character sheet. You are offered a Push, or use it without one.</li>
+        <li>Only the GM can change these items.</li></ul>
+      <h3>Sockets</h3>
+      <ul><li>Under <em>Items that fit</em>, choose an item to attach it, or drag it from your inventory onto a socket.</li>
+        <li>Choose a filled socket to swap its item. Only the GM can detach one.</li>
+        <li>An item’s Cinder modifiers count while it is in an active socket. It stays in your inventory.</li>
+        <li>On a transfer or unbind, attached items stay with the old bearer, detached.</li>
+        <li>If the GM locked the sockets, you cannot attach or swap.</li></ul>
+      <h3>On this device</h3>
+      <ul><li>Under the orb: <em>Rotate the art on this device</em> and <em>Offer a Push when I use the signature ability on this device</em>.</li>
+        <li>These save at once and affect only your browser.</li></ul>${gm}`);
   }
   async _push(instanceId,powerId,modeId){
     const actor=this.actor;if(!actor)throw Error('Choose a character');
