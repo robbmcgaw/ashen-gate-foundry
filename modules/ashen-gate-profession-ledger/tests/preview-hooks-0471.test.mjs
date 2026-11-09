@@ -18,7 +18,7 @@ const synthetic=mkActor('pc',{extra:{isToken:true,parent:{documentName:'Token'}}
 const stray=mkActor('stray'); // looks like a character but is not in game.actors
 let contentsReads=0;
 const actorList=[pc,npc];
-const ledgerModule={active:true,version:'0.49.2',set api(v){this._api=v},get api(){return this._api}};
+const ledgerModule={active:true,version:'0.50.0',set api(v){this._api=v},get api(){return this._api}};
 globalThis.game={user:gm,users:{contents:[gm,alice],get:id=>[gm,alice].find(u=>u.id===id),get activeGM(){return gm;}},items:{contents:[],get:()=>null},
   actors:{get contents(){contentsReads++;return actorList;},get:id=>actorList.find(a=>a.id===id)},socket:{emit:()=>{},on:()=>{}},journal:[],
   modules:{get:id=>id===ID?ledgerModule:null},settings:{register:()=>{},registerMenu:()=>{},get:(m,k)=>values[k],set:async(m,k,v)=>{values[k]=v;}}};

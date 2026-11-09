@@ -55,33 +55,6 @@ export function fittingRecipes(recipes, {cfg, period, run}) {
 
 // ---------- the Ledger's check for a profession ----------
 /** Copies of the Ledger's built-in defaults (Profession Ledger checks.mjs, 0.48): a profession's tool and its check skill. GM edits come from its saved mapping. */
-export const LEDGER_DEFAULT_TOOLS = Object.freeze({alchemy: 'alchemist', blacksmithing: 'smith', cooking: 'cook', engineering: 'tinker', inscription: 'calligrapher', jewelcrafting: 'jeweler',
-  leatherworking: 'leatherworker', tailoring: 'weaver', herbalism: 'herb', mining: 'mason', huntingskinning: 'leatherworker', enchanting: '', archaeology: '', fishing: '', artistry: ''});
-export const LEDGER_DEFAULT_SKILLS = Object.freeze({herbalism: 'nat', huntingskinning: 'sur', archaeology: 'his', fishing: 'sur', mining: '', enchanting: 'arc', artistry: 'prf'});
-const ALIASES = {arcana: 'enchanting', skinningharvesting: 'huntingskinning', skinning: 'huntingskinning', hunting: 'huntingskinning'};
-const norm = v => String(v ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
-export const professionKey = name => { const k = norm(String(name ?? '').replace(/\[[^\]]*\]/g, '')); return ALIASES[k] ?? k; };
-const TOOL_KEY = /^[a-z][a-z0-9]*$/;
-const SKILL_KEY = /^[a-z]{3}$/;
-
-/**
- * The checks the Ledger offers for a profession, as [{kind: 'tool'|'skill', key}], and which one it picks first: the tool when the
- * character is proficient with it, else the skill, else the tool (Ledger checks.mjs craftCheckPlan). `stored` is the Ledger's saved
- * tools-and-checks mapping ({tools, skills}); its values win over the defaults, '' meaning none.
- */
-export function professionChecks(name, stored, {toolProficient = () => false} = {}) {
-  const key = professionKey(name), s = stored && typeof stored === 'object' ? stored : {};
-  const pick = (defaults, saved, ok) => {
-    let v = defaults[key] ?? '';
-    for (const [k, x] of Object.entries(saved && typeof saved === 'object' ? saved : {})) if ((ALIASES[k] ?? k) === key && typeof x === 'string' && (x === '' || ok.test(x))) v = x;
-    return v;
-  };
-  const tool = pick(LEDGER_DEFAULT_TOOLS, s.tools, TOOL_KEY), skill = pick(LEDGER_DEFAULT_SKILLS, s.skills, SKILL_KEY);
-  const options = [...(tool ? [{kind: 'tool', key: tool}] : []), ...(skill ? [{kind: 'skill', key: skill}] : [])];
-  if (!options.length) return {options, selected: null};
-  const t = options.find(o => o.kind === 'tool'), sk = options.find(o => o.kind === 'skill');
-  return {options, selected: (t && toolProficient(t.key) ? t : null) ?? sk ?? t};
-}
 
 // ---------- spells ----------
 /** The highest spell level a character can cast: the highest level with slots, or the pact magic level. 0 = none. */

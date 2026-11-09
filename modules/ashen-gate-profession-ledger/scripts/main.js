@@ -42,7 +42,7 @@ import {adoptDock} from './ag-dock-register.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const ID='ashen-gate-profession-ledger';
-const VERSION='0.49.2';
+const VERSION='0.50.0';
 const MAX_PROFESSION_LEVEL=16;
 /** Called on the GM client whenever a gather or craft chat card offers an XP award. Nothing listens yet:
  * this is the seam for later automation. Payload: {kind, actorId, professionId, professionName, suggested, messageId, ...};
@@ -5225,6 +5225,31 @@ Hooks.once('ready',()=>{
     getKnownRecipes:(actor)=>{checkPlayerLedger();if(!actor?.testUserPermission?.(game.user,'OBSERVER')&&!game.user.isGM)throw Error('Actor access denied');return knownRecipesOf(actor);},
     inspectProfessionPerkChoices:(actor,profId)=>{checkPlayerLedger();if(!game.user.isGM&&!actor?.testUserPermission?.(game.user,'OBSERVER'))throw Error('Actor access denied');return progressOf(actor,profId);},
     learnRecipe:(actor,item)=>{checkPlayerLedger();return learnRecipe(actor,item);},
+    /** 0.50.0: the check this Ledger would offer for a profession (the profession's tools from GM Setup, then its check skill), for another
+     * module that rolls on the Ledger's behalf (Downtime Research). {options:[{kind:'tool'|'skill', key}], selected: index} or null when the
+     * profession has no check. Owner or GM; reads only. */
+    professionCheck:(actor,professionId)=>{checkPlayerLedger();
+      if(!actor?.testUserPermission?.(game.user,'OBSERVER')&&!game.user.isGM)throw Error('Actor access denied');
+      const def=visibleProfessionDefinitions().find(d=>d.sourceId===professionId);if(!def)return null;
+      const profTool=professionTool(def.name),set=professionToolSet(def.name);
+      const tools=[...(profTool?[profTool]:[]),...set].filter((ref,i,all)=>all.findIndex(r=>r.key===ref.key)===i);
+      const skill=checkMapping().skills[professionKey(def.name)]||null;
+      const plan=craftCheckPlan(actor,{tools:expandToolGroups(actor,tools),skill});
+      if(!plan)return null;
+      return {options:plan.options.map(o=>({kind:o.kind,key:o.key})),selected:Math.max(0,plan.options.indexOf(plan.selected))};},
+    /** 0.50.0 GM only: adds a recipe to a character's known recipes, the same way starting recipes are granted (no recipe Item needed), for a
+     * reward given outside the Ledger (Downtime Research). {ok, already, message}. Never removes or duplicates a known recipe. */
+    grantRecipe:async(actor,recipeId)=>{
+      if(!game.user?.isGM)throw Error('Only the GM can grant a recipe');
+      if(!actor||typeof actor.setFlag!=='function')throw Error('Character not found');
+      const id=String(recipeId??'');
+      const rec=(catalog().recipes??[]).find(r=>r.id===id);
+      if(!rec)return {ok:false,already:false,message:'That recipe is not in this world.'};
+      if(knownRecipesOf(actor).includes(id))return {ok:true,already:true,message:`${actor.name} already knows ${rec.name}.`};
+      const raw=actor.flags?.[ID]?.knownRecipes,before=Array.isArray(raw)?[...raw]:[];
+      await actor.setFlag(ID,'knownRecipes',[...before,id]);
+      await actor.setFlag(ID,'grantedRecipes',[...new Set([...grantedRecipesOf(actor),id])]);
+      return {ok:true,already:false,message:`${actor.name} learned ${rec.name}.`};},
     craft:(actor,recipeId,options)=>craft(actor,recipeId,options),
     /** 0.28.0: complete an activity recipe (kind "activity"): roll, post the card with the GM's XP award. Owner or GM. */
     completeActivity:(actor,recipeId,options)=>completeActivity(actor,recipeId,options),

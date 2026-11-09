@@ -4,7 +4,7 @@
  * spells compendium (the activity then takes free text, as before). Never throws for a partner's problem on the result step: each action
  * resolves {ok, message} in plain words. The rules (what fits, the DC, the default XP, which check) are in standard.mjs.
  */
-import {fittingRecipes, professionChecks, maxCastLevel, learnableSpells, scrollFor, scrollUse, groupByLevel} from './standard.mjs';
+import {fittingRecipes, maxCastLevel, learnableSpells, scrollFor, scrollUse, groupByLevel} from './standard.mjs';
 
 export const LEDGER_ID = 'ashen-gate-profession-ledger';
 /** The D&D 2024 (SRD 5.2) spells compendium that ships with dnd5e: the first id found wins. */
@@ -84,12 +84,12 @@ export function createSources({game = globalThis.game, env = globalThis} = {}) {
   const label = o => (o.kind === 'skill' ? env.CONFIG?.DND5E?.skills?.[o.key]?.label : env.dnd5e?.documents?.Trait?.keyLabel?.(o.key, {trait: 'tool'})) ?? o.key;
   function checkFor(request) {
     if (request.check?.kind === 'scribing') return {options: [{kind: 'skill', key: 'arc', label: label({kind: 'skill', key: 'arc'})}], selected: 0};
-    let stored = null;
-    try { stored = game?.settings?.get?.(LEDGER_ID, 'checkMapping'); } catch { stored = null; }
-    const actor = game?.actors?.get?.(request.actorId);
-    const plan = professionChecks(request.profession, stored, {toolProficient: key => Number(actor?.system?.tools?.[key]?.value) > 0});
-    const opts = plan.options.map(o => ({...o, label: label(o)}));
-    return {options: opts, selected: Math.max(0, plan.options.indexOf(plan.selected))};
+    // The Ledger's own choice for the profession (its public professionCheck, Ledger 0.50.0): never a copy of its settings.
+    const L = ledger(), actor = game?.actors?.get?.(request.actorId), profId = request.inputs?.professionId;
+    let plan = null;
+    try { plan = typeof L?.professionCheck === 'function' && actor && profId ? L.professionCheck(actor, profId) : null; } catch { plan = null; }
+    if (!plan?.options?.length) return {options: [], selected: 0};
+    return {options: plan.options.map(o => ({kind: o.kind, key: o.key, label: label(o)})), selected: Number.isSafeInteger(plan.selected) ? plan.selected : 0};
   }
   /** Rolls through dnd5e with the DC as the target, so the chat card shows the roll and whether it succeeded. Resolves the total, or null when cancelled. */
   async function rollCheck(actorId, option, dc) {
@@ -113,23 +113,14 @@ export function createSources({game = globalThis.game, env = globalThis} = {}) {
     } catch (err) { return {ok: false, message: errText(err)}; }
   }
   const professionRecipes = professionId => [...recipeDefinitions().values()].filter(r => r.professionId === professionId).map(({doc, ...r}) => r).sort((a, b) => a.name.localeCompare(b.name));
-  /** Gives the recipe through the Ledger: its Recipe Item goes into the inventory and, for a character no player owns, the Ledger learns it at once. A player learns it from the Ledger's Learn. */
+  /** Gives the recipe through the Ledger's GM grantRecipe (Ledger 0.50.0): straight into the character's known recipes, no recipe Item. */
   async function giveRecipe(actorId, recipeId) {
     try {
       const L = ledger(), actor = actorOf(actorId);
-      if (!L) return {ok: false, message: 'The Profession Ledger is not active, so no recipe was given.'};
-      if ((L.getKnownRecipes?.(actor) ?? []).includes(recipeId)) return {ok: false, message: `${actor.name} already knows that recipe.`};
-      const def = recipeDefinitions().get(recipeId);
-      if (!def) return {ok: false, message: 'That recipe is not in this world.'};
-      const data = def.doc.toObject();
-      for (const k of ['_id', 'folder', 'sort', 'ownership']) delete data[k];
-      if (data.system && 'quantity' in data.system) data.system.quantity = 1;
-      const [made] = await actor.createEmbeddedDocuments('Item', [data]);
-      if (!actor.hasPlayerOwner && typeof L.learnRecipe === 'function' && made) {
-        await L.learnRecipe(actor, made);
-        return {ok: true, message: `${actor.name} learned ${def.name}.`};
-      }
-      return {ok: true, message: `${def.name} is in ${actor.name}'s inventory. The player learns it in the Profession Ledger (Learn).`};
+      if (typeof L?.grantRecipe !== 'function') return {ok: false, message: 'Update the Profession Ledger (0.50.0 or later) to give recipes from Downtime.'};
+      const res = await L.grantRecipe(actor, recipeId);
+      if (res?.already) return {ok: false, message: String(res.message ?? 'Already known.')};
+      return {ok: res?.ok !== false, message: String(res?.message ?? 'Given.')};
     } catch (err) { return {ok: false, message: errText(err)}; }
   }
   async function awardXp(actorId, professionId, amount) {

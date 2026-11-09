@@ -1,3 +1,7 @@
+## 0.50.0 — 2026-11-09
+
+- Two public calls for partner modules (Downtime uses them): `professionCheck(actor, professionId)` gives the check this Ledger would offer for a profession (the same tool or skill as crafting, following the GM's Check mapping), and `grantRecipe(actor, recipeId)` (GM only) adds a recipe to a character's known recipes without a recipe Item. Feature-detect both.
+
 ## 0.49.2 — 2026-11-09
 
 **Shared kit 2.6.0: padding, gaps, corners, borders, shadows, text and line sizes now follow personal appearance tokens.**

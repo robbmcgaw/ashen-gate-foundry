@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {makeTable, presented} from './fake-world.mjs';
-import {recipeSpan, fittingRecipes, longestRun, researchSpan, scribingDC, defaultXp, professionChecks, maxCastLevel, learnableSpells, groupByLevel, scrollFor, scrollUse, effortKey} from '../scripts/standard.mjs';
+import {recipeSpan, fittingRecipes, longestRun, researchSpan, scribingDC, defaultXp, maxCastLevel, learnableSpells, groupByLevel, scrollFor, scrollUse, effortKey} from '../scripts/standard.mjs';
 import {costOf} from '../scripts/rules.mjs';
 import {flushLockedPlan, toRequest} from '../scripts/plan.mjs';
 import {createSources} from '../scripts/sources.mjs';
@@ -31,17 +31,6 @@ test('research takes the Long count; scribing DC and the default XP follow Robb\
   assert.deepEqual([1, 2, 3, 9].map(scribingDC), [10, 12, 14, 26]);
   assert.equal(scribingDC(0), null);
   assert.deepEqual(['Apprentice', 'Journeyman', 'expert', 'Artisan', 'Master', 'Unknown', undefined].map(defaultXp), [1, 2, 3, 4, 5, 1, 1]);
-});
-
-test('the profession check is the Ledger\'s: tool when proficient, else its skill; saved GM choices win', () => {
-  assert.deepEqual(professionChecks('Alchemy', {}).options, [{kind: 'tool', key: 'alchemist'}]);
-  const herb = professionChecks('[TEST] Herbalism', {});
-  assert.deepEqual(herb.options, [{kind: 'tool', key: 'herb'}, {kind: 'skill', key: 'nat'}]);
-  assert.deepEqual(herb.selected, {kind: 'skill', key: 'nat'});
-  assert.deepEqual(professionChecks('Herbalism', {}, {toolProficient: k => k === 'herb'}).selected, {kind: 'tool', key: 'herb'});
-  assert.deepEqual(professionChecks('Arcana', {}).options, [{kind: 'skill', key: 'arc'}], 'old name of Enchanting');
-  assert.deepEqual(professionChecks('Alchemy', {tools: {alchemy: 'herb'}}).options, [{kind: 'tool', key: 'herb'}]);
-  assert.deepEqual(professionChecks('Fishing', {skills: {fishing: ''}}).options, []);
 });
 
 test('learnable spells: on a class list, castable level, not known, fits the time; grouped by level; cantrips left out', () => {
@@ -298,7 +287,10 @@ test('sources: Ledger recipes come from the imported definitions, the scroll is 
     async updateEmbeddedDocuments(_t, list) { this.updates.push(...list); }, async deleteEmbeddedDocuments(_t, list) { this.deletes.push(...list); }, async createEmbeddedDocuments(_t, list) { this.created.push(...list); return list; }};
   const recipeDoc = (id, name, effort, kind = 'craft') => ({name, uuid: `Item.${id}`, flags: {'ashen-gate-manager': {source: {entityType: 'Recipe', sourceId: id, status: 'approved', definition: {name, effort, profession_id: 'PROF-ALCHEMY', kind}}}}, toObject: () => ({name, _id: 'x', system: {quantity: 3}})});
   items.push(recipeDoc('REC-ROPE', '[TEST] Rope', 'Short'), recipeDoc('REC-SONG', '[TEST] Song', 'short', 'activity'), recipeDoc('REC-CART', '[TEST] Cart', 'long'));
-  const ledgerApi = {getKnownRecipes: () => ['REC-ROPE', 'REC-SONG', 'REC-CART'], getProfessions: () => [], awardProfessionXP: async () => ({}), craft: async () => { throw new Error('[TEST] Ledger refused'); }};
+  const granted = [];
+  const ledgerApi = {getKnownRecipes: () => ['REC-ROPE', 'REC-SONG', 'REC-CART'], getProfessions: () => [], awardProfessionXP: async () => ({}), craft: async () => { throw new Error('[TEST] Ledger refused'); },
+    professionCheck: (a, prof) => (a?.id === 'A1' && prof === 'PROF-ALCHEMY' ? {options: [{kind: 'tool', key: 'herb'}, {kind: 'skill', key: 'arc'}], selected: 1} : null),
+    grantRecipe: async (a, id) => { if (granted.includes(id)) return {ok: true, already: true, message: `${a.name} already knows it.`}; granted.push(id); return {ok: true, already: false, message: `${a.name} learned it.`}; }};
   const game = {modules: new Map([['ashen-gate-profession-ledger', {active: true, api: ledgerApi}]]), actors: new Map([['A1', actor]]), items: {contents: items},
     settings: {get: () => ({tools: {alchemy: 'herb'}})}, packs: []};
   const env = {dnd5e: {registry: {spellLists: {forType: (type, id) => (id === 'wizard' ? {uuids: new Set(['C.s.2'])} : null)}}}, CONFIG: {DND5E: {skills: {arc: {label: 'Arcana'}}}}};
@@ -312,13 +304,17 @@ test('sources: Ledger recipes come from the imported definitions, the scroll is 
   actor.items[0].system.quantity = 1;
   await src.useScroll('A1', 'S1');
   assert.deepEqual(actor.deletes, ['S1']);
-  assert.deepEqual(src.checkFor({actorId: 'A1', profession: '[TEST] Alchemy', check: {kind: 'research'}}).options.map(x => x.key), ['herb']);
+  const plan = src.checkFor({actorId: 'A1', profession: '[TEST] Alchemy', inputs: {professionId: 'PROF-ALCHEMY'}, check: {kind: 'research'}});
+  assert.deepEqual(plan.options.map(x => x.key), ['herb', 'arc'], 'the Ledger\'s own professionCheck');
+  assert.equal(plan.selected, 1);
+  assert.deepEqual(src.checkFor({actorId: 'A1', inputs: {professionId: 'PROF-NONE'}, check: {kind: 'research'}}), {options: [], selected: 0}, 'no check named: the GM decides');
   assert.equal(src.checkFor({actorId: 'A1', check: {kind: 'scribing'}}).options[0].label, 'Arcana');
-  const g = await src.giveRecipe('A1', 'REC-CART');
-  assert.equal(g.ok, false, 'already known');
-  ledgerApi.getKnownRecipes = () => [];
-  assert.equal((await src.giveRecipe('A1', 'REC-CART')).ok, true);
-  assert.deepEqual(actor.created.at(-1), {name: '[TEST] Cart', system: {quantity: 1}});
+  assert.deepEqual(await src.giveRecipe('A1', 'REC-CART'), {ok: true, message: '[TEST] Mira learned it.'}, 'through the Ledger\'s grantRecipe');
+  assert.equal((await src.giveRecipe('A1', 'REC-CART')).ok, false, 'already known');
+  assert.deepEqual(actor.created, [], 'no recipe Item is made');
+  delete ledgerApi.professionCheck; delete ledgerApi.grantRecipe;
+  assert.deepEqual(src.checkFor({actorId: 'A1', inputs: {professionId: 'PROF-ALCHEMY'}, check: {kind: 'research'}}).options, [], 'older Ledger: no check');
+  assert.match((await src.giveRecipe('A1', 'REC-ROPE')).message, /Update the Profession Ledger/);
   game.modules = new Map();
   assert.equal((await src.options('research', 'A1', {cfg, period: {type: 'long', length: 2}, run: 2})).mode, 'free', 'no Ledger: free text');
   assert.equal((await src.awardXp('A1', 'PROF-ALCHEMY', 1)).ok, false);
