@@ -1372,18 +1372,60 @@ class SkillTreeApp extends HandlebarsApplicationMixin(ApplicationV2) {
     notify(held?`${text} ${held} perk${held===1?' is':'s are'} not released to players yet and show as Undiscovered until released through General Manager.`:text);
   }
   async _help(){
+    const gm=game.user.isGM;
     await infoDialog('Skill Trees help',`
-      <h3>Skill Trees</h3><p>The <strong>Professions</strong> and <strong>Cinders</strong> tabs show a character’s trees (Cinders: the Cinder trees of the chosen character; a tree you cannot use because of a missing tool proficiency is hidden until you have it). Each node is a perk’s picture. Its ring shows the state: grey is locked, gold is available, bright green is learned. A dashed outer ring is a rival pair (choose one of the two) and a double outer ring is a crossroads. Names above the columns are the tree’s specialties. Arrows point from a prerequisite to the perk it opens; a dashed arrow marked OR means any one of that group is enough; a red dotted line marked Choose one joins rival perks. A tree opens fitted to the window; the fit button next to the zoom controls fits it again.</p>
-      <p><strong>Reading and using a perk.</strong> Hover a node, or Tab to it, to see the whole perk in the card at the top right: tier and level, point cost, its description, what it needs and who its rivals are. <strong>Click</strong> a node (or press Enter) to select it: the Selected perk panel in the menu then shows its details and three buttons, <strong>Unlock</strong>, <strong>Refund</strong> (GM) and <strong>Open sheet</strong> (a player opens the copy on their own sheet once they have learned it). A button that cannot be used says why underneath. <strong>Right-click</strong>, the Menu key or <strong>Shift+Enter</strong> selects the node and moves to its Unlock or Refund button. A plain click never unlocks or refunds. The menu beside the canvas has three tabs:</p>
-      <ul><li><strong>Perk</strong>: the selected perk, what it needs and what it opens, and its actions (Unlock, Remove, Grant). Selecting a node opens this tab. “Tree as a list” selects nodes from the keyboard.</li>
-      <li><strong>Character</strong>: points, Award points, the characters on a profession tree, the character’s History (every change can be undone) and Reset this tree.</li>
-      <li><strong>Edit</strong> (GM): with Edit layout on, Tree settings, Appearance, Undo/Redo and the Perks list.</li></ul>
-      <p><strong>Unlock</strong> spends the character’s points and adds the perk to their sheet. Players unlock their own characters while a GM is logged in; the GM can unlock, refund or reset (refund removes the perk from the sheet).</p>
-      <h3>Editing a tree (GM)</h3><p>Turn on <strong>Edit layout</strong> above the canvas. Add perks from the Edit tab (drag, or press Add). Move a node by dragging it, by focusing it and using the arrow keys (Shift for bigger steps), or with Move node. <strong>Connect prerequisite</strong> adds a required arrow; Esc or Cancel connecting stops. <strong>Player preview</strong> shows what the chosen character sees: players see only the trees their character holds (a profession in the Profession Ledger, a bound Cinder, or points you awarded), plus any tree where they already bought a perk.</p>
-      <h3>Tree Library (GM)</h3><p><strong>Trees</strong> lists every tree in folders by type (Crafting, Gathering, Cinder powers and so on) with a count each; open or close a folder to remember it. Search, Sort, Folders and Filters narrow the list. Each tree has Open and Export; Export all trees and New tree are at the top. <strong>Checks &amp; maintenance</strong> has the saved-data and profession perk checks, older-data moves (Ledger perk choices, legacy trees), the progress backup and Republish player view. Tree files are imported through General Manager. The published player copy is kept in a world setting: the windows and API show players only their own character's trees, but a player who opens the browser console can read the raw copy.</p>
-      <h3>GM Setup</h3><p>Player access (saved with Save Changes) and Developer Tools.</p>
-      <h3>Profession trees</h3><p>Profession trees get 1 point per profession level from the Profession Ledger (level 16 = 16 points; a tree has 24 perks, so players choose 16). Each perk needs the level of its tier (Apprentice 1, Journeyman 4, Expert 7, Artisan 10, Master 13). Players pick their own; only the GM can remove a perk, grant one as an override, or keep one the level no longer covers. A character with perks above their level waits on GM review before picking again: the banner’s <strong>Review</strong> button (or the whisper’s) lists them, to keep or remove each.</p>
-      <h3>Professions with several trees</h3><p>A profession can have more than one tree (for example one per craft). Its trees share one wallet: 1 point per profession level, 16 at most, whichever tree the points go into. The Tree list shows the profession once; the tabs below it switch between its trees, and the Character tab shows how many points each tree uses. A tree can ask for a tool or skill proficiency: players without one can browse it but not pick from it (the Profession Ledger checks it); the GM can still unlock and grant.</p>`);
+      <h3>Read a tree</h3>
+      <ul><li><strong>Professions</strong> and <strong>Cinders</strong> show a character’s trees. Cinders shows the Cinder trees of the chosen character.</li>
+        <li>A tree that needs a tool proficiency you don’t have is hidden until you have it.</li>
+        <li>Each node is a perk’s picture. Its ring shows the state: grey is locked, gold is available, bright green is learned.</li>
+        <li>A dashed outer ring is a rival pair (choose one of the two). A double outer ring is a crossroads.</li>
+        <li>Arrows point from a prerequisite to the perk it opens. A dashed arrow marked OR: any one of that group is enough. A red dotted line marked Choose one joins rival perks.</li>
+        <li>Names above the columns are the tree’s specialties.</li>
+        <li>A tree opens fitted to the window. The fit button next to the zoom controls fits it again.</li></ul>
+      <h3>Look at a perk</h3>
+      <ul><li>Hover a node, or Tab to it, to see the whole perk in the card at the top right: tier and level, point cost, description, what it needs and its rivals.</li>
+        <li>Click a node (or press Enter) to select it. The <strong>Perk</strong> tab of the menu shows its details, what it needs and what it opens.</li>
+        <li><strong>Tree as a list</strong> selects nodes from the keyboard.</li>
+        <li>Right-click, the Menu key or Shift+Enter selects the node and moves to its Unlock or Refund button. A plain click never unlocks or refunds.</li></ul>
+      <h3>Unlock a perk</h3>
+      <ol><li>Select the perk.</li>
+        <li>Press <strong>Unlock (n points)…</strong>. It spends the character’s points and adds the perk to their sheet.</li></ol>
+      <ul><li>Players unlock for their own characters while a GM is logged in.</li>
+        <li>A button that cannot be used says why underneath it.</li>
+        <li><strong>Open sheet…</strong> opens the perk on your sheet once it is learned.</li>
+        <li>The <strong>Character</strong> tab shows the character’s points.</li>
+        <li>Only the GM can refund or remove a perk.</li></ul>
+      <h3>Profession trees</h3>
+      <ul><li>1 point per profession level from Ashen Gate | Profession Ledger (level 16 = 16 points). A tree has 24 perks, so you choose 16.</li>
+        <li>Each perk needs the level of its tier: Apprentice 1, Journeyman 4, Expert 7, Artisan 10, Master 13.</li>
+        <li>A profession can have several trees (for example one per craft). They share one wallet: 1 point per level, 16 at most, whichever tree you spend in. Tabs under the tree list switch between them.</li>
+        <li>A tree can ask for a tool or skill proficiency. Without it you can browse the tree but not pick from it.</li>
+        <li>A character with perks above their level waits for the GM to review them before picking again.</li></ul>
+      ${gm?`<h3>Perks and characters (GM)</h3>
+      <ul><li><strong>Refund…</strong> gives the points back and removes the perk from the sheet.</li>
+        <li><strong>Grant (GM override)…</strong> gives a perk whatever the points, level or prerequisites, with a reason. The GM can still unlock and grant on trees that ask for a proficiency.</li>
+        <li><strong>Keep at this level…</strong> keeps a perk the level no longer covers.</li>
+        <li><strong>Review…</strong> on the banner (or in the whisper) lists perks above a character’s level, to keep or remove each.</li>
+        <li><strong>Character</strong> tab: <strong>Award points…</strong> (trees that are not profession trees), the characters on a profession tree, and the character’s History. <strong>Undo…</strong> takes back a change in History.</li>
+        <li><strong>Reset tree for …</strong> refunds every unlock the character has on the tree and removes its perks from the sheet. Awarded points stay.</li></ul>
+      <h3>Edit a tree (GM)</h3>
+      <ol><li>Turn on <strong>Edit layout</strong> above the canvas.</li>
+        <li>Add perks from the <strong>Edit</strong> tab: drag them onto the canvas, or press <strong>Add</strong>.</li>
+        <li>Move a node by dragging it, by focusing it and using the arrow keys (Shift for bigger steps), or with <strong>Move node…</strong>.</li>
+        <li><strong>Connect prerequisite</strong> adds a required arrow. Esc or <strong>Cancel connecting</strong> stops.</li></ol>
+      <ul><li>The Edit tab also has <strong>Tree settings…</strong>, <strong>Appearance…</strong>, <strong>Undo</strong> and <strong>Redo</strong>.</li>
+        <li>On a selected node: <strong>Change perk…</strong>, <strong>Edit properties…</strong> and <strong>Remove node…</strong>.</li>
+        <li><strong>Player preview</strong> shows what the chosen character sees. Players see only the trees their character holds (a profession in the Profession Ledger, a bound Cinder, or points you awarded), plus any tree where they already bought a perk.</li></ul>
+      <h3>Tree Library (GM)</h3>
+      <ul><li><strong>Trees</strong> lists every tree in folders by type, with a count each. Open or close a folder to remember it.</li>
+        <li>Search, Sort, Folders and Filters narrow the list. Each tree has Open and Export. <strong>Export all trees</strong> and <strong>New tree…</strong> are at the top.</li>
+        <li>Tree files are imported through General Manager.</li>
+        <li><strong>Checks &amp; maintenance</strong>: the saved-data and profession perk checks, one-time moves of older data, <strong>Show Cinder trees to their bearers…</strong>, <strong>Back up character progress</strong> and <strong>Republish player view</strong> (only if players see an old tree).</li></ul>
+      <h3>GM Setup</h3>
+      <ul><li>Player access, saved with <strong>Save Changes</strong>.</li>
+        <li>Developer Tools.</li></ul>
+      <h3>How it works (GM)</h3>
+      <p>Players see a published, trimmed copy of each tree, kept in a world setting. The windows and API show players only their own character’s trees, but a player who opens the browser console can read the raw copy.</p>`:''}`);
   }
   async _installQa(){
     if(!game.user.isGM)throw Error('GM only');

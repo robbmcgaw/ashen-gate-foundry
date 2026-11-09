@@ -160,6 +160,10 @@ test('Help opens through infoDialog with one Close button; Reset to defaults is 
   let seen;api.DialogV2={prompt:async o=>{seen=o;}};
   await app._act({dataset:{act:'help'}});
   assert.equal(seen.ok.label,'Close');assert.ok(seen.classes.includes('ag-app'));assert.equal(seen.window.title,'Cinders help');
+  assert.match(seen.content,/Manage → Cinders \(GM\)/);
+  game.user=owner;try{await app._help();}finally{game.user=gm;}
+  assert.match(seen.content,/<h3>Push<\/h3>/);
+  assert.doesNotMatch(seen.content,/\(GM\)|GM Setup|Manage|Add Strain|Socket count|Lock for players/,'player Help carries no GM-only steps');
   saved.set('strainConfig',{marker:'[TEST] kept'});
   api.DialogV2={wait:async o=>{seen=o;return o.buttons.find(b=>b.action==='cancel').callback();}};
   await app._act({dataset:{act:'strain-reset'}});

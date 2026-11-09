@@ -97,4 +97,8 @@ test('player cannot force GM Setup through UI or public API, and never sees secr
  await app._click('tab','gm');assert.equal(app.view,'individual');
  app.view='roster';assert.doesNotMatch((await app._prepareContext({})).html,/data-roster-actor/);
  assert.ok(errors.some(e=>String(e).includes('GM only')));
+ prompts.length=0;await app._click('help');
+ const help=prompts.at(-1).content;
+ assert.match(help,/Recipe Catalog/);
+ assert.doesNotMatch(help,/GM Setup|Assign|Gathering nodes|History \(GM\)|GM: XP|draft/,'player Help carries no GM-only steps');
 });
