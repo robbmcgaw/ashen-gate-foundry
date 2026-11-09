@@ -216,11 +216,6 @@ test('the section is wired into the Import tab without startup requests', () => 
   const hbs = fs.readFileSync(new URL('../templates/manager.hbs', import.meta.url), 'utf8');
   assert.match(hbs, /\{\{\{githubHtml\}\}\}/);
   assert.match(main, /case "gh-pull"/);
-<<<<<<< HEAD:modules/ashen-gate-manager/tests/v600-pack-pull.test.mjs
   assert.doesNotMatch(fs.readFileSync(new URL('../scripts/pack-pull.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('../scripts/pack-paths.js', import.meta.url), 'utf8'), /\beval\(|new Function|robbmcgaw|ashen-gate-supplement/);
   assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.118.0');
-=======
-  assert.doesNotMatch(fs.readFileSync(new URL('../scripts/github-pull.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('../scripts/github-paths.js', import.meta.url), 'utf8'), /\beval\(|new Function|robbmcgaw|ashen-gate-supplement/);
-  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.117.1');
->>>>>>> 5e648fd0 (WIP: party stash merge into Party Fund (builder stopped mid-way; unchecked)):modules/ashen-gate-manager/tests/v600-github-pull.test.mjs
 });
