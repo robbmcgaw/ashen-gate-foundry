@@ -48,8 +48,8 @@ test('GM-only people never reach a player picker: GM-only records stay filtered 
 
 test('version strings and wording',()=>{
  const m=JSON.parse(readFileSync(new URL('../module.json',import.meta.url),'utf8'));
- assert.equal(m.version,'0.33.15');assert.match(m.download,/ashen-gate-quest-manager-v0\.33\.15\/ashen-gate-quest-manager\.zip$/);
+ assert.equal(m.version,'0.34.0');assert.match(m.download,/ashen-gate-quest-manager-v0\.34\.0\/ashen-gate-quest-manager\.zip$/);
  const main=readFileSync(new URL('../scripts/main.mjs',import.meta.url),'utf8');
- assert.match(main,/const VERSION='0\.33\.15'/);
+ assert.match(main,/const VERSION='0\.34\.0'/);
  assert.doesNotMatch(main,/NPC Codex/);assert.match(main,/People \(in Codex\) is not available/);
 });

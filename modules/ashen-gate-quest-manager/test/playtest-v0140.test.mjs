@@ -247,3 +247,23 @@ test('no Quest Log setting is client-visible, and a player\'s Settings window dr
  game.user=gm;root=build();call('renderSettingsConfig',{element:root},root,{});
  assert.equal(root.querySelectorAll(`[data-tab="${MOD}"]`).length,2,'the GM sees everything');
 });
+test('0.34.0 overlay: a quest name folds its objectives for this user only; remembered; done count while folded',async()=>{
+ assert.deepEqual(overlayState({collapsed:['QUEST-TEST-A','QUEST-TEST-A','bad id']}),{opacity:100,collapsed:['QUEST-TEST-A']});
+ assert.deepEqual(overlayState({collapsed:[]}),{opacity:100,collapsed:[]},'an empty list is kept so a save replaces the old one');
+ game.user=alice;alice.flags={};
+ await mod.api.tracking.set({ids:[view.id,view2.id],visible:true});
+ let toggle=overlay.querySelectorAll('[data-collapse-quest]').find(b=>b.dataset.collapseQuest===view.id);
+ assert.ok(toggle,'each quest name is a button');
+ assert.equal(toggle.getAttribute('aria-expanded'),'true');
+ toggle.fire('click');await new Promise(r=>setTimeout(r,0));
+ assert.deepEqual(alice.flags.overlay.collapsed,[view.id]);
+ assert.match(overlay.innerHTML,new RegExp(`data-collapse-quest="${view.id}" aria-expanded="false"`));
+ assert.match(overlay.innerHTML,new RegExp(`<ul id="agq-tr-${view.id}" hidden>`),'its objectives are hidden');
+ assert.match(overlay.innerHTML,/ · \d+ of \d+ done/);
+ assert.doesNotMatch(overlay.innerHTML,new RegExp(`<ul id="agq-tr-${view2.id}" hidden>`),'the other quest stays open');
+ toggle=overlay.querySelectorAll('[data-collapse-quest]').find(b=>b.dataset.collapseQuest===view.id);
+ toggle.fire('click');await new Promise(r=>setTimeout(r,0));
+ assert.deepEqual(alice.flags.overlay.collapsed,[],'opened again');
+ assert.equal(bob.flags.overlay,undefined,'another user is unaffected');
+ game.user=gm;
+});
