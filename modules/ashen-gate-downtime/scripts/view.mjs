@@ -271,7 +271,7 @@ function requestRow(r) {
     : r.status === 'resolved' ? btn('req-resolve', 'Edit result…', {kind: 'sm', data: {id: r.id}, aria: `Edit the result of ${r.name} for ${r.actorName}`})
     : checkButtons(r, {gm: true}) + btn('req-resolve', 'Write result…', {kind: 'sm', data: {id: r.id}, aria: `Write the result of ${r.name} for ${r.actorName}`}) + btn('req-adjust', 'Adjust…', {kind: 'sm', data: {id: r.id}, aria: `Adjust ${r.name} for ${r.actorName}`});
   return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(r.actorName)}: ${esc(r.name)} (${esc(r.range)})</span>
-    <span class="ag-row__meta">${statusBadge(r)} ${esc(goldText(r.gold, r.payLabel))}${detail ? ` · ${esc(detail)}` : ''}</span>${attachedHtml(r.outcome)}</span><span class="ag-row__end">${actions}</span></li>`;
+    <span class="ag-row__meta">${statusBadge(r)} ${esc(r.status !== 'pending' && (r.gold === null || r.gold === undefined) ? 'No gold cost' : goldText(r.gold, r.payLabel))}${detail ? ` · ${esc(detail)}` : ''}</span>${attachedHtml(r.outcome)}</span><span class="ag-row__end">${actions}</span></li>`;
 }
 /** Only what needs the GM: waiting for approval, and approved but still waiting for a result. Finished requests are in the Log. */
 export function requestsHtml(c) {

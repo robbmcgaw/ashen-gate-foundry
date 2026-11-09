@@ -472,6 +472,18 @@ test('scenario: the GM\'s camp card states the real time of Research and Craftin
   assert.match(campHtml(camp.context()), /Extended set by the GM when approving/);
 });
 
+test('Requests: an approved request with no gold says No gold cost, not "Cost set when approved"', async () => {
+  const {t} = await table();
+  const r = await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-WORKING', start: 1, span: 1});
+  const html = () => windowHtml({version: 'x', tab: 'requests', model: t.gm.service.model(), unreleased: 0, drafts: [], form: {}, dirty: false});
+  assert.match(html(), /Cost set when approved · The GM decides who pays/);
+  await t.gm.service.approve(r.id, {gold: null});
+  assert.doesNotMatch(html(), /Cost set when approved/);
+  assert.match(html(), /No gold cost/);
+  await t.gm.service.adjust(r.id, {gold: 12});
+  assert.match(html(), /12 gp · The GM decides who pays/);
+});
+
 test('camp panels let a row\'s buttons wrap below its text (the GM drawer squeezed titles to a few letters a line)', async () => {
   const {readFile} = await import('node:fs/promises');
   const css = await readFile(new URL('../styles/downtime.css', import.meta.url), 'utf8');
