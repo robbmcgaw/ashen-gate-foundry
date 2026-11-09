@@ -134,7 +134,7 @@ test('header: brand title, no subtitle, version and ghost Help; no Alpha; the Gu
   const a=app();const html=a.page(read());
   assert.match(html,/<div class="ag-header__title"><h1><span class="ag-header__brand">Ashen Gate<\/span> \| Headquarters<\/h1><\/div>/);
   assert.match(html,/<div class="aghq-boardhead"><strong>\[TEST\] Hall<\/strong><span>Guild rank 1 · 1\/2 shared facilities · 2 orders per downtime/);
-  assert.match(html,/<span class="ag-version">v0\.21\.0<\/span><button type="button" class="ag-btn ag-btn--ghost ag-btn--sm" data-action="help">/);
+  assert.match(html,/<span class="ag-version">v0\.21\.1<\/span><button type="button" class="ag-btn ag-btn--ghost ag-btn--sm" data-action="help">/);
   assert.ok(!/Alpha/.test(html));
 });
 

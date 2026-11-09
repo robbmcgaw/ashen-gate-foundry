@@ -50,6 +50,6 @@ test('version strings and wording',()=>{
  const m=JSON.parse(readFileSync(new URL('../module.json',import.meta.url),'utf8'));
  assert.equal(m.version,'0.33.13');assert.match(m.download,/ashen-gate-quest-manager-v0\.33\.13\/ashen-gate-quest-manager\.zip$/);
  const main=readFileSync(new URL('../scripts/main.mjs',import.meta.url),'utf8');
- assert.match(main,/const VERSION='0\.33\.12'/);
+ assert.match(main,/const VERSION='0\.33\.13'/);
  assert.doesNotMatch(main,/NPC Codex/);assert.match(main,/People \(in Codex\) is not available/);
 });

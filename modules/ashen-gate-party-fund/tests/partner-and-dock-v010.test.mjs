@@ -101,7 +101,7 @@ test('docs: module.json, CHANGELOG and README agree on 0.1.0', () => {
   const mod = JSON.parse(read('../module.json'));
   assert.equal(mod.id, ID); assert.equal(mod.version, '0.2.1'); assert.equal(mod.socket, true); assert.equal(VERSION, '0.2.1');
   assert.match(mod.download, /ashen-gate-party-fund-v0\.2\.1\/ashen-gate-party-fund\.zip$/);
-  assert.match(read('../CHANGELOG.md'), /^## 0\.2\.0/); assert.match(read('../README.md'), /ag-party-fund\/0\.1/);
+  assert.match(read('../CHANGELOG.md'), /^## 0\.2\.1/); assert.match(read('../README.md'), /ag-party-fund\/0\.1/);
   assert.equal(mod.relationships.requires, undefined);
 });
 console.warn = origWarn;

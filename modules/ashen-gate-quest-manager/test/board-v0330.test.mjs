@@ -300,5 +300,5 @@ test('version strings agree: module.json, download URL, CHANGELOG, README',()=>{
  const m=JSON.parse(read('module.json'));
  assert.equal(m.version,'0.33.13');assert.match(m.download,/ashen-gate-quest-manager-v0\.33\.13\/ashen-gate-quest-manager\.zip$/);
  assert.match(read('CHANGELOG.md'),/^## 0\.33\.8 /m);assert.match(read('CHANGELOG.md'),/^## 0\.33\.1 /m);assert.match(read('CHANGELOG.md'),/^## 0\.33\.0 /m);assert.match(read('README.md'),/Bounty Board \(0\.33\.0\)/);assert.match(read('README.md'),/ag-bounty-board\/1/);
- assert.match(read('scripts/main.mjs'),/const VERSION='0\.33\.12'/);
+ assert.match(read('scripts/main.mjs'),/const VERSION='0\.33\.13'/);
 });
