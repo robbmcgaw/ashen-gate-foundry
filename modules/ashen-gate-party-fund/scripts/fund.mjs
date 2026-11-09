@@ -1,25 +1,24 @@
 /**
  * The Party Fund: the party's shared purse (dnd5e `system.currency` on the party stash Actor), its coin moves, the GM's Adjust,
- * Undo, the electrum conversion, the fund log, and the Party Fund tab. The stash Actor itself (and the items on it) belongs to
- * Ashen Gate | Utilities; this module only reads and writes that Actor's coins, finding it by Utilities' own marker flag
- * (`flags.ashen-gate-utilities.partyStash`, read as a plain property, so it works whether or not Utilities is active).
+ * Undo, the electrum conversion, the fund log, and the Purse tab. The purse is the coins of the stash Actor (state.mjs finds it by
+ * its marker flag; its items are the stash, stash.mjs).
  *
  * Coins move one update per document, only `system.currency.<coin>`; the primary GM client does it for players. Each change is
  * queued so two moves never read the same total, and logged in this module's fund log (setting `fundLog`).
  */
 import {ID, COINS, COIN_LABELS, CONSENT_TIMEOUT_MS, FUND_LOG_CAP, PURSE_KINDS, COIN_EXCHANGE, coinChoices, readCoin, readCoins, strandedElectrum,
   planCoinMove, planPurseAdjust, purseEntry, purseUndoable, planPurseUndo, applyPurseUndo, purseLine, planElectrumConvert, convertPreview, convertEntry,
-  planConvertUndo, applyConvertUndo, convertLine, consentVoters, createPoll, coinStripHTML, fundLogEntry, shopLine, approvalLabel,
+  planConvertUndo, applyConvertUndo, convertLine, consentVoters, createPoll, coinStripHTML, shopLine, approvalLabel,
   appendFundLog, escapeHTML as E} from './core.mjs';
 import {electrumOn} from './electrum.mjs';
-import {isGM, accessFor, fundActor, fundEnabled, purseVoteRequired, fundGate, takers, isOwned, targetActor, queueLog, queuePurse, rawLog, logFund, fundLog} from './state.mjs';
+import {isGM, accessFor, fundActor, fundEnabled, fundVisible, purseVoteRequired, fundGate, takers, isOwned, targetActor, queueLog, queuePurse, rawLog, logFund, fundLog} from './state.mjs';
 import {postTradeCard} from './trade.mjs';
 import {requestGM, runConsent} from './socket.mjs';
 import {formDialog, confirmDialog} from './ag-dialogs.mjs';
-import {fold} from './ag-html.mjs';
-import {button, emptyState, rowHTML, rowsHTML} from './ui-parts.mjs';
+import {button, emptyState, rowHTML} from './ui-parts.mjs';
+import {createStashAction} from './stash-view.mjs';
 import {exchangeHTML} from './party-fund.mjs';
-export {fundActor, fundEnabled, purseVoteRequired, fundGate, takers, queuePurse, logFund, fundLog};
+export {fundActor, fundEnabled, fundVisible, purseVoteRequired, fundGate, takers, queuePurse, logFund, fundLog};
 export {clearFundLog} from './state.mjs';
 
 const warn = (...a) => console.warn(`[${ID}]`, ...a);
@@ -28,8 +27,8 @@ const warn = (...a) => console.warn(`[${ID}]`, ...a);
 const coinKey = coin => `system.currency.${coin}`;
 function purseStash() {
   const stash = fundActor();
-  if (!stash) throw Error('There is no party purse yet. The GM creates the party stash in Ashen Gate | Utilities.');
-  if (!readCoins(stash)) throw Error('The party stash has no dnd5e currency (system.currency).');
+  if (!stash) throw Error('There is no party purse yet. The GM creates the stash in the Party Fund (Purse or Items tab).');
+  if (!readCoins(stash)) throw Error('The stash has no dnd5e currency (system.currency).');
   return stash;
 }
 const newPurseEntry = args => purseEntry({id: crypto.randomUUID(), worldTime: game.time?.worldTime ?? null, realTime: Date.now(), ...args});
@@ -212,18 +211,12 @@ export async function convertElectrumDialog() {
 /* ---------- Views ---------- */
 const option = (id, title, selected) => `<option value="${E(id)}" ${id === selected ? 'selected' : ''}>${E(title)}</option>`;
 const empty = (title, text = '', opts) => emptyState(title, text, opts);
-/** Utilities' optional GM-only api.openTab / api.canOpenTab (0.50.0), feature-detected. Missing or not usable (a player, an older Utilities, the Party Inventory tab off) means no button, never an error. */
-const utilitiesApi = () => { try { return game.modules?.get?.('ashen-gate-utilities')?.api ?? null; } catch { return null; } };
-export const canOpenUtilities = () => { const u = utilitiesApi(); try { return isGM() && typeof u?.openTab === 'function' && typeof u?.canOpenTab === 'function' && u.canOpenTab('inventory') === true; } catch { return false; } };
-export const openUtilities = async () => { if (!canOpenUtilities()) throw Error('Utilities cannot be opened from here.'); return utilitiesApi().openTab('inventory'); };
-/** The empty-state action: an Open Utilities… button, only when the GM can use it. */
-export const openUtilitiesAction = () => canOpenUtilities() ? `<div class="ag-empty__actions">${button('open-utilities', 'Open Utilities…', {kind: 'sm', icon: 'fa-up-right-from-square'})}</div>` : '';
 /**
  * The purse card: title, coins, the electrum note, (embed) the Character/Coin/Amount/Deposit/Take form (`move`), (GM) Adjust /
  * Convert and a one-line caption. In the markup the GM tools come after the form, so Tab goes Character, Coin, Amount, Deposit,
  * Take, Adjust.
  */
-export function purseStrip(app, list, target, {move: withMove = true} = {}) {
+export function purseStrip(app, list, target, {move: withMove = true, award = false} = {}) {
   const stash = fundActor();
   if (!stash) return '';
   const coins = readCoins(stash);
@@ -232,12 +225,11 @@ export function purseStrip(app, list, target, {move: withMove = true} = {}) {
   if (!choices.includes(app.purseCoin)) app.purseCoin = 'gp';
   const coinSel = `<label class="ag-field agpf-purse-coin">Coin<select id="agpf-purse-coin">${choices.map(c => option(c, COIN_LABELS[c], app.purseCoin)).join('')}</select></label>`;
   const move = withMove && list.length ? `<div class="agpf-purse-move" role="group" aria-label="Deposit or take coins"><label class="ag-field agpf-purse-who">Character<select id="agpf-purse-actor">${list.map(a => option(a.id, `${a.name} (${readCoin(a, app.purseCoin) ?? '—'} ${app.purseCoin})`, target)).join('')}</select></label>${coinSel}<label class="ag-field agpf-purse-amount">Amount<input type="number" id="agpf-purse-amount" min="1" step="1" value="${E(app.purseAmount)}" inputmode="numeric"></label><div class="agpf-actions agpf-purse-buttons">${button('purse-deposit', 'Deposit', {kind: 'sm', attrs: 'data-purse-move="deposit"'})}${button('purse-take', 'Take', {kind: 'sm', attrs: 'data-purse-move="take"'})}</div></div>` : '';
-  const gm = isGM() ? `<div class="agpf-purse-tools">${stranded ? button('purse-convert', 'Convert electrum to silver or gold…', {kind: 'sm'}) : ''}${button('purse-adjust', 'Adjust purse…', {kind: 'sm'})}</div>` : '';
+  const gm = isGM() ? `<div class="agpf-purse-tools">${stranded ? button('purse-convert', 'Convert electrum to silver or gold…', {kind: 'sm'}) : ''}${button('purse-adjust', 'Adjust purse…', {kind: 'sm'})}${award ? button('gold-award', 'Award Gold…', {kind: 'sm', icon: 'fa-coins'}) : ''}</div>` : '';
   const epNote = stranded ? `<p class="ag-notice ag-notice--warn agpf-ep-note"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span>The purse still holds ${E(coins.ep)} electrum (ep), worth ${E(coins.ep * 5)} sp. Electrum is off, so it can't be moved here; ${isGM() ? 'use <strong>Convert electrum to silver or gold…</strong> (value kept exactly, undo in the log) or turn electrum back on in GM Setup.' : 'the GM can convert it.'}</span></p>` : '';
   const note = !withMove ? '' : isGM() ? `<p class="agpf-note agpf-purse-caption">Coin vote: ${purseVoteRequired() ? 'on' : 'off'} (change it in GM Setup).</p>` : `<p class="agpf-note agpf-purse-caption">Deposit moves coins from your character to the purse${purseVoteRequired() ? '; Take needs every other connected player to accept' : ''}. Coins are never converted unless the GM does it.</p>`;
   return `<section class="agpf-purse" aria-label="Party purse"><h3 class="agpf-purse__title">Party purse</h3>${coinStripHTML(coins, ep)}${epNote}${move}${gm}${note}</section>`;
 }
-const FUND_LOG_ROWS = 20;
 const FUND_ACTIONS = [['deposit', 'Deposit'], ['take', 'Take'], ['exchange', 'Change coins']];
 function fundForm(app, list, target) {
   const stash = fundActor(), coins = stash ? readCoins(stash) : null, ep = electrumOn(), choices = coinChoices(ep);
@@ -289,23 +281,18 @@ function logActions(h) {
 export const logRow = h => rowHTML({cls: 'agpf-log-row', title: E(logEntryLine(h)),
   meta: `${purseDetail(h)}${logLine(`${new Date(h.realTime).toLocaleString()}${Number.isFinite(h.worldTime) ? ` · ${worldClock(h.worldTime)}` : ''}`)}`,
   end: `<span class="ag-badge ${historyTone(h.approval)}">${E((PURSE_KINDS.includes(h.kind) || h.kind === 'purse-convert') && h.approval === 'gm' ? 'Purse · GM' : (h.kind === 'bank-exchange' || h.kind === COIN_EXCHANGE) ? 'Exchange' : approvalLabel(h))}</span>${logActions(h)}`});
-/** The Party Fund tab: the purse, Deposit / Take / Change coins, and the fund log. One Character picker at the top drives every form. */
+/** The Purse tab: the purse and Deposit / Take / Change coins. One Character picker at the top drives every form. The coin log is in the History tab. */
 export function fundBody(app) {
   const stash = fundActor();
-  if (!stash) return isGM()
-    ? empty('No party purse yet', 'The purse is the coins of the party stash. Create the party stash in Ashen Gate | Utilities (Party Inventory), then it appears here.', {icon: 'fa-sack-dollar', action: openUtilitiesAction()})
-    : empty('No party purse yet', 'Your GM has not set up a party purse yet.', {icon: 'fa-sack-dollar'});
+  if (!stash) return noPurse();
   const list = takers(), target = list.some(a => a.id === app.takeActorId) ? app.takeActorId : list[0]?.id;
   if (target && app.fund?.actorId !== target) app.fund = {...(app.fund ?? {}), actorId: target};
-  let log; try { log = fundLog().filter(fundLogEntry).reverse(); } catch { log = null; }
-  const rows = log ? log.slice(0, FUND_LOG_ROWS).map(logRow) : [];
-  const clear = isGM() ? `<div class="agpf-actions">${button('fund-log-clear', 'Clear Log…', {kind: 'danger sm', icon: 'fa-trash', disabled: !log?.length})}</div>` : '';
-  const logBody = `${log === null ? empty('The log is unavailable', 'You can\'t see the fund log right now.') : log.length ? rowsHTML(rows) : empty('No coins have moved yet', 'Deposits, takes, exchanges and party purse purchases are listed here: who, when and how much.')}${clear}`;
-  const logHTML = `<div class="agpf-fund-log">${fold({key: 'fund-log', title: 'Log', count: log ? `${Math.min(log.length, FUND_LOG_ROWS)} of ${log.length}` : undefined, hint: log?.length ? 'Newest first' : '', open: true, body: logBody})}</div>`;
   const picker = list.length ? `<label class="ag-field ag-field--inline agpf-fund-who">Character<select id="agpf-purse-actor">${list.map(a => option(a.id, a.name, target)).join('')}</select></label>` : '';
-  const purse = purseStrip(app, list, target, {move: false});
+  const purse = purseStrip(app, list, target, {move: false, award: true});
   const voteNote = isGM() ? `<p class="ag-field__hint">Coin vote: ${purseVoteRequired() ? 'on' : 'off'} (change it in GM Setup).</p>` : '';
-  return `${picker}${purse}${readCoins(stash) ? `<div class="agpf-fund-panel">${fundForm(app, list, target)}</div>` : ''}${voteNote}${logHTML}`;
+  return `${picker}${purse}${readCoins(stash) ? `<div class="agpf-fund-panel">${fundForm(app, list, target)}</div>` : ''}${voteNote}`;
 }
-/** Players: the Party Fund tab shows only while the GM has it on for them (and a purse exists). */
-export const fundVisible = () => isGM() || (accessFor() && fundEnabled());
+/** No stash yet, so no purse: the GM creates the stash right here; a player is told to ask. */
+export const noPurse = () => isGM()
+  ? empty('No stash yet', 'The stash is an NPC Actor that holds the party\'s items and coins; its coins are the purse. Create it, then the purse and the Items tab work.', {icon: 'fa-sack-dollar', action: createStashAction()})
+  : empty('No party purse yet', 'Your GM has not set up the stash and purse yet.', {icon: 'fa-sack-dollar'});

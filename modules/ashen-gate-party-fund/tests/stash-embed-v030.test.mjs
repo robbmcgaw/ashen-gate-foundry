@@ -58,19 +58,19 @@ const button=(action,data={})=>{const b={dataset:{action,...data},disabled:false
 test('GM: mounts the items, adds the style classes, preselects the character',async()=>{
  game.user=gm;await set('stashEnabled',false);
  const el=fakeElement();const view=api.embed.mount(el,{actorId:'ash',mode:'stash'});await tick();
- assert.deepEqual([...el.classes].sort(),['ag-utilities','agu-embed']);
+ assert.deepEqual([...el.classes].sort(),['ag-party-fund','agpf-embed']);
  assert.match(el.innerHTML,/Party stash|Search items/);assert.match(el.innerHTML,/\[TEST\] Rope/);assert.match(el.innerHTML,/\[TEST\] Dagger/);
- assert.match(el.innerHTML,/id="agu-stash-target"><option value="ash" selected>|<option value="ash" selected>\[TEST\] Ash/,'GM sees the stash even while it is off for players');
+ assert.match(el.innerHTML,/id="agpf-stash-target"><option value="ash" selected>|<option value="ash" selected>\[TEST\] Ash/,'GM sees the stash even while it is off for players');
  assert.equal(typeof view.refresh,'function');view.unmount();
  assert.equal(el.innerHTML,'');assert.equal(el.listeners.length,0,'listeners removed');assert.equal(el.classes.size,0);
 });
 
 test('players: hidden or stash off shows only a note (no items); allowed when both are on, owned character preselected',async()=>{
  game.user=alice;await set('playerAccessEnabled',false);await set('stashEnabled',true);
- const el=fakeElement();const view=api.embed.mount(el,{actorId:'wren'});await tick();
+ const el=fakeElement();const view=api.embed.mount(el,{actorId:'wren',mode:'stash'});await tick();
  assert.match(el.innerHTML,/hidden by the GM/);assert.doesNotMatch(el.innerHTML,/Rope|purse/i);
  await set('playerAccessEnabled',true);await set('stashEnabled',false);await tick();
- assert.match(el.innerHTML,/turned the party stash off/,'refreshes itself when the settings change');assert.doesNotMatch(el.innerHTML,/Rope/);
+ assert.match(el.innerHTML,/turned the stash off/,'refreshes itself when the settings change');assert.doesNotMatch(el.innerHTML,/Rope/);
  await set('stashEnabled',true);await tick();
  assert.match(el.innerHTML,/\[TEST\] Rope/);
  assert.match(el.innerHTML,/<option value="wren" selected>/);
@@ -81,17 +81,17 @@ test('players: hidden or stash off shows only a note (no items); allowed when bo
 
 test('a player Take is gated in the action, not just the button: refused while the stash is off',async()=>{
  game.user=alice;await set('playerAccessEnabled',true);await set('stashEnabled',true);
- const el=fakeElement();const view=api.embed.mount(el,{actorId:'wren'});await tick();
+ const el=fakeElement();const view=api.embed.mount(el,{actorId:'wren',mode:'stash'});await tick();
  await set('stashEnabled',false);notes.length=0;sent.length=0;
  el.fire('click',button('stash-take',{item:'rope'}));await tick();await tick();
- assert.ok(notes.some(([k,m])=>k==='error'&&/turned the party stash off/.test(m)),JSON.stringify(notes));
+ assert.ok(notes.some(([k,m])=>k==='error'&&/turned the stash off/.test(m)),JSON.stringify(notes));
  assert.equal(sent.length,0,'nothing sent to the GM client');
  view.unmount();
 });
 
 test('only stash actions run from the embed; window-only actions (history clear, stash toggle) are ignored',async()=>{
  game.user=gm;await set('stashEnabled',true);
- const el=fakeElement();const view=api.embed.mount(el,{actorId:'wren'});await tick();
+ const el=fakeElement();const view=api.embed.mount(el,{actorId:'wren',mode:'stash'});await tick();
  el.fire('click',button('toggle-stash'));await tick();
  assert.equal(game.settings.get(ID,'stashEnabled'),true,'toggle-stash ignored');
  view.unmount();
@@ -99,7 +99,7 @@ test('only stash actions run from the embed; window-only actions (history clear,
 
 test('GM Take moves the item into the preselected character through the normal withdraw',async()=>{
  game.user=gm;await set('stashEnabled',true);
- const el=fakeElement();const view=api.embed.mount(el,{actorId:'wren'});await tick();
+ const el=fakeElement();const view=api.embed.mount(el,{actorId:'wren',mode:'stash'});await tick();
  el.fire('click',button('stash-take',{item:'dagger'}));
  for(let i=0;i<10;i++)await tick();
  assert.equal(stash.items.get('dagger'),undefined,'left the stash');
@@ -110,12 +110,12 @@ test('GM Take moves the item into the preselected character through the normal w
 
 test('open item, search and an element that left the page',async()=>{
  game.user=gm;await set('stashEnabled',true);
- const el=fakeElement();api.embed.mount(el,{});await tick();
+ const el=fakeElement();api.embed.mount(el,{mode:'stash'});await tick();
  notes.length=0;
  const opener={dataset:{openItem:'rope'},closest:sel=>sel==='[data-open-item]'?opener:null};
  el.fire('click',opener);
  assert.deepEqual(notes,[['sheet','[TEST] Rope']]);
- el.fire('input',{id:'agu-stash-search',value:'zzz'});await tick();
+ el.fire('input',{id:'agpf-stash-search',value:'zzz'});await tick();
  assert.match(el.innerHTML,/Nothing matches/);
  el.isConnected=false;
  await set('stashEnabled',true);await tick();
@@ -125,6 +125,6 @@ test('open item, search and an element that left the page',async()=>{
 test('bad arguments throw clearly',()=>{
  assert.throws(()=>api.embed.mount(null),/DOM element/);
  assert.throws(()=>api.embed.mount(fakeElement(),{mode:'history'}),/Unknown embed mode/);
- assert.deepEqual(api.embed.modes,['stash']);
+ assert.deepEqual(api.embed.modes,['fund','stash']);
  console.error=origError;
 });

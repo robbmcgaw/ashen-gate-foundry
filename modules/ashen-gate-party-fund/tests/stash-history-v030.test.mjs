@@ -2,7 +2,8 @@
 // Mocked Foundry globals: proves the logic, not live multi-client behaviour.
 import test,{mock} from 'node:test';
 import assert from 'node:assert/strict';
-import {ID,historyEntry,appendHistory,STASH_HISTORY_CAP,approvalLabel} from '../scripts/core.mjs';
+import {ID,approvalLabel} from '../scripts/core.mjs';
+import {historyEntry,appendHistory,STASH_HISTORY_CAP} from '../scripts/stash-core.mjs';
 
 test('history entry records who, what, quantity, approval and both clocks',()=>{
  const e=historyEntry({id:'h1',kind:'withdraw',approval:'accepted',user:{id:'u',name:'Alice'},actor:{id:'a',name:'Wren'},item:{name:'Rope',uuid:'Actor.a.Item.i',img:'rope.webp',quantity:2},worldTime:500,realTime:9});
@@ -49,7 +50,7 @@ const api=game.modules.get(ID).api;
 await game.settings.set(ID,'playerAccessEnabled',true);
 const tick=()=>new Promise(r=>setTimeout(r,5));
 const receipt=id=>sent.find(m=>m.type==='receipt'&&m.requestId===id);
-const voteRequest=()=>sent.filter(m=>m.type==='stash-vote-request').at(-1);
+const voteRequest=()=>sent.filter(m=>m.type==='vote-request').at(-1);
 const log=()=>api.stash.history();
 const last=()=>log().at(-1);
 const withdrawAs=async(id,user,itemId,actorId)=>{socketHandler({type:'stash-withdraw',requestId:id,userId:user,itemId,actorId},user);await tick();};
@@ -70,10 +71,10 @@ test('deposit by a player is logged with user, character and item',async()=>{
 test('vote ON: accepted, denied and timed-out take-outs are all logged',async()=>{
  const rope=[...stash.items][0];
  await withdrawAs('v1','alice',rope.id,'pcA');let vr=voteRequest();
- await socketHandler({type:'stash-vote',pollId:vr.pollId,userId:'bob',vote:'deny'},'bob');await tick();
+ await socketHandler({type:'vote',pollId:vr.pollId,userId:'bob',vote:'deny'},'bob');await tick();
  assert.deepEqual([last().kind,last().approval,last().moved],['withdraw','denied',false]);assert.ok(stash.items.get(rope.id));
  await withdrawAs('v2','alice',rope.id,'pcA');vr=voteRequest();
- for(const u of ['bob','carol'])await socketHandler({type:'stash-vote',pollId:vr.pollId,userId:u,vote:'accept'},u);await tick();
+ for(const u of ['bob','carol'])await socketHandler({type:'vote',pollId:vr.pollId,userId:u,vote:'accept'},u);await tick();
  assert.deepEqual([last().approval,last().moved,last().actorName],['accepted',true,'Wren']);assert.equal(stash.items.size,0);
  const gem=stash.items.add({name:'Gem',type:'loot',system:{quantity:1}});
  mock.timers.enable({apis:['setTimeout']});
@@ -81,10 +82,10 @@ test('vote ON: accepted, denied and timed-out take-outs are all logged',async()=
  await tick();assert.deepEqual([last().approval,last().moved,last().itemName],['timed-out',false,'Gem']);assert.ok(stash.items.get(gem.id));
 });
 test('vote OFF: a player withdraws freely, no poll is sent, and it is logged as not required',async()=>{
- game.user=gm;await api.stash.setVoteRequired(false);const before=sent.filter(m=>m.type==='stash-vote-request').length;
+ game.user=gm;await api.stash.setVoteRequired(false);const before=sent.filter(m=>m.type==='vote-request').length;
  const gem=[...stash.items].find(i=>i.name==='Gem');
  await withdrawAs('f1','alice',gem.id,'pcA');
- assert.equal(receipt('f1').ok,true);assert.equal(sent.filter(m=>m.type==='stash-vote-request').length,before);
+ assert.equal(receipt('f1').ok,true);assert.equal(sent.filter(m=>m.type==='vote-request').length,before);
  assert.equal(stash.items.get(gem.id),undefined);assert.deepEqual([last().approval,last().kind,last().userName],['not-required','withdraw','Alice']);
 });
 test('vote OFF is enforced in the handler: ownership and stash gates still apply',async()=>{
@@ -95,7 +96,7 @@ test('vote OFF is enforced in the handler: ownership and stash gates still apply
 test('vote back ON restores the poll',async()=>{
  game.user=gm;await api.stash.setVoteRequired(true);const g=[...stash.items].find(i=>i.name==='Gem');
  await withdrawAs('f4','alice',g.id,'pcA');assert.equal(voteRequest().item,'Gem');assert.equal(receipt('f4'),undefined);
- const vr=voteRequest();await socketHandler({type:'stash-vote',pollId:vr.pollId,userId:'carol',vote:'deny'},'carol');await tick();
+ const vr=voteRequest();await socketHandler({type:'vote',pollId:vr.pollId,userId:'carol',vote:'deny'},'carol');await tick();
 });
 test('GM moves are logged as GM with no vote, in both directions',async()=>{
  game.user=gm;const g=[...stash.items].find(i=>i.name==='Gem');await api.stash.withdraw(g.id,'pcB');
@@ -106,7 +107,7 @@ test('GM moves are logged as GM with no vote, in both directions',async()=>{
 test('history survives a re-read from the stored setting, and players can read it only while the stash is on',async()=>{
  const stored=settings.get(`${ID}.stashHistory`).value;assert.ok(stored.length>=8);
  game.user=alice;assert.deepEqual(api.stash.history(),stored);
- game.user=gm;await api.stash.setEnabled(false);game.user=alice;assert.throws(()=>api.stash.history(),/turned the party stash off/);
+ game.user=gm;await api.stash.setEnabled(false);game.user=alice;assert.throws(()=>api.stash.history(),/turned the stash off/);
  game.user=gm;await api.stash.setEnabled(true);
 });
 test('players cannot write, forge or clear the history',async()=>{
@@ -122,8 +123,8 @@ test('the log is capped and trims the oldest entries',async()=>{
  const l=log();assert.equal(l.length,STASH_HISTORY_CAP);assert.equal(l[0].id,'old1');assert.equal(l.at(-1).itemName,'Cap');
 });
 test('GM can clear; the window shows a History tab to players and Clear only to the GM',async()=>{
- game.user=alice;const app=await api.stash.open();app.tab='inventory';app.stashTab='history';let html=await app._renderHTML();
- assert.ok(html.includes('id="agu-stash-tab-history"'));assert.ok(html.includes('newest first'));assert.ok(!html.includes('stash-history-clear'));
+ game.user=alice;const app=await api.stash.open();app.tab='history';let html=await app._renderHTML();
+ assert.ok(html.includes('id="agpf-tab-history"'));assert.ok(html.includes('newest first'));assert.ok(!html.includes('stash-history-clear'));
  game.user=gm;html=await app._renderHTML();assert.ok(html.includes('stash-history-clear'));
  await api.stash.clearHistory();assert.deepEqual(log(),[]);assert.ok((await app._renderHTML()).includes('Nothing has moved'));
 });

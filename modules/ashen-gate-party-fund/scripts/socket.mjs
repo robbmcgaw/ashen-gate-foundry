@@ -89,7 +89,11 @@ export function receiveVote(msg, senderId) {
     if (outcome !== 'pending') entry.settle(outcome);
   } catch (e) { warn(`Ignored vote from ${msg.userId}: ${e.message}`); }
 }
-export const votePromptText = () => ({title: 'Party purse: approve take-out?', deny: 'Deny take-out', allow: 'Allow take-out'});
+/** The prompt's title and buttons name what is being approved: coins out of the purse, or an item out of the stash. */
+export const votePromptText = request => (request?.purpose === 'items'
+  ? {title: 'Stash: approve take-out?', deny: 'Deny take-out', allow: 'Allow take-out'}
+  : {title: 'Party purse: approve take-out?', deny: 'Deny take-out', allow: 'Allow take-out'});
+const contentsNote = n => (Number(n) > 0 ? ` (with ${n} ${Number(n) === 1 ? 'item' : 'items'} inside)` : '');
 const secondsLeft = r => Math.max(0, Math.round((Number(r.expiresAt) - Date.now()) / 1000));
 
 const votePrompts = new Map();
@@ -106,7 +110,8 @@ function promptClass() {
     }
     async _renderHTML() {
       const r = this.request, t = votePromptText(r), secs = `<span data-vote-seconds>${E(secondsLeft(r))}</span>`;
-      const ask = `<p><strong>${E(r.requester)}</strong> wants to take <strong>${E(r.item)}</strong> from the party purse for <strong>${E(r.actor)}</strong>.</p><p class="agpf-note" aria-live="off">If anyone denies, or not everyone answers in ${secs} seconds, the coins stay in the purse.</p>`;
+      const items = r.purpose === 'items';
+      const ask = `<p><strong>${E(r.requester)}</strong> wants to take <strong>${E(r.item)}</strong>${items && Number(r.quantity) > 1 ? ` (×${E(r.quantity)})` : ''}${items ? E(contentsNote(r.contents)) : ''} from the ${items ? 'stash' : 'party purse'} for <strong>${E(r.actor)}</strong>.</p><p class="agpf-note" aria-live="off">If anyone denies, or not everyone answers in ${secs} seconds, the ${items ? 'item stays in the stash' : 'coins stay in the purse'}.</p>`;
       return `<div class="agpf-vote">${ask}<div class="agpf-vote-actions">${button('vote-deny', t.deny)}${button('vote-accept', t.allow, {kind: 'primary'})}</div></div>`;
     }
     _replaceHTML(html, content) {

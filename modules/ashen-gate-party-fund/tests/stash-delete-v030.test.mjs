@@ -4,7 +4,8 @@
 // Proves the logic, not the live Foundry UI.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ID,planStashDelete,historyEntry} from '../scripts/core.mjs';
+import {ID} from '../scripts/core.mjs';
+import {planStashDelete,historyEntry} from '../scripts/stash-core.mjs';
 
 const handlers={once:new Map(),on:new Map()};const settings=new Map();const sent=[];let socketHandler=null;
 globalThis.HTMLElement=class {};
@@ -73,13 +74,13 @@ test('history entry: delete kind keeps quantity and what is left',()=>{
 });
 test('GM deletes a whole stack and a log entry says who, what and how many',async()=>{
  clear();const rope=put('[TEST] Rope',5);
- assert.equal(await del(gm,rope.id),'GM deleted [TEST] Rope from the party stash.');
+ assert.equal(await del(gm,rope.id),'GM deleted [TEST] Rope from the stash.');
  assert.equal(stash.items.get(rope.id),undefined);
  const e=last();assert.deepEqual([e.kind,e.userName,e.itemName,e.quantity,e.approval],['delete','GM','[TEST] Rope',5,'gm']);
 });
 test('part of a stack: quantity drops, the item stays, the log says how many and how many are left',async()=>{
  clear();const rope=put('[TEST] Rope',5);
- assert.equal(await del(gm,rope.id,2),'GM deleted 2 of [TEST] Rope from the party stash.');
+ assert.equal(await del(gm,rope.id,2),'GM deleted 2 of [TEST] Rope from the stash.');
  assert.equal(stash.items.get(rope.id).system.quantity,3);
  const e=last();assert.deepEqual([e.quantity,e.left],[2,3]);
  await assert.rejects(()=>del(gm,rope.id,4),/only 3/);await assert.rejects(()=>del(gm,rope.id,0),/whole number/);
@@ -88,7 +89,7 @@ test('part of a stack: quantity drops, the item stays, the log says how many and
 test('a player who can take may delete (through the GM client); the log names the player',async()=>{
  clear();const rope=put('[TEST] Rope',4);const before=api.stash.history().length;
  const r=await playerDel('alice',rope.id,1,'p1');
- assert.equal(r.ok,true);assert.equal(r.message,'Alice deleted 1 of [TEST] Rope from the party stash.');
+ assert.equal(r.ok,true);assert.equal(r.message,'Alice deleted 1 of [TEST] Rope from the stash.');
  assert.equal(rope.system.quantity,3);
  const e=last();assert.deepEqual([api.stash.history().length-before,e.userName,e.approval,e.kind],[1,'Alice','not-required','delete']);
 });
@@ -114,20 +115,20 @@ test('a container is deleted whole, with everything it holds; part of a containe
  const other=put('[TEST] Lamp',1);
  pack.system.quantity=2;await assert.rejects(()=>del(gm,pack.id,1),/only be deleted whole/);assert.equal(stash.items.size,5);
  pack.system.quantity=1;
- assert.equal(await del(gm,pack.id),'GM deleted [TEST] Backpack (with 3 items inside) from the party stash.');
+ assert.equal(await del(gm,pack.id),'GM deleted [TEST] Backpack (with 3 items inside) from the stash.');
  assert.deepEqual([...stash.items].map(i=>i.name),['[TEST] Lamp']);assert.equal(last().contents,3);
 });
 test('a failed delete leaves the stash alone and writes no entry; take-out still works',async()=>{
  clear();const rope=put('[TEST] Rope',2);const n=api.stash.history().length;
  stash.fail.delete=true;await assert.rejects(()=>del(gm,rope.id),/Nothing was deleted/);stash.fail={};
  assert.ok(stash.items.get(rope.id));assert.equal(api.stash.history().length,n);
- assert.equal(await api.stash.withdraw(rope.id,'pcB'),'[TEST] Ash took [TEST] Rope from the party stash.');
+ assert.equal(await api.stash.withdraw(rope.id,'pcB'),'[TEST] Ash took [TEST] Rope from the stash.');
  assert.equal(last().kind,'withdraw');
 });
 test('Delete… shows on every row for the GM and for a player who can take, not for one who cannot; the embed forwards the action',async()=>{
  clear();put('[TEST] Rope',2);
  const render=(user,actorId)=>{game.user=user;let html='';const el={isConnected:true,classList:{add(){},remove(){}},addEventListener(){},contains:()=>true,querySelector:()=>null,set innerHTML(v){html=v;},get innerHTML(){return html;}};
-  const h=api.embed.mount(el,{actorId});const out=html;h.unmount();game.user=gm;return out;};
+  const h=api.embed.mount(el,{actorId,mode:'stash'});const out=html;h.unmount();game.user=gm;return out;};
  await tick();
  assert.match(render(gm,'pcA'),/data-action="stash-delete"[^>]*aria-label="Delete \[TEST\] Rope…"/);
  assert.match(render(alice,'pcA'),/data-action="stash-delete"/);

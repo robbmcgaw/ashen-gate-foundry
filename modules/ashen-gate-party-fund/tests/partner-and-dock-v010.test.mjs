@@ -1,5 +1,5 @@
 // 0.1.0 The Party Fund's public api (purse, the trade api Merchants uses, embed, legacy copy, Player Access), its dormant state while
-// Utilities 0.48.x still runs the fund, its Dock entry, and its docs and manifest.
+// Utilities 0.50.x still runs the stash, its Dock entry (the one party button), and its docs and manifest.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -26,12 +26,17 @@ const origWarn = console.warn; console.warn = () => {};
 handlers.once.get('init')(); handlers.once.get('ready')();
 
 test('registers its own settings under its own id, and a versioned api with the groups other modules read', () => {
-  assert.deepEqual([...settings.keys()].sort(), ['playerAccessEnabled', 'fundEnabled', 'purseVoteRequired', 'exchangeFeePercent', 'electrumEnabled', 'fundLog', 'legacyImport'].map(k => `${ID}.${k}`).sort());
+  assert.deepEqual([...settings.keys()].sort(), ['playerAccessEnabled', 'fundEnabled', 'stashEnabled', 'stashVoteRequired', 'purseVoteRequired', 'exchangeFeePercent', 'electrumEnabled', 'fundLog', 'stashHistory', 'legacyImport', 'stashAdoption'].map(k => `${ID}.${k}`).sort());
   const api = game.modules.get(ID).api;
   assert.equal(api.contract, 'ag-party-fund/0.1'); assert.equal(api.version, VERSION);
   assert.equal(api.purse.contract, 'ag-party-fund-purse/1');
   for (const k of ['totals', 'deposit', 'take', 'adjust', 'undo', 'exchange', 'quoteExchange', 'exchangeFee', 'isEnabled', 'setEnabled', 'isVoteRequired', 'setVoteRequired', 'convertElectrum', 'undoConvert', 'openAdjust', 'openConvert', 'log']) assert.equal(typeof api.purse[k], 'function', k);
   assert.equal(api.embed.contract, 'ag-party-fund-embed/1'); assert.equal(api.legacy.contract, 'ag-party-fund-legacy/1');
+  assert.equal(api.stash.contract, 'ag-party-fund-stash/1'); assert.equal(api.currency.contract, 'ag-party-fund-currency/1'); assert.equal(api.gold.contract, 'ag-party-fund-gold/1');
+  for (const k of ['isEnabled', 'setEnabled', 'isVoteRequired', 'setVoteRequired', 'history', 'clearHistory', 'open', 'create', 'deposit', 'withdraw', 'deleteItem', 'listItems']) assert.equal(typeof api.stash[k], 'function', `stash.${k}`);
+  for (const k of ['award', 'undo', 'defaultRecipients', 'openDialog']) assert.equal(typeof api.gold[k], 'function', `gold.${k}`);
+  for (const k of ['electrumEnabled', 'setElectrumEnabled', 'coins']) assert.equal(typeof api.currency[k], 'function', `currency.${k}`);
+  assert.equal(api.currency.hook, `${ID}.electrumChanged`); assert.deepEqual(api.embed.modes, ['fund', 'stash']);
   assert.equal(api.shops, undefined, 'shops are Merchants\'');
 });
 test('Downtime\'s call keeps working against this api: purse.adjust is GM only and adds to the purse with a reason', async () => {
@@ -61,18 +66,18 @@ test('Player Access conforms to ag-player-access/1, rejects non-GMs and non-bool
 test('the legacy copy api is GM only', () => {
   const api = game.modules.get(ID).api.legacy; game.user = alice; assert.throws(() => api.preview(), /GM only/); game.user = gm; assert.equal(typeof api.preview().summary, 'string');
 });
-test('while Utilities 0.48.x still runs the Party Fund, it is dormant: no purse api, no hooks, the GM is told', () => {
-  handlers.on.clear(); registered.set('ashen-gate-utilities.exchangeFeePercent', {}); modules.set('ashen-gate-utilities', {id: 'ashen-gate-utilities', active: true});
+test('while Utilities 0.50.x still runs the stash, it is dormant: no purse or stash api, no hooks, no Dock entry, the GM is told', () => {
+  handlers.on.clear(); registered.set('ashen-gate-utilities.stashEnabled', {}); modules.set('ashen-gate-utilities', {id: 'ashen-gate-utilities', active: true});
   handlers.once.get('ready')();
   const api = game.modules.get(ID).api;
-  assert.equal(api.purse, undefined); assert.equal(api.embed, undefined); assert.equal(api.open, undefined, 'a waiting module offers nothing to launch');
+  assert.equal(api.waiting, true); assert.equal(api.purse, undefined); assert.equal(api.stash, undefined); assert.equal(api.embed, undefined); assert.equal(api.open, undefined, 'a waiting module offers nothing to launch');
   const dock = {contract: 'ag-dock/1', registered: [], register(e) { this.registered.push(e.id); }};
   dockReady(dock); assert.deepEqual(dock.registered, [], 'no Dock entry while waiting');
-  assert.equal(warnings.length, 1); assert.match(warnings[0], /update Ashen Gate \| Utilities to 0\.49\.0/);
+  assert.equal(warnings.length, 1); assert.match(warnings[0], /update Ashen Gate \| Utilities to 0\.51\.0/);
   assert.equal(handlers.on.size, 0, 'no hooks are installed');
-  registered.delete('ashen-gate-utilities.exchangeFeePercent'); modules.delete('ashen-gate-utilities');
+  registered.delete('ashen-gate-utilities.stashEnabled'); modules.delete('ashen-gate-utilities');
   const live = {contract: 'ag-dock/1', registered: [], register(e) { this.registered.push(e.id); }};
-  dockReady(live); assert.deepEqual(live.registered, ['party-fund'], 'the entry is back once Utilities no longer runs the fund');
+  dockReady(live); assert.deepEqual(live.registered, ['party-fund'], 'the entry is back once Utilities no longer runs the stash');
 });
 test('the Dock entry is valid, opens through the module api, and does nothing without the module', async () => {
   assert.deepEqual(DOCK_ENTRIES.map(e => e.id), ['party-fund']);
@@ -91,17 +96,17 @@ test('registering with a Dock on another contract or a throwing Dock registers n
   const seen = []; assert.equal(registerEntries({contract: 'ag-dock/1', register: e => seen.push(e.id)}, DOCK_ENTRIES), 1); assert.deepEqual(seen, ['party-fund']);
 });
 test('no script reaches into another Ashen Gate module: only its public api, and Utilities\' marker flag and stored data by name', () => {
-  for (const f of ['main.mjs', 'fund.mjs', 'state.mjs', 'trade.mjs', 'party-fund.mjs', 'embed.mjs', 'socket.mjs', 'legacy-import.mjs', 'electrum.mjs']) {
+  for (const f of ['main.mjs', 'fund.mjs', 'state.mjs', 'trade.mjs', 'party-fund.mjs', 'embed.mjs', 'socket.mjs', 'legacy-import.mjs', 'electrum.mjs', 'stash.mjs', 'stash-view.mjs', 'history-view.mjs', 'gold.mjs']) {
     const src = readFileSync(new URL(`../scripts/${f}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     assert.doesNotMatch(src, /from '\.\.\/\.\.\//, f); assert.doesNotMatch(src, /shop-buy|shops\.mjs|services\.mjs/, f);
   }
 });
-test('docs: module.json, CHANGELOG and README agree on 0.1.0', () => {
+test('docs: module.json, CHANGELOG and README agree on 0.3.0', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   const mod = JSON.parse(read('../module.json'));
-  assert.equal(mod.id, ID); assert.equal(mod.version, '0.2.1'); assert.equal(mod.socket, true); assert.equal(VERSION, '0.2.1');
-  assert.match(mod.download, /ashen-gate-party-fund-v0\.2\.1\/ashen-gate-party-fund\.zip$/);
-  assert.match(read('../CHANGELOG.md'), /^## 0\.2\.1/); assert.match(read('../README.md'), /ag-party-fund\/0\.1/);
+  assert.equal(mod.id, ID); assert.equal(mod.version, '0.3.0'); assert.equal(mod.socket, true); assert.equal(VERSION, '0.3.0');
+  assert.match(mod.download, /ashen-gate-party-fund-v0\.3\.0\/ashen-gate-party-fund\.zip$/);
+  assert.match(read('../CHANGELOG.md'), /^## 0\.3\.0/); assert.match(read('../README.md'), /ag-party-fund\/0\.1/);
   assert.equal(mod.relationships.requires, undefined);
 });
 console.warn = origWarn;

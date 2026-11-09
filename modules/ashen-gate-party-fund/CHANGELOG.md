@@ -1,3 +1,14 @@
+## 0.3.0 — 2026-11-09
+
+**The party stash moved here from Utilities: Party Fund is now the one place for the purse and the stash.** The window has three tabs: **Purse** (what was the Party Fund tab), **Items** (what was Utilities → Party Inventory → Items) and **History** (the coin log and the item history in one list with a Show filter of All, Coins or Items). The item stash is called the **stash** everywhere (Add to stash…, Stash on for players, the Hub's Stash view).
+
+- **Moved with its behaviour unchanged:** Take (with the party vote), Add to stash…, Delete…, drag and drop onto the Items tab and onto character sheets, containers moving whole, item tooltips, the stash history and its Undo-able gold awards, **Award Gold…** (now on the Purse tab for the GM), the take-out vote prompt, the GM Setup switches and the `stash`, `embed`, `currency` and `gold` api groups.
+- **No more Open Utilities….** With no stash yet, the Purse and Items tabs (and the Character Hub embed) show **Create Stash** to the GM. The stash is still found by its marker flag, this module's own or the one Utilities set (`flags.ashen-gate-utilities.partyStash`, read, never rewritten).
+- **GM Setup** is now Player Access (for the whole window), Purse (*Purse on for players*, the coin vote, the exchange fee), Stash (*Stash on for players*, *Party must accept when a player takes an item out*) and Coins (*Use electrum*, which this module owns now; Merchants and the Character Hub follow it).
+- **Nothing is lost.** The first time this version starts after Utilities was updated (0.51.0), one GM client copies what Utilities saved under this module's ids: the stash history (matched by id), the stash's on/off and vote settings, and the electrum switch (Utilities' saved value wins once). It is read-only on the Utilities side and writes nothing to the stash character. It can be run again from **Utilities data** under the Purse tab and only adds what is missing. While Utilities 0.50.x still runs the stash this module waits (one notice, no Dock entry, no sockets) so nothing moves twice; update Party Fund first, then Utilities.
+- **New settings** (world, not shown in Configure Settings): `stashEnabled`, `stashVoteRequired`, `stashHistory`, `stashAdoption`.
+- **API.** New groups `stash` (`ag-party-fund-stash/1`), `currency` (`ag-party-fund-currency/1`), `gold` (`ag-party-fund-gold/1`); `embed` also mounts `stash`. The old `Open Utilities…` action is gone. Tests are mocked; check it in Forge: open the Party Fund as GM and as a player, take and stash an item, award gold, read History.
+
 ## 0.2.1 — 2026-11-06
 
 **Shared kit 2.6.0: padding, gaps, corners, borders, shadows, text and line sizes now follow personal appearance tokens.**

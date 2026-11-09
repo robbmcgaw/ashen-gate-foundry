@@ -1,10 +1,11 @@
-// 0.13.1: a container moves to and from the party stash with everything inside it, all or nothing.
+// 0.13.1: a container moves to and from the stash with everything inside it, all or nothing.
 // Mocked Foundry globals that copy dnd5e 6.0.6's container model: contents are separate Items on the same Actor whose
 // system.container is the container's id, and deleting a container without deleteContents leaves its contents behind.
 // Proves the logic, not the live Foundry UI.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ID,containedItems,moveBundle,historyEntry,contentsNote} from '../scripts/core.mjs';
+import {ID} from '../scripts/core.mjs';
+import {containedItems,moveBundle,historyEntry,contentsNote} from '../scripts/stash-core.mjs';
 
 const handlers={once:new Map(),on:new Map()};const settings=new Map();const sent=[];let socketHandler=null;
 globalThis.HTMLElement=class {};
@@ -96,21 +97,21 @@ test('history: contents count is stored for containers only; older entries read 
 test('bug repro: a player stashes a backpack and every item inside it goes along (Hub uses api.stash.deposit → same path)',async()=>{
  clear(stash,pcA,pcB);const pack=packFor(pcA);
  await socketHandler({type:'stash-deposit',requestId:'d1',userId:'alice',itemUuid:pack.uuid},'alice');await tick();
- assert.equal(receipt('d1').ok,true);assert.equal(receipt('d1').message,'[TEST] Wren put [TEST] Backpack (with 3 items inside) in the party stash.');
+ assert.equal(receipt('d1').ok,true);assert.equal(receipt('d1').message,'[TEST] Wren put [TEST] Backpack (with 3 items inside) in the stash.');
  assertPackOn(stash);noneOf(pcA);
  const e=last();assert.deepEqual([e.kind,e.itemName,e.contents,e.actorName],['deposit','[TEST] Backpack',3,'[TEST] Wren']);
 });
 test('and back out: the GM takes the backpack to a character with its contents',async()=>{
  const pack=byName(stash,'[TEST] Backpack');
- assert.equal(await api.stash.withdraw(pack.id,'pcB'),'[TEST] Ash took [TEST] Backpack (with 3 items inside) from the party stash.');
+ assert.equal(await api.stash.withdraw(pack.id,'pcB'),'[TEST] Ash took [TEST] Backpack (with 3 items inside) from the stash.');
  assertPackOn(pcB);noneOf(stash);assert.equal(last().contents,3);assert.equal(last().kind,'withdraw');
 });
 test('a player take-out with the vote on: the prompt names the contents, and accepting moves all of it',async()=>{
  clear(stash,pcA,pcB);packFor(stash);game.user=gm;await api.stash.setVoteRequired(true);
  const pack=byName(stash,'[TEST] Backpack');
  socketHandler({type:'stash-withdraw',requestId:'w1',userId:'alice',itemId:pack.id,actorId:'pcA'},'alice');await tick();
- const vr=sent.filter(m=>m.type==='stash-vote-request').at(-1);assert.equal(vr.item,'[TEST] Backpack');assert.equal(vr.contents,3);
- await socketHandler({type:'stash-vote',pollId:vr.pollId,userId:'bob',vote:'accept'},'bob');await tick();
+ const vr=sent.filter(m=>m.type==='vote-request').at(-1);assert.equal(vr.item,'[TEST] Backpack');assert.equal(vr.contents,3);
+ await socketHandler({type:'vote',pollId:vr.pollId,userId:'bob',vote:'accept'},'bob');await tick();
  assert.equal(receipt('w1').ok,true);assertPackOn(pcA);noneOf(stash);assert.deepEqual([last().approval,last().contents],['accepted',3]);
  await api.stash.setVoteRequired(false);
 });
@@ -156,12 +157,12 @@ test('GM copying a world container (Items sidebar) brings its world contents, wi
  worldItems.add({name:'[TEST] Rope',type:'loot',folder:'F1',system:{quantity:3,container:pack.id,price:{value:1,denomination:'gp'}},flags:{test:{mark:'rope'}}});
  const pouch=worldItems.add({name:'[TEST] Pouch',type:'container',folder:'F1',system:{quantity:1,container:pack.id}});
  worldItems.add({name:'[TEST] Gem',type:'loot',folder:'F1',system:{quantity:2,container:pouch.id,attuned:true}});
- assert.equal(await api.stash.deposit(pack.uuid),'Copied [TEST] Backpack (with 3 items inside) into the party stash.');
+ assert.equal(await api.stash.deposit(pack.uuid),'Copied [TEST] Backpack (with 3 items inside) into the stash.');
  assertPackOn(stash);assert.ok([...stash.items].every(i=>i.folder===undefined));assert.equal(worldItems.size,4,'world items are copied, not moved');
 });
 test('plain items still move alone, with no contents note',async()=>{
  clear(stash,pcA,pcB);const rope=pcA.items.add({name:'[TEST] Rope',type:'loot',system:{quantity:3}});
- assert.equal(await api.stash.deposit(rope.uuid),'[TEST] Wren put [TEST] Rope in the party stash.');
+ assert.equal(await api.stash.deposit(rope.uuid),'[TEST] Wren put [TEST] Rope in the stash.');
  assert.equal(stash.items.size,1);assert.equal(pcA.items.size,0);assert.ok(!('contents' in last()));
 });
 
@@ -180,7 +181,7 @@ function mkPack(){
 }
 test('bug fix: a GM copying a container from a compendium brings everything inside it, links remapped, no folder',async()=>{
  clear(stash,pcA,pcB);const {bag}=mkPack();
- assert.equal(await api.stash.deposit(bag.uuid),'Copied [TEST] Backpack (with 3 items inside) into the party stash.');
+ assert.equal(await api.stash.deposit(bag.uuid),'Copied [TEST] Backpack (with 3 items inside) into the stash.');
  assertPackOn(stash);assert.equal(stash.items.size,4);assert.ok([...stash.items].every(i=>i.folder===undefined));
  assert.ok([...stash.items].every(i=>!docs.has(`Compendium.world.test-gear.Item.${i.id}`)),'every copy has a fresh id');
  assert.equal(last().contents,3);
@@ -197,7 +198,7 @@ function fakeElement(){
 }
 const dropOn=async(el,data)=>{const ev={preventDefault(){},stopPropagation(){},dataTransfer:{getData:()=>JSON.stringify(data)}};for(const l of el.listeners.filter(l=>l.type==='drop'))l.fn(ev);await tick();};
 test('drops on the stash list: a folder or a non-Item is refused with the shared text; an Item moves as before',async()=>{
- clear(stash,pcA,pcB);const el=fakeElement();const view=api.embed.mount(el,{actorId:'pcA'});await tick();
+ clear(stash,pcA,pcB);const el=fakeElement();const view=api.embed.mount(el,{actorId:'pcA',mode:'stash'});await tick();
  warns.length=0;
  await dropOn(el,{type:'Folder',uuid:'Folder.f1'});await dropOn(el,{type:'Actor',uuid:'Actor.pcA'});await dropOn(el,{type:'Item',uuid:'Item.gone'});
  assert.deepEqual(warns,['Drop items one at a time.','Drop an item.',"That item no longer exists or you can't see it."]);

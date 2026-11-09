@@ -3,7 +3,8 @@
 // Mocked Foundry globals: proves the logic and the markup, not the live Foundry UI or layout.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ID,COINS,coinChoices,shownCoins,strandedElectrum,coinValueCp,planGoldAward,priceText,stashRow} from '../scripts/core.mjs';
+import {ID,COINS,coinChoices,shownCoins,strandedElectrum,coinValueCp} from '../scripts/core.mjs';
+import {planGoldAward,priceText,stashRow} from '../scripts/stash-core.mjs';
 
 // ---- Pure rules ----
 test('coin choices and shown coins: ep only while electrum is on or a balance still holds some',()=>{
@@ -55,8 +56,8 @@ const tick=()=>new Promise(r=>setTimeout(r,5));
 const receipt=id=>sent.find(m=>m.type==='receipt'&&m.requestId===id);
 const hist=()=>game.settings.get(ID,'stashHistory');
 // 0.25.0: the purse strip lives in Party Inventory → Party Fund (the embed keeps it).
-const itemsHtml=async(user=gm)=>{game.user=user;try{const app=await api.stash.open();app.stashTab='fund';return await app._renderHTML();}finally{game.user=gm;}};
-const historyHtml=async(user=gm)=>{game.user=user;try{const app=await api.stash.open();app.stashTab='history';return await app._renderHTML();}finally{game.user=gm;}};
+const itemsHtml=async(user=gm)=>{game.user=user;try{const app=await api.stash.open();app.tab='purse';return await app._renderHTML();}finally{game.user=gm;}};
+const historyHtml=async(user=gm)=>{game.user=user;try{const app=await api.stash.open();app.tab='history';return await app._renderHTML();}finally{game.user=gm;}};
 // 0.26.0: Party Fund is the purse strip, then one form at a time (Deposit by default), then the Log.
 /** Answers a sequence of DialogV2.wait calls: a form (values), 'confirm' or 'cancel'. Records every dialog. */
 function scriptDialogs(steps){const seen=[];foundry.applications.api.DialogV2={wait:async o=>{seen.push(o);const s=steps[seen.length-1];
@@ -67,11 +68,11 @@ const embedHtml=()=>{const el={innerHTML:'',classList:{add(){},remove(){}},addEv
 
 test('setting: world, default off, GM Setup checkbox; API reads it; players cannot change it',async()=>{
  assert.equal(game.settings.get(ID,'electrumEnabled'),false);assert.equal(api.currency.electrumEnabled(),false);
- assert.deepEqual(api.currency.coins(),['cp','sp','gp','pp']);assert.equal(api.currency.contract,'ag-utilities-currency/1');
+ assert.deepEqual(api.currency.coins(),['cp','sp','gp','pp']);assert.equal(api.currency.contract,'ag-party-fund-currency/1');
  game.user=alice;try{await assert.rejects(api.currency.setElectrumEnabled(true),/GM only/);}finally{game.user=gm;}
  assert.equal(api.currency.electrumEnabled(),false);
  const app=await api.open();app.tab='setup';const html=await app._renderHTML();
- assert.match(html,/<input id="agu-electrum" type="checkbox" data-setup-field >Use electrum<\/label>/);
+ assert.match(html,/<input id="agpf-electrum" type="checkbox" data-setup-field >Use electrum<\/label>/);
 });
 test('off: Award Gold offers no electrum',async()=>{
  let seen=scriptDialogs(['cancel']);try{await api.gold.openDialog();}finally{noDialogs();}
