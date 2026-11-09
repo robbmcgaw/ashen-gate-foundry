@@ -1,3 +1,7 @@
+## 0.116.0 — 2026-11-09
+
+**Pull and Back up work with GitLab.** Pull from GitHub (Import tab) and Back up world to GitHub (GM Setup and Export) each get a *Service* choice: GitLab or GitHub. For GitLab, enter the project as `group/project` and use a GitLab token (Preferences > Access tokens): `read_api` to pull, `api` to back up. Pull reads the branch, the whole file list and every file at one commit, as before; Check for updates works the same. A GitLab backup keeps every safety rule (private project only, never the default branch, one commit for all files), refuses a token whose account is below the Developer role, and sends only the files whose content changed. Each service keeps its own token on this device, so a token is only ever sent to the service it was made for. A device with nothing saved starts on GitLab; settings saved before this version stay on GitHub until you switch, and switching Backup to GitLab with the old default repository in the box picks the GitLab project `ashen-gate-group/ashen-gate-supplement`. No world data changes.
+
 ## 0.115.1 — 2026-11-09
 
 Updates now come from GitLab: the manifest and download addresses point at `gitlab.com/ashen-gate-group/ashen-gate-foundry`. Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.

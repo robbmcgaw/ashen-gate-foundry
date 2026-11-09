@@ -12,6 +12,10 @@ export const SHOWN_ROWS = 300;
 
 export const GITHUB_INTRO = 'Pull a content pack straight from a GitHub repository instead of downloading ZIP files. Enter the repository, branch and the folder (or manifest file) of the pack, then find the packs, tick the ones you want and pull them. The files go to Sync from package, so you read the preview first and nothing changes before you confirm. Records you edited are kept by default, and character sheets are never touched.';
 export const TOKEN_HINT = 'Make a fine-grained personal access token on GitHub for this one repository with Contents set to read-only. The token is kept on this device only (this browser), is never saved in the world, is never shown to players and is sent to GitHub only. Another device or browser needs its own copy.';
+/** 0.116.0: the same section pulls from GitLab; these are its words. */
+export const GITLAB_INTRO = 'Pull a content pack straight from a GitLab project instead of downloading ZIP files. Enter the project, branch and the folder (or manifest file) of the pack, then find the packs, tick the ones you want and pull them. The files go to Sync from package, so you read the preview first and nothing changes before you confirm.';
+export const GITLAB_TOKEN_HINT = 'On GitLab, open Preferences, Access tokens, and add a token with the read_api scope. The token is kept on this device only (this browser), is never saved in the world, is never shown to players and is sent to GitLab only. Another device or browser needs its own copy.';
+export const serviceName = host => (host === 'gitlab' ? 'GitLab' : 'GitHub');
 export const LEDGER_NOTE = 'Gathering node files are imported by the Profession Ledger’s own import. They are read, listed as handled by the Ledger and not sent to Sync.';
 
 export const OTHER_FOLDERS_TITLE = 'Other folders without a manifest';
@@ -41,11 +45,17 @@ export function rowsTable(rows) {
  *   pulled:{count, ledger:[path], commit}|null, syncOn, canRun}
  */
 export function githubView(state) {
-  const busy = Boolean(state.busy), d = state.draft ?? {};
-  const parts = [`<p class="agmanager-tiny">${esc(GITHUB_INTRO)}</p>`];
+  const busy = Boolean(state.busy), d = state.draft ?? {}, gitlab = d.host === 'gitlab';
+  const hint = gitlab ? GITLAB_TOKEN_HINT : TOKEN_HINT;
+  const parts = [`<p class="agmanager-tiny">${esc(gitlab ? GITLAB_INTRO : GITHUB_INTRO)}</p>`];
 
   parts.push(`<div class="agm-gh-fields">
-    ${input('agm-gh-repo', 'Repository (owner/name)', 'repo', d.repo, {placeholder: 'owner/repository', disabled: busy})}
+    <div class="ag-field"><label for="agm-gh-host">Service</label>
+      <select id="agm-gh-host" data-ag-gh-field="host" ${busy ? 'disabled' : ''}>
+        <option value="gitlab" ${gitlab ? 'selected' : ''}>GitLab</option><option value="github" ${gitlab ? '' : 'selected'}>GitHub</option></select>
+      <span class="ag-field__hint">Each service keeps its own token on this device.</span></div>
+    ${gitlab ? input('agm-gh-repo', 'Project (group/project)', 'repo', d.repo, {placeholder: 'group/project', disabled: busy})
+      : input('agm-gh-repo', 'Repository (owner/name)', 'repo', d.repo, {placeholder: 'owner/repository', disabled: busy})}
     ${input('agm-gh-branch', 'Branch', 'branch', d.branch, {placeholder: 'main', disabled: busy})}
     <div class="ag-field"><label for="agm-gh-paths">Pack folders or manifest files (one per line)</label>
       <textarea id="agm-gh-paths" data-ag-gh-field="paths" rows="3" autocomplete="off" spellcheck="false" placeholder="folder/for/the/pack" ${busy ? 'disabled' : ''}>${esc(d.paths)}</textarea>
@@ -54,9 +64,9 @@ export function githubView(state) {
       ? `<div class="ag-field"><span class="ag-field__label" id="agm-gh-token-label">Token</span>
           <div class="ag-cluster" role="group" aria-labelledby="agm-gh-token-label"><span class="ag-badge ag-badge--ok">Saved on this device</span> <code>${esc(state.token.masked)}</code>
           <button type="button" class="ag-btn ag-btn--ghost ag-btn--sm" data-ag-action="gh-token-remove" ${busy ? 'disabled' : ''}><i class="fa-solid fa-key" aria-hidden="true"></i> Remove token…</button></div>
-          <span class="ag-field__hint">${esc(TOKEN_HINT)}</span></div>
+          <span class="ag-field__hint">${esc(hint)}</span></div>
         ${input('agm-gh-token', 'Replace the token (optional)', 'token', d.token, {secret: true, placeholder: 'Paste a new token to replace it', disabled: busy})}`
-      : input('agm-gh-token', 'Token', 'token', d.token, {secret: true, placeholder: 'Paste a read-only token', hint: TOKEN_HINT, disabled: busy})}
+      : input('agm-gh-token', 'Token', 'token', d.token, {secret: true, placeholder: 'Paste a read-only token', hint, disabled: busy})}
   </div>`);
 
   parts.push(`<div class="ag-cluster">
@@ -106,5 +116,6 @@ export function githubView(state) {
       ${state.syncOn ? '' : `<button type="button" class="ag-btn ag-btn--ghost" data-ag-action="gh-send-import" ${busy ? 'disabled' : ''}><i class="fa-solid fa-file-import" aria-hidden="true"></i> Use the normal import instead</button>`}</div>
       <p class="agmanager-tiny">${plural(p.count, 'file')} ready${p.ledger.length ? `; ${plural(p.ledger.length, 'gathering node file')} left for the Ledger` : ''}. Nothing in your world has changed. Sync shows a full preview first${state.syncOn ? '' : ' (it turns Sync from package on)'}; the normal import previews each file before you apply it.</p>`);
   }
-  return fold({key: 'github', title: 'Pull from GitHub', body: `<section class="ag-section agm-github" aria-label="Pull from GitHub">${parts.join('\n')}</section>`});
+  const title = `Pull from ${serviceName(d.host)}`;
+  return fold({key: 'github', title, body: `<section class="ag-section agm-github" aria-label="${title}">${parts.join('\n')}</section>`});
 }

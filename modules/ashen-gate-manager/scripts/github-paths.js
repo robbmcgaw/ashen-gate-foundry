@@ -4,6 +4,8 @@
  * are validated before they reach a URL; errors are worded here so no token can ever be part of one.
  */
 
+import {hostOf, parseGitlabRepo} from './gitlab-paths.js';
+
 const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const REPO_NAME = /^[A-Za-z0-9._-]{1,100}$/;
 const SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
@@ -22,9 +24,9 @@ export function parseRepo(text) {
 }
 
 /** A branch name git would accept; empty means main. */
-export function parseBranch(text) {
+export function parseBranch(text, service = 'GitHub') {
   const value = String(text ?? '').trim() || 'main';
-  if (value.length > 200 || FORBIDDEN_BRANCH.test(value)) return {ok: false, message: 'That branch name is not valid. Use the name exactly as GitHub shows it, for example main.'};
+  if (value.length > 200 || FORBIDDEN_BRANCH.test(value)) return {ok: false, message: `That branch name is not valid. Use the name exactly as ${service} shows it, for example main.`};
   return {ok: true, branch: value};
 }
 
@@ -52,13 +54,17 @@ export function parsePaths(text) {
 
 /** The GM's form → {ok, config:{repo, branch, paths}} or {ok:false, message}. */
 export function validateConfig(input) {
-  const repo = parseRepo(input?.repo);
+  // 0.116.0: `host: 'gitlab'` takes a GitLab project path (group/project, subgroups allowed); anything else is GitHub as before,
+  // and a GitHub config keeps exactly its old shape (no host key).
+  const gitlab = hostOf(input) === 'gitlab';
+  const repo = gitlab ? parseGitlabRepo(input?.repo) : parseRepo(input?.repo);
   if (!repo.ok) return repo;
-  const branch = parseBranch(input?.branch);
+  const branch = parseBranch(input?.branch, gitlab ? 'GitLab' : 'GitHub');
   if (!branch.ok) return branch;
   const paths = parsePaths(Array.isArray(input?.paths) ? input.paths.join('\n') : input?.paths);
   if (!paths.ok) return paths;
-  return {ok: true, config: {repo: repo.repo, branch: branch.branch, paths: paths.paths}, owner: repo.owner, name: repo.name};
+  const config = {repo: repo.repo, branch: branch.branch, paths: paths.paths};
+  return {ok: true, config: gitlab ? {host: 'gitlab', ...config} : config, owner: repo.owner, name: repo.name};
 }
 
 /** Each path segment encoded, so a space or # in a folder name cannot change the request. */
@@ -192,8 +198,16 @@ export function cleanToken(text) {
  * Why pasted text cannot be a token, in words that say what was wrong with the TEXT (as opposed to GitHub refusing a real
  * token). Empty string when it looks like one. Never repeats the text.
  */
-export function tokenProblem(text) {
+export function tokenProblem(text, host = 'github') {
   const value = cleanToken(text);
+  if (host === 'gitlab') {
+    // 0.116.0: a GitLab token (glpat-…) may contain dots in its newer formats.
+    if (!value) return 'The token box is empty. Paste the token exactly as GitLab showed it.';
+    if (/[^A-Za-z0-9_.-]/.test(value)) return 'The pasted text does not look like a GitLab token: it contains characters a token never has (such as \u2022 or a slash). The box may hold a masked value or a saved password. Paste the token itself.';
+    if (value.length < 20) return `The pasted text does not look like a GitLab token: it is only ${value.length} characters long. A GitLab token starts with glpat- and is longer. It may be a password or a cut-off copy.`;
+    if (value.length > 255) return 'The pasted text does not look like a token: it is too long. Paste only the token.';
+    return '';
+  }
   if (!value) return 'The token box is empty. Paste the token exactly as GitHub showed it.';
   if (/[^A-Za-z0-9_-]/.test(value)) return 'The pasted text does not look like a token: it contains characters a GitHub token never has (such as \u2022, a dot or a slash). The box may hold a masked value, a saved password or the wrong text. Clear it and paste the token again.';
   if (value.length < 20) return `The pasted text does not look like a token: it is only ${value.length} characters long and a GitHub token is longer (a fine-grained token is about 90). It may be a password or a cut-off copy. Clear the box and paste the token again.`;

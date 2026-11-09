@@ -128,7 +128,7 @@ test('layout: the tools group is a Manager element, present with an empty portra
 test('popout position memory and the other toggles are untouched', async () => {
   const src = read('../scripts/player-dock.js');
   assert.match(src, /combat: \(\) => toggleTab\('combat', 'popout'/); assert.match(src, /music: \(\) => toggleTab\('playlists', 'tab'/);
-  const m = JSON.parse(read('../module.json')); assert.equal(m.version, '0.115.1'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.115.1/ashen-gate-manager.zip'));
+  const m = JSON.parse(read('../module.json')); assert.equal(m.version, '0.116.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.116.0/ashen-gate-manager.zip'));
 });
 
 // ---- Macros button (beside Combat)

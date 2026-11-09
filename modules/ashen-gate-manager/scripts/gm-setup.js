@@ -55,7 +55,7 @@ export function readGmSetupForm(root) {
   const testPlayers = q('[data-ag-test-players]');
   return {
     ...(testPlayers ? {testPlayers: all('[data-ag-setup-test-player]').filter(el => el.checked).map(el => el.dataset.agSetupTestPlayer)} : {}),
-    ...(backupRepo ? {backup: {repo: backupRepo.value ?? '', branch: q('[data-ag-setup-backup-branch]')?.value ?? '', token: q('[data-ag-setup-backup-token]')?.value ?? ''}} : {}),
+    ...(backupRepo ? {backup: {...(q('[data-ag-setup-backup-host]') ? {host: q('[data-ag-setup-backup-host]').value} : {}), repo: backupRepo.value ?? '', branch: q('[data-ag-setup-backup-branch]')?.value ?? '', token: q('[data-ag-setup-backup-token]')?.value ?? ''}} : {}),
     ...(pause ? {compactPause: Boolean(pause.checked)} : {}),
     ...(gmDock ? {gmDock: Boolean(gmDock.checked)} : {}),
     ...(readTabChecklist(root) ? {playerSidebarTabs: readTabChecklist(root)} : {}),

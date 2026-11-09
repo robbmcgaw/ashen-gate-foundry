@@ -15,6 +15,7 @@
 import {
   validateConfig, encodePath, isSha, baseOf, dirOf, readManifest, readableName, folderFiles, FOLDER_PREFIX, looksLikeManifest, mapGithubError, isTooLarge, maskToken, tokenProblem, cleanToken, scrub
 } from './github-paths.js';
+import {GITLAB_API, hostOf, hostName, projectPath, mapGitlabError, nextPage} from './gitlab-paths.js';
 
 export const GITHUB_API = 'https://api.github.com';
 export const API_VERSION = '2022-11-28';
@@ -22,14 +23,18 @@ export const RAW_ACCEPT = 'application/vnd.github.raw+json';
 export const JSON_ACCEPT = 'application/vnd.github+json';
 export const SHA_ACCEPT = 'application/vnd.github.sha';
 /** Settings (all client scope), registered by main.js. */
-export const GITHUB_SETTINGS = Object.freeze({token: 'githubToken', config: 'githubConfig', state: 'githubPullState'});
+export const GITHUB_SETTINGS = Object.freeze({token: 'githubToken', config: 'githubConfig', state: 'githubPullState', gitlabToken: 'gitlabToken'});
+/** 0.116.0: each service keeps its own token, so a token is only ever sent to the service it was made for. */
+const tokenKey = host => (host === 'gitlab' ? 'gitlabToken' : 'token');
+/** GitLab lists a repository 100 files a page; past this many pages the repository is refused as too large for packs. */
+export const MAX_TREE_PAGES = 100;
 /** Above this size a file is read through the git blobs API (the contents API stops returning bodies near 1 MB). */
 export const BLOB_THRESHOLD = 1_000_000;
 export const MAX_FILE_BYTES = 10_000_000;
 export const MAX_FILES = 150;
 export const MAX_MANIFESTS = 12;
 export const CONCURRENCY = 4;
-export const GM_ONLY = 'Only a GM can pull from GitHub.';
+export const GM_ONLY = 'Only a GM can pull from GitHub or GitLab.';
 /** The schema a Profession Ledger gathering node file carries; those files belong to the Ledger's own import. */
 export const LEDGER_SCHEMA = /^ag-gathering-nodes\//;
 
@@ -48,7 +53,8 @@ const readStore = (store, name, fallback) => { try { return store?.get?.(GITHUB_
 export function loadConfig(user, {store} = {}) {
   if (!isGM(user)) return denied({config: {repo: '', branch: 'main', paths: []}});
   const c = readStore(store, 'config', {});
-  return {ok: true, config: {repo: String(c.repo ?? ''), branch: String(c.branch ?? '') || 'main', paths: Array.isArray(c.paths) ? c.paths.map(String) : []}};
+  const config = {repo: String(c.repo ?? ''), branch: String(c.branch ?? '') || 'main', paths: Array.isArray(c.paths) ? c.paths.map(String) : []};
+  return {ok: true, config: hostOf(c) === 'gitlab' ? {host: 'gitlab', ...config} : config};
 }
 
 /** Validates and saves the form. A bad value is refused with a plain message and nothing is saved. */
@@ -61,9 +67,9 @@ export async function saveConfig(user, {store, input} = {}) {
 }
 
 /** Whether a token is kept on this device, and how it ends. The token itself is never returned. */
-export function tokenStatus(user, {store} = {}) {
+export function tokenStatus(user, {store, host = 'github'} = {}) {
   if (!isGM(user)) return denied({saved: false, masked: ''});
-  const token = String(readStore(store, 'token', '') ?? '');
+  const token = String(readStore(store, tokenKey(host), '') ?? '');
   return {ok: true, saved: Boolean(token), masked: maskToken(token)};
 }
 
@@ -73,17 +79,28 @@ export function tokenStatus(user, {store} = {}) {
  */
 export async function verifyToken(user, {fetch, signal, token, config} = {}) {
   if (!isGM(user)) return denied();
-  const problem = tokenProblem(token);
+  const problem = tokenProblem(token, hostOf(config));
   if (problem) return {ok: false, kind: 'text', message: problem};
   const input = checkInput(config);
   if (!input.ok) return input;
-  const ctx = {token: cleanToken(token), fetch: fetch ?? globalThis.fetch?.bind(globalThis), signal};
+  const ctx = {token: cleanToken(token), fetch: fetch ?? globalThis.fetch?.bind(globalThis), signal, host: input.host};
   try {
+    if (input.host === 'gitlab') {
+      await request(ctx, projectPath(input.config.repo), JSON_ACCEPT, input.config.repo);
+      return {ok: true};
+    }
     await request(ctx, `/repos/${input.repo.owner}/${input.repo.name}`, JSON_ACCEPT, input.config.repo);
     return {ok: true};
   } catch (error) {
     if (!(error instanceof PullError)) return {ok: false, kind: 'other', message: 'The token could not be checked, so it was not saved.'};
     const tail = ' The token was not saved.';
+    if (input.host === 'gitlab') {
+      if (error.status === 401) return {ok: false, kind: 'token', message: `GitLab rejected the token (401): it is expired, revoked or was not copied completely.${tail}`};
+      if (error.status === 404) return {ok: false, kind: 'access', message: `The text is a well-formed token, but GitLab cannot see ${input.config.repo} with it (404). Check the project path, and that the token belongs to an account that is a member of the project, with the read_api scope.${tail}`};
+      if (error.status === 403) return {ok: false, kind: 'access', message: `GitLab refused the token for ${input.config.repo} (403). It needs the read_api scope.${tail}`};
+      if (error.kind === 'cancelled') return {ok: false, kind: 'cancelled', message: `Cancelled.${tail}`};
+      return {ok: false, kind: error.kind, message: `${error.message}${tail}`};
+    }
     if (error.status === 401) return {ok: false, kind: 'token', message: `GitHub rejected the token (401): it is expired, revoked or was not copied completely.${tail}`};
     if (error.status === 404) return {ok: false, kind: 'access', message: `The text is a well-formed token, but GitHub cannot see ${input.config.repo} with it (404). Check the repository name, and that the token was made for this repository with Contents set to read-only.${tail}`};
     if (error.kind === 'cancelled') return {ok: false, kind: 'cancelled', message: `Cancelled.${tail}`};
@@ -95,54 +112,57 @@ export async function verifyToken(user, {fetch, signal, token, config} = {}) {
  * Stores the token on this device. The text is cleaned and checked first; when `config` is given it is also checked against
  * GitHub, and "saved" is reported only when GitHub accepted it.
  */
-export async function saveToken(user, {store, token, config, fetch, signal} = {}) {
+export async function saveToken(user, {store, token, config, fetch, signal, host = config ? hostOf(config) : 'github'} = {}) {
   if (!isGM(user)) return denied();
-  const problem = tokenProblem(token);
+  const problem = tokenProblem(token, host);
   if (problem) return {ok: false, kind: 'text', message: problem};
   if (config) {
     const checked = await verifyToken(user, {fetch, signal, token, config});
     if (!checked.ok) return checked;
   }
-  await store.set(GITHUB_SETTINGS.token, cleanToken(token));
-  return {ok: true, message: config ? 'GitHub accepted the token. It is kept on this device only.' : 'Token saved on this device only.', ...tokenStatus(user, {store})};
+  await store.set(GITHUB_SETTINGS[tokenKey(host)], cleanToken(token));
+  return {ok: true, message: config ? `${hostName(host)} accepted the token. It is kept on this device only.` : 'Token saved on this device only.', ...tokenStatus(user, {store, host})};
 }
 
-export async function removeToken(user, {store} = {}) {
+export async function removeToken(user, {store, host = 'github'} = {}) {
   if (!isGM(user)) return denied();
-  await store.set(GITHUB_SETTINGS.token, '');
+  await store.set(GITHUB_SETTINGS[tokenKey(host)], '');
   return {ok: true, message: 'Token removed from this device.', saved: false, masked: ''};
 }
 
 // ---------- Requests ----------
-function makeContext(user, {store, fetch: fetchImpl, signal} = {}) {
-  const token = String(readStore(store, 'token', '') ?? '');
+function makeContext(user, {store, fetch: fetchImpl, signal, host = 'github'} = {}) {
+  const token = String(readStore(store, tokenKey(host), '') ?? '');
   const f = fetchImpl ?? globalThis.fetch?.bind(globalThis);
-  return {token, fetch: f, signal};
+  return {token, fetch: f, signal, host};
 }
 
 /** One GET to api.github.com. The Authorization header is attached to nothing else. */
 async function request(ctx, path, accept, what) {
-  if (!ctx.token) throw new PullError('Save a GitHub token first (Settings, Token).', 'token');
-  if (!ctx.fetch) throw new PullError('This browser cannot reach GitHub from here.', 'network');
+  const gitlab = ctx.host === 'gitlab', service = hostName(ctx.host);
+  if (!ctx.token) throw new PullError(`Save a ${service} token first (Settings, Token).`, 'token');
+  if (!ctx.fetch) throw new PullError(`This browser cannot reach ${service} from here.`, 'network');
   if (ctx.signal?.aborted) throw cancelled();
-  const url = `${GITHUB_API}${path}`;
+  const url = `${gitlab ? GITLAB_API : GITHUB_API}${path}`;
+  // 0.116.0: GitLab takes the token as a Bearer header too (its API allows that header from any site, so this works from Forge).
+  const headers = gitlab ? {Accept: accept === RAW_ACCEPT ? '*/*' : 'application/json', Authorization: `Bearer ${ctx.token}`}
+    : {Accept: accept, Authorization: `Bearer ${ctx.token}`, 'X-GitHub-Api-Version': API_VERSION};
   let res;
   try {
     res = await ctx.fetch(url, {
-      method: 'GET', mode: 'cors', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctx.signal,
-      headers: {Accept: accept, Authorization: `Bearer ${ctx.token}`, 'X-GitHub-Api-Version': API_VERSION}
+      method: 'GET', mode: 'cors', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctx.signal, headers
     });
   } catch (error) {
     if (error?.name === 'AbortError' || ctx.signal?.aborted) throw cancelled();
-    throw new PullError('Could not reach GitHub. Check your connection and try again.', 'network');
+    throw new PullError(`Could not reach ${service}. Check your connection and try again.`, 'network');
   }
   if (!res.ok) {
     let bodyText = '';
     try { bodyText = (await res.text()).slice(0, 400); } catch { /* the status is enough */ }
-    const mapped = mapGithubError(res.status, {headers: res.headers, bodyText, what});
+    const mapped = gitlab ? mapGitlabError(res.status, {headers: res.headers, what}) : mapGithubError(res.status, {headers: res.headers, bodyText, what});
     const error = new PullError(scrub(mapped.message, ctx.token), mapped.kind);
     error.status = res.status;
-    error.tooLarge = isTooLarge(res.status, bodyText);
+    error.tooLarge = !gitlab && isTooLarge(res.status, bodyText);
     throw error;
   }
   return res;
@@ -151,6 +171,12 @@ async function request(ctx, path, accept, what) {
 const refQuery = ref => `?ref=${encodeURIComponent(ref)}`;
 
 async function branchCommit(ctx, repo, branch) {
+  if (ctx.host === 'gitlab') {
+    const res = await request(ctx, `${projectPath(repo.full)}/repository/branches/${encodeURIComponent(branch)}`, JSON_ACCEPT, `the branch "${branch}"`);
+    const sha = String((await res.json())?.commit?.id ?? '');
+    if (!isSha(sha)) throw new PullError('GitLab sent an unexpected answer for the branch. Try again.', 'other');
+    return sha;
+  }
   const res = await request(ctx, `/repos/${repo.owner}/${repo.name}/commits/${encodePath(branch)}`, SHA_ACCEPT, `the branch "${branch}"`);
   const sha = (await res.text()).trim();
   if (!isSha(sha)) throw new PullError('GitHub sent an unexpected answer for the branch. Try again.', 'other');
@@ -159,6 +185,18 @@ async function branchCommit(ctx, repo, branch) {
 
 /** Every file of the commit: Map path → {sha, size}. A repository too large to list in one answer is refused plainly. */
 async function commitTree(ctx, repo, commit) {
+  if (ctx.host === 'gitlab') {
+    // GitLab lists 100 entries a page and gives no sizes; a file's size is checked once it is read (fileText).
+    const entries = new Map();
+    for (let page = 1, pages = 0; page; pages++) {
+      if (pages >= MAX_TREE_PAGES) throw new PullError(`This project has more than ${MAX_TREE_PAGES * 100} files, too many to list for a pull. Use a smaller project (or a branch with fewer files) for packs.`, 'other');
+      const res = await request(ctx, `${projectPath(repo.full)}/repository/tree?ref=${encodeURIComponent(commit)}&recursive=true&per_page=100&page=${page}`, JSON_ACCEPT, 'the repository contents');
+      const data = await res.json();
+      for (const e of Array.isArray(data) ? data : []) if (e?.type === 'blob' && typeof e.path === 'string' && isSha(e.id)) entries.set(e.path, {sha: e.id, size: 0});
+      page = nextPage(res.headers);
+    }
+    return entries;
+  }
   const res = await request(ctx, `/repos/${repo.owner}/${repo.name}/git/trees/${commit}?recursive=1`, JSON_ACCEPT, 'the repository contents');
   const data = await res.json();
   if (data?.truncated) throw new PullError('This repository is too large for GitHub to list in one request. Use a smaller repository (or a branch with fewer files) for packs.', 'other');
@@ -169,6 +207,13 @@ async function commitTree(ctx, repo, commit) {
 
 /** One file's text, exactly as GitHub holds it. Large files go through the blobs API. */
 async function fileText(ctx, repo, commit, path, entry) {
+  if (ctx.host === 'gitlab') {
+    // The blob is fixed by its id, so this is the file exactly as it is at the pulled commit.
+    const res = await request(ctx, `${projectPath(repo.full)}/repository/blobs/${entry.sha}/raw`, RAW_ACCEPT, path);
+    const text = await res.text();
+    if (new TextEncoder().encode(text).length > MAX_FILE_BYTES) throw new PullError(`${path} is larger than 10 MB, the limit for a package file.`, 'other');
+    return text;
+  }
   const blob = () => request(ctx, `/repos/${repo.owner}/${repo.name}/git/blobs/${entry.sha}`, RAW_ACCEPT, path);
   let res;
   if (entry.size > BLOB_THRESHOLD) res = await blob();
@@ -242,15 +287,15 @@ async function resolvePacks(ctx, repo, commit, entries, ids) {
   return {packs, notes};
 }
 
-function fail(error) {
+function fail(error, host = 'github') {
   if (error instanceof PullError) return {ok: false, message: error.message, kind: error.kind, cancelled: error.kind === 'cancelled'};
-  return {ok: false, message: 'Something went wrong talking to GitHub. Nothing in your world changed.', kind: 'other'};
+  return {ok: false, message: `Something went wrong talking to ${hostName(host)}. Nothing in your world changed.`, kind: 'other'};
 }
 
 const checkInput = input => {
   const checked = validateConfig(input);
   if (!checked.ok) return checked;
-  return {ok: true, repo: {owner: checked.owner, name: checked.name}, config: checked.config};
+  return {ok: true, host: hostOf(checked.config), repo: {owner: checked.owner, name: checked.name, full: checked.config.repo}, config: checked.config};
 };
 
 /**
@@ -262,7 +307,7 @@ export async function findPacks(user, {store, fetch, signal, config} = {}) {
   try {
     const input = checkInput(config ?? loadConfig(user, {store}).config);
     if (!input.ok) return input;
-    const ctx = makeContext(user, {store, fetch, signal});
+    const ctx = makeContext(user, {store, fetch, signal, host: input.host});
     const commit = await branchCommit(ctx, input.repo, input.config.branch);
     const entries = await commitTree(ctx, input.repo, commit);
     const found = candidates(entries, input.config.paths), problems = found.problems;
@@ -281,7 +326,7 @@ export async function findPacks(user, {store, fetch, signal, config} = {}) {
     const all = [...problems, ...notes];
     if (!packs.length) return {ok: false, message: all[0] ?? 'No pack manifest was found.', notes: all, commit, packs: []};
     return {ok: true, commit, packs, notes: all};
-  } catch (error) { return {...fail(error), packs: []}; }
+  } catch (error) { return {...fail(error, hostOf(config ?? loadConfig(user, {store}).config)), packs: []}; }
 }
 
 /**
@@ -300,7 +345,7 @@ export async function pullPacks(user, {store, fetch, signal, config, manifestPat
     const input = checkInput(config ?? loadConfig(user, {store}).config);
     if (!input.ok) return {...input, files: [], failed: []};
     if (!manifestPaths?.length) return {ok: false, message: 'Tick at least one pack to pull.', files: [], failed: []};
-    const ctx = makeContext(user, {store, fetch, signal: controller.signal});
+    const ctx = makeContext(user, {store, fetch, signal: controller.signal, host: input.host});
     const commit = await branchCommit(ctx, input.repo, input.config.branch);
     const entries = await commitTree(ctx, input.repo, commit);
     const {packs, notes} = await resolvePacks(ctx, input.repo, commit, entries, manifestPaths.filter(p => (p.startsWith(FOLDER_PREFIX) ? true : entries.has(p))));
@@ -355,7 +400,7 @@ export async function pullPacks(user, {store, fetch, signal, config, manifestPat
     const result = {commit, files, failed, ledgerListed, notes: [...notes, ...(skipped.length ? [`${skipped.length} listed file${skipped.length === 1 ? ' is' : 's are'} not JSON and ${skipped.length === 1 ? 'was' : 'were'} skipped.`] : [])], state, skipped};
     if (failed.length) return {ok: false, message: `${failed.length} file${failed.length === 1 ? '' : 's'} could not be read, so nothing was sent to Sync. A pack that is only partly read could delete records.`, ...result, files: []};
     return {ok: true, ...result};
-  } catch (error) { return {...fail(error), files: [], failed: []}; }
+  } catch (error) { return {...fail(error, hostOf(config ?? loadConfig(user, {store}).config)), files: [], failed: []}; }
   finally { signal?.removeEventListener?.('abort', relay); }
 }
 
@@ -375,7 +420,7 @@ export function syncFiles(user, {files} = {}) {
 }
 
 // ---------- Remembering a pull, and Check for updates (no secrets stored) ----------
-const stateKey = config => `${config.repo}@${config.branch}`;
+const stateKey = config => `${hostOf(config) === 'gitlab' ? 'gitlab:' : ''}${config.repo}@${config.branch}`;
 
 /** Keeps the commit and each file's blob SHA of a finished pull, per repository and branch. */
 export async function recordPull(user, {store, config, state} = {}) {
@@ -404,7 +449,7 @@ export async function checkForUpdates(user, {store, fetch, signal, config} = {})
     if (!input.ok) return input;
     const last = readStore(store, 'state', {})?.[stateKey(input.config)];
     if (!last?.packs || !Object.keys(last.packs).length) return {ok: false, message: 'Nothing has been pulled from this repository and branch yet, so there is nothing to compare.', packs: []};
-    const ctx = makeContext(user, {store, fetch, signal});
+    const ctx = makeContext(user, {store, fetch, signal, host: input.host});
     const commit = await branchCommit(ctx, input.repo, input.config.branch);
     const quiet = Object.entries(last.packs).map(([id, p]) => ({id, label: p.label, changed: 0, added: 0, removed: 0, upToDate: true}));
     if (commit === last.commit) return {ok: true, upToDate: true, changed: 0, packs: quiet, commit};
@@ -430,5 +475,5 @@ export async function checkForUpdates(user, {store, fetch, signal, config} = {})
     }
     const total = packs.reduce((sum, p) => sum + p.changed + p.added + p.removed, 0);
     return {ok: true, upToDate: total === 0, changed: total, packs, commit};
-  } catch (error) { return {...fail(error), packs: []}; }
+  } catch (error) { return {...fail(error, hostOf(config ?? loadConfig(user, {store}).config)), packs: []}; }
 }

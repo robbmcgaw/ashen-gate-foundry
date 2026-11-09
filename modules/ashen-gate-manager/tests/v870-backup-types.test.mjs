@@ -141,13 +141,14 @@ test('the confirmation has one tick box per available type, remembered ones tick
 
 test('wiring: dialog is a form dialog with Back up as the action, choice saved on confirm only, help and setting updated', () => {
   const main = fs.readFileSync(new URL('../scripts/main.js', import.meta.url), 'utf8');
-  assert.match(main, /formDialog\('Back up world to GitHub',backupConfirmFields\(everything,target\.config,remembered\),\{ok:'Back up'\}\)/);
+  // 0.116.0: the title names the chosen service (GitLab or GitHub).
+  assert.match(main, /formDialog\(`Back up world to \$\{service\}`,backupConfirmFields\(everything,target\.config,remembered\),\{ok:'Back up'\}\)/);
   assert.match(main, /BACKUP_SETTINGS\.types,\{[^}]*scope:"client"/);
   assert.ok(main.indexOf("if(!form)return;\n      const picked") > 0, 'cancel returns before anything is saved or sent');
   assert.match(main, /not written and not removed/);
   assert.match(main, /one tick box per type/);
   assert.doesNotMatch(main, /sends five files/);
-  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.115.1');
+  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.116.0');
 });
 
 test('the Shops backup reads Merchants first and Utilities\' older shop export second', () => {
