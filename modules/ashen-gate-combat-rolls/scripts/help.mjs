@@ -39,6 +39,7 @@ export const helpHtml = ({gm = false} = {}) => `<div class="agcr-help">`
     'Roll them one at a time (<em>Roll Bone Slam (2 of 3)</em>), or use the arrow: <em>Roll all remaining attacks</em> or <em>Skip this attack</em>.',
     'Each attack is used like any attack from your sheet, so ammunition and charges are taken once per attack.'])
   + sec('Use a maneuver?', [
+    'A Battle Master always sees <em>Superiority Dice</em> left of the total, and the die size, in the line under the attack\'s name.',
     'A Fighter with maneuvers sees this after an attack hits, on their own character only. It lists the maneuvers used when a hit lands (tagged <em>On hit</em>) and the Superiority Dice left.',
     'Other non-Reaction maneuvers are under <em>Also available</em> with their timing (Before the hit, Instead of an attack, When you move, On a check, Bonus Action), as a reminder only. For example Precision Attack must be used before the result is known, so it is too late for this hit.',
     'A maneuver the module does not know is tagged <em>Maneuver</em>. Reactions (Parry, Riposte) are not listed.',

@@ -101,6 +101,30 @@ export function superiorityPool(actor, maneuvers = []) {
   return {item: pool, left: value === null ? null : Math.max(0, value), max: Number.isFinite(max) && String(u.max ?? '') !== '' ? max : null};
 }
 
+/** The Superiority Die size from the Battle Master scale value ("d8"), or '' when the class has none set up. */
+export function superiorityDie(actor) {
+  try {
+    const scale = actor?.system?.scale ?? {}, entry = scale['battle-master']?.['superiority-die'] ?? scale.fighter?.['superiority-die'] ?? null;
+    const die = typeof entry === 'string' ? entry : entry?.die ?? (Number(entry?.faces) > 0 ? `d${Number(entry.faces)}` : '');
+    return /^d\d+$/.test(String(die)) ? String(die) : '';
+  } catch { return ''; }
+}
+/**
+ * 0.10.0: the standing count for the attack panel: a Fighter character with maneuvers (or a Superiority Dice Item). {left, max, die, text} or null.
+ * text: "Superiority Dice 3 of 4 · d8"; unknown parts are left out. Reads only.
+ */
+export function superiorityStatus(actor) {
+  try {
+    if (!actor || actor.type !== 'character' || !isFighter(actor)) return null;
+    const found = all(actor.items).filter(i => isManeuver(i, actor, true));
+    const {item, left, max} = superiorityPool(actor, found);
+    if (!item && !found.length) return null;
+    if (left === null && max === null) return null;
+    const die = superiorityDie(actor), count = left === null ? `${max}` : max === null ? `${left}` : `${left} of ${max}`;
+    return {left, max, die, text: `Superiority Dice ${count}${die ? ` · ${die}` : ''}`};
+  } catch { return null; }
+}
+
 /** The reason shown (as text) when the list is disabled. */
 export const NO_DICE_REASON = 'No Superiority Dice left. They come back after a rest.';
 

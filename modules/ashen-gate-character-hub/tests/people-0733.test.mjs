@@ -89,7 +89,7 @@ test('labels: the menu entry reads Open People… with a People tooltip; no NPC 
 
 test('version strings are 0.76.15 everywhere', () => {
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(VERSION, '0.78.1'); assert.equal(m.version, '0.78.1');
-  assert.match(m.download, /ashen-gate-character-hub-v0\.78\.1\/ashen-gate-character-hub\.zip$/);
-  assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /^## 0\.78\.1 /);
+  assert.equal(VERSION, '0.79.0'); assert.equal(m.version, '0.79.0');
+  assert.match(m.download, /ashen-gate-character-hub-v0\.79\.0\/ashen-gate-character-hub\.zip$/);
+  assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /^## 0\.79\.0 /);
 });

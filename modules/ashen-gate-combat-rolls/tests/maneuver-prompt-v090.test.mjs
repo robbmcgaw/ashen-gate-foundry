@@ -300,7 +300,7 @@ test('the options window has the switch, and the source registers a client setti
   assert.match(opt, /box\(SETTING\.MANEUVER_OFFER, get\(SETTING\.MANEUVER_OFFER\) !== false, 'Offer maneuvers on a hit'/);
   assert.match(readFileSync(new URL('../scripts/attack-panel.mjs', import.meta.url), 'utf8'), /register\(ID, SETTING\.MANEUVER_OFFER, \{[^}]*scope: 'client'[^}]*default: true\}/);
   assert.equal(C.SETTING.MANEUVER_OFFER, 'attackPanelManeuverOffer');
-  assert.equal(JSON.parse(readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.9.4');
+  assert.equal(JSON.parse(readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.10.0');
 });
 
 test('the highlight plays once: a re-render of the same open prompt is not "new" again; reduced motion turns it off; the styles use tokens only', async () => {
@@ -319,4 +319,28 @@ test('the focus fallback after a re-render never lands on the prompt\'s Don\'t a
   const fallbacks = src.match(/form input[^,'`]*/g) ?? [];
   assert.ok(fallbacks.length >= 2, 'both focus fallbacks (post-render retry and restore) still exist');
   assert.ok(fallbacks.every(f => f.includes('form input:not([data-action="agp-mv-dontask"])')), 'each skips the Don\'t ask again box');
+});
+
+/* ================= 0.10.0: the standing Superiority Dice count ================= */
+test('superiorityStatus: dice left of max and the die size; null for a non-Fighter, an NPC or no maneuvers', () => {
+  const scale = faces => ({scale: {'battle-master': {'superiority-die': {die: `d${faces}`, faces}}}});
+  assert.deepEqual(M.superiorityStatus(battleMaster(3, {system: scale(8)})), {left: 3, max: 4, die: 'd8', text: 'Superiority Dice 3 of 4 · d8'});
+  assert.equal(M.superiorityStatus(battleMaster(0, {system: scale(10)})).text, 'Superiority Dice 0 of 4 · d10');
+  assert.equal(M.superiorityStatus(battleMaster(2)).text, 'Superiority Dice 2 of 4', 'no scale value: the size is left out');
+  assert.equal(M.superiorityStatus(battleMaster(2, {type: 'npc'})), null);
+  assert.equal(M.superiorityStatus(mkActor([poolItem(2), trip()])), null, 'not a Fighter');
+  assert.equal(M.superiorityStatus(mkActor([fighterClass])), null, 'a Fighter without maneuvers or dice');
+  assert.equal(M.superiorityDie({system: {scale: {'battle-master': {'superiority-die': 'd12'}}}}), 'd12');
+  for (const bad of [null, {}, {system: {scale: {'battle-master': {'superiority-die': {die: 'x'}}}}}]) assert.equal(M.superiorityDie(bad), '');
+});
+test('the attack panel shows the count before any roll, and after spending one', async () => {
+  fresh2();
+  const actor = battleMaster(3, {system: {scale: {'battle-master': {'superiority-die': {die: 'd8', faces: 8}}}}});
+  store.set('attackPanelRollChoice', 'attack');
+  const a = attackBy(actor); const ctl = await rollAttack(a);
+  assert.match(html(), /<p class="agp-facts">[^]*Superiority Dice 3 of 4 · d8/);
+  P.__panel.cancel(); await ctl.promise.catch(() => {});
+  fresh2(); await rollAttack(attackBy(mkActor([fighterClass, {id: 'w', name: 'Sword', type: 'weapon', system: {}}])));
+  assert.doesNotMatch(html(), /Superiority Dice/, 'a Fighter without maneuvers sees nothing');
+  P.__panel.cancel();
 });

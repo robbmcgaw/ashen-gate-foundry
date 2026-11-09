@@ -39,7 +39,7 @@ import {phaseBody, sequenceHTML} from './multiattack-view.mjs';
 import {pendingReasons, closeCopy, reopenable, PENDING} from './pending-core.mjs';
 import {setReopenProvider, notifyReopenChange, reopenInfo} from './closed-roll.mjs';
 import {surfaceHTML, tilesHTML, contextHTML, resultHTML, targetsHTML, damageHTML, foldHTML, rerollBarHTML, historyPopHTML, maneuverHTML} from './surface-view.mjs';
-import {maneuverOffer, diceLine, hitOverall} from './maneuver-core.mjs';
+import {maneuverOffer, diceLine, hitOverall, superiorityStatus} from './maneuver-core.mjs';
 import {useManeuverItem} from './maneuver-use.mjs';
 import {activityKind, rollableConfig, saveInfo, targetNames, rollSummary, entryOutcome, effectSummary, wordsFor} from './activity-kinds-core.mjs';
 
@@ -1302,6 +1302,8 @@ function contextModel(s, cards) {
     facts.push({text: near ? `${melee ? 'Melee' : 'Ranged'} · ${near}` : reach?.value ? `Range ${reach.value}${reach.units ? ` ${reach.units}` : ' ft'}` : melee ? 'Melee' : 'Ranged'});
   } else if (s.activity?.range?.value) facts.push({text: `Range ${s.activity.range.value} ${s.activity.range.units || 'ft'}`});
   for (const l of s.cast?.lines ?? []) facts.push({text: l});
+  // 0.10.0: a Battle Master always sees how many Superiority Dice are left (and their size) while attacking.
+  if (s.kind === 'attack') { const sup = superiorityStatus(s.actor); if (sup) facts.push({text: sup.text}); }
   const chips = [];
   const o = s.dialog?.options ?? {};
   const mastery = (o.masteryOptions ?? []).find(x => String(x.value) === String(s.form.selects.mastery));

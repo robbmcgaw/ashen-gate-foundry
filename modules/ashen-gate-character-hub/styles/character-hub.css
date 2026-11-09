@@ -1169,3 +1169,7 @@ html[data-ag-size="comfortable"] .agch-app .agch-crows .agch-card__main { overfl
 .agch-app .agch-favs__row img { width: 1.25rem; height: 1.25rem; min-width: 1.25rem; max-width: 1.25rem; max-height: 1.25rem; flex: none; object-fit: contain; border: 0; }
 .agch-app .agch-favs__name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .agch-app .agch-favs__tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-2) var(--ag-space-3); margin-bottom: var(--ag-space-2); }
+
+/* 0.79.0: the Battle Master's Superiority Dice at the top of the Combat tab. */
+.agch-superiority {display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-2); margin: var(--ag-space-2) 0; font-weight: 600;}
+.agch-superiority > i {color: var(--ag-accent);}

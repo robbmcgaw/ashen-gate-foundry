@@ -55,3 +55,25 @@ test('withManeuvers keeps order and drops the emptied source group', () => {
   assert.deepEqual(out.map(g => g.key), ['maneuvers', 'feat']);
   assert.deepEqual(out[0].items.map(r => r.id), ['m1', 'm2']);
 });
+
+/* 0.79.0: the Superiority Dice count at the top of Combat. */
+import {superiorityStatus} from '../scripts/maneuvers.mjs';
+const pool = (left, max = 4) => feat('pool', 'Superiority Dice', {system: {identifier: 'superiority-dice', uses: {max, spent: max - left, value: left}}});
+const combat = async (items, system = {}) => { installGlobals({user: users.owner, settings: {}}); const a = makeActor({items}); a.system = {...a.system, ...system}; const s = new Hub({document: a}); s.tab = 'combat'; return String(await s._renderHTML()); };
+const d8 = {scale: {'battle-master': {'superiority-die': {die: 'd8', faces: 8}}}};
+
+test('superiorityStatus: left of max and the die size; nothing without a Fighter or maneuvers', () => {
+  installGlobals({user: users.owner, settings: {}});
+  const a = makeActor({items: [...base(), pool(3)]}); a.system = {...a.system, ...d8};
+  assert.deepEqual(superiorityStatus(a), {left: 3, max: 4, die: 'd8', text: 'Superiority Dice 3 of 4 · d8'});
+  assert.equal(superiorityStatus(makeActor({items: [pool(3), maneuver('m1', 'Maneuver: Riposte')]})), null, 'not a Fighter');
+  assert.equal(superiorityStatus(makeActor({items: [fighter, feat('sw', 'Second Wind')]})), null, 'no maneuvers, no dice');
+});
+test('Combat shows the count for a Battle Master; "None left" at zero; nothing for other characters', async () => {
+  let html = await combat([...base(), pool(3)], d8);
+  assert.match(html, /<p class="agch-superiority"><i[^>]*><\/i> Superiority Dice 3 of 4 · d8<\/p>/);
+  html = await combat([...base(), pool(0)], d8);
+  assert.match(html, /agch-superiority is-empty[^]*Superiority Dice 0 of 4 · d8 <span class="ag-badge">None left until a rest<\/span>/);
+  html = await combat([fighter, feat('sw', 'Second Wind')]);
+  assert.doesNotMatch(html, /agch-superiority/);
+});

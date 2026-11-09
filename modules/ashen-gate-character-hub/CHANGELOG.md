@@ -1,3 +1,7 @@
+## 0.79.0 — 2026-11-09
+
+- **Superiority Dice on the Combat tab.** A Battle Master sees how many Superiority Dice are left of the total, and the die size, at the top of Combat, with a None left until a rest note at zero.
+
 ## 0.78.1 — 2026-11-09
 
 - **Help rewritten.** Short sections named after what you do, with steps as lists and the same names as the buttons on screen. Players see only their own steps; GM-only parts are marked or left out of the player version, and the how-it-works detail is at the end.

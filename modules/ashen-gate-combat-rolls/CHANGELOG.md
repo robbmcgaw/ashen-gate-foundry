@@ -1,3 +1,7 @@
+## 0.10.0 — 2026-11-09
+
+- **Superiority Dice count.** A Battle Master sees how many Superiority Dice are left of the total, and the die size (from the Battle Master scale), in the attack panel's line under the attack name, on every attack. Before, it showed only in the maneuver prompt after a hit.
+
 ## 0.9.4 — 2026-11-09
 
 - **Help rewritten.** Short sections named after what you do, with steps as lists and the same names as the buttons on screen. Players see only their own steps; GM-only parts are marked or left out of the player version, and the how-it-works detail is at the end.

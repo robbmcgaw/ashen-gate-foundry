@@ -49,3 +49,38 @@ export function withManeuvers(actor, groups) {
     return rest;
   } catch { return groups; }
 }
+
+/**
+ * 0.79.0: the Battle Master's Superiority Dice for the Combat tab: {left, max, die, text} or null. Reads only.
+ * The pool is the Item a maneuver's activity spends uses from (an itemUses consumption target), else an Item called Superiority Dice /
+ * Combat Superiority; the die size is the Battle Master scale value (superiority-die). Same rules as Combat Rolls' attack panel.
+ */
+export function superiorityStatus(actor) {
+  try {
+    if (!actor || actor.type !== 'character' || !hasFighter(actor)) return null;
+    const items = [...(actor.items ?? [])], found = items.filter(i => isManeuver(i, actor, true));
+    let pool = null;
+    for (const m of found) {
+      for (const act of [...(m.system?.activities?.values?.() ?? Object.values(m.system?.activities ?? {}))]) {
+        for (const t of [...(act?.consumption?.targets ?? [])]) {
+          if (t?.type !== 'itemUses' || !t.target) continue;
+          const it = actor.items?.get?.(t.target);
+          if (it && it !== m) { pool = it; break; }
+        }
+        if (pool) break;
+      }
+      if (pool) break;
+    }
+    pool ??= items.find(i => /^(superiority-dice|combat-superiority)$/.test(idOf(i)) || /superiority dice/i.test(String(i?.name ?? ''))) ?? null;
+    if (!pool && !found.length) return null;
+    const u = pool?.system?.uses ?? {}, max = String(u.max ?? '') !== '' && Number.isFinite(Number(u.max)) ? Number(u.max) : null;
+    const value = u.value !== null && u.value !== undefined && u.value !== '' && Number.isFinite(Number(u.value)) ? Number(u.value) : max !== null && Number.isFinite(Number(u.spent)) ? max - Number(u.spent) : null;
+    const left = value === null ? null : Math.max(0, value);
+    if (left === null && max === null) return null;
+    const scale = actor.system?.scale ?? {}, entry = scale['battle-master']?.['superiority-die'] ?? scale.fighter?.['superiority-die'] ?? null;
+    const rawDie = typeof entry === 'string' ? entry : entry?.die ?? (Number(entry?.faces) > 0 ? `d${Number(entry.faces)}` : '');
+    const die = /^d\d+$/.test(String(rawDie)) ? String(rawDie) : '';
+    const count = left === null ? `${max}` : max === null ? `${left}` : `${left} of ${max}`;
+    return {left, max, die, text: `Superiority Dice ${count}${die ? ` · ${die}` : ''}`};
+  } catch { return null; }
+}

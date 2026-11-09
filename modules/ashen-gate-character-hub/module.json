@@ -2,7 +2,7 @@
   "id": "ashen-gate-character-hub",
   "title": "Ashen Gate | Character Hub",
   "description": "An alternative dnd5e character sheet that works on the real Actor (the native sheet stays one click away). Rolls, item use and rests go through the dnd5e system's own flows.",
-  "version": "0.78.1",
+  "version": "0.79.0",
   "authors": [
     {
       "name": "Ashen Gate project"
@@ -33,5 +33,5 @@
   ],
   "url": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry",
   "manifest": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-character-hub/module.json",
-  "download": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/releases/ashen-gate-character-hub-v0.78.1/ashen-gate-character-hub.zip"
+  "download": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/releases/ashen-gate-character-hub-v0.79.0/ashen-gate-character-hub.zip"
 }

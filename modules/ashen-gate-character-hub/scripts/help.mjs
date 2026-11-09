@@ -52,6 +52,7 @@ export const HELP_SECTIONS = [
   ['Item tabs', [
     '<strong>Overview:</strong> skills, passives, senses, proficiencies and defenses (right-click a defense to change it). With the Profession Ledger, your professions show with tier and level; click to open Ashen Gate → Professions.',
     '<strong>Combat, Inventory, Magic and Features</strong> show one line per item. Click the name or chevron for the description and <strong>Open</strong> (the item sheet). Click again to close. In a narrow window, columns move into the open row.',
+    'A Battle Master sees <strong>Superiority Dice</strong> left of the total, and the die size, at the top of <strong>Combat</strong>.',
     '<strong>Search and filter:</strong> each tab has a search box. <strong>Filters</strong> holds <strong>Group</strong>, <strong>Sort</strong> and filter buttons, with a count of those on. <strong>Clear filters</strong> turns them off.',
     '<strong>Long rows:</strong> <strong>Filters → Show item descriptions</strong> (Inventory: <strong>View</strong>) and <strong>Show spell descriptions</strong> (Magic). For you only.',
     'The <strong>star</strong> adds an item to your favourites (the same list as the dnd5e sheet). Favourites show at the top.',

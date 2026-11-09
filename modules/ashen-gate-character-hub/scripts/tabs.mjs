@@ -4,7 +4,7 @@
  */
 import {esc} from './constants.mjs';
 import {btn} from './buttons.mjs';
-import {withManeuvers} from './maneuvers.mjs';
+import {withManeuvers, superiorityStatus} from './maneuvers.mjs';
 import {inventoryData, combatData, spellsData, featuresData} from './items.mjs';
 import {partyStashHtml, partyStashUsable, electrumHidden} from './partners.mjs';
 import {headerData} from './data.mjs';
@@ -110,8 +110,11 @@ function combatTab(ctx) {
   const toolbar = `<div class="ag-toolbar agch-toolbar">${searchBox(ctx, 'weapons and actions')}${filtersControl(ctx, 'combat', `${actionChips('combat', d.rows, f)}${filterToggles('combat', f)}`, `<div class="agch-filtermenu__opts">${itemDescriptionsToggle()}</div>`)}
     <div class="ag-toolbar__end">${h.hp.value <= 0 ? btn('roll-death', 'Death save', {icon: 'fa-solid fa-dice-d20', disabled: off}) : ''}${addButton(ctx, 'combat')}</div></div>`;
   const body = sections || (d.rows.length ? empty('Nothing matches.', 'Change the search or use Clear filters.') : empty('No weapons or actions yet.', 'Weapons, and items or features you can use, show here.'));
+  // 0.79.0: a Battle Master sees the Superiority Dice left (and their size) at the top of Combat.
+  const sup = superiorityStatus(actor);
+  const supLine = sup ? `<p class="agch-superiority${sup.left === 0 ? ' is-empty' : ''}"><i class="fa-solid fa-dice-d20" aria-hidden="true"></i> ${esc(sup.text)}${sup.left === 0 ? ' <span class="ag-badge">None left until a rest</span>' : ''}</p>` : '';
   return dropZone(ctx, 'combat', `${stickyBand(toolbar)}
-    ${favouritesSection(actor, 'combat', shown, late(mixedCols), card, expanded, list)}${body}
+    ${supLine}${favouritesSection(actor, 'combat', shown, late(mixedCols), card, expanded, list)}${body}
     <p class="agch-muted agch-hint">Use opens dnd5e's own usage dialog: attacks, damage, targets and resource use happen there. Initiative rolls from the tile on the left. Hide unequipped leaves out weapons and gear you carry but have not equipped. Add attack… picks a weapon or an attack feature from the compendiums, or creates one; you can also drop an item here.</p>`);
 }
 
