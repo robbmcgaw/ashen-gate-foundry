@@ -268,6 +268,12 @@
 .agl-pv__calc, .agl-pv__guide { font-weight: 400; }
 .agl-pv__calc strong, .agl-pv__guide strong { font-weight: 650; }
 .agl-pv__block { color: var(--ag-danger-ink); font-weight: 600; }
+/* F4: a normal waiting state: muted, with a clock icon and words (never red, never an alert). */
+/* F9: the GM's draft of today's conditions, before Start the day. */
+.agl-ov-draft { display: inline-flex; align-items: center; gap: var(--ag-space-1); margin: 0 0 var(--ag-space-2); }
+.agl-ov-start { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-2); margin-top: var(--ag-space-2); }
+.agl-ov-start .agl-hint { margin: 0; flex: 1 1 12rem; }
+.agl-ov-wait { display: flex; align-items: baseline; justify-content: center; gap: var(--ag-space-2); }
 .agl-pv__short, .agl-pv__step, .agl-pv__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-2); }
 .agl-pv__short .agl-hint { margin: 0; }
 .agl-pv__foot { justify-content: space-between; }

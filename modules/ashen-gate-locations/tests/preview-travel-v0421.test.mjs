@@ -1,4 +1,4 @@
-/** 0.42.1: the Player Preview's Travel chip follows the previewed draft's "Players can travel here" ticks (Revealed card only), not every linked scene.
+/** 0.42.1: the Player Preview's Travel chip follows the previewed draft's "Players can view this scene" ticks (Revealed card only), not every linked scene.
  *  Mocked Foundry: proves the HTML and the rules, not the live Forge dialog. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -47,12 +47,12 @@ test('preview: one tick shows Travel on the Revealed card only; Unidentified nev
   const {api} = boot(); await seed(api);
   const html = await previewOf(api, ['Scene.town']);
   assert.equal(count(part(html, 'revealed')), 1);
-  assert.match(part(html, 'revealed'), /<span>Travel<\/span>/, 'one ticked scene: plain Travel');
+  assert.match(part(html, 'revealed'), /<span>View scene<\/span>/, 'one ticked scene: plain Travel');
   assert.equal(count(part(html, 'unidentified')), 0);
   assert.equal(count(html), 1);
   assert.equal(count(await previewOf(api, ['Scene.town'], 'unidentified')), 1, 'still only the Revealed card');
   assert.equal(count(await previewOf(api, ['Scene.town'], 'hidden')), 1);
-  assert.match(part(await previewOf(api, ['Scene.town', 'Scene.tower']), 'revealed'), /Travel to scene…/);
+  assert.match(part(await previewOf(api, ['Scene.town', 'Scene.tower']), 'revealed'), /View scene…/);
 });
 
 test('preview: follows the unsaved draft, and shows nothing when Player Access is off or the ticked scene is gone', async () => {
@@ -73,7 +73,7 @@ test('GM editor Travel button is unchanged (every linked scene, ticks or not) an
   const html = await app._renderHTML();
   const detail = html.slice(html.indexOf('<section class="agl-detail'));
   assert.equal(count(detail), 1);
-  assert.match(detail, /<span>Travel to scene…<\/span>/);
+  assert.match(detail, /<span>View scene…<\/span>/);
   assert.deepEqual(api.travelScenes('LOC-TEST-HALL').map(s => s.name), ['[TEST] Tower Top', '[TEST] Town Square']);
   assert.equal(api.previewTravelCount(['Scene.town']), 1);
 });

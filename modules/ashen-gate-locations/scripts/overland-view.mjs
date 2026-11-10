@@ -3,7 +3,7 @@
  * Players get Today (declare buttons, waiting requests) and the Journal. The GM gets the same plus direct buttons and, last, the GM-only sections.
  * A player's markup is built from the PUBLIC state alone: it never receives conditions, party modifiers or guidance.
  */
-import {ACTIONS, RUMOR_DEFAULT} from './overland.mjs';
+import {ACTIONS, NOT_STARTED, RUMOR_DEFAULT} from './overland.mjs';
 import {SCOUT_LADDER} from './travel-modifiers.mjs';
 import {conditionById, MAX_SEVERITY, OVERLAND_CONDITIONS} from './overland-conditions.mjs';
 import {ACTION_LABEL} from './overland-preview.mjs';
@@ -36,16 +36,21 @@ function partyDetailCard(mods, {esc}) {
  * The Modifiers card (0.49.0), the same for the GM and for players. `mv` is modifiersView(): conditions (the GM gets all six with a 0 to 3 lever each, a player only those in play)
  * and the party's bonuses. A player's card is built from named fields only: no guidance, no override, no Mounted or Announce.
  */
-function modifiersCard(mv, {esc, btn, gm, applyFrom}) {
+function modifiersCard(mv, {esc, btn, gm, applyFrom, started = true}) {
   const levels = Array.from({length: MAX_SEVERITY + 1}, (_, n) => n);
   const meta = c => c.level > 0 ? `Level ${c.level}${c.mitigation ? `, party ${esc(signed(c.mitigation))}` : ''}: ${c.remaining} ${c.remaining === 1 ? 'step' : 'steps'} left` : '';
   const row = c => `<li class="agl-tile agl-ov-cond" data-cond-row="${esc(c.id)}"><span class="agl-condrow"><strong class="agl-condrow__name">${esc(c.label)}</strong><span class="agl-condrow__text">${esc(c.meaning)}</span>${meta(c) ? `<span class="agl-condrow__text">${meta(c)}</span>` : ''}</span>
     ${gm ? `<div class="ag-segmented" role="group" aria-label="${esc(c.label)} level">${levels.map(n => `<button type="button" aria-pressed="${c.level === n}" data-action="ov-cond" data-cond="${esc(c.id)}" data-sev="${n}" aria-label="${esc(c.label)} level ${n}">${n}</button>`).join('')}</div>` : ''}</li>`;
-  const conds = mv.conditions.length ? `<ul class="agl-ov-conds" aria-label="Conditions">${mv.conditions.map(row).join('')}</ul>` : '<p class="agl-hint">No conditions in play.</p>';
+  const conds = !gm && !started ? '<p class="agl-hint">Your GM is still setting today\'s conditions.</p>'
+    : mv.conditions.length ? `<ul class="agl-ov-conds" aria-label="Conditions">${mv.conditions.map(row).join('')}</ul>` : '<p class="agl-hint">No conditions in play.</p>';
   const bonuses = mv.bonuses.length ? `<ul class="agl-ov-bonuses" aria-label="What the party brings">${mv.bonuses.map(b => `<li><span>${esc(b.label)}</span><strong>${esc(signed(b.value))}</strong></li>`).join('')}</ul>` : '<p class="agl-hint">No bonuses from gear yet.</p>';
-  const apply = gm && applyFrom?.any ? `<div class="agl-ov-apply">${btn('ov-apply', `Apply conditions from ${applyFrom.name}`, {kind: 'sm', icon: 'fa-solid fa-download'})}</div>` : '';
+  // F9: before Start the day the levers are a GM-only draft; "Suggest from <place>" fills the draft from the place's saved conditions.
+  const draft = gm && !started;
+  const apply = gm && applyFrom?.any ? `<div class="agl-ov-apply">${btn('ov-apply', draft ? `Suggest from ${applyFrom.name}` : `Apply conditions from ${applyFrom.name}`, {kind: 'sm', icon: 'fa-solid fa-download'})}</div>` : '';
+  const start = draft ? `<div class="agl-ov-start">${btn('ov-start', 'Start the day', {kind: 'primary', icon: 'fa-solid fa-sun'})}<p class="agl-hint">Shows these levels to players and lets them ask for actions.</p></div>` : '';
   return `<aside class="ag-card agl-ov-modcard" aria-labelledby="agl-ov-modh"><h3 id="agl-ov-modh">Modifiers</h3>
-    <h4>Conditions</h4>${conds}${apply}
+    ${draft ? '<p class="ag-badge agl-ov-draft" role="status"><i class="fa-solid fa-lock" aria-hidden="true"></i> Draft: players can\'t see this yet</p>' : ''}
+    <h4>Conditions</h4>${conds}${apply}${start}
     <h4>Party</h4>${bonuses}</aside>`;
 }
 
@@ -55,15 +60,38 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const areaOptions = (areas, selected, {esc, first, other = false}) => `<option value="">${esc(first)}</option>${areas.map(a => `<option value="${esc(a.id)}"${a.id === selected ? ' selected' : ''}>${esc(a.name)}${a.kind === 'region' ? ' (Region)' : ''}${a.active ? ' (party marker)' : ''}</option>`).join('')}${other ? `<option value="other"${selected === 'other' ? ' selected' : ''}>Other area (use only daily conditions and overrides)</option>` : ''}`;
 
 /**
+ * F5: the Action preview's heading says where the party goes, not only the place it leaves: "Travel from <area> to <destination>", "Scout from <area>",
+ * "Explore <area>". A missing area or destination is left out rather than named "No area chosen".
+ */
+export function previewHeading(pv) {
+  const area = pv?.area?.name ?? '', dest = pv?.destination?.name ?? '';
+  if (pv?.action === 'travel') return ['Travel', area && `from ${area}`, dest && `to ${dest}`].filter(Boolean).join(' ');
+  if (pv?.action === 'scout') return area ? `Scout from ${area}` : 'Scout';
+  return area ? `Explore ${area}` : 'Explore';
+}
+/**
+ * F5: after Take Action was refused, what the open preview should become: the player's request as it is now (another action: the preview is opened again
+ * for it), or null to close it when the request is gone. A preview that is not for a request stays as it was (it is recalculated on the redraw).
+ * `p` is the window's preview draft ({action, requestUserId, ...}); `requests` is the GM state's waiting requests.
+ */
+export function previewAfterRefusal(p, requests) {
+  if (!p) return null;
+  if (!p.requestUserId) return p;
+  const q = (requests ?? []).find(x => x.userId === p.requestUserId);
+  if (!q) return null;
+  return q.action === p.action ? p : {...p, action: q.action, terrain: '', reached: '', override: null, cost: null};
+}
+
+/**
  * GM only: the Action preview card (0.40.0). `pv` is api.overland.previewAction(); `ui` is the card's own draft {text, cost (the adjusted cost or null),
  * destination, reached, overrideCond, overrideSev}. One primary button (Resolve); Cancel is a ghost button. Nothing here is rendered for a player.
  */
 export function previewCard(pv, ui, {esc, btn, areas = [], now = ''}) {
   const label = ACTION_LABEL[pv.action], cost = ui.cost ?? pv.cost, short = pv.left < cost;
   const unit = n => (n === 1 ? 'action' : 'actions');
+  // F5: Travel has no third tile: its destination is the fact line just above (it used to be shown twice).
   const third = pv.action === 'explore' ? {name: 'Survey range', value: plural(pv.rangeRings, 'ring'), note: pv.rangeRings === 0 ? 'Current tile only' : ''}
-    : pv.action === 'scout' ? {name: 'Scout precision', value: `Step ${pv.precision}`, note: SCOUT_LADDER[pv.precision]?.replace(/^\d: /, '') ?? ''}
-    : {name: 'Destination', value: pv.destination?.name ?? 'Not chosen', note: pv.terrain ? `Terrain: ${TERRAIN_LABEL[pv.terrain] ?? pv.terrain}` : ''};
+    : pv.action === 'scout' ? {name: 'Scout precision', value: `Step ${pv.precision}`, note: SCOUT_LADDER[pv.precision]?.replace(/^\d: /, '') ?? ''} : null;
   const stat = (name, value, note = '') => `<div class="agl-tile agl-pv__stat"><dt>${esc(name)}</dt><dd><strong class="agl-pv__num">${esc(value)}</strong>${note ? `<span class="agl-hint">${esc(note)}</span>` : ''}</dd></div>`;
   const dest = pv.action === 'travel' ? `<div class="ag-form-grid">
       <p class="agl-ov-fact"><span>Destination</span> <strong>${esc(pv.destination?.name ?? 'Not chosen')}</strong>${pv.destination ? '' : ' <span class="agl-hint">Choose it on Today.</span>'}</p>
@@ -86,9 +114,9 @@ export function previewCard(pv, ui, {esc, btn, areas = [], now = ''}) {
       ${cost !== pv.cost ? `<span class="agl-hint">Calculated ${esc(pv.cost)}</span>` : ''}</div></div>`;
   const resolve = btn('ov-pv-resolve', `Take Action · ${cost} ${unit(cost)}`, {kind: 'primary', icon: 'fa-solid fa-check'});
   return `<section class="ag-card agl-pv" aria-labelledby="agl-pv-h">
-    <header class="agl-pv__head"><h3 id="agl-pv-h">${esc(label)} · ${esc(pv.area?.name ?? 'No area chosen')}</h3><span class="agl-hint" role="status">Day ${esc(pv.day)} · ${esc(pv.left)} of ${esc(pv.total)} actions left</span></header>
+    <header class="agl-pv__head"><h3 id="agl-pv-h">${esc(previewHeading(pv))}</h3><span class="agl-hint" role="status">Day ${esc(pv.day)} · ${esc(pv.left)} of ${esc(pv.total)} actions left</span></header>
     ${dest}
-    <dl class="agl-pv__stats">${stat('Action cost', cost)}${stat(third.name, third.value, third.note)}${stat('Pressure', pv.pressure.label)}</dl>
+    <dl class="agl-pv__stats">${stat('Action cost', cost)}${third ? stat(third.name, third.value, third.note) : ''}${stat('Pressure', pv.pressure.label)}</dl>
     ${chips}
     ${pv.navigation ? `<p class="agl-pv__nav" role="status"><i class="fa-solid fa-compass" aria-hidden="true"></i> <strong>${esc(pv.navigation.text)}</strong></p>` : ''}
     <p class="agl-pv__calc"><strong>Calculated:</strong> ${pv.calculated.map(esc).join(' ')}</p>
@@ -118,6 +146,12 @@ function journalCard(journal, {esc, gm}) {
     ${gm && days.length ? `<div class="agl-ov-journal-tools"><button type="button" class="ag-btn ag-btn--sm ag-btn--danger" data-action="ov-clear"><i class="fa-solid fa-trash" aria-hidden="true"></i><span>Clear journal…</span></button></div>` : ''}</section>`;
 }
 
+/** The New day… confirmation (F6: it says waiting requests are cleared). */
+export const NEW_DAY_TEXT = 'Start the next day? The party gets its actions back, the day number goes up, the six conditions go back to 0, the destination is cleared and waiting requests are cleared. The Pathfinder and the journal are kept.';
+
+/** F4: a normal waiting state, said once: muted text with a clock icon, a polite status (never red, never an alert). */
+export const waitingNote = (text, esc) => `<p class="agl-hint agl-ov-wait" role="status"><i class="fa-solid fa-clock" aria-hidden="true"></i> <span>${esc(text)}</span></p>`;
+
 const ACTION_INFO = {travel: 'Move the party one tile toward the destination. Terrain and conditions can raise the cost.', scout: 'Learn roughly which way a known goal lies.',
   explore: 'Survey the tile the party is on and the ones next to it.'};
 /**
@@ -126,21 +160,27 @@ const ACTION_INFO = {travel: 'Move the party one tile toward the destination. Te
  */
 export function actionCard(kind, state, {esc, btn, can = true, userId = ''}) {
   const left = state.left ?? 0, mine = state.requests.find(q => q.userId === userId);
-  const reason = !can ? `Only ${state.pathfinder?.name || 'the Pathfinder'} can ask.` : left < 1 ? 'No actions are left today.' : mine ? `You asked to ${ACTIONS[mine.action]}. Waiting for the GM.`
-    : kind === 'travel' && !state.destination ? 'The party has no destination yet.' : '';
+  // F3: the true cost, worked out on this client from the public copy (publicState().costs, the GM calculator's own rule). The GM still has the final say.
+  const price = state.costs?.[kind] ?? {cost: 1, causes: [], protectedBy: 0, mayBeLess: false}, cost = price.cost;
+  const why = price.causes?.length ? `${price.causes.map(c => `${c.label} ${c.severity}`).join(' and ')}${price.protectedBy ? ", less 1 for the party's gear" : ''}${price.efficiencyUsed ? `, less ${price.efficiencyUsed} for travel efficiency` : ''}` : '';
+  // F4: "no actions left" and "waiting for the GM" are said once, below the action buttons (quietly); here they only disable Take Action.
+  const quiet = !can || left < 1 || !!mine;
+  const reason = quiet ? '' : kind === 'travel' && !state.destination ? 'The party has no destination yet.'
+    : left < cost ? `This uses ${plural(cost, 'action')} and only ${left} ${left === 1 ? 'is' : 'are'} left today.` : '';
   const bonus = id => state.modifiers.bonuses.filter(b => b.id === id || b.id.startsWith(`${id}:`));
   const own = kind === 'explore' ? bonus('explore') : kind === 'scout' ? bonus('scout') : bonus('efficiency');
-  const fact = (name, value) => `<div class="agl-tile agl-pv__stat"><dt>${esc(name)}</dt><dd><strong class="agl-pv__num">${esc(value)}</strong></dd></div>`;
+  const fact = (name, value, note = '') => `<div class="agl-tile agl-pv__stat"><dt>${esc(name)}</dt><dd><strong class="agl-pv__num">${esc(value)}</strong>${note ? `<span class="agl-hint">${esc(note)}</span>` : ''}</dd></div>`;
   const conds = state.modifiers.conditions.map(c => `<li>${esc(c.label)}: level ${esc(c.level)}${c.mitigation ? `, party ${esc(signed(c.mitigation))}` : ''}, ${esc(c.remaining)} ${c.remaining === 1 ? 'step' : 'steps'} left</li>`).join('');
   const take = btn('ov-declare', 'Take Action', {kind: 'primary', icon: 'fa-solid fa-check', data: {kind}});
   return `<section class="ag-card agl-ov-actcard" id="agl-ov-card" role="dialog" aria-modal="false" aria-labelledby="agl-ov-card-h" data-card="${esc(kind)}">
     <h4 id="agl-ov-card-h"><i class="${ICON[kind]}" aria-hidden="true"></i> ${esc(ACTIONS[kind])}</h4>
     <p>${esc(ACTION_INFO[kind])}</p>
-    <dl class="agl-pv__stats">${fact('Uses', '1 action')}${fact('Left today', `${left} of ${state.total}`)}${fact('After this', Math.max(0, left - 1))}${kind === 'travel' ? fact('Destination', state.destination || 'Not chosen yet') : ''}</dl>
+    <dl class="agl-pv__stats">${fact('Uses', plural(cost, 'action'), why ? `(${why})` : '')}${fact('Left today', `${left} of ${state.total}`)}${fact('After this', Math.max(0, left - cost))}${kind === 'travel' ? fact('Destination', state.destination || 'Not chosen yet') : ''}</dl>
+    <p class="agl-hint agl-ov-final">${price.mayBeLess ? "It may be less if the party's gear suits the destination's ground. " : ''}Your GM has the final say.</p>
     ${own.map(b => `<p class="agl-hint">${esc(b.label)}: ${esc(signed(b.value))} ${esc(b.unit)}</p>`).join('')}
     ${conds ? `<ul class="agl-ov-cardconds" aria-label="Conditions in play">${conds}</ul>` : '<p class="agl-hint">No conditions in play.</p>'}
-    ${reason ? `<p class="agl-pv__block" role="alert">${esc(reason)}</p>` : ''}
-    <div class="agl-pv__foot">${btn('ov-card-close', 'Close', {kind: 'ghost'})}${reason ? off(take) : take}</div></section>`;
+    ${reason ? `<p class="agl-pv__block">${esc(reason)}</p>` : ''}
+    <div class="agl-pv__foot">${btn('ov-card-close', 'Close', {kind: 'ghost'})}${reason || quiet ? off(take) : take}</div></section>`;
 }
 
 /**
@@ -191,26 +231,28 @@ export function travelHtml({state, mods = null, gm = false, userId = '', text = 
     const prop = state.proposal ? `<div class="agl-tile agl-ov-proposal" role="group" aria-label="Proposed destination"><span><strong>${esc(state.proposal.name || 'The Pathfinder')}</strong> proposes <strong>${esc(state.proposal.locName)}</strong>${state.proposal.shownAs && state.proposal.shownAs !== state.proposal.locName ? ` <span class="agl-hint">(players see ${esc(state.proposal.shownAs)})</span>` : ''}.</span>
         <span class="agl-ov-request__tools">${btn('ov-prop-ok', 'Confirm destination', {kind: 'sm'})}${btn('ov-prop-no', 'Dismiss', {kind: 'ghost sm'})}</span></div>` : '';
     main = `<div class="agl-ov-fields">
+        <div class="ag-field agl-field"><label for="agl-ov-area">Party is in</label><select id="agl-ov-area">${areaOptions(areas, state.area?.id ?? '', {esc, first: 'Not chosen'})}</select></div>
         <div class="ag-field agl-field"><label for="agl-ov-dest">Destination today</label><select id="agl-ov-dest">${areaOptions(areas, state.destination ? (state.destination.kind === 'other' ? 'other' : state.destination.id) : '', {esc, first: 'Not chosen', other: true})}</select></div>
         <div class="ag-field agl-field"><label for="agl-ov-pf">Pathfinder</label><select id="agl-ov-pf">${pfOpts}</select></div>
-        <div class="ag-field agl-field"><label for="agl-ov-area">Party is in</label><select id="agl-ov-area">${areaOptions(areas, state.area?.id ?? '', {esc, first: 'Not chosen'})}</select></div>
       </div>${prop}
       <div class="agl-ov-actions">${Object.entries(ACTIONS).map(([k, label]) => btn(`ov-${k}`, label, {icon: ICON[k]})).join('')}</div>`;
   } else {
-    const can = state.canAsk !== false;
+    const started = state.started !== false, can = state.canAsk !== false && started;
     const ask = Object.entries(ACTIONS).map(([k, label]) => { let b = btn('ov-card', label, {icon: ICON[k], data: {kind: k}}).replace('<button type="button"', `<button type="button" aria-haspopup="dialog" aria-expanded="${card === k}" aria-controls="agl-ov-card"`); return !can ? off(b) : b; }).join('');
     const mine = state.requests.find(q => q.userId === userId);
-    const note = !can ? `Only ${esc(pf?.name || 'the Pathfinder')} can ask.` : mine ? `You asked to ${esc(ACTIONS[mine.action])}. Waiting for the GM.` : none ? 'No actions are left today.' : '';
-    const waiting = state.proposalBy === userId ? '<p class="agl-hint" role="status">You proposed a destination. Waiting for the GM.</p>' : '';
-    const sel = pick || state.destKey || '';
-    const propose = pf && me ? (groups.length ? `<div class="ag-field agl-field"><label for="agl-ov-prop">Propose a destination</label><span class="agl-ov-propose"><select id="agl-ov-prop"><option value="">Choose a place…</option>${groups.map(g => `<optgroup label="${esc(g.label)}">${g.places.map(p => `<option value="${esc(p.ref)}"${(sel ? p.ref === sel : !state.destKey && g.id === 'known' && !!state.destination && p.name === state.destination) ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</optgroup>`).join('')}</select>${btn('ov-propose', 'Propose', {kind: 'sm'})}</span></div>${waiting}` : waiting) : '';
-    main = `<p class="agl-ov-fact"><span>Pathfinder</span> <strong>${pf ? esc(pf.name || 'Chosen') : 'None'}</strong></p>
-      <p class="agl-ov-fact"><span>Destination</span> <strong>${esc(state.destination || 'Not chosen yet')}</strong></p>
-      ${state.area ? `<p class="agl-ov-fact"><span>The party is in</span> <strong>${esc(state.area)}</strong></p>` : ''}${propose}
-      <div class="agl-ov-actions">${ask}</div>${card && can && ACTIONS[card] ? actionCard(card, state, {esc, btn, can, userId}) : ''}${note ? `<p class="agl-hint" role="status">${note}</p>` : ''}`;
+    const note = !started ? waitingNote(NOT_STARTED, esc) : !can ? `<p class="agl-hint" role="status">Only ${esc(pf?.name || 'the Pathfinder')} can ask.</p>` : mine ? waitingNote(`You asked to ${ACTIONS[mine.action]}. Waiting for the GM.`, esc)
+      : none ? '<p class="agl-hint" role="status">No actions are left today.</p>' : '';
+    const waiting = state.proposalBy === userId ? waitingNote('You proposed a destination. Waiting for the GM.', esc) : '';
+    // F4: the picker shows, in order, what was just picked here, then this player's own pending proposal (publicState().proposalKey, published only to them), then the day's destination.
+    const sel = pick || (state.proposalBy === userId ? state.proposalKey ?? '' : '') || state.destKey || '';
+    const propose = pf && me ? (groups.length ? `<div class="ag-field agl-field"><label for="agl-ov-prop">Propose a destination</label><span class="agl-ov-propose"><select id="agl-ov-prop"><option value="">Choose a place…</option>${groups.map(g => `<optgroup label="${esc(g.label)}">${g.places.map(p => `<option value="${esc(p.ref)}"${(sel ? p.ref === sel || (!!p.key && p.key === sel) : !state.destKey && g.id === 'known' && !!state.destination && p.name === state.destination) ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</optgroup>`).join('')}</select>${btn('ov-propose', 'Propose', {kind: 'sm'})}</span></div>${waiting}` : waiting) : '';
+    main = `${state.area ? `<p class="agl-ov-fact"><span>Party is in</span> <strong>${esc(state.area)}</strong></p>` : ''}
+      <p class="agl-ov-fact"><span>Destination today</span> <strong>${esc(state.destination || 'Not chosen yet')}</strong></p>
+      <p class="agl-ov-fact"><span>Pathfinder</span> <strong>${pf ? esc(pf.name || 'Chosen') : 'None'}</strong></p>${propose}
+      <div class="agl-ov-actions">${ask}</div>${note}${card && can && ACTIONS[card] ? actionCard(card, state, {esc, btn, can, userId}) : ''}`;
   }
   const today = `<section class="ag-card agl-ov-todaycard" aria-labelledby="agl-ov-today"><h3 id="agl-ov-today">Day ${esc(state.day)}</h3>
-      <div class="agl-ov-todaygrid"><div class="agl-ov-todaymain">${left}${main}${requests}</div>${modifiersCard(state.modifiers, {esc, btn, gm, applyFrom: state.applyFrom})}</div></section>`;
+      <div class="agl-ov-todaygrid"><div class="agl-ov-todaymain">${left}${main}${requests}</div>${modifiersCard(state.modifiers, {esc, btn, gm, applyFrom: state.applyFrom, started: state.started !== false})}</div></section>`;
   const journal = journalCard(state.journal, {esc, gm});
   if (!gm) return `<div class="agl-setup agl-overland">${nav}<div class="agl-setup__body">${panel(cur === 'journal' ? journal : today)}</div></div>`;
   const previewHtml = preview ? previewCard(preview, {...pv, text}, {esc, btn, areas}) : '';
@@ -224,6 +266,6 @@ export function travelHtml({state, mods = null, gm = false, userId = '', text = 
     <div class="agl-setup__body">${panel(body)}</div>
     <footer class="ag-footer"><span class="ag-btn-group">${btn('ov-undo', 'Undo last', {kind: 'ghost', icon: 'fa-solid fa-rotate-left'})}${btn('ov-reset', 'Reset travel day…', {kind: 'ghost', icon: 'fa-solid fa-calendar-xmark'})}</span>
       <span class="ag-footer__status" role="status">${none ? 'No actions left today.' : ''}</span>
-      ${btn('ov-newday', 'New day…', {kind: preview ? '' : 'primary', icon: 'fa-solid fa-sun'})}</footer>
+      ${btn('ov-newday', 'New day…', {kind: preview || state.started === false ? '' : 'primary', icon: 'fa-solid fa-sun'})}</footer>
   </div>`;
 }

@@ -16,7 +16,7 @@ import {confirmDialog, confirmDanger, choiceDialog, formDialog, infoDialog, guar
 import {scrollHtml, SCROLL_WINDOW_CLASSES} from './dialog-scroll.mjs';
 import {travel, travelCount, onRowContextMenu} from './travel-ui.mjs';
 import {hereMarks, hereMarkHtml} from './here-marker.mjs';
-import {travelLabel} from './travel.mjs';
+import {travelLabel, VIEW_SCENE_TIP} from './travel.mjs';
 import {describeScene, markLinks, pickerModel, SORTS as SCENE_SORTS, GROUPS as SCENE_GROUPS} from './scene-match.mjs';
 import {windowSize, uiState, subTabs, tabPanelAttrs, bindTablist, bindSplitNav, fold, bindFolds, fileButton, bindFileButtons, linkButton} from './ag-html.mjs';
 import {confirmPlacement} from './pin-verify.mjs';
@@ -25,8 +25,9 @@ import {captureView, restoreView, keepScroll} from './keep-view.mjs';
 import {readDrop, resolveItemDrop, itemIdOf} from './ag-item-drop.mjs';
 import {overland, ACTIONS as ACTION_NAMES} from './overland.mjs';
 import {testPlayerIds} from './ag-test-players.mjs';
-import {travelHtml, travelListHtml} from './overland-view.mjs';
+import {travelHtml, travelListHtml, previewAfterRefusal, NEW_DAY_TEXT} from './overland-view.mjs';
 import {listGroups} from './travel-places.mjs';
+import {SCENE_MARKS_SETTING} from './scene-party.mjs';
 import {resetDayDialog} from './overland-reset.mjs';
 import {namesForUsers} from './who-names.mjs';
 import {OVERLAND_CONDITIONS, effectiveLocationConditions} from './overland-conditions.mjs';
@@ -127,6 +128,8 @@ const STATE_HINTS = {
 };
 const hereNow = v => v?.active ? '<span class="ag-badge ag-badge--ok agl-active"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Here now</span>' : '';
 const travelAuto = () => { try { return game.settings.get(MODULE_ID, 'travelAutoConditions') === true; } catch { return false; } };
+/** Robb's Q3: does activating a place's scene mark the party there? On by default. */
+const sceneMarks = () => { try { return game.settings.get(MODULE_ID, SCENE_MARKS_SETTING) !== false; } catch { return true; } };
 const travelForPlayers = () => { try { return game.settings.get(MODULE_ID, 'travelForPlayers') === true; } catch { return false; } };
 const peopleForPlayers = () => { try { return game.settings.get(MODULE_ID, 'peopleForPlayers') !== false; } catch { return true; } };
 const thingsForPlayers = () => { try { return game.settings.get(MODULE_ID, 'thingsForPlayers') !== false; } catch { return true; } };
@@ -816,7 +819,7 @@ export class LocationsApp extends Base {
   /** 0.33.0: the Travel button for a location, or '' when this user has no scene to travel to (the API decides, so a player never sees one for a hidden or unidentified place). */
   travelBtn(ref, kind = 'sm') {
     const n = ref ? travelCount(ref) : 0;
-    return n ? btn('travel', travelLabel(n), {kind, icon: 'fa-solid fa-map', data: {ref}, title: n > 1 ? 'Choose a linked scene to view. Only you move.' : 'Views the linked scene. Only you move.'}) : '';
+    return n ? btn('travel', travelLabel(n), {kind, icon: 'fa-solid fa-map', data: {ref}, title: VIEW_SCENE_TIP}) : '';
   }
 
   /** 0.35.0: the Travel row directly under a location's name (GM editor and player viewer), or '' when this user has no scene to go to. */
@@ -827,7 +830,7 @@ export class LocationsApp extends Base {
     let n = 0;
     try { n = v?.state === 'revealed' && v.travelScenes?.length ? api().previewTravelCount(v.travelScenes) : 0; } catch { n = 0; }
     const ref = v?.key || v?.id;
-    return n && ref ? `<div class="agl-travel">${btn('travel', travelLabel(n), {kind: 'sm', icon: 'fa-solid fa-map', data: {ref}, title: n > 1 ? 'Choose a linked scene to view. Only you move.' : 'Views the linked scene. Only you move.'})}</div>` : '';
+    return n && ref ? `<div class="agl-travel">${btn('travel', travelLabel(n), {kind: 'sm', icon: 'fa-solid fa-map', data: {ref}, title: VIEW_SCENE_TIP})}</div>` : '';
   }
 
   // ---------- player viewer ----------
@@ -1373,11 +1376,11 @@ export class LocationsApp extends Base {
   scenesHtml(d, all = []) {
     const travelOn = new Set(d.travelSceneUuids ?? []);
     const sceneRows = d.sceneUuids.length ? `<ul class="ag-list agl-entries">${d.sceneUuids.map(u => `<li><span class="agl-entry">${esc(sceneName(u) ?? 'Linked scene (missing)')}</span>
-      <label class="ag-field ag-field--inline agl-switch"><input type="checkbox" data-travel-scene="${esc(u)}" ${travelOn.has(u) ? 'checked' : ''}> Players can travel here</label>
-      <span class="agl-tools">${btn('open-scene', 'Open scene', {kind: 'sm', icon: 'fa-solid fa-map', data: {uuid: u}, title: 'Views the scene for you only. Players are not moved.'})}${btn('remove-scene', '', {kind: 'ghost sm', icon: 'fa-solid fa-trash', data: {uuid: u}, title: `Unlink ${sceneName(u) ?? 'this scene'}`})}</span></li>`).join('')}</ul>` : '';
+      <label class="ag-field ag-field--inline agl-switch"><input type="checkbox" data-travel-scene="${esc(u)}" ${travelOn.has(u) ? 'checked' : ''}> Players can view this scene</label>
+      <span class="agl-tools">${btn('open-scene', 'View scene', {kind: 'sm', icon: 'fa-solid fa-map', data: {uuid: u}, title: VIEW_SCENE_TIP})}${btn('remove-scene', '', {kind: 'ghost sm', icon: 'fa-solid fa-trash', data: {uuid: u}, title: `Unlink ${sceneName(u) ?? 'this scene'}`})}</span></li>`).join('')}</ul>` : '';
     return `<section class="ag-card agl-section"><header class="ag-card__head"><h3>Linked Scenes</h3><span class="agl-hint">GM only</span></header>${sceneRows}
       ${this.scenePickerHtml(d, all)}
-      <p class="agl-hint">Players never see this card. Open scene never switches players. <em>Players can travel here</em> (off by default) lets players right-click this location's pin, or use <em>Travel</em> in the Codex window, to view that scene for themselves; it reaches them at Publish, only while the location is Revealed, and only for scenes Foundry lets them view (a scene's Navigation or Observer permission is yours to set in the scene's settings). You can always travel to any linked scene.</p></section>`;
+      <p class="agl-hint">Players never see this card. View scene opens a scene for you only and never moves players. <em>Players can view this scene</em> (off by default) gives players <em>View scene</em> on this location's pin, its card and in the Codex window, to look at that scene for themselves; it reaches them at Publish, only while the location is Revealed, and only for scenes Foundry lets them view (a scene's Navigation or Observer permission is yours to set in the scene's settings). You can always view any linked scene.</p></section>`;
   }
 
   /**
@@ -1652,6 +1655,9 @@ export class LocationsApp extends Base {
         <p class="agl-hint">Shows players the Travel tab: the day, the destination, the party's modifiers, buttons to ask for an action and the journal. Off by default. Players never see your guidance, overrides or settings.</p>
         <label class="ag-field ag-field--inline agl-switch"><input type="checkbox" id="agl-set-travel-auto" ${travelAuto() ? 'checked' : ''}> Apply a place's saved conditions automatically</label>
         <p class="agl-hint">Off by default: you set the six conditions yourself on Travel, and <em>Apply conditions from</em> copies a place's saved ones when you want. On: setting the destination or moving the party applies them.</p></section>
+      <section class="ag-card"><h3>Active place</h3>
+        <label class="ag-field ag-field--inline agl-switch"><input type="checkbox" id="agl-set-scene-active" ${sceneMarks() ? 'checked' : ''}> Activating a place's scene marks the party there</label>
+        <p class="agl-hint">On by default. When you activate a Scene that is one of a place's linked scenes, that place becomes <em>Active</em> ("Your party is here") and the place that was Active is cleared. Viewing a scene (View scene) never changes it. A scene linked to several places changes nothing and you get a note naming them; a Hidden place is not marked. Travel's <em>Party is in</em> is separate.</p></section>
       <section class="ag-card"><h3>Unidentified Pins</h3>
         <div class="ag-field agl-field"><label for="agl-set-label">Default unidentified label</label><input id="agl-set-label" type="text" value="${esc(setting('unidentifiedLabel', DEFAULT_UNIDENTIFIED_LABEL))}"></div>
         <div class="ag-field agl-field"><label for="agl-set-unknown">Default unidentified pin image</label><div class="agl-field__row"><input id="agl-set-unknown" type="text" value="${esc(setting('unknownPinImage', ''))}" placeholder="${PIN_DEFAULTS.unidentifiedImg}">${btn('browse-setup', '', {icon: 'fa-solid fa-folder-open', title: 'Browse for the default pin image'})}</div></div>
@@ -1786,6 +1792,8 @@ export class LocationsApp extends Base {
     if (root?.querySelector('#agl-set-travel') && travelOn !== travelForPlayers()) await game.settings.set(MODULE_ID, 'travelForPlayers', travelOn);
     const autoOn = root?.querySelector('#agl-set-travel-auto')?.checked === true;
     if (root?.querySelector('#agl-set-travel-auto') && autoOn !== travelAuto()) await game.settings.set(MODULE_ID, 'travelAutoConditions', autoOn);
+    const marksOn = root?.querySelector('#agl-set-scene-active')?.checked === true;
+    if (root?.querySelector('#agl-set-scene-active') && marksOn !== sceneMarks()) await game.settings.set(MODULE_ID, SCENE_MARKS_SETTING, marksOn);
     ui.notifications.info('Saved GM Setup.');
     await this.render();
     return true;
@@ -2168,7 +2176,13 @@ export class LocationsApp extends Base {
         const r = await api().overland.resolveAction({...this.travelPreviewRequest(), text, ...(p.cost !== null && p.cost !== undefined ? {cost: p.cost} : {})});
         this.travelPreview = null; this.travelText = '';
         ui.notifications?.info(r.summary);
-      } catch (err) { ui.notifications?.warn(err?.message ?? String(err)); }
+      } catch (err) {
+        ui.notifications?.warn(err?.message ?? String(err));
+        // F5: a refused Take Action reloads the preview from the player's current request, or closes it when the request is gone.
+        let requests = [];
+        try { requests = api().overland.state().requests; } catch { requests = []; }
+        this.travelPreview = previewAfterRefusal(this.travelPreview, requests);
+      }
       return this.redrawTravel('#agl-ov-dest');
     }
     if (action === 'ov-propose') {
@@ -2180,6 +2194,8 @@ export class LocationsApp extends Base {
     if (action === 'ov-prop-ok') return this.travelDo('#agl-ov-dest', s => s.confirmProposal());
     if (action === 'ov-prop-no') return this.travelDo('#agl-ov-dest', s => s.dismissProposal());
     if (action === 'ov-apply') return this.travelDo('[data-action="ov-apply"]', s => s.applyPlaceConditions());
+    // F9: Start the day publishes the drafted levels and lets players ask. Focus goes to the first lever (the button itself is gone after the redraw).
+    if (action === 'ov-start') return this.travelDo('[data-action="ov-cond"][aria-pressed="true"]', async s => { await s.startDay(); ui.notifications?.info('The day has started. Players can see today\'s conditions and ask for actions.'); });
     if (action === 'ov-open') {
       const doc = el.dataset.uuid ? await fromUuid(el.dataset.uuid).catch(() => null) : null;
       if (doc?.sheet) return doc.sheet.render(true);
@@ -2190,7 +2206,7 @@ export class LocationsApp extends Base {
     if (action === 'ov-cond') return this.travelDo(`[data-action="ov-cond"][data-cond="${el.dataset.cond}"][data-sev="${el.dataset.sev}"]`, s => s.setCondition(el.dataset.cond, Number(el.dataset.sev)));
     if (action === 'ov-undo') return this.travelDo('[data-action="ov-undo"]', s => s.undo());
     if (action === 'ov-newday') {
-      if (!(await confirmDialog('Start the next day? The party gets its actions back, the day number goes up, the six conditions go back to 0 and the destination is cleared. The Pathfinder and the journal are kept.', {title: 'Start a new day?', yes: 'Start new day'}))) return;
+      if (!(await confirmDialog(NEW_DAY_TEXT, {title: 'Start a new day?', yes: 'Start new day'}))) return;
       return this.travelDo('[data-action="ov-newday"]', s => s.newDay());
     }
     if (action === 'ov-reset') {
@@ -2763,11 +2779,12 @@ export class LocationsApp extends Base {
       topic('Places: map pins and the location card', [
         '<strong>Place on Scene</strong> (editor head), or drag a place from the list onto the map, adds a Map Note.',
         '<strong>Location card:</strong> double-click the note. It shows the banner, name, details and description revealed so far (a place with no image uses its first linked scene\'s art; switch the <em>Image</em> eye off to hide it). <strong>GM view</strong> adds the GM-only parts. <strong>Open in Codex…</strong> opens the full entry. Close it with Esc, the close button, a click elsewhere or another double-click.',
-        '<strong>Travel</strong> on the card views the place\'s linked scene (<strong>Travel to scene…</strong> when there are several). Only you move. Players get it only for a Revealed place with a scene set for travel.',
+        '<strong>View scene</strong> on the card opens the place\'s linked scene for you only (<strong>View scene…</strong> asks which when there are several). The party doesn\'t move. Players get it only for a Revealed place with a scene they may view.',
         'Each user can make a double-click open the Codex instead: <em>Configure Settings &rarr; Ashen Gate | Codex &rarr; Open options…</em>.',
         'Until a place is Revealed its pin shows the unidentified label and image, and the label is always drawn under it.',
         '<strong>Placeable on a map:</strong> untick it for places that only group others. They are left out of Place on Scene and dragging unless <em>Show representative-only too</em> (in <strong>Filters</strong>) is ticked.',
         '<strong>Active</strong> (editor head): marks where the party is now; several places can be active. It applies at once. Players who can see the place get a <em>Here now</em> badge and "The party is now at …". A Hidden place asks <em>Reveal and make active?</em> first. Filters &rarr; Status &rarr; Active lists them.',
+        '<strong>Activating a scene</strong> that is one of a place\'s linked scenes makes that place Active and clears the place that was. Viewing a scene never does. A scene linked to several places changes nothing (you get a note naming them). Turn it off in <em>GM Setup &rarr; Active place</em>. Travel\'s <em>Party is in</em> is separate.',
         '<strong>Show to Players</strong> (editor head): opens the place in every connected player\'s Codex, with only what each may see (an Unidentified place opens its unidentified card; a Selected-players place goes only to them). A Hidden place asks <em>Reveal and show</em> first. A player who is typing or has unsaved Party Notes is not interrupted. <em>GM Setup &rarr; Show to Players</em> can turn the opening off (players get a notification instead).']),
       topic('Places: pin art', [
         '<strong>Map pin</strong> (Visibility &amp; map): the pin images for this place.',
@@ -2781,11 +2798,11 @@ export class LocationsApp extends Base {
         '<em>Name size</em> (8 to 48 pixels, default 14), <em>Name distance from the pin</em> (negative = closer), <em>Wrap the name after</em> (characters per line, 0 = off).',
         'One pin only: on the Notes layer, open the note\'s configuration and change <em>Font Size</em>. Any value but 32 overrides the setting for that pin.',
         'Hidden pins never show a name; unidentified pins show only their label. This changes how pins are drawn, so you can switch back any time.']),
-      topic('Places: linked scenes and Travel', [
+      topic('Places: linked scenes and View scene', [
         '<em>Visibility &amp; map &rarr; Linked Scenes</em>: search by scene, folder or art file name, sort A to Z or Z to A, group by folder.',
         '<strong>Suggest matches</strong> marks the best few <em>Suggested</em>. It never links by itself: click <strong>Link</strong>. A scene already used by another place says so.',
-        '<strong>Travel:</strong> right-click a pin or a list row, or use the button in the place\'s header (<strong>Travel to scene…</strong> asks which when several are linked). It views the scene for you only. Nobody else moves and no scene is activated.',
-        '<strong>Players can travel here</strong> (beside a scene, off by default), then <strong>Publish</strong>: players get Travel while the place is Revealed, for scenes Foundry lets them view (the scene\'s <em>Navigation</em> on, or Observer permission). Other scenes are never offered or named.']),
+        '<strong>View scene:</strong> right-click a pin or a list row, or use the button under the place\'s name (<strong>View scene…</strong> asks which when several are linked). It opens the scene for you only. The party doesn\'t move, nobody else moves and no scene is activated. It is not the <strong>Travel</strong> tab, which spends the party\'s actions.',
+        '<strong>Players can view this scene</strong> (beside a scene, off by default), then <strong>Publish</strong>: players get View scene while the place is Revealed, for scenes Foundry lets them view (the scene\'s <em>Navigation</em> on, or Observer permission). Other scenes are never offered or named.']),
       topic('Places: list, Filters and Tree', [
         '<strong>Group by Region</strong> (the default) nests places under their Regions, e.g. country &gt; town &gt; district. Click a Region\'s name to open it; its arrow folds it (the number counts the places inside). Places with no Region above them group by their <em>Region</em> text.',
         'Picking a place opens the folders on its path and folds the rest. After that your own folds stick, and are remembered on this computer. A search opens the headers that hold a match.',
@@ -2851,19 +2868,25 @@ export class LocationsApp extends Base {
         'The party shares <strong>3 actions a day</strong>: <strong>Travel</strong> (one neighbouring map tile, normally no check), <strong>Scout</strong> (roughly which way a known goal lies), <strong>Explore</strong> (this tile and the ones next to it). Encounters, fights and talking cost none.',
         'It is a tally to help you rule; it never rolls. <strong>Reset travel day…</strong> is for testing.']),
       steps('Travel: run a day', [
-        'Choose the <strong>Destination today</strong>. Travel, Scout and Explore use it.',
-        'Press an action button, or <strong>Resolve…</strong> on a player\'s request. The <strong>Action preview</strong> shows the cost, survey range or Scout precision, encounter pressure, the conditions in play, a <em>Calculated</em> line and <em>GM guidance</em>.',
-        '<strong>Adjust cost</strong> or <strong>Override a condition</strong> changes that one action only. <strong>Resolve</strong> spends the cost, adds a Journal card and clears the request.',
+        'A new day starts as a <strong>draft</strong>: set the six levers on the <strong>Modifiers</strong> card (it says <em>Draft: players can\'t see this yet</em>). <strong>Suggest from &lt;place&gt;</strong> fills them from the place\'s saved conditions.',
+        '<strong>Start the day</strong>: players now see the levels in play and can ask for actions.',
+        'Check <strong>Party is in</strong>, choose the <strong>Destination today</strong> and the <strong>Pathfinder</strong>. Travel, Scout and Explore use them.',
+        'Press an action button, or <strong>Resolve…</strong> on a player\'s request. The <strong>Action preview</strong> (<em>Travel from &lt;area&gt; to &lt;destination&gt;</em>, <em>Scout from &lt;area&gt;</em>, <em>Explore &lt;area&gt;</em>) shows the cost, survey range or Scout precision, encounter pressure, the conditions in play, a <em>Calculated</em> line and <em>GM guidance</em>.',
+        '<strong>Adjust cost</strong> or <strong>Override a condition</strong> changes that one action only. <strong>Take Action</strong> spends the cost, adds a Journal card and clears the request. If the player changed their request meanwhile, it is refused and the preview reopens on the new request (or closes if it is gone).',
         '<strong>Undo last</strong> gives back the cost and the previous area.',
-        '<strong>New day…</strong> (asks first): actions back, one more day, the six conditions to 0, destination cleared. The Pathfinder and the journal stay.']),
+        '<strong>New day…</strong> (asks first): actions back, one more day, the six conditions to 0, destination and waiting requests cleared, and a new draft. The Pathfinder and the journal stay.'],
+        'Worlds from before the draft step carry on as already started.'),
       topic('Travel: conditions', [
         'Six levers, 0 to 3, on the <strong>Modifiers</strong> card: Harsh Weather, Difficult Terrain, Poor Visibility, Warped Paths, Blight Taint, Ashen Menace. Choosing a destination never changes them.',
-        'A place can save conditions (<strong>Travel conditions here</strong> in its editor). <strong>Apply conditions from &lt;place&gt;</strong> copies them onto the levers. A GM Setup switch (off by default) does that when you set the destination or the party moves.',
+        'Before <strong>Start the day</strong> they are yours alone. After it, a change reaches players at once.',
+        'A place can save conditions (<strong>Travel conditions here</strong> in its editor). <strong>Suggest from &lt;place&gt;</strong> (before the start) or <strong>Apply conditions from &lt;place&gt;</strong> (after) copies them onto the levers. A GM Setup switch (off by default) does that when you set the destination or the party moves.',
         'The party\'s mitigation protects the party only.']),
       topic('Travel: players', [
         'With <strong>Travel for players</strong> on (GM Setup), players see Today and Journal. Their Modifiers card shows each condition in play, what it means and the steps left after the party\'s gear, plus the party\'s bonuses. They never see your guidance, overrides, Mounted or Announce.',
         '<strong>Pathfinder:</strong> pick one player; their character\'s name shows to everyone. Only the Pathfinder can ask for Travel, Scout or Explore and propose a destination from places they can see (you confirm). With no Pathfinder, any player can ask. It stays until you change it.',
-        '<strong>Take Action</strong> on a card asks you; for you it spends the action.',
+        'Requests, proposals and the Journal\'s <em>Asked by</em> name the character (the user name when there is none).',
+        'A player\'s card shows what the action will cost, worked out from what they can see (<em>Uses 2 actions (Difficult Terrain 2)</em>, <em>Your GM has the final say.</em>). Take Action is greyed when too few actions are left.',
+        '<strong>Take Action</strong> on a card asks you; the player then sees a quiet <em>Waiting for the GM</em>. For you it spends the action.',
         '<strong>Places players can travel to</strong> (Settings): tick places in any state. Players see Known places by name, Heard of (unidentified) places by their label and Rumored (hidden) places only by the rumor label you type. With nothing ticked they choose from every revealed place; <strong>Use every revealed place</strong> clears the list.']),
       topic('Travel: Journal and Settings', [
         '<strong>Journal:</strong> one card per day, newest first. <strong>Edit…</strong>, <strong>Delete entry</strong> and <strong>Clear journal…</strong> each ask first.',
@@ -2891,9 +2914,9 @@ export class LocationsApp extends Base {
           'A <strong>Shops</strong> card appears when your GM has shown you a shop at that place. <strong>Open shop</strong> opens it.',
           'A place marked <i class="fa-solid fa-user-lock"></i> is known only to some players. If your GM allows it, <em>Share with…</em> lets other players see it (a GM must be connected).']),
         topic('On the map', [
-          'Double-click a place\'s pin for a quick card with what you know. <strong>Open in Codex…</strong> opens the full entry; <strong>Travel</strong> takes only you to its scene, when the GM has set one for travel.',
+          'Double-click a place\'s pin for a quick card with what you know. <strong>Open in Codex…</strong> opens the full entry; <strong>View scene</strong> opens its scene for you only, when your GM allows it. The party doesn\'t move.',
           'An unidentified pin always shows its label.',
-          '<strong>Travel:</strong> where your GM allows it, right-click a pin (or a row in the list), or use the <strong>Travel</strong> button under the place\'s name, to view its scene. Only you move.']),
+          '<strong>View scene:</strong> where your GM allows it, right-click a pin (or a row in the list), or use the <strong>View scene</strong> button under the place\'s name, to look at its scene. Only you see it; the party doesn\'t move.']),
         topic('People', [
           'Each person shows only what you have learned. <em>Only you</em> marks details your character learned alone.',
           '<strong>Refresh</strong> asks the GM for the latest list.']),
@@ -2905,9 +2928,11 @@ export class LocationsApp extends Base {
           '<strong>Open Item…</strong> appears when you may view the item itself; otherwise the card is all there is.',
           'When your GM shows you a thing, its card opens by itself (or you get a note while you are typing).']),
         topic('Travel', [
-          '<em>Today</em> shows the day, the actions left, the destination and the party\'s modifiers: the conditions in play and what your gear does about them.',
-          '<strong>Travel</strong>, <strong>Scout</strong> and <strong>Explore</strong> open a card. <strong>Take Action</strong> asks the GM for that action.',
-          'If your GM picked a <strong>Pathfinder</strong>, only that player can ask, and propose where to go.',
+          '<em>Today</em> shows the day, the actions left, where the party is, the destination, the Pathfinder and the party\'s modifiers: the conditions in play and what your gear does about them.',
+          'Until your GM starts the day, today\'s conditions are hidden and nobody can ask yet.',
+          '<strong>Travel</strong>, <strong>Scout</strong> and <strong>Explore</strong> open a card with what it will cost, e.g. <em>Uses 2 actions (Difficult Terrain 2)</em>. Your GM has the final say.',
+          '<strong>Take Action</strong> asks the GM for that action. You then see <em>Waiting for the GM</em> until they answer.',
+          'If your GM picked a <strong>Pathfinder</strong>, only that player can ask, and propose where to go. A proposal stays selected until the GM answers.',
           'The GM decides and writes what the party learns on a <em>Journal</em> card.'],
           'Shown when your GM has turned on <strong>Travel for players</strong>.'),
         steps('Party Notes', [

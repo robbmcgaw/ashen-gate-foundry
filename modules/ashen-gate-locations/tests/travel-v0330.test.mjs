@@ -102,7 +102,7 @@ test('sceneViewable / travelOptions: GM any resolvable scene; player needs navig
   assert.equal(sceneViewable({name: 'no view fn', navigation: true}, player), false);
   const opts = travelOptions(['Scene.town', 'Scene.crypt', 'Scene.town', 'Scene.nope'], {resolve: u => resolveScene(u) ?? (() => { throw new Error('x'); })(), user: gm});
   assert.deepEqual(opts.map(o => o.name), ['[TEST] Crypt Level', '[TEST] Town Square'], 'sorted by name, deduped, a throwing resolve is skipped');
-  assert.equal(travelLabel(1), 'Travel'); assert.equal(travelLabel(2), 'Travel to scene…'); assert.equal(travelLabel(5), 'Travel to scene…');
+  assert.equal(travelLabel(1), 'View scene'); assert.equal(travelLabel(2), 'View scene…'); assert.equal(travelLabel(5), 'View scene…');
 });
 
 test('GM sees every linked scene that still exists (switch or not); travelToLocation views it, never activates, and never throws', async () => {
@@ -116,7 +116,7 @@ test('GM sees every linked scene that still exists (switch or not); travelToLoca
   const many = await api.travelToLocation('LOC-TEST-HALL');
   assert.equal(many.ok, false); assert.match(many.reason, /Choose/);
   assert.equal((await api.travelToLocation('LOC-TEST-HALL', {sceneUuid: 'Scene.elsewhere'})).ok, false, 'a scene that is not linked is refused');
-  assert.deepEqual(await api.travelToLocation('LOC-NOPE'), {ok: false, reason: "Travel isn't available for that location."});
+  assert.deepEqual(await api.travelToLocation('LOC-NOPE'), {ok: false, reason: "There's no scene to view for that location."});
 });
 
 test('GM: a location with no linked scenes, or only missing ones, has no Travel; one scene needs no choice', async () => {
@@ -143,7 +143,7 @@ test('player: only switched-on scenes they can view; the others are not offered,
     'vault: switched on but the player cannot view it; tower: viewable but the switch is off');
   const r = await api.travelToLocation('LOC-TEST-HALL', {sceneUuid: 'Scene.town'});
   assert.deepEqual([r.ok, calls], [true, [['view', 'town']]]);
-  for (const uuid of ['Scene.vault', 'Scene.tower', 'Scene.gone']) assert.deepEqual(await api.travelToLocation('LOC-TEST-HALL', {sceneUuid: uuid}), {ok: false, reason: "Travel isn't available for that location."}, uuid);
+  for (const uuid of ['Scene.vault', 'Scene.tower', 'Scene.gone']) assert.deepEqual(await api.travelToLocation('LOC-TEST-HALL', {sceneUuid: uuid}), {ok: false, reason: "There's no scene to view for that location."}, uuid);
   assert.equal(calls.length, 1);
   assert.equal(JSON.stringify(api.travelScenes('LOC-TEST-HALL')).includes('Vault'), false);
 });
@@ -162,7 +162,7 @@ test('player: Hidden, Unidentified, switch off, unpublished switch, and Player A
     const {game, api} = boot(); await seed(api, {state});
     asPlayer(game);
     assert.deepEqual(api.travelScenes('LOC-TEST-HALL'), [], state);
-    assert.deepEqual(await api.travelToLocation('LOC-TEST-HALL', {sceneUuid: 'Scene.town'}), {ok: false, reason: "Travel isn't available for that location."}, state);
+    assert.deepEqual(await api.travelToLocation('LOC-TEST-HALL', {sceneUuid: 'Scene.town'}), {ok: false, reason: "There's no scene to view for that location."}, state);
     const key = (game.user = gm, await api.getLocation('LOC-TEST-HALL')).pinKey; asPlayer(game);
     assert.deepEqual(api.travelScenes(key), [], `${state} by pin key`);
     assert.equal(calls.length, 0);
@@ -202,20 +202,20 @@ test('without the partner deps (an older host) the API simply offers no Travel',
 
 // ---------- the window ----------
 const detailOf = html => html.slice(html.indexOf('<section class="agl-detail'));
-test('GM editor: Travel / Travel to scene… (0.35.0: under the name), per-scene "Players can travel here" switches (default off, checked when set)', async () => {
+test('GM editor: Travel / View scene… (0.35.0: under the name), per-scene "Players can view this scene" switches (default off, checked when set)', async () => {
   const {api} = boot(); await seed(api);
   const app = new LocationsApp(); app.select('LOC-TEST-HALL');
   let html = detailOf(await app._renderHTML());
-  assert.match(html, /data-action="travel" data-ref="LOC-TEST-HALL"[^>]*><i[^>]*><\/i><span>Travel to scene…<\/span>/);
+  assert.match(html, /data-action="travel" data-ref="LOC-TEST-HALL"[^>]*><i[^>]*><\/i><span>View scene…<\/span>/);
   assert.equal((html.match(/data-travel-scene="/g) ?? []).length, 5);
   assert.match(html, /data-travel-scene="Scene.town" checked/); assert.match(html, /data-travel-scene="Scene.crypt" checked/);
   assert.doesNotMatch(html, /data-travel-scene="Scene.tower" checked/);
-  assert.match(html, /Players can travel here/);
+  assert.match(html, /Players can view this scene/);
   // toggle through the real handler path: the draft changes and is marked dirty
   await api.saveLocation({id: 'LOC-TEST-HALL', name: '[TEST] Hall', sceneUuids: ['Scene.town']});
   const one = new LocationsApp(); one.select('LOC-TEST-HALL');
   html = detailOf(await one._renderHTML());
-  assert.match(html, /<span>Travel<\/span>/); assert.doesNotMatch(html, /Travel to scene…/);
+  assert.match(html, /<span>View scene<\/span>/); assert.doesNotMatch(html, /View scene…/);
   assert.doesNotMatch(html, /data-travel-scene="Scene.town" checked/, 'default off');
   await api.saveLocation({id: 'LOC-TEST-HALL', name: '[TEST] Hall', sceneUuids: []});
   const none = new LocationsApp(); none.select('LOC-TEST-HALL');
@@ -231,7 +231,7 @@ test('player viewer: Travel button only for a Revealed place with a scene they m
   { const {game, api} = boot(); await seed(api); asPlayer(game);
     const app = new LocationsApp(); app.select(readViews()[0].key);
     const html = await app._renderHTML();
-    assert.match(html, /<div class="agl-travel">[\s\S]*?<span>Travel to scene…<\/span>/);
+    assert.match(html, /<div class="agl-travel">[\s\S]*?<span>View scene…<\/span>/);
     assert.equal(/Town Square|Secret Vault|Scene\./.test(html), false, 'no scene name or uuid in the player window'); }
   { const {game, api} = boot(); await seed(api, {state: 'unidentified'}); asPlayer(game);
     const app = new LocationsApp(); app.select(readViews()[0].key);
@@ -271,7 +271,7 @@ test('chooser: several scenes ask which (only the allowed ones, by name, names e
   assert.equal(r.ok, true);
   // nothing to go to: warns
   g2.game.user = gm; await g2.api.saveLocation({id: 'LOC-TEST-HALL', name: 'x', sceneUuids: []}); calls.length = 0;
-  const none = await travel('LOC-TEST-HALL'); assert.equal(none.ok, false); assert.match(globalThis.ui.warned.at(-1), /isn't available/);
+  const none = await travel('LOC-TEST-HALL'); assert.equal(none.ok, false); assert.match(globalThis.ui.warned.at(-1), /no scene to view/);
 });
 
 function fakeDoc() {
@@ -286,12 +286,12 @@ test('right-click menu: one Travel item at the pointer, focused, runs the flow; 
   const menu = showTravelMenu({ref: 'LOC-X', x: 120.4, y: 30.6, count: 1, doc, run: ref => ran.push(ref)});
   assert.deepEqual([menu.style.left, menu.style.top], ['120px', '31px']);
   const item = menu.children[0];
-  assert.match(item.innerHTML, /<span>Travel<\/span>/); assert.equal(item.focused, true);
+  assert.match(item.innerHTML, /<span>View scene<\/span>/); assert.equal(item.focused, true);
   assert.equal(menu.attrs.role, 'group', 'a plain group: no menu role without arrow-key behaviour');
   item.listeners.click({preventDefault() {}});
   assert.deepEqual(ran, ['LOC-X']); assert.equal(menu.removed, true);
   const m2 = showTravelMenu({ref: 'LOC-X', count: 3, doc, run() {}});
-  assert.match(m2.children[0].innerHTML, /Travel to scene…/);
+  assert.match(m2.children[0].innerHTML, /View scene…/);
   doc.listeners.keydown({key: 'Escape'}); assert.equal(m2.removed, true);
   const m3 = showTravelMenu({ref: 'LOC-X', count: 1, doc, run() {}});
   doc.listeners.pointerdown({target: {}}); assert.equal(m3.removed, true);
@@ -333,7 +333,7 @@ test('pins: right-click shows Travel for a player only when they have a scene to
   const doc = fakeDoc(); const ran = [];
   const click = (note, native = {clientX: 200, clientY: 100, preventDefault() { this.prevented = true; }}) => note.handlers.rightclick({nativeEvent: native});
   const gmNote = noteOf({pinKey: key}); bindPinTravel(gmNote, {doc, run: r => ran.push(r)});
-  click(gmNote); assert.equal(doc.body.children.length, 1, 'GM'); assert.match(doc.body.children[0].children[0].innerHTML, /Travel to scene…/); closeTravelMenu();
+  click(gmNote); assert.equal(doc.body.children.length, 1, 'GM'); assert.match(doc.body.children[0].children[0].innerHTML, /View scene…/); closeTravelMenu();
   asPlayer(game);
   const pNote = noteOf({pinKey: key}); bindPinTravel(pNote, {doc, run: r => ran.push(r)});
   const native = {clientX: 5, clientY: 6, preventDefault() { this.prevented = true; }};

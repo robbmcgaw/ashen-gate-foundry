@@ -10,7 +10,7 @@
  * "Allowed to view" for a player (conservative): the scene is in the Scenes bar for everyone (`navigation`), or the player has Observer
  * permission on it. A scene the server withholds from the player's client does not resolve at all, so it is skipped by the first check.
  */
-export const TRAVEL_UNAVAILABLE = "Travel isn't available for that location.";
+export const TRAVEL_UNAVAILABLE = "There's no scene to view for that location.";
 
 /** Can this user view the scene? GM: any scene. Player: navigation true, or Observer (or better) permission. */
 export function sceneViewable(scene, user) {
@@ -34,8 +34,13 @@ export function travelOptions(uuids, {resolve, user}) {
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Button/menu text: "Travel" for one scene, "Travel to scene…" when the user has to choose. */
-export const travelLabel = count => (count > 1 ? 'Travel to scene…' : 'Travel');
+/**
+ * Button/menu text (0.60.0, was "Travel" / "Travel to scene…"): "View scene" for one scene, "View scene…" when the user has to choose. The Travel tab
+ * (spending the party's actions) keeps the name Travel; this one only opens a scene for the user. The API names (travelScenes, travelToLocation) stay.
+ */
+export const travelLabel = count => (count > 1 ? 'View scene…' : 'View scene');
+/** The tooltip on every View scene control. */
+export const VIEW_SCENE_TIP = "Opens the place's scene for you only; the party doesn't move.";
 
 /**
  * 0.46.0: is this a saved, top-level Scene document (not a temporary copy, a compendium entry or an index row)? Used to guard embedded-document writes.

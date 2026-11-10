@@ -207,7 +207,7 @@ export function createApi(deps) {
     async travelToLocation(ref, {sceneUuid} = {}) {
       const options = travelFor(ref);
       if (!options.length) return {ok: false, reason: TRAVEL_UNAVAILABLE};
-      if (sceneUuid === undefined && options.length > 1) return {ok: false, reason: 'Choose which scene to travel to.'};
+      if (sceneUuid === undefined && options.length > 1) return {ok: false, reason: 'Choose which scene to view.'};
       const pick = sceneUuid === undefined ? options[0] : options.find(o => o.uuid === sceneUuid);
       if (!pick) return {ok: false, reason: TRAVEL_UNAVAILABLE};
       // 0.36.0: never a silent no-op. Foundry's Scene#view() returns without switching while the canvas is still loading, and does nothing visible when
@@ -691,6 +691,8 @@ export function createApi(deps) {
      * resetDay({day, clearJournal, clearUsed, clearRequests, clearDaily}) (0.40.1, GM only, for testing): see the method.
      * previewAction(req) and resolveAction(req) (0.40.0, GM only): the calculator and the single atomic resolve. Players are refused here and again in the service.
      * Players are refused here and again in the service, not just in the window.
+     * publicState() also carries `started` (F9: false while the GM drafts today's levels; no levels are public then), `costs` ({travel, scout, explore}: the cost
+     * worked out from the public copy with the calculator's own rule, F3) and, for the proposing player only, `proposalKey` (F4: an opaque key for the picker).
      */
     overland: Object.freeze({
       contract: OVERLAND_CONTRACT,
@@ -710,6 +712,8 @@ export function createApi(deps) {
       dismissProposal() { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.dismissProposal(); },
       /** GM only (0.49.0): one of the six conditions to 0..3 (the GM's manual lever), and "Apply conditions from <place>". */
       setCondition(id, severity) { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.setCondition(id, severity); },
+      /** GM only (F9): Start the day. Until then the six levers are a GM-only draft and players cannot ask; New day returns to the draft. Resolves the GM state(). Feature-detect: `typeof api.overland.startDay === 'function'`. */
+      startDay() { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.startDay(); },
       applyPlaceConditions() { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.applyPlaceConditions(); },
       publicState() { if (!deps.overland) throw new Error('Travel is unavailable.'); return deps.overland.publicState(); },
       /**

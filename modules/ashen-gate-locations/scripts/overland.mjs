@@ -10,7 +10,7 @@
  */
 import {CONDITION_IDS, OVERLAND_CONDITIONS, normalizeConditions, stepsRemaining, effectiveLocationConditions} from './overland-conditions.mjs';
 import {blockModifiers, combine, SCOUT_LADDER, MODIFIER_SCOPE, TERRAINS, TARGETS} from './travel-modifiers.mjs';
-import {ACTION_LABEL, calculateAction, cleanOverride} from './overland-preview.mjs';
+import {ACTION_LABEL, actionCost, calculateAction, cleanOverride} from './overland-preview.mjs';
 import {DEFAULT_UNIDENTIFIED_LABEL, PIN_KEY} from './model.mjs';
 
 export const NOT_LISTED = "That place isn't on the Travel list.";
@@ -46,8 +46,26 @@ export function normalizePublic(raw) {
     .map(e => ({id: e.id, day: e.day, kind: e.kind, text: body(e.text), by: short(e.by, 60) || null,
       ...(Number.isSafeInteger(e.cost) && e.cost >= 0 && e.cost <= COST_MAX ? {cost: e.cost} : {}), ...(short(e.area, 80) ? {area: short(e.area, 80)} : {})})).slice(-JOURNAL_MAX);
   return {day: whole(r.day, 1, 99999), used: whole(r.used, 0, 99), total: whole(r.total, BASE_ACTIONS, BASE_ACTIONS + 2), requests, journal, area: short(r.area, 80),
+    // F9: false only while the GM drafts today's conditions (before Start the day). A world saved before has no key: it counts as started.
+    started: r.started !== false,
     pathfinder: short(r.pathfinder, 64), destination: short(r.destination, 80), proposalBy: short(r.proposalBy, 64), mods: normalizePubMods(r.mods),
-    ...(Array.isArray(r.travelPlaces) ? {travelPlaces: normalizeTravelPlaces(r.travelPlaces)} : {}), ...(TRAVEL_KEY.test(r.destKey ?? '') ? {destKey: r.destKey} : {})};
+    ...(Array.isArray(r.travelPlaces) ? {travelPlaces: normalizeTravelPlaces(r.travelPlaces)} : {}), ...(TRAVEL_KEY.test(r.destKey ?? '') ? {destKey: r.destKey} : {}),
+    ...(DEST_TERRAINS.includes(r.destTerrain) ? {destTerrain: r.destTerrain} : {}),
+    ...(r.proposalBy && (TRAVEL_KEY.test(r.proposalKey ?? '') || PIN_KEY.test(r.proposalKey ?? '')) ? {proposalKey: r.proposalKey} : {})};
+}
+/** F3: the destination's terrain as players may read it: a terrain id, 'none' (a place they can see with no terrain type), or absent (not known to players). */
+const DEST_TERRAINS = Object.freeze([...TERRAINS, 'none']);
+/**
+ * F3: what an action will cost, worked out on a PLAYER's client from the public copy alone (the levels in play and the party's totals), with the same rule
+ * as the GM calculator (actionCost). `destTerrain`: a terrain id, 'none', or undefined when players cannot see the destination's terrain; then the
+ * party's terrain efficiency is left out and `mayBeLess` says the GM's figure may be lower. Returns {cost, causes, protectedBy, efficiencyUsed, mayBeLess}.
+ */
+export function playerCost(action, mods, destTerrain) {
+  const m = normalizePubMods(mods), eff = m.party.efficiency, known = DEST_TERRAINS.includes(destTerrain);
+  const efficiency = action === 'travel' ? (known && destTerrain !== 'none' ? eff[destTerrain] ?? eff['*'] ?? 0 : eff['*'] ?? 0) : 0;
+  const c = actionCost(action, m.conditions, {mitigation: m.party.mitigation, efficiency});
+  const terrainOnly = Object.entries(eff).some(([t, v]) => t !== '*' && v > (eff['*'] ?? 0));
+  return {...c, mayBeLess: action === 'travel' && !known && c.cost > 1 && terrainOnly};
 }
 /**
  * 0.50.0: the Travel list as players may read it (null = no list, the old behaviour). Entries are {key: opaque 'tk...', views: [pin keys of the place's player views]} for a place
@@ -108,11 +126,13 @@ export function modifiersView(levels, party, {all = false} = {}) {
     return {id: c.id, label: c.label, meaning: c.hits, level: lv[c.id], mitigation: m, remaining: stepsRemaining(lv[c.id], m)};
   });
   const bonuses = [];
+  // F5: "+1 step", "+2 steps".
+  const n = (v, one, many) => (v === 1 ? one : many);
   if (p.actions > 0) bonuses.push({id: 'actions', label: TARGETS['travel.actions'].label, value: p.actions, unit: 'a day'});
-  if (p.explore > 0) bonuses.push({id: 'explore', label: TARGETS['explore.range'].label, value: p.explore, unit: 'extra rings of tiles'});
-  if (p.scout > 0) bonuses.push({id: 'scout', label: TARGETS['scout.precision'].label, value: p.scout, unit: 'steps'});
-  for (const [t, v] of Object.entries(obj(p.efficiency))) if (v > 0) bonuses.push({id: `efficiency:${t}`, label: `${TARGETS['travel.efficiency'].label}: ${t === '*' ? 'any terrain' : TERRAIN_NAME[t] ?? t}`, value: v, unit: 'steps of terrain cost removed'});
-  for (const c of OVERLAND_CONDITIONS) if (mit[c.id] > 0) bonuses.push({id: `mitigation:${c.id}`, label: `${c.label} mitigation`, value: Math.min(3, mit[c.id]), unit: 'steps reduced'});
+  if (p.explore > 0) bonuses.push({id: 'explore', label: TARGETS['explore.range'].label, value: p.explore, unit: n(p.explore, 'extra ring of tiles', 'extra rings of tiles')});
+  if (p.scout > 0) bonuses.push({id: 'scout', label: TARGETS['scout.precision'].label, value: p.scout, unit: n(p.scout, 'step', 'steps')});
+  for (const [t, v] of Object.entries(obj(p.efficiency))) if (v > 0) bonuses.push({id: `efficiency:${t}`, label: `${TARGETS['travel.efficiency'].label}: ${t === '*' ? 'any terrain' : TERRAIN_NAME[t] ?? t}`, value: v, unit: n(v, 'step of terrain cost removed', 'steps of terrain cost removed')});
+  for (const c of OVERLAND_CONDITIONS) if (mit[c.id] > 0) { const m = Math.min(3, mit[c.id]); bonuses.push({id: `mitigation:${c.id}`, label: `${c.label} mitigation`, value: m, unit: n(m, 'step reduced', 'steps reduced')}); }
   return {conditions, bonuses};
 }
 const areaRefOf = v => { const o = obj(v); return LOC_ID.test(o.id ?? '') ? {id: o.id, name: short(o.name, 120)} : null; };
@@ -129,6 +149,8 @@ export function normalizeSecret(raw) {
   }
   const moves = (Array.isArray(r.moves) ? r.moves : []).filter(m => m && typeof m.entryId === 'string').map(m => ({entryId: m.entryId.slice(0, 64), prevRef: areaRefOf(m.prevRef)})).slice(-MOVES_MAX);
   return {mounted: r.mounted === true, announce: r.announce === true, conditions: normalizeConditions(r.conditions), areaConditions, areaRef: areaRefOf(r.areaRef), moves,
+    // F9: has the GM started the day? Until then the levers are a GM-only draft. No key (a world saved before) = started.
+    started: r.started !== false,
     destRef: destRefOf(r.destRef), proposal: proposalOf(r.proposal), ...(r.travelOn === true ? {travelOn: true, travelList: normalizeTravelList(r.travelList)} : {})};
 }
 const hasSecret = raw => Object.keys(obj(raw)).length > 0;
@@ -137,10 +159,11 @@ export function joinState(publicRaw, secretRaw) {
   return {travelPlaces: null, destKey: '', travelOn: false, travelList: [], ...normalizePublic(publicRaw), ...normalizeSecret(hasSecret(secretRaw) ? secretRaw : publicRaw)};
 }
 export const splitState = state => ({
-  public: {day: state.day, used: state.used, total: state.total, requests: state.requests.map(q => ({...q})), journal: state.journal.map(e => ({...e})), area: state.area ?? '',
+  public: {day: state.day, used: state.used, total: state.total, requests: state.requests.map(q => ({...q})), journal: state.journal.map(e => ({...e})), area: state.area ?? '', started: state.started !== false,
     pathfinder: state.pathfinder ?? '', destination: state.destination ?? '', proposalBy: state.proposal?.userId ?? '', mods: structuredClone(state.mods ?? normalizePubMods(null)),
-    ...(state.travelPlaces ? {travelPlaces: state.travelPlaces} : {}), ...(state.destKey ? {destKey: state.destKey} : {})},
-  secret: {mounted: state.mounted, announce: state.announce, conditions: {...state.conditions}, areaConditions: structuredClone(state.areaConditions ?? {}),
+    ...(state.travelPlaces ? {travelPlaces: state.travelPlaces} : {}), ...(state.destKey ? {destKey: state.destKey} : {}), ...(state.destTerrain ? {destTerrain: state.destTerrain} : {}),
+    ...(state.proposal && state.proposalKey ? {proposalKey: state.proposalKey} : {})},
+  secret: {mounted: state.mounted, announce: state.announce, started: state.started !== false, conditions: {...state.conditions}, areaConditions: structuredClone(state.areaConditions ?? {}),
     areaRef: state.areaRef ? {...state.areaRef} : null, destRef: state.destRef ? {...state.destRef} : null, proposal: state.proposal ? {...state.proposal} : null,
     // Always written, also when off: the GM Data Journal's flag is MERGED on update (as Foundry does), so a key left out would keep its old value and the list could never be turned off.
     travelOn: state.travelOn === true, travelList: state.travelOn === true ? (state.travelList ?? []).map(e => ({...e})) : [], moves: (state.moves ?? []).map(m => ({entryId: m.entryId, prevRef: m.prevRef ? {...m.prevRef} : null}))}
@@ -186,8 +209,11 @@ export function undo(state) {
   return {...state, used: state.used - cost, journal: state.journal.slice(0, -1),
     ...(move ? {areaRef: move.prevRef, moves: state.moves.filter(m => m !== move)} : {})};
 }
-/** A new day gives the actions back, adds one to the day and clears the DAILY conditions (all areas and per area) back to 0. Persistent conditions on Locations and Regions are untouched; the journal and waiting requests stay. */
-export const newDay = state => ({...state, day: state.day + 1, used: 0, conditions: normalizeConditions(null), areaConditions: {}, moves: [], destRef: null, destination: '', proposal: null});
+/**
+ * A new day gives the actions back, adds one to the day, clears the DAILY conditions (all areas and per area) back to 0 and (F6) drops the waiting requests:
+ * a request is about today's actions. F9: the new day starts as a draft (the GM sets the levers privately, then Start the day). Persistent conditions on Locations and Regions are untouched; the journal and the Pathfinder stay.
+ */
+export const newDay = state => ({...state, day: state.day + 1, used: 0, conditions: normalizeConditions(null), areaConditions: {}, moves: [], destRef: null, destination: '', proposal: null, requests: [], started: false});
 /**
  * Testing aid (0.40.1): sets the day number (a whole number from 1; anything else reads as 1) and, per option, restores today's actions (`clearUsed`),
  * empties the journal (`clearJournal`), drops the waiting requests (`clearRequests`) and clears the daily condition overlay, all areas and per area (`clearDaily`).
@@ -209,11 +235,13 @@ export function setCondition(state, id, severity, {scope = 'all', areaId = ''} =
   if (scope === 'area') throw new Error('Conditions for one area were retired in 0.49.0. Set the condition for the whole day.');
   return {...state, conditions: {...state.conditions, [id]: severity}};
 }
+export const NOT_STARTED = "Your GM hasn't started the day yet.";
 export const onlyMessage = name => `Only ${name || 'the Pathfinder'} can ask.`;
 /** One waiting request per user: a second one from the same user replaces the first. */
 export function addRequest(state, user, action) {
   if (!ACTIONS[action]) throw new Error(`Unknown action "${action}". Use one of: ${Object.keys(ACTIONS).join(', ')}.`);
   if (!user?.id || user.isGM) throw new Error('Only players can ask for an action.');
+  if (state.started === false) throw new Error(NOT_STARTED);
   if (state.used >= state.total) throw new Error('No actions left today.');
   if (state.pathfinder && state.pathfinder !== user.id) throw new Error(onlyMessage(state.pathfinderName));
   const others = state.requests.filter(q => q.userId !== user.id);
@@ -364,20 +392,43 @@ export function createOverland(deps) {
     if (l.state === 'hidden') return {key: e.key, rumor: e.rumor || RUMOR_DEFAULT};
     return {key: e.key, views: [l.pinKey, ...(l.state === 'unidentified' && l.companionKey ? [l.companionKey] : [])]};
   }).filter(Boolean) : null;
+  /**
+   * F3: the destination's terrain id for the player's cost, only when every player can see the place (Revealed to everyone) and its published Type is shown
+   * to them: 'none' when that Type names no terrain, '' (not published) otherwise. Never a name, and never the GM's draft Type.
+   */
+  const publicTerrain = loc => {
+    if (!loc || loc.archived || loc.state !== 'revealed' || loc.audience?.mode === 'selected') return '';
+    const pub = loc.published;
+    if (!pub || typeof pub !== 'object') return '';
+    return terrainOfLocation(pub.show?.type ? pub : null) || 'none';
+  };
+  /**
+   * F4: an opaque key for the Pathfinder's pending proposal, so their picker can show it after a reload: its Travel list key, or (no list) the place's pin key,
+   * which the proposer's own view carries and which names nothing. Never a LOC id or a name.
+   */
+  const proposalKeyOf = st => {
+    const loc = st.proposal ? locs().find(l => l.id === st.proposal.locId) : null;
+    if (!loc) return '';
+    return st.travelOn ? placeKey(loc, st) : PIN_KEY.test(loc.pinKey ?? '') ? loc.pinKey : '';
+  };
   const pubParty = state => state.mods?.party ?? normalizePubMods(null).party;
   const party = state => combine(collectSources(deps.actors(), {mountItems: deps.mountItems}), {mounted: state.mounted});
-  const publicView = state => ({contract: OVERLAND_CONTRACT, enabled: enabled(), day: state.day, total: state.total, used: state.used, left: Math.max(0, state.total - state.used),
+  const publicView = state => ({contract: OVERLAND_CONTRACT, enabled: enabled(), day: state.day, total: state.total, used: state.used, left: Math.max(0, state.total - state.used), started: state.started !== false,
     area: state.area ?? '', destination: state.destination ?? '',
     pathfinder: state.pathfinder ? {userId: state.pathfinder, name: nameOfUser(state.pathfinder)} : null, proposalBy: state.proposalBy ?? '',
+    // F4: the proposing player's own picker shows their pending proposal after a reload; nobody else is handed the key.
+    ...(state.proposalKey && state.proposalBy && state.proposalBy === meId() ? {proposalKey: state.proposalKey} : {}),
     ...(state.travelPlaces ? {travelPlaces: state.travelPlaces.map(e => ({...e, ...(e.views ? {views: [...e.views]} : {})}))} : {}), ...(state.destKey ? {destKey: state.destKey} : {}),
     canAsk: !state.pathfinder || state.pathfinder === meId() || gm(),
     modifiers: modifiersView(state.mods?.conditions, pubParty(state)),
+    // F3: the cost of each action as the player's card shows it, from the public copy only (see playerCost).
+    costs: Object.fromEntries(Object.keys(ACTIONS).map(k => [k, playerCost(k, state.mods, state.destTerrain)])),
     requests: state.requests.map(q => ({userId: q.userId, name: q.name, action: q.action})),
     journal: state.journal.map(e => ({...e}))});
   const travelListOf = st => ({configured: st.travelOn === true, ids: st.travelList.map(e => e.id), entries: st.travelList.map(e => ({id: e.id, rumor: e.rumor, key: e.key}))});
   const autoOn = () => { try { return deps.autoConditions?.() === true; } catch { return false; } };
   const gmView = (state, mods) => { const area = currentArea(state); return ({contract: OVERLAND_CONTRACT, enabled: enabled(), day: state.day, used: state.used, base: BASE_ACTIONS, bonus: mods.bonus.actions,
-    total: totalActions(mods.bonus.actions), left: actionsLeft(state, mods.bonus.actions), mounted: state.mounted, announce: state.announce, conditions: {...state.conditions},
+    total: totalActions(mods.bonus.actions), left: actionsLeft(state, mods.bonus.actions), mounted: state.mounted, announce: state.announce, conditions: {...state.conditions}, started: state.started !== false,
     requests: state.requests.map(q => ({...q})), journal: state.journal.map(e => ({...e})),
     log: state.journal.slice(-20).map(e => ({kind: e.kind, day: e.day, text: logLine(e)})),
     area, areaConditions: structuredClone(state.areaConditions ?? {}), here: hereOf(state, area),
@@ -390,8 +441,9 @@ export function createOverland(deps) {
     const destLoc = next.destRef?.id ? locs().find(l => l.id === next.destRef.id) : null;
     const state = {...next, total: totalActions(mods.bonus.actions), area: maskedName(area, next),
       destination: next.destRef ? (next.destRef.id ? maskedName(destLoc, next) : 'Other area') : '', proposalBy: next.proposal?.userId ?? '',
-      destKey: next.destRef?.id ? placeKey(destLoc, next) : '', travelPlaces: pubPlaces(next, locs()),
-      mods: normalizePubMods({conditions: next.conditions, party: pubPartyOf(mods)})}, parts = splitState(state);
+      destKey: next.destRef?.id ? placeKey(destLoc, next) : '', proposalKey: proposalKeyOf(next), destTerrain: publicTerrain(destLoc), travelPlaces: pubPlaces(next, locs()),
+      // F9: the levers reach players only once the GM has started the day; before that they are a GM-only draft.
+      mods: normalizePubMods({conditions: next.started === false ? {} : next.conditions, party: pubPartyOf(mods)})}, parts = splitState(state);
     const rawSecret = deps.readSecret();
     if (!same(rawSecret, parts.secret)) await deps.writeSecret(parts.secret);
     if (!same(deps.read(), parts.public)) await deps.write(parts.public);
@@ -432,6 +484,7 @@ export function createOverland(deps) {
       requireView();
       if (!ACTIONS[action]) throw new Error(`Unknown action "${action}". Use one of: ${Object.keys(ACTIONS).join(', ')}.`);
       const pub = normalizePublic(deps.read());
+      if (pub.started === false) throw new Error(NOT_STARTED);
       if (pub.pathfinder && pub.pathfinder !== meId()) throw new Error(onlyMessage(nameOfUser(pub.pathfinder)));
       if (pub.used >= pub.total) throw new Error('No actions left today.');
       if (!deps.sendDeclare) throw new Error('Travel is unavailable.');
@@ -443,7 +496,10 @@ export function createOverland(deps) {
       requireGM();
       if (!access(user)) throw new Error(HIDDEN);
       if (!enabled()) throw new Error('Travel is not open to players.');
-      return serial(async () => { await commit(addRequest({...stored(), pathfinderName: nameOfUser(stored().pathfinder)}, user, action)); return {requested: true}; });
+      // F2: a request carries the same label as the Pathfinder row (the character's name, else the user's), so the request, the journal's "Asked by" and the
+      // proposal all name the same person. Cards written before keep the text they had.
+      const asker = {...user, name: nameOfUser(user?.id) || user?.name || ''};
+      return serial(async () => { await commit(addRequest({...stored(), pathfinderName: nameOfUser(stored().pathfinder)}, asker, action)); return {requested: true}; });
     },
     /**
      * 0.49.0, the Pathfinder only (a player's client): proposes the day's destination from the places they can see; the GM confirms. Resolves {contract, proposed: true}.
@@ -586,6 +642,8 @@ export function createOverland(deps) {
       requireGM();
       return serial(async () => { const s = stored(), before = JSON.stringify(deps.read()); await commit(s); return JSON.stringify(deps.read()) !== before; });
     },
+    /** GM (F9): publishes the drafted levels in play and lets players ask. Safe to call again. New day returns to the draft. */
+    startDay: () => edit(s => ({...s, started: true})),
     dismiss: userId => edit(s => takeRequest(s, userId).state),
     undo: () => edit(undo),
     newDay: () => edit(newDay),
@@ -605,8 +663,10 @@ export function createOverland(deps) {
         const plan = planMigration(deps.read(), deps.readSecret()), next = {...plan.public, ...plan.secret};
         const before = stored();
         if (!plan.changed) {
-          if (before.total !== totalActions(party(before).bonus.actions)) await commit(before);
-          return {moved: false, journal: before.journal.length};
+          // F9: a GM-only store saved before the draft step has no `started`: it is written as started (re-runnable; a no-op once the key is there).
+          const raw = obj(deps.readSecret()), needsStart = hasSecret(raw) && !('started' in raw);
+          if (needsStart || before.total !== totalActions(party(before).bonus.actions)) await commit(before);
+          return {moved: false, journal: before.journal.length, ...(needsStart ? {started: true} : {})};
         }
         await commit(next);
         return {moved: true, journal: next.journal.length};

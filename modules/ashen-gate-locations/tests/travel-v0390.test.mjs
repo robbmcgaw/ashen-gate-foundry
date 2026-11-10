@@ -18,7 +18,7 @@ const actor = items => ({name: '[TEST] Ana', type: 'character', hasPlayerOwner: 
 const PIA = {id: 'p1', name: '[TEST] Pia', isGM: false, active: true};
 const CALEB = {id: 'p2', name: '[TEST] Caleb', isGM: false, active: true};
 const SECRET_WORDS = /mounted|announce|guidance|partyModifiers|rows|sources|override|\[TEST\] Ana|PERK-TEST/i;   // 0.49.0: the levels and totals players may read are named in `mods`
-const PUB_KEYS = ['area', 'day', 'destination', 'journal', 'mods', 'pathfinder', 'proposalBy', 'requests', 'total', 'used'];
+const PUB_KEYS = ['area', 'day', 'destination', 'journal', 'mods', 'pathfinder', 'proposalBy', 'requests', 'started', 'total', 'used'];
 
 /**
  * One world with two clients over the same stores: `gmSvc` and `playerSvc`. The GM-only store refuses anyone but the GM, like store.mjs does.
@@ -70,14 +70,14 @@ test('the party bonus (capped) raises the total; the public total follows it', a
   assert.equal(world.pub.total, 5);
   assert.deepEqual([playerSvc.publicState().total, playerSvc.publicState().left], [5, 4]);
 });
-test('New day resets the actions, adds one to the day, clears the conditions and keeps the journal and waiting requests', async () => {
+test('New day resets the actions, adds one to the day, clears the conditions and keeps the journal; waiting requests are cleared (F6)', async () => {
   const {gmSvc, playerSvc, world} = boot();
   await gmSvc.setCondition('harsh-weather', 3); await gmSvc.act('travel', {text: 'Day one.'});
   await playerSvc.declare('scout');
   const st = await gmSvc.newDay();
   assert.deepEqual([st.day, st.used, st.left], [2, 0, 3]);
   assert.equal(st.conditions['harsh-weather'], 0); assert.equal(world.sec.conditions['harsh-weather'], 0);
-  assert.equal(st.journal.length, 1); assert.equal(st.requests.length, 1);
+  assert.equal(st.journal.length, 1); assert.equal(st.requests.length, 0);
   await assert.rejects(gmSvc.undo(), /Nothing to undo today/, 'yesterday\'s card cannot be undone');
   await gmSvc.act('explore', {text: 'Day two.'});
   assert.deepEqual(gmSvc.state().journal.map(e => e.day), [1, 2]);
@@ -118,7 +118,7 @@ test('resolve with no actions left keeps the request; declare is refused when no
   for (let i = 0; i < 3; i++) await gmSvc.act('travel');
   await assert.rejects(playerSvc.declare('scout'), /No actions left/);
   await assert.rejects(gmSvc.receiveDeclare(PIA, 'scout'), /No actions left/);
-  await gmSvc.newDay(); await playerSvc.declare('scout');
+  await gmSvc.newDay(); await gmSvc.startDay(); await playerSvc.declare('scout');
   for (let i = 0; i < 3; i++) await gmSvc.act('travel');
   await assert.rejects(gmSvc.resolve('p1'), /No actions left/);
   assert.equal(gmSvc.state().requests.length, 1);
@@ -150,10 +150,10 @@ test('GM only: every read and write other than publicState and declare refuses a
   assert.throws(() => playerApi.overland.state(), /Only the GM/); assert.throws(() => playerApi.overland.partyModifiers(), /Only the GM/);
   assert.throws(() => playerSvc.state(), /Only the GM/); assert.throws(() => playerSvc.partyModifiers(), /Only the GM/);
   for (const [fn, a, b] of [['act', 'travel'], ['resolve', 'p1'], ['dismiss', 'p1'], ['undo'], ['newDay'], ['setMounted', true], ['setAnnounce', true], ['setCondition', 'harsh-weather', 1],
-    ['editEntry', 'e1', 'x'], ['deleteEntry', 'e1'], ['clearJournal'], ['migrate'], ['receiveDeclare', PIA, 'travel'], ['resetDay', {day: 2}], ['setPathfinder', 'p1'], ['setDestination', 'LOC-X'], ['confirmProposal'], ['dismissProposal'], ['applyPlaceConditions'], ['syncPublic'], ['receivePropose', PIA, 'LOC-X']]) await assert.rejects(playerSvc[fn](a, b), /Only the GM/, fn);
+    ['editEntry', 'e1', 'x'], ['deleteEntry', 'e1'], ['clearJournal'], ['migrate'], ['receiveDeclare', PIA, 'travel'], ['resetDay', {day: 2}], ['setPathfinder', 'p1'], ['setDestination', 'LOC-X'], ['confirmProposal'], ['dismissProposal'], ['applyPlaceConditions'], ['syncPublic'], ['receivePropose', PIA, 'LOC-X'], ['startDay']]) await assert.rejects(playerSvc[fn](a, b), /Only the GM/, fn);
   assert.deepEqual([world.writes, world.secretWrites], [0, 0]);
   assert.equal(Object.isFrozen(playerApi.overland), true);
-  assert.deepEqual(Object.keys(playerApi.overland).sort(), ['applyPlaceConditions', 'confirmProposal', 'contract', 'declare', 'dismissProposal', 'partyModifiers', 'places', 'previewAction', 'propose', 'publicState', 'resetDay', 'resolveAction', 'setCondition', 'setDestination', 'setPathfinder', 'setTravelList', 'state', 'travelList']);
+  assert.deepEqual(Object.keys(playerApi.overland).sort(), ['applyPlaceConditions', 'confirmProposal', 'contract', 'declare', 'dismissProposal', 'partyModifiers', 'places', 'previewAction', 'propose', 'publicState', 'resetDay', 'resolveAction', 'setCondition', 'setDestination', 'setPathfinder', 'setTravelList', 'startDay', 'state', 'travelList']);
   const none = createApi({version: '0.39.0', isGM: () => true, playerAccessEnabled: () => true});
   assert.throws(() => none.overland.state(), /unavailable/); assert.throws(() => none.overland.publicState(), /unavailable/); await assert.rejects(none.overland.declare('travel'), /unavailable/);
 });
@@ -169,8 +169,8 @@ test('Travel for players on: publicState is allowed for a player and has exactly
   const {playerApi, gmSvc} = boot();
   await gmSvc.act('scout', {text: 'North.'});
   const ps = playerApi.overland.publicState();
-  assert.deepEqual(Object.keys(ps).sort(), ['area', 'canAsk', 'contract', 'day', 'destination', 'enabled', 'journal', 'left', 'modifiers', 'pathfinder', 'proposalBy', 'requests', 'total', 'used']);
-  assert.deepEqual(ps, {contract: 'ag-overland/1', enabled: true, area: '', destination: '', pathfinder: null, proposalBy: '', canAsk: true, modifiers: {conditions: [], bonuses: []}, day: 1, total: 3, used: 1, left: 2, requests: [], journal: [{id: 'e1', day: 1, kind: 'scout', text: 'North.', by: null}]});
+  assert.deepEqual(Object.keys(ps).sort(), ['area', 'canAsk', 'contract', 'costs', 'day', 'destination', 'enabled', 'journal', 'left', 'modifiers', 'pathfinder', 'proposalBy', 'requests', 'started', 'total', 'used']);
+  assert.deepEqual(ps, {contract: 'ag-overland/1', enabled: true, area: '', destination: '', pathfinder: null, proposalBy: '', canAsk: true, modifiers: {conditions: [], bonuses: []}, started: true, costs: {travel: {cost: 1, causes: [], protectedBy: 0, efficiencyUsed: 0, mayBeLess: false}, scout: {cost: 1, causes: [], protectedBy: 0, efficiencyUsed: 0, mayBeLess: false}, explore: {cost: 1, causes: [], protectedBy: 0, efficiencyUsed: 0, mayBeLess: false}}, day: 1, total: 3, used: 1, left: 2, requests: [], journal: [{id: 'e1', day: 1, kind: 'scout', text: 'North.', by: null}]});
   ps.journal[0].text = 'changed'; assert.equal(playerApi.overland.publicState().journal[0].text, 'North.', 'a copy');
 });
 
@@ -215,7 +215,7 @@ test('migration: moves severities, Mounted and Announce out of the public settin
   assert.deepEqual(await gmSvc.migrate(), {moved: true, journal: 2});
   assert.deepEqual(Object.keys(world.pub).sort(), PUB_KEYS);
   assert.doesNotMatch(JSON.stringify(world.pub), SECRET_WORDS);
-  assert.deepEqual(world.sec, {mounted: true, announce: true, areaConditions: {}, areaRef: null, destRef: null, proposal: null, moves: [], travelOn: false, travelList: [], conditions: {'harsh-weather': 3, 'hard-ground': 0, 'poor-visibility': 0, 'warped-paths': 1, 'blight-taint': 0, 'ashen-menace': 0}});
+  assert.deepEqual(world.sec, {mounted: true, announce: true, started: true, areaConditions: {}, areaRef: null, destRef: null, proposal: null, moves: [], travelOn: false, travelList: [], conditions: {'harsh-weather': 3, 'hard-ground': 0, 'poor-visibility': 0, 'warped-paths': 1, 'blight-taint': 0, 'ashen-menace': 0}});
   assert.deepEqual(world.pub.journal, [{id: 'old-1', day: 3, kind: 'travel', text: '', by: null}, {id: 'old-2', day: 4, kind: 'scout', text: '', by: null}]);
   assert.deepEqual([world.pub.day, world.pub.used], [4, 2]);
   const st = gmSvc.state();
@@ -300,7 +300,7 @@ const H = {esc: v => String(v).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt
 test('GM markup: Today (sub-tabs, buttons, levers, requests), Journal (day cards newest first) and Settings (GM only), one primary, no ids or kinds shown', async () => {
   const cloak = item('PERK-TEST-CLOAK', [mod('condition.mitigation', 2, {applies: {condition: 'harsh-weather'}})]);
   const {gmSvc, playerSvc, world} = boot({actors: [actor([cloak])]});
-  await gmSvc.act('travel', {text: 'Day one road.'}); await gmSvc.newDay(); await gmSvc.act('scout', {text: 'Smoke.\nTwo plumes.'}); await gmSvc.act('explore');
+  await gmSvc.act('travel', {text: 'Day one road.'}); await gmSvc.newDay(); await gmSvc.startDay(); await gmSvc.act('scout', {text: 'Smoke.\nTwo plumes.'}); await gmSvc.act('explore');
   await playerSvc.declare('travel'); await gmSvc.setCondition('harsh-weather', 3);
   const args = sub => ({state: gmSvc.state(), mods: gmSvc.partyModifiers(), gm: true, userId: 'gm', text: 'draft <b>', sub});
   const today = travelHtml(args('today'), H), journal = travelHtml(args('journal'), H), settings = travelHtml(args('settings'), H);
@@ -418,6 +418,14 @@ test('window: GM Setup has a Travel for players switch that saves with Save Chan
   await app.saveSetup(form(true)); assert.equal(w.settings.get('travelForPlayers'), true);
   assert.match(await appOf('setup')._renderHTML(), /id="agl-set-travel" checked>/);
   await app.saveSetup(form(false)); assert.equal(w.settings.get('travelForPlayers'), false);
+});
+test('window: GM Setup has the switch "Activating a place\'s scene marks the party there": on by default (no stored value), saved with Save Changes', async () => {
+  const w = await windowWorld({travel: false});
+  assert.match(await appOf('setup')._renderHTML(), /<input type="checkbox" id="agl-set-scene-active" checked> Activating a place&#39;s scene marks the party there|<input type="checkbox" id="agl-set-scene-active" checked> Activating a place's scene marks the party there/);
+  const form = on => ({querySelector: sel => ({'#agl-set-access': {checked: true}, '#agl-set-label': {value: 'Unknown place'}, '#agl-set-unknown': {value: ''}, '#agl-set-scene-active': {checked: on}})[sel] ?? null});
+  await appOf('setup').saveSetup(form(false)); assert.equal(w.settings.get('sceneMarksParty'), false);
+  assert.match(await appOf('setup')._renderHTML(), /id="agl-set-scene-active" > Activating/);
+  await appOf('setup').saveSetup(form(true)); assert.equal(w.settings.get('sceneMarksParty'), true);
 });
 test('window: GM buttons spend one action and add a card with the text; the text box empties; Resolve, Dismiss, Undo, New day… work; secrets land in the GM-only store', async () => {
   const w = await windowWorld({travel: true});

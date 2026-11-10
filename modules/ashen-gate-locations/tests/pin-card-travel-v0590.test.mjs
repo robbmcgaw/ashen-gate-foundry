@@ -11,9 +11,9 @@ const P = {isGM: false}, G = {isGM: true};
 
 test('the card shows Travel only when this user has a scene to go to; the label follows the count', () => {
   const one = cardHtml(buildCardView(P, view(loc('LOC-A')), {canOpenCodex: true, travel: 1}));
-  assert.match(one, /data-act="travel"[^>]*>.*Travel<\/button>/s);
+  assert.match(one, /data-act="travel"[^>]*>.*View scene<\/button>/s);
   assert.match(one, /data-act="travel"[\s\S]*data-act="codex"/, 'Travel sits before Open in Codex…');
-  assert.match(cardHtml(buildCardView(P, view(loc('LOC-A')), {canOpenCodex: true, travel: 2})), /Travel to scene…<\/button>/);
+  assert.match(cardHtml(buildCardView(P, view(loc('LOC-A')), {canOpenCodex: true, travel: 2})), /View scene…<\/button>/);
   for (const travel of [0, undefined, -1, 'x']) assert.equal(cardHtml(buildCardView(P, view(loc('LOC-A')), {canOpenCodex: true, travel})).includes('data-act="travel"'), false);
   const onlyTravel = cardHtml(buildCardView(P, view(loc('LOC-A')), {canOpenCodex: false, travel: 1}));
   assert.match(onlyTravel, /<div class="agl-card__foot">.*data-act="travel"/s, 'Travel alone still gets the footer');

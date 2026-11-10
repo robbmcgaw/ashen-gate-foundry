@@ -79,7 +79,7 @@ test('scenario: the pin card as GM, as a player and for a hidden place; Travel v
   let picked = null;
   const gmCard = cardFor(game, api, {choose: async scenes => { picked = scenes.map(s => s.name); return 'Scene.vault'; }});
   gmCard.card.open(gmCard.note, key);
-  assert.match(gmCard.card.element.innerHTML, /Travel to scene…<\/button>/, 'the GM gets every linked scene: three, so a choice');
+  assert.match(gmCard.card.element.innerHTML, /View scene…<\/button>/, 'the GM gets every linked scene: three, so a choice');
   await gmCard.click();
   assert.deepEqual(picked, ['[TEST] Crypt Level', '[TEST] Secret Vault', '[TEST] Town Square']);
   assert.deepEqual(calls, [['view', 'vault']]);
@@ -92,7 +92,7 @@ test('scenario: the pin card as GM, as a player and for a hidden place; Travel v
   let offered = null;
   const pCard = cardFor(game, api, {choose: async scenes => { offered = scenes.map(s => s.name); return 'Scene.crypt'; }});
   pCard.card.open(pCard.note, key);
-  assert.match(pCard.card.element.innerHTML, /Travel to scene…<\/button>/);
+  assert.match(pCard.card.element.innerHTML, /View scene…<\/button>/);
   await pCard.click();
   assert.deepEqual(offered, ['[TEST] Crypt Level', '[TEST] Town Square'], 'only switched-on scenes this player may view; the Vault is never named');
   assert.deepEqual(calls, [['view', 'crypt']]);
@@ -109,7 +109,7 @@ test('scenario: a place revealed mid-session gets Travel on the open card when t
   assert.equal(c.card.element.innerHTML.includes('data-act="travel"'), false, 'but offers no Travel');
   asGM(game); await api.setLocationState('LOC-TEST-HALL', 'revealed'); asPlayer(game);
   c.card.refresh();
-  assert.match(c.card.element.innerHTML, /data-act="travel"[^>]*>.*Travel<\/button>/s, 'one scene: plain Travel');
+  assert.match(c.card.element.innerHTML, /data-act="travel"[^>]*>.*View scene<\/button>/s, 'one scene: plain View scene');
   await c.click();
   assert.deepEqual(calls, [['view', 'town']]);
   asGM(game); await api.setLocationState('LOC-TEST-HALL', 'hidden'); asPlayer(game);
@@ -127,7 +127,7 @@ test('edge: a scene deleted after linking drops out; a stale Travel button warns
   delete SCENES.town;                     // the GM deletes the scene while the card is open
   await c.click();
   assert.deepEqual(calls, []);
-  assert.deepEqual(c.warned, ["Travel isn't available for that location."], 'never silent');
+  assert.deepEqual(c.warned, ["There's no scene to view for that location."], 'never silent');
   c.card.refresh();
   assert.equal(c.card.element.innerHTML.includes('data-act="travel"'), false, 'the next redraw drops the button');
   asGM(game);
