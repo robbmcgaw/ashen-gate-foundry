@@ -27,6 +27,7 @@ import {overland, ACTIONS as ACTION_NAMES} from './overland.mjs';
 import {testPlayerIds} from './ag-test-players.mjs';
 import {travelHtml, travelListHtml, previewAfterRefusal, NEW_DAY_TEXT} from './overland-view.mjs';
 import {listGroups} from './travel-places.mjs';
+import {SCENE_MARKS_SETTING} from './scene-party.mjs';
 import {resetDayDialog} from './overland-reset.mjs';
 import {namesForUsers} from './who-names.mjs';
 import {OVERLAND_CONDITIONS, effectiveLocationConditions} from './overland-conditions.mjs';
@@ -127,6 +128,8 @@ const STATE_HINTS = {
 };
 const hereNow = v => v?.active ? '<span class="ag-badge ag-badge--ok agl-active"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Here now</span>' : '';
 const travelAuto = () => { try { return game.settings.get(MODULE_ID, 'travelAutoConditions') === true; } catch { return false; } };
+/** Robb's Q3: does activating a place's scene mark the party there? On by default. */
+const sceneMarks = () => { try { return game.settings.get(MODULE_ID, SCENE_MARKS_SETTING) !== false; } catch { return true; } };
 const travelForPlayers = () => { try { return game.settings.get(MODULE_ID, 'travelForPlayers') === true; } catch { return false; } };
 const peopleForPlayers = () => { try { return game.settings.get(MODULE_ID, 'peopleForPlayers') !== false; } catch { return true; } };
 const thingsForPlayers = () => { try { return game.settings.get(MODULE_ID, 'thingsForPlayers') !== false; } catch { return true; } };
@@ -1652,6 +1655,9 @@ export class LocationsApp extends Base {
         <p class="agl-hint">Shows players the Travel tab: the day, the destination, the party's modifiers, buttons to ask for an action and the journal. Off by default. Players never see your guidance, overrides or settings.</p>
         <label class="ag-field ag-field--inline agl-switch"><input type="checkbox" id="agl-set-travel-auto" ${travelAuto() ? 'checked' : ''}> Apply a place's saved conditions automatically</label>
         <p class="agl-hint">Off by default: you set the six conditions yourself on Travel, and <em>Apply conditions from</em> copies a place's saved ones when you want. On: setting the destination or moving the party applies them.</p></section>
+      <section class="ag-card"><h3>Active place</h3>
+        <label class="ag-field ag-field--inline agl-switch"><input type="checkbox" id="agl-set-scene-active" ${sceneMarks() ? 'checked' : ''}> Activating a place's scene marks the party there</label>
+        <p class="agl-hint">On by default. When you activate a Scene that is one of a place's linked scenes, that place becomes <em>Active</em> ("Your party is here") and the place that was Active is cleared. Viewing a scene (View scene) never changes it. A scene linked to several places changes nothing and you get a note naming them; a Hidden place is not marked. Travel's <em>Party is in</em> is separate.</p></section>
       <section class="ag-card"><h3>Unidentified Pins</h3>
         <div class="ag-field agl-field"><label for="agl-set-label">Default unidentified label</label><input id="agl-set-label" type="text" value="${esc(setting('unidentifiedLabel', DEFAULT_UNIDENTIFIED_LABEL))}"></div>
         <div class="ag-field agl-field"><label for="agl-set-unknown">Default unidentified pin image</label><div class="agl-field__row"><input id="agl-set-unknown" type="text" value="${esc(setting('unknownPinImage', ''))}" placeholder="${PIN_DEFAULTS.unidentifiedImg}">${btn('browse-setup', '', {icon: 'fa-solid fa-folder-open', title: 'Browse for the default pin image'})}</div></div>
@@ -1786,6 +1792,8 @@ export class LocationsApp extends Base {
     if (root?.querySelector('#agl-set-travel') && travelOn !== travelForPlayers()) await game.settings.set(MODULE_ID, 'travelForPlayers', travelOn);
     const autoOn = root?.querySelector('#agl-set-travel-auto')?.checked === true;
     if (root?.querySelector('#agl-set-travel-auto') && autoOn !== travelAuto()) await game.settings.set(MODULE_ID, 'travelAutoConditions', autoOn);
+    const marksOn = root?.querySelector('#agl-set-scene-active')?.checked === true;
+    if (root?.querySelector('#agl-set-scene-active') && marksOn !== sceneMarks()) await game.settings.set(MODULE_ID, SCENE_MARKS_SETTING, marksOn);
     ui.notifications.info('Saved GM Setup.');
     await this.render();
     return true;

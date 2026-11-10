@@ -16,6 +16,7 @@ import {registerPinTravel, travel as travelToPlace, travelCount as placeTravelCo
 import {confirmPlacement} from './pin-verify.mjs';
 import {createCanvasDrop} from './canvas-drop.mjs';
 import {createOverland, useOverland, overland as travelService} from './overland.mjs';
+import {createSceneParty, SCENE_MARKS_SETTING} from './scene-party.mjs';
 import {createTravelChannel} from './overland-socket.mjs';
 import {createEmbed, EMBED_MODES, EMBED_CONTRACT} from './embed.mjs';
 import {isTestPlayer} from './ag-test-players.mjs';
@@ -204,6 +205,10 @@ Hooks.once('init', () => {
   game.settings.register(MODULE_ID, 'travelAutoConditions', {
     name: 'Codex — Apply place conditions automatically', scope: 'world', config: false, type: Boolean, default: false, restricted: true
   });
+  // Robb's Q3: activating a Scene linked to a place marks the party there (scene-party.mjs). GM Setup switch, on by default.
+  game.settings.register(MODULE_ID, SCENE_MARKS_SETTING, {
+    name: 'Codex — Activating a place\'s scene marks the party there', scope: 'world', config: false, type: Boolean, default: true, restricted: true
+  });
   // 0.57.0: what double-clicking a pin opens, per user (this browser). Its control is the Codex options window in Configure Settings.
   game.settings.register(MODULE_ID, PIN_OPENS_SETTING, {
     name: 'Codex — Double-clicking a pin opens', hint: 'The location card, or the Codex.', scope: 'client', config: false, type: String, default: PIN_OPENS_DEFAULT, choices: PIN_OPENS
@@ -323,6 +328,15 @@ Hooks.once('ready', () => {
   active.check(); // starting set; no event
   console.info(`${MODULE_ID} | ${VERSION} ready`);
 });
+
+// Robb's Q3: when the GM activates a Scene linked to one place, that place becomes the Active "party is here" place (the others are cleared). Activation only
+// (Scene#view never updates the Scene), the primary GM's client only, and only while the GM Setup switch is on. Travel's "Party is in" is not touched.
+const sceneParty = createSceneParty({
+  isPrimaryGM: () => isGM() && (game.users?.activeGM?.isSelf ?? true),
+  enabled: () => { try { return game.settings.get(MODULE_ID, SCENE_MARKS_SETTING) !== false; } catch { return true; } },
+  readAll, writeAll, notify: text => ui.notifications?.warn(text), log: text => console.info(`${MODULE_ID} | ${text}`)
+});
+Hooks.on('updateScene', (scene, changes) => { sceneParty.onUpdateScene(scene, changes).catch(err => console.warn(`${MODULE_ID} |`, err)); });
 
 // Player-facing viewer in the shared Actors group; GM-only launcher in the Scenes sidebar (Foundry shows that tab to GMs only).
 Hooks.on('renderActorDirectory', (app, html) => attachActorsLauncher(app, html));

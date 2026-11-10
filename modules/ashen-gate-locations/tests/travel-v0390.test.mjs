@@ -419,6 +419,14 @@ test('window: GM Setup has a Travel for players switch that saves with Save Chan
   assert.match(await appOf('setup')._renderHTML(), /id="agl-set-travel" checked>/);
   await app.saveSetup(form(false)); assert.equal(w.settings.get('travelForPlayers'), false);
 });
+test('window: GM Setup has the switch "Activating a place\'s scene marks the party there": on by default (no stored value), saved with Save Changes', async () => {
+  const w = await windowWorld({travel: false});
+  assert.match(await appOf('setup')._renderHTML(), /<input type="checkbox" id="agl-set-scene-active" checked> Activating a place&#39;s scene marks the party there|<input type="checkbox" id="agl-set-scene-active" checked> Activating a place's scene marks the party there/);
+  const form = on => ({querySelector: sel => ({'#agl-set-access': {checked: true}, '#agl-set-label': {value: 'Unknown place'}, '#agl-set-unknown': {value: ''}, '#agl-set-scene-active': {checked: on}})[sel] ?? null});
+  await appOf('setup').saveSetup(form(false)); assert.equal(w.settings.get('sceneMarksParty'), false);
+  assert.match(await appOf('setup')._renderHTML(), /id="agl-set-scene-active" > Activating/);
+  await appOf('setup').saveSetup(form(true)); assert.equal(w.settings.get('sceneMarksParty'), true);
+});
 test('window: GM buttons spend one action and add a card with the text; the text box empties; Resolve, Dismiss, Undo, New day… work; secrets land in the GM-only store', async () => {
   const w = await windowWorld({travel: true});
   const app = appOf('travel');
