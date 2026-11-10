@@ -26,9 +26,10 @@ export function makeTable({access = true, testPlayers = [], gifts = null, source
     const socket = {emit(event, msg, {recipients} = {}) {
       void Promise.resolve().then(async () => { for (const id of recipients ?? []) if (users.get(id)?.active !== false) await clients.get(id)?.channel.onSocket(structuredClone(msg), user.id); });
     }};
-    const channel = createChannel({users, currentUser: () => user, isPrimaryGM: () => user.isGM && user.id === [...users].find(u => u.isGM && u.active)?.id, socket, handle: (action, who, payload) => c.service.perform(action, who, payload), onPush: (kind, payload) => pushes.push({kind, payload}), timeout: 200, randomId: (() => { let n = 0; return () => `${user.id}-${++n}`; })()});
+    const isPrimaryGM = () => user.isGM && user.id === [...users].find(u => u.isGM && u.active)?.id;
+    const channel = createChannel({users, currentUser: () => user, isPrimaryGM, socket, handle: (action, who, payload) => c.service.perform(action, who, payload), onPush: (kind, payload) => pushes.push({kind, payload}), timeout: 200, randomId: (() => { let n = 0; return () => `${user.id}-${++n}`; })()});
     const service = createService({
-      user: () => user, now: () => ++clock,
+      user: () => user, now: () => ++clock, isPrimaryGM, primaryGMName: () => [...users].find(u => u.isGM && u.active)?.name ?? null,
       settings: {get: key => settings[key], set: async (key, value) => { settings[key] = structuredClone(value); }},
       actorInfo: id => (ACTORS[id] ? {name: ACTORS[id].name, img: ACTORS[id].img} : null),
       isOwner: (userId, actorId) => userId === 'gm1' || (ACTORS[actorId]?.owners ?? []).includes(userId),

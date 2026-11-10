@@ -2,7 +2,8 @@
 export const helpHtml = () => `<div class="agdt-help">
 <details open><summary>What it does</summary>
 <p>The GM sets aside time between adventures. Players fill their character's days with activities. The GM answers each request and hands out results.</p>
-<p>A downtime has one slot per day (or the slot name the GM chose).</p></details>
+<p>A downtime has one slot per day (or the slot name the GM chose).</p>
+<p><strong>GM:</strong> one GM runs Downtime. With a second GM connected, only Foundry's active GM can change it; the other is told so and nothing changes.</p></details>
 
 <details><summary>Plan your downtime</summary>
 <ol><li>On the <strong>Downtime</strong> tab, choose an <strong>Activity</strong> and the first day.</li>

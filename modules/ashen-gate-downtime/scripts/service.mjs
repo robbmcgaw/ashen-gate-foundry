@@ -11,6 +11,8 @@
  *   gifts (optional, GM client): {findItem(line), giveItem(actorId, line, grantKey) -> {already}, payCharacter(actorId, gp), fund: {available(), pay(gp, reason)}},
  *   playerIds() -> [non-GM user ids] (optional: who is told when the camp opens or closes; defaults to the owners of the characters in the downtime)
  *   sources (optional, sources.mjs): the Profession Ledger and dnd5e for the standard activities; without it they take free text
+ *   isPrimaryGM() (optional, default true): whether this client is the GM client that writes. Only one GM writes Downtime (Robb, Q10):
+ *     a second GM's changes are refused with a plain sentence, never routed. primaryGMName() names the GM who writes.
  * }
  */
 import {assertGM, refuse, DowntimeRefusal} from './guards.mjs';
@@ -64,9 +66,17 @@ export function createService(deps) {
   // ---------- GM only ----------
   /** GM methods always return a promise; a non-GM gets a rejection before anything is read or written. */
   const guard = fn => async (...args) => { assertGM(me()); return fn(...args); };
+  /** Only one GM client writes (the primary GM, Foundry's active GM). Another GM is refused before anything changes. */
+  const primaryOrRefuse = () => {
+    if (!gm() || typeof deps.isPrimaryGM !== 'function' || deps.isPrimaryGM() !== false) return;
+    const name = deps.primaryGMName?.();
+    refuse(`${name ? `${name} is` : 'Another GM is'} running Downtime, and only one GM can change it. Ask them, or wait until they leave. Nothing was changed.`);
+  };
+  /** GM methods that change anything: the GM check, then the one-writer check. */
+  const write = fn => guard((...args) => { primaryOrRefuse(); return fn(...args); });
 
   const gmConfig = guard(() => config());
-  const saveConfig = guard(patch => serial(async () => {
+  const saveConfig = write(patch => serial(async () => {
     if (!plain(patch)) refuse('Settings must be an object.');
     const cur = config();
     const next = {...cur, ...patch, intervals: {...cur.intervals, ...(patch.intervals ?? {})}, scribing: {...cur.scribing, ...(patch.scribing ?? {})}, outcomes: {...cur.outcomes, ...(patch.outcomes ?? {})}, camp: {...cur.camp, ...(patch.camp ?? {})}};
@@ -77,7 +87,7 @@ export function createService(deps) {
   }));
 
   /** Adds the four generic starter activities the first time a GM opens Downtime. A deleted starter does not come back. */
-  const seedLibrary = guard(() => serial(async () => {
+  const seedLibrary = write(() => serial(async () => {
     const lib = storedLibrary();
     if (lib.seeded) return false;
     for (const rec of STARTER_ACTIVITIES) if (!lib.activities[rec.id]) lib.activities[rec.id] = normalizeActivity(rec);
@@ -86,7 +96,7 @@ export function createService(deps) {
     return true;
   }));
 
-  const saveActivity = guard(rec => serial(async () => {
+  const saveActivity = write(rec => serial(async () => {
     const problems = validateActivity(rec);
     if (problems.length) refuse(problems[0]);
     if (registered.has(rec.id)) refuse('Another module registered that activity; it cannot be edited here.');
@@ -96,7 +106,7 @@ export function createService(deps) {
     return lib.activities[rec.id];
   }));
 
-  const deleteActivity = guard(id => serial(async () => {
+  const deleteActivity = write(id => serial(async () => {
     const lib = storedLibrary();
     if (!lib.activities[id]) refuse('That activity does not exist.');
     const state = readState();
@@ -108,7 +118,7 @@ export function createService(deps) {
   }));
 
   const previewImport = guard(data => planImport(data, storedLibrary().activities));
-  const applyImport = guard(data => serial(async () => {
+  const applyImport = write(data => serial(async () => {
     const lib = storedLibrary();
     const plan = planImport(data, lib.activities);
     if (!plan.ok) refuse(plan.errors[0]);
@@ -118,8 +128,8 @@ export function createService(deps) {
     return plan.items;
   }));
 
-  const createPeriod = guard(input => mutate((s, e) => ops.createPeriod(s, input, e)).then(p => clone(p)));
-  const updatePeriod = guard(patch => mutate((s, e) => ops.updatePeriod(s, patch, e)).then(p => clone(p)));
+  const createPeriod = write(input => mutate((s, e) => ops.createPeriod(s, input, e)).then(p => clone(p)));
+  const updatePeriod = write(patch => mutate((s, e) => ops.updatePeriod(s, patch, e)).then(p => clone(p)));
   /** Everyone who may see the camp: every player with access (not only the characters in this downtime), so a late joiner is covered too. */
   const campAudience = () => {
     const p = ops.activePeriod(readState());
@@ -131,7 +141,7 @@ export function createService(deps) {
    * GM only: present the downtime (first press) and, when a campsite picture is set and the GM did not turn it off, open the camp on every
    * screen. Pressing it again on a presented downtime brings the camp back up for players who left it. opts.openCamp overrides the GM Setup tick.
    */
-  const presentPeriod = guard(async (opts = {}) => {
+  const presentPeriod = write(async (opts = {}) => {
     const cur = ops.activePeriod(readState());
     const wantCamp = (plain(opts) && typeof opts.openCamp === 'boolean' ? opts.openCamp : config().camp.autoOpen) && Boolean(config().camp.image);
     if (cur?.status === 'presented' && !wantCamp) refuse('This downtime has already been presented.');
@@ -151,7 +161,7 @@ export function createService(deps) {
     return p;
   };
   /** GM only: open or close the camp for the table. Players are told at once over the socket; the flag is what a reload or a late joiner reads. */
-  const setCampOpen = guard(async open => {
+  const setCampOpen = write(async open => {
     if (open === false && readState().camp.open) await setLobbyNow(false);
     const p = ops.activePeriod(readState());
     if (open === false && !p) return false;
@@ -163,35 +173,35 @@ export function createService(deps) {
     return camp;
   };
   /** GM only: opens the quiet camp on every player's screen without a presented downtime. No period is created or presented. */
-  const bringToCamp = guard(() => setLobbyNow(true).then(c => c.open));
-  const closePeriod = guard(async () => {
+  const bringToCamp = write(() => setLobbyNow(true).then(c => c.open));
+  const closePeriod = write(async () => {
     const was = ops.activePeriod(readState())?.campOpen === true;
     const p = await mutate((s, e) => ops.closePeriod(s, e));
     if (was) pushCamp(false, p);
     return clone(p);
   });
-  const approve = guard((id, adj) => mutate((s, e) => ops.approveRequest(s, id, adj, e)).then(r => clone(r)));
-  const adjust = guard((id, adj) => mutate((s, e) => ops.adjustRequest(s, id, adj, e)).then(r => clone(r)));
-  const reject = guard((id, adj) => mutate((s, e) => ops.rejectRequest(s, id, adj, e)).then(r => clone(r)));
-  const allowReroll = guard(id => mutate(s => ops.allowReroll(s, id)).then(r => clone(r)));
+  const approve = write((id, adj) => mutate((s, e) => ops.approveRequest(s, id, adj, e)).then(r => clone(r)));
+  const adjust = write((id, adj) => mutate((s, e) => ops.adjustRequest(s, id, adj, e)).then(r => clone(r)));
+  const reject = write((id, adj) => mutate((s, e) => ops.rejectRequest(s, id, adj, e)).then(r => clone(r)));
+  const allowReroll = write(id => mutate(s => ops.allowReroll(s, id)).then(r => clone(r)));
 
   // ---------- done picking (GM) ----------
   /**
    * GM only: marks a character as done picking. Their plan locks for the rest of the period, and the owners' clients are told to send the
    * plan they hold (it lives only there) for the GM to answer, exactly as if the player had pressed Submit to GM. An empty plan just locks.
    */
-  const lockCharacter = guard(async actorId => {
+  const lockCharacter = write(async actorId => {
     const p = await mutate((s, e) => ops.setLock(s, actorId, true, e));
     deps.channel.push('lock', {actorId, periodId: p.id, name: deps.actorInfo(actorId)?.name ?? ''}, deps.ownerIds(actorId));
     return true;
   });
-  const unlockCharacter = guard(async actorId => {
+  const unlockCharacter = write(async actorId => {
     const p = await mutate((s, e) => ops.setLock(s, actorId, false, e));
     deps.channel.push('unlock', {actorId, periodId: p.id}, deps.ownerIds(actorId));
     return true;
   });
   /** GM only: empties the Downtime log. Periods, requests, plans, locks and results are untouched. */
-  const clearLog = guard(() => mutate(s => ops.clearLog(s)));
+  const clearLog = write(() => mutate(s => ops.clearLog(s)));
 
   // ---------- the standard activities' result step (GM) ----------
   const resultRequest = id => {
@@ -206,7 +216,7 @@ export function createService(deps) {
     return out;
   };
   /** Runs the Ledger's craft for the request's recipe (its dialog, materials, item and XP are the Ledger's). Resolves {ok, message}. */
-  const craftNow = guard(id => queued(async () => {
+  const craftNow = write(id => queued(async () => {
     const r = resultRequest(id);
     if (!r.inputs?.recipeId) refuse('This request has no recipe to craft.');
     if (r.actions?.crafted) refuse('This has already been crafted.');
@@ -218,7 +228,7 @@ export function createService(deps) {
     if (!r.inputs?.professionId) refuse('This request has no profession.');
     return deps.sources?.professionRecipes ? deps.sources.professionRecipes(r.inputs.professionId) : [];
   });
-  const giveRecipe = guard((id, recipeId) => queued(async () => {
+  const giveRecipe = write((id, recipeId) => queued(async () => {
     const r = resultRequest(id);
     if (!r.inputs?.professionId) refuse('This request has no profession.');
     if (r.check?.success !== true) refuse('A recipe can only be given when the check succeeded.');
@@ -228,7 +238,7 @@ export function createService(deps) {
     if (!pick) refuse('Choose a recipe of this profession.');
     return act(id, () => deps.sources.giveRecipe(r.actorId, recipeId), () => ({recipe: pick.name}));
   }));
-  const awardXp = guard((id, amount) => queued(async () => {
+  const awardXp = write((id, amount) => queued(async () => {
     const r = resultRequest(id);
     if (!r.inputs?.professionId) refuse('This request has no profession.');
     if (r.actions?.xp) refuse('XP has already been awarded for this request.');
@@ -241,7 +251,7 @@ export function createService(deps) {
    * scroll must still be in the inventory before the spell is added; if the spell went on but the scroll could not be used up, pressing again
    * only uses up the scroll.
    */
-  const addSpell = guard(id => queued(async () => {
+  const addSpell = write(id => queued(async () => {
     const r = resultRequest(id);
     if (!r.inputs?.spellUuid) refuse('This request has no spell to add.');
     const scroll = r.inputs.useScroll === true && Boolean(r.inputs.scrollId);
@@ -257,7 +267,7 @@ export function createService(deps) {
     const used = await act(id, () => deps.sources.useScroll(r.actorId, r.inputs.scrollId), () => ({scroll: true}));
     return {ok: used.ok, message: [added.message, used.message].filter(Boolean).join(' ')};
   }));
-  const resolve = guard(async (id, input) => {
+  const resolve = write(async (id, input) => {
     const r = await mutate((s, e) => ops.resolveRequest(s, id, input, e));
     const e = env();
     for (const fn of [...listeners]) { try { fn({requestId: r.id, periodId: r.periodId, actorId: r.actorId, activityId: r.activityId, status: r.status}); } catch (err) { console.warn('ashen-gate-downtime | onResolved listener failed', err); } }
@@ -302,14 +312,14 @@ export function createService(deps) {
    * owner, never to other players). Releasing is safe to repeat: a released result is skipped and a line already given is never given twice.
    * The plain per-line report of what was and was not given is in lastDelivery().
    */
-  const release = guard(async ids => {
+  const release = write(async ids => {
     const released = await mutate((s, e) => ops.releaseResults(s, ids, e));
     lastReport = await deliverIds(released.map(r => r.id));
     for (const r of released) pushResult(freshRequest(r.id));
     return released.map(r => r.id);
   });
   /** GM only: try again to give what is outstanding on released results (all of them, or the given request ids). */
-  const deliver = guard(async ids => {
+  const deliver = write(async ids => {
     const all = Object.values(readState().periods).flatMap(p => Object.values(p.requests)).filter(r => r.status === 'resolved' && r.result.released && hasOutstanding(r.result)).map(r => r.id);
     const want = Array.isArray(ids) ? ids.filter(id => all.includes(id)) : all;
     lastReport = await deliverIds(want);
@@ -400,7 +410,7 @@ export function createService(deps) {
 
   const route = async (action, payload) => {
     const user = me();
-    if (user.isGM) return perform(action, user, payload);
+    if (user.isGM) { if (action !== 'options') primaryOrRefuse(); return perform(action, user, payload); }
     accessOrRefuse(user);
     return deps.channel.ask(action, payload);
   };
@@ -423,6 +433,7 @@ export function createService(deps) {
    */
   async function roll(requestId, {choice = null} = {}) {
     const user = me(), m = model();
+    if (user.isGM) primaryOrRefuse();
     const r = [...m.queue, ...m.characters.flatMap(c => c.requests)].find(x => x.id === requestId);
     if (!r) refuse('That request no longer exists.');
     if (!r.check || r.status !== 'approved') refuse('This request has no check to roll yet.');
@@ -472,6 +483,8 @@ export function createService(deps) {
   return {
     perform, model, config, library, libraryProblems, getPeriod, getBudget, registerActivity, onResolved,
     request, cancel, announce, charge, options, roll, checkChoices, standardAvailable: () => typeof deps.sources?.options === 'function',
+    /** True when this client may change Downtime: a player (through the GM), or the GM client that writes. */
+    canWrite: () => !gm() || typeof deps.isPrimaryGM !== 'function' || deps.isPrimaryGM() !== false,
     lockCharacter, unlockCharacter, clearLog, bringToCamp, allowReroll, craftNow, recipeChoices, giveRecipe, awardXp, addSpell,
     gmConfig, saveConfig, seedLibrary, saveActivity, deleteActivity, previewImport, applyImport,
     createPeriod, updatePeriod, presentPeriod, setCampOpen, closePeriod, approve, adjust, reject, resolve, release, deliver, lastDelivery: guard(async () => structuredClone(lastReport)), listRequests,

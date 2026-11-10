@@ -128,7 +128,7 @@ Hooks.once('ready', () => {
   });
   game.socket?.on?.(SOCKET, (msg, senderId) => { channel.onSocket(msg, senderId).catch(err => console.warn(`${MODULE_ID} |`, err)); });
   service = createService({
-    user: () => game.user, now: () => Date.now(),
+    user: () => game.user, now: () => Date.now(), isPrimaryGM, primaryGMName: () => game.users?.activeGM?.name ?? null,
     settings: {get: key => game.settings.get(MODULE_ID, key), set: (key, value) => game.settings.set(MODULE_ID, key, value)},
     actorInfo: id => { const a = game.actors?.get(id); return a ? {name: a.name, img: a.img} : null; },
     isOwner, playerAccessFor,
@@ -141,7 +141,7 @@ Hooks.once('ready', () => {
     postChat: (html, alias, opts = {}) => ChatMessage.create({content: html, speaker: {alias}, ...(Array.isArray(opts.whisper) && opts.whisper.length ? {whisper: opts.whisper} : {})}),
   });
   mod.api = createApi({service, open, openCamp, game});
-  if (game.user.isGM) service.seedLibrary().catch(err => console.warn(`${MODULE_ID} | could not add the starter activities`, err));
+  if (game.user.isGM && isPrimaryGM()) service.seedLibrary().catch(err => console.warn(`${MODULE_ID} | could not add the starter activities`, err));
   const d = globalThis.ui?.actors;
   if (d?.element) mountDowntimeLauncher(d, d.element, {visible: playerAccessAllowed(game, MODULE_ID), onOpen: () => open().catch(err => notify(err.message, 'warn'))});
   // The Dock may have announced itself before this hook ran; registering twice just replaces the entry.

@@ -67,6 +67,10 @@ Four activities are added the first time the GM opens the module: **Crafting**, 
 
 `gm`-only service methods added in 0.5.0: `lockCharacter`, `unlockCharacter`, `clearLog`, `bringToCamp`, `allowReroll`, `craftNow`, `recipeChoices`, `giveRecipe`, `awardXp`, `addSpell`. Every GM method refuses a non-GM in the data layer before reading or changing anything. A player's own actions (request, cancel, announce) go to the GM's client over the module socket, which re-checks the sender, Player Access, ownership and the rules. `api.extensions.extendedGathering` is a reserved name for a possible later feature (gathering during an Extended period); nothing registers there yet.
 
+## One GM writes
+
+Downtime is written by one GM client: Foundry's active GM (`game.users.activeGM`). A second GM can read everything, but every change they make (approve, write a result, release, GM Setup, the camp, …) is refused in the service with a plain sentence naming the GM who writes, and nothing is written. When that GM leaves, the next active GM writes. Players' requests always go to that one client.
+
 ## State
 
 World settings (GM write, readable by every client like other Ashen Gate state): `state` (periods, requests, log), `library` (activities), `config` (GM Setup). Nothing is stored on Actors. Nothing campaign-specific ships with the module.

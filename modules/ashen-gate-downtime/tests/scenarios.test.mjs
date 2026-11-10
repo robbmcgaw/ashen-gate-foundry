@@ -277,21 +277,34 @@ test('scenario: a player offline at release gets no pop-up but finds the result 
   assert.match(camp.html(), /Result ready/);
 });
 
-test('scenario: two GMs: only the primary GM answers players, the second GM\'s own actions work, and a player request is written once', async () => {
-  const {t} = await table({secondGM: true});
+test('scenario: two GMs: only the primary GM answers players and writes; the second GM is refused with a plain message (Q10)', async () => {
+  const {t, sources} = await table({secondGM: true});
   const r = await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-WORKING', start: 1, span: 2});
   assert.equal(t.gm.service.model().queue.length, 1, 'written once although both GM clients got the message');
   assert.equal(Object.keys(Object.values(t.settings.state.periods)[0].requests).length, 1);
-  await t.gm2.service.approve(r.id, {gold: 5});
-  await t.gm2.service.resolve(r.id, {text: '[TEST] Done by the second GM.'});
-  assert.deepEqual(await t.gm2.service.release(), [r.id]);
-  await tick();
-  assert.equal(t.p1.pushes.filter(p => p.kind === 'result').length, 1);
-  // The primary GM leaves: the second GM takes over answering players.
+  const before = JSON.stringify(t.settings);
+  const second = t.gm2.service;
+  assert.equal(second.canWrite(), false);
+  assert.equal(t.gm.service.canWrite(), true);
+  for (const [what, run] of [
+    ['approve', () => second.approve(r.id, {gold: 5})], ['decline', () => second.reject(r.id, {})], ['adjust', () => second.adjust(r.id, {gold: 5})],
+    ['write result', () => second.resolve(r.id, {text: '[TEST] By the second GM.'})], ['release', () => second.release()], ['settle', () => second.deliver()],
+    ['GM Setup', () => second.saveConfig({unit: 'week'})], ['activity', () => second.saveActivity({...CUSTOM, name: '[TEST] Renamed'})], ['import', () => second.applyImport({})],
+    ['period', () => second.updatePeriod({carryOver: true})], ['present', () => second.presentPeriod()], ['camp', () => second.bringToCamp()], ['end', () => second.closePeriod()],
+    ['lock', () => second.lockCharacter('A1')], ['clear log', () => second.clearLog()], ['re-roll', () => second.allowReroll(r.id)], ['craft', () => second.craftNow(r.id)],
+    ['XP', () => second.awardXp(r.id, 1)], ['request for a character', () => second.request({actorId: 'A2', activityId: 'DT-ACT-WORKING', start: 1, span: 1})],
+  ]) await assert.rejects(run(), /\[TEST\] GM is running Downtime, and only one GM can change it\. Ask them, or wait until they leave\. Nothing was changed\./, what);
+  assert.equal(JSON.stringify(t.settings), before, 'nothing the second GM did was written');
+  assert.equal(sources.calls.some(c => c[0] === 'craft' || c[0] === 'xp'), false, 'no partner module was called either');
+  // Reading is fine: the second GM still sees everything.
+  assert.equal(second.model().queue.length, 1);
+  // The primary GM leaves: the second GM is now the one who writes and answers players.
   t.users.get('gm1').active = false;
+  assert.equal(second.canWrite(), true);
+  await second.approve(r.id, {gold: 5});
   const r2 = await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-WORKING', start: 3, span: 1});
   assert.equal(r2.status, 'pending');
-  assert.equal(t.gm2.service.model().queue.length, 1);
+  assert.equal(second.model().queue.length, 2);
 });
 
 test('scenario: Player Access off mid-downtime refuses a player, keeps the camp from them, and lets a Test player through', async () => {
@@ -489,4 +502,17 @@ test('camp panels let a row\'s buttons wrap below its text (the GM drawer squeez
   const css = await readFile(new URL('../styles/downtime.css', import.meta.url), 'utf8');
   assert.match(css, /\.agdt-camp-pop \.ag-row\{flex-wrap:wrap\}/);
   assert.match(css, /\.agdt-camp-pop \.ag-row__main\{flex:1 1 14rem\}/);
+});
+
+test('scenario: a second GM leaving the quiet camp leaves it on their own screen only; it stays open for everyone', async () => {
+  const t = makeTable({secondGM: true});
+  await t.gm.service.seedLibrary();
+  await t.gm.service.bringToCamp();
+  const notes = [];
+  const camp = new CampOverlay({service: t.gm2.service, plan: createPlanStore(), env: {game: {user: t.gm2.user}, ui: {notifications: {info() {}, warn: m => notes.push(m), error() {}}}}});
+  camp.root = {remove() {}};
+  await camp.dispatch('hide');
+  assert.equal(camp.isOpen, false);
+  assert.equal(t.p1.service.model().lobby.campOpen, true);
+  assert.match(notes[0], /only one GM can change it/);
 });

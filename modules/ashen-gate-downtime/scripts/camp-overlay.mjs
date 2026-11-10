@@ -399,7 +399,10 @@ export class CampOverlay {
         if (s.arrange && !(await this.arrangeLeave())) return undefined;
         // The quiet camp the GM brought everyone to closes for everyone when the GM leaves it.
         const m = this.service.model();
-        if (m.role === 'gm' && m.lobby?.campOpen && m.period?.status !== 'presented') await this.service.setCampOpen(false);
+        if (m.role === 'gm' && m.lobby?.campOpen && m.period?.status !== 'presented') {
+          // A second GM cannot close it for everyone (only one GM writes): they still leave it on their own screen.
+          try { await this.service.setCampOpen(false); } catch (err) { if (err?.name !== 'DowntimeRefusal') throw err; this.notify('warn', err.message); }
+        }
         return this.hide();
       }
       case 'arrange': return this.arrangeStart();
