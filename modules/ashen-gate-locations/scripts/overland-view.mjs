@@ -141,6 +141,9 @@ function journalCard(journal, {esc, gm}) {
     ${gm && days.length ? `<div class="agl-ov-journal-tools"><button type="button" class="ag-btn ag-btn--sm ag-btn--danger" data-action="ov-clear"><i class="fa-solid fa-trash" aria-hidden="true"></i><span>Clear journal…</span></button></div>` : ''}</section>`;
 }
 
+/** The New day… confirmation (F6: it says waiting requests are cleared). */
+export const NEW_DAY_TEXT = 'Start the next day? The party gets its actions back, the day number goes up, the six conditions go back to 0, the destination is cleared and waiting requests are cleared. The Pathfinder and the journal are kept.';
+
 /** F4: a normal waiting state, said once: muted text with a clock icon, a polite status (never red, never an alert). */
 export const waitingNote = (text, esc) => `<p class="agl-hint agl-ov-wait" role="status"><i class="fa-solid fa-clock" aria-hidden="true"></i> <span>${esc(text)}</span></p>`;
 

@@ -25,7 +25,7 @@ import {captureView, restoreView, keepScroll} from './keep-view.mjs';
 import {readDrop, resolveItemDrop, itemIdOf} from './ag-item-drop.mjs';
 import {overland, ACTIONS as ACTION_NAMES} from './overland.mjs';
 import {testPlayerIds} from './ag-test-players.mjs';
-import {travelHtml, travelListHtml, previewAfterRefusal} from './overland-view.mjs';
+import {travelHtml, travelListHtml, previewAfterRefusal, NEW_DAY_TEXT} from './overland-view.mjs';
 import {listGroups} from './travel-places.mjs';
 import {resetDayDialog} from './overland-reset.mjs';
 import {namesForUsers} from './who-names.mjs';
@@ -2196,7 +2196,7 @@ export class LocationsApp extends Base {
     if (action === 'ov-cond') return this.travelDo(`[data-action="ov-cond"][data-cond="${el.dataset.cond}"][data-sev="${el.dataset.sev}"]`, s => s.setCondition(el.dataset.cond, Number(el.dataset.sev)));
     if (action === 'ov-undo') return this.travelDo('[data-action="ov-undo"]', s => s.undo());
     if (action === 'ov-newday') {
-      if (!(await confirmDialog('Start the next day? The party gets its actions back, the day number goes up, the six conditions go back to 0 and the destination is cleared. The Pathfinder and the journal are kept.', {title: 'Start a new day?', yes: 'Start new day'}))) return;
+      if (!(await confirmDialog(NEW_DAY_TEXT, {title: 'Start a new day?', yes: 'Start new day'}))) return;
       return this.travelDo('[data-action="ov-newday"]', s => s.newDay());
     }
     if (action === 'ov-reset') {

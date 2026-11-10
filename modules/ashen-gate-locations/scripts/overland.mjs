@@ -205,8 +205,11 @@ export function undo(state) {
   return {...state, used: state.used - cost, journal: state.journal.slice(0, -1),
     ...(move ? {areaRef: move.prevRef, moves: state.moves.filter(m => m !== move)} : {})};
 }
-/** A new day gives the actions back, adds one to the day and clears the DAILY conditions (all areas and per area) back to 0. Persistent conditions on Locations and Regions are untouched; the journal and waiting requests stay. */
-export const newDay = state => ({...state, day: state.day + 1, used: 0, conditions: normalizeConditions(null), areaConditions: {}, moves: [], destRef: null, destination: '', proposal: null});
+/**
+ * A new day gives the actions back, adds one to the day, clears the DAILY conditions (all areas and per area) back to 0 and (F6) drops the waiting requests:
+ * a request is about today's actions. Persistent conditions on Locations and Regions are untouched; the journal and the Pathfinder stay.
+ */
+export const newDay = state => ({...state, day: state.day + 1, used: 0, conditions: normalizeConditions(null), areaConditions: {}, moves: [], destRef: null, destination: '', proposal: null, requests: []});
 /**
  * Testing aid (0.40.1): sets the day number (a whole number from 1; anything else reads as 1) and, per option, restores today's actions (`clearUsed`),
  * empties the journal (`clearJournal`), drops the waiting requests (`clearRequests`) and clears the daily condition overlay, all areas and per area (`clearDaily`).

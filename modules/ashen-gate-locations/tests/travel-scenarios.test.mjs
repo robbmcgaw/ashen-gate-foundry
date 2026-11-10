@@ -322,9 +322,9 @@ test('announce: one plain chat line per action with the cost and what is left; n
 
 test('reset travel day (testing aid): back to day 1 with actions restored; the journal and waiting requests stay unless ticked', async () => {
   const t = table();
-  await t.p1.declare('scout');
   await t.gm.resolveAction({action: 'explore'});
   await t.gs.newDay();
+  await t.p1.declare('scout');
   const r = await t.gm.resetDay({day: 1});
   assert.deepEqual([r.day, r.left, r.journal.length, r.requests.length], [1, 3, 1, 1]);
   const all = await t.gm.resetDay({day: 1, clearJournal: true, clearRequests: true});
@@ -529,4 +529,20 @@ test('plural: "+1 step" and "+2 steps" on the Modifiers card and the player card
   assert.deepEqual(one.bonuses.map(b => b.unit), ['extra ring of tiles', 'step', 'step of terrain cost removed', 'step reduced']);
   const two = modifiersView({}, {scout: 2, explore: 2, efficiency: {marsh: 2}, mitigation: {'hard-ground': 2}});
   assert.deepEqual(two.bonuses.map(b => b.unit), ['extra rings of tiles', 'steps', 'steps of terrain cost removed', 'steps reduced']);
+});
+
+// ---------------------------------------------------------------------------------------------------------- F6: New day clears waiting requests
+test('new day: waiting requests are cleared and the confirmation says so; Reset travel day keeps its own tick box', async () => {
+  const {NEW_DAY_TEXT} = await import('../scripts/overland-view.mjs');
+  const {RESET_OPTIONS} = await import('../scripts/overland-reset.mjs');
+  const t = table();
+  await Promise.all([t.p1.declare('scout'), t.p2.declare('travel')]);
+  assert.equal(t.p1.publicState().requests.length, 2);
+  await t.gs.newDay();
+  assert.deepEqual(t.gm.state().requests, []);
+  assert.deepEqual(t.p2.publicState().requests, [], 'players see them gone');
+  assert.match(NEW_DAY_TEXT, /waiting requests are cleared/);
+  assert.ok(RESET_OPTIONS.some(o => o.name === 'clearRequests' && o.checked === false), 'Reset travel day still asks');
+  await t.p1.declare('explore');
+  assert.equal((await t.gm.resetDay({day: 3})).requests.length, 1, 'reset keeps them unless ticked');
 });

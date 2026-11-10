@@ -70,14 +70,14 @@ test('the party bonus (capped) raises the total; the public total follows it', a
   assert.equal(world.pub.total, 5);
   assert.deepEqual([playerSvc.publicState().total, playerSvc.publicState().left], [5, 4]);
 });
-test('New day resets the actions, adds one to the day, clears the conditions and keeps the journal and waiting requests', async () => {
+test('New day resets the actions, adds one to the day, clears the conditions and keeps the journal; waiting requests are cleared (F6)', async () => {
   const {gmSvc, playerSvc, world} = boot();
   await gmSvc.setCondition('harsh-weather', 3); await gmSvc.act('travel', {text: 'Day one.'});
   await playerSvc.declare('scout');
   const st = await gmSvc.newDay();
   assert.deepEqual([st.day, st.used, st.left], [2, 0, 3]);
   assert.equal(st.conditions['harsh-weather'], 0); assert.equal(world.sec.conditions['harsh-weather'], 0);
-  assert.equal(st.journal.length, 1); assert.equal(st.requests.length, 1);
+  assert.equal(st.journal.length, 1); assert.equal(st.requests.length, 0);
   await assert.rejects(gmSvc.undo(), /Nothing to undo today/, 'yesterday\'s card cannot be undone');
   await gmSvc.act('explore', {text: 'Day two.'});
   assert.deepEqual(gmSvc.state().journal.map(e => e.day), [1, 2]);
