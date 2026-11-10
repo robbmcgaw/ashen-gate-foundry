@@ -3,7 +3,7 @@ import {MODULE_ID, VERSION} from './constants.mjs';
 import {windowSize, bindTablist, bindRadioGroups, bindFileButtons, fileButton, uiState, generateId, idSlug} from './ag-html.mjs';
 import {confirmDialog, confirmDanger, formDialog, infoDialog, checklistDialog, guardDirty, esc} from './ag-dialogs.mjs';
 import {windowHtml, tabsFor, popupHtml} from './view.mjs';
-import {checkPlanEntry, createPlanStore, submitDrafts, planCostFor, optionsFor} from './plan.mjs';
+import {checkPlanEntry, createPlanStore, submitDrafts, planCostFor, optionsFor, toRequest} from './plan.mjs';
 import {extendedValue} from './rules.mjs';
 import {PERIOD_TYPES, INTERVAL_TYPES, PAY_SOURCES, PAY_LABELS, KINDS, KIND_LABELS} from './constants.mjs';
 import {capture, restore} from './keep-view.mjs';
@@ -50,6 +50,7 @@ export class DowntimeApp extends Base {
     this.plan = deps.plan ?? createPlanStore(); // shared with the Camp view when both are open
     this.planForm = blankForm();
     this.planError = '';
+    this.gmPlanFor = null; // F3: the character the GM is adding an activity for (Downtime tab)
     this.periodDraft = null;
     this.periodError = '';
     this.setupDraft = null;
@@ -67,6 +68,7 @@ export class DowntimeApp extends Base {
   set actorId(id) { this.plan.actorId = id; }
   get cfg() { return this.service.config(); }
   isDirty() {
+    if (this.tab === 'downtime' && this.isGM) return Boolean(this.gmPlanFor) && Object.entries(this.planForm).some(([k, v]) => k !== 'start' && v !== '' && v !== false && v !== null);
     if (this.tab === 'downtime') return this.drafts.length > 0;
     if (this.tab === 'setup' && this.setupDraft) return JSON.stringify(this.setupDraft) !== this.setupBaseline;
     if (this.tab === 'period' && this.periodDraft && !this.service.model().period) return JSON.stringify(this.periodDraft) !== this.periodBaseline;
@@ -87,11 +89,12 @@ export class DowntimeApp extends Base {
     if (ch) this.actorId = ch.actorId;
     const act = model.offered.find(a => a.id === this.planForm.activityId);
     const {planCost, planLevelInvalid} = planCostFor(act, this.planForm, this.cfg);
-    const stdOptions = !this.isGM && this.tab === 'downtime' && ch ? optionsFor(this.plan, this.service, {rev: model.rev, actorId: ch.actorId, activity: act}, () => this.redraw()) : null;
+    const planning = this.isGM ? Boolean(this.gmPlanFor) : true;
+    const stdOptions = planning && this.tab === 'downtime' && ch ? optionsFor(this.plan, this.service, {rev: model.rev, actorId: ch.actorId, activity: act}, () => this.redraw()) : null;
     const dirty = this.isDirty();
     dirty ? this.guard.markDirty() : this.guard.markClean();
     return {
-      version: VERSION, model, tab: this.tab, subtab: this.subtab, actorId: this.actorId, form: this.planForm, drafts: this.drafts, planError: this.planError, planCost, planLevelInvalid, stdOptions,
+      version: VERSION, model, tab: this.tab, subtab: this.subtab, actorId: this.actorId, form: this.planForm, drafts: this.isGM ? [] : this.drafts, gmPlanFor: this.gmPlanFor, planError: this.planError, planCost, planLevelInvalid, stdOptions,
       periodDraft: this.periodDraft, periodError: this.periodError, setupDraft: this.setupDraft, setupErrors: this.setupErrors, settings: this.cfg, dirty,
       library: model.activities, candidates: this.isGM ? this.service.candidates() : [], libraryProblems: this.isGM ? this.service.libraryProblems() : [],
       unreleased: model.unreleased, mediaNote: this.safeMediaNote(),
@@ -176,7 +179,7 @@ export class DowntimeApp extends Base {
     this.redraw();
   }
   discardDrafts() {
-    this.drafts = []; this.planError = ''; this.planForm = blankForm();
+    this.drafts = []; this.planError = ''; this.planForm = blankForm(); this.gmPlanFor = null;
     this.setupDraft = null; this.setupErrors = []; this.periodDraft = null; this.periodBaseline = undefined; this.periodError = '';
   }
 
@@ -225,6 +228,10 @@ export class DowntimeApp extends Base {
         await s.cancel(data.id); return this.redraw();
       }
       case 'announce': await s.announce(data.id); this.notify('info', 'Announced to the table.'); return this.redraw();
+      // ----- GM: plan for a character (F3) -----
+      case 'gm-plan': return this.gmPlanOpen(data.id);
+      case 'gm-plan-cancel': if (await this.guard.confirm()) { this.planForm = blankForm(); this.planError = ''; this.gmPlanFor = null; this.guard.markClean(); this.redraw(); } return;
+      case 'gm-plan-add': return this.gmPlanAdd();
       // ----- GM: period -----
       case 'period-type': this.periodDraft.type = data.type; return this.redraw();
       case 'period-reset': if (await this.guard.confirm()) { this.periodDraft = null; this.periodBaseline = undefined; this.redraw(); } return;
@@ -278,6 +285,31 @@ export class DowntimeApp extends Base {
     const {failed} = await submitDrafts(this.service, this.actorId, this.drafts);
     if (failed.length) { this.planError = failed.join(' '); this.notify('warn', 'Some activities could not be sent. They are still in your plan.'); }
     else this.notify('info', 'Sent to the GM.');
+    return this.redraw();
+  }
+
+  // ---------- GM: plan for a character (F3) ----------
+  async gmPlanOpen(actorId) {
+    if (this.gmPlanFor && this.gmPlanFor !== actorId && !(await this.guard.confirm())) return undefined;
+    this.gmPlanFor = actorId; this.actorId = actorId; this.planForm = blankForm(); this.planError = '';
+    await this.redraw();
+    try { this.element?.querySelector?.('#agdt-gm-plan-h')?.focus?.({preventScroll: true}); } catch { /* focus stays */ }
+    return undefined;
+  }
+  /** Adds the activity as the GM: the same checks as a player's plan (no lock for the GM), then the request, approved at once. */
+  async gmPlanAdd() {
+    const m = this.service.model(), ch = m.characters.find(x => x.actorId === this.gmPlanFor);
+    if (!ch) return undefined;
+    const form = {...this.planForm, start: this.planForm.start || String(ch.slots.find(s => !s.request)?.n ?? '')};
+    const act = m.offered.find(a => a.id === form.activityId);
+    const ctx = optionsFor(this.plan, this.service, {rev: m.rev, actorId: ch.actorId, activity: act}, () => this.redraw());
+    const r = checkPlanEntry({character: ch, offered: m.offered, drafts: [], form, settings: m.settings, max: m.period.maxActivities, ctx, gm: true});
+    if (!r.ok) { this.planError = r.error; return this.redraw(); }
+    try { await this.service.request(toRequest(ch.actorId, r.entry)); }
+    catch (err) { if (err?.name !== 'DowntimeRefusal') throw err; this.planError = err.message; return this.redraw(); }
+    this.notify('info', `Added ${r.entry.name} for ${ch.name}. It is approved.`);
+    this.planForm = blankForm(); this.planError = ''; this.gmPlanFor = null;
+    this.guard.markClean();
     return this.redraw();
   }
 

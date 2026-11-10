@@ -198,13 +198,32 @@ function playerDowntime(c) {
 const pickingCell = x => (x.locked
   ? `<span class="ag-badge ag-badge--ok">Done picking</span> ${btn('char-unlock', 'Unlock…', {kind: 'sm', data: {id: x.actorId}, aria: `Unlock the plan of ${x.name}`})}`
   : btn('char-lock', 'Mark as done picking…', {kind: 'sm', data: {id: x.actorId}, aria: `Mark ${x.name} as done picking`}));
-const partyTable = m => `<div class="ag-table-wrap"><table class="ag-table"><thead><tr><th scope="col">Character</th><th scope="col">Time left</th><th scope="col">Status</th>${m.role === 'gm' ? '<th scope="col">Picking</th>' : ''}</tr></thead><tbody>
-    ${m.characters.map(x => `<tr><th scope="row">${esc(x.name)}</th><td>${esc(countLabel(x.remaining, m.unit))} of ${x.total}</td><td>${esc(x.status)}</td>${m.role === 'gm' ? `<td>${pickingCell(x)}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+const planCell = (x, m) => (m.period?.status === 'presented' ? btn('gm-plan', 'Add activity…', {kind: 'sm', data: {id: x.actorId}, aria: `Add an activity for ${x.name}`}) : '<span class="ag-field__hint">After you present it</span>');
+const partyTable = (m, {plan = false} = {}) => `<div class="ag-table-wrap"><table class="ag-table"><thead><tr><th scope="col">Character</th><th scope="col">Time left</th><th scope="col">Status</th>${m.role === 'gm' ? '<th scope="col">Picking</th>' : ''}${plan ? '<th scope="col">Plan</th>' : ''}</tr></thead><tbody>
+    ${m.characters.map(x => `<tr><th scope="row">${esc(x.name)}</th><td>${esc(countLabel(x.remaining, m.unit))} of ${x.total}</td><td>${esc(x.status)}</td>${m.role === 'gm' ? `<td>${pickingCell(x)}</td>` : ''}${plan ? `<td>${planCell(x, m)}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+
+/**
+ * F3: the GM adds an activity for one character (any activity on offer, GM-only ones too, the same choices as the player's form). It is
+ * approved at once. It works after the character is marked as done picking. Drawn in place of the table, with Cancel and Add activity.
+ */
+function gmPlanCard(c) {
+  const m = c.model, ch = m.characters.find(x => x.actorId === c.gmPlanFor);
+  if (!ch) return '';
+  const act = m.offered.find(a => a.id === c.form.activityId);
+  const free = freeSlots(ch, []);
+  const note = ch.locked ? notice('info', `${ch.name} is marked as done picking. You can still add activities.`, 'fa-lock') : '';
+  return `<div class="ag-card agdt-gm-plan" data-keep="gm-plan"><div class="ag-card__head"><h3 class="ag-card__title" id="agdt-gm-plan-h" tabindex="-1">Add an activity for ${esc(ch.name)}</h3></div>
+    <p class="ag-field__hint">It is approved at once and shows as Approved to ${esc(ch.name)}'s player. Activities only you can see are listed too.</p>${note}
+    ${free.length ? planInputs(c, ch, act) : notice('info', `Every ${m.unit} of ${ch.name} already has an activity.`)}
+    ${c.planError ? notice('danger', c.planError, 'fa-triangle-exclamation') : ''}
+    <div class="ag-card__actions agdt-gm-plan__actions">${btn('gm-plan-cancel', 'Cancel')}${free.length ? btn('gm-plan-add', 'Add activity', {kind: 'primary', ic: 'fa-solid fa-plus'}) : ''}</div></div>`;
+}
 
 function gmDowntime(c) {
   const m = c.model;
   if (!m.period) return empty('No downtime period', 'Open the Period tab to set one up and present it to the players.');
-  return `<div class="ag-section__head"><h2 class="ag-section__title">${esc(m.period.label)}</h2><span class="ag-badge">${esc(m.period.typeLabel)} · ${esc(m.period.lengthLabel)}</span><span class="ag-badge ${m.period.status === 'presented' ? 'ag-badge--ok' : ''}">${esc(m.period.statusLabel)}</span>${btn('open-camp', 'Open camp', {kind: 'sm', ic: 'fa-solid fa-campground'})}</div>${partyTable(m)}`;
+  const head = `<div class="ag-section__head"><h2 class="ag-section__title">${esc(m.period.label)}</h2><span class="ag-badge">${esc(m.period.typeLabel)} · ${esc(m.period.lengthLabel)}</span><span class="ag-badge ${m.period.status === 'presented' ? 'ag-badge--ok' : ''}">${esc(m.period.statusLabel)}</span>${btn('open-camp', 'Open camp', {kind: 'sm', ic: 'fa-solid fa-campground'})}</div>`;
+  return head + (c.gmPlanFor && m.characters.some(x => x.actorId === c.gmPlanFor) ? gmPlanCard(c) : partyTable(m, {plan: true}));
 }
 
 /** The first tab. Replace this entry for the Camp view. */

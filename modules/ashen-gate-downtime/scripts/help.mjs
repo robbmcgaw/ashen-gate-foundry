@@ -71,6 +71,13 @@ export const helpHtml = () => `<div class="agdt-help">
 <ul><li><strong>Change activities…</strong> and <strong>Change limits…</strong> edit a running downtime.</li>
 <li><strong>Close camp for everyone…</strong> closes the camp on all screens.</li></ul></details>
 
+<details><summary>Plan for a character (GM)</summary>
+<ol><li>On the <strong>Downtime</strong> tab, press <strong>Add activity…</strong> next to a character.</li>
+<li>Choose any activity on offer, including ones only you can see, and fill it in as a player would.</li>
+<li><strong>Add activity</strong>. It is approved at once, and the player sees it as Approved.</li></ol>
+<ul><li>It works after the character is marked as done picking.</li>
+<li><strong>Cancel</strong> asks before throwing away what you chose.</li></ul></details>
+
 <details><summary>Done picking (GM)</summary>
 <ul><li>On the Downtime or Period tab, press <strong>Mark as done picking…</strong> next to a character.</li>
 <li>What their player planned but did not send is sent to you (if they are online). The plan is locked for the rest of the downtime.</li>

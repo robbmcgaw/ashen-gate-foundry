@@ -20,10 +20,10 @@ export const runs = nums => nums.reduce((out, n) => { const last = out.at(-1); i
  * Checks the form against the character's free slots. Returns {ok: true, entry} or {ok: false, error}. A mistake is explained in
  * a sentence next to the form; nothing is guessed or fixed.
  */
-export function checkPlanEntry({character, offered, drafts, form, settings, max, ctx = null}) {
+export function checkPlanEntry({character, offered, drafts, form, settings, max, ctx = null, gm = false}) {
   const activity = offered.find(a => a.id === form.activityId);
   if (!activity) return {ok: false, error: 'Choose an activity.'};
-  if (character.locked) return {ok: false, error: 'The GM has locked your plan for this downtime.'};
+  if (character.locked && !gm) return {ok: false, error: 'The GM has locked your plan for this downtime.'};
   if (ctx && ctx.kind === activity.kind && ctx.mode === 'loading') return {ok: false, error: 'Your choices are still being read. Try again in a moment.'};
   const unit = settings.unit;
   const start = Number(form.start);

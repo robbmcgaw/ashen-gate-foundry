@@ -37,6 +37,8 @@ Four activities are added the first time the GM opens the module: **Crafting**, 
 
 ## Done picking, Log and the quiet camp
 
+- **Add activity…** (GM, per character on the Downtime tab, once the downtime is presented): the planning form for that character, in place of the table, with every activity on offer (GM-only ones included) and the same standard choices as the player's form. **Add activity** sends it as the GM's request, approved at once; it works after **Mark as done picking…**. Cancel asks before discarding a chosen activity.
+
 - **Mark as done picking…** (GM, per character on the Downtime and Period tabs): the owners' clients send the plan they hold (it lives only there) as normal requests, then the character's plan is locked for the rest of the period (`participants[].locked` on the period). A player's request, cancel or charge for that character is refused in the data layer (a two-minute window lets the held plan arrive). The GM can still add, adjust, approve, decline and resolve. **Unlock…** reopens it. Older periods read as unlocked.
 - **Clear log…** (GM, Log tab) empties every period's log entries. Nothing else changes.
 - **Bring everyone to camp** (GM, camp header, when no downtime is presented): opens the quiet camp on every player's screen through the same camp push, with a world-level flag (`state.camp`). No period is created or presented. The GM leaving the camp, or **Close camp for everyone…**, closes it for everyone.

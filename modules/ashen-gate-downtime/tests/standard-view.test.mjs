@@ -125,3 +125,44 @@ test('F5: approving Research with no check to roll asks no DC and says the GM de
   assert.match(html, /No check to roll: the GM decided success/);
   assert.doesNotMatch(html, /data-action="std-recipe"[^>]*disabled/);
 });
+
+test('F3: the GM adds an activity for a locked character from the Downtime tab, a GM-only one too; it is approved at once and the player sees it', async () => {
+  const t = await presented(makeTable({sources: sources()}));
+  const SECRET = {id: 'DT-ACT-TEST-WARDENS', status: 'draft', name: '[TEST] Working with the Wardens', summary: '[TEST] agreed at the table', description: '', category: '[TEST] Town', kind: 'custom',
+    slots: 2, gold: null, pay_source: 'gm', requires_approval: null, outcome_text: '', visibility: 'gm', adapter: null};
+  await t.gm.service.saveActivity(SECRET);
+  await t.gm.service.updatePeriod({activities: ['DT-ACT-CRAFTING', 'DT-ACT-RESEARCH', 'DT-ACT-SCRIBING', 'DT-ACT-WORKING', SECRET.id]});
+  await t.gm.service.lockCharacter('A2');
+  const app = appFor(t.gm);
+  let html = await app._renderHTML();
+  assert.match(html, /aria-label="Add an activity for \[TEST\] Bram"[^>]*>Add activity…<\/button>|data-action="gm-plan" data-id="A2"[^>]*aria-label="Add an activity for \[TEST\] Bram">Add activity…/);
+  await app.dispatch('gm-plan', {id: 'A2'});
+  html = await app._renderHTML();
+  assert.match(html, /Add an activity for \[TEST\] Bram/);
+  assert.match(html, /\[TEST\] Bram is marked as done picking\. You can still add activities\./);
+  assert.match(html, /<option value="DT-ACT-TEST-WARDENS">\[TEST\] Working with the Wardens<\/option>/, 'GM-only activities are offered to the GM');
+  assert.doesNotMatch(html, /<table class="ag-table">/, 'the form replaces the table, never below it');
+  assert.equal(app.isDirty(), false);
+  app.planForm.activityId = SECRET.id;
+  assert.equal(app.isDirty(), true, 'a chosen activity is an unsaved edit');
+  await app.dispatch('gm-plan-add', {});
+  assert.equal(app.gmPlanFor, null);
+  const bram = t.p2.service.model().characters[0];
+  const req = bram.requests.find(r => r.activityId === SECRET.id);
+  assert.deepEqual([req.status, req.statusLabel, req.span], ['approved', 'Approved', 2]);
+  // A standard activity the same way, through the GM client's choices.
+  await app.dispatch('gm-plan', {id: 'A1'});
+  app.planForm.activityId = 'DT-ACT-CRAFTING';
+  await app._renderHTML(); await tick();
+  html = await app._renderHTML();
+  assert.match(html, /<option value="REC-ROPE">\[TEST\] Rope \(Short, 1 day\)<\/option>/);
+  app.planForm.recipeId = 'REC-ROPE';
+  await app.dispatch('gm-plan-add', {});
+  assert.equal(t.p1.service.model().characters.find(c => c.actorId === 'A1').requests[0].what, '[TEST] Rope');
+  // Players never get the button or the form, and never see the GM-only activity.
+  const p2 = appFor(t.p2);
+  const ph = await p2._renderHTML();
+  assert.doesNotMatch(ph, /gm-plan/);
+  assert.doesNotMatch(ph, /<option value="DT-ACT-TEST-WARDENS"/);
+  await assert.rejects(t.p2.service.request({actorId: 'A2', activityId: SECRET.id, start: 5, span: 2}), /not available|locked/);
+});
