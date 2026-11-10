@@ -44,7 +44,7 @@ export function createApi({service, open, openCamp = async () => {}, game}) {
       saveConfig: patch => service.saveConfig(patch),
       createPeriod: input => service.createPeriod(input),
       updatePeriod: patch => service.updatePeriod(patch),
-      presentPeriod: () => service.presentPeriod(),
+      presentPeriod: opts => service.presentPeriod(opts),
       setCampOpen: open => service.setCampOpen(open),
       closePeriod: () => service.closePeriod(),
       requests: () => service.listRequests(),

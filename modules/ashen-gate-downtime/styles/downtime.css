@@ -73,6 +73,10 @@ button.agdt-camp-chip:hover{background:var(--ag-surface-hover)}
 .agdt-camp-pop__title:focus{outline:none}
 .agdt-camp-pop__foot{display:flex;justify-content:space-between;align-items:center;gap:var(--ag-space-3);position:sticky;bottom:calc(var(--ag-space-4) * -1);padding:var(--ag-space-3) 0 0;background:linear-gradient(to top,var(--ag-surface) 70%,transparent)}
 .agdt-camp-drawer{width:28rem;max-width:calc(100% - var(--ag-space-5))}
+/* In the narrow camp panels a row's buttons go below its text when both do not fit, so the text is never squeezed to a few letters a line. */
+.agdt-camp-pop .ag-row{flex-wrap:wrap}
+.agdt-camp-pop .ag-row__main{flex:1 1 14rem}
+.agdt-camp-pop .ag-row__end{flex-wrap:wrap}
 .agdt-camp-list{width:22rem;max-width:calc(100% - var(--ag-space-5))}
 .agdt-camp-card{width:26rem;max-width:calc(100% - var(--ag-space-5));z-index:5}
 .agdt-camp-unplaced{width:20rem;max-width:calc(100% - var(--ag-space-5));z-index:3}

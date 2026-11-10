@@ -379,7 +379,8 @@ export class CampOverlay {
     if (step === 'card') return this.closeCard();
     if (step === 'drawer') return this.toggleDrawer(false);
     if (step === 'arrange') return this.arrangeCancel();
-    return this.hide();
+    // The same way out as Leave camp, so the GM's Esc in the quiet camp closes it for everyone too.
+    return this.dispatch('hide').catch(err => this.fail(err));
   }
 
   fail(err) {

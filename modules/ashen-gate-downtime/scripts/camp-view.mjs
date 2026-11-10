@@ -206,7 +206,8 @@ export function gmDrawerHtml(c) {
 // ---------- place card ----------
 function activityFacts(a, c) {
   const m = c.model, unit = m.unit, sc = m.settings.scribing, iv = m.settings.intervals;
-  const time = a.kind === 'scribing' ? `${countLabel(sc.slotsPerLevel, unit)} per spell level` : a.kind === 'crafting' ? `Short ${countLabel(iv.short, unit)}, Long ${countLabel(iv.long, unit)}, Extended proposed by the player` : a.slots === null ? 'The player chooses; the GM can change it' : countLabel(a.slots, unit);
+  const time = a.kind === 'scribing' ? `${countLabel(sc.slotsPerLevel, unit)} per spell level` : a.kind === 'crafting' ? `Short ${countLabel(iv.short, unit)}, Long ${countLabel(iv.long, unit)}, Extended set by the GM when approving`
+    : a.kind === 'research' ? `${countLabel(iv.long, unit)} (as long as a Long downtime)` : a.slots === null ? 'The player chooses; the GM can change it' : countLabel(a.slots, unit);
   const gold = a.kind === 'scribing' ? `${sc.goldPerLevel} gp per spell level` : a.gold === null ? 'Set when approved' : `${a.gold} gp`;
   return `<dl class="ag-kv"><dt>Time</dt><dd>${esc(time)}</dd><dt>Gold</dt><dd>${esc(gold)}</dd><dt>Who pays</dt><dd>${esc(a.payLabel)}</dd></dl>`;
 }

@@ -142,6 +142,14 @@ export function createSources({game = globalThis.game, env = globalThis} = {}) {
       return {ok: true, message: `${src.name} was added to ${actor.name}.`};
     } catch (err) { return {ok: false, message: errText(err)}; }
   }
+  /** Whether the scroll a request names is still in the character's inventory (it can be used or sold between the plan and the result). */
+  async function hasScroll(actorId, scrollId) {
+    try {
+      const actor = actorOf(actorId), item = actor.items?.get?.(scrollId);
+      if (!item || !(Number(item.system?.quantity ?? 1) > 0)) return {ok: false, message: `The spell scroll is no longer in ${actor.name}'s inventory, so the spell was not added.`};
+      return {ok: true, message: ''};
+    } catch (err) { return {ok: false, message: errText(err)}; }
+  }
   async function useScroll(actorId, scrollId) {
     try {
       const actor = actorOf(actorId), item = actor.items?.get?.(scrollId);
@@ -152,5 +160,5 @@ export function createSources({game = globalThis.game, env = globalThis} = {}) {
     } catch (err) { return {ok: false, message: errText(err)}; }
   }
 
-  return {options, checkFor, rollCheck, craft, professionRecipes, giveRecipe, awardXp, addSpell, useScroll, ledgerActive: () => ledger() !== null};
+  return {options, checkFor, rollCheck, craft, professionRecipes, giveRecipe, awardXp, addSpell, hasScroll, useScroll, ledgerActive: () => ledger() !== null};
 }
