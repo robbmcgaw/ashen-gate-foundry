@@ -126,17 +126,22 @@ const ACTION_INFO = {travel: 'Move the party one tile toward the destination. Te
  */
 export function actionCard(kind, state, {esc, btn, can = true, userId = ''}) {
   const left = state.left ?? 0, mine = state.requests.find(q => q.userId === userId);
+  // F3: the true cost, worked out on this client from the public copy (publicState().costs, the GM calculator's own rule). The GM still has the final say.
+  const price = state.costs?.[kind] ?? {cost: 1, causes: [], protectedBy: 0, mayBeLess: false}, cost = price.cost;
+  const why = price.causes?.length ? `${price.causes.map(c => `${c.label} ${c.severity}`).join(' and ')}${price.protectedBy ? ", less 1 for the party's gear" : ''}${price.efficiencyUsed ? `, less ${price.efficiencyUsed} for travel efficiency` : ''}` : '';
   const reason = !can ? `Only ${state.pathfinder?.name || 'the Pathfinder'} can ask.` : left < 1 ? 'No actions are left today.' : mine ? `You asked to ${ACTIONS[mine.action]}. Waiting for the GM.`
-    : kind === 'travel' && !state.destination ? 'The party has no destination yet.' : '';
+    : kind === 'travel' && !state.destination ? 'The party has no destination yet.'
+    : left < cost ? `This uses ${plural(cost, 'action')} and only ${left} ${left === 1 ? 'is' : 'are'} left today.` : '';
   const bonus = id => state.modifiers.bonuses.filter(b => b.id === id || b.id.startsWith(`${id}:`));
   const own = kind === 'explore' ? bonus('explore') : kind === 'scout' ? bonus('scout') : bonus('efficiency');
-  const fact = (name, value) => `<div class="agl-tile agl-pv__stat"><dt>${esc(name)}</dt><dd><strong class="agl-pv__num">${esc(value)}</strong></dd></div>`;
+  const fact = (name, value, note = '') => `<div class="agl-tile agl-pv__stat"><dt>${esc(name)}</dt><dd><strong class="agl-pv__num">${esc(value)}</strong>${note ? `<span class="agl-hint">${esc(note)}</span>` : ''}</dd></div>`;
   const conds = state.modifiers.conditions.map(c => `<li>${esc(c.label)}: level ${esc(c.level)}${c.mitigation ? `, party ${esc(signed(c.mitigation))}` : ''}, ${esc(c.remaining)} ${c.remaining === 1 ? 'step' : 'steps'} left</li>`).join('');
   const take = btn('ov-declare', 'Take Action', {kind: 'primary', icon: 'fa-solid fa-check', data: {kind}});
   return `<section class="ag-card agl-ov-actcard" id="agl-ov-card" role="dialog" aria-modal="false" aria-labelledby="agl-ov-card-h" data-card="${esc(kind)}">
     <h4 id="agl-ov-card-h"><i class="${ICON[kind]}" aria-hidden="true"></i> ${esc(ACTIONS[kind])}</h4>
     <p>${esc(ACTION_INFO[kind])}</p>
-    <dl class="agl-pv__stats">${fact('Uses', '1 action')}${fact('Left today', `${left} of ${state.total}`)}${fact('After this', Math.max(0, left - 1))}${kind === 'travel' ? fact('Destination', state.destination || 'Not chosen yet') : ''}</dl>
+    <dl class="agl-pv__stats">${fact('Uses', plural(cost, 'action'), why ? `(${why})` : '')}${fact('Left today', `${left} of ${state.total}`)}${fact('After this', Math.max(0, left - cost))}${kind === 'travel' ? fact('Destination', state.destination || 'Not chosen yet') : ''}</dl>
+    <p class="agl-hint agl-ov-final">${price.mayBeLess ? "It may be less if the party's gear suits the destination's ground. " : ''}Your GM has the final say.</p>
     ${own.map(b => `<p class="agl-hint">${esc(b.label)}: ${esc(signed(b.value))} ${esc(b.unit)}</p>`).join('')}
     ${conds ? `<ul class="agl-ov-cardconds" aria-label="Conditions in play">${conds}</ul>` : '<p class="agl-hint">No conditions in play.</p>'}
     ${reason ? `<p class="agl-pv__block" role="alert">${esc(reason)}</p>` : ''}

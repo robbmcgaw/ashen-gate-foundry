@@ -352,3 +352,83 @@ test('names: Pia plays Piper. The request, the journal card, the proposal and th
   await t.p3.declare('scout');
   assert.equal(t.gm.state().requests[0].name, '[TEST] Tess', 'no character: the user name');
 });
+
+// ---------------------------------------------------------------------------------------------------------- F3: the true cost on the player's card
+const tmod = (target, value, extra = {}) => ({target, value, label: '[TEST] gear', ...extra});
+const perk = (id, mods) => ({id: `i-${id}`, name: `[TEST] ${id}`, type: 'feat', flags: {'ashen-gate-manager': {source: {sourceId: id, definition: {modifiers: {schema: 'ag-modifiers/0.1', scope: 'travel', list: mods}}}}}});
+const hero = items => ({name: '[TEST] Piper', type: 'character', hasPlayerOwner: true, items});
+const cardOf = async (state, kind, userId) => {
+  const {actionCard} = await import('../scripts/overland-view.mjs');
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  return actionCard(kind, state, {esc, btn: (a, l, {data = {}} = {}) => `<button type="button" data-action="${a}"${Object.entries(data).map(([k, v]) => ` data-${k}="${v}"`).join('')}><span>${esc(l)}</span></button>`, can: state.canAsk !== false, userId});
+};
+
+test('true cost: Difficult Terrain 2 makes Travel cost 2 on the player card, worked out from public data; with 1 left Take Action is disabled', async () => {
+  const t = table();
+  await t.gm.setDestination('LOC-TEST-FORD'); await t.gs.setArea('LOC-TEST-CAMP'); await t.gm.setCondition('hard-ground', 2);
+  const pub = t.p1.publicState();
+  assert.equal(pub.costs.travel.cost, 2);
+  assert.equal(pub.costs.travel.cost, t.gm.previewAction({action: 'travel'}).cost, 'the same number the GM calculator gives');
+  assert.deepEqual([pub.costs.scout.cost, pub.costs.explore.cost], [1, 1]);
+  let html = await cardOf(pub, 'travel', 'p1');
+  assert.match(html, /<dt>Uses<\/dt><dd><strong class="agl-pv__num">2 actions<\/strong><span class="agl-hint">\(Difficult Terrain 2\)<\/span>/);
+  assert.match(html, /Your GM has the final say\./);
+  assert.match(html, /<dt>After this<\/dt><dd><strong class="agl-pv__num">1<\/strong>/);
+  assert.doesNotMatch(html, /data-action="ov-declare"[^>]*disabled|disabled[^>]*data-action="ov-declare"/, 'three left: Take Action works');
+  await t.gm.resolveAction({action: 'scout'}); await t.gm.resolveAction({action: 'scout'});
+  html = await cardOf(t.p1.publicState(), 'travel', 'p1');
+  assert.match(html, /<button type="button" disabled data-action="ov-declare"/, 'one left: disabled');
+  assert.match(html, /This uses 2 actions and only 1 is left today\./);
+  assert.doesNotMatch(await cardOf(t.p1.publicState(), 'scout', 'p1'), /disabled data-action="ov-declare"/, 'Scout still costs 1');
+});
+
+test('true cost: the party\'s gear lowers it exactly as the GM calculator does; terrain efficiency counts only for a destination players can see', async () => {
+  const boots = perk('PERK-TEST-BOOTS', [tmod('travel.efficiency', 1, {applies: {terrain: ['marsh']}})]);
+  const t = table({actors: [hero([boots])]});
+  await t.gs.setArea('LOC-TEST-CAMP'); await t.gm.setCondition('hard-ground', 2); await t.gm.setDestination('LOC-TEST-FORD');
+  // The Ford's draft Type is Marsh, but nothing is published yet: players are not told its terrain.
+  let pub = t.p1.publicState();
+  assert.equal(t.world.pub.destTerrain, undefined, 'no terrain id for an unpublished Type');
+  assert.equal(t.gm.previewAction({action: 'travel'}).cost, 1, 'the GM calculator uses the Marsh boots');
+  assert.deepEqual([pub.costs.travel.cost, pub.costs.travel.mayBeLess], [2, true]);
+  assert.match(await cardOf(pub, 'travel', 'p1'), /It may be less if the party.s gear suits the destination.s ground\. Your GM has the final say\./);
+  // Published with its Type shown to players: the card now matches the GM.
+  t.world.locs = t.world.locs.map(l => (l.id === 'LOC-TEST-FORD' ? {...l, published: {type: 'Marsh', show: {type: true}}} : l));
+  await t.gs.syncPublic();
+  pub = t.p1.publicState();
+  assert.equal(t.world.pub.destTerrain, 'marsh');
+  assert.deepEqual([pub.costs.travel.cost, pub.costs.travel.mayBeLess, pub.costs.travel.efficiencyUsed], [1, false, 1]);
+  assert.match(await cardOf(pub, 'travel', 'p1'), /<strong class="agl-pv__num">1 action<\/strong><span class="agl-hint">\(Difficult Terrain 2, less 1 for travel efficiency\)<\/span>/);
+  // Type hidden from players, or a place only some players can see: no terrain id.
+  t.world.locs = t.world.locs.map(l => (l.id === 'LOC-TEST-FORD' ? {...l, published: {type: 'Marsh', show: {type: false}}} : l));
+  await t.gs.syncPublic();
+  assert.equal(t.world.pub.destTerrain, 'none', 'shown to everyone, but its Type is not: no terrain');
+  await t.gm.setDestination('LOC-TEST-OWN');
+  assert.equal(t.world.pub.destTerrain, undefined, 'a Selected-players place');
+  await t.gm.setDestination('LOC-TEST-HOLLOW');
+  assert.equal(t.world.pub.destTerrain, undefined, 'a hidden place');
+});
+
+test('true cost: actionCost is the calculator\'s own rule, and the player version matches it for every lever and gear combination when the terrain is known', async () => {
+  const {actionCost, calculateAction} = await import('../scripts/overland-preview.mjs');
+  const {playerCost, normalizePubMods} = await import('../scripts/overland.mjs');
+  for (const hw of [0, 1, 2, 3]) for (const hg of [0, 2, 3]) for (const mhw of [0, 1]) for (const mhg of [0, 2]) for (const eff of [0, 1, 2]) {
+    const sev = {'harsh-weather': hw, 'hard-ground': hg};
+    const rows = [...(mhw ? [{target: 'condition.mitigation', condition: 'harsh-weather', total: mhw}] : []), ...(mhg ? [{target: 'condition.mitigation', condition: 'hard-ground', total: mhg}] : []),
+      ...(eff ? [{target: 'travel.efficiency', terrain: 'marsh', total: eff}] : [])];
+    const gmCost = calculateAction({action: 'travel', severities: sev, party: {rows, bonus: {}}, terrain: 'marsh'}).cost;
+    assert.equal(actionCost('travel', sev, {mitigation: {'harsh-weather': mhw, 'hard-ground': mhg}, efficiency: eff}).cost, gmCost);
+    const pubMods = normalizePubMods({conditions: sev, party: {mitigation: {'harsh-weather': mhw, 'hard-ground': mhg}, efficiency: eff ? {marsh: eff} : {}}});
+    assert.equal(playerCost('travel', pubMods, 'marsh').cost, gmCost, JSON.stringify({sev, mhw, mhg, eff}));
+  }
+});
+
+test('true cost: no new GM-only data reaches players (no guidance, names, ids or the GM\'s terrain override in the world setting)', async () => {
+  const t = table();
+  await t.gm.setDestination('LOC-TEST-HOLLOW'); await t.gm.setCondition('harsh-weather', 2);
+  const pv = t.gm.previewAction({action: 'travel', terrain: 'forest'});
+  assert.equal(pv.terrain, 'forest');
+  const pub = JSON.stringify(t.world.pub);
+  assert.doesNotMatch(pub, /Hollow|LOC-TEST|forest|guidance|calculated/i);
+  assert.equal(t.p1.publicState().costs.travel.cost, 2);
+});

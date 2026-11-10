@@ -169,8 +169,8 @@ test('Travel for players on: publicState is allowed for a player and has exactly
   const {playerApi, gmSvc} = boot();
   await gmSvc.act('scout', {text: 'North.'});
   const ps = playerApi.overland.publicState();
-  assert.deepEqual(Object.keys(ps).sort(), ['area', 'canAsk', 'contract', 'day', 'destination', 'enabled', 'journal', 'left', 'modifiers', 'pathfinder', 'proposalBy', 'requests', 'total', 'used']);
-  assert.deepEqual(ps, {contract: 'ag-overland/1', enabled: true, area: '', destination: '', pathfinder: null, proposalBy: '', canAsk: true, modifiers: {conditions: [], bonuses: []}, day: 1, total: 3, used: 1, left: 2, requests: [], journal: [{id: 'e1', day: 1, kind: 'scout', text: 'North.', by: null}]});
+  assert.deepEqual(Object.keys(ps).sort(), ['area', 'canAsk', 'contract', 'costs', 'day', 'destination', 'enabled', 'journal', 'left', 'modifiers', 'pathfinder', 'proposalBy', 'requests', 'total', 'used']);
+  assert.deepEqual(ps, {contract: 'ag-overland/1', enabled: true, area: '', destination: '', pathfinder: null, proposalBy: '', canAsk: true, modifiers: {conditions: [], bonuses: []}, costs: {travel: {cost: 1, causes: [], protectedBy: 0, efficiencyUsed: 0, mayBeLess: false}, scout: {cost: 1, causes: [], protectedBy: 0, efficiencyUsed: 0, mayBeLess: false}, explore: {cost: 1, causes: [], protectedBy: 0, efficiencyUsed: 0, mayBeLess: false}}, day: 1, total: 3, used: 1, left: 2, requests: [], journal: [{id: 'e1', day: 1, kind: 'scout', text: 'North.', by: null}]});
   ps.journal[0].text = 'changed'; assert.equal(playerApi.overland.publicState().journal[0].text, 'North.', 'a copy');
 });
 

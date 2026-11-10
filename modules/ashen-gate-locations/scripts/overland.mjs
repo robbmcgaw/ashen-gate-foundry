@@ -10,7 +10,7 @@
  */
 import {CONDITION_IDS, OVERLAND_CONDITIONS, normalizeConditions, stepsRemaining, effectiveLocationConditions} from './overland-conditions.mjs';
 import {blockModifiers, combine, SCOUT_LADDER, MODIFIER_SCOPE, TERRAINS, TARGETS} from './travel-modifiers.mjs';
-import {ACTION_LABEL, calculateAction, cleanOverride} from './overland-preview.mjs';
+import {ACTION_LABEL, actionCost, calculateAction, cleanOverride} from './overland-preview.mjs';
 import {DEFAULT_UNIDENTIFIED_LABEL, PIN_KEY} from './model.mjs';
 
 export const NOT_LISTED = "That place isn't on the Travel list.";
@@ -47,7 +47,22 @@ export function normalizePublic(raw) {
       ...(Number.isSafeInteger(e.cost) && e.cost >= 0 && e.cost <= COST_MAX ? {cost: e.cost} : {}), ...(short(e.area, 80) ? {area: short(e.area, 80)} : {})})).slice(-JOURNAL_MAX);
   return {day: whole(r.day, 1, 99999), used: whole(r.used, 0, 99), total: whole(r.total, BASE_ACTIONS, BASE_ACTIONS + 2), requests, journal, area: short(r.area, 80),
     pathfinder: short(r.pathfinder, 64), destination: short(r.destination, 80), proposalBy: short(r.proposalBy, 64), mods: normalizePubMods(r.mods),
-    ...(Array.isArray(r.travelPlaces) ? {travelPlaces: normalizeTravelPlaces(r.travelPlaces)} : {}), ...(TRAVEL_KEY.test(r.destKey ?? '') ? {destKey: r.destKey} : {})};
+    ...(Array.isArray(r.travelPlaces) ? {travelPlaces: normalizeTravelPlaces(r.travelPlaces)} : {}), ...(TRAVEL_KEY.test(r.destKey ?? '') ? {destKey: r.destKey} : {}),
+    ...(DEST_TERRAINS.includes(r.destTerrain) ? {destTerrain: r.destTerrain} : {})};
+}
+/** F3: the destination's terrain as players may read it: a terrain id, 'none' (a place they can see with no terrain type), or absent (not known to players). */
+const DEST_TERRAINS = Object.freeze([...TERRAINS, 'none']);
+/**
+ * F3: what an action will cost, worked out on a PLAYER's client from the public copy alone (the levels in play and the party's totals), with the same rule
+ * as the GM calculator (actionCost). `destTerrain`: a terrain id, 'none', or undefined when players cannot see the destination's terrain; then the
+ * party's terrain efficiency is left out and `mayBeLess` says the GM's figure may be lower. Returns {cost, causes, protectedBy, efficiencyUsed, mayBeLess}.
+ */
+export function playerCost(action, mods, destTerrain) {
+  const m = normalizePubMods(mods), eff = m.party.efficiency, known = DEST_TERRAINS.includes(destTerrain);
+  const efficiency = action === 'travel' ? (known && destTerrain !== 'none' ? eff[destTerrain] ?? eff['*'] ?? 0 : eff['*'] ?? 0) : 0;
+  const c = actionCost(action, m.conditions, {mitigation: m.party.mitigation, efficiency});
+  const terrainOnly = Object.entries(eff).some(([t, v]) => t !== '*' && v > (eff['*'] ?? 0));
+  return {...c, mayBeLess: action === 'travel' && !known && c.cost > 1 && terrainOnly};
 }
 /**
  * 0.50.0: the Travel list as players may read it (null = no list, the old behaviour). Entries are {key: opaque 'tk...', views: [pin keys of the place's player views]} for a place
@@ -139,7 +154,7 @@ export function joinState(publicRaw, secretRaw) {
 export const splitState = state => ({
   public: {day: state.day, used: state.used, total: state.total, requests: state.requests.map(q => ({...q})), journal: state.journal.map(e => ({...e})), area: state.area ?? '',
     pathfinder: state.pathfinder ?? '', destination: state.destination ?? '', proposalBy: state.proposal?.userId ?? '', mods: structuredClone(state.mods ?? normalizePubMods(null)),
-    ...(state.travelPlaces ? {travelPlaces: state.travelPlaces} : {}), ...(state.destKey ? {destKey: state.destKey} : {})},
+    ...(state.travelPlaces ? {travelPlaces: state.travelPlaces} : {}), ...(state.destKey ? {destKey: state.destKey} : {}), ...(state.destTerrain ? {destTerrain: state.destTerrain} : {})},
   secret: {mounted: state.mounted, announce: state.announce, conditions: {...state.conditions}, areaConditions: structuredClone(state.areaConditions ?? {}),
     areaRef: state.areaRef ? {...state.areaRef} : null, destRef: state.destRef ? {...state.destRef} : null, proposal: state.proposal ? {...state.proposal} : null,
     // Always written, also when off: the GM Data Journal's flag is MERGED on update (as Foundry does), so a key left out would keep its old value and the list could never be turned off.
@@ -364,6 +379,16 @@ export function createOverland(deps) {
     if (l.state === 'hidden') return {key: e.key, rumor: e.rumor || RUMOR_DEFAULT};
     return {key: e.key, views: [l.pinKey, ...(l.state === 'unidentified' && l.companionKey ? [l.companionKey] : [])]};
   }).filter(Boolean) : null;
+  /**
+   * F3: the destination's terrain id for the player's cost, only when every player can see the place (Revealed to everyone) and its published Type is shown
+   * to them: 'none' when that Type names no terrain, '' (not published) otherwise. Never a name, and never the GM's draft Type.
+   */
+  const publicTerrain = loc => {
+    if (!loc || loc.archived || loc.state !== 'revealed' || loc.audience?.mode === 'selected') return '';
+    const pub = loc.published;
+    if (!pub || typeof pub !== 'object') return '';
+    return terrainOfLocation(pub.show?.type ? pub : null) || 'none';
+  };
   const pubParty = state => state.mods?.party ?? normalizePubMods(null).party;
   const party = state => combine(collectSources(deps.actors(), {mountItems: deps.mountItems}), {mounted: state.mounted});
   const publicView = state => ({contract: OVERLAND_CONTRACT, enabled: enabled(), day: state.day, total: state.total, used: state.used, left: Math.max(0, state.total - state.used),
@@ -372,6 +397,8 @@ export function createOverland(deps) {
     ...(state.travelPlaces ? {travelPlaces: state.travelPlaces.map(e => ({...e, ...(e.views ? {views: [...e.views]} : {})}))} : {}), ...(state.destKey ? {destKey: state.destKey} : {}),
     canAsk: !state.pathfinder || state.pathfinder === meId() || gm(),
     modifiers: modifiersView(state.mods?.conditions, pubParty(state)),
+    // F3: the cost of each action as the player's card shows it, from the public copy only (see playerCost).
+    costs: Object.fromEntries(Object.keys(ACTIONS).map(k => [k, playerCost(k, state.mods, state.destTerrain)])),
     requests: state.requests.map(q => ({userId: q.userId, name: q.name, action: q.action})),
     journal: state.journal.map(e => ({...e}))});
   const travelListOf = st => ({configured: st.travelOn === true, ids: st.travelList.map(e => e.id), entries: st.travelList.map(e => ({id: e.id, rumor: e.rumor, key: e.key}))});
@@ -390,7 +417,7 @@ export function createOverland(deps) {
     const destLoc = next.destRef?.id ? locs().find(l => l.id === next.destRef.id) : null;
     const state = {...next, total: totalActions(mods.bonus.actions), area: maskedName(area, next),
       destination: next.destRef ? (next.destRef.id ? maskedName(destLoc, next) : 'Other area') : '', proposalBy: next.proposal?.userId ?? '',
-      destKey: next.destRef?.id ? placeKey(destLoc, next) : '', travelPlaces: pubPlaces(next, locs()),
+      destKey: next.destRef?.id ? placeKey(destLoc, next) : '', destTerrain: publicTerrain(destLoc), travelPlaces: pubPlaces(next, locs()),
       mods: normalizePubMods({conditions: next.conditions, party: pubPartyOf(mods)})}, parts = splitState(state);
     const rawSecret = deps.readSecret();
     if (!same(rawSecret, parts.secret)) await deps.writeSecret(parts.secret);

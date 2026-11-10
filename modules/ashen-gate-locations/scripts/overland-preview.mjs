@@ -1,7 +1,9 @@
 /**
  * The Travel action calculator (0.40.0). PURE: no Foundry globals, no dice, nothing is applied to anyone. It turns an action (travel, scout or
  * explore), the effective condition severities for the area, and what the party carries into the numbers the GM resolves at the table.
- * Everything it returns is GM only: the service hands it out only through GM calls and never writes it to a player-readable place.
+ * Everything calculateAction returns is GM only: the service hands it out only through GM calls and never writes it to a player-readable place.
+ * actionCost() is the cost rule alone (F3): it reads only severities, mitigation and efficiency, so the player's action card runs the SAME rule on the
+ * public levels and party totals (overland.mjs playerCost) without any GM-only input.
  *
  * Rules (Robb, 2026-10-31). Environmental ACTION COST adds at most +1 per action: harsh-weather 2+ adds +1 to exposed Travel, hard-ground 2+
  * adds +1 to Travel into the destination (both together still +1); the party then subtracts its mitigation against the condition that caused it
@@ -78,6 +80,24 @@ export function partyNumbers(party, terrain = '') {
   };
 }
 
+/**
+ * The action cost, the one rule both the GM calculator and the player's card use. `sev`: {id: 0..3} (effective, after any override); `mitigation`: {id: 0..3};
+ * `efficiency`: the party's travel efficiency for the destination's terrain (0 to 2). Scout and Explore always cost 1.
+ * Returns {cost, causes: [{id, label, severity}] (the conditions that add to Travel), protectedBy (0 or 1), efficiencyUsed}.
+ */
+export function actionCost(action, sev, {mitigation = {}, efficiency = 0} = {}) {
+  if (!ACTION_IDS.includes(action)) throw new Error(`Unknown action "${action}". Use one of: ${ACTION_IDS.join(', ')}.`);
+  if (action !== 'travel') return {cost: 1, causes: [], protectedBy: 0, efficiencyUsed: 0};
+  const s = normalizeConditions(sev), mit = id => clampSeverity(mitigation?.[id]);
+  const causes = ['harsh-weather', 'hard-ground'].filter(id => s[id] >= 2);
+  let cost = 1, protectedBy = 0;
+  if (causes.length) { protectedBy = Math.min(1, Math.max(...causes.map(mit))); cost = 2 - protectedBy; }
+  const eff = Number.isSafeInteger(efficiency) ? Math.min(2, Math.max(0, efficiency)) : 0;
+  const efficiencyUsed = Math.min(eff, cost - 1);
+  cost = Math.min(MAX_COST, Math.max(1, cost - efficiencyUsed));
+  return {cost, causes: causes.map(id => ({id, label: conditionById(id).label, severity: s[id]})), protectedBy, efficiencyUsed};
+}
+
 const chipsFor = (action, sev) => RELEVANT[action].filter(id => sev[id] > 0).map(id => ({id, label: conditionById(id).label, severity: sev[id]}));
 
 /**
@@ -99,19 +119,13 @@ export function calculateAction(input) {
   let cost = 1, rangeRings = null, precision = null, navigation = null;
 
   if (action === 'travel') {
-    const causes = ['harsh-weather', 'hard-ground'].filter(id => sev[id] >= 2);
-    if (causes.length) {
-      const names = causes.map(id => `${label(id)} ${sev[id]}`).join(' and ');
-      const protectedBy = Math.min(1, Math.max(...causes.map(id => party.mitigation[id])));
-      cost = 2 - protectedBy;
-      calculated.push(`Travel costs 1, plus 1 for ${names} (conditions add at most 1 in total)${protectedBy ? ", minus 1 for the party's mitigation" : ''}.`);
+    const c = actionCost('travel', sev, {mitigation: party.mitigation, efficiency: party.efficiency});
+    if (c.causes.length) {
+      const names = c.causes.map(x => `${x.label} ${x.severity}`).join(' and ');
+      calculated.push(`Travel costs 1, plus 1 for ${names} (conditions add at most 1 in total)${c.protectedBy ? ", minus 1 for the party's mitigation" : ''}.`);
     } else calculated.push('Travel costs 1; no condition adds to it.');
-    if (party.efficiency > 0) {
-      const used = Math.min(party.efficiency, cost - 1);
-      cost -= used;
-      calculated.push(used ? `Party travel efficiency for this terrain takes it down by ${used}.` : 'Party travel efficiency for this terrain has nothing to remove.');
-    }
-    cost = Math.min(MAX_COST, Math.max(1, cost));
+    if (party.efficiency > 0) calculated.push(c.efficiencyUsed ? `Party travel efficiency for this terrain takes it down by ${c.efficiencyUsed}.` : 'Party travel efficiency for this terrain has nothing to remove.');
+    cost = c.cost;
     if (remaining('warped-paths') >= 1) { navigation = {flag: 'displacement', text: NAVIGATION.displacement}; calculated.push(`Warped Paths ${sev['warped-paths']}: ${NAVIGATION.displacement}.`); }
   } else if (action === 'explore') {
     const vis = remaining('poor-visibility'), visCut = vis >= 3 ? 2 : vis >= 2 ? 1 : 0, wx = remaining('harsh-weather') >= 3 ? 1 : 0;
