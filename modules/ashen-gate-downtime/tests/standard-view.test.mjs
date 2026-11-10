@@ -106,3 +106,22 @@ test('Help names the three activities, done picking, clearing the log and bringi
   const h = helpHtml();
   for (const s of ['Crafting', 'Research', 'Scribing', 'Mark as done picking…', 'Clear log…', 'Bring everyone to camp']) assert.ok(h.includes(s), s);
 });
+
+test('F5: approving Research with no check to roll asks no DC and says the GM decides; the result editor offers Success / Not success', async () => {
+  const src = {...sources(), checkFor: () => ({options: [], selected: 0})};
+  const t = await presented(makeTable({sources: src}));
+  const r = await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-RESEARCH', start: 1, professionId: 'PROF-ALCHEMY'});
+  answers = [o => { assert.doesNotMatch(o.content, /Check DC/); assert.match(o.content, /No check: you decide the result\./); return {start: '1', span: '7', gold: '', pay_source: 'gm', reply: '', gm_note: ''}; }];
+  const gm = createGmActions({service: t.gm.service});
+  assert.equal(await gm.approve(r.id), true);
+  const {OutcomeEditor} = await import('../scripts/outcome-app.mjs');
+  const ed = new OutcomeEditor({service: t.gm.service, request: t.gm.service.model().queue[0], items: () => [], env: {ui: {notifications: {info() {}, warn() {}}}}});
+  ed.render = async () => ed;
+  let html = await ed._renderHTML();
+  assert.match(html, /You decide: success or not\./);
+  assert.match(html, /data-action="std-recipe" disabled/);
+  await ed.dispatch('std-decide', {value: 'yes'});
+  html = await ed._renderHTML();
+  assert.match(html, /No check to roll: the GM decided success/);
+  assert.doesNotMatch(html, /data-action="std-recipe"[^>]*disabled/);
+});

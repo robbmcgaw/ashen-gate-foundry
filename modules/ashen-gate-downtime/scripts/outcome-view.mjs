@@ -9,16 +9,19 @@ const field = (label, control, hint = '') => `<label class="ag-field"><span>${es
  *     canFund, error, dirty}
  */
 /** The result step of a standard activity: Craft now (Ledger), Give recipe and Award XP (Research), Add spell to sheet (Scribing). */
-export function standardStepHtml(r) {
+export function standardStepHtml(r, {decide = false} = {}) {
   const a = r.actions ?? {}, rows = [];
   const done = text => `<span class="ag-badge ag-badge--ok">${esc(text)}</span>`;
   if (r.recipeId) rows.push(`<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">Craft ${esc(r.what)}</span><span class="ag-row__meta">The Profession Ledger uses the materials, makes the item and offers its XP.</span></span>
     <span class="ag-row__end">${a.crafted ? done(a.crafted) : btn('std-craft', 'Craft now…', {kind: 'sm', aria: `Craft ${r.what} for ${r.actorName}`})}</span></li>`);
   if (r.professionId) {
     const passed = r.check?.success === true;
-    const meta = !r.check ? 'Set the DC with Adjust… first.' : r.check.total === null ? `${r.check.text}. A recipe can be given once the check succeeds.` : r.check.text;
+    const decided = decide && typeof r.check?.success === 'boolean';
+    const meta = decide ? (decided ? r.check.text ?? '' : 'No check to roll: the Profession Ledger names none for this profession. You decide: success or not.')
+      : !r.check ? 'Set the DC with Adjust… first.' : r.check.total === null ? `${r.check.text}. A recipe can be given once the check succeeds.` : r.check.text;
+    const choose = decide && !a.recipe ? `<span class="ag-segmented" role="group" aria-label="${esc(`Result of the ${r.profession} research`)}">${btn('std-decide', 'Mark as success', {kind: 'sm', data: {value: 'yes'}, aria: `Mark the ${r.profession} research of ${r.actorName} as a success`}).replace('<button ', `<button aria-pressed="${r.check?.success === true}" `)}${btn('std-decide', 'Mark as not a success', {kind: 'sm', data: {value: 'no'}, aria: `Mark the ${r.profession} research of ${r.actorName} as not a success`}).replace('<button ', `<button aria-pressed="${r.check?.success === false}" `)}</span>` : '';
     rows.push(`<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(r.profession)} research</span><span class="ag-row__meta">${esc(meta)}</span></span>
-      <span class="ag-row__end">${a.recipe ? done(`Given: ${a.recipe}`) : btn('std-recipe', 'Give recipe…', {kind: 'sm', disabled: !passed, aria: `Give a ${r.profession} recipe to ${r.actorName}`})}${a.xp ? done(`${a.xp} XP awarded`) : btn('std-xp', 'Award XP…', {kind: 'sm', aria: `Award ${r.profession} XP to ${r.actorName}`})}</span></li>`);
+      <span class="ag-row__end">${choose}${a.recipe ? done(`Given: ${a.recipe}`) : btn('std-recipe', 'Give recipe…', {kind: 'sm', disabled: !passed, aria: `Give a ${r.profession} recipe to ${r.actorName}`})}${a.xp ? done(`${a.xp} XP awarded`) : btn('std-xp', 'Award XP…', {kind: 'sm', aria: `Award ${r.profession} XP to ${r.actorName}`})}</span></li>`);
   }
   if (r.spellUuid) {
     const ok = r.useScroll || r.check?.success === true;
@@ -49,7 +52,7 @@ export function outcomeEditorHtml(c) {
   const hits = d.search.trim() ? (c.hits.length ? `<ul class="ag-rows" aria-label="Matching items">${c.hits.map(h => `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(h.name)}</span><span class="ag-row__meta">${esc(h.type ?? '')}</span></span><span class="ag-row__end">${btn('item-add', 'Add', {kind: 'sm', data: {uuid: h.uuid}, aria: `Add ${h.name}`})}</span></li>`).join('')}</ul>` : '<p class="ag-field__hint" role="status">No item in this world matches. Drag one from a compendium instead.</p>') : '';
   return `<div class="ag-window agdt-outcome"><div class="ag-scroll agdt-pane" data-keep="outcome">
     <p class="ag-eyebrow">${esc(r.actorName)}</p><h2 class="ag-section__title">${esc(r.name)}</h2>
-    ${standardStepHtml(r)}
+    ${standardStepHtml(r, {decide: c.decide === true})}
     ${field('What happens', `<textarea rows="4" maxlength="2000" data-bind="text">${esc(d.text)}</textarea>`, 'Only you see this until you release results.')}
     ${costHtml(r, d)}
     <div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Gold</h3></div>

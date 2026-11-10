@@ -327,15 +327,28 @@ test('scenario: the Ledger absent, or an older Ledger without professionCheck an
   const game = {modules: new Map([['ashen-gate-profession-ledger', {active: true, api: ledger}]]), actors: new Map([['A1', actor], ['A2', {...actor, id: 'A2', name: '[TEST] Bram'}]]), items: {contents: []}, packs: []};
   const sources = createSources({game, env: {CONFIG: {DND5E: {skills: {}}}}});
   const {t} = await table({sources});
-  // Older Ledger: research picks a profession, the GM sets a DC, but there is no check to roll; Give recipe asks for an update; Award XP works.
+  // Older Ledger: research picks a profession; there is no check to roll, so the GM approves without a DC and decides by hand (F5, Q6).
   const r = await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-RESEARCH', start: 1, professionId: 'PROF-TEST-ALCHEMY'});
-  await t.gm.service.approve(r.id, {dc: 12});
-  await assert.rejects(t.p1.service.roll(r.id), /names no check/);
+  await t.gm.service.approve(r.id, {});
+  assert.equal(gmView(t, r.id).check.text, 'No check to roll: the GM decides');
+  assert.equal(charOf(t.p1, 'A1').requests[0].check.text, 'No check to roll: the GM decides', 'the player reads the same');
+  assert.equal(t.gm.service.decidesByHand(r.id), true);
+  await assert.rejects(t.p1.service.roll(r.id), /no check to roll yet|names no check|GM decides/);
   const notes = [];
   assert.equal(await createGmActions({service: t.gm.service, notify: (k, m) => notes.push(m)}).roll(r.id), false);
   assert.match(notes[0], /The GM decides the result/);
-  await assert.rejects(t.gm.service.giveRecipe(r.id, 'REC-TEST-ELIXIR'), /check succeeded/, 'without a roll the recipe step stays closed');
+  await assert.rejects(t.gm.service.giveRecipe(r.id, 'REC-TEST-ELIXIR'), /check succeeded/, 'undecided: the recipe step stays closed');
+  assert.match(standardStepHtml(gmView(t, r.id), {decide: true}), /Mark as success/);
+  await assert.rejects(t.p1.service.decideCheck(r.id, true), /Only the GM/);
+  await t.gm.service.decideCheck(r.id, false);
+  await assert.rejects(t.gm.service.giveRecipe(r.id, 'REC-TEST-ELIXIR'), /check succeeded/);
+  await t.gm.service.decideCheck(r.id, true);
+  assert.equal(charOf(t.p1, 'A1').requests[0].check.text, 'No check to roll: the GM decided success');
+  assert.match(standardStepHtml(gmView(t, r.id), {decide: true}), /aria-pressed="true" type="button" class="ag-btn ag-btn--sm" data-action="std-decide" data-value="yes"/);
+  assert.doesNotMatch(standardStepHtml(gmView(t, r.id), {decide: true}), /data-action="std-recipe"[^>]*disabled/, 'Give recipe… unlocks on success');
+  await assert.rejects(t.gm.service.giveRecipe(r.id, 'REC-TEST-ELIXIR'), /Choose a recipe of this profession/, 'past the success gate: this world simply has no recipe of it');
   assert.equal((await t.gm.service.awardXp(r.id, 1)).ok, true);
+  assert.ok(t.p1.service.model().log.some(e => e.text === '[TEST] Mira: Research decided by the GM: success.'));
   assert.match((await sources.giveRecipe('A1', 'REC-TEST-ELIXIR')).message, /Update the Profession Ledger/);
   // No spells compendium: Scribing is free text, end to end.
   const o = await t.p1.service.options('A1', 'DT-ACT-SCRIBING');
@@ -343,6 +356,7 @@ test('scenario: the Ledger absent, or an older Ledger without professionCheck an
   const sc = await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-SCRIBING', start: 3, spell: '[TEST] Ward', level: 2});
   assert.deepEqual([sc.span, sc.gold, sc.needsCheck], [2, 100, null]);
   await t.gm.service.approve(sc.id, {});
+  await assert.rejects(t.gm.service.decideCheck(sc.id, true), /Only Research/);
   await t.gm.service.resolve(sc.id, {text: '[TEST] Copied.'});
   // No Ledger at all: Crafting and Research take free text.
   game.modules = new Map();
@@ -521,4 +535,29 @@ test('scenario: a second GM leaving the quiet camp leaves it on their own screen
   assert.equal(camp.isOpen, false);
   assert.equal(t.p1.service.model().lobby.campOpen, true);
   assert.match(notes[0], /only one GM can change it/);
+});
+
+test('F5: a Research request approved with a DC before the update, never rollable, can now be decided by hand; a rollable one cannot', async () => {
+  const {t, sources} = await table();
+  const r = await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-RESEARCH', start: 1, professionId: 'PROF-TEST-ALCHEMY'});
+  await t.gm.service.approve(r.id, {dc: 12});
+  assert.equal(t.gm.service.decidesByHand(r.id), false, 'the Ledger names a check: it is rolled');
+  await assert.rejects(t.gm.service.decideCheck(r.id, true), /rolled with Roll…/);
+  // The Ledger stops naming a check (an older Ledger, or a profession with no tool or skill mapped): the stuck request opens.
+  sources.checkFor = () => ({options: [], selected: 0});
+  assert.equal(t.gm.service.decidesByHand(r.id), true);
+  await t.gm.service.decideCheck(r.id, true);
+  assert.equal((await t.gm.service.giveRecipe(r.id, 'REC-TEST-ELIXIR')).ok, true);
+  await assert.rejects(t.gm.service.decideCheck(r.id, false), /stays a success/);
+  // Approving with a DC typed anyway keeps an ordinary check.
+  const r2 = await t.p2.service.request({actorId: 'A2', activityId: 'DT-ACT-RESEARCH', start: 1, professionId: 'PROF-TEST-ALCHEMY'});
+  await t.gm.service.approve(r2.id, {dc: 10, manualCheck: false});
+  assert.equal(gmView(t, r2.id).check.text, 'DC 10, not rolled yet');
+});
+
+test('the Ledger\'s check is found from a request view too (Roll… in the window and the camp hand in a view, not the stored request)', async () => {
+  const ledger = {professionCheck: (actor, id) => (id === 'PROF-TEST-ALCHEMY' ? {options: [{kind: 'tool', key: 'alchemist'}], selected: 0} : null)};
+  const src = createSources({game: {modules: new Map([['ashen-gate-profession-ledger', {active: true, api: ledger}]]), actors: new Map([['A1', {id: 'A1'}]])}, env: {CONFIG: {DND5E: {skills: {}}}}});
+  assert.equal(src.checkFor({actorId: 'A1', professionId: 'PROF-TEST-ALCHEMY', check: {kind: 'research'}}).options.length, 1);
+  assert.equal(src.checkFor({actorId: 'A1', inputs: {professionId: 'PROF-TEST-ALCHEMY'}, check: {kind: 'research'}}).options.length, 1);
 });

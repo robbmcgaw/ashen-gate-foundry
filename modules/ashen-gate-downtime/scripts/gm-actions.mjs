@@ -25,14 +25,16 @@ export function createGmActions({service, notify = () => {}, openOutcome = null}
     if (!r) return false;
     const unit = service.model().unit;
     const holds = await Promise.resolve(payerNote(id)).catch(() => '');
+    // Research whose profession has no check in the Ledger (or an older Ledger): no DC to set, the GM decides the result (Robb Q6).
+    const byHand = r.needsCheck === 'research' && !(service.checkChoices?.(id)?.options?.length > 0);
     let error = '';
     for (;;) {
       const dcDefault = r.check?.dc ?? (r.needsCheck === 'scribing' ? scribingDC(r.level) : '');
-      const dcField = r.needsCheck && !(adjusting && r.status === 'pending') ? [{name: 'dc', label: r.needsCheck === 'scribing' ? 'Arcana check DC' : 'Check DC', type: 'number', value: dcDefault,
+      const dcField = r.needsCheck && !(adjusting && r.status === 'pending') && !byHand ? [{name: 'dc', label: r.needsCheck === 'scribing' ? 'Arcana check DC' : 'Check DC', type: 'number', value: dcDefault,
         hint: r.needsCheck === 'scribing' ? '10 + 2 for each spell level above 1st. Change it if you like.' : `${r.profession}${r.tier ? ` (${r.tier}, ${r.xp ?? 0} XP when asked)` : ''}. Required: set the DC for this research.`}] : [];
       const v = await formDialog(`${adjusting ? 'Adjust' : 'Approve'} ${r.name} for ${r.actorName}?`, [
         ...dcField,
-        {name: 'start', label: `First ${unit}`, type: 'number', value: r.start},
+        {name: 'start', label: `First ${unit}`, type: 'number', value: r.start, hint: byHand ? 'No check: you decide the result. The Profession Ledger names no check for this profession, so there is nothing to roll. Choose Success or Not success in Write result….' : ''},
         {name: 'span', label: `${unit}s it takes`, type: 'number', value: r.span, hint: error || (r.effort === 'extended' || r.level === 0 ? 'The player proposed this. Set the time you allow.' : '')},
         {name: 'gold', label: 'Gold cost', type: 'number', value: r.gold ?? '', hint: [r.gold === null ? 'No cost is set. Leave empty for none.' : '', 'Taken when you release the result.', holds ?? ''].filter(Boolean).join(' ')},
         {name: 'pay_source', label: 'Who pays', type: 'select', value: r.pay, options: PAY_SOURCES.map(k => ({value: k, label: PAY_LABELS[k]}))},
@@ -225,6 +227,11 @@ export function createGmActions({service, notify = () => {}, openOutcome = null}
     if (!v) return false;
     try { return report(await service.awardXp(id, Number(v.amount))); } catch (err) { if (!isRefusal(err)) throw err; notify('warn', err.message); return false; }
   }
+  /** Success / Not success by hand, for Research with no check to roll. Applies at once. */
+  async function decide(id, success) {
+    try { await service.decideCheck(id, success); notify('info', success ? 'Marked as a success. Give recipe… is open.' : 'Marked as not a success.'); return true; }
+    catch (err) { if (!isRefusal(err)) throw err; notify('warn', err.message); return false; }
+  }
   async function addSpell(id) {
     const r = find(id);
     if (!r) return false;
@@ -235,5 +242,5 @@ export function createGmActions({service, notify = () => {}, openOutcome = null}
     try { return report(await service.addSpell(id)); } catch (err) { if (!isRefusal(err)) throw err; notify('warn', err.message); return false; }
   }
 
-  return {approve, reject, resolve, release, deliver, waive, present, closeCamp, end, roll, reroll, lock, unlock, clearLog, bringToCamp, craftNow, giveRecipe, awardXp, addSpell};
+  return {approve, reject, resolve, release, deliver, waive, present, closeCamp, end, roll, reroll, lock, unlock, clearLog, bringToCamp, craftNow, giveRecipe, awardXp, addSpell, decide};
 }

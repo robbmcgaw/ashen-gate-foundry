@@ -21,6 +21,11 @@ export function statusLabel(r, gm) {
 /** A request's check as anyone may see it: the DC, the total and whether it succeeded, and whether it can be rolled now. Older requests have none. */
 export function checkView(r) {
   const c = r.check;
+  if (c?.manual === true) {
+    const decided = typeof c.success === 'boolean' ? c.success : null;
+    return {kind: c.kind, dc: null, total: null, success: decided, reroll: false, canRoll: false, manual: true,
+      text: decided === null ? 'No check to roll: the GM decides' : `No check to roll: the GM decided ${decided ? 'success' : 'not a success'}`};
+  }
   if (!c || !Number.isSafeInteger(c.dc)) return null;
   const rolled = Number.isSafeInteger(c.total);
   return {kind: c.kind, dc: c.dc, total: rolled ? c.total : null, success: rolled ? c.success === true : null, reroll: c.reroll === true,

@@ -181,8 +181,29 @@ export function createService(deps) {
     if (was) pushCamp(false, p);
     return clone(p);
   });
-  const approve = write((id, adj) => mutate((s, e) => ops.approveRequest(s, id, adj, e)).then(r => clone(r)));
-  const adjust = write((id, adj) => mutate((s, e) => ops.adjustRequest(s, id, adj, e)).then(r => clone(r)));
+  /** True when the Ledger names a check for this Research request on this client (so it can be rolled). */
+  const rollable = r => {
+    try { return (deps.sources?.checkFor?.({actorId: r.actorId, inputs: r.inputs, professionId: r.inputs?.professionId, check: {kind: 'research'}})?.options?.length ?? 0) > 0; } catch { return false; }
+  };
+  /** Approve/Adjust: Research with nothing to roll and no DC typed is decided by hand. The caller cannot set this itself. */
+  const withManual = (id, adj) => {
+    const {manualCheck, ...rest} = plain(adj) ? adj : {};
+    void manualCheck;
+    let r = null;
+    try { r = freshRequest(id); } catch { return rest; }
+    return ops.checkKind(r) === 'research' && !rollable(r) ? {...rest, manualCheck: true} : rest;
+  };
+  const approve = write((id, adj) => mutate((s, e) => ops.approveRequest(s, id, withManual(id, adj), e)).then(r => clone(r)));
+  const adjust = write((id, adj) => mutate((s, e) => ops.adjustRequest(s, id, withManual(id, adj), e)).then(r => clone(r)));
+  /** GM: whether this request's check is decided by hand (Research with no check to roll, decided or not yet). */
+  const decidesByHand = id => {
+    let r = null;
+    try { r = freshRequest(id); } catch { return false; }
+    if (ops.checkKind(r) !== 'research' || !gm()) return false;
+    return r.check?.manual === true || ((r.check?.total ?? null) === null && !rollable(r));
+  };
+  /** GM only: Success / Not success by hand for Research with no check to roll. */
+  const decideCheck = write((id, success) => mutate((s, e) => ops.decideCheck(s, id, {success, allowed: decidesByHand(id)}, e)).then(r => clone(r)));
   const reject = write((id, adj) => mutate((s, e) => ops.rejectRequest(s, id, adj, e)).then(r => clone(r)));
   const allowReroll = write(id => mutate(s => ops.allowReroll(s, id)).then(r => clone(r)));
 
@@ -467,6 +488,7 @@ export function createService(deps) {
     const r = [...m.queue, ...m.characters.flatMap(c => c.requests)].find(x => x.id === requestId);
     if (!r) refuse('That request no longer exists.');
     if (!r.check || r.status !== 'approved') refuse('This request has no check to roll yet.');
+    if (r.check.manual) refuse('There is no check to roll: the GM decides the result.');
     if (!r.check.canRoll) refuse('This check has already been rolled. The GM can allow a re-roll.');
     if (!user.isGM && !deps.isOwner(user.id, r.actorId)) refuse('You can only do this for a character you own.');
     if (!deps.sources?.rollCheck) refuse('Rolling is not available here.');
@@ -517,7 +539,7 @@ export function createService(deps) {
     canWrite: () => !gm() || typeof deps.isPrimaryGM !== 'function' || deps.isPrimaryGM() !== false,
     lockCharacter, unlockCharacter, clearLog, bringToCamp, allowReroll, craftNow, recipeChoices, giveRecipe, awardXp, addSpell,
     gmConfig, saveConfig, seedLibrary, saveActivity, deleteActivity, previewImport, applyImport,
-    createPeriod, updatePeriod, presentPeriod, setCampOpen, closePeriod, approve, adjust, reject, resolve, release, deliver, waiveCost, costPreview, payerNote, lastDelivery: guard(async () => structuredClone(lastReport)), listRequests,
+    createPeriod, updatePeriod, presentPeriod, setCampOpen, closePeriod, approve, adjust, reject, resolve, release, deliver, waiveCost, costPreview, payerNote, decideCheck, decidesByHand, lastDelivery: guard(async () => structuredClone(lastReport)), listRequests,
     candidates: () => deps.candidates(), labels: {pay: PAY_LABELS}, contract: CONTRACT, countLabel,
   };
 }

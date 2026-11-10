@@ -85,7 +85,8 @@ export function createSources({game = globalThis.game, env = globalThis} = {}) {
   function checkFor(request) {
     if (request.check?.kind === 'scribing') return {options: [{kind: 'skill', key: 'arc', label: label({kind: 'skill', key: 'arc'})}], selected: 0};
     // The Ledger's own choice for the profession (its public professionCheck, Ledger 0.50.0): never a copy of its settings.
-    const L = ledger(), actor = game?.actors?.get?.(request.actorId), profId = request.inputs?.professionId;
+    // A stored request carries inputs.professionId; a request view (what the window and the camp hand in) carries professionId.
+    const L = ledger(), actor = game?.actors?.get?.(request.actorId), profId = request.inputs?.professionId ?? request.professionId;
     let plan = null;
     try { plan = typeof L?.professionCheck === 'function' && actor && profId ? L.professionCheck(actor, profId) : null; } catch { plan = null; }
     if (!plan?.options?.length) return {options: [], selected: 0};

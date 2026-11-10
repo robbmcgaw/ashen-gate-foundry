@@ -227,7 +227,14 @@ const newCheck = (r, dc) => ({kind: checkKind(r), dc, total: null, success: null
 function applyDc(r, adj, {approving}) {
   const kind = checkKind(r);
   if (!kind) return;
-  const cur = r.check ?? null;
+  // Research with no check to roll (the Ledger names none for this profession, or is older): the GM decides the result by hand (Robb Q6).
+  // Only the service sets manualCheck, after asking the Ledger; a DC typed anyway makes it an ordinary check.
+  const noDc = adj?.dc === undefined || adj?.dc === null || adj?.dc === '';
+  if (kind === 'research' && adj?.manualCheck === true && noDc) {
+    if (!r.check?.manual) r.check = {...newCheck(r, null), manual: true};
+    return;
+  }
+  const cur = r.check?.manual && !noDc ? null : r.check ?? null;
   const dc = adj?.dc === undefined || adj?.dc === null || adj?.dc === '' ? (cur?.dc ?? (kind === 'scribing' ? scribingDC(r.inputs.level) : null)) : adj.dc;
   if (dc === null) refuse('Set the DC for this check before approving.');
   const bad = dcProblem(dc);
@@ -241,6 +248,7 @@ function applyDc(r, adj, {approving}) {
 export function recordRoll(state, id, {total, userId}, env) {
   const {period: p, request: r} = requestIn(state, id);
   if (r.status !== 'approved') refuse('Only an approved request can be rolled.');
+  if (r.check?.manual) refuse('There is no check to roll: the GM decides the result.');
   if (!r.check || !Number.isSafeInteger(r.check.dc)) refuse('This request has no check to roll.');
   if (r.check.total !== null && r.check.reroll !== true) refuse('This check has already been rolled. The GM can allow a re-roll.');
   if (!(Number.isSafeInteger(total) && total >= -20 && total <= 100)) refuse('The roll did not give a usable total.');
@@ -249,9 +257,25 @@ export function recordRoll(state, id, {total, userId}, env) {
   return r;
 }
 
+/**
+ * GM: decides a Research check by hand (Success / Not success) when there is no check to roll. `allowed` is the service's answer to "is
+ * there really nothing to roll?" (a manual check, or one never rolled whose profession has no check in the Ledger).
+ */
+export function decideCheck(state, id, {success, allowed}, env) {
+  const {period: p, request: r} = requestIn(state, id);
+  if (!(r.status === 'approved' || (r.status === 'resolved' && !r.result.released))) refuse('That result has already been released.');
+  if (checkKind(r) !== 'research') refuse('Only Research is decided by hand.');
+  if (typeof success !== 'boolean') refuse('Choose success or not a success.');
+  if (!(r.check?.manual === true || (allowed === true && (r.check?.total ?? null) === null))) refuse('This check is rolled with Roll…, not decided by hand.');
+  if (!success && r.actions?.recipe) refuse('A recipe was given for this success, so it stays a success.');
+  r.check = {...newCheck(r, r.check?.dc ?? null), manual: true, success};
+  event(state, p, env, {type: 'decided', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)}: ${env.library[r.activityId]?.name ?? 'Activity'} decided by the GM: ${success ? 'success' : 'not a success'}.`});
+  return r;
+}
+
 export function allowReroll(state, id) {
   const {request: r} = requestIn(state, id);
-  if (r.status !== 'approved' || !r.check || r.check.total === null) refuse('There is no rolled check to roll again.');
+  if (r.status !== 'approved' || !r.check || r.check.manual || r.check.total === null) refuse('There is no rolled check to roll again.');
   r.check.reroll = true;
   return r;
 }

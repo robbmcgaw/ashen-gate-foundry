@@ -47,7 +47,8 @@ export const helpHtml = () => `<div class="agdt-help">
 <p>Needs Ashen Gate | Profession Ledger. Without it, the player types what they look into.</p>
 <ul><li>Pick one of the character's professions. The request shows its XP and tier at the time of asking.</li>
 <li>It takes as many days as a Long downtime.</li>
-<li><strong>GM:</strong> set the DC when you approve. It is required.</li>
+<li><strong>GM:</strong> set the DC when you approve. It is required when there is a check to roll.</li>
+<li>No check to roll (the Profession Ledger names none for that profession, or is older)? <strong>GM:</strong> approve without a DC, then in <strong>Write result…</strong> choose <strong>Mark as success</strong> or <strong>Mark as not a success</strong>.</li>
 <li>Once approved, the player or the GM presses <strong>Roll…</strong>. It rolls the profession's own check, and the chat card says whether it succeeded.</li>
 <li>One roll per request. <strong>GM:</strong> <strong>Allow a re-roll…</strong> gives one more.</li>
 <li><strong>GM:</strong> in <strong>Write result…</strong>, <strong>Give recipe…</strong> after a success (any recipe of that profession). <strong>Award XP…</strong> either way: 1 for an Apprentice, plus 1 per tier beyond. You can change the amount.</li></ul></details>

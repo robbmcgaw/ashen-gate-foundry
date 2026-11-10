@@ -45,7 +45,9 @@ export class OutcomeEditor extends Base {
   }
   get canFund() { const s = this.service.model().settings; return s.payFund === true && s.fundAvailable === true; }
   context() {
-    return {request: this.request, draft: this.draft, hits: searchItems(this.itemsFn(), this.draft.search), canFund: this.canFund, error: this.error, dirty: this.guard.dirty};
+    let decide = false;
+    try { decide = this.service.decidesByHand?.(this.request.id) === true; } catch { decide = false; }
+    return {request: this.request, draft: this.draft, hits: searchItems(this.itemsFn(), this.draft.search), canFund: this.canFund, error: this.error, dirty: this.guard.dirty, decide};
   }
   async _renderHTML() { return outcomeEditorHtml(this.context()); }
   _replaceHTML(result, content) {
@@ -104,6 +106,7 @@ export class OutcomeEditor extends Base {
       case 'std-craft': return this.step(id => this.gm.craftNow(id));
       case 'std-recipe': return this.step(id => this.gm.giveRecipe(id));
       case 'std-xp': return this.step(id => this.gm.awardXp(id));
+      case 'std-decide': return this.step(id => this.gm.decide(id, data.value === 'yes'));
       case 'std-spell': return this.step(id => this.gm.addSpell(id));
       case 'outcome-cancel': return this.close();
       case 'outcome-save': return this.save();
