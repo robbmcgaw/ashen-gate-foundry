@@ -691,6 +691,8 @@ export function createApi(deps) {
      * resetDay({day, clearJournal, clearUsed, clearRequests, clearDaily}) (0.40.1, GM only, for testing): see the method.
      * previewAction(req) and resolveAction(req) (0.40.0, GM only): the calculator and the single atomic resolve. Players are refused here and again in the service.
      * Players are refused here and again in the service, not just in the window.
+     * publicState() also carries `started` (F9: false while the GM drafts today's levels; no levels are public then), `costs` ({travel, scout, explore}: the cost
+     * worked out from the public copy with the calculator's own rule, F3) and, for the proposing player only, `proposalKey` (F4: an opaque key for the picker).
      */
     overland: Object.freeze({
       contract: OVERLAND_CONTRACT,
