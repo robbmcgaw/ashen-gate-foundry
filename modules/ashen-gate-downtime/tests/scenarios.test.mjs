@@ -227,7 +227,7 @@ test('scenario: Bring everyone to camp with no downtime; the GM leaving it, by L
       return {overlay, sync: createCampSync({service: t[k].service, overlay, canShow: () => true})};
     });
     for (const sc of screens) assert.equal(sc.sync.sync(t.p1.pushes.find(p => p.kind === 'camp').payload), 'opened');
-    assert.match(new CampOverlay({service: t.p1.service, plan: createPlanStore(), env: {game: {user: t.p1.user}, ui: {notifications: quiet}}}).html(), /The camp is quiet/);
+    assert.match(new CampOverlay({service: t.p1.service, plan: createPlanStore(), env: {game: {user: t.p1.user}, ui: {notifications: quiet}}}).html(), /The GM has gathered everyone at camp\. Nothing to plan yet\./);
     assert.match(gmCamp.html(), /Close camp for everyone…/);
     gmCamp.root = {remove() {}};
     if (how === 'leave') await gmCamp.dispatch('hide'); else await gmCamp.escape();

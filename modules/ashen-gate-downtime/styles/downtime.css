@@ -16,6 +16,10 @@
 .agdt-qty{width:5rem}
 .agdt-outcome-app .window-content{padding:0;background:var(--ag-surface);color:var(--ag-text)}
 .agdt-outcome{display:flex;flex-direction:column;height:100%}
+/* The result step's rows (Success / Not success, Give recipe…, Award XP…): buttons wrap below the text rather than squeeze it. */
+.agdt-outcome .ag-row{flex-wrap:wrap}
+.agdt-outcome .ag-row__main{flex:1 1 14rem}
+.agdt-outcome .ag-row__end{flex:0 1 auto;flex-wrap:wrap;min-width:0}
 .agdt-log .ag-row__title{font-weight:400}
 .agdt-help details{margin-bottom:var(--ag-space-2)}
 .agdt-help summary{cursor:pointer;font-weight:600}
@@ -68,7 +72,7 @@ button.agdt-camp-chip:hover{background:var(--ag-surface-hover)}
 .agdt-camp-hs__label{display:flex;flex-direction:column;align-items:center;max-width:12rem;padding:var(--ag-space-1) var(--ag-space-3);border:var(--ag-border-w) solid var(--ag-border-strong);border-radius:var(--ag-radius);background:color-mix(in srgb,var(--ag-surface-sunken) 90%,transparent);text-align:center;line-height:calc(1.25 * var(--ag-line-scale))}
 .agdt-camp-hs__label small{color:var(--ag-muted-strong);font-size:var(--ag-text-xs)}
 .agdt-camp-hs:focus-visible,.agdt-camp-rowbtn:focus-visible,.agdt-camp-chip:focus-visible{outline:2px solid var(--ag-focus);outline-offset:2px;box-shadow:0 0 0 5px var(--ag-surface-sunken)}
-.agdt-camp-pop{position:absolute;z-index:4;display:grid;gap:var(--ag-space-3);align-content:start;padding:var(--ag-space-4);overflow:auto;overscroll-behavior:contain;border:var(--ag-border-w) solid var(--ag-border-strong);border-radius:var(--ag-radius);box-shadow:var(--ag-shadow);background:color-mix(in srgb,var(--ag-surface) 90%,transparent);backdrop-filter:blur(var(--ag-space-4))}
+.agdt-camp-pop{position:absolute;z-index:4;box-sizing:border-box;display:grid;gap:var(--ag-space-3);align-content:start;padding:var(--ag-space-4);overflow:auto;overscroll-behavior:contain;border:var(--ag-border-w) solid var(--ag-border-strong);border-radius:var(--ag-radius);box-shadow:var(--ag-shadow);background:color-mix(in srgb,var(--ag-surface) 90%,transparent);backdrop-filter:blur(var(--ag-space-4))}
 .agdt-camp-pop__head{display:flex;gap:var(--ag-space-3);align-items:center}
 .agdt-camp-pop__title{flex:1;margin:0;font-size:var(--ag-head-lg)}
 .agdt-camp-pop__title:focus{outline:none}
@@ -97,6 +101,28 @@ button.agdt-camp-chip:hover{background:var(--ag-surface-hover)}
 .agdt-arr-head{display:flex;gap:var(--ag-space-2);align-items:center;flex-wrap:wrap}
 .agdt-arr-nums{display:grid;grid-template-columns:1fr 1fr;gap:var(--ag-space-3)}
 .agdt-arr-row .ag-btn{justify-self:start}
+/* F6: the folded day band, one short line per character, side by side when they fit. */
+.agdt-camp-chars[data-folded="1"]{display:flex;flex-wrap:wrap;gap:var(--ag-space-1) var(--ag-space-5)}
+.agdt-camp-chars[data-folded="1"] .agdt-camp-crow{gap:var(--ag-space-1)}
+.agdt-camp-chars[data-folded="1"] .agdt-camp-cname{min-width:0}
+.agdt-camp-band .ag-footer__status{color:var(--ag-muted-strong);font-size:var(--ag-text-sm)}
+/* N1: the party around the fire. Under the places (a place is always clickable); the viewer's own token opens their plan. */
+.agdt-camp-party{position:absolute;inset:0;z-index:1;pointer-events:none}
+.agdt-camp-party ul{list-style:none;margin:0;padding:0}
+.agdt-camp-tok{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:var(--ag-space-1);max-width:11rem;text-align:center;pointer-events:auto;color:var(--ag-text)}
+.agdt-camp-tok__btn{display:flex;flex-direction:column;align-items:center;gap:var(--ag-space-1);padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;border-radius:var(--ag-radius)}
+.agdt-camp-tok__btn:focus-visible{outline:2px solid var(--ag-focus);outline-offset:2px}
+.agdt-camp-tok__face{display:grid;place-items:center;width:3.25rem;height:3.25rem;border-radius:50%;overflow:hidden;border:calc(var(--ag-border-w) * 2) solid var(--ag-border-strong);background:var(--ag-surface-raised);box-shadow:var(--ag-shadow);font-weight:600;font-size:var(--ag-head-lg)}
+.agdt-camp-tok__face img{width:100%;height:100%;object-fit:cover;border:0}
+.agdt-camp-tok[data-mine="1"] .agdt-camp-tok__face{border-color:var(--ag-accent);box-shadow:0 0 0 calc(var(--ag-border-w) * 2) var(--ag-accent-soft),var(--ag-shadow)}
+.agdt-camp-tok__btn:hover .agdt-camp-tok__face{border-color:var(--ag-accent-ink)}
+.agdt-camp-tok__label{display:flex;flex-direction:column;align-items:center;padding:0 var(--ag-space-2);white-space:nowrap;border:var(--ag-border-w) solid var(--ag-border);border-radius:var(--ag-radius);background:color-mix(in srgb,var(--ag-surface-sunken) 88%,transparent);line-height:calc(1.25 * var(--ag-line-scale))}
+.agdt-camp-tok__label b{font-size:var(--ag-text-sm)}
+.agdt-camp-tok__label small{color:var(--ag-muted-strong);font-size:var(--ag-text-xs)}
+.agdt-camp-tok__you{font-weight:400;color:var(--ag-muted-strong)}
+.agdt-camp-party[data-strip="1"]{inset:auto;top:auto}
+.agdt-camp-party[data-strip="1"] ul{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--ag-space-3)}
+.agdt-camp-party[data-strip="1"] .agdt-camp-tok{position:static;transform:none}
 @container (max-width: 640px){
   .agdt-camp-cname{min-width:0;width:100%}
   .agdt-camp-end{margin-left:0;width:100%}

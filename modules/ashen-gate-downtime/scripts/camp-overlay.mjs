@@ -19,7 +19,7 @@ import {checkPlanEntry, createPlanStore, submitDrafts, planCostFor, optionsFor, 
 import {createGmActions} from './gm-actions.mjs';
 import {mediaPlan} from './camp-media.mjs';
 import {startDraft, isDirty, pointToPercent, movePlace, nudgePlace, setCoordinate, putOnPicture, takeOffPicture, draftProblem, savePatch} from './camp-arrange.mjs';
-import {safeArea, coverLayout, placePin, resolveMode, campLayering, escapeStep} from './camp-geometry.mjs';
+import {safeArea, coverLayout, placePin, resolveMode, campLayering, escapeStep, partyRing, bandStartsOpen, reserveFor, squeezeLayout, avoidOverlaps} from './camp-geometry.mjs';
 
 /** Foundry's own interface, as the rectangles to keep clear. Other modules can mark a piece of their interface with data-ag-camp-avoid. */
 export const AVOID_SELECTORS = Object.freeze(['.agm-dock', '#scene-controls', '#scene-navigation', '#hotbar', '#players', '#sidebar', '[data-ag-camp-avoid]']);
@@ -44,7 +44,8 @@ export class CampOverlay {
     this.onLeave = null; // set by the camp sync: called when the viewer leaves on their own
     this.env = deps.env ?? globalThis;
     this.ui = uiState(MODULE_ID, {userId: this.env.game?.user?.id});
-    this.view = {drawer: false, cardId: null, pick: null, msg: '', msgKind: '', bandOpen: true, imageFailed: false, posterFailed: false, arrange: null};
+    // bandOpen: null until the viewer chooses Show/Hide days; until then it follows the screen (F6, bandStartsOpen).
+    this.view = {drawer: false, cardId: null, pick: null, msg: '', msgKind: '', bandOpen: null, imageFailed: false, posterFailed: false, arrange: null};
     this.forms = new Map(); // typed values per place, kept until Add to plan or Cancel
     this.planError = '';
     this.root = null; this.uiEl = null; this.img = null; this.mediaKey = '';
@@ -81,10 +82,16 @@ export class CampOverlay {
     return {
       v, model, form, drafts: this.plan.drafts, actorId: this.plan.actorId, planError: this.planError, pins: this.pins, stdOptions,
       ...planCostFor(act, form, cfg),
-      ui: {...this.view, mode, hasPicture, pictureNote, arrange: arr && v.gm ? {draft: arr.draft, error: arr.error, dirty: isDirty(arr.base, arr.draft)} : null},
+      ui: {...this.view, bandOpen: this.bandOpen(model), mode, hasPicture, pictureNote, arrange: arr && v.gm ? {draft: arr.draft, error: arr.error, dirty: isDirty(arr.base, arr.draft), folded: arr.folded === true} : null},
     };
   }
   html() { return campHtml(this.context()); }
+  /** The day band: the viewer's choice, else open only on a tall screen with one character of yours (F6). */
+  bandOpen(model) {
+    if (typeof this.view.bandOpen === 'boolean') return this.view.bandOpen;
+    const h = this.viewport.height || this.env.window?.innerHeight || 0;
+    return bandStartsOpen({height: h, characters: model.characters.length});
+  }
 
   // ---------- open and close ----------
   async open() {
@@ -255,9 +262,14 @@ export class CampOverlay {
     return out;
   }
 
-  /** Sizes the picture and puts the panel, places and cards where the free area allows. Reads rectangles, writes inline positions. */
+  /**
+   * Sizes the picture and puts the panel, places, party and cards where the free area allows. Reads rectangles, writes inline positions.
+   * F6: the picture is fitted to the free area below the band and never moves when a panel opens; the places and the party are kept in
+   * what the open panel (drawer, Arrange panel, place card) leaves free, so no panel ever covers a place. A place that falls under a panel
+   * is pinned to the panel's edge and says which way it lies, and stays a real button (in Arrange, a place that can still be dragged).
+   */
   layout({keepPins = false} = {}) {
-    const root = this.root, doc = this.env.document, win = this.env.window ?? globalThis;
+    const root = this.root, win = this.env.window ?? globalThis;
     if (!root) return;
     const W = root.clientWidth || win.innerWidth || 0, H = root.clientHeight || win.innerHeight || 0;
     this.viewport = {width: W, height: H};
@@ -274,38 +286,84 @@ export class CampOverlay {
     const geo = coverLayout({width: W, height: H, image: this.natural, focalX: cfg.camp.focalX, focalY: cfg.camp.focalY, free: area});
     if (this.img) Object.assign(this.img.style, {left: `${geo.ox}px`, top: `${geo.oy}px`, width: `${geo.iw}px`, height: `${geo.ih}px`});
     this.geo = geo; this.area = area;
-    const pad = {x: 5.5 * fs, top: 1.8 * fs, bottom: 4.2 * fs};
+    // Wide enough for a place's name (labels are at most 12rem) so a place at the edge never reaches under the sidebar.
+    const pad = {x: 6.5 * fs, top: 1.8 * fs, bottom: 4.8 * fs};
     this.pad = pad;
+    const put = (sel, style) => { const el = first(this.uiEl, sel); if (el) for (const [k, v] of Object.entries(style)) el.style[k] = v; return el; };
+    const maxH = `${Math.max(0, area.b - area.t - GAP)}px`;
+    const panels = [];
+    if (narrow) {
+      for (const sel of ['.agdt-camp-drawer', '.agdt-camp-list', '.agdt-camp-card', '.agdt-camp-unplaced', '.agdt-camp-arrange']) put(sel, {left: '', right: '', top: '', bottom: '', maxHeight: ''});
+    } else {
+      const right = {top: `${area.t}px`, right: `${W - area.r + GAP}px`, left: '', bottom: '', maxHeight: maxH};
+      panels.push(put('.agdt-camp-drawer', right), put('.agdt-camp-arrange', right));
+      put('.agdt-camp-list', {top: `${area.t}px`, left: `${area.l + GAP}px`, right: '', bottom: '', maxHeight: maxH});
+      put('.agdt-camp-unplaced', {left: `${area.l + GAP}px`, bottom: `${H - area.b + GAP}px`, top: '', right: ''});
+      // The place card docks on the side away from its place (F6), so it never covers the place it belongs to.
+      const card = first(this.uiEl, '.agdt-camp-card');
+      // A panel on the left stops above what Foundry draws in that column (the players list in the bottom left corner).
+      const leftMax = width => `${Math.max(0, Math.min(area.b, ...this.obstructions().filter(o => o.left < area.l + GAP + width && o.right > area.l + GAP && o.top > area.t).map(o => o.top - GAP)) - area.t - GAP)}px`;
+      const list = first(this.uiEl, '.agdt-camp-list');
+      if (list) list.style.maxHeight = leftMax(list.offsetWidth || 22 * fs);
+      if (card) {
+        const p = this.context().v.places.find(x => x.id === this.view.cardId);
+        const at = p ? placePin(p, geo, area, pad).x : (area.l + area.r) / 2;
+        const side = at < (area.l + area.r) / 2 ? 'right' : 'left';
+        Object.assign(card.style, side === 'right' ? {right: `${W - area.r + GAP}px`, left: ''} : {left: `${area.l + GAP}px`, right: ''}, {top: `${area.t}px`, bottom: '', maxHeight: side === 'right' ? maxH : leftMax(card.offsetWidth || 26 * fs)});
+        card.dataset.side = side;
+        panels.push(card);
+      }
+    }
+    // What the open panels leave for the places and the party.
+    const rootRect = root.getBoundingClientRect?.() ?? {left: 0, top: 0};
+    const rects = panels.filter(Boolean).map(el => { const r = el.getBoundingClientRect?.(); return r && r.width > 0 ? {left: r.left - rootRect.left, right: r.right - rootRect.left} : null; }).filter(Boolean);
+    const placeArea = reserveFor(area, rects, {gap: GAP, minWidth: 2 * pad.x + 4 * fs});
+    const pgeo = squeezeLayout(geo, area, placeArea);
+    this.placeArea = placeArea; this.pgeo = pgeo;
     const pins = {};
+    const places = this.context().v.places;
     for (const el of this.uiEl.querySelectorAll('.agdt-camp-hs')) {
-      const p = this.context().v.places.find(x => x.id === el.dataset.id);
+      const p = places.find(x => x.id === el.dataset.id);
       if (!p) continue;
-      const pin = placePin(p, geo, area, pad);
+      const pin = placePin(p, pgeo, placeArea, pad);
       pins[p.id] = pin;
       el.style.left = `${pin.x}px`; el.style.top = `${pin.y}px`;
     }
     if (!keepPins) this.pins = pins;
-    const put = (sel, style) => { const el = first(this.uiEl, sel); if (el) for (const [k, v] of Object.entries(style)) el.style[k] = v; return el; };
-    const maxH = `${Math.max(0, area.b - area.t - GAP)}px`;
-    if (narrow) {
-      for (const sel of ['.agdt-camp-drawer', '.agdt-camp-list', '.agdt-camp-card', '.agdt-camp-unplaced', '.agdt-camp-arrange']) put(sel, {left: '', right: '', top: '', bottom: '', maxHeight: ''});
-    } else {
-      put('.agdt-camp-drawer', {top: `${area.t}px`, right: `${W - area.r + GAP}px`, left: '', bottom: '', maxHeight: maxH});
-      put('.agdt-camp-list', {top: `${area.t}px`, left: `${area.l + GAP}px`, right: '', bottom: '', maxHeight: maxH});
-      put('.agdt-camp-arrange', {top: `${area.t}px`, right: `${W - area.r + GAP}px`, left: '', bottom: '', maxHeight: maxH});
-      put('.agdt-camp-unplaced', {left: `${area.l + GAP}px`, bottom: `${H - area.b + GAP}px`, top: '', right: ''});
-      const card = first(this.uiEl, '.agdt-camp-card');
-      if (card) {
-        const hs = first(this.uiEl, `.agdt-camp-hs[data-id="${this.view.cardId}"]`);
-        const hx = hs ? Number.parseFloat(hs.style.left) : (area.l + area.r) / 2, hy = hs ? Number.parseFloat(hs.style.top) : (area.t + area.b) / 2;
-        const w = card.offsetWidth, h = card.offsetHeight;
-        let left = hx + 3 * fs;
-        if (left + w > area.r) left = hx - 3 * fs - w;
-        left = Math.max(area.l + GAP, left);
-        const top = Math.min(Math.max(hy - h / 2, area.t), Math.max(area.t, area.b - h));
-        Object.assign(card.style, {left: `${left}px`, top: `${top}px`, right: '', bottom: '', maxHeight: maxH});
-      }
-    }
+    // Outside Arrange, places squeezed beside a panel step apart so no label covers another (Arrange shows them exactly where they are).
+    if (!this.view.arrange && pgeo !== geo) this.relaxPlaces(placeArea, fs);
+    this.layoutParty({geo: pgeo, area: placeArea, fs, narrow});
+  }
+
+  relaxPlaces(area, fs) {
+    const rootRect = this.root.getBoundingClientRect?.() ?? {left: 0, top: 0};
+    const els = [...this.uiEl.querySelectorAll('.agdt-camp-hs')];
+    const boxes = els.map(el => { const r = el.getBoundingClientRect?.(); return r && r.width > 0 ? {x: r.left - rootRect.left + r.width / 2, y: r.top - rootRect.top + r.height / 2, w: r.width, h: r.height} : null; });
+    if (boxes.some(b => !b)) return;
+    const moved = avoidOverlaps(boxes, [], area, {gap: 0.3 * fs});
+    els.forEach((el, i) => { el.style.left = `${Number.parseFloat(el.style.left) + moved[i].x - boxes[i].x}px`; el.style.top = `${Number.parseFloat(el.style.top) + moved[i].y - boxes[i].y}px`; });
+  }
+
+  /** N1: the party on an arc round the fire, inside what the panels leave free; a strip along the bottom when there is no room. */
+  layoutParty({geo, area, fs, narrow}) {
+    const box = first(this.uiEl, '.agdt-camp-party');
+    if (!box) return;
+    const items = [...box.querySelectorAll('.agdt-camp-tok')];
+    const ring = narrow ? {strip: true, points: []} : partyRing({n: items.length, focal: geo.focal, area, pad: {x: 4.5 * fs, y: 3 * fs}});
+    box.dataset.strip = ring.strip ? '1' : '0';
+    // The places stay where they are; the tokens step off them (and off each other) by the smallest shift.
+    const rootRect = this.root.getBoundingClientRect?.() ?? {left: 0, top: 0};
+    const boxOf = el => { const r = el.getBoundingClientRect?.(); return r && r.width > 0 ? {x: r.left - rootRect.left + r.width / 2, y: r.top - rootRect.top + r.height / 2, w: r.width, h: r.height} : null; };
+    const fixed = ring.strip ? [] : [...this.uiEl.querySelectorAll('.agdt-camp-hs')].map(boxOf).filter(Boolean);
+    const sized = ring.points.map((pt, i) => ({x: pt.x, y: pt.y, w: items[i]?.offsetWidth || 6 * fs, h: items[i]?.offsetHeight || 5 * fs}));
+    const placed = ring.strip ? [] : avoidOverlaps(sized, fixed, area, {gap: 0.4 * fs});
+    items.forEach((el, i) => {
+      const pt = placed[i];
+      if (pt) { el.style.left = `${pt.x}px`; el.style.top = `${pt.y}px`; } else { el.style.left = ''; el.style.top = ''; }
+    });
+    // A strip: under the band on a narrow screen (the panels there rise from the bottom), along the bottom for a big party.
+    if (ring.strip) Object.assign(box.style, {left: `${area.l + GAP}px`, right: `${Math.max(0, this.viewport.width - area.r) + GAP}px`, ...(narrow ? {top: `${area.t}px`, bottom: ''} : {bottom: `${Math.max(0, this.viewport.height - area.b) + GAP}px`, top: ''})});
+    else Object.assign(box.style, {left: '', right: '', bottom: '', top: ''});
   }
 
   observe() {
@@ -413,7 +471,9 @@ export class CampOverlay {
       case 'arrange-save': return this.arrangeSave();
       case 'window': if (s.arrange && !(await this.arrangeLeave())) return undefined; return this.openWindow();
       case 'mode': if (s.arrange && !(await this.arrangeLeave())) return undefined; this.ui.set('camp-mode', data.type === 'list' ? 'list' : 'picture'); s.cardId = null; this.focusNext = `button[data-action="mode"][data-type="${data.type}"]`; return this.render();
-      case 'days': s.bandOpen = !s.bandOpen; this.focusNext = 'button[data-action="days"]'; return this.render();
+      case 'days': s.bandOpen = !this.bandOpen(this.service.model()); this.focusNext = 'button[data-action="days"]'; return this.render();
+      case 'token': this.plan.actorId = data.id; return this.toggleDrawer(true);
+      case 'arrange-fold': if (s.arrange) { s.arrange.folded = !s.arrange.folded; this.focusNext = 'button[data-action="arrange-fold"]'; } return this.render();
       case 'drawer': return this.toggleDrawer(!s.drawer);
       case 'place': return this.openCard(data.id);
       case 'card-close': if (!data.keep) this.forms.delete(s.cardId); return this.closeCard();
@@ -484,7 +544,7 @@ export class CampOverlay {
     a.draft = next; a.error = '';
     const p = next[id], el = first(this.uiEl, `button[data-arrange-pin][data-id="${id}"]`);
     if (el && this.geo && this.area) {
-      const pin = placePin(p, this.geo, this.area, this.pad ?? {x: 0, top: 0, bottom: 0});
+      const pin = placePin(p, this.pgeo ?? this.geo, this.placeArea ?? this.area, this.pad ?? {x: 0, top: 0, bottom: 0});
       this.pins[id] = pin;
       el.style.left = `${pin.x}px`; el.style.top = `${pin.y}px`;
     }
@@ -540,7 +600,7 @@ export class CampOverlay {
     d.moved = true;
     event.preventDefault?.();
     const rect = this.root?.getBoundingClientRect?.() ?? {left: 0, top: 0};
-    const at = pointToPercent({x: event.clientX - rect.left - d.dx, y: event.clientY - rect.top - d.dy}, this.geo);
+    const at = pointToPercent({x: event.clientX - rect.left - d.dx, y: event.clientY - rect.top - d.dy}, this.pgeo ?? this.geo);
     if (at) this.arrangeMove(d.id, at);
   }
   onPointerUp(event) {

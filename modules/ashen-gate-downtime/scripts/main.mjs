@@ -144,7 +144,7 @@ Hooks.once('ready', () => {
   service = createService({
     user: () => game.user, now: () => Date.now(), isPrimaryGM, primaryGMName: () => game.users?.activeGM?.name ?? null,
     settings: {get: key => game.settings.get(MODULE_ID, key), set: (key, value) => game.settings.set(MODULE_ID, key, value)},
-    actorInfo: id => { const a = game.actors?.get(id); return a ? {name: a.name, img: a.img} : null; },
+    actorInfo: id => { const a = game.actors?.get(id); return a ? {name: a.name, img: a.img, token: a.prototypeToken?.texture?.src ?? ''} : null; },
     isOwner, playerAccessFor,
     playerIds: () => [...game.users].filter(u => !u.isGM).map(u => u.id),
     ownerIds: actorId => [...game.users].filter(u => !u.isGM && isOwner(u.id, actorId)).map(u => u.id),

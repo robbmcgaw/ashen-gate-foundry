@@ -57,13 +57,17 @@ export function campView({model, cfg, drafts = []}) {
   const camp = cfg.camp;
   const offered = period ? model.offered : [];
   const places = resolvePlaces(offered, camp.places).map(p => ({...p, status: placeStatus(p.id, {model, drafts})}));
-  const chars = period ? model.characters.map(ch => ({actorId: ch.actorId, name: ch.name, status: ch.status, chips: chipsFor(ch, drafts, {gm, unit: model.unit})})) : [];
+  const chars = period ? model.characters.map(ch => {
+    const p = planned([ch], drafts);
+    return {actorId: ch.actorId, name: ch.name, status: ch.status, chips: chipsFor(ch, drafts, {gm, unit: model.unit}),
+      summary: `${p.used} of ${p.total} ${p.total === 1 ? model.unit : `${model.unit}s`} ${gm ? 'taken' : 'planned'} · ${ch.status}`};
+  }) : [];
   const plan = planned(period ? model.characters : [], drafts);
   const waiting = gm ? model.queue.filter(r => r.status === 'pending').length : 0;
   const state = !period ? 'quiet' : (!gm && !model.characters.length) ? 'no-character' : 'ready';
   return {
     role: model.role, gm, unit: model.unit, state, period, surface: camp.surface, image: camp.image, focal: {x: camp.focalX, y: camp.focalY},
-    places, characters: chars, planned: plan, waiting, draftCount: drafts.length, campOpen: period?.campOpen === true, lobbyOpen: model.lobby?.campOpen === true, unreleased: gm ? model.unreleased : 0, toResolve: gm ? model.queue.filter(r => r.status === 'approved').length : 0,
+    places, characters: chars, planned: plan, waiting, party: model.party ?? [], gathered: !period && model.lobby?.campOpen === true, draftCount: drafts.length, campOpen: period?.campOpen === true, lobbyOpen: model.lobby?.campOpen === true, unreleased: gm ? model.unreleased : 0, toResolve: gm ? model.queue.filter(r => r.status === 'approved').length : 0,
     plannedText: `${plan.used} of ${plan.total} ${plan.total === 1 ? model.unit : `${model.unit}s`} planned`,
     waitingText: `${waiting} ${waiting === 1 ? 'request is' : 'requests are'} waiting for you`,
     periodBadge: period ? `${period.typeLabel} · ${period.lengthLabel}` : '',

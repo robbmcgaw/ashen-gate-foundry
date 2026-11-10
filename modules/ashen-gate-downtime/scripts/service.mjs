@@ -54,7 +54,7 @@ export function createService(deps) {
   const fundAvailable = () => deps.gifts?.fund?.available?.() === true;
   const fundName = () => deps.gifts?.fund?.name?.() ?? null;
   const env = (cfg = config()) => ({cfg, library: library(), actorName: id => deps.actorInfo(id)?.name ?? null, now: deps.now, fundAvailable});
-  const viewDeps = (user = me()) => ({state: readState(), cfg: config(), library: library(), user: {id: user.id, isGM: user.isGM === true}, isOwner: deps.isOwner, actorInfo: deps.actorInfo, fundAvailable, fundName});
+  const viewDeps = (user = me()) => ({state: readState(), cfg: config(), library: library(), user: {id: user.id, isGM: user.isGM === true}, isOwner: deps.isOwner, actorInfo: deps.actorInfo, fundAvailable, fundName, candidates: () => { try { return deps.candidates?.() ?? []; } catch { return []; } }});
 
   /** Runs `fn(state, env)` on a copy of the state and saves it, one at a time. Nothing is saved when fn throws. */
   const mutate = fn => serial(async () => {

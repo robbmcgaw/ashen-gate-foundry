@@ -94,7 +94,9 @@ test('players see only their own characters, requests and results', async () => 
   const m1 = t.p1.service.model();
   assert.deepEqual(m1.characters.map(c => c.name), ['[TEST] Mira'], 'Pip is not in this downtime');
   assert.ok(!JSON.stringify(m1).includes('Secret result'), 'no trace of another player\'s result');
-  assert.ok(!JSON.stringify(m1).includes('[TEST] Bram'));
+  // Around the fire (N1, Q4) every character of the downtime shows with name, portrait and one public word, and nothing else.
+  assert.ok(!JSON.stringify({...m1, party: null}).includes('[TEST] Bram'));
+  assert.deepEqual(m1.party.find(x => x.actorId === 'A2'), {actorId: 'A2', name: '[TEST] Bram', img: 'b.webp', status: 'Working', mine: false});
   assert.equal(m1.queue.length, 0);
   assert.ok(m1.log.every(e => !e.text.includes('Bram')));
   assert.equal(JSON.stringify(m1).includes('gm_note'), false);

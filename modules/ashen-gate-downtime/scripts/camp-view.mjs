@@ -45,9 +45,9 @@ function chip(ch, v, c) {
 
 function characterRows(c) {
   const v = c.v;
-  return v.characters.map(ch => `<div class="agdt-camp-crow"><span class="agdt-camp-cname">${esc(ch.name)}</span>${c.ui.bandOpen
-    ? `<ul class="agdt-camp-chips" aria-label="${esc(`${ch.name}'s ${v.unit}s`)}">${ch.chips.map(x => chip(x, v, c)).join('')}</ul>`
-    : `<span class="agdt-camp-meta">${esc(ch.status)}</span>`}${v.gm && c.ui.bandOpen ? `<span class="agdt-camp-meta">${esc(ch.status)}</span>` : ''}</div>`).join('');
+  // Folded (F6): one short line per character, "[TEST] Mira: 6 of 7 days planned · Waiting for GM", side by side when they fit.
+  if (!c.ui.bandOpen) return v.characters.map(ch => `<div class="agdt-camp-crow"><span class="agdt-camp-cname">${esc(ch.name)}:</span><span class="agdt-camp-meta">${esc(ch.summary ?? ch.status)}</span></div>`).join('');
+  return v.characters.map(ch => `<div class="agdt-camp-crow"><span class="agdt-camp-cname">${esc(ch.name)}</span><ul class="agdt-camp-chips" aria-label="${esc(`${ch.name}'s ${v.unit}s`)}">${ch.chips.map(x => chip(x, v, c)).join('')}</ul>${v.gm ? `<span class="agdt-camp-meta">${esc(ch.status)}</span>` : ''}</div>`).join('');
 }
 
 /** GM: bring everyone to the quiet camp (no presented downtime needed), or close it for everyone once it is open. */
@@ -58,8 +58,10 @@ export function bandHtml(c) {
   const windowBtn = cbtn('window', 'Open Downtime window…');
   const note = c.ui.pictureNote ? `<p class="agdt-camp-msg" role="status">${esc(c.ui.pictureNote)}</p>` : '';
   if (v.state === 'quiet') {
-    return `<div class="agdt-camp-top"><h2 class="agdt-camp-title" id="agdt-camp-h" tabindex="-1">The camp is quiet</h2>
-      <span class="agdt-camp-meta">${v.gm ? 'No downtime period is set up.' : 'No downtime right now. Your GM will start one.'}</span>
+    // F7 / Q9: the quiet camp the GM gathered everyone to says why they are there; without a gathering it reads as before.
+    const why = v.gathered ? (v.gm ? 'Everyone is at camp.' : 'The GM has gathered everyone at camp. Nothing to plan yet.') : (v.gm ? 'No downtime period is set up.' : 'No downtime right now. Your GM will start one.');
+    return `<div class="agdt-camp-top"><h2 class="agdt-camp-title" id="agdt-camp-h" tabindex="-1">${v.gathered ? 'Around the fire' : 'The camp is quiet'}</h2>
+      <span class="agdt-camp-meta">${why}</span>
       <span class="agdt-camp-end">${v.gm ? lobbyBtn(v) + windowBtn : ''}${leave}</span></div>${note}`;
   }
   if (v.state === 'no-character') {
@@ -67,8 +69,12 @@ export function bandHtml(c) {
       <span class="agdt-camp-meta">No character of yours is in this downtime. Ask your GM to add your character.</span><span class="agdt-camp-end">${leave}</span></div>${note}`;
   }
   if (c.ui.arrange) {
+    // F6: the panel folds into this band (Hide panel), so every place on the picture can be dragged; Cancel and Save places come along.
+    const a = c.ui.arrange, folded = a.folded === true;
+    const toggle = cbtn('arrange-fold', folded ? 'Show panel' : 'Hide panel', {kind: 'sm', ic: folded ? 'down' : 'up', expanded: !folded});
+    const keep = folded ? `<span class="ag-footer__status" id="agdt-arr-status" role="status">${a.dirty ? 'Unsaved changes' : ''}</span>${cbtn('arrange-cancel', 'Cancel')}${cbtn('arrange-save', 'Save places', {kind: 'primary', disabled: !a.dirty})}` : '';
     return `<div class="agdt-camp-top"><h2 class="agdt-camp-title" id="agdt-camp-h" tabindex="-1">${esc(v.period.label)}</h2><span class="ag-badge">Arranging places</span>
-      <span class="agdt-camp-meta">Drag the places on the picture, or use the panel.</span><span class="agdt-camp-end">${leave}</span></div>${note}`;
+      <span class="agdt-camp-meta">${folded ? 'Drag the places on the picture, or focus one and use the arrow keys.' : 'Drag the places on the picture, or use the panel. Hide the panel to reach the places under it.'}</span><span class="agdt-camp-end">${toggle}${keep}${leave}</span></div>${folded && a.error ? `<div id="agdt-arr-error" role="alert">${notice('danger', a.error)}</div>` : ''}${note}`;
   }
   const pickName = c.ui.pick ? v.characters.find(x => x.actorId === c.ui.pick.actorId)?.name : '';
   const msg = c.ui.pick ? `<p class="agdt-camp-msg" role="status">Choose a place for ${esc(v.unit)} ${c.ui.pick.n}${v.characters.length > 1 ? ` of ${esc(pickName)}` : ''}.</p>`
@@ -80,7 +86,7 @@ export function bandHtml(c) {
   return `<div class="agdt-camp-top"><h2 class="agdt-camp-title" id="agdt-camp-h" tabindex="-1">${esc(v.period.label)}</h2><span class="ag-badge">${esc(v.periodBadge)}</span>
       ${v.gm ? `<span class="ag-badge${v.period.status === 'presented' ? ' ag-badge--ok' : ''}">${esc(v.period.statusLabel)}</span><span class="agdt-camp-meta">${esc(v.waitingText)}</span>` : `<span class="agdt-camp-meta">${esc(v.plannedText)}</span>`}
       <span class="agdt-camp-end">${modeControl(c)}${actions}${cbtn('days', c.ui.bandOpen ? `Hide ${v.unit}s` : `Show ${v.unit}s`, {kind: 'sm', ic: c.ui.bandOpen ? 'up' : 'down', expanded: c.ui.bandOpen})}${leave}</span></div>
-    <div class="agdt-camp-chars">${characterRows(c)}</div>${msg}${note}`;
+    <div class="agdt-camp-chars"${c.ui.bandOpen ? '' : ' data-folded="1"'}>${characterRows(c)}</div>${msg}${note}`;
 }
 
 // ---------- places ----------
@@ -107,7 +113,7 @@ export function hotspotsHtml(c) {
 /** The GM's place editor panel: the numeric fallback for every activity on offer, and the pinned Cancel / Save footer. */
 export function arrangeHtml(c) {
   const a = c.ui.arrange;
-  if (!a) return '';
+  if (!a || a.folded) return '';
   const row = p => {
     const on = Boolean(a.draft[p.id]), id = esc(p.id);
     const num = (axis, label) => `<label class="ag-field agdt-arr-num"><span>${label} (%)</span><input type="number" min="0" max="100" step="0.5" inputmode="decimal" id="agdt-arr-${axis}-${id}" data-arrange="${axis}" data-id="${id}" aria-label="${esc(`${p.label}: ${label.toLowerCase()} (%)`)}" value="${on ? esc(a.draft[p.id][axis]) : ''}"${on ? '' : ' disabled'}></label>`;
@@ -235,12 +241,29 @@ export function cardHtml(c) {
       <div class="agdt-camp-pop__foot">${cbtn('card-close', 'Cancel')}${free && !ch.locked ? `<button type="submit" class="ag-btn ag-btn--primary" data-action="plan-add">${campIcon('plus')}Add to plan</button>` : '<span></span>'}</div></form></section>`;
 }
 
+// ---------- the party around the fire (N1, Q4) ----------
+/**
+ * Each character of the downtime (or, in the quiet camp, of the party) with portrait, name and one public word. Nothing else: never what
+ * they plan, roll or receive. The viewer's own token opens their plan; the others are just there. Positioned by the overlay's layout.
+ */
+export function partyHtml(c) {
+  const v = c.v, list = v.party ?? [];
+  if (!list.length) return '';
+  const face = p => `<span class="agdt-camp-tok__face">${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy" decoding="async">` : `<span aria-hidden="true">${esc((p.name || '?').slice(0, 1))}</span>`}</span>`;
+  const words = p => `<span class="agdt-camp-tok__label"><b>${esc(p.name)}${p.mine ? ' <span class="agdt-camp-tok__you">(you)</span>' : ''}</b>${p.status ? `<small>${esc(p.status)}</small>` : ''}</span>`;
+  const item = p => (p.mine && v.state === 'ready'
+    ? `<li class="agdt-camp-tok" data-id="${esc(p.actorId)}" data-mine="1"><button type="button" class="agdt-camp-tok__btn" data-action="token" data-id="${esc(p.actorId)}" aria-label="${esc(`${p.name}${p.status ? `, ${p.status}` : ''}: open your plan`)}">${face(p)}${words(p)}</button></li>`
+    : `<li class="agdt-camp-tok" data-id="${esc(p.actorId)}"${p.mine ? ' data-mine="1"' : ''}>${face(p)}${words(p)}</li>`);
+  return `<section class="agdt-camp-party" aria-labelledby="agdt-camp-party-h"><h2 class="ag-sr-only" id="agdt-camp-party-h">Around the fire</h2><ul>${list.map(item).join('')}</ul></section>`;
+}
+
 /** Everything on top of the picture. */
 export function campHtml(c) {
   const v = c.v, ready = v.state === 'ready', arranging = ready && Boolean(c.ui.arrange);
   const showList = ready && c.ui.mode === 'list' && !arranging;
   return `<button type="button" class="ag-btn agdt-camp-skip" data-action="skip">Skip to places</button>
     <section class="agdt-camp-band" data-surface="${esc(v.surface)}" aria-labelledby="agdt-camp-h">${bandHtml(c)}</section>
+    ${(ready || v.state === 'quiet') && !arranging ? partyHtml(c) : ''}
     ${ready && !showList ? hotspotsHtml(c) + (arranging ? '' : unplacedHtml(c)) : ''}
     ${showList ? listHtml(c) : ''}
     ${arranging ? arrangeHtml(c) : ''}

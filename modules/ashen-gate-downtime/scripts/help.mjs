@@ -23,18 +23,21 @@ export const helpHtml = () => `<div class="agdt-help">
 <details><summary>Camp</summary>
 <p>A full-screen view of the campsite. Open it from the Dock or with <strong>Open camp</strong> on the Downtime tab.</p>
 <ul><li>Each activity on offer is a place on the picture. Choose one, fill in the same form as the Downtime tab, then <strong>Add to plan</strong>.</li>
-<li>The top panel shows your days. Choose a free day to be asked where to spend it.</li>
+<li>The top panel shows your days. Choose a free day to be asked where to spend it. On a laptop screen, or with more than one character, it starts as one line per character: <strong>Show days</strong> opens it.</li>
+<li>Around the fire sits everyone in the downtime, each with a portrait and one word: Crafting, Researching, Scribing, Working, Busy, Resting or Done picking. Nobody sees what the others plan, roll or get. Press your own character to open <strong>Your plan</strong>.</li>
+<li>A place's card opens on the far side of the screen. While a card or a panel is open, the places move aside so none is hidden under it.</li>
 <li><strong>Your plan</strong> lists what you have planned and sent. <strong>Submit to GM</strong> sends it.</li>
 <li><strong>List</strong> shows the same places as a list.</li>
 <li><strong>Leave camp</strong> or Esc hides the camp on your screen only. The GM can open it again.</li>
 <li><strong>GM:</strong> <strong>Requests</strong> lets you approve, decline, write results and adjust without leaving the camp. <strong>Release results</strong> is there too.</li>
-<li><strong>GM:</strong> with no downtime presented, <strong>Bring everyone to camp</strong> opens the quiet camp on every player's screen. Players cannot plan there. When you leave it, or press <strong>Close camp for everyone…</strong>, it closes for everyone.</li></ul></details>
+<li><strong>GM:</strong> with no downtime presented, <strong>Bring everyone to camp</strong> opens the quiet camp on every player's screen. Players read that you gathered everyone and that there is nothing to plan yet, and see the party around the fire. When you leave it, or press <strong>Close camp for everyone…</strong>, it closes for everyone.</li></ul></details>
 
 <details><summary>Arrange places (GM)</summary>
 <p>Needs a campsite picture. In the camp, press <strong>Arrange places…</strong>.</p>
 <ul><li>Drag a place onto the picture, or focus it and use the arrow keys (Shift for bigger steps).</li>
 <li>Or type its numbers in the panel: 0 to 100, from the left and from the top.</li>
 <li><strong>Remove from picture</strong> and <strong>Put on picture</strong> take a place off the picture and back.</li>
+<li><strong>Hide panel</strong> folds the panel into the top bar, so you can drag places that were under it. <strong>Cancel</strong> and <strong>Save places</strong> stay there. <strong>Show panel</strong> brings it back.</li>
 <li>Nothing changes for anyone until <strong>Save places</strong>. Cancel, Esc and Leave camp ask before throwing away unsaved changes.</li></ul></details>
 
 <details><summary>Crafting</summary>

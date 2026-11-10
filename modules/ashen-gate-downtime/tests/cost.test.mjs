@@ -277,6 +277,7 @@ test('F2: a player never receives another character\'s cost, nor the GM\'s cost 
   assert.equal(before.cost, null, 'nothing before release, not even the plan to charge');
   assert.equal(before.chargeCost, undefined);
   await t.gm.service.release();
-  const p2 = JSON.stringify(t.p2.service.model());
-  assert.doesNotMatch(p2, /Mira|150 gp|10 gp/);
+  const p2m = t.p2.service.model();
+  assert.doesNotMatch(JSON.stringify({...p2m, party: null}), /Mira|150 gp|10 gp/);
+  assert.deepEqual(p2m.party.find(x => x.actorId === 'A1'), {actorId: 'A1', name: '[TEST] Mira', img: 'm.webp', status: 'Scribing', mine: false}, 'only the public word, never the cost');
 });

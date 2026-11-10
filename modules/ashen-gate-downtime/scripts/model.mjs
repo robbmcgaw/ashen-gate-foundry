@@ -95,6 +95,33 @@ export function notOfferedReason(a, period, cfg) {
   return '';
 }
 
+/**
+ * N1 / Q4: the one public word for a character in the party around the fire. Everyone in the downtime may read it; it never says what
+ * they plan, roll or receive beyond the kind of work: "Done picking" (the GM locked the plan), else the kind of the latest live request
+ * ("Crafting", "Researching", "Scribing", "Working"; "Busy" for anything else, an activity only the GM sees, or another module's time),
+ * else "Resting".
+ */
+export const PUBLIC_WORDS = Object.freeze({crafting: 'Crafting', research: 'Researching', scribing: 'Scribing', working: 'Working'});
+export function publicStatus(period, actorId, library) {
+  if (participant(period, actorId)?.locked === true) return 'Done picking';
+  const live = requestList(period).filter(r => r.actorId === actorId && LIVE_STATUSES.includes(r.status)).sort((a, b) => b.created - a.created || b.id.localeCompare(a.id));
+  if (!live.length) return 'Resting';
+  const a = live[0].activityId ? library[live[0].activityId] : null;
+  return a && a.visibility === 'players' ? PUBLIC_WORDS[a.kind] ?? 'Busy' : 'Busy';
+}
+/**
+ * The party around the fire, for every viewer of the camp: name, portrait (token picture first) and the public word, nothing else. In a
+ * downtime: its characters; in the quiet camp the GM gathered: the player-owned characters, with no word. `mine` marks the viewer's own.
+ */
+function partyOf(deps, period, lobby) {
+  const who = period ? period.participants.map(x => x.actorId) : lobby ? (deps.candidates?.() ?? []).map(c => c.id) : [];
+  return who.map(actorId => {
+    const info = deps.actorInfo(actorId);
+    if (!info) return null;
+    return {actorId, name: info.name, img: info.token || info.img || '', status: period ? publicStatus(period, actorId, deps.library) : '', mine: deps.isOwner(deps.user.id, actorId) && deps.user.isGM !== true};
+  }).filter(Boolean);
+}
+
 /** The period as this viewer may see it: null while it is only being set up (players), or when there is none. */
 export function buildModel(deps) {
   const {state, cfg, user} = deps, gm = user.isGM === true;
@@ -129,6 +156,7 @@ export function buildModel(deps) {
     notOffered: visible ? visible.activities.map(id => deps.library[id]).filter(a => a && (gm || a.visibility === 'players') && notOfferedReason(a, visible, cfg)).map(a => ({id: a.id, name: a.name, reason: notOfferedReason(a, visible, cfg)})) : [],
     log: logEntries(deps), rev: state.rev,
     lobby: {campOpen: state.camp?.open === true, campSeq: Number.isSafeInteger(state.camp?.seq) ? state.camp.seq : 0},
+    party: partyOf(deps, visible, state.camp?.open === true),
   };
 }
 

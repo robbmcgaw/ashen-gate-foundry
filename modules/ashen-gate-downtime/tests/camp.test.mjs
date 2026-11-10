@@ -158,7 +158,9 @@ test('a player sees the period, their days, their places in list order and no GM
   assert.match(html, /Long downtime/);
   assert.match(html, /0 of 7 days planned/);
   assert.match(html, /\[TEST\] Mira/);
-  assert.doesNotMatch(html, /\[TEST\] Bram/);
+  const outsideParty = html.replace(/<section class="agdt-camp-party"[\s\S]*?<\/section>/, '');
+  assert.doesNotMatch(outsideParty, /\[TEST\] Bram/, 'another character appears only around the fire');
+  assert.match(html, /<li class="agdt-camp-tok" data-id="A2">[\s\S]*?<b>\[TEST\] Bram<\/b><small>Resting<\/small>/);
   const order = [...html.matchAll(/data-action="place" data-id="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(order, ['DT-ACT-CRAFTING', 'DT-ACT-RESEARCH', 'DT-ACT-SCRIBING', 'DT-ACT-WORKING']);
   assert.match(html, /Free to plan/);
