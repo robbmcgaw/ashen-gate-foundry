@@ -1,3 +1,21 @@
+## 0.6.0 — 2026-11-10
+
+- **Costs are paid.** When you release results, each activity's gold is taken once from whoever pays: the character's coins (change is made from their coins) or the party fund (needs Ashen Gate | Party Fund). "The GM decides who pays" takes nothing. The release confirmation lists the costs, the request and the Log record what was paid, and the player's result says it.
+- **A payer who cannot afford it is not blocked.** You are warned, the result is released anyway, and the cost waits under *Released, not settled* with the reason (for example "Mira has 10 gp of 150 gp"). **Settle outstanding…** (was *Give outstanding items…*) tries again; **Waive the cost…** lets it go. Nothing is ever taken twice.
+- **Write result…** has **Charge the cost** (ticked). Untick it to let that request's cost go. A failed Scribing check still spends the gold unless you untick it; Scribing from your own scroll costs the same days and gold.
+- **Approve…** shows what the payer holds next to the gold cost.
+- Results released before this update are never charged.
+- **Results waiting at login.** A player who was away when results were released gets one **Downtime results** window the next time they log in, listing them all (with Announce to the table). Once closed, or once seen in its pop-up, a result does not come back on that computer.
+- **Add activity…** on the GM's Downtime tab: add an activity for any character, including activities only you can see and after the character is marked as done picking. It is approved at once.
+- **You are told when a request arrives**: a quiet notice (several sent together become one), and the Requests tab reads *Requests (2)* while two wait for approval.
+- **Research with no check to roll** (the Profession Ledger names none for that profession, or is older): approve it without a DC, then choose **Mark as success** or **Mark as not a success** in Write result…. Give recipe… opens on a success. Older requests stuck like this can be decided too.
+- Fixed: **Roll…** for Research never found the Profession Ledger's check, so it always said there was nothing to roll.
+- A Short downtime no longer offers Research (it takes as long as a Long one); the form, the camp and the Period tab say why.
+- **The party around the fire.** The camp shows every character of the downtime round the campfire with their token, name and one word: Crafting, Researching, Scribing, Working, Busy, Resting or Done picking. Nobody sees what the others plan, roll or get. Press your own character to open your plan.
+- **Bring everyone to camp** now tells players why they are there ("The GM has gathered everyone at camp. Nothing to plan yet.") and shows the party; you read "Everyone is at camp."
+- **The camp at laptop size.** The day band starts as one line per character on a laptop screen or with more than one character (**Show days** opens it). While a card, the plan or Requests drawer or the Arrange panel is open, the places move aside so none is hidden; a place's card opens on the far side. **Hide panel** folds the Arrange panel into the top bar so every place can be dragged.
+- **One GM writes.** With a second GM connected, only Foundry's active GM can change Downtime; the other is told so and nothing changes.
+
 ## 0.5.2 — 2026-11-10
 
 - **Esc in your quiet camp closes it for everyone**, the same as Leave camp. Before, it hid the camp only on your screen and left players in it.
