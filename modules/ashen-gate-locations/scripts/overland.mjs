@@ -48,7 +48,8 @@ export function normalizePublic(raw) {
   return {day: whole(r.day, 1, 99999), used: whole(r.used, 0, 99), total: whole(r.total, BASE_ACTIONS, BASE_ACTIONS + 2), requests, journal, area: short(r.area, 80),
     pathfinder: short(r.pathfinder, 64), destination: short(r.destination, 80), proposalBy: short(r.proposalBy, 64), mods: normalizePubMods(r.mods),
     ...(Array.isArray(r.travelPlaces) ? {travelPlaces: normalizeTravelPlaces(r.travelPlaces)} : {}), ...(TRAVEL_KEY.test(r.destKey ?? '') ? {destKey: r.destKey} : {}),
-    ...(DEST_TERRAINS.includes(r.destTerrain) ? {destTerrain: r.destTerrain} : {})};
+    ...(DEST_TERRAINS.includes(r.destTerrain) ? {destTerrain: r.destTerrain} : {}),
+    ...(r.proposalBy && (TRAVEL_KEY.test(r.proposalKey ?? '') || PIN_KEY.test(r.proposalKey ?? '')) ? {proposalKey: r.proposalKey} : {})};
 }
 /** F3: the destination's terrain as players may read it: a terrain id, 'none' (a place they can see with no terrain type), or absent (not known to players). */
 const DEST_TERRAINS = Object.freeze([...TERRAINS, 'none']);
@@ -154,7 +155,8 @@ export function joinState(publicRaw, secretRaw) {
 export const splitState = state => ({
   public: {day: state.day, used: state.used, total: state.total, requests: state.requests.map(q => ({...q})), journal: state.journal.map(e => ({...e})), area: state.area ?? '',
     pathfinder: state.pathfinder ?? '', destination: state.destination ?? '', proposalBy: state.proposal?.userId ?? '', mods: structuredClone(state.mods ?? normalizePubMods(null)),
-    ...(state.travelPlaces ? {travelPlaces: state.travelPlaces} : {}), ...(state.destKey ? {destKey: state.destKey} : {}), ...(state.destTerrain ? {destTerrain: state.destTerrain} : {})},
+    ...(state.travelPlaces ? {travelPlaces: state.travelPlaces} : {}), ...(state.destKey ? {destKey: state.destKey} : {}), ...(state.destTerrain ? {destTerrain: state.destTerrain} : {}),
+    ...(state.proposal && state.proposalKey ? {proposalKey: state.proposalKey} : {})},
   secret: {mounted: state.mounted, announce: state.announce, conditions: {...state.conditions}, areaConditions: structuredClone(state.areaConditions ?? {}),
     areaRef: state.areaRef ? {...state.areaRef} : null, destRef: state.destRef ? {...state.destRef} : null, proposal: state.proposal ? {...state.proposal} : null,
     // Always written, also when off: the GM Data Journal's flag is MERGED on update (as Foundry does), so a key left out would keep its old value and the list could never be turned off.
@@ -389,11 +391,22 @@ export function createOverland(deps) {
     if (!pub || typeof pub !== 'object') return '';
     return terrainOfLocation(pub.show?.type ? pub : null) || 'none';
   };
+  /**
+   * F4: an opaque key for the Pathfinder's pending proposal, so their picker can show it after a reload: its Travel list key, or (no list) the place's pin key,
+   * which the proposer's own view carries and which names nothing. Never a LOC id or a name.
+   */
+  const proposalKeyOf = st => {
+    const loc = st.proposal ? locs().find(l => l.id === st.proposal.locId) : null;
+    if (!loc) return '';
+    return st.travelOn ? placeKey(loc, st) : PIN_KEY.test(loc.pinKey ?? '') ? loc.pinKey : '';
+  };
   const pubParty = state => state.mods?.party ?? normalizePubMods(null).party;
   const party = state => combine(collectSources(deps.actors(), {mountItems: deps.mountItems}), {mounted: state.mounted});
   const publicView = state => ({contract: OVERLAND_CONTRACT, enabled: enabled(), day: state.day, total: state.total, used: state.used, left: Math.max(0, state.total - state.used),
     area: state.area ?? '', destination: state.destination ?? '',
     pathfinder: state.pathfinder ? {userId: state.pathfinder, name: nameOfUser(state.pathfinder)} : null, proposalBy: state.proposalBy ?? '',
+    // F4: the proposing player's own picker shows their pending proposal after a reload; nobody else is handed the key.
+    ...(state.proposalKey && state.proposalBy && state.proposalBy === meId() ? {proposalKey: state.proposalKey} : {}),
     ...(state.travelPlaces ? {travelPlaces: state.travelPlaces.map(e => ({...e, ...(e.views ? {views: [...e.views]} : {})}))} : {}), ...(state.destKey ? {destKey: state.destKey} : {}),
     canAsk: !state.pathfinder || state.pathfinder === meId() || gm(),
     modifiers: modifiersView(state.mods?.conditions, pubParty(state)),
@@ -417,7 +430,7 @@ export function createOverland(deps) {
     const destLoc = next.destRef?.id ? locs().find(l => l.id === next.destRef.id) : null;
     const state = {...next, total: totalActions(mods.bonus.actions), area: maskedName(area, next),
       destination: next.destRef ? (next.destRef.id ? maskedName(destLoc, next) : 'Other area') : '', proposalBy: next.proposal?.userId ?? '',
-      destKey: next.destRef?.id ? placeKey(destLoc, next) : '', destTerrain: publicTerrain(destLoc), travelPlaces: pubPlaces(next, locs()),
+      destKey: next.destRef?.id ? placeKey(destLoc, next) : '', proposalKey: proposalKeyOf(next), destTerrain: publicTerrain(destLoc), travelPlaces: pubPlaces(next, locs()),
       mods: normalizePubMods({conditions: next.conditions, party: pubPartyOf(mods)})}, parts = splitState(state);
     const rawSecret = deps.readSecret();
     if (!same(rawSecret, parts.secret)) await deps.writeSecret(parts.secret);

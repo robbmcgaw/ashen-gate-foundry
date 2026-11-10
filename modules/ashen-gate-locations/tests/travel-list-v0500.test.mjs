@@ -139,8 +139,10 @@ test('action card: opens from Travel, Scout, Explore; Take Action is the old dec
   assert.match(open, /Harsh Weather: level 2/);
   const none = actionCard('travel', {...state, destination: ''}, {...H, can: true, userId: 'p1'});
   assert.match(none, /no destination yet/); assert.match(none, /disabled[^>]*data-action="ov-declare"/);
-  assert.match(actionCard('scout', {...state, left: 0}, {...H, can: true, userId: 'p1'}), /No actions are left today/);
-  assert.match(actionCard('scout', state, {...H, can: false, userId: 'p2'}), /can ask/);
+  // F4: "no actions left" and "only <name> can ask" are said once, below the buttons; the card only disables Take Action.
+  assert.match(actionCard('scout', {...state, left: 0}, {...H, can: true, userId: 'p1'}), /disabled[^>]*data-action="ov-declare"/);
+  assert.equal((travelHtml({state: {...state, left: 0}, gm: false, userId: 'p1', card: 'scout'}, H).match(/No actions are left today/g) ?? []).length, 1);
+  assert.match(actionCard('scout', state, {...H, can: false, userId: 'p2'}), /disabled[^>]*data-action="ov-declare"/);
   await t.player.declare('scout').catch(() => {});   // the service call Take Action makes (needs a socket; asserted elsewhere)
 });
 

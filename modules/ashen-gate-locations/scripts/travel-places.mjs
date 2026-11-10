@@ -12,7 +12,8 @@ const byName = (a, b) => a.name.localeCompare(b.name);
 export function playerPlaces(places, views) {
   const out = {known: [], heard: [], rumor: []};
   if (!Array.isArray(places)) {
-    for (const v of views) if (v?.id && v.state === 'revealed') out.known.push({ref: v.id, name: v.name});
+    // `key` (the view's pin key) lets the picker match a pending proposal after a reload (F4: publicState().proposalKey).
+    for (const v of views) if (v?.id && v.state === 'revealed') out.known.push({ref: v.id, name: v.name, ...(v.key ? {key: v.key} : {})});
   } else {
     const byKey = new Map();
     for (const v of views) if (v?.key && !byKey.has(v.key)) byKey.set(v.key, v);

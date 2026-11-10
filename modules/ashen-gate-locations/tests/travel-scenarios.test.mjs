@@ -432,3 +432,45 @@ test('true cost: no new GM-only data reaches players (no guidance, names, ids or
   assert.doesNotMatch(pub, /Hollow|LOC-TEST|forest|guidance|calculated/i);
   assert.equal(t.p1.publicState().costs.travel.cost, 2);
 });
+
+// ---------------------------------------------------------------------------------------------------------- F4: a quiet waiting state, and the picker remembers
+const pane = async (state, userId, extra = {}) => {
+  const {travelHtml} = await import('../scripts/overland-view.mjs');
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  return travelHtml({state, gm: false, userId, sub: 'today', ...extra}, {esc, btn: (a, l, {data = {}} = {}) => `<button type="button" data-action="${a}"${Object.entries(data).map(([k, v]) => ` data-${k}="${v}"`).join('')}><span>${esc(l)}</span></button>`});
+};
+
+test('waiting: "Waiting for the GM" is said once, as a quiet status with a clock icon and words; never red, never an alert; Take Action is disabled', async () => {
+  const t = table();
+  await t.p1.declare('scout');
+  const html = await pane(t.p1.publicState(), 'p1', {card: 'scout'});
+  assert.equal((html.match(/Waiting for the GM/g) ?? []).length, 1);
+  assert.match(html, /<p class="agl-hint agl-ov-wait" role="status"><i class="fa-solid fa-clock" aria-hidden="true"><\/i> <span>You asked to Scout\. Waiting for the GM\.<\/span><\/p>/);
+  assert.doesNotMatch(html, /role="alert"|agl-pv__block/);
+  assert.match(html, /<button type="button" disabled data-action="ov-declare"/);
+  assert.doesNotMatch(await pane(t.p2.publicState(), 'p2', {card: 'scout'}), /Waiting for the GM/, 'only the asker is told they wait');
+});
+
+test('picker: after a reload the Pathfinder\'s own pending proposal is selected (with and without a Travel list); nobody else gets the key; no id or name is published', async () => {
+  for (const list of [true, false]) {
+    const t = table();
+    await t.gm.setPathfinder('p1');
+    if (list) await t.gm.setTravelList([{id: 'LOC-TEST-FORD'}, {id: 'LOC-TEST-CAMP'}, {id: 'LOC-TEST-OWN'}]);
+    await t.gm.setDestination('LOC-TEST-CAMP');
+    for (const name of ['[TEST] Ford', '[TEST] Piper Hideout']) {
+      const groups = t.p1.places().groups, ref = groups[0].places.find(p => p.name === name).ref;
+      await t.p1.propose(ref);
+      // A reload: a fresh window has no remembered pick, only the public state.
+      const html = await pane(t.p1.publicState(), 'p1', {groups, pick: ''});
+      const selected = html.match(/<option value="[^"]*" selected>([^<]*)<\/option>/);
+      assert.equal(selected?.[1], name, `list ${list}: the proposal, not the destination`);
+      assert.match(html, /You proposed a destination\. Waiting for the GM\./);
+      assert.equal(t.p2.publicState().proposalKey, undefined, 'another player is not handed the key');
+      assert.doesNotMatch(JSON.stringify(t.world.pub), /LOC-TEST|Piper Hideout|\[TEST\] Ford/, 'opaque keys only');
+    }
+    await t.gm.confirmProposal();
+    const after = await pane(t.p1.publicState(), 'p1', {groups: t.p1.places().groups, pick: ''});
+    assert.equal(t.p1.publicState().proposalKey, undefined, 'confirmed: no proposal');
+    if (list) assert.match(after, /selected>\[TEST\] Piper Hideout<\/option>/, 'the destination it became (with a list the destination has its key)');
+  }
+});

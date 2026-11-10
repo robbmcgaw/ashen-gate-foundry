@@ -118,6 +118,9 @@ function journalCard(journal, {esc, gm}) {
     ${gm && days.length ? `<div class="agl-ov-journal-tools"><button type="button" class="ag-btn ag-btn--sm ag-btn--danger" data-action="ov-clear"><i class="fa-solid fa-trash" aria-hidden="true"></i><span>Clear journal…</span></button></div>` : ''}</section>`;
 }
 
+/** F4: a normal waiting state, said once: muted text with a clock icon, a polite status (never red, never an alert). */
+export const waitingNote = (text, esc) => `<p class="agl-hint agl-ov-wait" role="status"><i class="fa-solid fa-clock" aria-hidden="true"></i> <span>${esc(text)}</span></p>`;
+
 const ACTION_INFO = {travel: 'Move the party one tile toward the destination. Terrain and conditions can raise the cost.', scout: 'Learn roughly which way a known goal lies.',
   explore: 'Survey the tile the party is on and the ones next to it.'};
 /**
@@ -129,8 +132,9 @@ export function actionCard(kind, state, {esc, btn, can = true, userId = ''}) {
   // F3: the true cost, worked out on this client from the public copy (publicState().costs, the GM calculator's own rule). The GM still has the final say.
   const price = state.costs?.[kind] ?? {cost: 1, causes: [], protectedBy: 0, mayBeLess: false}, cost = price.cost;
   const why = price.causes?.length ? `${price.causes.map(c => `${c.label} ${c.severity}`).join(' and ')}${price.protectedBy ? ", less 1 for the party's gear" : ''}${price.efficiencyUsed ? `, less ${price.efficiencyUsed} for travel efficiency` : ''}` : '';
-  const reason = !can ? `Only ${state.pathfinder?.name || 'the Pathfinder'} can ask.` : left < 1 ? 'No actions are left today.' : mine ? `You asked to ${ACTIONS[mine.action]}. Waiting for the GM.`
-    : kind === 'travel' && !state.destination ? 'The party has no destination yet.'
+  // F4: "no actions left" and "waiting for the GM" are said once, below the action buttons (quietly); here they only disable Take Action.
+  const quiet = !can || left < 1 || !!mine;
+  const reason = quiet ? '' : kind === 'travel' && !state.destination ? 'The party has no destination yet.'
     : left < cost ? `This uses ${plural(cost, 'action')} and only ${left} ${left === 1 ? 'is' : 'are'} left today.` : '';
   const bonus = id => state.modifiers.bonuses.filter(b => b.id === id || b.id.startsWith(`${id}:`));
   const own = kind === 'explore' ? bonus('explore') : kind === 'scout' ? bonus('scout') : bonus('efficiency');
@@ -144,8 +148,8 @@ export function actionCard(kind, state, {esc, btn, can = true, userId = ''}) {
     <p class="agl-hint agl-ov-final">${price.mayBeLess ? "It may be less if the party's gear suits the destination's ground. " : ''}Your GM has the final say.</p>
     ${own.map(b => `<p class="agl-hint">${esc(b.label)}: ${esc(signed(b.value))} ${esc(b.unit)}</p>`).join('')}
     ${conds ? `<ul class="agl-ov-cardconds" aria-label="Conditions in play">${conds}</ul>` : '<p class="agl-hint">No conditions in play.</p>'}
-    ${reason ? `<p class="agl-pv__block" role="alert">${esc(reason)}</p>` : ''}
-    <div class="agl-pv__foot">${btn('ov-card-close', 'Close', {kind: 'ghost'})}${reason ? off(take) : take}</div></section>`;
+    ${reason ? `<p class="agl-pv__block">${esc(reason)}</p>` : ''}
+    <div class="agl-pv__foot">${btn('ov-card-close', 'Close', {kind: 'ghost'})}${reason || quiet ? off(take) : take}</div></section>`;
 }
 
 /**
@@ -205,14 +209,16 @@ export function travelHtml({state, mods = null, gm = false, userId = '', text = 
     const can = state.canAsk !== false;
     const ask = Object.entries(ACTIONS).map(([k, label]) => { let b = btn('ov-card', label, {icon: ICON[k], data: {kind: k}}).replace('<button type="button"', `<button type="button" aria-haspopup="dialog" aria-expanded="${card === k}" aria-controls="agl-ov-card"`); return !can ? off(b) : b; }).join('');
     const mine = state.requests.find(q => q.userId === userId);
-    const note = !can ? `Only ${esc(pf?.name || 'the Pathfinder')} can ask.` : mine ? `You asked to ${esc(ACTIONS[mine.action])}. Waiting for the GM.` : none ? 'No actions are left today.' : '';
-    const waiting = state.proposalBy === userId ? '<p class="agl-hint" role="status">You proposed a destination. Waiting for the GM.</p>' : '';
-    const sel = pick || state.destKey || '';
-    const propose = pf && me ? (groups.length ? `<div class="ag-field agl-field"><label for="agl-ov-prop">Propose a destination</label><span class="agl-ov-propose"><select id="agl-ov-prop"><option value="">Choose a place…</option>${groups.map(g => `<optgroup label="${esc(g.label)}">${g.places.map(p => `<option value="${esc(p.ref)}"${(sel ? p.ref === sel : !state.destKey && g.id === 'known' && !!state.destination && p.name === state.destination) ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</optgroup>`).join('')}</select>${btn('ov-propose', 'Propose', {kind: 'sm'})}</span></div>${waiting}` : waiting) : '';
+    const note = !can ? `<p class="agl-hint" role="status">Only ${esc(pf?.name || 'the Pathfinder')} can ask.</p>` : mine ? waitingNote(`You asked to ${ACTIONS[mine.action]}. Waiting for the GM.`, esc)
+      : none ? '<p class="agl-hint" role="status">No actions are left today.</p>' : '';
+    const waiting = state.proposalBy === userId ? waitingNote('You proposed a destination. Waiting for the GM.', esc) : '';
+    // F4: the picker shows, in order, what was just picked here, then this player's own pending proposal (publicState().proposalKey, published only to them), then the day's destination.
+    const sel = pick || (state.proposalBy === userId ? state.proposalKey ?? '' : '') || state.destKey || '';
+    const propose = pf && me ? (groups.length ? `<div class="ag-field agl-field"><label for="agl-ov-prop">Propose a destination</label><span class="agl-ov-propose"><select id="agl-ov-prop"><option value="">Choose a place…</option>${groups.map(g => `<optgroup label="${esc(g.label)}">${g.places.map(p => `<option value="${esc(p.ref)}"${(sel ? p.ref === sel || (!!p.key && p.key === sel) : !state.destKey && g.id === 'known' && !!state.destination && p.name === state.destination) ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</optgroup>`).join('')}</select>${btn('ov-propose', 'Propose', {kind: 'sm'})}</span></div>${waiting}` : waiting) : '';
     main = `<p class="agl-ov-fact"><span>Pathfinder</span> <strong>${pf ? esc(pf.name || 'Chosen') : 'None'}</strong></p>
       <p class="agl-ov-fact"><span>Destination</span> <strong>${esc(state.destination || 'Not chosen yet')}</strong></p>
       ${state.area ? `<p class="agl-ov-fact"><span>The party is in</span> <strong>${esc(state.area)}</strong></p>` : ''}${propose}
-      <div class="agl-ov-actions">${ask}</div>${card && can && ACTIONS[card] ? actionCard(card, state, {esc, btn, can, userId}) : ''}${note ? `<p class="agl-hint" role="status">${note}</p>` : ''}`;
+      <div class="agl-ov-actions">${ask}</div>${note}${card && can && ACTIONS[card] ? actionCard(card, state, {esc, btn, can, userId}) : ''}`;
   }
   const today = `<section class="ag-card agl-ov-todaycard" aria-labelledby="agl-ov-today"><h3 id="agl-ov-today">Day ${esc(state.day)}</h3>
       <div class="agl-ov-todaygrid"><div class="agl-ov-todaymain">${left}${main}${requests}</div>${modifiersCard(state.modifiers, {esc, btn, gm, applyFrom: state.applyFrom})}</div></section>`;
