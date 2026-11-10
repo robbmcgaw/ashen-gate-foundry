@@ -443,7 +443,10 @@ export function createOverland(deps) {
       requireGM();
       if (!access(user)) throw new Error(HIDDEN);
       if (!enabled()) throw new Error('Travel is not open to players.');
-      return serial(async () => { await commit(addRequest({...stored(), pathfinderName: nameOfUser(stored().pathfinder)}, user, action)); return {requested: true}; });
+      // F2: a request carries the same label as the Pathfinder row (the character's name, else the user's), so the request, the journal's "Asked by" and the
+      // proposal all name the same person. Cards written before keep the text they had.
+      const asker = {...user, name: nameOfUser(user?.id) || user?.name || ''};
+      return serial(async () => { await commit(addRequest({...stored(), pathfinderName: nameOfUser(stored().pathfinder)}, asker, action)); return {requested: true}; });
     },
     /**
      * 0.49.0, the Pathfinder only (a player's client): proposes the day's destination from the places they can see; the GM confirms. Resolves {contract, proposed: true}.

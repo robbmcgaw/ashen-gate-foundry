@@ -98,7 +98,7 @@ test('scenario: a whole day. Pathfinder proposes over the socket, GM confirms, T
   await assert.rejects(t.p2.declare('travel'), /Only \[TEST\] Piper can ask/);
 
   await t.p1.declare('travel');
-  assert.deepEqual(t.gm.state().requests, [{userId: 'p1', name: '[TEST] Pia', action: 'travel'}]);
+  assert.deepEqual(t.gm.state().requests, [{userId: 'p1', name: '[TEST] Piper', action: 'travel'}]);
   const pv = t.gm.previewAction({action: 'travel', requestUserId: 'p1'});
   assert.equal(pv.cost, 2, 'Difficult Terrain 2 adds one action');
   assert.equal(pv.destination.name, '[TEST] Ford');
@@ -111,7 +111,7 @@ test('scenario: a whole day. Pathfinder proposes over the socket, GM confirms, T
   const pub = t.p2.publicState();
   assert.equal(pub.left, 1);
   assert.equal(pub.area, '[TEST] Ford');
-  assert.deepEqual(pub.journal.map(e => [e.kind, e.cost, e.by, e.area, e.text]), [['travel', 2, '[TEST] Pia', '[TEST] Ford', '[TEST] Knee-deep mud.']]);
+  assert.deepEqual(pub.journal.map(e => [e.kind, e.cost, e.by, e.area, e.text]), [['travel', 2, '[TEST] Piper', '[TEST] Ford', '[TEST] Knee-deep mud.']]);
 
   await t.p1.declare('scout');
   await t.gm.resolveAction({action: 'scout', requestUserId: 'p1'});
@@ -138,7 +138,7 @@ test('scenario: two players ask at once with no Pathfinder; one waiting request 
   await Promise.all([t.gm.resolveAction({action: 'explore', requestUserId: 'p2'}), t.gm.resolveAction({action: 'travel', requestUserId: 'p1'})]);
   const s = t.gm.state();
   assert.equal(s.left, 1);
-  assert.deepEqual(s.journal.map(e => e.by).sort(), ['[TEST] Caleb', '[TEST] Pia']);
+  assert.deepEqual(s.journal.map(e => e.by).sort(), ['[TEST] Cal', '[TEST] Piper']);
   assert.deepEqual(s.requests, []);
 });
 
@@ -329,4 +329,26 @@ test('reset travel day (testing aid): back to day 1 with actions restored; the j
   assert.deepEqual([r.day, r.left, r.journal.length, r.requests.length], [1, 3, 1, 1]);
   const all = await t.gm.resetDay({day: 1, clearJournal: true, clearRequests: true});
   assert.deepEqual([all.journal.length, all.requests.length], [0, 0]);
+});
+
+// ---------------------------------------------------------------------------------------------------------- F2: character names
+test('names: Pia plays Piper. The request, the journal card, the proposal and the Pathfinder row all say Piper; a player with no character keeps the user name; old cards keep their text', async () => {
+  const t = table();
+  t.world.pub = {journal: [{id: 'old-1', day: 1, kind: 'scout', text: '', by: '[TEST] Pia'}]};   // a card written before
+  await t.gm.setPathfinder('p1');
+  await t.gm.setDestination('LOC-TEST-FORD');
+  const ford = t.p1.places().groups[0].places.find(p => p.name === '[TEST] Ford').ref;
+  await t.p1.propose(ford);
+  await t.p1.declare('travel');
+  const gs = t.gm.state();
+  assert.equal(gs.pathfinder.name, '[TEST] Piper');
+  assert.equal(gs.proposal.name, '[TEST] Piper');
+  assert.deepEqual(gs.requests.map(q => q.name), ['[TEST] Piper']);
+  assert.deepEqual(t.p2.publicState().requests.map(q => q.name), ['[TEST] Piper'], 'other players read the same name');
+  const r = await t.gm.resolveAction({action: 'travel', requestUserId: 'p1'});
+  assert.equal(r.entry.by, '[TEST] Piper', 'Asked by Piper');
+  assert.deepEqual(t.p2.publicState().journal.map(e => e.by), ['[TEST] Pia', '[TEST] Piper'], 'the old card keeps its text');
+  await t.gm.setPathfinder(null);
+  await t.p3.declare('scout');
+  assert.equal(t.gm.state().requests[0].name, '[TEST] Tess', 'no character: the user name');
 });
