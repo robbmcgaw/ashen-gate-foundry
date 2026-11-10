@@ -11,9 +11,12 @@ import {createSources} from './sources.mjs';
 import {mountDowntimeLauncher} from './launcher.mjs';
 import {registerWithDock, DOCK_MODULE_ID} from './dock-entry.mjs';
 import {createArrivalNotice} from './notice.mjs';
+import {createSeenStore, seenKey, waitingResults} from './seen.mjs';
 
 let service = null, app = null, camp = null, campSync = null;
-let planStore = null;
+let planStore = null, seen = null;
+/** F1: which released results this player has seen, in this browser (no world write). */
+const seenStore = () => (seen ??= createSeenStore({storage: (() => { try { return globalThis.localStorage; } catch { return null; } })(), key: seenKey(game.world?.id, game.user?.id)}));
 const popups = new Map();
 const OWNER = 'OWNER';
 
@@ -83,7 +86,17 @@ async function showResult(payload) {
   popups.get(payload.requestId)?.close?.();
   const popup = new ResultPopup(payload, {service});
   popups.set(payload.requestId, popup);
+  seenStore().add(payload.requestId); // seen live: not listed again at the next login
   await popup.render({force: true});
+}
+
+/** F1: at login, one "Downtime results" window with the results released while this player was away (never one pop-up each). */
+async function showWaitingResults() {
+  if (!service || game.user?.isGM) return;
+  const list = waitingResults({model: service.model(), seen: seenStore(), allowed: playerAccessAllowed(game, MODULE_ID)});
+  if (!list.length) return;
+  const {ResultsWindow} = await import('./app.mjs');
+  await new ResultsWindow({service, ids: list.map(r => r.id), seen: seenStore()}).render({force: true});
 }
 
 /** The GM marked one of this player's characters as done picking: send what this client still had planned for it, then show the lock. */
@@ -150,5 +163,6 @@ Hooks.once('ready', () => {
   const dock = game.modules.get(DOCK_MODULE_ID);
   if (dock?.active) registerWithDock({dockApi: dock.api, open, openCamp, onError: err => notify(err?.message ?? String(err), 'warn')});
   syncCamp(); // a reload or a late joiner sees a camp the GM left open
+  showWaitingResults().catch(err => console.warn(`${MODULE_ID} | could not show the waiting results`, err));
   console.info(`${MODULE_ID} | ${VERSION} ready`);
 });

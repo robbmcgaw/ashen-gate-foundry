@@ -390,6 +390,16 @@ export function windowHtml(c) {
     ${footerHtml(c)}</div>`;
 }
 
+/** F1: the one window a player sees at login listing the results released while they were away. Close (left) only. */
+export function resultsWindowHtml(list) {
+  const rows = list.map(r => `<li class="ag-row agdt-result"><span class="ag-row__main"><span class="ag-eyebrow">${esc(r.actorName)}</span><span class="ag-row__title">${esc(r.name)} (${esc(r.range)})</span><span class="agdt-text">${esc(r.result)}</span>${receivedHtml(r.outcome)}${costLine(r)}${r.reply ? `<span class="ag-field__hint">From the GM: ${esc(r.reply)}</span>` : ''}</span>
+    <span class="ag-row__end">${r.announced ? '<span class="ag-badge ag-badge--ok">Announced</span>' : btn('announce', 'Announce to the table', {kind: 'sm', data: {id: r.id}, ic: 'fa-solid fa-bullhorn', aria: `Announce ${r.name} for ${r.actorName} to the table`})}</span></li>`).join('');
+  return `<div class="ag-window agdt-popup agdt-results"><div class="ag-scroll agdt-pane" data-keep="results">
+    <p class="ag-field__hint">${list.length === 1 ? 'The GM released this result while you were away.' : `The GM released these ${list.length} results while you were away.`} They stay on the Downtime tab and in the camp.</p>
+    <ul class="ag-rows">${rows}</ul></div>
+    <footer class="ag-footer">${btn('close', 'Close')}<span class="ag-footer__status" role="status"></span><span></span></footer></div>`;
+}
+
 /** The small window a player sees when the GM releases a result. */
 export function popupHtml(r) {
   return `<div class="ag-window agdt-popup"><div class="ag-scroll agdt-pane" data-keep="popup">

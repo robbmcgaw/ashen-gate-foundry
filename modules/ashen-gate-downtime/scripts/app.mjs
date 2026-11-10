@@ -2,7 +2,7 @@
 import {MODULE_ID, VERSION} from './constants.mjs';
 import {windowSize, bindTablist, bindRadioGroups, bindFileButtons, fileButton, uiState, generateId, idSlug} from './ag-html.mjs';
 import {confirmDialog, confirmDanger, formDialog, infoDialog, checklistDialog, guardDirty, esc} from './ag-dialogs.mjs';
-import {windowHtml, tabsFor, popupHtml} from './view.mjs';
+import {windowHtml, tabsFor, popupHtml, resultsWindowHtml} from './view.mjs';
 import {checkPlanEntry, createPlanStore, submitDrafts, planCostFor, optionsFor, toRequest} from './plan.mjs';
 import {extendedValue} from './rules.mjs';
 import {PERIOD_TYPES, INTERVAL_TYPES, PAY_SOURCES, PAY_LABELS, KINDS, KIND_LABELS} from './constants.mjs';
@@ -445,5 +445,44 @@ export class ResultPopup extends Base {
       try { await this.service.announce(this.payload.requestId); this.announced = true; this.markAnnounced(content); }
       catch (err) { this.env.ui?.notifications?.warn?.(err.message); }
     }
+  }
+}
+
+/**
+ * F1: "Ashen Gate | Downtime results": one window at login listing the results released while this player was away. Closing it marks
+ * them seen (deps.seen, this browser only). Each row can be announced; the rows are read again from the service on every draw.
+ */
+export class ResultsWindow extends Base {
+  static DEFAULT_OPTIONS = {id: `${MODULE_ID}-results`, classes: ['ag-app', 'agdt-app', 'agdt-popup-app'], window: {title: 'Ashen Gate | Downtime results', resizable: true}, position: {width: 480, height: 520}};
+  /** deps: {service, ids: [request ids], seen: {add(ids)}, env} */
+  constructor(deps = {}) {
+    super({id: `${MODULE_ID}-results`, position: windowSize(ResultsWindow.DEFAULT_OPTIONS.position)});
+    this.service = deps.service; this.ids = [...(deps.ids ?? [])]; this.seen = deps.seen ?? null; this.env = deps.env ?? globalThis;
+  }
+  rows() { const all = this.service.model().results; return this.ids.map(id => all.find(r => r.id === id)).filter(Boolean); }
+  async _renderHTML() { return resultsWindowHtml(this.rows()); }
+  _replaceHTML(result, content) {
+    const snap = capture(content);
+    content.innerHTML = result;
+    restore(content, snap);
+    if (content.dataset?.agdtBound) return;
+    if (content.dataset) content.dataset.agdtBound = '1';
+    content.addEventListener?.('click', e => this.onClick(e));
+  }
+  async onClick(event) {
+    const t = event.target?.closest?.('[data-action]');
+    if (!t) return undefined;
+    event.preventDefault?.();
+    if (t.dataset.action === 'close') return this.close();
+    if (t.dataset.action === 'announce') {
+      try { await this.service.announce(t.dataset.id); this.env.ui?.notifications?.info?.('Announced to the table.'); }
+      catch (err) { this.env.ui?.notifications?.warn?.(err.message); }
+      return this.render?.({force: true});
+    }
+    return undefined;
+  }
+  async close(options) {
+    this.seen?.add(this.ids);
+    return super.close ? super.close(options) : this;
   }
 }
