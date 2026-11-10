@@ -25,7 +25,7 @@ import {captureView, restoreView, keepScroll} from './keep-view.mjs';
 import {readDrop, resolveItemDrop, itemIdOf} from './ag-item-drop.mjs';
 import {overland, ACTIONS as ACTION_NAMES} from './overland.mjs';
 import {testPlayerIds} from './ag-test-players.mjs';
-import {travelHtml, travelListHtml} from './overland-view.mjs';
+import {travelHtml, travelListHtml, previewAfterRefusal} from './overland-view.mjs';
 import {listGroups} from './travel-places.mjs';
 import {resetDayDialog} from './overland-reset.mjs';
 import {namesForUsers} from './who-names.mjs';
@@ -2168,7 +2168,13 @@ export class LocationsApp extends Base {
         const r = await api().overland.resolveAction({...this.travelPreviewRequest(), text, ...(p.cost !== null && p.cost !== undefined ? {cost: p.cost} : {})});
         this.travelPreview = null; this.travelText = '';
         ui.notifications?.info(r.summary);
-      } catch (err) { ui.notifications?.warn(err?.message ?? String(err)); }
+      } catch (err) {
+        ui.notifications?.warn(err?.message ?? String(err));
+        // F5: a refused Take Action reloads the preview from the player's current request, or closes it when the request is gone.
+        let requests = [];
+        try { requests = api().overland.state().requests; } catch { requests = []; }
+        this.travelPreview = previewAfterRefusal(this.travelPreview, requests);
+      }
       return this.redrawTravel('#agl-ov-dest');
     }
     if (action === 'ov-propose') {

@@ -124,11 +124,13 @@ export function modifiersView(levels, party, {all = false} = {}) {
     return {id: c.id, label: c.label, meaning: c.hits, level: lv[c.id], mitigation: m, remaining: stepsRemaining(lv[c.id], m)};
   });
   const bonuses = [];
+  // F5: "+1 step", "+2 steps".
+  const n = (v, one, many) => (v === 1 ? one : many);
   if (p.actions > 0) bonuses.push({id: 'actions', label: TARGETS['travel.actions'].label, value: p.actions, unit: 'a day'});
-  if (p.explore > 0) bonuses.push({id: 'explore', label: TARGETS['explore.range'].label, value: p.explore, unit: 'extra rings of tiles'});
-  if (p.scout > 0) bonuses.push({id: 'scout', label: TARGETS['scout.precision'].label, value: p.scout, unit: 'steps'});
-  for (const [t, v] of Object.entries(obj(p.efficiency))) if (v > 0) bonuses.push({id: `efficiency:${t}`, label: `${TARGETS['travel.efficiency'].label}: ${t === '*' ? 'any terrain' : TERRAIN_NAME[t] ?? t}`, value: v, unit: 'steps of terrain cost removed'});
-  for (const c of OVERLAND_CONDITIONS) if (mit[c.id] > 0) bonuses.push({id: `mitigation:${c.id}`, label: `${c.label} mitigation`, value: Math.min(3, mit[c.id]), unit: 'steps reduced'});
+  if (p.explore > 0) bonuses.push({id: 'explore', label: TARGETS['explore.range'].label, value: p.explore, unit: n(p.explore, 'extra ring of tiles', 'extra rings of tiles')});
+  if (p.scout > 0) bonuses.push({id: 'scout', label: TARGETS['scout.precision'].label, value: p.scout, unit: n(p.scout, 'step', 'steps')});
+  for (const [t, v] of Object.entries(obj(p.efficiency))) if (v > 0) bonuses.push({id: `efficiency:${t}`, label: `${TARGETS['travel.efficiency'].label}: ${t === '*' ? 'any terrain' : TERRAIN_NAME[t] ?? t}`, value: v, unit: n(v, 'step of terrain cost removed', 'steps of terrain cost removed')});
+  for (const c of OVERLAND_CONDITIONS) if (mit[c.id] > 0) { const m = Math.min(3, mit[c.id]); bonuses.push({id: `mitigation:${c.id}`, label: `${c.label} mitigation`, value: m, unit: n(m, 'step reduced', 'steps reduced')}); }
   return {conditions, bonuses};
 }
 const areaRefOf = v => { const o = obj(v); return LOC_ID.test(o.id ?? '') ? {id: o.id, name: short(o.name, 120)} : null; };

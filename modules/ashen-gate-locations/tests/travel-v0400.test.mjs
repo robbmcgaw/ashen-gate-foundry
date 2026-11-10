@@ -371,7 +371,7 @@ test('Action preview card: header, three headline numbers, chips, Calculated, GM
   const {gmApi} = boot();
   const pv = gmApi.overland.previewAction({action: 'explore', area: 'LOC-TEST-REGION', override: {condition: 'poor-visibility', severity: 2}});
   const html = previewCard(pv, {text: 'a <b>'}, {...H, areas: []});
-  assert.match(html, /<h3 id="agl-pv-h">Explore · \[TEST\] Reach<\/h3>/); assert.match(html, /Day 1 · 3 of 3 actions left/);
+  assert.match(html, /<h3 id="agl-pv-h">Explore \[TEST\] Reach<\/h3>/); assert.match(html, /Day 1 · 3 of 3 actions left/);
   assert.match(html, /<dt>Action cost<\/dt>/); assert.match(html, /<dt>Survey range<\/dt><dd><strong class="agl-pv__num">0 rings/); assert.match(html, /<dt>Pressure<\/dt>/);
   assert.match(html, /Poor Visibility 2<\/li>/);
   assert.match(html, /<strong>Calculated:<\/strong>.*current tile only/); assert.match(html, /<strong>GM guidance:<\/strong>.*reduced encounter warning/);
@@ -382,7 +382,8 @@ test('Action preview card: header, three headline numbers, chips, Calculated, GM
   const blocked = previewCard({...pv, left: 0, blocked: {reason: 'No actions are left today. Start a New day, or adjudicate this one at the table.'}}, {}, H);
   assert.match(blocked, /<button type="button" disabled class="ag-btn primary"|disabled/); assert.match(blocked, /role="alert">No actions are left today/);
   const travel = previewCard(gmApi.overland.previewAction({action: 'travel', area: 'LOC-TEST-CAMP', destination: 'LOC-TEST-FAR'}), {}, {...H, areas: gmApi.overland.previewAction ? [{id: 'LOC-TEST-FAR', name: '[TEST] Far Marsh', kind: 'location'}] : []});
-  assert.match(travel, /<dt>Destination<\/dt><dd><strong class="agl-pv__num">\[TEST\] Far Marsh/); assert.doesNotMatch(travel, /agl-pv-dest/, 'the destination is set once on Today, not asked again here');
+  assert.match(travel, /<h3 id="agl-pv-h">Travel from \[TEST\] Camp to \[TEST\] Far Marsh<\/h3>/); assert.match(travel, /<span>Destination<\/span> <strong>\[TEST\] Far Marsh/);
+  assert.doesNotMatch(travel, /<dt>Destination<\/dt>/, 'F5: the destination is no longer shown twice'); assert.doesNotMatch(travel, /agl-pv-dest/, 'the destination is set once on Today, not asked again here');
   const warped = previewCard({...gmApi.overland.previewAction({action: 'travel', destination: 'other', override: {condition: 'warped-paths', severity: 1}})}, {}, {...H, areas: []});
   assert.match(warped, /Possible displacement: resolve before finalising the destination/); assert.match(warped, /Destination actually reached/);
   const shortcuts = previewCard(gmApi.overland.previewAction({action: 'explore', area: 'LOC-TEST-CAMP'}), {}, H);
@@ -412,5 +413,5 @@ test('journal cards show the area and the cost, nothing else', async () => {
   await gmApi.overland.resolveAction({action: 'travel', area: 'LOC-TEST-CAMP', destination: 'LOC-TEST-FAR', text: 'Mud.'});
   const html = travelHtml({state: playerSvc.publicState(), gm: false, userId: 'p1', sub: 'journal'}, H);
   assert.match(html, /<strong>Travel<\/strong> <span class="agl-hint">\[TEST\] Far Marsh<\/span> <span class="agl-hint">2 actions<\/span>/);
-  assert.match(travelHtml({state: playerSvc.publicState(), gm: false, userId: 'p1'}, H), /The party is in<\/span> <strong>\[TEST\] Far Marsh/); assert.doesNotMatch(html, /harsh|Harsh|severity|Pressure/);
+  assert.match(travelHtml({state: playerSvc.publicState(), gm: false, userId: 'p1'}, H), /Party is in<\/span> <strong>\[TEST\] Far Marsh/); assert.doesNotMatch(html, /harsh|Harsh|severity|Pressure/);
 });

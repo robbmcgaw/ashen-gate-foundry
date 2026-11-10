@@ -474,3 +474,59 @@ test('picker: after a reload the Pathfinder\'s own pending proposal is selected 
     if (list) assert.match(after, /selected>\[TEST\] Piper Hideout<\/option>/, 'the destination it became (with a list the destination has its key)');
   }
 });
+
+// ---------------------------------------------------------------------------------------------------------- F5: preview heading, field order, a refused Take Action
+test('preview heading: Travel from <area> to <destination>, Scout from <area>, Explore <area>; the destination is not shown twice', async () => {
+  const {previewCard, previewHeading} = await import('../scripts/overland-view.mjs');
+  const t = table();
+  await t.gs.setArea('LOC-TEST-CAMP'); await t.gm.setDestination('LOC-TEST-FORD');
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const H = {esc, btn: (a, l) => `<button type="button" data-action="${a}"><span>${esc(l)}</span></button>`};
+  const travel = previewCard(t.gm.previewAction({action: 'travel'}), {}, H);
+  assert.match(travel, /<h3 id="agl-pv-h">Travel from \[TEST\] Camp to \[TEST\] Ford<\/h3>/);
+  assert.equal((travel.match(/\[TEST\] Ford/g) ?? []).length, 2, 'heading and the one fact line');
+  assert.doesNotMatch(travel, /<dt>Destination<\/dt>/);
+  assert.match(previewCard(t.gm.previewAction({action: 'scout'}), {}, H), /<h3 id="agl-pv-h">Scout from \[TEST\] Camp<\/h3>/);
+  assert.match(previewCard(t.gm.previewAction({action: 'explore'}), {}, H), /<h3 id="agl-pv-h">Explore \[TEST\] Camp<\/h3>/);
+  assert.equal(previewHeading({action: 'travel', area: null, destination: null}), 'Travel');
+  assert.equal(previewHeading({action: 'travel', area: {name: 'A'}, destination: null}), 'Travel from A');
+  assert.equal(previewHeading({action: 'explore', area: null}), 'Explore');
+});
+
+test('Today fields: Party is in, Destination today, Pathfinder (GM and players)', async () => {
+  const {travelHtml} = await import('../scripts/overland-view.mjs');
+  const t = table();
+  await t.gs.setArea('LOC-TEST-CAMP'); await t.gm.setDestination('LOC-TEST-FORD'); await t.gm.setPathfinder('p1');
+  const esc = v => String(v ?? '');
+  const H = {esc, btn: (a, l) => `<button type="button" data-action="${a}"><span>${l}</span></button>`};
+  const gmHtml = travelHtml({state: t.gm.state(), gm: true, userId: 'gm', areas: t.gm.state().players ? t.clients.gm.svc.areas() : []}, H);
+  const order = html => ['Party is in', 'Destination today', 'Pathfinder'].map(w => html.indexOf(`>${w}<`));
+  const g = order(gmHtml), p = order(travelHtml({state: t.p2.publicState(), gm: false, userId: 'p2'}, H));
+  assert.ok(g.every(i => i > 0) && g[0] < g[1] && g[1] < g[2], JSON.stringify(g));
+  assert.ok(p.every(i => i > 0) && p[0] < p[1] && p[1] < p[2], JSON.stringify(p));
+});
+
+test('race: a refused Take Action reloads the preview from the player\'s current request, or closes it when the request is gone', async () => {
+  const {previewAfterRefusal} = await import('../scripts/overland-view.mjs');
+  const t = table();
+  await t.p1.declare('scout');
+  const open = {action: 'scout', requestUserId: 'p1', terrain: '', override: {condition: 'warped-paths', severity: 2}, cost: 3};
+  await t.p1.declare('travel');
+  await assert.rejects(t.gm.resolveAction({action: 'scout', requestUserId: 'p1'}), /now asks to Travel/);
+  const next = previewAfterRefusal(open, t.gm.state().requests);
+  assert.deepEqual([next.action, next.requestUserId, next.override, next.cost], ['travel', 'p1', null, null], 'the preview now stands for the Travel request, nothing stale kept');
+  assert.equal(t.gm.previewAction(next).action, 'travel');
+  await t.gs.dismiss('p1');
+  await assert.rejects(t.gm.resolveAction({action: 'travel', requestUserId: 'p1'}), /no longer waiting/);
+  assert.equal(previewAfterRefusal(next, t.gm.state().requests), null, 'gone: the preview closes');
+  const direct = {action: 'explore', requestUserId: null};
+  assert.equal(previewAfterRefusal(direct, []), direct, 'a GM action with no request stays open');
+});
+
+test('plural: "+1 step" and "+2 steps" on the Modifiers card and the player card', async () => {
+  const {modifiersView} = await import('../scripts/overland.mjs');
+  const one = modifiersView({}, {scout: 1, explore: 1, efficiency: {marsh: 1}, mitigation: {'hard-ground': 1}});
+  assert.deepEqual(one.bonuses.map(b => b.unit), ['extra ring of tiles', 'step', 'step of terrain cost removed', 'step reduced']);
+  const two = modifiersView({}, {scout: 2, explore: 2, efficiency: {marsh: 2}, mitigation: {'hard-ground': 2}});
+  assert.deepEqual(two.bonuses.map(b => b.unit), ['extra rings of tiles', 'steps', 'steps of terrain cost removed', 'steps reduced']);
+});
