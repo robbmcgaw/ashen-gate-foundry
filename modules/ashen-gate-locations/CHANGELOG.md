@@ -1,3 +1,11 @@
+## 0.59.3 — 2026-11-10
+
+- **Player Access off now stops Travel for players too.** A player could still read Travel, ask for an action or propose a destination from the console while the Codex was hidden from them; this is now refused on their client and the GM's.
+- **A place revealed to selected players only is not named to everyone in Travel.** As destination, area, journal card or proposal, the other players see it as they see it on the map: its unidentified label, or Unknown area.
+- **Take Action never spends the wrong action.** If the player changed their request after you opened it, Take Action now says so and spends nothing; open the request again.
+- **Use every revealed place now sticks.** The Travel list no longer comes back after your next Travel change.
+- **The location card's buttons have space between them** (Travel and Open in Codex…).
+
 ## 0.59.2 — 2026-11-09
 
 - **The location card shows the scene's art to players who can travel there.** A place with no image of its own uses its first linked scene's art as the banner. Players saw it only with Observer permission on that scene; now any scene in the navigation bar counts too, the same rule as Travel. When that first scene is one the player can't see, the card uses a scene they can travel to instead. The Image toggle still decides whether a scene banner is used at all.

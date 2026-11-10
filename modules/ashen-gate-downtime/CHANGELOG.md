@@ -1,3 +1,12 @@
+## 0.5.2 — 2026-11-10
+
+- **Esc in your quiet camp closes it for everyone**, the same as Leave camp. Before, it hid the camp only on your screen and left players in it.
+- **Scribing from a scroll checks the scroll is still there** before the spell goes on the sheet. If the spell went on but the scroll could not be used up, the button becomes Use up the scroll…
+- **The camp card gives the right time** for Research (as long as a Long downtime) and for Extended crafting (set by the GM when approving).
+- **The camp's Requests drawer** puts a row's buttons below its text when both do not fit, so titles are no longer squeezed.
+- **An approved request with no gold says No gold cost.**
+- For partner modules: `api.gm.presentPeriod({openCamp})` passes its option through, as documented.
+
 ## 0.5.1 — 2026-11-09
 
 - **Help rewritten.** Short sections named after what you do, with steps as lists and the same names as the buttons on screen. Players see only their own steps; GM-only parts are marked or left out of the player version, and the how-it-works detail is at the end.
