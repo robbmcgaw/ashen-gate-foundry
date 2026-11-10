@@ -578,3 +578,21 @@ test('F4: a player\'s request is announced quietly on the GM client that writes,
   await t.gm.service.approve(t.gm.service.model().queue[0].id, {});
   assert.match(tabs(t.gm.service.model()), / Requests \(1\)<\/button>/);
 });
+
+test('Q11: a Short downtime does not offer Research, with a one-line reason, in the window and the camp; Long still does', async () => {
+  const {t} = await table({type: 'short'});
+  const m = t.p1.service.model();
+  assert.equal(m.offered.some(a => a.id === 'DT-ACT-RESEARCH'), false);
+  assert.deepEqual(m.notOffered, [{id: 'DT-ACT-RESEARCH', name: 'Research', reason: 'Research is not offered in a Short downtime: it takes 2 days, as long as a Long one.'}]);
+  const html = windowHtml({version: 'x', tab: 'downtime', model: m, drafts: [], form: {activityId: ''}, dirty: false, actorId: 'A1'});
+  assert.doesNotMatch(html, /<option value="DT-ACT-RESEARCH"/);
+  assert.match(html, /Research is not offered in a Short downtime: it takes 2 days, as long as a Long one\./);
+  const camp = new CampOverlay({service: t.p1.service, plan: createPlanStore(), env: {game: {user: t.p1.user}, ui: {notifications: quiet}}});
+  assert.equal(camp.context().v.places.some(p => p.id === 'DT-ACT-RESEARCH'), false);
+  assert.match(camp.html(), /Research is not offered in a Short downtime/);
+  assert.match(windowHtml({version: 'x', tab: 'period', model: t.gm.service.model(), drafts: [], form: {}, dirty: false}), /Research is not offered in a Short downtime/);
+  // A Long downtime offers it as before.
+  const long = await table({type: 'long'});
+  assert.equal(long.t.p1.service.model().offered.some(a => a.id === 'DT-ACT-RESEARCH'), true);
+  assert.deepEqual(long.t.p1.service.model().notOffered, []);
+});

@@ -4,7 +4,7 @@
  * skip link, panel, places (as buttons, in list order), the list, the plan drawer and the place card. DOM order is the focus order.
  */
 import {esc} from './ag-dialogs.mjs';
-import {btn, planInputs, EFFORT_LABELS, receivedHtml, attachedHtml, standardDetail, checkButtons, lockedNotice, costLine, unsettledHtml} from './view.mjs';
+import {btn, planInputs, EFFORT_LABELS, receivedHtml, attachedHtml, standardDetail, checkButtons, lockedNotice, costLine, unsettledHtml, notOfferedText} from './view.mjs';
 import {freeSlots} from './plan.mjs';
 import {edgeText} from './camp-geometry.mjs';
 import {countLabel} from './rules.mjs';
@@ -73,7 +73,7 @@ export function bandHtml(c) {
   const pickName = c.ui.pick ? v.characters.find(x => x.actorId === c.ui.pick.actorId)?.name : '';
   const msg = c.ui.pick ? `<p class="agdt-camp-msg" role="status">Choose a place for ${esc(v.unit)} ${c.ui.pick.n}${v.characters.length > 1 ? ` of ${esc(pickName)}` : ''}.</p>`
     : c.ui.msg ? `<p class="agdt-camp-msg" role="${c.ui.msgKind === 'err' ? 'alert' : 'status'}">${esc(c.ui.msg)}</p>`
-    : !v.gm && !v.draftCount && !v.planned.used ? `<p class="agdt-camp-msg">Pick a place in camp to plan what to do with your ${esc(v.unit)}s.</p>` : '';
+    : !v.gm && !v.draftCount && !v.planned.used ? `<p class="agdt-camp-msg">Pick a place in camp to plan what to do with your ${esc(v.unit)}s.${notOfferedText(c.model) ? ` ${esc(notOfferedText(c.model))}` : ''}</p>` : '';
   const actions = v.gm
     ? `${cbtn('drawer', `Requests${v.waiting + v.toResolve ? ` (${v.waiting + v.toResolve})` : ''}`, {ic: 'clock', expanded: c.ui.drawer})}${cbtn('release', v.unreleased ? `Release results (${v.unreleased})` : 'Release results', {kind: 'primary', ic: 'send', disabled: !v.unreleased})}${c.ui.hasPicture ? cbtn('arrange', 'Arrange places…', {ic: 'map'}) : ''}${windowBtn}${v.campOpen ? cbtn('camp-close', 'Close camp for everyone…', {kind: 'danger', ic: 'x'}) : v.period.status === 'setup' ? lobbyBtn(v) : ''}`
     : `${cbtn('drawer', `Your plan${v.draftCount ? ` (${v.draftCount})` : ''}`, {ic: 'clock', expanded: c.ui.drawer})}${cbtn('submit', 'Submit to GM', {kind: 'primary', ic: 'send', disabled: !v.draftCount})}`;
@@ -140,7 +140,7 @@ export function listHtml(c) {
   const items = c.v.places;
   const hint = c.ui.pick ? `Choose where to spend ${c.v.unit} ${c.ui.pick.n}.` : 'The same places as the picture, in the same order.';
   return `<section class="agdt-camp-pop agdt-camp-list" id="agdt-camp-places" aria-labelledby="agdt-camp-list-h" data-keep="list"><h2 class="agdt-camp-pop__title" id="agdt-camp-list-h" tabindex="-1">Places in camp</h2>
-    <p class="ag-field__hint">${esc(hint)}</p>
+    <p class="ag-field__hint">${esc(hint)}${notOfferedText(c.model) ? ` ${esc(notOfferedText(c.model))}` : ''}</p>
     <ul class="agdt-camp-rows">${items.map(p => `<li>${rowButton(p)}</li>`).join('') || '<li class="ag-field__hint">Nothing is on offer.</li>'}</ul></section>`;
 }
 

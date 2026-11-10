@@ -46,7 +46,7 @@ export const helpHtml = () => `<div class="agdt-help">
 <details><summary>Research</summary>
 <p>Needs Ashen Gate | Profession Ledger. Without it, the player types what they look into.</p>
 <ul><li>Pick one of the character's professions. The request shows its XP and tier at the time of asking.</li>
-<li>It takes as many days as a Long downtime.</li>
+<li>It takes as many days as a Long downtime, so a Short downtime does not offer it. The form says why.</li>
 <li><strong>GM:</strong> set the DC when you approve. It is required when there is a check to roll.</li>
 <li>No check to roll (the Profession Ledger names none for that profession, or is older)? <strong>GM:</strong> approve without a DC, then in <strong>Write result…</strong> choose <strong>Mark as success</strong> or <strong>Mark as not a success</strong>.</li>
 <li>Once approved, the player or the GM presses <strong>Roll…</strong>. It rolls the profession's own check, and the chat card says whether it succeeded.</li>

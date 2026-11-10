@@ -77,7 +77,7 @@ const readonlyField = (label, value) => `<div class="ag-field"><span>${esc(label
 function standardInputs(c, character, act, ctx, {pick, unit, offered, free}) {
   const f = c.form, iv = c.model.settings.intervals, sc = c.model.settings.scribing;
   const run = longestRun(free);
-  const first = `${pick ? field('Activity', `<select data-bind="activityId"><option value="">Choose an activity</option>${options(offered.map(a => [a.id, a.name]), f.activityId)}</select>`) : ''}
+  const first = `${pick ? field('Activity', `<select data-bind="activityId"><option value="">Choose an activity</option>${options(offered.map(a => [a.id, a.name]), f.activityId)}</select>`, notOfferedText(c.model)) : ''}
       ${field(`First ${unit}`, `<select data-bind="start">${options(free.map(n => [n, `${cap(unit)} ${n}`]), f.start || free[0])}</select>`)}`;
   const notes = hint => field('Notes for the GM (optional)', `<textarea rows="2" maxlength="500" data-bind="details">${esc(f.details)}</textarea>`, hint);
   if (ctx.mode === 'loading') return `<div class="ag-form-grid">${first}</div>${notice('info', act.kind === 'scribing' ? 'Reading the spells you can learn…' : 'Reading your character from the Profession Ledger…')}`;
@@ -109,6 +109,9 @@ function standardInputs(c, character, act, ctx, {pick, unit, offered, free}) {
       ${notes(`${hint} ${act.payLabel}.`)}`;
 }
 
+/** The one-line reason an activity on the period's list is not offered (Q11), or ''. */
+export const notOfferedText = m => (m?.notOffered ?? []).map(x => x.reason).join(' ');
+
 export function planInputs(c, character, act, {pick = true} = {}) {
   const f = c.form, unit = c.model.unit, offered = c.model.offered, iv = c.model.settings.intervals;
   const free = freeSlots(character, c.drafts);
@@ -126,7 +129,7 @@ export function planInputs(c, character, act, {pick = true} = {}) {
   else if (act) hint = `${act.slots === null ? `You choose how many ${unit}s it takes; the GM can change it.` : `Takes ${countLabel(act.slots, unit)}.`} ${goldText(act.gold, act.payLabel)}.`;
   const spanLabel = crafting || cantrip ? `${cap(unit)}s you propose` : `${cap(unit)}s it takes`;
   return `<div class="ag-form-grid">
-      ${pick ? field('Activity', `<select data-bind="activityId"><option value="">Choose an activity</option>${options(offered.map(a => [a.id, a.name]), f.activityId)}</select>`) : ''}
+      ${pick ? field('Activity', `<select data-bind="activityId"><option value="">Choose an activity</option>${options(offered.map(a => [a.id, a.name]), f.activityId)}</select>`, notOfferedText(c.model)) : ''}
       ${field(`First ${unit}`, `<select data-bind="start">${options(free.map(n => [n, `${cap(unit)} ${n}`]), f.start || free[0])}</select>`)}
       ${crafting ? field('What are you making?', `<input type="text" maxlength="80" data-bind="what" value="${esc(f.what)}">`) + field('Effort', `<select data-bind="effort"><option value="">Choose the effort</option>${options(Object.entries(EFFORT_LABELS), f.effort)}</select>`) : ''}
       ${scribing ? field('Spell', `<input type="text" maxlength="80" data-bind="spell" value="${esc(f.spell)}">`) + field('Spell level (0 for a cantrip)', `<input type="number" min="0" max="9" step="1" data-bind="level" value="${esc(f.level)}">`) : ''}
@@ -282,7 +285,7 @@ function periodActive(c) {
   const p = c.model.period, m = c.model;
   return `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">${esc(p.label)}</h3><span class="ag-badge">${esc(p.typeLabel)} · ${esc(p.lengthLabel)}</span><span class="ag-badge ${p.status === 'presented' ? 'ag-badge--ok' : ''}">${esc(p.statusLabel)}</span>${p.campOpen ? '<span class="ag-badge ag-badge--ok">Camp open</span>' : ''}</div>
     <dl class="ag-kv"><dt>Unspent time</dt><dd>${p.carryOver ? 'Kept for next time' : 'Lost'}</dd><dt>Most activities each</dt><dd>${p.maxActivities === null ? 'No limit' : esc(p.maxActivities)}</dd>
-    <dt>On offer</dt><dd>${m.offered.map(a => esc(a.name)).join(', ') || 'Nothing'}</dd></dl>
+    <dt>On offer</dt><dd>${m.offered.map(a => esc(a.name)).join(', ') || 'Nothing'}${m.notOffered?.length ? `<span class="ag-field__hint">${esc(notOfferedText(m))}</span>` : ''}</dd></dl>
     <div class="ag-card__actions">${btn('period-activities', 'Change activities…')}${btn('period-limits', 'Change limits…')}${btn('period-present', 'Present to players…', {kind: p.status === 'setup' ? 'primary' : '', ic: 'fa-solid fa-bullhorn', tip: p.status === 'setup' ? '' : 'Opens the camp again for players who left it'})}${p.campOpen ? btn('camp-close', 'Close camp for everyone…', {kind: 'danger', ic: 'fa-solid fa-door-closed'}) : ''}${btn('period-close', 'End downtime…', {kind: 'danger', ic: 'fa-solid fa-flag-checkered'})}</div></div>
     ${partyTable(m)}`;
 }

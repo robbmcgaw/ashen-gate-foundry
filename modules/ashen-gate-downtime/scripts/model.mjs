@@ -9,6 +9,7 @@ import {TYPE_LABELS, PAY_LABELS, KIND_LABELS, LIVE_STATUSES} from './constants.m
 import {activePeriod, checkKind} from './ops.mjs';
 import {outcomeView, requestOutstanding} from './outcome.mjs';
 import {costView} from './cost.mjs';
+import {researchSpan} from './standard.mjs';
 import {budgetOf, slotMap, requestList, capacityOf, countLabel, approvalNeeded, participant} from './rules.mjs';
 
 const GM_STATUS = {pending: 'Waiting for approval', approved: 'Approved', rejected: 'Declined', cancelled: 'Cancelled'};
@@ -83,6 +84,17 @@ export function activityView(a, cfg) {
     slots: a.slots, gold: a.gold, payLabel: PAY_LABELS[a.pay_source] ?? '', visibility: a.visibility, needsApproval: approvalNeeded(a, cfg), status: a.status, adapter: a.adapter, registered: a.registered === true};
 }
 
+/**
+ * Q11 (Robb): an activity on the period's list that is not offered to plan, with the one-line reason; '' when it is offered. Research takes
+ * as long as a Long downtime, so a Short downtime does not offer it (rather than offering it and refusing every request).
+ */
+export function notOfferedReason(a, period, cfg) {
+  if (a?.kind === 'research' && period?.type === 'short' && researchSpan(cfg) > period.length) {
+    return `${a.name} is not offered in a Short downtime: it takes ${countLabel(researchSpan(cfg), period.unit ?? cfg.unit)}, as long as a Long one.`;
+  }
+  return '';
+}
+
 /** The period as this viewer may see it: null while it is only being set up (players), or when there is none. */
 export function buildModel(deps) {
   const {state, cfg, user} = deps, gm = user.isGM === true;
@@ -113,7 +125,8 @@ export function buildModel(deps) {
     .sort((a, b) => b.created - a.created || b.id.localeCompare(a.id)).map(r => requestView(r, deps)) : [];
   return {
     role: gm ? 'gm' : 'player', unit: cfg.unit, settings: {unit: cfg.unit, requireApproval: cfg.requireApproval, scribing: cfg.scribing, intervals: cfg.intervals, payFund: cfg.outcomes.payFund, fundAvailable: deps.fundAvailable?.() === true, fundName: deps.fundName?.() ?? null}, period, characters, activities, queue, toRelease, unreleased, outstanding, unsettled, results,
-    offered: visible ? visible.activities.map(id => deps.library[id]).filter(a => a && (gm || a.visibility === 'players')).map(a => activityView(a, cfg)) : [],
+    offered: visible ? visible.activities.map(id => deps.library[id]).filter(a => a && (gm || a.visibility === 'players') && !notOfferedReason(a, visible, cfg)).map(a => activityView(a, cfg)) : [],
+    notOffered: visible ? visible.activities.map(id => deps.library[id]).filter(a => a && (gm || a.visibility === 'players') && notOfferedReason(a, visible, cfg)).map(a => ({id: a.id, name: a.name, reason: notOfferedReason(a, visible, cfg)})) : [],
     log: logEntries(deps), rev: state.rev,
     lobby: {campOpen: state.camp?.open === true, campSeq: Number.isSafeInteger(state.camp?.seq) ? state.camp.seq : 0},
   };
