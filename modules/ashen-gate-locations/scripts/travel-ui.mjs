@@ -17,8 +17,8 @@ const info = text => globalThis.ui?.notifications?.info?.(text);
 
 /** Asks which of several scenes. Resolves a scene uuid, or null on Cancel. Names are the ones this user may already see. */
 export async function chooseScene(scenes) {
-  const picked = await choiceDialog('Travel to scene',
-    '<p>Choose a scene to view. Only you move; other players stay where they are.</p>',
+  const picked = await choiceDialog('View which scene?',
+    '<p>The scene opens for you only. The party doesn\'t move and other players stay where they are.</p>',
     scenes.map(s => ({action: s.uuid, label: esc(s.name || 'Scene'), icon: 'fa-solid fa-map'})), {cancel: 'Cancel'});
   return scenes.some(s => s.uuid === picked) ? picked : null;
 }

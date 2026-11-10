@@ -16,7 +16,7 @@ import {confirmDialog, confirmDanger, choiceDialog, formDialog, infoDialog, guar
 import {scrollHtml, SCROLL_WINDOW_CLASSES} from './dialog-scroll.mjs';
 import {travel, travelCount, onRowContextMenu} from './travel-ui.mjs';
 import {hereMarks, hereMarkHtml} from './here-marker.mjs';
-import {travelLabel} from './travel.mjs';
+import {travelLabel, VIEW_SCENE_TIP} from './travel.mjs';
 import {describeScene, markLinks, pickerModel, SORTS as SCENE_SORTS, GROUPS as SCENE_GROUPS} from './scene-match.mjs';
 import {windowSize, uiState, subTabs, tabPanelAttrs, bindTablist, bindSplitNav, fold, bindFolds, fileButton, bindFileButtons, linkButton} from './ag-html.mjs';
 import {confirmPlacement} from './pin-verify.mjs';
@@ -816,7 +816,7 @@ export class LocationsApp extends Base {
   /** 0.33.0: the Travel button for a location, or '' when this user has no scene to travel to (the API decides, so a player never sees one for a hidden or unidentified place). */
   travelBtn(ref, kind = 'sm') {
     const n = ref ? travelCount(ref) : 0;
-    return n ? btn('travel', travelLabel(n), {kind, icon: 'fa-solid fa-map', data: {ref}, title: n > 1 ? 'Choose a linked scene to view. Only you move.' : 'Views the linked scene. Only you move.'}) : '';
+    return n ? btn('travel', travelLabel(n), {kind, icon: 'fa-solid fa-map', data: {ref}, title: VIEW_SCENE_TIP}) : '';
   }
 
   /** 0.35.0: the Travel row directly under a location's name (GM editor and player viewer), or '' when this user has no scene to go to. */
@@ -827,7 +827,7 @@ export class LocationsApp extends Base {
     let n = 0;
     try { n = v?.state === 'revealed' && v.travelScenes?.length ? api().previewTravelCount(v.travelScenes) : 0; } catch { n = 0; }
     const ref = v?.key || v?.id;
-    return n && ref ? `<div class="agl-travel">${btn('travel', travelLabel(n), {kind: 'sm', icon: 'fa-solid fa-map', data: {ref}, title: n > 1 ? 'Choose a linked scene to view. Only you move.' : 'Views the linked scene. Only you move.'})}</div>` : '';
+    return n && ref ? `<div class="agl-travel">${btn('travel', travelLabel(n), {kind: 'sm', icon: 'fa-solid fa-map', data: {ref}, title: VIEW_SCENE_TIP})}</div>` : '';
   }
 
   // ---------- player viewer ----------
@@ -1373,11 +1373,11 @@ export class LocationsApp extends Base {
   scenesHtml(d, all = []) {
     const travelOn = new Set(d.travelSceneUuids ?? []);
     const sceneRows = d.sceneUuids.length ? `<ul class="ag-list agl-entries">${d.sceneUuids.map(u => `<li><span class="agl-entry">${esc(sceneName(u) ?? 'Linked scene (missing)')}</span>
-      <label class="ag-field ag-field--inline agl-switch"><input type="checkbox" data-travel-scene="${esc(u)}" ${travelOn.has(u) ? 'checked' : ''}> Players can travel here</label>
-      <span class="agl-tools">${btn('open-scene', 'Open scene', {kind: 'sm', icon: 'fa-solid fa-map', data: {uuid: u}, title: 'Views the scene for you only. Players are not moved.'})}${btn('remove-scene', '', {kind: 'ghost sm', icon: 'fa-solid fa-trash', data: {uuid: u}, title: `Unlink ${sceneName(u) ?? 'this scene'}`})}</span></li>`).join('')}</ul>` : '';
+      <label class="ag-field ag-field--inline agl-switch"><input type="checkbox" data-travel-scene="${esc(u)}" ${travelOn.has(u) ? 'checked' : ''}> Players can view this scene</label>
+      <span class="agl-tools">${btn('open-scene', 'View scene', {kind: 'sm', icon: 'fa-solid fa-map', data: {uuid: u}, title: VIEW_SCENE_TIP})}${btn('remove-scene', '', {kind: 'ghost sm', icon: 'fa-solid fa-trash', data: {uuid: u}, title: `Unlink ${sceneName(u) ?? 'this scene'}`})}</span></li>`).join('')}</ul>` : '';
     return `<section class="ag-card agl-section"><header class="ag-card__head"><h3>Linked Scenes</h3><span class="agl-hint">GM only</span></header>${sceneRows}
       ${this.scenePickerHtml(d, all)}
-      <p class="agl-hint">Players never see this card. Open scene never switches players. <em>Players can travel here</em> (off by default) lets players right-click this location's pin, or use <em>Travel</em> in the Codex window, to view that scene for themselves; it reaches them at Publish, only while the location is Revealed, and only for scenes Foundry lets them view (a scene's Navigation or Observer permission is yours to set in the scene's settings). You can always travel to any linked scene.</p></section>`;
+      <p class="agl-hint">Players never see this card. View scene opens a scene for you only and never moves players. <em>Players can view this scene</em> (off by default) gives players <em>View scene</em> on this location's pin, its card and in the Codex window, to look at that scene for themselves; it reaches them at Publish, only while the location is Revealed, and only for scenes Foundry lets them view (a scene's Navigation or Observer permission is yours to set in the scene's settings). You can always view any linked scene.</p></section>`;
   }
 
   /**
@@ -2763,7 +2763,7 @@ export class LocationsApp extends Base {
       topic('Places: map pins and the location card', [
         '<strong>Place on Scene</strong> (editor head), or drag a place from the list onto the map, adds a Map Note.',
         '<strong>Location card:</strong> double-click the note. It shows the banner, name, details and description revealed so far (a place with no image uses its first linked scene\'s art; switch the <em>Image</em> eye off to hide it). <strong>GM view</strong> adds the GM-only parts. <strong>Open in Codex…</strong> opens the full entry. Close it with Esc, the close button, a click elsewhere or another double-click.',
-        '<strong>Travel</strong> on the card views the place\'s linked scene (<strong>Travel to scene…</strong> when there are several). Only you move. Players get it only for a Revealed place with a scene set for travel.',
+        '<strong>View scene</strong> on the card opens the place\'s linked scene for you only (<strong>View scene…</strong> asks which when there are several). The party doesn\'t move. Players get it only for a Revealed place with a scene they may view.',
         'Each user can make a double-click open the Codex instead: <em>Configure Settings &rarr; Ashen Gate | Codex &rarr; Open options…</em>.',
         'Until a place is Revealed its pin shows the unidentified label and image, and the label is always drawn under it.',
         '<strong>Placeable on a map:</strong> untick it for places that only group others. They are left out of Place on Scene and dragging unless <em>Show representative-only too</em> (in <strong>Filters</strong>) is ticked.',
@@ -2781,11 +2781,11 @@ export class LocationsApp extends Base {
         '<em>Name size</em> (8 to 48 pixels, default 14), <em>Name distance from the pin</em> (negative = closer), <em>Wrap the name after</em> (characters per line, 0 = off).',
         'One pin only: on the Notes layer, open the note\'s configuration and change <em>Font Size</em>. Any value but 32 overrides the setting for that pin.',
         'Hidden pins never show a name; unidentified pins show only their label. This changes how pins are drawn, so you can switch back any time.']),
-      topic('Places: linked scenes and Travel', [
+      topic('Places: linked scenes and View scene', [
         '<em>Visibility &amp; map &rarr; Linked Scenes</em>: search by scene, folder or art file name, sort A to Z or Z to A, group by folder.',
         '<strong>Suggest matches</strong> marks the best few <em>Suggested</em>. It never links by itself: click <strong>Link</strong>. A scene already used by another place says so.',
-        '<strong>Travel:</strong> right-click a pin or a list row, or use the button in the place\'s header (<strong>Travel to scene…</strong> asks which when several are linked). It views the scene for you only. Nobody else moves and no scene is activated.',
-        '<strong>Players can travel here</strong> (beside a scene, off by default), then <strong>Publish</strong>: players get Travel while the place is Revealed, for scenes Foundry lets them view (the scene\'s <em>Navigation</em> on, or Observer permission). Other scenes are never offered or named.']),
+        '<strong>View scene:</strong> right-click a pin or a list row, or use the button under the place\'s name (<strong>View scene…</strong> asks which when several are linked). It opens the scene for you only. The party doesn\'t move, nobody else moves and no scene is activated. It is not the <strong>Travel</strong> tab, which spends the party\'s actions.',
+        '<strong>Players can view this scene</strong> (beside a scene, off by default), then <strong>Publish</strong>: players get View scene while the place is Revealed, for scenes Foundry lets them view (the scene\'s <em>Navigation</em> on, or Observer permission). Other scenes are never offered or named.']),
       topic('Places: list, Filters and Tree', [
         '<strong>Group by Region</strong> (the default) nests places under their Regions, e.g. country &gt; town &gt; district. Click a Region\'s name to open it; its arrow folds it (the number counts the places inside). Places with no Region above them group by their <em>Region</em> text.',
         'Picking a place opens the folders on its path and folds the rest. After that your own folds stick, and are remembered on this computer. A search opens the headers that hold a match.',
@@ -2891,9 +2891,9 @@ export class LocationsApp extends Base {
           'A <strong>Shops</strong> card appears when your GM has shown you a shop at that place. <strong>Open shop</strong> opens it.',
           'A place marked <i class="fa-solid fa-user-lock"></i> is known only to some players. If your GM allows it, <em>Share with…</em> lets other players see it (a GM must be connected).']),
         topic('On the map', [
-          'Double-click a place\'s pin for a quick card with what you know. <strong>Open in Codex…</strong> opens the full entry; <strong>Travel</strong> takes only you to its scene, when the GM has set one for travel.',
+          'Double-click a place\'s pin for a quick card with what you know. <strong>Open in Codex…</strong> opens the full entry; <strong>View scene</strong> opens its scene for you only, when your GM allows it. The party doesn\'t move.',
           'An unidentified pin always shows its label.',
-          '<strong>Travel:</strong> where your GM allows it, right-click a pin (or a row in the list), or use the <strong>Travel</strong> button under the place\'s name, to view its scene. Only you move.']),
+          '<strong>View scene:</strong> where your GM allows it, right-click a pin (or a row in the list), or use the <strong>View scene</strong> button under the place\'s name, to look at its scene. Only you see it; the party doesn\'t move.']),
         topic('People', [
           'Each person shows only what you have learned. <em>Only you</em> marks details your character learned alone.',
           '<strong>Refresh</strong> asks the GM for the latest list.']),

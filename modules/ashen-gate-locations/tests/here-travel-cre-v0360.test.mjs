@@ -179,13 +179,13 @@ test('player: several scenes ask first; Cancel does nothing and says nothing wro
 });
 
 test('failure is never silent: not viewable, scene gone, view() throws, canvas still loading, canvas did not switch, unknown place', async () => {
-  { const {game, api} = boot(); const ref = await travelSeed(api, ['Scene.vault']); await click(playerApp(game), ref); assert.deepEqual(calls, []); assert.equal(warned.length, 1); assert.match(warned[0], /isn't available/); }
+  { const {game, api} = boot(); const ref = await travelSeed(api, ['Scene.vault']); await click(playerApp(game), ref); assert.deepEqual(calls, []); assert.equal(warned.length, 1); assert.match(warned[0], /no scene to view/); }
   { const {game, api} = boot(); const ref = await travelSeed(api, ['Scene.locked']); await click(playerApp(game), ref); assert.equal(warned.length, 1); assert.equal(warned[0], 'Scene is locked'); }
   { const {game, api} = boot(); const ref = await travelSeed(api); canvasState.loading = true; await click(playerApp(game), ref);
     assert.deepEqual(calls, []); assert.match(warned[0], /finish loading/); }
   { const {game, api} = boot(); const ref = await travelSeed(api); SCENES.town.view = async () => { calls.push('town'); }; // returns without switching
     await click(playerApp(game), ref); assert.match(warned[0], /could not be opened/); SCENES.town.view = makeScene('town', '', {}).view; }
-  { const {game} = boot(); await click(playerApp(game), 'no-such-place'); assert.match(warned[0], /isn't available/); }
+  { const {game} = boot(); await click(playerApp(game), 'no-such-place'); assert.match(warned[0], /no scene to view/); }
 });
 
 test('already viewing that scene: a note, not silence; and no second view() call', async () => {

@@ -207,7 +207,7 @@ export function createApi(deps) {
     async travelToLocation(ref, {sceneUuid} = {}) {
       const options = travelFor(ref);
       if (!options.length) return {ok: false, reason: TRAVEL_UNAVAILABLE};
-      if (sceneUuid === undefined && options.length > 1) return {ok: false, reason: 'Choose which scene to travel to.'};
+      if (sceneUuid === undefined && options.length > 1) return {ok: false, reason: 'Choose which scene to view.'};
       const pick = sceneUuid === undefined ? options[0] : options.find(o => o.uuid === sceneUuid);
       if (!pick) return {ok: false, reason: TRAVEL_UNAVAILABLE};
       // 0.36.0: never a silent no-op. Foundry's Scene#view() returns without switching while the canvas is still loading, and does nothing visible when

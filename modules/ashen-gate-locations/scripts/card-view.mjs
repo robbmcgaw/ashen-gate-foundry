@@ -10,7 +10,7 @@
  * the Publish step copied into the player view, only while the Image toggle is on), else a plain header. The scene's art is read on the viewer's own
  * client through `options.resolveSceneArt(uuid)`, which must never throw; a scene the client cannot resolve gives the plain header.
  */
-import {travelLabel} from './travel.mjs';
+import {travelLabel, VIEW_SCENE_TIP} from './travel.mjs';
 import {normalizeLocation, playerView, safePath, GALLERY_MAX, threatLabel, line, text, DEFAULT_UNIDENTIFIED_LABEL, esc} from './model.mjs';
 
 /** Client setting: what double-clicking a pin opens. */
@@ -174,7 +174,7 @@ export function cardHtml(view) {
   const gmRow = gm
     ? `<div class="agl-card__gmrow"><span>${gm.on ? `State: ${esc(gm.stateLabel)}. GM-only parts are marked GM.` : gm.note ? esc(gm.note) : 'Showing what players see.'}</span><button type="button" class="ag-btn ag-btn--sm agl-card__toggle" data-act="gmview" aria-pressed="${gm.on ? 'true' : 'false'}">GM view</button></div>`
     : '';
-  const travel = view.travel > 0 ? `<button type="button" class="ag-btn" data-act="travel" data-tooltip="${view.travel > 1 ? 'Choose a linked scene to view. Only you move.' : 'Views the linked scene. Only you move.'}">${ICON_MAP} ${esc(travelLabel(view.travel))}</button>` : '';
+  const travel = view.travel > 0 ? `<button type="button" class="ag-btn" data-act="travel" data-tooltip="${esc(VIEW_SCENE_TIP)}">${ICON_MAP} ${esc(travelLabel(view.travel))}</button>` : '';
   const open = `${travel}${view.codex ? `<button type="button" class="ag-btn ag-btn--primary" data-act="codex">${ICON_BOOK} Open in Codex…</button>` : ''}`;
   return `<div class="agl-card__scroll">
       <div class="agl-card__top">${banner}<button type="button" class="agl-card__close" data-act="close" aria-label="Close card" data-tooltip="Close">${ICON_CLOSE}</button></div>

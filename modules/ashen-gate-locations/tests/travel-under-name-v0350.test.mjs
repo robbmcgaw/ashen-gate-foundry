@@ -50,13 +50,13 @@ test('GM editor: exactly one Travel button, in a row directly after the name fie
   assert.doesNotMatch(head, /data-action="travel"/, 'old header button is gone');
   const nameAt = html.indexOf('id="agl-name"'), rowAt = html.indexOf('<div class="agl-travel">'), pubAt = html.indexOf('class="agl-publish"');
   assert.ok(nameAt > 0 && nameAt < rowAt && rowAt < pubAt, 'under the name, above the publish row');
-  assert.match(html, /<div class="agl-travel">[\s\S]*?<span>Travel to scene…<\/span>/, 'GM: several linked scenes, switches or not');
+  assert.match(html, /<div class="agl-travel">[\s\S]*?<span>View scene…<\/span>/, 'GM: several linked scenes, switches or not');
 });
 
 test('GM: one linked scene says Travel; none (or only missing ones) shows nothing', async () => {
   const {api} = boot(); await seed(api, {scenes: ['Scene.town'], travel: []});
   let {html} = await gmPage();
-  assert.match(html, /<div class="agl-travel">[\s\S]*?<span>Travel<\/span>/); assert.doesNotMatch(html, /Travel to scene…/);
+  assert.match(html, /<div class="agl-travel">[\s\S]*?<span>View scene<\/span>/); assert.doesNotMatch(html, /View scene…/);
   await api.saveLocation({id: 'LOC-TEST-HALL', name: '[TEST] Hall', sceneUuids: ['Scene.gone'], travelSceneUuids: []});
   ({html} = await gmPage()); assert.equal(count(html), 0); assert.doesNotMatch(html, /agl-travel"/);
   await api.saveLocation({id: 'LOC-TEST-HALL', name: '[TEST] Hall', sceneUuids: []});
@@ -78,21 +78,21 @@ test('editor re-renders with the button after a scene link or the players switch
   const {api} = boot(); await seed(api, {scenes: [], travel: []});
   assert.equal(count((await gmPage()).html), 0);
   await api.saveLocation({id: 'LOC-TEST-HALL', name: '[TEST] Hall', sceneUuids: ['Scene.town'], travelSceneUuids: []});
-  assert.match((await gmPage()).html, /<span>Travel<\/span>/);
+  assert.match((await gmPage()).html, /<span>View scene<\/span>/);
   await api.saveLocation({id: 'LOC-TEST-HALL', name: '[TEST] Hall', sceneUuids: ['Scene.town', 'Scene.crypt'], travelSceneUuids: ['Scene.town']});
-  assert.match((await gmPage()).html, /<span>Travel to scene…<\/span>/);
+  assert.match((await gmPage()).html, /<span>View scene…<\/span>/);
 });
 
-test('player viewer: button right under the name when ticked + published + viewable; one Travel, several Travel to scene…', async () => {
+test('player viewer: button right under the name when ticked + published + viewable; one Travel, several View scene…', async () => {
   { const {game, api} = boot(); await seed(api); const {html} = await playerPage(game);
     assert.equal(count(html), 1);
     const h2 = html.indexOf('<h2>[TEST] Hall</h2>'), row = html.indexOf('<div class="agl-travel">'), meta = html.indexOf('class="agl-desc"');
     assert.ok(h2 > 0 && h2 < row && row < meta, 'in the title block');
-    assert.match(html, /<span>Travel to scene…<\/span>/); }
+    assert.match(html, /<span>View scene…<\/span>/); }
   { const {game, api} = boot(); await seed(api, {travel: ['Scene.town']}); const {html} = await playerPage(game);
-    assert.match(html, /<span>Travel<\/span>/); assert.doesNotMatch(html, /Travel to scene…/); }
+    assert.match(html, /<span>View scene<\/span>/); assert.doesNotMatch(html, /View scene…/); }
   { const {game, api} = boot(); await seed(api, {travel: ['Scene.town', 'Scene.vault']}); const {html} = await playerPage(game);
-    assert.match(html, /<span>Travel<\/span>/, 'vault is ticked but this player cannot view it, so only one is offered'); }
+    assert.match(html, /<span>View scene<\/span>/, 'vault is ticked but this player cannot view it, so only one is offered'); }
 });
 
 test('player viewer: absent when nothing is ticked, not published, not viewable, Hidden or Unidentified', async () => {
