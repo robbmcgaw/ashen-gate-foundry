@@ -247,7 +247,7 @@ test('the editor: drafts from a request, quantities merge, unticking is kept, th
   assert.equal(ed.draft.items[0].quantity, '2');
   ed.draft.goldAmount = '12';
   ed.draft.items[0].include = false;
-  assert.deepEqual(payloadFrom(ed.draft, false), {text: '[TEST] Done.', items: [{uuid: POTION.uuid, itemId: 'ITEM-POTION', name: POTION.name, quantity: 2, include: false}], gold: {amount: 12, to: 'character'}});
+  assert.deepEqual(payloadFrom(ed.draft, false), {text: '[TEST] Done.', items: [{uuid: POTION.uuid, itemId: 'ITEM-POTION', name: POTION.name, quantity: 2, include: false}], gold: {amount: 12, to: 'character'}, chargeCost: true});
   ed.draft.goldAmount = '2.5';
   await ed.dispatch('outcome-save');
   assert.match(ed.error, /whole number/);

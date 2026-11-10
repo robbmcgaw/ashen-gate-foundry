@@ -17,10 +17,14 @@ const isRefusal = err => err?.name === 'DowntimeRefusal';
 export function createGmActions({service, notify = () => {}, openOutcome = null}) {
   const find = id => { const m = service.model(); return [...m.queue, ...m.toRelease].find(r => r.id === id); };
 
+  /** "[TEST] Mira has 10 gp." for the Approve… dialog; empty when it cannot be read (the GM decides who pays, or no coins to read). */
+  const payerNote = id => { try { return service.payerNote?.(id) ?? ''; } catch { return ''; } };
+
   async function approve(id, adjusting = false) {
     const r = find(id);
     if (!r) return false;
     const unit = service.model().unit;
+    const holds = await Promise.resolve(payerNote(id)).catch(() => '');
     let error = '';
     for (;;) {
       const dcDefault = r.check?.dc ?? (r.needsCheck === 'scribing' ? scribingDC(r.level) : '');
@@ -30,7 +34,7 @@ export function createGmActions({service, notify = () => {}, openOutcome = null}
         ...dcField,
         {name: 'start', label: `First ${unit}`, type: 'number', value: r.start},
         {name: 'span', label: `${unit}s it takes`, type: 'number', value: r.span, hint: error || (r.effort === 'extended' || r.level === 0 ? 'The player proposed this. Set the time you allow.' : '')},
-        {name: 'gold', label: 'Gold cost', type: 'number', value: r.gold ?? '', hint: r.gold === null ? 'No cost is set. Leave empty for none.' : ''},
+        {name: 'gold', label: 'Gold cost', type: 'number', value: r.gold ?? '', hint: [r.gold === null ? 'No cost is set. Leave empty for none.' : '', 'Taken when you release the result.', holds ?? ''].filter(Boolean).join(' ')},
         {name: 'pay_source', label: 'Who pays', type: 'select', value: r.pay, options: PAY_SOURCES.map(k => ({value: k, label: PAY_LABELS[k]}))},
         {name: 'reply', label: 'Note to the player', type: 'textarea', value: r.reply},
         {name: 'gm_note', label: 'Your private note', type: 'textarea', value: r.gmNote ?? ''},
@@ -67,10 +71,14 @@ export function createGmActions({service, notify = () => {}, openOutcome = null}
     }
   }
 
-  /** Says plainly, per request and per line, what was not given. Nothing is hidden: a failed line stays outstanding until it is given or left out. */
+  /** Says plainly, per request and per line, what was not given or taken. Nothing is hidden: a failed line stays outstanding until it is settled. */
   function reportDelivery(report) {
     for (const rep of report ?? []) {
-      for (const l of rep.lines.filter(x => !x.ok)) notify('warn', `${rep.actorName}: ${l.label} was not given. ${l.reason} It stays outstanding; use Give outstanding items… to try again.`);
+      for (const l of rep.lines.filter(x => !x.ok)) {
+        notify('warn', l.kind === 'cost'
+          ? `${rep.actorName}: the cost (${l.label}) was not taken. ${l.reason} The result is released anyway. Use Settle outstanding… to try again, or Waive the cost….`
+          : `${rep.actorName}: ${l.label} was not given. ${l.reason} It stays outstanding; use Settle outstanding… to try again.`);
+      }
       for (const l of rep.lines.filter(x => x.warning)) notify('warn', `${rep.actorName}: ${l.label}. ${l.warning}`);
     }
   }
@@ -79,7 +87,9 @@ export function createGmActions({service, notify = () => {}, openOutcome = null}
     const m = service.model(), n = m.unreleased;
     if (!n) return false;
     const gifts = m.toRelease.filter(r => r.outcome && (r.outcome.items.some(i => i.include) || r.outcome.gold)).length;
-    const text = `Each player sees their own result in a pop-up. Nothing is announced to the table.${gifts ? ` Items and gold attached to ${gifts === 1 ? 'one result' : `${gifts} results`} are added to the characters now.` : ''}`;
+    const costs = (await Promise.resolve(service.costPreview?.()).catch(() => null)) ?? [];
+    const costLine = c => `${c.amount} gp from ${c.payer} (${c.name})${c.short ? `: ${c.from === 'party_stash' ? 'the party fund has' : 'has'} ${c.holds}, not enough. It is released anyway and the cost stays outstanding` : ''}`;
+    const text = `Each player sees their own result in a pop-up. Nothing is announced to the table.${gifts ? ` Items and gold attached to ${gifts === 1 ? 'one result' : `${gifts} results`} are added to the characters now.` : ''}${costs.length ? ` Costs taken now: ${costs.map(costLine).join('; ')}.` : ''}`;
     if (!(await confirmDialog(text, {title: `Release ${n} ${n === 1 ? 'result' : 'results'}?`, yes: 'Release results'}))) return false;
     await service.release();
     notify('info', `Released ${countLabel(n, 'result')}.`);
@@ -87,12 +97,22 @@ export function createGmActions({service, notify = () => {}, openOutcome = null}
     return true;
   }
 
-  /** Tries again for items and gold that did not arrive. Safe to repeat: what was given is never given twice. */
+  /** Settle outstanding…: tries again for items and gold that did not arrive and costs not taken. Never gives or takes anything twice. */
   async function deliver() {
-    if (!service.model().outstanding) return false;
+    const n = service.model().outstanding;
+    if (!n) return false;
+    if (!(await confirmDialog('Items and gold that did not reach the characters are given, and costs that were not taken are taken. Nothing is given or taken twice.', {title: `Settle ${n} ${n === 1 ? 'result' : 'results'}?`, yes: 'Settle outstanding'}))) return false;
     const report = await service.deliver();
     reportDelivery(report);
-    if (report.every(r => r.complete)) notify('info', 'Everything outstanding was given.');
+    if (report.every(r => r.complete)) notify('info', 'Everything outstanding is settled.');
+    return true;
+  }
+  /** Waive the cost…: a released result's cost that could not be taken is let go (labelled confirmation). */
+  async function waive(id) {
+    const r = service.model().unsettled?.find(x => x.id === id);
+    if (!r?.cost?.due) return false;
+    if (!(await confirmDanger(`${r.cost.text}. It will not be taken, now or later. The Log records it.`, {title: `Waive the cost of ${r.name} for ${r.actorName}?`, yes: 'Waive the cost'}))) return false;
+    await service.waiveCost(id);
     return true;
   }
 
@@ -215,5 +235,5 @@ export function createGmActions({service, notify = () => {}, openOutcome = null}
     try { return report(await service.addSpell(id)); } catch (err) { if (!isRefusal(err)) throw err; notify('warn', err.message); return false; }
   }
 
-  return {approve, reject, resolve, release, deliver, present, closeCamp, end, roll, reroll, lock, unlock, clearLog, bringToCamp, craftNow, giveRecipe, awardXp, addSpell};
+  return {approve, reject, resolve, release, deliver, waive, present, closeCamp, end, roll, reroll, lock, unlock, clearLog, bringToCamp, craftNow, giveRecipe, awardXp, addSpell};
 }

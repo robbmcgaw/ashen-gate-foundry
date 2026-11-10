@@ -246,6 +246,7 @@ export class DowntimeApp extends Base {
       case 'log-clear': await this.gm.clearLog(); return this.redraw();
       case 'release': await this.gm.release(); return this.redraw();
       case 'deliver': await this.gm.deliver(); return this.redraw();
+      case 'cost-waive': await this.gm.waive(data.id); return this.redraw();
       // ----- GM: activities -----
       case 'activity-new': return this.activityForm(null);
       case 'activity-edit': return this.activityForm(data.id);

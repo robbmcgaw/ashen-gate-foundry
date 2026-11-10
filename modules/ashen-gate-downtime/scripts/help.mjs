@@ -16,6 +16,7 @@ export const helpHtml = () => `<div class="agdt-help">
 
 <details><summary>Results</summary>
 <ul><li>When the GM releases a result, a small window shows it. Items and gold that came with it are now on your character.</li>
+<li>The activity's cost is taken when the result is released: from your character's coins (with change) or from the party fund, as the activity says. The result says what was paid, or why it was not.</li>
 <li><strong>Announce to the table</strong> shares it in chat. Nothing is announced for you.</li></ul></details>
 
 <details><summary>Camp</summary>
@@ -56,7 +57,8 @@ export const helpHtml = () => `<div class="agdt-help">
 <ul><li>Pick a spell, grouped by level. Listed: spells on your class lists, at a level you can cast, not on the character yet, that fit the days left. No cantrips.</li>
 <li>Time and gold per spell level come from GM Setup (default 1 day and 50 gp).</li>
 <li>The check is Arcana: DC 10 at level 1, plus 2 per level above. Roll it with <strong>Roll…</strong>, like Research.</li>
-<li>Carrying a spell scroll of that spell? Tick <strong>Use my scroll</strong> to skip the check.</li>
+<li>Carrying a spell scroll of that spell? Tick <strong>Use my scroll</strong> to skip the check. It costs the same days and gold.</li>
+<li>A failed check still spends the gold. <strong>GM:</strong> untick <strong>Charge the cost</strong> in <strong>Write result…</strong> to let it go.</li>
 <li><strong>GM:</strong> you can change the time and the DC when you approve.</li>
 <li><strong>GM:</strong> after a success (or with the scroll), <strong>Add spell to sheet…</strong> in <strong>Write result…</strong> copies the spell onto the character and uses up the scroll.</li></ul></details>
 
@@ -79,8 +81,11 @@ export const helpHtml = () => `<div class="agdt-help">
 <ul><li><strong>Approve…</strong> or <strong>Decline…</strong> a waiting request.</li>
 <li><strong>Adjust…</strong> changes an approved request: days, gold, who pays, notes.</li>
 <li><strong>Write result…</strong> once it has happened: the text, optional gold and items. Drag items in or search the world's items; untick one to leave it out. <strong>Edit result…</strong> changes it until you release it.</li>
-<li><strong>Release results</strong> shows each player their result and gives the items and gold. Until then only you can read results.</li>
-<li>If an item could not be given, you are told which. <strong>Give outstanding items…</strong> tries again without giving anything twice.</li></ul></details>
+<li><strong>Approve…</strong> shows what the payer holds next to the gold cost.</li>
+<li><strong>Write result…</strong> has <strong>Charge the cost</strong>, ticked. Untick it to let this request's cost go.</li>
+<li><strong>Release results</strong> shows each player their result, gives the items and gold, and takes each cost once: from the character's coins (with change) or the party fund (needs Ashen Gate | Party Fund). <strong>The GM decides who pays</strong> takes nothing. Until then only you can read results.</li>
+<li>If a payer cannot afford it, you are warned, the result is still released, and the cost waits under <strong>Released, not settled</strong>. So does an item that could not be given.</li>
+<li><strong>Settle outstanding…</strong> tries again. Nothing is given or taken twice. <strong>Waive the cost…</strong> lets a cost go for good.</li></ul></details>
 
 <details><summary>Activities</summary>
 <ul><li>Players see what is on offer, with time and cost.</li>

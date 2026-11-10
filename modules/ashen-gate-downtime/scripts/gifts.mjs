@@ -4,9 +4,14 @@
  * stored reference is found again by permanent id first, then uuid. The party fund is Ashen Gate | Party Fund's public purse API, with Utilities'
  * older `purse` (up to 0.48.1) as the second choice, both feature-detected: nothing of either is imported, and without one every fund path
  * reports "not available" and the option is hidden.
+ *
+ * Costs (0.6.0) are taken the same way: from the character's dnd5e coins in one Actor update, or from the party purse through the Party
+ * Fund's public `purse.totals()` and `purse.adjust({coin, op: 'remove' | 'add', amount, reason})` (GM only, one coin per call, each in the
+ * fund log). Nothing of the Party Fund is written directly.
  */
 import {MODULE_ID} from './constants.mjs';
 import {resolveRef, grantBundle} from './ag-item-drop.mjs';
+import {COINS, planCoinPayment, gpToCp, cpText, coinsText, valueCp} from './cost.mjs';
 
 export const PARTY_FUND_ID = 'ashen-gate-party-fund';
 export const UTILITIES_ID = 'ashen-gate-utilities';
@@ -25,6 +30,8 @@ export function fundPurse(game = globalThis.game) {
 export function fundModuleName(game = globalThis.game) {
   return purseOf(game, PARTY_FUND_ID) ? 'Ashen Gate | Party Fund' : purseOf(game, UTILITIES_ID) ? 'Ashen Gate | Utilities' : null;
 }
+
+const held = coins => (coinsText(coins) === 'nothing' ? 'no coins' : coinsText(coins));
 
 export function createGifts({game = globalThis.game} = {}) {
   const actorOf = id => { const a = game.actors?.get(id); if (!a) throw new Error('The character was not found.'); return a; };
@@ -51,6 +58,48 @@ export function createGifts({game = globalThis.game} = {}) {
       const held = Number(actor.system?.currency?.gp);
       if (!Number.isFinite(held)) throw new Error(`${actor.name} has no gold to add to (system.currency.gp).`);
       await actor.update({'system.currency.gp': held + amount});
+    },
+    /** What the payer holds: {cp, text} ("10 gp", "1 pp 3 gp"). from: 'character' | 'party_stash'. Throws when it cannot be read. */
+    funds(actorId, from) {
+      if (from === 'party_stash') {
+        const purse = fundPurse(game);
+        if (!purse || typeof purse.totals !== 'function') throw new Error('The party fund is not available.');
+        const coins = purse.totals();
+        return {cp: valueCp(coins), text: held(coins)};
+      }
+      const cur = actorOf(actorId).system?.currency;
+      if (!cur || typeof cur !== 'object') throw new Error('No dnd5e coins.');
+      return {cp: valueCp(cur), text: held(cur)};
+    },
+    /**
+     * Takes `gp` from the payer, making change from their coins (gold first, then smaller coins, then the smallest larger coin; change
+     * back largest first). Refuses with "<name> has 10 gp of 150 gp." when they hold too little. Resolves {paid: coins text, warning?}.
+     */
+    async charge(actorId, gp, from, reason) {
+      const amountCp = gpToCp(gp);
+      if (from === 'party_stash') {
+        const purse = fundPurse(game);
+        if (!purse) throw new Error('Ashen Gate | Party Fund is not active, so the party fund cannot pay.');
+        if (typeof purse.totals !== 'function') throw new Error('This version of Ashen Gate | Party Fund cannot say what is in the purse, so nothing was taken.');
+        const coins = await purse.totals();
+        const plan = planCoinPayment(coins, amountCp);
+        if (!plan.ok) throw new Error(plan.error === 'short' ? `The party fund has ${held(coins)} of ${cpText(amountCp)}.` : 'The party purse has no dnd5e coins.');
+        // One adjust per coin: what is paid first (the purse never goes below 0), then the change. Each step is in the fund log.
+        const steps = [...COINS.filter(c => plan.pay[c] > 0).map(c => ({coin: c, op: 'remove', amount: plan.pay[c]})), ...COINS.filter(c => plan.back[c] > 0).map(c => ({coin: c, op: 'add', amount: plan.back[c]}))];
+        let done = 0;
+        try { for (const st of steps) { await purse.adjust({...st, reason}); done += 1; } }
+        catch (err) {
+          if (!done) throw err;
+          return {paid: plan.paid, warning: `Only part of the coin moves went through (${err?.message ?? err}). It is marked as taken so it is never taken twice: check the Party Fund log and fix the purse by hand.`};
+        }
+        return {paid: plan.paid};
+      }
+      const actor = actorOf(actorId), cur = actor.system?.currency;
+      if (!cur || typeof cur !== 'object') throw new Error(`${actor.name} has no dnd5e coins (system.currency).`);
+      const plan = planCoinPayment(cur, amountCp);
+      if (!plan.ok) throw new Error(plan.error === 'short' ? `${actor.name} has ${held(cur)} of ${cpText(amountCp)}.` : `${actor.name}'s coins cannot be read.`);
+      await actor.update(Object.fromEntries(COINS.filter(c => plan.after[c] !== Math.max(0, Math.floor(Number(cur[c]) || 0))).map(c => [`system.currency.${c}`, plan.after[c]])));
+      return {paid: plan.paid};
     },
     fund: {
       available: () => fundPurse(game) !== null,

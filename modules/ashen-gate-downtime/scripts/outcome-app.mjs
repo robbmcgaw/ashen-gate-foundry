@@ -15,14 +15,14 @@ export const worldItemList = (game = globalThis.game) => [...(game?.items?.conte
 
 export const draftFrom = request => {
   const o = request.outcome ?? {items: [], gold: null};
-  return {text: request.result ?? '', goldAmount: o.gold ? String(o.gold.amount) : '', goldTo: o.gold?.to ?? 'character', search: '',
+  return {text: request.result ?? '', goldAmount: o.gold ? String(o.gold.amount) : '', goldTo: o.gold?.to ?? 'character', search: '', chargeCost: request.chargeCost !== false,
     items: o.items.map(l => ({uuid: l.uuid, itemId: l.itemId, name: l.name, quantity: l.quantity, include: l.include}))};
 };
 /** What Save sends: items as references, gold as null or {amount, to}. A bad number is passed on so the service says what is wrong. */
 export const payloadFrom = (draft, canFund) => {
   const amt = String(draft.goldAmount ?? '').trim();
   return {text: draft.text, items: draft.items.map(l => ({uuid: l.uuid, itemId: l.itemId || null, name: l.name, quantity: Number(l.quantity), include: l.include})),
-    gold: amt === '' || Number(amt) === 0 ? null : {amount: Number(amt), to: canFund ? draft.goldTo : 'character'}};
+    gold: amt === '' || Number(amt) === 0 ? null : {amount: Number(amt), to: canFund ? draft.goldTo : 'character'}, chargeCost: draft.chargeCost !== false};
 };
 
 export class OutcomeEditor extends Base {
@@ -68,6 +68,7 @@ export class OutcomeEditor extends Base {
     if (!el) return;
     const [kind, idx] = el.dataset.bind.split(':'), d = this.draft;
     if (kind === 'inc') d.items[Number(idx)].include = el.checked;
+    else if (kind === 'chargeCost') d.chargeCost = el.checked;
     else if (kind === 'qty') d.items[Number(idx)].quantity = el.value;
     else d[kind] = el.value;
     this.error = '';

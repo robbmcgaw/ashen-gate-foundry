@@ -434,6 +434,7 @@ export class CampOverlay {
       case 'camp-bring': await this.gm.bringToCamp(); return this.render();
       case 'release': await this.gm.release(); return this.render();
       case 'deliver': await this.gm.deliver(); return this.render();
+      case 'cost-waive': await this.gm.waive(data.id); return this.render();
       case 'camp-close': await this.gm.closeCamp(); return this.render();
       case 'announce': await this.service.announce(data.id); this.notify('info', 'Announced to the table.'); return this.render();
       default: return undefined;

@@ -31,6 +31,16 @@ export function standardStepHtml(r) {
   return `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Activity</h3><span class="ag-badge">Applies now</span></div><ul class="ag-rows">${rows.join('')}</ul></div>`;
 }
 
+/** "Charge the cost": on unless the GM unticks it (a failed Scribing check still spends the gold, Robb Q3). Only when there is a cost to take. */
+export function costHtml(r, d) {
+  if (!(typeof r.gold === 'number' && r.gold > 0) || r.pay === 'gm') return '';
+  const who = r.pay === 'party_stash' ? 'the party fund' : r.actorName;
+  const failed = r.check && r.check.success === false;
+  const hint = `${r.gold} gp from ${who}, taken when you release results.${failed ? ' The check did not succeed: the gold is still spent unless you untick this.' : ''} Untick to let it go.`;
+  return `<div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Cost</h3></div>
+    <label class="ag-field agdt-check"><span><input type="checkbox" data-bind="chargeCost"${d.chargeCost !== false ? ' checked' : ''}> Charge the cost</span><span class="ag-field__hint">${esc(hint)}</span></label></div>`;
+}
+
 export function outcomeEditorHtml(c) {
   const d = c.draft, r = c.request;
   const rows = d.items.map((l, i) => `<li class="ag-row"><span class="ag-row__main"><label class="agdt-check"><input type="checkbox" data-bind="inc:${i}"${l.include ? ' checked' : ''} aria-label="${esc(`Give ${l.name}`)}"> <span class="ag-row__title">${esc(l.name)}</span></label>
@@ -41,6 +51,7 @@ export function outcomeEditorHtml(c) {
     <p class="ag-eyebrow">${esc(r.actorName)}</p><h2 class="ag-section__title">${esc(r.name)}</h2>
     ${standardStepHtml(r)}
     ${field('What happens', `<textarea rows="4" maxlength="2000" data-bind="text">${esc(d.text)}</textarea>`, 'Only you see this until you release results.')}
+    ${costHtml(r, d)}
     <div class="ag-card"><div class="ag-card__head"><h3 class="ag-card__title">Gold</h3></div>
       <div class="ag-form-grid">${field('Gold to pay (gp)', `<input type="number" min="0" max="1000000" step="1" data-bind="goldAmount" value="${esc(d.goldAmount)}">`, 'Leave empty for none. Paid when you release results.')}
       ${c.canFund ? field('Pay it to', `<select data-bind="goldTo"><option value="character"${d.goldTo === 'character' ? ' selected' : ''}>The character</option><option value="fund"${d.goldTo === 'fund' ? ' selected' : ''}>The party fund</option></select>`) : ''}</div></div>

@@ -23,7 +23,8 @@ import * as ops from './ops.mjs';
 import {validateActivity, normalizeActivity, planImport, applyPlan} from './source.mjs';
 import {STARTER_ACTIVITIES} from './starter.mjs';
 import {buildModel, requestView} from './model.mjs';
-import {deliverRequest, outstanding as hasOutstanding} from './outcome.mjs';
+import {deliverRequest, requestOutstanding} from './outcome.mjs';
+import {gpToCp, payerText} from './cost.mjs';
 
 const plain = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const clone = v => (v === undefined ? undefined : structuredClone(v));
@@ -283,11 +284,11 @@ export function createService(deps) {
     for (const id of ids) {
       let r;
       try { r = freshRequest(id); } catch { continue; }
-      if (!(r.status === 'resolved' && r.result.released && hasOutstanding(r.result))) continue;
+      if (!(r.status === 'resolved' && r.result.released && requestOutstanding(r))) continue;
       const rep = await deliverRequest({
         request: r, gifts: deps.gifts, payFund: config().outcomes.payFund, reason: `Downtime: ${library()[r.activityId]?.name ?? 'an activity'} for ${deps.actorInfo(r.actorId)?.name ?? 'a character'}`,
-        actorExists: () => deps.actorInfo(r.actorId) !== null,
-        mark: patch => mutate(s => ops.markDelivered(s, id, patch)),
+        actorExists: () => deps.actorInfo(r.actorId) !== null, actorName: deps.actorInfo(r.actorId)?.name ?? null,
+        mark: patch => mutate((s, e) => ops.markDelivered(s, id, patch, e)),
       });
       rep.actorName = deps.actorInfo(r.actorId)?.name ?? 'A character';
       reports.push(rep);
@@ -297,15 +298,15 @@ export function createService(deps) {
   });
   /** One chat line, whispered to the GM and the owners, saying what was just given. */
   async function announceGifts(r, rep) {
-    const done = rep.lines.filter(l => l.ok && !l.already);
-    if (!done.length) return;
-    const html = `<div class="agdt-gift"><h3>${esc(rep.actorName)}: ${esc(library()[r.activityId]?.name ?? 'Downtime')}</h3><p>Received: ${esc(done.map(l => l.label).join(', '))}.</p></div>`;
+    const done = rep.lines.filter(l => l.ok && !l.already && l.kind !== 'cost'), paid = rep.lines.filter(l => l.ok && l.kind === 'cost');
+    if (!done.length && !paid.length) return;
+    const html = `<div class="agdt-gift"><h3>${esc(rep.actorName)}: ${esc(library()[r.activityId]?.name ?? 'Downtime')}</h3>${paid.length ? `<p>Paid: ${esc(paid.map(l => `${l.label}${l.paid ? ` (${l.paid})` : ''}`).join(', '))}.</p>` : ''}${done.length ? `<p>Received: ${esc(done.map(l => l.label).join(', '))}.</p>` : ''}</div>`;
     try { await deps.postChat(html, rep.actorName, {whisper: [...new Set([me().id, ...deps.ownerIds(r.actorId)])]}); }
     catch (err) { console.warn('ashen-gate-downtime | could not post the gift line', err); }
   }
   const pushResult = r => {
     const v = requestView(r, {...viewDeps(), user: {id: '', isGM: false}});
-    deps.channel.push('result', {requestId: r.id, actorName: v.actorName, name: v.name, range: v.range, text: r.result.text, gold: r.gold, pay: v.payLabel, reply: r.reply, outcome: v.outcome}, deps.ownerIds(r.actorId));
+    deps.channel.push('result', {requestId: r.id, actorName: v.actorName, name: v.name, range: v.range, text: r.result.text, gold: r.gold, pay: v.payLabel, reply: r.reply, outcome: v.outcome, costText: v.cost?.text ?? ''}, deps.ownerIds(r.actorId));
   };
   /**
    * Releases results, gives the attached items and gold to the characters, and opens the pop-up on each affected player's screen (one message per
@@ -320,13 +321,42 @@ export function createService(deps) {
   });
   /** GM only: try again to give what is outstanding on released results (all of them, or the given request ids). */
   const deliver = write(async ids => {
-    const all = Object.values(readState().periods).flatMap(p => Object.values(p.requests)).filter(r => r.status === 'resolved' && r.result.released && hasOutstanding(r.result)).map(r => r.id);
+    const all = Object.values(readState().periods).flatMap(p => Object.values(p.requests)).filter(r => r.status === 'resolved' && r.result.released && requestOutstanding(r)).map(r => r.id);
     const want = Array.isArray(ids) ? ids.filter(id => all.includes(id)) : all;
     lastReport = await deliverIds(want);
     for (const rep of lastReport) if (rep.lines.some(l => l.ok && !l.already)) pushResult(freshRequest(rep.requestId));
     return lastReport.map(r => structuredClone(r));
   });
   const listRequests = guard(() => buildModel(viewDeps()).queue);
+  /** GM only: lets a released result's cost go (it could not be taken and will not be). */
+  const waiveCost = write(id => mutate((s, e) => ops.waiveCost(s, id, e)).then(r => clone(r)));
+  /** What the payer holds, in words, for the Approve… and Release results dialogs: {cp, text} or null when it cannot be read. */
+  const payerFunds = (actorId, from) => {
+    try { return deps.gifts?.funds?.(actorId, from) ?? null; } catch { return null; }
+  };
+  /**
+   * GM only: the costs a release would take now, for the confirmation: [{requestId, actorName, name, amount, from, payer, short, holds}].
+   * `short` warns that the payer cannot afford it (the release still goes ahead; the cost stays outstanding).
+   */
+  const costPreview = guard(ids => {
+    const list = Object.values(readState().periods).flatMap(p => Object.values(p.requests))
+      .filter(r => r.status === 'resolved' && !r.result.released && (!Array.isArray(ids) || ids.includes(r.id)));
+    return list.map(r => {
+      const amount = typeof r.gold === 'number' && r.gold > 0 ? r.gold : 0;
+      if (!amount || r.pay_source === 'gm' || r.result.chargeCost === false) return null;
+      const actorName = deps.actorInfo(r.actorId)?.name ?? 'A character', funds = payerFunds(r.actorId, r.pay_source);
+      return {requestId: r.id, actorName, name: library()[r.activityId]?.name ?? 'Activity', amount, from: r.pay_source, payer: payerText(r.pay_source, actorName),
+        short: funds ? funds.cp < gpToCp(amount) : false, holds: funds ? funds.text : null};
+    }).filter(Boolean);
+  });
+  /** GM only: what the payer of a request holds, for Approve… ("[TEST] Mira has 10 gp"). null when it cannot be read. */
+  const payerNote = guard((id, from = null) => {
+    const r = freshRequest(id), who = from ?? r.pay_source;
+    if (who === 'gm') return null;
+    const funds = payerFunds(r.actorId, who);
+    if (!funds) return null;
+    return `${who === 'party_stash' ? 'The party fund has' : `${deps.actorInfo(r.actorId)?.name ?? 'The character'} has`} ${funds.text}.`;
+  });
 
   // ---------- players (and the GM) ----------
   function accessOrRefuse(user) {
@@ -487,7 +517,7 @@ export function createService(deps) {
     canWrite: () => !gm() || typeof deps.isPrimaryGM !== 'function' || deps.isPrimaryGM() !== false,
     lockCharacter, unlockCharacter, clearLog, bringToCamp, allowReroll, craftNow, recipeChoices, giveRecipe, awardXp, addSpell,
     gmConfig, saveConfig, seedLibrary, saveActivity, deleteActivity, previewImport, applyImport,
-    createPeriod, updatePeriod, presentPeriod, setCampOpen, closePeriod, approve, adjust, reject, resolve, release, deliver, lastDelivery: guard(async () => structuredClone(lastReport)), listRequests,
+    createPeriod, updatePeriod, presentPeriod, setCampOpen, closePeriod, approve, adjust, reject, resolve, release, deliver, waiveCost, costPreview, payerNote, lastDelivery: guard(async () => structuredClone(lastReport)), listRequests,
     candidates: () => deps.candidates(), labels: {pay: PAY_LABELS}, contract: CONTRACT, countLabel,
   };
 }

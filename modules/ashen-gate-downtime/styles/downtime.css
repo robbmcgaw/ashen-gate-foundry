@@ -10,6 +10,7 @@
 .agdt-text{white-space:pre-line;overflow-wrap:anywhere}
 .agdt-result .agdt-text{display:block;margin-top:var(--ag-space-1)}
 .agdt-received{display:block;margin-top:var(--ag-space-1);font-weight:600}
+.agdt-cost{display:block;margin-top:var(--ag-space-1);color:var(--ag-muted-strong)}
 .agdt-attached{margin:var(--ag-space-1) 0 0;padding-left:var(--ag-space-4);font-size:var(--ag-text-sm);color:var(--ag-muted-strong)}
 .agdt-readonly{display:block;padding:var(--ag-space-1) 0;font-weight:600}
 .agdt-qty{width:5rem}

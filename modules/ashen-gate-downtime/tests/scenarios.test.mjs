@@ -143,7 +143,7 @@ test('scenario: a whole downtime with every standard activity and a custom one, 
   assert.equal(t.p2.pushes.filter(p => p.kind === 'result').length, 0);
   const carousing = popups.find(p => p.payload.requestId === custom).payload;
   const html = popupHtml(carousing);
-  assert.match(html, /A good night\./); assert.match(html, /From the GM: \[TEST\] Bring a friend\./); assert.match(html, /15 gp · The character pays/);
+  assert.match(html, /A good night\./); assert.match(html, /From the GM: \[TEST\] Bring a friend\./); assert.match(html, /Cost: 15 gp from \[TEST\] Mira, not taken/, 'this table has no way to take gold, and the player is told');
   assert.match(html, /Announce to the table/);
   assert.equal(charOf(t.p1, 'A1').status, 'Done');
   await t.p1.service.announce(custom);
@@ -352,9 +352,11 @@ test('scenario: the Ledger absent, or an older Ledger without professionCheck an
   assert.equal((await sources.craft('A2', 'REC-TEST-ROPE')).ok, false);
 });
 
-test('scenario: costs are recorded, never charged: a character who cannot afford Scribing can still ask, and nothing is taken', async () => {
+test('scenario: a character who cannot afford Scribing can still ask; the cost is taken at release when it can be, and waits when it cannot', async () => {
   const gp = {A1: 10};
-  const gifts = {payCharacter: async (id, amount) => { gp[id] += amount; }, findItem: async () => ({ok: true}), giveItem: async () => ({already: false}), fund: {available: () => false}};
+  const gifts = {payCharacter: async (id, amount) => { gp[id] += amount; }, findItem: async () => ({ok: true}), giveItem: async () => ({already: false}), fund: {available: () => false},
+    funds: id => ({cp: gp[id] * 100, text: `${gp[id]} gp`}),
+    charge: async (id, amount) => { if (gp[id] < amount) throw new Error(`[TEST] Mira has ${gp[id]} gp of ${amount} gp.`); gp[id] -= amount; return {paid: `${amount} gp`}; }};
   const {t} = await table({gifts});
   const r = await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-SCRIBING', start: 1, spellUuid: 'C.s.blaze', useScroll: false});
   assert.equal(r.gold, 150);
@@ -363,7 +365,11 @@ test('scenario: costs are recorded, never charged: a character who cannot afford
   await t.gm.service.roll(r.id);
   await t.gm.service.resolve(r.id, {text: '[TEST] Done.'});
   await t.gm.service.release();
-  assert.equal(gp.A1, 10, 'the cost is shown to everyone but no gold is moved (see the spec)');
+  assert.equal(gp.A1, 10, 'nothing is taken from a purse that cannot pay');
+  assert.match(t.p1.service.model().results[0].cost.text, /not taken: \[TEST\] Mira has 10 gp of 150 gp/);
+  gp.A1 = 200;
+  await t.gm.service.deliver();
+  assert.equal(gp.A1, 50);
 });
 
 test('scenario: a character deleted mid-downtime: the GM can still answer, results report the missing character, the period ends cleanly', async () => {

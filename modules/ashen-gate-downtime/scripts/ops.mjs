@@ -8,6 +8,7 @@ import {PERIOD_TYPES, TYPE_LABELS, PAY_SOURCES, LIVE_STATUSES, LIMITS} from './c
 import {outcomeProblems, buildOutcome} from './outcome.mjs';
 import {periodLength, requestProblems, approvalNeeded, slotMap, capacityOf, participant, requestList, liveRequests, costOf, countLabel, lockProblem} from './rules.mjs';
 import {dcProblem, scribingDC} from './standard.mjs';
+import {costAtRelease, costRecord, payerText} from './cost.mjs';
 
 export const emptyState = () => ({rev: 0, seq: 0, activeId: null, carry: {}, periods: {}, camp: {open: false, seq: 0}});
 const plain = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -16,7 +17,26 @@ const plain = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 export function readState(raw) {
   if (!plain(raw) || !plain(raw.periods)) return emptyState();
   const camp = plain(raw.camp) ? {open: raw.camp.open === true, seq: Number.isSafeInteger(raw.camp.seq) ? raw.camp.seq : 0} : {open: false, seq: 0};
-  return {rev: Number(raw.rev) || 0, seq: Number(raw.seq) || 0, activeId: typeof raw.activeId === 'string' ? raw.activeId : null, carry: plain(raw.carry) ? raw.carry : {}, periods: raw.periods, camp};
+  const state = {rev: Number(raw.rev) || 0, seq: Number(raw.seq) || 0, activeId: typeof raw.activeId === 'string' ? raw.activeId : null, carry: plain(raw.carry) ? raw.carry : {}, periods: raw.periods, camp};
+  migrateResults(state);
+  return state;
+}
+
+/**
+ * Saved-data migration (0.6.0, re-runnable): a result released before costs were charged has no cost record. It gets {state: 'legacy'},
+ * which is never charged, so upgrading never takes gold for something released earlier. Reading twice gives the same state; it is saved
+ * with the next change. Nothing else is touched.
+ */
+export function migrateResults(state) {
+  let changed = 0;
+  for (const p of Object.values(state.periods ?? {})) {
+    for (const r of Object.values(plain(p?.requests) ? p.requests : {})) {
+      if (!plain(r?.result) || r.result.released !== true || costRecord(r.result)) continue;
+      r.result.cost = {state: 'legacy', amount: 0, from: 'gm', paid: '', error: '', at: null};
+      changed += 1;
+    }
+  }
+  return changed;
 }
 
 /**
@@ -308,7 +328,9 @@ export function resolveRequest(state, id, input, env) {
   const wanted = {items: input.items, gold: input.gold};
   const problems = outcomeProblems(wanted, {payFund: env.cfg.outcomes?.payFund === true, fundAvailable: env.fundAvailable?.() === true});
   if (problems.length) refuse(problems[0]);
-  r.result = {text, released: false, announced: false, ...buildOutcome(wanted, r.result)};
+  if (input.chargeCost !== undefined && typeof input.chargeCost !== 'boolean') refuse('Charge the cost must be on or off.');
+  const chargeCost = typeof input.chargeCost === 'boolean' ? input.chargeCost : r.result?.chargeCost !== false;
+  r.result = {text, released: false, announced: false, ...buildOutcome(wanted, r.result), chargeCost};
   r.status = 'resolved';
   event(state, p, env, {type: 'resolved', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)}: ${env.library[r.activityId]?.name ?? 'Activity'} resolved.`, gm: true});
   return r;
@@ -323,16 +345,31 @@ export function releaseResults(state, ids, env) {
     if (r.status !== 'resolved' || r.result.released) continue;
     const p = state.periods[r.periodId];
     r.result.released = true;
+    r.result.releasedAt = env.now();
+    r.result.cost = costAtRelease(r); // taken once, right after this (service.deliverIds); never again on a later release
     event(state, p, env, {type: 'released', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)}: result for ${env.library[r.activityId]?.name ?? 'an activity'} is ready.`});
     out.push(r);
   }
   return out;
 }
 
-/** Records the outcome of one delivery step on a released request. A line that is already given stays given. */
-export function markDelivered(state, id, patch) {
-  const {request: r} = requestIn(state, id);
+/** Records the outcome of one delivery step on a released request. A line that is already given stays given; a cost taken stays taken. */
+export function markDelivered(state, id, patch, env = null) {
+  const {period: p, request: r} = requestIn(state, id);
   if (!(r.status === 'resolved' && r.result.released)) return r;
+  if (patch.kind === 'cost') {
+    const c = costRecord(r.result);
+    if (!c || c.state !== 'due') return r;
+    const who = payerText(c.from, env?.actorName?.(r.actorId) ?? null), what = env?.library?.[r.activityId]?.name ?? 'an activity';
+    if (patch.ok) {
+      r.result.cost = {...c, state: 'taken', paid: String(patch.paid ?? '').slice(0, 120), error: '', at: env?.now?.() ?? null};
+      if (env) event(state, p, env, {type: 'cost', actorId: r.actorId, requestId: r.id, text: c.from === 'party_stash' ? `The party fund paid ${c.amount} gp for ${nameOf(env, r.actorId)}: ${what}.` : `${who} paid ${c.amount} gp for ${what}.`});
+    } else {
+      r.result.cost = {...c, error: String(patch.error ?? '').slice(0, 300)};
+      if (env) event(state, p, env, {type: 'cost', actorId: r.actorId, requestId: r.id, gm: true, text: `${nameOf(env, r.actorId)}: ${c.amount} gp for ${what} not taken. ${r.result.cost.error}`});
+    }
+    return r;
+  }
   if (patch.kind === 'gold') {
     if (patch.ok) { r.result.goldGiven = true; r.result.goldError = ''; } else if (r.result.goldGiven !== true) r.result.goldError = String(patch.error ?? '').slice(0, 300);
     return r;
@@ -340,6 +377,16 @@ export function markDelivered(state, id, patch) {
   const line = (r.result.items ?? []).find(l => l.key === patch.key);
   if (!line) return r;
   if (patch.ok) { line.given = true; line.error = ''; } else if (line.given !== true) line.error = String(patch.error ?? '').slice(0, 300);
+  return r;
+}
+
+/** GM: lets the cost of a released result go (it was not taken and will not be). */
+export function waiveCost(state, id, env) {
+  const {period: p, request: r} = requestIn(state, id);
+  const c = costRecord(r.result);
+  if (!(r.status === 'resolved' && r.result.released) || c?.state !== 'due') refuse('There is no cost waiting to be taken on that result.');
+  r.result.cost = {...c, state: 'waived'};
+  event(state, p, env, {type: 'cost', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)}: the ${c.amount} gp for ${env.library[r.activityId]?.name ?? 'an activity'} is not charged.`});
   return r;
 }
 

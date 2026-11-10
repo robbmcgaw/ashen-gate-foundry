@@ -7,7 +7,8 @@
  */
 import {TYPE_LABELS, PAY_LABELS, KIND_LABELS, LIVE_STATUSES} from './constants.mjs';
 import {activePeriod, checkKind} from './ops.mjs';
-import {outcomeView, outstanding as outcomeOutstanding} from './outcome.mjs';
+import {outcomeView, requestOutstanding} from './outcome.mjs';
+import {costView} from './cost.mjs';
 import {budgetOf, slotMap, requestList, capacityOf, countLabel, approvalNeeded, participant} from './rules.mjs';
 
 const GM_STATUS = {pending: 'Waiting for approval', approved: 'Approved', rejected: 'Declined', cancelled: 'Cancelled'};
@@ -40,14 +41,16 @@ export function requestView(r, deps, library = deps.library) {
     statusLabel: statusLabel(r, gm), gold: r.gold, pay: r.pay_source, payLabel: PAY_LABELS[r.pay_source] ?? '', reply: r.reply,
     details: r.inputs?.details ?? '', what: r.inputs?.what ?? '', effort: r.effort ?? null, spell: r.inputs?.spell ?? '', level: r.inputs?.level ?? null, external: Boolean(r.external),
     resultReady: r.status === 'resolved' && r.result.released, announced: r.result.announced === true,
+    releasedAt: r.status === 'resolved' && r.result.released && Number.isFinite(r.result.releasedAt) ? r.result.releasedAt : null,
     result: r.status === 'resolved' && (gm || r.result.released) ? r.result.text : '',
     outcome: r.status === 'resolved' ? outcomeView(r.result, {gm, released: r.result.released === true}) : null,
     recipeId: r.inputs?.recipeId ?? null, professionId: r.inputs?.professionId ?? null, profession: r.inputs?.profession ?? '',
     xp: Number.isSafeInteger(r.inputs?.xp) ? r.inputs.xp : null, tier: r.inputs?.tier ?? '', spellUuid: r.inputs?.spellUuid ?? null, useScroll: r.inputs?.useScroll === true,
     needsCheck: checkKind(r), check: checkView(r),
+    cost: costView(r, {gm, actorName: deps.actorInfo(r.actorId)?.name ?? null}),
   };
   if (gm) out.actions = {...(r.actions ?? {})};
-  if (gm) { out.gmNote = r.gm_note; out.released = r.result.released; out.periodId = r.periodId; }
+  if (gm) { out.gmNote = r.gm_note; out.released = r.result.released; out.periodId = r.periodId; out.chargeCost = r.result?.chargeCost !== false; }
   return out;
 }
 
@@ -96,12 +99,15 @@ export function buildModel(deps) {
   const toRelease = gm ? Object.values(state.periods).flatMap(per => requestList(per).filter(r => r.status === 'resolved' && !r.result.released))
     .sort((a, b) => a.created - b.created || a.id.localeCompare(b.id)).map(r => requestView(r, deps)) : [];
   const unreleased = toRelease.length;
-  const outstanding = gm ? Object.values(state.periods).reduce((n, per) => n + requestList(per).filter(r => r.status === 'resolved' && r.result.released && outcomeOutstanding(r.result)).length, 0) : 0;
+  // Released results with something not settled: an item or gold not given, or a cost not taken (GM only).
+  const unsettled = gm ? Object.values(state.periods).flatMap(per => requestList(per).filter(r => r.status === 'resolved' && r.result.released && requestOutstanding(r)))
+    .sort((a, b) => a.created - b.created || a.id.localeCompare(b.id)).map(r => requestView(r, deps)) : [];
+  const outstanding = unsettled.length;
   // A player's released results, from this downtime and from ended ones (their own characters only).
   const results = !gm ? Object.values(state.periods).flatMap(per => requestList(per).filter(r => deps.isOwner(user.id, r.actorId) && r.status === 'resolved' && r.result.released))
     .sort((a, b) => b.created - a.created || b.id.localeCompare(a.id)).map(r => requestView(r, deps)) : [];
   return {
-    role: gm ? 'gm' : 'player', unit: cfg.unit, settings: {unit: cfg.unit, requireApproval: cfg.requireApproval, scribing: cfg.scribing, intervals: cfg.intervals, payFund: cfg.outcomes.payFund, fundAvailable: deps.fundAvailable?.() === true, fundName: deps.fundName?.() ?? null}, period, characters, activities, queue, toRelease, unreleased, outstanding, results,
+    role: gm ? 'gm' : 'player', unit: cfg.unit, settings: {unit: cfg.unit, requireApproval: cfg.requireApproval, scribing: cfg.scribing, intervals: cfg.intervals, payFund: cfg.outcomes.payFund, fundAvailable: deps.fundAvailable?.() === true, fundName: deps.fundName?.() ?? null}, period, characters, activities, queue, toRelease, unreleased, outstanding, unsettled, results,
     offered: visible ? visible.activities.map(id => deps.library[id]).filter(a => a && (gm || a.visibility === 'players')).map(a => activityView(a, cfg)) : [],
     log: logEntries(deps), rev: state.rev,
     lobby: {campOpen: state.camp?.open === true, campSeq: Number.isSafeInteger(state.camp?.seq) ? state.camp.seq : 0},

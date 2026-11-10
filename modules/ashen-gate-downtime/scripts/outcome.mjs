@@ -6,6 +6,7 @@
  * is never given again, and a line the GM unticked (include false) is never given.
  */
 import {LIMITS} from './constants.mjs';
+import {costDue, costRecord, payerText} from './cost.mjs';
 
 const plain = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const wholeIn = (v, lo, hi) => Number.isSafeInteger(v) && v >= lo && v <= hi;
@@ -64,6 +65,9 @@ export function buildOutcome(input, previous) {
   return {items, gold, goldGiven: false, goldError: ''};
 }
 
+/** True while a released request still has something to settle: an item or gold not given, or a cost not taken. */
+export const requestOutstanding = r => outstanding(r.result) || costDue(r);
+
 /** True while something the GM chose for a released result has not reached the character. */
 export function outstanding(result) {
   const o = outcomeOf(result);
@@ -107,15 +111,30 @@ export function searchItems(list, query, {limit = 20} = {}) {
 /**
  * Gives what is outstanding on one released request. Idempotent and per line: each item is added in one step and marked given right
  * after, so a failure leaves the other lines as they are and the report says exactly what did and did not happen.
- * ctx: {request, actorExists(), gifts: {findItem(line), giveItem(actorId, line, grantKey)->{already}, payCharacter(actorId, amount), fund: {available(), pay(amount, reason)}},
+ * ctx: {request, actorExists(), actorName, gifts: {findItem(line), giveItem(actorId, line, grantKey)->{already}, payCharacter(actorId, amount), charge(actorId, gp, from, reason)->{paid, warning?}, fund: {available(), pay(amount, reason)}},
  *       payFund (GM Setup), mark(patch) -> Promise (saves; patch {kind:'item', key, ok, error} | {kind:'gold', ok, error})}
  * Returns {requestId, lines: [{kind, label, ok, already, reason}], complete}.
  */
 export async function deliverRequest(ctx) {
   const r = ctx.request, o = outcomeOf(r.result), lines = [];
-  const note = async (patch, line) => { lines.push(line); try { await ctx.mark(patch); } catch (err) { line.warning = `It was ${patch.ok ? 'done' : 'attempted'} but Downtime could not save that (${err?.message ?? err}).${patch.kind === 'gold' && patch.ok ? ' Check the character before trying again, or the gold would be paid twice.' : ''}`; } };
+  const note = async (patch, line) => { lines.push(line); try { await ctx.mark(patch); } catch (err) { line.warning = `It was ${patch.ok ? 'done' : 'attempted'} but Downtime could not save that (${err?.message ?? err}).${(patch.kind === 'gold' || patch.kind === 'cost') && patch.ok ? ` Check ${patch.kind === 'cost' ? 'who paid' : 'the character'} before trying again, or the gold would be ${patch.kind === 'cost' ? 'taken' : 'paid'} twice.` : ''}`; } };
   const fail = (kind, label, err) => ({kind, label, ok: false, already: false, reason: String(err?.message ?? err ?? 'Unknown problem.')});
   const hasActor = ctx.actorExists();
+  // The cost first (materials are bought before the work), once: a cost taken is marked at once and never taken again.
+  if (costDue(r)) {
+    const c = costRecord(r.result), label = `${c.amount} gp from ${payerText(c.from, ctx.actorName ?? null)}`;
+    try {
+      if (c.from === 'character' && !hasActor) throw new Error('The character no longer exists.');
+      if (!ctx.gifts?.charge) throw new Error('Taking gold is not available here.');
+      const out = await ctx.gifts.charge(r.actorId, c.amount, c.from, ctx.reason ?? 'Downtime');
+      const line = {kind: 'cost', label, ok: true, already: false, reason: '', paid: out?.paid ?? ''};
+      if (out?.warning) line.warning = out.warning;
+      await note({kind: 'cost', ok: true, error: '', paid: out?.paid ?? ''}, line);
+    } catch (err) {
+      const f = fail('cost', label, err);
+      await note({kind: 'cost', ok: false, error: f.reason}, f);
+    }
+  }
   for (const l of o.items) {
     if (!l.include || l.given) continue;
     const label = itemText(l);

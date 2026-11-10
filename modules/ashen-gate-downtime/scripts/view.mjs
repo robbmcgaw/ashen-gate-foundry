@@ -23,12 +23,15 @@ export function receivedHtml(o) {
   const parts = [...o.items.map(i => `${esc(i.name)}${i.quantity > 1 ? ` x${esc(i.quantity)}` : ''}`), ...(o.gold ? [esc(o.goldText)] : [])];
   return `<span class="agdt-received">Received: ${parts.join(', ')}</span>`;
 }
-/** What the GM attached to a result, line by line with its state. */
-export function attachedHtml(o) {
-  if (!o || (!o.items.length && !o.gold)) return '';
-  const lines = [...o.items.map(i => `${esc(i.name)}${i.quantity > 1 ? ` x${esc(i.quantity)}` : ''}: ${esc(i.state)}`), ...(o.gold ? [`${esc(o.goldText)}: ${esc(o.goldState)}`] : [])];
+/** What the GM attached to a result, line by line with its state, and its cost (what is or was taken, from whom). */
+export function attachedHtml(o, cost = null) {
+  const lines = o ? [...o.items.map(i => `${esc(i.name)}${i.quantity > 1 ? ` x${esc(i.quantity)}` : ''}: ${esc(i.state)}`), ...(o.gold ? [`${esc(o.goldText)}: ${esc(o.goldState)}`] : [])] : [];
+  if (cost?.text) lines.push(`${cost.text.startsWith('Cost') ? '' : 'Cost: '}${esc(cost.text)}`);
+  if (!lines.length) return '';
   return `<ul class="agdt-attached">${lines.map(l => `<li>${l}</li>`).join('')}</ul>`;
 }
+/** A player's line about the cost of a released result ("Cost: 150 gp paid by [TEST] Mira"), or nothing. */
+export const costLine = r => (r?.cost?.text ? `<span class="agdt-cost">${esc(r.cost.text)}.</span>` : '');
 const cap = s => `${s[0].toUpperCase()}${s.slice(1)}`;
 const TONE = {pending: 'warn', approved: 'accent', resolved: 'ok', rejected: 'danger', cancelled: ''};
 const statusBadge = r => `<span class="ag-badge${TONE[r.status] ? ` ag-badge--${TONE[r.status]}` : ''}">${esc(r.statusLabel)}</span>`;
@@ -171,7 +174,7 @@ function slotRows(c, character) {
 function resultsBlock(c) {
   const done = c.model.results;
   if (!done.length) return '';
-  return `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">Results</h3></div><ul class="ag-rows">${done.map(r => `<li class="ag-row agdt-result"><span class="ag-row__main"><span class="ag-row__title">${esc(r.actorName)}: ${esc(r.name)} (${esc(r.range)})</span><span class="agdt-text">${esc(r.result)}</span>${receivedHtml(r.outcome)}</span>
+  return `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">Results</h3></div><ul class="ag-rows">${done.map(r => `<li class="ag-row agdt-result"><span class="ag-row__main"><span class="ag-row__title">${esc(r.actorName)}: ${esc(r.name)} (${esc(r.range)})</span><span class="agdt-text">${esc(r.result)}</span>${receivedHtml(r.outcome)}${costLine(r)}</span>
     <span class="ag-row__end">${r.announced ? '<span class="ag-badge ag-badge--ok">Announced</span>' : btn('announce', 'Announce to the table', {kind: 'sm', data: {id: r.id}, ic: 'fa-solid fa-bullhorn', aria: `Announce ${r.name} to the table`})}</span></li>`).join('')}</ul></div>`;
 }
 
@@ -271,13 +274,25 @@ function requestRow(r) {
     : r.status === 'resolved' ? btn('req-resolve', 'Edit result…', {kind: 'sm', data: {id: r.id}, aria: `Edit the result of ${r.name} for ${r.actorName}`})
     : checkButtons(r, {gm: true}) + btn('req-resolve', 'Write result…', {kind: 'sm', data: {id: r.id}, aria: `Write the result of ${r.name} for ${r.actorName}`}) + btn('req-adjust', 'Adjust…', {kind: 'sm', data: {id: r.id}, aria: `Adjust ${r.name} for ${r.actorName}`});
   return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(r.actorName)}: ${esc(r.name)} (${esc(r.range)})</span>
-    <span class="ag-row__meta">${statusBadge(r)} ${esc(r.status !== 'pending' && (r.gold === null || r.gold === undefined) ? 'No gold cost' : goldText(r.gold, r.payLabel))}${detail ? ` · ${esc(detail)}` : ''}</span>${attachedHtml(r.outcome)}</span><span class="ag-row__end">${actions}</span></li>`;
+    <span class="ag-row__meta">${statusBadge(r)} ${esc(r.status !== 'pending' && (r.gold === null || r.gold === undefined) ? 'No gold cost' : goldText(r.gold, r.payLabel))}${detail ? ` · ${esc(detail)}` : ''}</span>${attachedHtml(r.outcome, r.cost)}</span><span class="ag-row__end">${actions}</span></li>`;
+}
+/** A released result with something not settled: what is outstanding, and Waive the cost… when its cost could not be taken. */
+function unsettledRow(r) {
+  return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(r.actorName)}: ${esc(r.name)} (${esc(r.range)})</span>${attachedHtml(r.outcome, r.cost)}</span>
+    <span class="ag-row__end">${r.cost?.due ? btn('cost-waive', 'Waive the cost…', {kind: 'sm', data: {id: r.id}, aria: `Waive the cost of ${r.name} for ${r.actorName}`}) : ''}</span></li>`;
+}
+/** The "not settled" block shared by the Requests tab and the camp drawer. mk: the button maker of the view. */
+export function unsettledHtml(m, {mk = btn} = {}) {
+  if (!m.outstanding) return '';
+  return `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">Released, not settled</h3><span class="ag-badge ag-badge--warn">${m.outstanding}</span></div>
+    <p class="ag-notice ag-notice--warn" role="status"><span>${m.outstanding} released ${m.outstanding === 1 ? 'result has' : 'results have'} items or gold that did not reach the character, or a cost that was not taken.</span></p>
+    <ul class="ag-rows">${(m.unsettled ?? []).map(unsettledRow).join('')}</ul><div class="ag-card__actions">${mk('deliver', 'Settle outstanding…', {kind: 'sm'})}</div></div>`;
 }
 /** Only what needs the GM: waiting for approval, and approved but still waiting for a result. Finished requests are in the Log. */
 export function requestsHtml(c) {
   const q = c.model.queue;
   const note = c.unreleased ? notice('info', `${c.unreleased} ${c.unreleased === 1 ? 'result is' : 'results are'} written but not released. Finished requests are in the Log.`) : '';
-  const owed = c.model.outstanding ? `<p class="ag-notice ag-notice--warn" role="status"><span>${c.model.outstanding} released ${c.model.outstanding === 1 ? 'result has' : 'results have'} items or gold that did not reach the character.</span></p><div class="ag-card__actions">${btn('deliver', 'Give outstanding items…', {kind: 'sm'})}</div>` : '';
+  const owed = unsettledHtml(c.model);
   if (!q.length && !c.model.toRelease.length) return note + owed + empty('Nothing needs you', c.model.period?.status === 'presented' ? 'Requests from your players appear here. Finished ones are in the Log.' : 'Present a downtime on the Period tab to receive requests.', 'fa-inbox');
   const groups = [['Waiting for approval', q.filter(r => r.status === 'pending')], ['Approved, waiting for a result', q.filter(r => r.status === 'approved')], ['Written, not released', c.model.toRelease]];
   return note + owed + groups.filter(([, l]) => l.length).map(([t, l]) => `<div class="ag-section"><div class="ag-section__head"><h3 class="ag-section__title">${esc(t)}</h3><span class="ag-badge">${l.length}</span></div><ul class="ag-rows">${l.map(requestRow).join('')}</ul></div>`).join('');
@@ -357,7 +372,7 @@ export function popupHtml(r) {
     <p class="agdt-text">${esc(r.text)}</p>
     ${receivedHtml(r.outcome)}
     ${r.reply ? `<p class="ag-field__hint">From the GM: ${esc(r.reply)}</p>` : ''}
-    ${r.gold !== null && r.gold !== undefined ? `<p class="ag-field__hint">${esc(goldText(r.gold, r.pay))}</p>` : ''}
+    ${r.costText ? `<p class="ag-field__hint">${esc(r.costText)}.</p>` : r.costText === undefined && r.gold !== null && r.gold !== undefined ? `<p class="ag-field__hint">${esc(goldText(r.gold, r.pay))}</p>` : ''}
     <p class="ag-field__hint" data-announce-status role="status"></p></div>
     <footer class="ag-footer">${btn('close', 'Close')}<span class="ag-footer__status"></span>${btn('announce', 'Announce to the table', {ic: 'fa-solid fa-bullhorn'})}</footer></div>`;
 }
