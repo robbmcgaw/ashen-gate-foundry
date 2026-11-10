@@ -39,9 +39,10 @@ export function makeTable({access = true, testPlayers = [], gifts = null, source
       playerAccessFor: userId => (userId === 'gm1' ? true : access || testPlayers.includes(userId)),
       gifts: user.isGM ? gifts : null,
       ...(sources ? {sources} : {}),
+      onRequest: info => c.notices.push(info),
       channel, postChat: async (html, alias, opts = {}) => { chat.push({html, alias, by: user.id, whisper: opts.whisper ?? null}); },
     });
-    const c = {user, channel, service, pushes};
+    const c = {user, channel, service, pushes, notices: []};
     clients.set(user.id, c);
     return c;
   }

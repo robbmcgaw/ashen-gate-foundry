@@ -561,3 +561,20 @@ test('the Ledger\'s check is found from a request view too (Roll… in the windo
   assert.equal(src.checkFor({actorId: 'A1', professionId: 'PROF-TEST-ALCHEMY', check: {kind: 'research'}}).options.length, 1);
   assert.equal(src.checkFor({actorId: 'A1', inputs: {professionId: 'PROF-TEST-ALCHEMY'}, check: {kind: 'research'}}).options.length, 1);
 });
+
+test('F4: a player\'s request is announced quietly on the GM client that writes, and nowhere else; the Requests tab counts what waits', async () => {
+  const {t} = await table({secondGM: true});
+  const store = createPlanStore();
+  await plan(t.p1, store, 'A1', {activityId: 'DT-ACT-WORKING', start: '1', span: '1'});
+  await plan(t.p1, store, 'A1', {activityId: CUSTOM.id, start: '2'});
+  await submitDrafts(t.p1.service, 'A1', store.drafts);
+  assert.deepEqual(t.gm.notices.map(n => [n.actorName, n.activityName, n.pending]), [['[TEST] Mira', 'Working', true], ['[TEST] Mira', '[TEST] Carousing', true]]);
+  assert.equal(t.gm2.notices.length + t.p1.notices.length + t.p2.notices.length, 0, 'not the second GM, not the players');
+  await t.gm.service.request({actorId: 'A2', activityId: 'DT-ACT-WORKING', start: 1, span: 1});
+  assert.equal(t.gm.notices.length, 2, 'the GM\'s own request is not announced to the GM');
+  const tabs = m => windowHtml({version: 'x', tab: 'downtime', model: m, drafts: [], form: {}, dirty: false}).match(/<nav[\s\S]*?<\/nav>/)[0];
+  assert.match(tabs(t.gm.service.model()), / Requests \(2\)<\/button>/);
+  assert.doesNotMatch(tabs(t.p1.service.model()), /Requests/, 'players have no Requests tab and no count');
+  await t.gm.service.approve(t.gm.service.model().queue[0].id, {});
+  assert.match(tabs(t.gm.service.model()), / Requests \(1\)<\/button>/);
+});

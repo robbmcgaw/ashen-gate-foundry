@@ -11,6 +11,7 @@
  *   gifts (optional, GM client): {findItem(line), giveItem(actorId, line, grantKey) -> {already}, payCharacter(actorId, gp), fund: {available(), pay(gp, reason)}},
  *   playerIds() -> [non-GM user ids] (optional: who is told when the camp opens or closes; defaults to the owners of the characters in the downtime)
  *   sources (optional, sources.mjs): the Profession Ledger and dnd5e for the standard activities; without it they take free text
+ *   onRequest({requestId, actorName, activityName, pending}) (optional, GM client): a player's request was just written (F4 notice).
  *   isPrimaryGM() (optional, default true): whether this client is the GM client that writes. Only one GM writes Downtime (Robb, Q10):
  *     a second GM's changes are refused with a plain sentence, never routed. primaryGMName() names the GM who writes.
  * }
@@ -415,6 +416,8 @@ export function createService(deps) {
       const p = ops.activePeriod(readState()), activity = library()[input.activityId];
       const options = p && participant(p, input.actorId) ? await optionsFor(input.actorId, activity, p) : null;
       const r = await mutate((s, e) => ops.submitRequest(s, input, {userId: user.id, isGM: user.isGM === true}, {...e, options}));
+      // F4: a player's request arriving on the GM client that writes is announced quietly to that GM only (never the GM's own).
+      if (!user.isGM) { try { deps.onRequest?.({requestId: r.id, actorName: deps.actorInfo(r.actorId)?.name ?? 'A character', activityName: activity?.name ?? 'an activity', pending: r.status === 'pending'}); } catch { /* the notice is optional */ } }
       return requestView(r, {...viewDeps(user), library: library()});
     }
     if (action === 'cancel') {

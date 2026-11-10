@@ -79,6 +79,7 @@ export const helpHtml = () => `<div class="agdt-help">
 
 <details><summary>Requests (GM)</summary>
 <p>Shows only what needs you. Finished requests are in the <strong>Log</strong>.</p>
+<ul><li>When a player sends a request, a short notice tells you (one notice for several sent together). The tab reads <strong>Requests (2)</strong> while two wait for approval; the camp's <strong>Requests</strong> button counts too.</li></ul>
 <ul><li><strong>Approve…</strong> or <strong>Decline…</strong> a waiting request.</li>
 <li><strong>Adjust…</strong> changes an approved request: days, gold, who pays, notes.</li>
 <li><strong>Write result…</strong> once it has happened: the text, optional gold and items. Drag items in or search the world's items; untick one to leave it out. <strong>Edit result…</strong> changes it until you release it.</li>

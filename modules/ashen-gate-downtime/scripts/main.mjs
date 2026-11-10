@@ -10,6 +10,7 @@ import {createGifts} from './gifts.mjs';
 import {createSources} from './sources.mjs';
 import {mountDowntimeLauncher} from './launcher.mjs';
 import {registerWithDock, DOCK_MODULE_ID} from './dock-entry.mjs';
+import {createArrivalNotice} from './notice.mjs';
 
 let service = null, app = null, camp = null, campSync = null;
 let planStore = null;
@@ -136,6 +137,7 @@ Hooks.once('ready', () => {
     ownerIds: actorId => [...game.users].filter(u => !u.isGM && isOwner(u.id, actorId)).map(u => u.id),
     candidates: () => [...game.actors].filter(a => a.type === 'character' && [...game.users].some(u => !u.isGM && isOwner(u.id, a.id))).map(a => ({id: a.id, name: a.name, img: a.img})).sort((a, b) => a.name.localeCompare(b.name)),
     channel,
+    onRequest: createArrivalNotice({notify: message => notify(message)}),
     gifts: createGifts({game}),
     sources: createSources({game}),
     postChat: (html, alias, opts = {}) => ChatMessage.create({content: html, speaker: {alias}, ...(Array.isArray(opts.whisper) && opts.whisper.length ? {whisper: opts.whisper} : {})}),

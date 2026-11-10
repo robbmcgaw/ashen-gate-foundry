@@ -47,6 +47,9 @@ export const TABS = [
   {id: 'setup', label: 'GM Setup', icon: 'fa-sliders', gm: true},
 ];
 export const tabsFor = role => TABS.filter(t => role === 'gm' || !t.gm);
+/** F4: the GM's Requests tab carries how many requests wait for approval: "Requests (3)". */
+export const waitingCount = m => (m.role === 'gm' ? m.queue.filter(r => r.status === 'pending').length : 0);
+const tabLabel = (t, m) => (t.id === 'requests' && waitingCount(m) ? `${t.label} (${waitingCount(m)})` : t.label);
 
 // ---------- Downtime (player view; the GM sees the table) ----------
 function segments(character, allDrafts) {
@@ -360,7 +363,7 @@ export function windowHtml(c) {
   return `<div class="ag-window agdt-root">
     <header class="ag-header"><div class="ag-header__title"><h1><span class="ag-header__brand">Ashen Gate</span> | Downtime</h1></div>
       <div class="ag-header__meta"><span class="ag-version">v${esc(c.version)}</span>${btn('help', 'Help', {kind: 'ghost sm', ic: 'fa-solid fa-circle-question'})}</div></header>
-    <nav class="ag-tabs agdt-tabs" role="tablist" aria-label="Downtime sections">${tabs.map(t => `<button type="button" role="tab" id="agdt-tab-${t.id}" data-tab="${t.id}" aria-controls="agdt-pane" aria-selected="${c.tab === t.id}" class="${c.tab === t.id ? 'active' : ''}${t.gm ? ' ag-tab--gm' : ''}">${icon(`fa-solid ${t.icon}`)}${esc(t.label)}</button>`).join('')}</nav>
+    <nav class="ag-tabs agdt-tabs" role="tablist" aria-label="Downtime sections">${tabs.map(t => `<button type="button" role="tab" id="agdt-tab-${t.id}" data-tab="${t.id}" aria-controls="agdt-pane" aria-selected="${c.tab === t.id}" class="${c.tab === t.id ? 'active' : ''}${t.gm ? ' ag-tab--gm' : ''}">${icon(`fa-solid ${t.icon}`)}${esc(tabLabel(t, c.model))}</button>`).join('')}</nav>
     <div class="agdt-pane ag-scroll" id="agdt-pane" role="tabpanel" aria-labelledby="agdt-tab-${c.tab}" data-keep="pane">${bodyHtml(c)}</div>
     ${footerHtml(c)}</div>`;
 }
