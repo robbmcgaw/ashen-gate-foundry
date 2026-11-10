@@ -341,7 +341,7 @@ test('no leaks: the public setting and every player read carry only day, actions
   const secret = /mounted|announce|guidance|partyModifiers|rows|calculated|pressure|sources|\[TEST\] Ana|PERK-TEST/i;
   const payload = JSON.stringify(world.pub);
   assert.doesNotMatch(payload, secret, payload);
-  assert.deepEqual(Object.keys(world.pub).sort(), ['area', 'day', 'destination', 'journal', 'mods', 'pathfinder', 'proposalBy', 'requests', 'total', 'used']);
+  assert.deepEqual(Object.keys(world.pub).sort(), ['area', 'day', 'destination', 'journal', 'mods', 'pathfinder', 'proposalBy', 'requests', 'started', 'total', 'used']);
   assert.equal(world.pub.area, 'Unknown area', 'a Hidden place is never named in the public state');
   assert.doesNotMatch(payload, /Secret Vale|LOC-/);
   assert.deepEqual(Object.keys(world.pub.journal[0]).sort(), ['area', 'by', 'cost', 'day', 'id', 'kind', 'text']);

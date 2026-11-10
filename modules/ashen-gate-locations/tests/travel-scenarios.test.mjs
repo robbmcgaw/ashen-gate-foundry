@@ -323,7 +323,7 @@ test('announce: one plain chat line per action with the cost and what is left; n
 test('reset travel day (testing aid): back to day 1 with actions restored; the journal and waiting requests stay unless ticked', async () => {
   const t = table();
   await t.gm.resolveAction({action: 'explore'});
-  await t.gs.newDay();
+  await t.gs.newDay(); await t.gs.startDay();
   await t.p1.declare('scout');
   const r = await t.gm.resetDay({day: 1});
   assert.deepEqual([r.day, r.left, r.journal.length, r.requests.length], [1, 3, 1, 1]);
@@ -543,6 +543,99 @@ test('new day: waiting requests are cleared and the confirmation says so; Reset 
   assert.deepEqual(t.p2.publicState().requests, [], 'players see them gone');
   assert.match(NEW_DAY_TEXT, /waiting requests are cleared/);
   assert.ok(RESET_OPTIONS.some(o => o.name === 'clearRequests' && o.checked === false), 'Reset travel day still asks');
+  await t.gs.startDay();
   await t.p1.declare('explore');
   assert.equal((await t.gm.resetDay({day: 3})).requests.length, 1, 'reset keeps them unless ticked');
+});
+
+// ---------------------------------------------------------------------------------------------------------- F9: draft today's conditions, then Start the day
+const H9 = (() => {
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  return {esc, btn: (a, l, {kind = '', data = {}} = {}) => `<button type="button" class="ag-btn${kind ? ` ${kind}` : ''}" data-action="${a}"${Object.entries(data).map(([k, v]) => ` data-${k}="${v}"`).join('')}><span>${esc(l)}</span></button>`};
+})();
+
+test('draft: after New day the levers are a GM-only draft; players see no levels and cannot ask (API and socket); Start the day publishes them and opens asks', async () => {
+  const {travelHtml} = await import('../scripts/overland-view.mjs');
+  const t = table();
+  await t.gs.setArea('LOC-TEST-CAMP');
+  await t.gs.newDay();
+  await t.gm.setCondition('warped-paths', 3); await t.gm.setCondition('harsh-weather', 2);
+  assert.equal(t.gm.state().started, false);
+  assert.deepEqual(t.world.pub.mods.conditions, {}, 'the world setting every client reads has no draft levels');
+  assert.equal(t.world.pub.started, false);
+  const pub = t.p1.publicState();
+  assert.deepEqual([pub.started, pub.modifiers.conditions, pub.costs.travel.cost], [false, [], 1], 'nothing of the draft reaches a player, not even through the cost');
+  await assert.rejects(t.p1.declare('scout'), /hasn't started the day yet/);
+  await t.quiet(() => assert.rejects(t.clients.p1.channel.send('scout'), /hasn't started the day yet/, 'the GM client refuses a raw socket request too'));
+  assert.deepEqual(t.gm.state().requests, []);
+  // What each side sees.
+  const gmHtml = travelHtml({state: t.gm.state(), gm: true, userId: 'gm', areas: t.gs.areas()}, H9);
+  assert.match(gmHtml, /Draft: players can.t see this yet/);
+  assert.match(gmHtml, /class="ag-btn primary" data-action="ov-start"><span>Start the day<\/span>/);
+  assert.equal((gmHtml.match(/ag-btn primary/g) ?? []).length, 1, 'one primary: Start the day (New day… steps back)');
+  const pHtml = travelHtml({state: t.p1.publicState(), gm: false, userId: 'p1'}, H9);
+  assert.match(pHtml, /Your GM is still setting today.s conditions\./);
+  assert.match(pHtml, /role="status"><i class="fa-solid fa-clock" aria-hidden="true"><\/i> <span>Your GM hasn&#39;t started the day yet\./);
+  assert.equal((pHtml.match(/disabled data-action="ov-card"|<button type="button" disabled[^>]*data-action="ov-card"/g) ?? []).length, 3);
+  assert.doesNotMatch(pHtml, /Warped|Harsh|Draft|ov-start/);
+  // Start the day.
+  await t.gs.startDay();
+  assert.deepEqual(t.world.pub.mods.conditions, {'warped-paths': 3, 'harsh-weather': 2});
+  assert.deepEqual(t.p1.publicState().modifiers.conditions.map(c => [c.id, c.level]), [['harsh-weather', 2], ['warped-paths', 3]]);
+  assert.equal(t.p1.publicState().costs.travel.cost, 2);
+  await t.p1.declare('scout');
+  assert.equal(t.gm.state().requests.length, 1);
+  assert.doesNotMatch(travelHtml({state: t.gm.state(), gm: true, userId: 'gm', areas: t.gs.areas()}, H9), /Draft:|ov-start/);
+  // A lever changed after the start reaches players at once, as before.
+  await t.gm.setCondition('warped-paths', 0);
+  assert.deepEqual(t.world.pub.mods.conditions, {'harsh-weather': 2});
+  // And New day returns to the draft.
+  await t.gs.newDay();
+  assert.deepEqual([t.gm.state().started, t.world.pub.started, t.world.pub.mods.conditions], [false, false, {}]);
+});
+
+test('draft: Suggest from <place> fills the draft from the place\'s saved conditions; players still see nothing until Start', async () => {
+  const {travelHtml} = await import('../scripts/overland-view.mjs');
+  const t = table();
+  await t.gs.newDay();
+  await t.gm.setDestination('LOC-TEST-FORD');
+  const html = travelHtml({state: t.gm.state(), gm: true, userId: 'gm', areas: t.gs.areas()}, H9);
+  assert.match(html, /data-action="ov-apply"><span>Suggest from \[TEST\] Ford<\/span>/);
+  await t.gm.applyPlaceConditions();
+  assert.equal(t.gm.state().conditions['hard-ground'], 2);
+  assert.deepEqual(t.world.pub.mods.conditions, {});
+  await t.gm.startDay();
+  assert.deepEqual(t.world.pub.mods.conditions, {'hard-ground': 2});
+  assert.match(travelHtml({state: t.gm.state(), gm: true, userId: 'gm', areas: t.gs.areas()}, H9), /Apply conditions from \[TEST\] Ford/, 'after the start it applies at once, as before');
+});
+
+test('draft: only the GM can Start the day (API and service); a player changes nothing', async () => {
+  const t = table();
+  await t.gs.newDay();
+  const before = JSON.stringify([t.world.pub, t.world.gmData.flags]);
+  await assert.rejects(t.p1.startDay(), /Only the GM/);
+  await assert.rejects(t.clients.p1.svc.startDay(), /Only the GM/);
+  assert.equal(JSON.stringify([t.world.pub, t.world.gmData.flags]), before);
+});
+
+test('migration: a world saved before the draft step (no started key) behaves as already started, and migrate() writes that once (re-runnable)', async () => {
+  const t = table();
+  // Saved by an older version: a GM-only store and a public setting with no `started` key, levers in play.
+  await t.world.gmData.update({[`flags.${MOD}.overland`]: {mounted: false, announce: false, conditions: {'hard-ground': 2}, areaConditions: {}, areaRef: null, moves: [], destRef: null, proposal: null, travelOn: false, travelList: []}});
+  t.world.pub = {day: 5, used: 1, total: 3, requests: [], journal: [], area: '', pathfinder: '', destination: '', proposalBy: '', mods: {conditions: {'hard-ground': 2}, party: {}}};
+  assert.equal(t.gm.state().started, true, 'read as started before any migration');
+  assert.equal(t.p1.publicState().started, true);
+  await t.p1.declare('travel');
+  assert.equal(t.gm.state().requests.length, 1, 'players can ask, as before the update');
+  const raw = () => t.world.gmData.flags[MOD].overland;
+  delete raw().started;
+  const r1 = await t.gs.migrate();
+  assert.equal(r1.started, true);
+  assert.equal(raw().started, true, 'written once');
+  assert.deepEqual(t.world.pub.mods.conditions, {'hard-ground': 2}, 'the levels in play stay public');
+  const snap = JSON.stringify([t.world.pub, t.world.gmData.flags]);
+  const r2 = await t.gs.migrate();
+  assert.equal(r2.started, undefined);
+  assert.equal(JSON.stringify([t.world.pub, t.world.gmData.flags]), snap, 'running it again changes nothing');
+  assert.equal(t.gm.state().day, 5, 'nothing else moved');
 });

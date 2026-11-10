@@ -3,7 +3,7 @@
  * Players get Today (declare buttons, waiting requests) and the Journal. The GM gets the same plus direct buttons and, last, the GM-only sections.
  * A player's markup is built from the PUBLIC state alone: it never receives conditions, party modifiers or guidance.
  */
-import {ACTIONS, RUMOR_DEFAULT} from './overland.mjs';
+import {ACTIONS, NOT_STARTED, RUMOR_DEFAULT} from './overland.mjs';
 import {SCOUT_LADDER} from './travel-modifiers.mjs';
 import {conditionById, MAX_SEVERITY, OVERLAND_CONDITIONS} from './overland-conditions.mjs';
 import {ACTION_LABEL} from './overland-preview.mjs';
@@ -36,16 +36,21 @@ function partyDetailCard(mods, {esc}) {
  * The Modifiers card (0.49.0), the same for the GM and for players. `mv` is modifiersView(): conditions (the GM gets all six with a 0 to 3 lever each, a player only those in play)
  * and the party's bonuses. A player's card is built from named fields only: no guidance, no override, no Mounted or Announce.
  */
-function modifiersCard(mv, {esc, btn, gm, applyFrom}) {
+function modifiersCard(mv, {esc, btn, gm, applyFrom, started = true}) {
   const levels = Array.from({length: MAX_SEVERITY + 1}, (_, n) => n);
   const meta = c => c.level > 0 ? `Level ${c.level}${c.mitigation ? `, party ${esc(signed(c.mitigation))}` : ''}: ${c.remaining} ${c.remaining === 1 ? 'step' : 'steps'} left` : '';
   const row = c => `<li class="agl-tile agl-ov-cond" data-cond-row="${esc(c.id)}"><span class="agl-condrow"><strong class="agl-condrow__name">${esc(c.label)}</strong><span class="agl-condrow__text">${esc(c.meaning)}</span>${meta(c) ? `<span class="agl-condrow__text">${meta(c)}</span>` : ''}</span>
     ${gm ? `<div class="ag-segmented" role="group" aria-label="${esc(c.label)} level">${levels.map(n => `<button type="button" aria-pressed="${c.level === n}" data-action="ov-cond" data-cond="${esc(c.id)}" data-sev="${n}" aria-label="${esc(c.label)} level ${n}">${n}</button>`).join('')}</div>` : ''}</li>`;
-  const conds = mv.conditions.length ? `<ul class="agl-ov-conds" aria-label="Conditions">${mv.conditions.map(row).join('')}</ul>` : '<p class="agl-hint">No conditions in play.</p>';
+  const conds = !gm && !started ? '<p class="agl-hint">Your GM is still setting today\'s conditions.</p>'
+    : mv.conditions.length ? `<ul class="agl-ov-conds" aria-label="Conditions">${mv.conditions.map(row).join('')}</ul>` : '<p class="agl-hint">No conditions in play.</p>';
   const bonuses = mv.bonuses.length ? `<ul class="agl-ov-bonuses" aria-label="What the party brings">${mv.bonuses.map(b => `<li><span>${esc(b.label)}</span><strong>${esc(signed(b.value))}</strong></li>`).join('')}</ul>` : '<p class="agl-hint">No bonuses from gear yet.</p>';
-  const apply = gm && applyFrom?.any ? `<div class="agl-ov-apply">${btn('ov-apply', `Apply conditions from ${applyFrom.name}`, {kind: 'sm', icon: 'fa-solid fa-download'})}</div>` : '';
+  // F9: before Start the day the levers are a GM-only draft; "Suggest from <place>" fills the draft from the place's saved conditions.
+  const draft = gm && !started;
+  const apply = gm && applyFrom?.any ? `<div class="agl-ov-apply">${btn('ov-apply', draft ? `Suggest from ${applyFrom.name}` : `Apply conditions from ${applyFrom.name}`, {kind: 'sm', icon: 'fa-solid fa-download'})}</div>` : '';
+  const start = draft ? `<div class="agl-ov-start">${btn('ov-start', 'Start the day', {kind: 'primary', icon: 'fa-solid fa-sun'})}<p class="agl-hint">Shows these levels to players and lets them ask for actions.</p></div>` : '';
   return `<aside class="ag-card agl-ov-modcard" aria-labelledby="agl-ov-modh"><h3 id="agl-ov-modh">Modifiers</h3>
-    <h4>Conditions</h4>${conds}${apply}
+    ${draft ? '<p class="ag-badge agl-ov-draft" role="status"><i class="fa-solid fa-lock" aria-hidden="true"></i> Draft: players can\'t see this yet</p>' : ''}
+    <h4>Conditions</h4>${conds}${apply}${start}
     <h4>Party</h4>${bonuses}</aside>`;
 }
 
@@ -232,10 +237,10 @@ export function travelHtml({state, mods = null, gm = false, userId = '', text = 
       </div>${prop}
       <div class="agl-ov-actions">${Object.entries(ACTIONS).map(([k, label]) => btn(`ov-${k}`, label, {icon: ICON[k]})).join('')}</div>`;
   } else {
-    const can = state.canAsk !== false;
+    const started = state.started !== false, can = state.canAsk !== false && started;
     const ask = Object.entries(ACTIONS).map(([k, label]) => { let b = btn('ov-card', label, {icon: ICON[k], data: {kind: k}}).replace('<button type="button"', `<button type="button" aria-haspopup="dialog" aria-expanded="${card === k}" aria-controls="agl-ov-card"`); return !can ? off(b) : b; }).join('');
     const mine = state.requests.find(q => q.userId === userId);
-    const note = !can ? `<p class="agl-hint" role="status">Only ${esc(pf?.name || 'the Pathfinder')} can ask.</p>` : mine ? waitingNote(`You asked to ${ACTIONS[mine.action]}. Waiting for the GM.`, esc)
+    const note = !started ? waitingNote(NOT_STARTED, esc) : !can ? `<p class="agl-hint" role="status">Only ${esc(pf?.name || 'the Pathfinder')} can ask.</p>` : mine ? waitingNote(`You asked to ${ACTIONS[mine.action]}. Waiting for the GM.`, esc)
       : none ? '<p class="agl-hint" role="status">No actions are left today.</p>' : '';
     const waiting = state.proposalBy === userId ? waitingNote('You proposed a destination. Waiting for the GM.', esc) : '';
     // F4: the picker shows, in order, what was just picked here, then this player's own pending proposal (publicState().proposalKey, published only to them), then the day's destination.
@@ -247,7 +252,7 @@ export function travelHtml({state, mods = null, gm = false, userId = '', text = 
       <div class="agl-ov-actions">${ask}</div>${note}${card && can && ACTIONS[card] ? actionCard(card, state, {esc, btn, can, userId}) : ''}`;
   }
   const today = `<section class="ag-card agl-ov-todaycard" aria-labelledby="agl-ov-today"><h3 id="agl-ov-today">Day ${esc(state.day)}</h3>
-      <div class="agl-ov-todaygrid"><div class="agl-ov-todaymain">${left}${main}${requests}</div>${modifiersCard(state.modifiers, {esc, btn, gm, applyFrom: state.applyFrom})}</div></section>`;
+      <div class="agl-ov-todaygrid"><div class="agl-ov-todaymain">${left}${main}${requests}</div>${modifiersCard(state.modifiers, {esc, btn, gm, applyFrom: state.applyFrom, started: state.started !== false})}</div></section>`;
   const journal = journalCard(state.journal, {esc, gm});
   if (!gm) return `<div class="agl-setup agl-overland">${nav}<div class="agl-setup__body">${panel(cur === 'journal' ? journal : today)}</div></div>`;
   const previewHtml = preview ? previewCard(preview, {...pv, text}, {esc, btn, areas}) : '';
@@ -261,6 +266,6 @@ export function travelHtml({state, mods = null, gm = false, userId = '', text = 
     <div class="agl-setup__body">${panel(body)}</div>
     <footer class="ag-footer"><span class="ag-btn-group">${btn('ov-undo', 'Undo last', {kind: 'ghost', icon: 'fa-solid fa-rotate-left'})}${btn('ov-reset', 'Reset travel day…', {kind: 'ghost', icon: 'fa-solid fa-calendar-xmark'})}</span>
       <span class="ag-footer__status" role="status">${none ? 'No actions left today.' : ''}</span>
-      ${btn('ov-newday', 'New day…', {kind: preview ? '' : 'primary', icon: 'fa-solid fa-sun'})}</footer>
+      ${btn('ov-newday', 'New day…', {kind: preview || state.started === false ? '' : 'primary', icon: 'fa-solid fa-sun'})}</footer>
   </div>`;
 }

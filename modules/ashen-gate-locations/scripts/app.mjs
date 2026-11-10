@@ -2186,6 +2186,8 @@ export class LocationsApp extends Base {
     if (action === 'ov-prop-ok') return this.travelDo('#agl-ov-dest', s => s.confirmProposal());
     if (action === 'ov-prop-no') return this.travelDo('#agl-ov-dest', s => s.dismissProposal());
     if (action === 'ov-apply') return this.travelDo('[data-action="ov-apply"]', s => s.applyPlaceConditions());
+    // F9: Start the day publishes the drafted levels and lets players ask. Focus goes to the first lever (the button itself is gone after the redraw).
+    if (action === 'ov-start') return this.travelDo('[data-action="ov-cond"][aria-pressed="true"]', async s => { await s.startDay(); ui.notifications?.info('The day has started. Players can see today\'s conditions and ask for actions.'); });
     if (action === 'ov-open') {
       const doc = el.dataset.uuid ? await fromUuid(el.dataset.uuid).catch(() => null) : null;
       if (doc?.sheet) return doc.sheet.render(true);

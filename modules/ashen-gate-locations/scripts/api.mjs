@@ -710,6 +710,8 @@ export function createApi(deps) {
       dismissProposal() { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.dismissProposal(); },
       /** GM only (0.49.0): one of the six conditions to 0..3 (the GM's manual lever), and "Apply conditions from <place>". */
       setCondition(id, severity) { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.setCondition(id, severity); },
+      /** GM only (F9): Start the day. Until then the six levers are a GM-only draft and players cannot ask; New day returns to the draft. Resolves the GM state(). Feature-detect: `typeof api.overland.startDay === 'function'`. */
+      startDay() { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.startDay(); },
       applyPlaceConditions() { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.applyPlaceConditions(); },
       publicState() { if (!deps.overland) throw new Error('Travel is unavailable.'); return deps.overland.publicState(); },
       /**

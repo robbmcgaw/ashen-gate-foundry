@@ -34,7 +34,7 @@ function boot() {
 async function busy() {
   const b = boot();
   await b.gmSvc.setArea('LOC-TEST-CAMP');
-  await b.gmSvc.newDay(); await b.gmSvc.newDay(); await b.gmSvc.newDay();
+  await b.gmSvc.newDay(); await b.gmSvc.newDay(); await b.gmSvc.newDay(); await b.gmSvc.startDay();
   await b.gmSvc.act('travel', {text: 'one'}); await b.gmSvc.act('scout', {text: 'two'});
   await b.playerSvc.declare('explore');
   await b.gmSvc.setCondition('warped-paths', 2); await b.gmSvc.setCondition('harsh-weather', 1);
@@ -97,7 +97,7 @@ test('it leaves the place records, persistent conditions, current area, Mounted 
   const {mods, ...rest} = world.pub;   // 0.49.0: `mods` is the player-readable levels and totals (named fields only)
   assert.doesNotMatch(JSON.stringify(rest), SECRET_WORDS);
   assert.deepEqual(Object.keys(mods).sort(), ['conditions', 'party']);
-  assert.deepEqual(Object.keys(rest).sort(), ['area', 'day', 'destination', 'journal', 'pathfinder', 'proposalBy', 'requests', 'total', 'used']);
+  assert.deepEqual(Object.keys(rest).sort(), ['area', 'day', 'destination', 'journal', 'pathfinder', 'proposalBy', 'requests', 'started', 'total', 'used']);
 });
 test('resetDay posts nothing to players: no chat announcement even with Announce on', async () => {
   const announced = [], pub = {}, sec = {};
