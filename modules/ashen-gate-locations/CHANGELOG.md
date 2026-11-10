@@ -1,3 +1,14 @@
+## 0.60.0 — 2026-11-10
+
+- **View scene.** The button and menu item that opens a place's scene for you alone is now called **View scene** (**View scene…** when there are several to choose from). This covers the location card, the button under a place's name, the right-click menus, the chooser (*View which scene?*), Player Preview and Linked Scenes. Its tooltip says the party doesn't move, and the per-scene tick box reads *Players can view this scene*. The Travel tab keeps the name Travel.
+- **Activating a place's scene marks the party there.** When you activate a Scene that is linked to a place, that place becomes Active (*Your party is here*) and the place that had it is cleared. Viewing a scene never does this. A scene linked to several places changes nothing, and you get a note naming them. To turn it off, untick *GM Setup → Active place*. Travel's *Party is in* is not affected.
+- **Travel: draft the day, then start it.** After **New day…**, the condition levers are your private draft (*Draft: players can't see this yet*). **Suggest from <place>** fills them in from that place's saved conditions. **Start the day** shows the levels to players and lets them ask for actions. Worlds already in play carry on as if the day had started.
+- **Travel: New day clears waiting requests**, and its confirmation now says so.
+- **Travel: players see the true cost.** The action card works out the cost from what players can already see, for example *Uses 2 actions (Difficult Terrain 2)*, and adds *Your GM has the final say.* **Take Action** is greyed out when too few actions are left.
+- **Travel: character names everywhere.** Requests, proposals and the journal's *Asked by* now use the character's name (the player's name if there is no character). Older journal cards keep what they said.
+- **Travel: calmer waiting.** *Waiting for the GM* appears once, as a quiet line with a clock icon, not in red. The Pathfinder's destination picker keeps showing their proposal after the window redraws or the game reloads.
+- **Travel: clearer Action preview.** The heading now reads *Travel from <area> to <destination>*, *Scout from <area>* or *Explore <area>*, and the destination is shown once instead of twice. Today lists *Party is in*, *Destination today*, then *Pathfinder*. If **Take Action** is refused because the player changed or withdrew their request, the preview switches to their current request or closes. Bonuses now read "+1 step" and "+2 steps".
+
 ## 0.59.3 — 2026-11-10
 
 - **Player Access off now stops Travel for players too.** A player could still read Travel, ask for an action or propose a destination from the console while the Codex was hidden from them; this is now refused on their client and the GM's.

@@ -28,9 +28,9 @@ async function world() {
   const game = installFoundry();
   game.users = [gm, player];
   game.user = gm;
-  const mod = {version: '0.59.3', active: true};
+  const mod = {version: '0.60.0', active: true};
   const playerIds = () => [player.id];
-  mod.api = createApi({version: '0.59.3', isGM: () => game.user.isGM, playerAccessEnabled: () => true, thingsForPlayers: () => true, setPlayerAccess: async () => {}, readAll, writeAll, readViews, placeNote,
+  mod.api = createApi({version: '0.60.0', isGM: () => game.user.isGM, playerAccessEnabled: () => true, thingsForPlayers: () => true, setPlayerAccess: async () => {}, readAll, writeAll, readViews, placeNote,
     open: () => {}, openLocation: () => {}, playerIds,
     things: {readAll: readThings, writeAll: writeThings, readViews: readThingViews, playerIds, resolveItem: async uuid => (uuid === NOTICE_ITEM.uuid ? NOTICE_ITEM : null),
       canOpen: uuid => itemAccess(uuid, game.user, {fromUuidSync: () => NOTICE_ITEM}), open: async () => {}}});
