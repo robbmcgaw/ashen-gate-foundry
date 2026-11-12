@@ -2,7 +2,7 @@
   "name": "ashen-gate-party-fund",
   "private": true,
   "type": "module",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Foundry V14 Ashen Gate | Party Fund; no runtime dependencies",
   "scripts": {
     "test": "node --test tests/*.test.mjs"

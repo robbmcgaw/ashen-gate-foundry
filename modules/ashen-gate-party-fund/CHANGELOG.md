@@ -1,3 +1,8 @@
+## 0.4.0 — 2026-11-12
+
+- **One-step payments from the purse.** New `api.purse.pay({amountCp, reason, source?})` (GM only, like Adjust; same contract `ag-party-fund-purse/1`) takes a whole amount from the party purse, choosing the coins the way a Merchants shop is paid (gold first, then smaller coins, then the smallest larger coin; change back largest coin first, never electrum) in **one** update of the stash. Electrum pays only while *Use electrum* is on; electrum held while it is off is left alone. Returns `{ok: true, paid, change, before, after, entryId}` or `{ok: false, error: 'short' | 'denied' | 'no-stash' | 'bad', message}`; a refusal never throws and changes nothing. Other modules (Downtime) no longer need two Adjusts to make change, so a purse can't be left half-changed.
+- **History.** Each payment is one row ("GM paid 1 gp 5 sp from the party purse (Downtime)", with the reason and "Paid 1 pp · change 8 gp 5 sp"). The GM can **Undo** it: the paid coins go back and the change comes out in one update, refused and noted on the row if the purse no longer holds the change. Players see the row without undo details. Help and README updated. No settings or saved data change.
+
 ## 0.3.1 — 2026-11-09
 
 - **Help rewritten.** Short sections named after what you do, with steps as lists and the same names as the buttons on screen. Players see only their own steps; GM-only parts are marked or left out of the player version, and the how-it-works detail is at the end.
