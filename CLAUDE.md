@@ -35,7 +35,7 @@ This repo is public (so Forge can read the manifest URLs). Never put setting spo
 - **Launchers.** Actors-sidebar launchers are player-facing (gated by each module's Player Access setting); Manager's GM launcher stays in the Items sidebar; Locations' GM launcher is in the Scenes sidebar (Foundry shows that tab to GMs only). Both are GM-only.
 
 ## UI conventions (shared shell)
-Full rules and their sources: `docs/ui-ux-guidelines.md`. Latest audit and per-module cleanup briefs: `docs/ui-audit-2026-10.md`.
+Full rules and their sources: `docs/ui-ux-guidelines.md`. (`docs/ui-audit-2026-10.md` is a historical audit; don't work from it.)
 - Header: `Ashen Gate | <Module>` on the left, version + Help on the right. At most one other window-level control in the header; no subtitle. Tabs directly below. Search/filter toolbar at top of content, create action on the right.
 - Tabs: at most 6 top-level, with visible text labels; GM-only tabs last and marked. At most one level of sub-tabs, using the kit's tabs (segmented controls pick values, they don't navigate). Same tabs every time for a role: show an empty state rather than hiding a tab mid-session.
 - Primary action (Save Changes / Apply) bottom-right, Cancel bottom-left, in a footer pinned to the window or editor pane. One primary per view. Destructive actions behind a labelled confirmation ("Delete <thing>?" / "Delete <thing>", never OK/Yes), `danger: true`, never the default button.

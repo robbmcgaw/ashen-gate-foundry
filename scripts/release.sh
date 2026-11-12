@@ -15,7 +15,10 @@ set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 [ "$(git rev-parse --abbrev-ref HEAD)" = main ] || { echo "release.sh: run on main" >&2; exit 1; }
-[ -z "$(git status --porcelain)" ] || { echo "release.sh: working tree not clean" >&2; exit 1; }
+# Zips are built from the working tree, so nothing uncommitted may be in it: no change to a tracked file, and no untracked file under modules/
+# (it would ship). Untracked files elsewhere (tool folders, scratch files at the root) cannot reach a zip and do not block a release.
+dirty="$(git status --porcelain --untracked-files=all | grep -v '^?? ' || true)$(git status --porcelain --untracked-files=all -- modules | grep '^?? ' || true)"
+[ -z "$dirty" ] || { echo "release.sh: working tree not clean:" >&2; echo "$dirty" | head -20 >&2; exit 1; }
 
 node scripts/check.mjs
 

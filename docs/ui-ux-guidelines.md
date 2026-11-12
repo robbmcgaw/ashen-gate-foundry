@@ -1,7 +1,7 @@
 # Ashen Gate UI/UX guidelines
 
 The shared rules for every Ashen Gate window. CLAUDE.md's "UI conventions (shared shell)" is the short version; this page is
-the long one, with the reasons. The per-module findings that apply it are in [ui-audit-2026-10.md](ui-audit-2026-10.md).
+the long one, with the reasons. The October 2026 per-module audit ([ui-audit-2026-10.md](ui-audit-2026-10.md)) is historical.
 
 Every rule names its source. Source keys resolve in the [Sources](#sources) list at the end. **Ours** marks a house decision
 where the sources disagree or say nothing. Rules marked *(kit 2.2)* need a shared-kit addition that doesn't exist yet (see

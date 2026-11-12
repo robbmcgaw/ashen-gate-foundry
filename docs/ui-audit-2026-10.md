@@ -1,5 +1,7 @@
 # UI audit, October 2026
 
+> **Historical (since 2026-11-12).** This audit was taken at Manager 0.45.1 and most of it has since been done or overtaken; file and line references are long out of date. Don't work from it: use `docs/ui-ux-guidelines.md` and CLAUDE.md's UI conventions, and check the current code.
+
 A QA pass over every Ashen Gate window: crowding, navigation, consistency with the shared shell, and accessibility, checked
 against CLAUDE.md's UI conventions and the checklist in [ui-ux-guidelines.md](ui-ux-guidelines.md).
 
