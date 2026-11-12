@@ -11,6 +11,8 @@ export const APPEARANCE_CONTRACT = 'ag-appearance/1';
 // api.appearance.legacyContract for any older or third-party consumer that still matches the old string exactly.
 export const LEGACY_APPEARANCE_CONTRACT = 'ag-appearance/0.1-beta';
 export const WORLD_SKIN_KEY = 'worldSkin';
+/** 0.119.0: the world's one-time return to Standard has run (a world that chose another skin before Standard came back is set to Standard once). */
+export const STANDARD_RESTORED_KEY = 'standardDefaultRestored';
 // Personal appearance (0.116.0): a person's own slider and colour values as a JSON string, per device (client scope), and the GM's optional
 // world defaults for the same keys (world scope, GM only). A person's value wins over the world's, key by key. See appearance-overrides.js.
 export const USER_OVERRIDES_KEY = 'appearanceOverrides';
@@ -109,13 +111,15 @@ const SKINS = Object.freeze(SKIN_DATA.map(d=>Object.freeze({...d,tokensByMode:Ob
 export {DEFAULT_SKIN_ID};
 const findSkin = id => SKINS.find(s=>s.id===id);
 // Light / Dark / Match system, per device (client scope). Match system follows prefers-color-scheme and, when the browser cannot say, the skin's defaultMode.
+// 0.119.0: the base skin (Standard) is the original look, which was dark only: Match system keeps it dark (its defaultMode); only an explicit Light gives its
+// parchment light mode. Other skins still follow the system.
 export const MODE_KEY = 'colourMode';
 export const MODES = Object.freeze(['system','light','dark']);
 export const DEFAULT_MODE = 'system';
 const MODE_LABELS = Object.freeze({system:'Match system',light:'Light',dark:'Dark'});
 const knownMode = value => MODES.includes(value) ? value : DEFAULT_MODE;
 export const listModes = (current=DEFAULT_MODE) => MODES.map(id=>({id,label:MODE_LABELS[id],selected:id===knownMode(current)}));
-const resolveScheme = (skin,mode,system) => mode==='light'||mode==='dark' ? mode : (system==='light'||system==='dark' ? system : skin.defaultMode);
+const resolveScheme = (skin,mode,system) => mode==='light'||mode==='dark' ? mode : (skin?.base!==true&&(system==='light'||system==='dark') ? system : skin?.defaultMode??'dark');
 const swatchOf = t => ['--ag-surface','--ag-surface-raised','--ag-accent','--ag-text'].map(k=>t[k]);
 // swatch: four display colours for previews (surface, raised, accent, text) per mode; not the token map.
 const publicSkin = skin => ({id:skin.id,label:skin.label,description:skin.description,note:skin.note,defaultMode:skin.defaultMode,structural:Boolean(skin.stylesheet),base:Boolean(skin.base),fonts:skin.fonts.length>0,scales:skin.scales,
@@ -241,6 +245,19 @@ export function createAppearanceController({getSetting,setSetting,currentUser,su
    * Writes only the checklist; the old keys stay as they are. Does nothing when the checklist is already saved, or when the old
    * settings were all off (Everything is what an unset checklist already means). Returns {migrated:boolean, reason}.
    */
+  /**
+   * 0.119.0, GM only, once per world: the world default goes back to Standard. A world that saved another skin (Tiles was the default from 0.117.0 until
+   * 0.118.2) is set to Standard and the run is recorded, so a skin the GM picks afterwards is kept. Each person's own skin choice is not touched.
+   */
+  async function restoreStandardDefault(){
+    if(!user().isGM)return {changed:false,reason:'not-gm'};
+    let done=false;try{done=read(STANDARD_RESTORED_KEY)===true;}catch{done=false;}
+    if(done)return {changed:false,reason:'already-done'};
+    const raw=read(WORLD_SKIN_KEY),was=findSkin(raw)?raw:DEFAULT_SKIN_ID;
+    if(was!==DEFAULT_SKIN_ID){await setSetting(WORLD_SKIN_KEY,DEFAULT_SKIN_ID);observed.set(WORLD_SKIN_KEY,DEFAULT_SKIN_ID);}
+    await setSetting(STANDARD_RESTORED_KEY,true);observed.set(STANDARD_RESTORED_KEY,true);emit();
+    return {changed:was!==DEFAULT_SKIN_ID,reason:was!==DEFAULT_SKIN_ID?'set-to-standard':'already-standard',was};
+  }
   async function migrateSidebarTabs(){
     if(!user().isGM)return {migrated:false,reason:'not-gm'};
     if(readStoredTabs()!==null)return {migrated:false,reason:'already-saved'};
@@ -411,7 +428,7 @@ export function createAppearanceController({getSetting,setSetting,currentUser,su
   function dispose(){closed=true;listeners.clear();if(typeof disposeSettings==='function')disposeSettings();}
   return Object.freeze({contract:APPEARANCE_CONTRACT,listSkins,getState,getAppearanceState,setWorldDefault,setUserOverride,
     listSliders:listOverrideSliders,getAdjustments,getOverrides:()=>getState().overrides,getWorldOverrides:()=>getState().worldOverrides,setOverrides,setOverride,resetOverride,resetOverrides,setWorldOverrides,resetWorldOverrides,exportPreset,importPreset,
-    listSizes:()=>listSizes(getState().size),listModes:()=>listModes(getState().mode),setMode,setSize,setChat,setCompactPause,setPlayerSidebarTabs,migrateSidebarTabs,setPlayerHandoutsOnly,setPlayersFolderOnly,...flagSetters,setPlayerDockCorner,setAutoCollapseSeconds,applyTo,subscribe,refresh:emit,noteChange,dispose});
+    listSizes:()=>listSizes(getState().size),listModes:()=>listModes(getState().mode),setMode,setSize,setChat,setCompactPause,setPlayerSidebarTabs,migrateSidebarTabs,restoreStandardDefault,setPlayerHandoutsOnly,setPlayersFolderOnly,...flagSetters,setPlayerDockCorner,setAutoCollapseSeconds,applyTo,subscribe,refresh:emit,noteChange,dispose});
 }
 
 /** Foundry is the only settings authority. No client-storage or unregistered namespaces. */
@@ -426,7 +443,7 @@ export function registerAppearanceSettings({game,namespace,onSettingChange=()=>{
     default:'',onChange:(value,options,userId)=>onSettingChange(USER_SKIN_KEY,value,typeof userId==='string'?userId:options?.userId)
   });
   game.settings.register(namespace,MODE_KEY,{
-    name:'Ashen Gate light or dark',hint:'Light, Dark, or Match system, on this device only.',
+    name:'Ashen Gate light or dark',hint:'Light, Dark, or Match system (Standard stays dark), on this device only.',
     scope:'client',config:false,type:String,choices:{system:'Match system',light:'Light',dark:'Dark'},
     default:DEFAULT_MODE,onChange:value=>onSettingChange(MODE_KEY,value)
   });
@@ -492,6 +509,10 @@ export function registerAppearanceSettings({game,namespace,onSettingChange=()=>{
   game.settings.register(namespace,PLAYERS_FOLDER_KEY,{
     name:'Show players only the Players folder in the Actors tab',hint:'Players see only the Actors inside a folder named Players (and its subfolders) in the Actors tab. Every other Actor and folder is hidden from the list. If no folder has that name, the list is empty. Only the list changes: Actor access is unchanged, and the Ashen Gate buttons in the Actors tab, character sheets and links still work. GMs always see everything.',
     scope:'world',config:false,restricted:true,type:Boolean,default:DEFAULT_PLAYERS_FOLDER,onChange:value=>onSettingChange(PLAYERS_FOLDER_KEY,value)
+  });
+  // 0.119.0: the one-time return to Standard has run (registered last so the existing order stays).
+  game.settings.register(namespace,STANDARD_RESTORED_KEY,{
+    name:'Ashen Gate: world look returned to Standard',scope:'world',config:false,restricted:true,type:Boolean,default:false
   });
 }
 export function makeFoundryAppearanceController({game,namespace}){

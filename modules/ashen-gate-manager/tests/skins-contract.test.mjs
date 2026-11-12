@@ -68,7 +68,7 @@ for(const data of SKIN_DATA){
   test(`${id}: data-ag-scheme and tokens follow Light, Dark and Match system`,()=>{
     const attrs=(mode,system)=>{const d={},v=new Map();mk(id,'',mode,system).applyTo({style:{setProperty:(k,x)=>v.set(k,x)},dataset:d});return {d,v};};
     assert.equal(attrs('light','dark').d.agScheme,'light');assert.equal(attrs('dark','light').d.agScheme,'dark');
-    assert.equal(attrs('system','dark').d.agScheme,'dark');assert.equal(attrs('system','light').d.agScheme,'light');
+    assert.equal(attrs('system','dark').d.agScheme,data.base?data.defaultMode:'dark');assert.equal(attrs('system','light').d.agScheme,data.base?data.defaultMode:'light','0.119.0: the base skin (Standard) keeps its own mode under Match system; the others follow the computer');
     assert.equal(attrs('system',null).d.agScheme,data.defaultMode,'no system answer: the skin default mode');
     assert.equal(attrs('light',null).v.get('--ag-surface'),data.modes.light.surface);assert.equal(attrs('dark',null).v.get('--ag-surface'),data.modes.dark.surface);
     assert.equal(attrs('light',null).d.agSkin,id);

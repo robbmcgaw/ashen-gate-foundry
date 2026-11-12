@@ -5172,6 +5172,8 @@ Hooks.once("ready",()=>{
       }});
     }catch(error){console.warn(`[${MODULE_ID}] Dock settings host not registered`,error);}
   }
+  // 0.119.0: once per world, the world look goes back to Standard (the original Ashen Gate look); the GM is told once. Only the active GM writes.
+  if(game.user?.isGM&&(game.users?.activeGM?.isSelf??true))void appearanceController.restoreStandardDefault?.().then(r=>{if(r?.changed)ui.notifications?.info('Ashen Gate: the world look is Standard again (warm gold on charcoal). Your sliders and switches are kept. Pick another skin for the world in My Appearance if you want one.');}).catch?.(error=>console.warn(`[${MODULE_ID}] World look not returned to Standard`,error));
   if(!dockOwns){
     // 0.84.0: copy the old Journals / Compendiums / Chat-only settings into the tab checklist once (GM only; writes only the checklist).
     // Until then the old settings are read as a fallback, so players see no change either way. Safe to run on every load.

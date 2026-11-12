@@ -1,3 +1,9 @@
+## 0.119.0 — 2026-11-12
+
+- **The original look is the default again, for everyone.** Standard (warm gold on charcoal, the look from before the skins) now stays dark under **Match system**, like the original, which had no light mode; only choosing **Light** gives its parchment look. Other skins still follow the computer.
+- **The world look returns to Standard once.** A world that saved another skin (Tiles was the default for a while) is set back to Standard the first time the GM loads it, with one notice. A skin you pick for the world afterwards is kept, and each person's own skin choice is untouched.
+- Every My Appearance slider and switch works on Standard as before.
+
 ## 0.118.3 — 2026-11-09
 
 - **Help rewritten.** Short sections named after what you do, with steps as lists and the same names as the buttons on screen. Players see only their own steps; GM-only parts are marked or left out of the player version, and the how-it-works detail is at the end.

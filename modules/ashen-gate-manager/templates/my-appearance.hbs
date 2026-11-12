@@ -13,7 +13,7 @@
         <div class="ag-field" data-ag-mode-field="my">
           <span id="ag-mode-label-my">Light or dark</span>
           <div><div class="ag-segmented" role="radiogroup" aria-labelledby="ag-mode-label-my" aria-describedby="ag-mode-hint-my" data-ag-mode-picker="my">{{#each modes}}<button type="button" role="radio" aria-checked="{{#if selected}}true{{else}}false{{/if}}" tabindex="{{#if selected}}0{{else}}-1{{/if}}" class="{{#if selected}}is-selected{{/if}}" data-ag-mode-value="{{id}}">{{label}}</button>{{/each}}</div></div>
-          <small id="ag-mode-hint-my" class="ag-field__hint">Each skin has a light and a dark look. Match system follows your computer. Saved on this device and applied at once. Showing now: <strong data-ap-current-mode>{{schemeLabel}}</strong>.</small>
+          <small id="ag-mode-hint-my" class="ag-field__hint">Each skin has a light and a dark look. Match system follows your computer, except Standard, which stays dark like the original look (choose Light for its parchment look). Saved on this device and applied at once. Showing now: <strong data-ap-current-mode>{{schemeLabel}}</strong>.</small>
         </div>
         <div class="agm-skin-picker" role="radiogroup" aria-label="My appearance" data-ag-skin-picker="my">
           <button type="button" role="radio" class="agm-skin-card agm-skin-card--inherit{{#if isInherit}} is-selected{{/if}}" aria-checked="{{#if isInherit}}true{{else}}false{{/if}}" tabindex="{{#if isInherit}}0{{else}}-1{{/if}}" data-ag-skin-value="" aria-describedby="ag-skin-inherit-desc">
