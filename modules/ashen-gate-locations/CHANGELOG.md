@@ -1,3 +1,14 @@
+## 0.61.0 — 2026-11-12
+
+- **Travel: show the scene when the party arrives.** After **Take Action** moves the party to a place with linked scenes, Today shows *The party reached <place>* with **Show scene to everyone…** (choose a scene if there are several, then confirm *Show <scene> to everyone?*) and **View scene** (only you). Nothing happens until you click. Showing a scene also marks that place Active, as activating any linked scene does.
+- **Travel: check for an encounter.** The Action preview has **Check for an encounter**: it opens the encounter table for the place (its own, or the nearest Region's). Tick *Roll it* to roll it in chat for GMs only. Tick *Record an encounter on the journal card* to add *Encounter*; players read only the words you type under it.
+- **Travel: Reveal here….** The Action preview lists the hidden and unidentified places inside the place, or linked to it. Pick *Unidentified* or *Revealed* for each. **Take Action** reveals and publishes them as the Codex's Reveal does, and the Pathfinder's picker updates.
+- **Travel: Scout can look for something.** Scout has an optional **Looking for**: a place on the Travel list (players see the name they already know) or a goal from a party quest when Quest Log is on. The Pathfinder can choose it on their Scout card, and you can change it in the preview. The journal says *Scouted for <name>*.
+- **Travel: Roll today's weather.** Before **Start the day**, the draft can roll the Region's weather table. The result shows in the draft only, never in chat, and the levers stay as you set them.
+- **Travel > Settings: Roll tables for Travel.** Pick each place's encounter table and each Region's weather table from the tables already linked to it. Changes apply at once.
+- **Travel: a chat card per action.** With *Announce actions in chat* on, each action posts a short card: the action, the place as players see it, the cost, the actions left and what you wrote. Before, it posted one line.
+- **Travel: "Nothing was changed" is always true.** If a player's request reaches you after their 15 seconds are up, it is ignored instead of being added late. A request that arrives twice counts once. Take Action on an old copy of a request (the player asked again) is refused.
+
 ## 0.60.0 — 2026-11-10
 
 - **View scene.** The button and menu item that opens a place's scene for you alone is now called **View scene** (**View scene…** when there are several to choose from). This covers the location card, the button under a place's name, the right-click menus, the chooser (*View which scene?*), Player Preview and Linked Scenes. Its tooltip says the party doesn't move, and the per-scene tick box reads *Players can view this scene*. The Travel tab keeps the name Travel.
