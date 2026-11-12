@@ -248,6 +248,11 @@ export class DowntimeApp extends Base {
       case 'req-resolve': await this.gm.resolve(data.id); return this.redraw();
       case 'req-roll': await this.gm.roll(data.id); return this.redraw();
       case 'req-reroll': await this.gm.reroll(data.id); return this.redraw();
+      // N7: the result step on the row (the same GM actions as in Write result…)
+      case 'req-craft': await this.gm.craftNow(data.id); return this.redraw();
+      case 'req-recipe': await this.gm.giveRecipe(data.id); return this.redraw();
+      case 'req-xp': await this.gm.awardXp(data.id); return this.redraw();
+      case 'req-spell': await this.gm.addSpell(data.id); return this.redraw();
       case 'char-lock': await this.gm.lock(data.id); return this.redraw();
       case 'char-unlock': await this.gm.unlock(data.id); return this.redraw();
       case 'log-clear': await this.gm.clearLog(); return this.redraw();

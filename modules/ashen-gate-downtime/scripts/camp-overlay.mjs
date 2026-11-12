@@ -491,6 +491,10 @@ export class CampOverlay {
       case 'req-resolve': await this.gm.resolve(data.id); return this.render();
       case 'req-roll': await this.gm.roll(data.id); return this.render();
       case 'req-reroll': await this.gm.reroll(data.id); return this.render();
+      case 'req-craft': await this.gm.craftNow(data.id); return this.render();
+      case 'req-recipe': await this.gm.giveRecipe(data.id); return this.render();
+      case 'req-xp': await this.gm.awardXp(data.id); return this.render();
+      case 'req-spell': await this.gm.addSpell(data.id); return this.render();
       case 'camp-bring': await this.gm.bringToCamp(); return this.render();
       case 'release': await this.gm.release(); return this.render();
       case 'deliver': await this.gm.deliver(); return this.render();

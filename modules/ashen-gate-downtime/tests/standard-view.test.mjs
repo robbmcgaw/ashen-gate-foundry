@@ -228,3 +228,57 @@ test('N4: a scroll request whose spell is already on the sheet stays from the sc
   await t.gm.service.addSpell(r.id);
   await assert.rejects(t.gm.service.adjust(r.id, {useScroll: false}), /already on the sheet/);
 });
+
+// ---------- N7: the result step on the row ----------
+test('N7: the Requests tab and the camp drawer show the result step on the row; the buttons run the same GM actions; players never get them', async () => {
+  const calls = [];
+  const src = {...sources(), async craft(a, id) { calls.push(['craft', a, id]); return {ok: true, message: '[TEST] Crafted.'}; }, async awardXp(a, p, n) { calls.push(['xp', a, p, n]); return {ok: true, message: 'XP.'}; },
+    professionRecipes: () => [{id: 'REC-ELIXIR', name: '[TEST] Elixir', tier: 'Apprentice'}], async giveRecipe(a, id) { calls.push(['give', a, id]); return {ok: true, message: 'Given.'}; },
+    async addSpell(a, u) { calls.push(['spell', a, u]); return {ok: true, message: 'Added.'}; }, async hasScroll() { return {ok: true, message: ''}; }, async useScroll(a, id) { calls.push(['scroll', a, id]); return {ok: true, message: 'Used.'}; }};
+  const t = await presented(makeTable({sources: src}));
+  const craft = await t.p2.service.request({actorId: 'A2', activityId: 'DT-ACT-CRAFTING', start: 4, recipeId: 'REC-ROPE'});
+  const research = await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-RESEARCH', start: 1, professionId: 'PROF-ALCHEMY'});
+  const scroll = await t.p2.service.request({actorId: 'A2', activityId: 'DT-ACT-SCRIBING', start: 1, spellUuid: 'C.s.3', useScroll: true});
+  const app = appFor(t.gm);
+  app.tab = 'requests';
+  let html = await app._renderHTML();
+  assert.doesNotMatch(html, /data-action="req-craft"/, 'nothing before approval');
+  await t.gm.service.approve(craft.id, {});
+  await t.gm.service.approve(research.id, {dc: 12});
+  await t.gm.service.approve(scroll.id, {});
+  html = await app._renderHTML();
+  assert.match(html, /data-action="req-craft" data-id="[^"]+"[^>]*aria-label="Craft \[TEST\] Rope for \[TEST\] Bram">Craft now…/);
+  assert.match(html, /data-action="req-xp"[^>]*>Award XP…/);
+  assert.doesNotMatch(html, /data-action="req-recipe"/, 'Give recipe… waits for a success');
+  assert.match(html, /data-action="req-spell"[^>]*aria-label="Add \[TEST\] Blaze to \[TEST\] Bram">Add spell to sheet…/, 'with a scroll there is no check to wait for');
+  // Press them on the row.
+  answers = [true];
+  await app.dispatch('req-craft', {id: craft.id});
+  answers = [{amount: '2'}];
+  await app.dispatch('req-xp', {id: research.id});
+  answers = [true];
+  await app.dispatch('req-spell', {id: scroll.id});
+  assert.deepEqual(calls, [['craft', 'A2', 'REC-ROPE'], ['xp', 'A1', 'PROF-ALCHEMY', 2], ['spell', 'A2', 'C.s.3'], ['scroll', 'A2', 'S1']]);
+  html = await app._renderHTML();
+  assert.doesNotMatch(html, /data-action="req-(craft|xp|spell)"/, 'each step is done once');
+  assert.match(html, /Crafted/); assert.match(html, /2 XP awarded/); assert.match(html, /Spell added, scroll used/);
+  // A success opens Give recipe… on the row; it stays there after the result is written, until release.
+  await t.p1.service.roll(research.id);
+  await t.gm.service.resolve(research.id, {text: '[TEST] Found it.'});
+  html = await app._renderHTML();
+  assert.match(html, /data-action="req-recipe"[^>]*aria-label="Give a \[TEST\] Alchemy recipe to \[TEST\] Mira">Give recipe…/);
+  answers = [{recipeId: 'REC-ELIXIR'}];
+  await app.dispatch('req-recipe', {id: research.id});
+  assert.deepEqual(calls.at(-1), ['give', 'A1', 'REC-ELIXIR']);
+  // The camp drawer shows the same buttons.
+  const {CampOverlay} = await import('../scripts/camp-overlay.mjs');
+  const fresh = await t.p2.service.request({actorId: 'A2', activityId: 'DT-ACT-CRAFTING', start: 5, recipeId: 'REC-ROPE'});
+  await t.gm.service.approve(fresh.id, {});
+  const camp = new CampOverlay({service: t.gm.service, plan: {drafts: [], actorId: null}, env: {game: {user: t.gm.user}, ui: {notifications: {info() {}, warn() {}, error() {}}}}});
+  await camp.dispatch('drawer');
+  assert.match(camp.html(), /data-action="req-craft" data-id="[^"]+"/);
+  // A player's window and camp never carry the step, even for their own request.
+  const p = appFor(t.p1);
+  assert.doesNotMatch(await p._renderHTML(), /data-action="req-(craft|recipe|xp|spell)"/);
+  await assert.rejects(t.p1.service.craftNow(fresh.id), /Only the GM/);
+});

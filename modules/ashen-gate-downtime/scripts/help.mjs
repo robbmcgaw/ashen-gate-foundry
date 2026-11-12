@@ -97,6 +97,7 @@ export const helpHtml = () => `<div class="agdt-help">
 <ul><li><strong>Approve…</strong> or <strong>Decline…</strong> a waiting request.</li>
 <li><strong>Adjust…</strong> changes an approved request: days, gold, who pays, notes.</li>
 <li><strong>Write result…</strong> once it has happened: the text, optional gold and items. Drag items in or search the world's items; untick one to leave it out. <strong>Edit result…</strong> changes it until you release it.</li>
+<li><strong>Craft now…</strong>, <strong>Give recipe…</strong>, <strong>Award XP…</strong> and <strong>Add spell to sheet…</strong> are on the request's row too (and in the camp's Requests), as soon as each can be done, so you can do them during the week. The row says what is done.</li>
 <li><strong>Approve…</strong> shows what the payer holds next to the gold cost.</li>
 <li><strong>Write result…</strong> has <strong>Charge the cost</strong>, ticked. Untick it to let this request's cost go.</li>
 <li><strong>Release results</strong> shows each player their result, gives the items and gold, and takes each cost once: from the character's coins (with change) or the party fund (needs Ashen Gate | Party Fund). <strong>The GM decides who pays</strong> takes nothing. Until then only you can read results.</li>

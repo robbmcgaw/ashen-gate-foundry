@@ -154,6 +154,28 @@ export function checkButtons(r, {gm, mk = btn} = {}) {
   return (r.check.canRoll ? mk('req-roll', 'Roll…', {kind: 'sm', data: {id: r.id}, aria: `Roll the check of ${who}`}) : '')
     + (gm && r.check.total !== null && !r.check.reroll ? mk('req-reroll', 'Allow a re-roll…', {kind: 'sm', data: {id: r.id}, aria: `Allow a re-roll for ${who}`}) : '');
 }
+/**
+ * N7: the result step of a standard activity on the request's row (Requests tab and the camp drawer), so the GM can do it as the week
+ * goes: only the steps that can be done now (Craft now…, Give recipe… after a success, Award XP…, Add spell to sheet… after a success or
+ * with a scroll, Use up the scroll…). The same GM actions and service checks as in Write result…. GM request views only (they carry actions).
+ */
+export function stepButtons(r, {mk = btn} = {}) {
+  const a = r.actions;
+  if (!a || !(r.status === 'approved' || (r.status === 'resolved' && !r.released))) return '';
+  const who = r.actorName, out = [];
+  if (r.recipeId && !a.crafted) out.push(mk('req-craft', 'Craft now…', {kind: 'sm', data: {id: r.id}, aria: `Craft ${r.what} for ${who}`}));
+  if (r.professionId && !a.recipe && r.check?.success === true) out.push(mk('req-recipe', 'Give recipe…', {kind: 'sm', data: {id: r.id}, aria: `Give a ${r.profession} recipe to ${who}`}));
+  if (r.professionId && !a.xp) out.push(mk('req-xp', 'Award XP…', {kind: 'sm', data: {id: r.id}, aria: `Award ${r.profession} XP to ${who}`}));
+  if (r.spellUuid && a.spell && r.useScroll && !a.scroll) out.push(mk('req-spell', 'Use up the scroll…', {kind: 'sm', data: {id: r.id}, aria: `Use up the spell scroll of ${r.spell} for ${who}`}));
+  else if (r.spellUuid && !a.spell && (r.useScroll || r.check?.success === true)) out.push(mk('req-spell', 'Add spell to sheet…', {kind: 'sm', data: {id: r.id}, aria: `Add ${r.spell} to ${who}`}));
+  return out.join('');
+}
+/** What the GM already did on the result step, in words for the row ("Crafted · 2 XP awarded"). */
+export function stepDoneText(r) {
+  const a = r.actions ?? {};
+  return [a.crafted ? 'Crafted' : '', a.recipe ? `Recipe given: ${a.recipe}` : '', a.xp ? `${a.xp} XP awarded` : '', a.spell ? (a.scroll ? 'Spell added, scroll used' : 'Spell added') : ''].filter(Boolean).join(' · ');
+}
+
 function planForm(c, character) {
   const act = c.model.offered.find(a => a.id === c.form.activityId);
   const free = freeSlots(character, c.drafts);
@@ -295,11 +317,11 @@ export const periodHtml = c => (c.model.period ? periodActive(c) : periodSetup(c
 
 // ---------- Requests (GM) ----------
 function requestRow(r) {
-  const detail = [r.spell ? `${r.spell}, level ${r.level}` : '', r.what, r.effort ? `${EFFORT_LABELS[r.effort]} effort` : '', standardDetail(r), r.details].filter(Boolean).join(' · ');
+  const detail = [r.spell ? `${r.spell}, level ${r.level}` : '', r.what, r.effort ? `${EFFORT_LABELS[r.effort]} effort` : '', standardDetail(r), stepDoneText(r), r.details].filter(Boolean).join(' · ');
   const actions = r.status === 'pending'
     ? btn('req-approve', 'Approve…', {kind: 'sm', data: {id: r.id}, aria: `Approve ${r.name} for ${r.actorName}`}) + btn('req-reject', 'Decline…', {kind: 'sm', data: {id: r.id}, aria: `Decline ${r.name} for ${r.actorName}`})
-    : r.status === 'resolved' ? btn('req-resolve', 'Edit result…', {kind: 'sm', data: {id: r.id}, aria: `Edit the result of ${r.name} for ${r.actorName}`})
-    : checkButtons(r, {gm: true}) + btn('req-resolve', 'Write result…', {kind: 'sm', data: {id: r.id}, aria: `Write the result of ${r.name} for ${r.actorName}`}) + btn('req-adjust', 'Adjust…', {kind: 'sm', data: {id: r.id}, aria: `Adjust ${r.name} for ${r.actorName}`});
+    : r.status === 'resolved' ? stepButtons(r) + btn('req-resolve', 'Edit result…', {kind: 'sm', data: {id: r.id}, aria: `Edit the result of ${r.name} for ${r.actorName}`})
+    : checkButtons(r, {gm: true}) + stepButtons(r) + btn('req-resolve', 'Write result…', {kind: 'sm', data: {id: r.id}, aria: `Write the result of ${r.name} for ${r.actorName}`}) + btn('req-adjust', 'Adjust…', {kind: 'sm', data: {id: r.id}, aria: `Adjust ${r.name} for ${r.actorName}`});
   return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(r.actorName)}: ${esc(r.name)} (${esc(r.range)})</span>
     <span class="ag-row__meta">${statusBadge(r)} ${esc(r.status !== 'pending' && (r.gold === null || r.gold === undefined) ? 'No gold cost' : goldText(r.gold, r.payLabel))}${detail ? ` · ${esc(detail)}` : ''}</span>${attachedHtml(r.outcome, r.cost)}</span><span class="ag-row__end">${actions}</span></li>`;
 }
