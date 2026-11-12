@@ -196,6 +196,15 @@ export function createService(deps) {
   };
   const approve = write((id, adj) => mutate((s, e) => ops.approveRequest(s, id, withManual(id, adj), e)).then(r => clone(r)));
   const adjust = write((id, adj) => mutate((s, e) => ops.adjustRequest(s, id, withManual(id, adj), e)).then(r => clone(r)));
+  /**
+   * GM: true when a Scribing request that uses the character's scroll can no longer find it (N4), so Approve…/Adjust… can offer
+   * Scribe with a check instead. False when it is there, the spell is already on the sheet, or it cannot be told.
+   */
+  const scrollGone = guard(async id => {
+    const r = freshRequest(id);
+    if (!(r.inputs?.useScroll === true && r.inputs.scrollId) || r.actions?.spell || typeof deps.sources?.hasScroll !== 'function') return false;
+    try { return (await deps.sources.hasScroll(r.actorId, r.inputs.scrollId))?.ok === false; } catch { return false; }
+  });
   /** GM: whether this request's check is decided by hand (Research with no check to roll, decided or not yet). */
   const decidesByHand = id => {
     let r = null;
@@ -561,7 +570,7 @@ export function createService(deps) {
     request, cancel, announce, charge, options, roll, checkChoices, standardAvailable: () => typeof deps.sources?.options === 'function',
     /** True when this client may change Downtime: a player (through the GM), or the GM client that writes. */
     canWrite: () => !gm() || typeof deps.isPrimaryGM !== 'function' || deps.isPrimaryGM() !== false,
-    lockCharacter, unlockCharacter, clearLog, bringToCamp, allowReroll, craftNow, recipeChoices, giveRecipe, awardXp, addSpell,
+    lockCharacter, unlockCharacter, clearLog, bringToCamp, allowReroll, scrollGone, craftNow, recipeChoices, giveRecipe, awardXp, addSpell,
     gmConfig, saveConfig, seedLibrary, saveActivity, deleteActivity, previewImport, applyImport,
     createPeriod, updatePeriod, presentPeriod, setCampOpen, closePeriod, approve, adjust, reject, resolve, release, deliver, waiveCost, costPreview, payerNote, decideCheck, decidesByHand, lastDelivery: guard(async () => structuredClone(lastReport)), listRequests,
     candidates: () => deps.candidates(), labels: {pay: PAY_LABELS}, contract: CONTRACT, countLabel,

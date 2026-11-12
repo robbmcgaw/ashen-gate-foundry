@@ -62,7 +62,9 @@ export const helpHtml = () => `<div class="agdt-help">
 <ul><li>Pick a spell, grouped by level. Listed: spells on your class lists, at a level you can cast, not on the character yet, that fit the days left. No cantrips.</li>
 <li>Time and gold per spell level come from GM Setup (default 1 day and 50 gp).</li>
 <li>The check is Arcana: DC 10 at level 1, plus 2 per level above. Roll it with <strong>Roll…</strong>, like Research.</li>
+<li>A spell already in your plan, or already asked for in this downtime, is not listed again. After a failed check you can ask for it again.</li>
 <li>Carrying a spell scroll of that spell? Tick <strong>Use my scroll</strong> to skip the check. It costs the same days and gold.</li>
+<li><strong>GM:</strong> if that scroll is gone when you approve or adjust, tick <strong>Scribe with a check instead</strong>: an Arcana check replaces the scroll, for the same days and gold.</li>
 <li>A failed check still spends the gold. <strong>GM:</strong> untick <strong>Charge the cost</strong> in <strong>Write result…</strong> to let it go.</li>
 <li><strong>GM:</strong> you can change the time and the DC when you approve.</li>
 <li><strong>GM:</strong> after a success (or with the scroll), <strong>Add spell to sheet…</strong> in <strong>Write result…</strong> copies the spell onto the character and uses up the scroll.</li></ul></details>

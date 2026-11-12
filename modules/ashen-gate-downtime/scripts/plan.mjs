@@ -35,6 +35,7 @@ export function checkPlanEntry({character, offered, drafts, form, settings, max,
   for (let n = start; n < start + c.span; n++) if (!free.has(n)) return {ok: false, error: n > character.total ? `It needs ${countLabel(c.span, unit)} from ${unit} ${start}, but the period ends at ${unit} ${character.total}.` : `${unit[0].toUpperCase()}${unit.slice(1)} ${n} is not free.`};
   if (max !== null && max !== undefined && character.requests.filter(r => ['pending', 'approved', 'resolved'].includes(r.status)).length + draftsOf(character, drafts).length >= max) return {ok: false, error: `This downtime allows ${max} ${max === 1 ? 'activity' : 'activities'} each.`};
   const std = ctx && ctx.kind === activity.kind && ctx.mode !== 'free';
+  if (std && activity.kind === 'scribing' && draftsOf(character, drafts).some(d => d.spellUuid && d.spellUuid === c.inputs.spellUuid)) return {ok: false, error: `${c.inputs.spell} is already in your plan.`};
   const extra = !std ? {} : activity.kind === 'crafting' ? {recipeId: c.inputs.recipeId, what: c.inputs.what, effort: c.effort}
     : activity.kind === 'research' ? {professionId: c.inputs.professionId, profession: c.inputs.profession}
     : {spellUuid: c.inputs.spellUuid, spell: c.inputs.spell, level: c.inputs.level, useScroll: c.inputs.useScroll};

@@ -98,7 +98,9 @@ function standardInputs(c, character, act, ctx, {pick, unit, offered, free}) {
       ${span > run ? notice('info', `Research takes ${countLabel(span, unit)} in a row, and fewer are free.`) : ''}
       ${notes(`Say what you look into. The GM sets the DC when approving; then you roll your profession's check. ${goldText(act.gold, act.payLabel)}.`)}`;
   }
-  const list = (ctx.spells ?? []).filter(s => s.level * sc.slotsPerLevel <= run), sel = list.find(s => s.uuid === f.spellUuid);
+  // N4: a spell already in this character's plan is not offered again (the GM's client leaves out the ones already asked for).
+  const planned = new Set(draftsOf(character, c.drafts).map(d => d.spellUuid).filter(Boolean));
+  const list = (ctx.spells ?? []).filter(s => s.level * sc.slotsPerLevel <= run && !planned.has(s.uuid)), sel = list.find(s => s.uuid === f.spellUuid);
   const groups = [...new Set(list.map(s => s.level))].map(l => `<optgroup label="Level ${l}">${options(list.filter(s => s.level === l).map(s => [s.uuid, s.name]), f.spellUuid)}</optgroup>`).join('');
   const useScroll = Boolean(sel?.scrollId) && (f.useScroll === true || f.useScroll === 'true');
   const hint = sel ? `Takes ${countLabel(sel.level * sc.slotsPerLevel, unit)} and ${sel.level * sc.goldPerLevel} gp. ${useScroll ? 'With your scroll there is no check; the scroll is used up.' : `Arcana check, DC ${scribingDC(sel.level)} unless the GM changes it.`}` : 'Choose a spell to see the time, gold and check.';

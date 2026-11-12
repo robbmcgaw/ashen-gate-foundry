@@ -166,3 +166,65 @@ test('F3: the GM adds an activity for a locked character from the Downtime tab, 
   assert.doesNotMatch(ph, /<option value="DT-ACT-TEST-WARDENS"/);
   await assert.rejects(t.p2.service.request({actorId: 'A2', activityId: SECRET.id, start: 5, span: 2}), /not available|locked/);
 });
+
+// ---------- N4: Scribing tidy-ups ----------
+test('N4: a spell already planned or asked for is not offered again; a second plan entry of it is refused', async () => {
+  const t = await presented(makeTable({sources: sources()}));
+  const {checkPlanEntry} = await import('../scripts/plan.mjs');
+  const app = appFor(t.p1);
+  app.planForm.activityId = 'DT-ACT-SCRIBING';
+  await app._renderHTML(); await tick();
+  const ctx = await t.p1.service.options('A1', 'DT-ACT-SCRIBING');
+  const m = t.p1.service.model(), ch = m.characters.find(c => c.actorId === 'A1');
+  const form = {activityId: 'DT-ACT-SCRIBING', start: '1', spellUuid: 'C.s.2', details: ''};
+  const first = checkPlanEntry({character: ch, offered: m.offered, drafts: [], form, settings: m.settings, max: null, ctx});
+  assert.equal(first.ok, true);
+  app.drafts.push(first.entry);
+  const again = checkPlanEntry({character: ch, offered: m.offered, drafts: app.drafts, form: {...form, start: '2'}, settings: m.settings, max: null, ctx});
+  assert.deepEqual(again, {ok: false, error: '[TEST] Ward is already in your plan.'});
+  const html = await app._renderHTML();
+  assert.doesNotMatch(html, /<option value="C\.s\.2"/, 'the planned spell is not in the list');
+  assert.match(html, /<option value="C\.s\.3"/);
+  // Sent and live on the GM's side: the GM's client leaves it out for this character only.
+  await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-SCRIBING', start: 1, spellUuid: 'C.s.2'});
+  assert.deepEqual((await t.p1.service.options('A1', 'DT-ACT-SCRIBING')).spells.map(s => s.uuid), ['C.s.3']);
+  assert.deepEqual((await t.p2.service.options('A2', 'DT-ACT-SCRIBING')).spells.map(s => s.uuid), ['C.s.2', 'C.s.3']);
+});
+
+test('N4: when a scroll request\'s scroll is gone, Approve… and Adjust… offer Scribe with a check instead (useScroll off, default Arcana DC)', async () => {
+  const src = {...sources(), here: true, async hasScroll() { return src.here ? {ok: true, message: ''} : {ok: false, message: 'gone'}; }};
+  const t = await presented(makeTable({sources: src}));
+  const gm = createGmActions({service: t.gm.service, notify: () => {}});
+  const r = await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-SCRIBING', start: 1, spellUuid: 'C.s.3', useScroll: true});
+  assert.equal(await t.gm.service.scrollGone(r.id), false, 'the scroll is still there');
+  await assert.rejects(t.p1.service.scrollGone(r.id), /Only the GM/);
+  answers = [o => { assert.doesNotMatch(o.content, /Scribe with a check instead/); return null; }];
+  assert.equal(await gm.approve(r.id), false);
+  src.here = false;
+  assert.equal(await t.gm.service.scrollGone(r.id), true);
+  // Left unticked: approved from the scroll as asked.
+  answers = [o => { assert.match(o.content, /Scribe with a check instead/); assert.match(o.content, /no longer in \[TEST\] Mira&#39;s inventory/); return {dc: '14', start: '1', span: '3', gold: '150', pay_source: 'character', reply: '', gm_note: ''}; }];
+  assert.equal(await gm.approve(r.id), true);
+  const stored = () => Object.values(t.settings.state.periods)[0].requests[r.id];
+  assert.deepEqual([stored().status, stored().inputs.useScroll, stored().check ?? null], ['approved', true, null]);
+  // Adjust… ticked: an Arcana check at the default DC replaces the scroll; the player can roll.
+  answers = [o => ({scribeCheck: ['1'], dc: '14', start: '1', span: '3', gold: '150', pay_source: 'character', reply: '', gm_note: ''})];
+  assert.equal(await gm.approve(r.id, true), true);
+  assert.deepEqual([stored().inputs.useScroll, stored().inputs.scrollId, stored().check.kind, stored().check.dc], [false, null, 'scribing', 14]);
+  const mine = t.p1.service.model().characters[0].requests.find(x => x.id === r.id);
+  assert.deepEqual([mine.useScroll, mine.check.canRoll], [false, true]);
+  assert.ok(t.p1.service.model().log.some(e => /will use an Arcana check instead of the scroll/.test(e.text)));
+  assert.equal(await t.gm.service.scrollGone(r.id), false, 'no scroll any more, nothing to offer');
+  // The data layer: only to a check, never back to a scroll, and a player cannot do it.
+  await assert.rejects(t.gm.service.adjust(r.id, {useScroll: true}), /only be changed to scribe with a check/);
+  await assert.rejects(t.p1.service.adjust(r.id, {useScroll: false}), /Only the GM/);
+});
+
+test('N4: a scroll request whose spell is already on the sheet stays from the scroll', async () => {
+  const src = {...sources(), async hasScroll() { return {ok: true, message: ''}; }, async addSpell() { return {ok: true, message: 'Added.'}; }, async useScroll() { return {ok: false, message: 'The scroll is no longer in the inventory.'}; }};
+  const t = await presented(makeTable({sources: src}));
+  const r = await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-SCRIBING', start: 1, spellUuid: 'C.s.3', useScroll: true});
+  await t.gm.service.approve(r.id, {});
+  await t.gm.service.addSpell(r.id);
+  await assert.rejects(t.gm.service.adjust(r.id, {useScroll: false}), /already on the sheet/);
+});

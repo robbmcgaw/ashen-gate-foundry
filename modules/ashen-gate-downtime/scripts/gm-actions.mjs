@@ -27,12 +27,19 @@ export function createGmActions({service, notify = () => {}, openOutcome = null}
     const holds = await Promise.resolve(payerNote(id)).catch(() => '');
     // Research whose profession has no check in the Ledger (or an older Ledger): no DC to set, the GM decides the result (Robb Q6).
     const byHand = r.needsCheck === 'research' && !(service.checkChoices?.(id)?.options?.length > 0);
+    // N4: the scroll this Scribing request uses is gone: offer to scribe with an Arcana check instead (the GM's choice; nothing changes unticked).
+    const gone = r.useScroll ? await Promise.resolve(service.scrollGone?.(id)).catch(() => false) === true : false;
     let error = '';
     for (;;) {
       const dcDefault = r.check?.dc ?? (r.needsCheck === 'scribing' ? scribingDC(r.level) : '');
       const dcField = r.needsCheck && !(adjusting && r.status === 'pending') && !byHand ? [{name: 'dc', label: r.needsCheck === 'scribing' ? 'Arcana check DC' : 'Check DC', type: 'number', value: dcDefault,
         hint: r.needsCheck === 'scribing' ? '10 + 2 for each spell level above 1st. Change it if you like.' : `${r.profession}${r.tier ? ` (${r.tier}, ${r.xp ?? 0} XP when asked)` : ''}. Required: set the DC for this research.`}] : [];
+      const scrollFields = gone ? [
+        {name: 'scribeCheck', label: 'Scribe with a check instead', type: 'checkbox', checked: false, hint: `The spell scroll of ${r.spell} is no longer in ${r.actorName}'s inventory. Tick to scribe it with an Arcana check instead (same time and gold).`},
+        {name: 'dc', label: 'Arcana check DC', type: 'number', value: scribingDC(r.level), hint: 'Used only when you scribe with a check instead. 10 + 2 for each spell level above 1st.'},
+      ] : [];
       const v = await formDialog(`${adjusting ? 'Adjust' : 'Approve'} ${r.name} for ${r.actorName}?`, [
+        ...scrollFields,
         ...dcField,
         {name: 'start', label: `First ${unit}`, type: 'number', value: r.start, hint: byHand ? 'No check: you decide the result. The Profession Ledger names no check for this profession, so there is nothing to roll. Choose Success or Not success in Write result….' : ''},
         {name: 'span', label: `${unit}s it takes`, type: 'number', value: r.span, hint: error || (r.effort === 'extended' || r.level === 0 ? 'The player proposed this. Set the time you allow.' : '')},
@@ -42,7 +49,8 @@ export function createGmActions({service, notify = () => {}, openOutcome = null}
         {name: 'gm_note', label: 'Your private note', type: 'textarea', value: r.gmNote ?? ''},
       ], {ok: adjusting ? 'Save changes' : 'Approve request'});
       if (!v) return false;
-      const adj = {start: Number(v.start), span: Number(v.span), gold: num(v.gold), pay_source: v.pay_source, reply: v.reply ?? '', gm_note: v.gm_note ?? '', ...(dcField.length ? {dc: num(v.dc)} : {})};
+      const toCheck = gone && v.scribeCheck !== undefined && v.scribeCheck !== false;
+      const adj = {start: Number(v.start), span: Number(v.span), gold: num(v.gold), pay_source: v.pay_source, reply: v.reply ?? '', gm_note: v.gm_note ?? '', ...(dcField.length || toCheck ? {dc: num(v.dc)} : {}), ...(toCheck ? {useScroll: false} : {})};
       try { await (adjusting ? service.adjust(id, adj) : service.approve(id, adj)); return true; }
       catch (err) { if (!isRefusal(err)) throw err; error = err.message; }
     }
