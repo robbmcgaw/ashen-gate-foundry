@@ -17,7 +17,7 @@ Everything Shops saved inside Utilities (up to 0.48.1) is read safely and copied
 
 ## Party Fund
 
-A shop can be paid from, and pay into, the party purse while **Ashen Gate | Party Fund** is active. Merchants asks it through its trade api (`purse.trade`, contract `ag-party-fund-trade/1`): the purse, whether players may use it, its coin vote, a queue so two changes never read the same total, and the fund log. Without the Party Fund no purse is offered, characters pay with their own coins, and everything else works unchanged. *Party must accept when a player spends the party purse* follows the Party Fund's coin vote until you save a value of your own in GM Setup.
+A shop can be paid from, and pay into, the party purse while **Ashen Gate | Party Fund** is active. Merchants asks it through its trade api (`purse.trade`, contract `ag-party-fund-trade/1`): the purse, whether players may use it, its coin vote, a queue so two changes never read the same total, and the fund log. A purchase paid from the purse is already one step: the coins and the change are one currency update of the stash (put back if the shop's page can't be updated) and one entry in the Party Fund log, so Merchants does not use the Party Fund's `purse.pay` (that would log the purchase twice and could not give change from the merchant's coins). Without the Party Fund no purse is offered, characters pay with their own coins, and everything else works unchanged. *Party must accept when a player spends the party purse* follows the Party Fund's coin vote until you save a value of your own in GM Setup.
 
 ## Shops (GM)
 

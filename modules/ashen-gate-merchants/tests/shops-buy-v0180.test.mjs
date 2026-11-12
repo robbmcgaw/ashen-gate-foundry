@@ -282,6 +282,24 @@ test('party purse: vote off pays at once and logs stash History; vote on asks th
  assert.equal(sent.some(m=>m.type==='vote-request'),false);assert.equal(pf.log.at(-1).approval,'gm');
  await set('shopPurseVote','off');
 });
+test('a purse purchase with change is one stash update and one fund-log entry; purse.pay/adjust are not used',async()=>{
+ // Merchants already pays the purse atomically: coins and change in one currency update (rolled back if the shop page fails),
+ // one shop-purchase entry. purse.pay would add a second log entry and plans change without the merchant's till, so it stays unused.
+ const pfApi=game.modules.get('ashen-gate-party-fund').api.purse,calls=[];
+ pfApi.pay=async a=>{calls.push(['pay',a]);return {ok:false,error:'bad',message:'not used'};};pfApi.adjust=async a=>{calls.push(['adjust',a]);};
+ const oldPurse=gmRecord(SHOP).purse,oldCoins={...stash.system.currency},realUpdate=stash.update,ups=[];
+ stash.update=async d=>{ups.push(structuredClone(d));return realUpdate(d);};
+ try{
+  pf.enabled=true;await set('shopPurseVote','off');await api.setPurse(SHOP,{cp:0,sp:20,gp:20,pp:0});await restocked();
+  stash.system.currency={cp:0,sp:0,ep:0,gp:0,pp:1};const logged=pf.log.length;
+  const msg=await as(gm,()=>trade.executeBuy({requestId:`pay${++idn}`,shopId:SHOP,lineId:ROPE,quantity:1,actorId:'wren',payFrom:'purse',rev:gmRecord(SHOP).rev},gm));
+  assert.equal(msg,'1 Rope, Hempen (50 ft) added to [TEST] Wren. Paid 1 pp from the party purse, change 9 gp.');
+  assert.equal(ups.length,1,'one stash update');
+  assert.deepEqual(stash.system.currency,{cp:0,sp:0,ep:0,gp:9,pp:0});
+  assert.equal(pf.log.length,logged+1);assert.deepEqual([pf.log.at(-1).kind,pf.log.at(-1).payFrom],['shop-purchase','purse']);
+  assert.deepEqual(calls,[]);
+ }finally{stash.update=realUpdate;stash.system.currency=oldCoins;delete pfApi.pay;delete pfApi.adjust;await api.setPurse(SHOP,oldPurse);await restocked();}
+});
 test('a late GM answer still whispers the buyer the real result',async()=>{
  chat.length=0;await restocked();
  trade.configureTrade({runConsent:async()=>{await new Promise(r=>setTimeout(r,30));return 'approved';}});
