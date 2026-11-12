@@ -60,7 +60,7 @@ export function campView({model, cfg, drafts = []}) {
   const chars = period ? model.characters.map(ch => {
     const p = planned([ch], drafts);
     return {actorId: ch.actorId, name: ch.name, status: ch.status, chips: chipsFor(ch, drafts, {gm, unit: model.unit}),
-      summary: `${p.used} of ${p.total} ${p.total === 1 ? model.unit : `${model.unit}s`} ${gm ? 'taken' : 'planned'} · ${ch.status}`};
+      summary: `${p.used} of ${p.total} ${p.total === 1 ? model.unit : `${model.unit}s`} ${gm ? 'taken' : 'planned'} · ${ch.statusWord ?? ch.status}`};
   }) : [];
   const plan = planned(period ? model.characters : [], drafts);
   const waiting = gm ? model.queue.filter(r => r.status === 'pending').length : 0;

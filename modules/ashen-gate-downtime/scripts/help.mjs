@@ -88,7 +88,8 @@ export const helpHtml = () => `<div class="agdt-help">
 <ul><li>On the Downtime or Period tab, press <strong>Mark as done picking…</strong> next to a character.</li>
 <li>What their player planned but did not send is sent to you (if they are online). The plan is locked for the rest of the downtime.</li>
 <li>The player can no longer add, change, cancel or send activities. You still can.</li>
-<li><strong>Unlock…</strong> reopens the plan.</li></ul></details>
+<li><strong>Unlock…</strong> reopens the plan.</li>
+<li>The Status column reads <strong>Done</strong> once every result is released and every day is used, or the character is marked as done picking. With results in and days still free it reads <strong>Ready · 5 days free</strong>.</li></ul></details>
 
 <details><summary>Requests (GM)</summary>
 <p>Shows only what needs you. Finished requests are in the <strong>Log</strong>.</p>
