@@ -10,6 +10,7 @@ export const helpHtml = () => `<div class="agdt-help">
 <li>Fill in what the activity asks for, then <strong>Add to plan</strong>. An activity can take several days.</li>
 <li><strong>Remove</strong> takes an activity out of the plan before you send it.</li>
 <li><strong>Submit to GM</strong> sends everything in your plan.</li></ol>
+<ul><li>Next to an activity's gold, the form says what your character has (or the party fund, when the party stash pays). Short of it? You can still ask: the GM may let the cost wait.</li></ul>
 <ul><li><strong>Cancel request…</strong> takes back a request the GM has not answered yet.</li>
 <li>You see only your own characters, requests and results.</li>
 <li>If the GM has locked your plan, you can no longer add, change, cancel or send activities.</li></ul></details>

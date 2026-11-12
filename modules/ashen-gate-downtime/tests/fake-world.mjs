@@ -13,8 +13,11 @@ export const ACTORS = {
   A3: {id: 'A3', name: '[TEST] Pip', img: 'p.webp', type: 'character', owners: ['p1']},
 };
 
-/** secondGM: a second, non-primary GM client (gm2). A user whose `active` is false gets no socket messages, like Foundry. */
-export function makeTable({access = true, testPlayers = [], gifts = null, sources = null, secondGM = false} = {}) {
+/**
+ * secondGM: a second, non-primary GM client (gm2). A user whose `active` is false gets no socket messages, like Foundry.
+ * wallet(user): the read-only wallet each client gets (the affordability hint), or none.
+ */
+export function makeTable({access = true, testPlayers = [], gifts = null, sources = null, secondGM = false, wallet = null} = {}) {
   const settings = {state: {}, library: {}, config: {}};
   const users = new Users([gmUser, userP1, userP2, ...(secondGM ? [gmUser2] : [])].map(u => [u.id, {...u}]));
   const chat = [];
@@ -39,6 +42,7 @@ export function makeTable({access = true, testPlayers = [], gifts = null, source
       playerAccessFor: userId => (userId === 'gm1' ? true : access || testPlayers.includes(userId)),
       gifts: user.isGM ? gifts : null,
       ...(sources ? {sources} : {}),
+      ...(wallet ? {wallet: wallet(user)} : {}),
       onRequest: info => c.notices.push(info),
       channel, postChat: async (html, alias, opts = {}) => { chat.push({html, alias, by: user.id, whisper: opts.whisper ?? null}); },
     });

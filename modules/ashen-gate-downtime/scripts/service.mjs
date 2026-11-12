@@ -11,6 +11,7 @@
  *   gifts (optional, GM client): {findItem(line), giveItem(actorId, line, grantKey) -> {already}, payCharacter(actorId, gp), fund: {available(), pay(gp, reason)}},
  *   playerIds() -> [non-GM user ids] (optional: who is told when the camp opens or closes; defaults to the owners of the characters in the downtime)
  *   sources (optional, sources.mjs): the Profession Ledger and dnd5e for the standard activities; without it they take free text
+ *   wallet (optional, any client, read-only): {coins(actorId) -> coins|null, party() -> coins|null}, for the affordability hint while planning
  *   onRequest({requestId, actorName, activityName, pending}) (optional, GM client): a player's request was just written (F4 notice).
  *   isPrimaryGM() (optional, default true): whether this client is the GM client that writes. Only one GM writes Downtime (Robb, Q10):
  *     a second GM's changes are refused with a plain sentence, never routed. primaryGMName() names the GM who writes.
@@ -25,7 +26,7 @@ import {validateActivity, normalizeActivity, planImport, applyPlan} from './sour
 import {STARTER_ACTIVITIES} from './starter.mjs';
 import {buildModel, requestView} from './model.mjs';
 import {deliverRequest, requestOutstanding} from './outcome.mjs';
-import {gpToCp, payerText} from './cost.mjs';
+import {gpToCp, payerText, valueCp, cpText} from './cost.mjs';
 
 const plain = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const clone = v => (v === undefined ? undefined : structuredClone(v));
@@ -399,6 +400,20 @@ export function createService(deps) {
     return `${who === 'party_stash' ? 'The party fund has' : `${deps.actorInfo(r.actorId)?.name ?? 'The character'} has`} ${funds.text}.`;
   });
 
+  /**
+   * Whether the payer can afford an activity's gold, for the plan form and the camp card (never blocks anything): {text, short} or null when
+   * there is no gold, the GM decides who pays, or what the payer holds cannot be read on this client. Read-only (deps.wallet).
+   */
+  function affordability(actorId, gold, from) {
+    if (!(typeof gold === 'number' && Number.isFinite(gold) && gold > 0) || !['character', 'party_stash'].includes(from) || !deps.wallet) return null;
+    let coins = null;
+    try { coins = from === 'party_stash' ? deps.wallet.party?.() : deps.wallet.coins?.(actorId); } catch { coins = null; }
+    if (!coins) return null;
+    const have = valueCp(coins), short = have < gpToCp(gold);
+    const who = from === 'party_stash' ? 'The party fund has' : gm() ? `${deps.actorInfo(actorId)?.name ?? 'The character'} has` : 'You have';
+    return {short, text: `${who} ${cpText(have)}${short ? ': the GM may let the cost wait' : ''}`};
+  }
+
   // ---------- players (and the GM) ----------
   function accessOrRefuse(user) {
     if (!user.isGM && !deps.playerAccessFor(user.id)) refuse('The GM has hidden this Ashen Gate player interface.');
@@ -569,7 +584,7 @@ export function createService(deps) {
 
   return {
     perform, model, config, library, libraryProblems, getPeriod, getBudget, registerActivity, onResolved,
-    request, cancel, announce, charge, options, roll, checkChoices, standardAvailable: () => typeof deps.sources?.options === 'function',
+    request, cancel, announce, charge, options, roll, checkChoices, affordability, standardAvailable: () => typeof deps.sources?.options === 'function',
     /** True when this client may change Downtime: a player (through the GM), or the GM client that writes. */
     canWrite: () => !gm() || typeof deps.isPrimaryGM !== 'function' || deps.isPrimaryGM() !== false,
     lockCharacter, unlockCharacter, clearLog, bringToCamp, allowReroll, scrollGone, craftNow, recipeChoices, giveRecipe, awardXp, addSpell,

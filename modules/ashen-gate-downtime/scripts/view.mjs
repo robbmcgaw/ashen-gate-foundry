@@ -36,6 +36,16 @@ const cap = s => `${s[0].toUpperCase()}${s.slice(1)}`;
 const TONE = {pending: 'warn', approved: 'accent', resolved: 'ok', rejected: 'danger', cancelled: ''};
 const statusBadge = r => `<span class="ag-badge${TONE[r.status] ? ` ag-badge--${TONE[r.status]}` : ''}">${esc(r.statusLabel)}</span>`;
 const goldText = (gold, payLabel) => (gold === null || gold === undefined ? `Cost set when approved · ${payLabel}` : `${gold} gp · ${payLabel}`);
+/**
+ * Item 3: what the payer holds next to the gold, while planning (" · You have 200 gp", " · You have 40 gp: the GM may let the cost wait").
+ * Never blocks. c.afford(actorId, gold, pay) is the service's affordability; '' when there is nothing to say.
+ */
+const affordText = (c, character, act, gold) => {
+  if (!act || typeof c.afford !== 'function') return '';
+  let a = null;
+  try { a = c.afford(character.actorId, gold, act.pay); } catch { a = null; }
+  return a?.text ? ` · ${a.text}` : '';
+};
 const rangeOf = (from, to, unit) => (from === to ? `${cap(unit)} ${from}` : `${cap(unit)}s ${from} to ${to}`);
 
 export const TABS = [
@@ -87,7 +97,7 @@ function standardInputs(c, character, act, ctx, {pick, unit, offered, free}) {
     return `<div class="ag-form-grid">${first}
       ${list.length ? field('What are you making?', `<select data-bind="recipeId"><option value="">Choose a recipe</option>${options(list.map(r => [r.id, `${r.name} (${EFFORT_LABELS[r.effort]}, ${countLabel(r.span, unit)})`]), f.recipeId)}</select>`) : ''}
       ${readonlyField('Effort', sel ? `${EFFORT_LABELS[sel.effort]}: ${countLabel(sel.span, unit)}` : 'Set by the recipe')}</div>${none}
-      ${notes(`Short takes ${countLabel(iv.short, unit)}, Long ${countLabel(iv.long, unit)}; an Extended recipe takes the whole Extended downtime and the GM confirms it. The GM crafts it with the Profession Ledger when writing the result. ${goldText(act.gold, act.payLabel)}.`)}`;
+      ${notes(`Short takes ${countLabel(iv.short, unit)}, Long ${countLabel(iv.long, unit)}; an Extended recipe takes the whole Extended downtime and the GM confirms it. The GM crafts it with the Profession Ledger when writing the result. ${goldText(act.gold, act.payLabel)}${affordText(c, character, act, act.gold)}.`)}`;
   }
   if (act.kind === 'research') {
     const list = ctx.professions ?? [];
@@ -96,7 +106,7 @@ function standardInputs(c, character, act, ctx, {pick, unit, offered, free}) {
       ${list.length ? field('Profession', `<select data-bind="professionId"><option value="">Choose a profession</option>${options(list.map(p => [p.professionId, `${p.name} (${p.tier}, ${p.xp} XP)`]), f.professionId)}</select>`) : ''}
       ${readonlyField('Time', countLabel(span, unit))}</div>${list.length ? '' : notice('info', 'Your character has no profession yet.')}
       ${span > run ? notice('info', `Research takes ${countLabel(span, unit)} in a row, and fewer are free.`) : ''}
-      ${notes(`Say what you look into. The GM sets the DC when approving; then you roll your profession's check. ${goldText(act.gold, act.payLabel)}.`)}`;
+      ${notes(`Say what you look into. The GM sets the DC when approving; then you roll your profession's check. ${goldText(act.gold, act.payLabel)}${affordText(c, character, act, act.gold)}.`)}`;
   }
   // N4: a spell already in this character's plan is not offered again (the GM's client leaves out the ones already asked for).
   const planned = new Set(draftsOf(character, c.drafts).map(d => d.spellUuid).filter(Boolean));
@@ -108,7 +118,7 @@ function standardInputs(c, character, act, ctx, {pick, unit, offered, free}) {
       ${list.length ? field('Spell', `<select data-bind="spellUuid"><option value="">Choose a spell</option>${groups}</select>`) : ''}</div>
       ${list.length ? '' : notice('info', `No spell your character can learn fits the ${unit}s left.`)}
       ${sel?.scrollId ? checkbox('useScroll', 'Use my scroll', useScroll, `You carry a spell scroll of ${sel.name}.`) : ''}
-      ${notes(`${hint} ${act.payLabel}.`)}`;
+      ${notes(`${hint} ${act.payLabel}${sel ? affordText(c, character, act, sel.level * sc.goldPerLevel) : ''}.`)}`;
 }
 
 /** The one-line reason an activity on the period's list is not offered (Q11), or ''. */
@@ -126,9 +136,9 @@ export function planInputs(c, character, act, {pick = true} = {}) {
   const needsSpan = !scribing && !crafting ? true : crafting ? f.effort === 'extended' : cantrip;
   const cost = c.planCost;
   let hint = '';
-  if (scribing) hint = cantrip ? `A cantrip has no set time or gold. Propose the ${unit}s; the GM sets the time and gold when approving.` : cost?.span ? `Takes ${countLabel(cost.span, unit)} and ${cost.gold} gp.` : c.planLevelInvalid ? 'You tamper with secret magics.' : 'Enter the spell and its level to see the time and gold.';
-  else if (crafting) hint = `Short takes ${countLabel(iv.short, unit)}, Long ${countLabel(iv.long, unit)}. For Extended, propose the ${unit}s and the GM sets them when approving. ${goldText(act.gold, act.payLabel)}.`;
-  else if (act) hint = `${act.slots === null ? `You choose how many ${unit}s it takes; the GM can change it.` : `Takes ${countLabel(act.slots, unit)}.`} ${goldText(act.gold, act.payLabel)}.`;
+  if (scribing) hint = cantrip ? `A cantrip has no set time or gold. Propose the ${unit}s; the GM sets the time and gold when approving.` : cost?.span ? `Takes ${countLabel(cost.span, unit)} and ${cost.gold} gp${affordText(c, character, act, cost.gold)}.` : c.planLevelInvalid ? 'You tamper with secret magics.' : 'Enter the spell and its level to see the time and gold.';
+  else if (crafting) hint = `Short takes ${countLabel(iv.short, unit)}, Long ${countLabel(iv.long, unit)}. For Extended, propose the ${unit}s and the GM sets them when approving. ${goldText(act.gold, act.payLabel)}${affordText(c, character, act, act.gold)}.`;
+  else if (act) hint = `${act.slots === null ? `You choose how many ${unit}s it takes; the GM can change it.` : `Takes ${countLabel(act.slots, unit)}.`} ${goldText(act.gold, act.payLabel)}${affordText(c, character, act, act.gold)}.`;
   const spanLabel = crafting || cantrip ? `${cap(unit)}s you propose` : `${cap(unit)}s it takes`;
   return `<div class="ag-form-grid">
       ${pick ? field('Activity', `<select data-bind="activityId"><option value="">Choose an activity</option>${options(offered.map(a => [a.id, a.name]), f.activityId)}</select>`, notOfferedText(c.model)) : ''}

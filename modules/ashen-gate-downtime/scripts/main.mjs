@@ -6,7 +6,7 @@ import {createService} from './service.mjs';
 import {createChannel} from './channel.mjs';
 import {createApi} from './api.mjs';
 import {createCampSync} from './camp-sync.mjs';
-import {createGifts} from './gifts.mjs';
+import {createGifts, createWallet} from './gifts.mjs';
 import {createSources} from './sources.mjs';
 import {mountDowntimeLauncher} from './launcher.mjs';
 import {registerWithDock, DOCK_MODULE_ID} from './dock-entry.mjs';
@@ -152,6 +152,7 @@ Hooks.once('ready', () => {
     channel,
     onRequest: createArrivalNotice({notify: message => notify(message)}),
     gifts: createGifts({game}),
+    wallet: createWallet({game}),
     sources: createSources({game}),
     postChat: (html, alias, opts = {}) => ChatMessage.create({content: html, speaker: {alias}, ...(Array.isArray(opts.whisper) && opts.whisper.length ? {whisper: opts.whisper} : {})}),
   });

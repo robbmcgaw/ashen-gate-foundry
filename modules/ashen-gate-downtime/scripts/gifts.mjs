@@ -32,6 +32,27 @@ export function fundModuleName(game = globalThis.game) {
 }
 
 const held = coins => (coinsText(coins) === 'nothing' ? 'no coins' : coinsText(coins));
+const plainCoins = v => (v && typeof v === 'object' && !Array.isArray(v) && typeof v.then !== 'function' ? v : null);
+
+/**
+ * What a payer holds, read-only, on any client (for the affordability hint while planning): the character's dnd5e coins when this user
+ * owns the character (or is the GM), and the party purse through the Party Fund's public `purse.totals()` (feature-detected; the Party Fund
+ * applies its own player gate, and a refusal reads as "cannot tell"). Never writes. Each returns coins {cp, sp, ep, gp, pp} or null.
+ */
+export function createWallet({game = globalThis.game} = {}) {
+  return {
+    coins(actorId) {
+      try {
+        const actor = game?.actors?.get?.(actorId), user = game?.user;
+        if (!actor || !(user?.isGM || actor.testUserPermission?.(user, 'OWNER') === true)) return null;
+        return plainCoins(actor.system?.currency);
+      } catch { return null; }
+    },
+    party() {
+      try { const purse = fundPurse(game); return typeof purse?.totals === 'function' ? plainCoins(purse.totals()) : null; } catch { return null; }
+    },
+  };
+}
 
 export function createGifts({game = globalThis.game} = {}) {
   const actorOf = id => { const a = game.actors?.get(id); if (!a) throw new Error('The character was not found.'); return a; };

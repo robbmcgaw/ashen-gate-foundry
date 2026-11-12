@@ -81,6 +81,7 @@ export class CampOverlay {
     const pictureNote = plan.note;
     return {
       v, model, form, drafts: this.plan.drafts, actorId: this.plan.actorId, planError: this.planError, pins: this.pins, stdOptions,
+      afford: (actorId, gold, pay) => this.service.affordability?.(actorId, gold, pay) ?? null,
       ...planCostFor(act, form, cfg),
       ui: {...this.view, bandOpen: this.bandOpen(model), mode, hasPicture, pictureNote, arrange: arr && v.gm ? {draft: arr.draft, error: arr.error, dirty: isDirty(arr.base, arr.draft), folded: arr.folded === true} : null},
     };

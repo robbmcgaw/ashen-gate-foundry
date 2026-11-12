@@ -94,6 +94,7 @@ export class DowntimeApp extends Base {
     const dirty = this.isDirty();
     dirty ? this.guard.markDirty() : this.guard.markClean();
     return {
+      afford: (actorId, gold, pay) => this.service.affordability?.(actorId, gold, pay) ?? null,
       version: VERSION, model, tab: this.tab, subtab: this.subtab, actorId: this.actorId, form: this.planForm, drafts: this.isGM ? [] : this.drafts, gmPlanFor: this.gmPlanFor, planError: this.planError, planCost, planLevelInvalid, stdOptions,
       periodDraft: this.periodDraft, periodError: this.periodError, setupDraft: this.setupDraft, setupErrors: this.setupErrors, settings: this.cfg, dirty,
       library: model.activities, candidates: this.isGM ? this.service.candidates() : [], libraryProblems: this.isGM ? this.service.libraryProblems() : [],

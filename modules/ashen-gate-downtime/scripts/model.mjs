@@ -94,7 +94,7 @@ function characterView(period, actorId, deps) {
 
 export function activityView(a, cfg) {
   return {id: a.id, name: a.name, summary: a.summary, description: a.description, category: a.category, kind: a.kind, kindLabel: KIND_LABELS[a.kind] ?? '',
-    slots: a.slots, gold: a.gold, payLabel: PAY_LABELS[a.pay_source] ?? '', visibility: a.visibility, needsApproval: approvalNeeded(a, cfg), status: a.status, adapter: a.adapter, registered: a.registered === true};
+    slots: a.slots, gold: a.gold, pay: a.pay_source, payLabel: PAY_LABELS[a.pay_source] ?? '', visibility: a.visibility, needsApproval: approvalNeeded(a, cfg), status: a.status, adapter: a.adapter, registered: a.registered === true};
 }
 
 /**
