@@ -456,7 +456,7 @@ export class ResultPopup extends Base {
 
 /**
  * F1: "Ashen Gate | Downtime results": one window at login listing the results released while this player was away. Closing it marks
- * them seen (deps.seen, this browser only). Each row can be announced; the rows are read again from the service on every draw.
+ * them seen (deps.seen, on the player's own User document). Each row can be announced; the rows are read again from the service on every draw.
  */
 export class ResultsWindow extends Base {
   static DEFAULT_OPTIONS = {id: `${MODULE_ID}-results`, classes: ['ag-app', 'agdt-app', 'agdt-popup-app'], window: {title: 'Ashen Gate | Downtime results', resizable: true}, position: {width: 480, height: 520}};

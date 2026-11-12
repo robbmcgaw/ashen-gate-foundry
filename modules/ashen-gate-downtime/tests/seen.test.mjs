@@ -83,3 +83,64 @@ test('F1: a result from an ended downtime still counts; a character no longer ow
   assert.equal(many.list().length, SEEN_KEPT);
   assert.equal(resultsWindowHtml([]).includes('<ul class="ag-rows"></ul>'), true);
 });
+
+// ---------- item 4: seen per player, not per browser ----------
+const {createUserSeenStore, SEEN_FLAG} = await import('../scripts/seen.mjs');
+/** A User document stand-in: flags written through setFlag only, as Foundry does for the user's own document. */
+const fakeUser = (id, flags = {}) => {
+  const u = {id, flags: structuredClone(flags), writes: 0, getFlag: (scope, key) => u.flags?.[scope]?.[key], async setFlag(scope, key, v) { u.writes += 1; u.flags[scope] ??= {}; u.flags[scope][key] = structuredClone(v); }};
+  return u;
+};
+
+test('item 4: seen results live on the player\'s User document, so a new computer does not show old results again', async () => {
+  const t = await presented(makeTable());
+  const a = await released(t, t.p2, 'A2', '[TEST] Seen on the laptop.');
+  t.users.get('p2').active = false;
+  await t.gm.service.release();
+  t.users.get('p2').active = true;
+  const bram = fakeUser('p2');
+  const laptop = createUserSeenStore({user: bram, legacy: {storage: memory(), key: seenKey('w', 'p2')}});
+  await laptop.migrate();
+  assert.deepEqual(waitingResults({model: t.p2.service.model(), seen: laptop}).map(r => r.id), [a]);
+  const win = new ResultsWindow({service: t.p2.service, ids: [a], seen: laptop, env: {ui: {notifications: {info() {}, warn() {}}}}});
+  await win.close();
+  await laptop.settled();
+  assert.deepEqual(bram.flags['ashen-gate-downtime'][SEEN_FLAG], [a], 'written on the user, by that user');
+  // The same player on a new computer: empty local storage, nothing shown again.
+  const desktop = createUserSeenStore({user: bram, legacy: {storage: memory(), key: seenKey('w', 'p2')}});
+  assert.equal(await desktop.migrate(), false, 'nothing to move from a fresh browser');
+  assert.deepEqual(waitingResults({model: t.p2.service.model(), seen: desktop}), []);
+  // Another player's list is their own.
+  assert.equal(createUserSeenStore({user: fakeUser('p1')}).has(a), false);
+});
+
+test('item 4: 0.6.0\'s per-browser list is merged into the user flag once per browser; re-running writes nothing; nothing is lost', async () => {
+  const old = memory();
+  createSeenStore({storage: old, key: seenKey('w', 'p1')}).add(['DT-REQ-0001', 'DT-REQ-0002']);
+  const mira = fakeUser('p1', {'ashen-gate-downtime': {[SEEN_FLAG]: ['DT-REQ-0003']}}); // saved from another computer already
+  const s = createUserSeenStore({user: mira, legacy: {storage: old, key: seenKey('w', 'p1')}});
+  assert.equal(await s.migrate(), true);
+  assert.deepEqual(mira.flags['ashen-gate-downtime'][SEEN_FLAG].sort(), ['DT-REQ-0001', 'DT-REQ-0002', 'DT-REQ-0003'], 'merged, never replaced');
+  const writes = mira.writes;
+  assert.equal(await s.migrate(), false);
+  assert.equal(await createUserSeenStore({user: mira, legacy: {storage: old, key: seenKey('w', 'p1')}}).migrate(), false, 'a new session in the same browser: already moved');
+  assert.equal(mira.writes, writes, 're-running writes nothing');
+  assert.equal(old.getItem(seenKey('w', 'p1')), JSON.stringify(['DT-REQ-0001', 'DT-REQ-0002']), 'the old list is left alone');
+});
+
+test('item 4: a seen id counts at once; a failed flag write or a broken flag never breaks login; the newest are kept', async () => {
+  const warned = [];
+  const broken = {getFlag() { throw new Error('no'); }, async setFlag() { throw new Error('[TEST] refused'); }};
+  const s = createUserSeenStore({user: broken, legacy: {storage: {getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); }}, key: 'k'}, warn: (...a) => warned.push(a)});
+  assert.equal(await s.migrate(), false);
+  s.add('DT-REQ-0009');
+  assert.equal(s.has('DT-REQ-0009'), true, 'counted before the write comes back');
+  await s.settled();
+  assert.equal(warned.length, 1);
+  const odd = createUserSeenStore({user: fakeUser('p1', {'ashen-gate-downtime': {[SEEN_FLAG]: 'not a list'}})});
+  assert.deepEqual(odd.list(), []);
+  const many = createUserSeenStore({user: fakeUser('p1')});
+  many.add(Array.from({length: SEEN_KEPT + 20}, (_, i) => `DT-REQ-${i}`));
+  assert.equal(many.list().length, SEEN_KEPT);
+  assert.equal(many.has('DT-REQ-0'), false, 'the oldest go first');
+});

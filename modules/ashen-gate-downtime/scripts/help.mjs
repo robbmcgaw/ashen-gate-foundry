@@ -17,7 +17,7 @@ export const helpHtml = () => `<div class="agdt-help">
 
 <details><summary>Results</summary>
 <ul><li>When the GM releases a result, a small window shows it. Items and gold that came with it are now on your character.</li>
-<li>Away when it was released? The next time you log in, one <strong>Downtime results</strong> window lists everything you missed. After you close it, it does not come back on this computer.</li>
+<li>Away when it was released? The next time you log in, one <strong>Downtime results</strong> window lists everything you missed. After you close it, it does not come back, on this computer or any other.</li>
 <li>The activity's cost is taken when the result is released: from your character's coins (with change) or from the party fund, as the activity says. The result says what was paid, or why it was not.</li>
 <li><strong>Announce to the table</strong> shares it in chat. Nothing is announced for you.</li></ul></details>
 
