@@ -41,7 +41,7 @@ export const helpHtml = () => `<div class="agdt-help">
 <li>Nothing changes for anyone until <strong>Save places</strong>. Cancel, Esc and Leave camp ask before throwing away unsaved changes.</li></ul></details>
 
 <details><summary>Crafting</summary>
-<p>Needs Ashen Gate | Profession Ledger. Without it, the player types what they make and picks the effort.</p>
+<p>Needs Ashen Gate | Profession Ledger (0.51.0 or later). Without it, the player types what they make and picks the effort.</p>
 <ul><li>Pick one of the character's known recipes. Only recipes that fit the days left are listed.</li>
 <li>The recipe sets the effort. Short and Long take as many days as a Short and a Long downtime. An Extended recipe takes a whole Extended downtime.</li>
 <li><strong>GM:</strong> confirm the time of an Extended recipe when you approve.</li>

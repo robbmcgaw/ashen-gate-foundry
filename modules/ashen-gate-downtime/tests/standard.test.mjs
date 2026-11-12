@@ -175,12 +175,15 @@ test('scribing: a learnable spell sets time and gold, the DC defaults by level, 
   await t.gm.service.approve(r.id, {});
   assert.equal(reqOf(t, r.id).check.dc, 14);
   await assert.rejects(t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-SCRIBING', start: 4, spellUuid: 'C.s.2', useScroll: true}), /no spell scroll/);
-  const s = await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-SCRIBING', start: 4, spellUuid: 'C.s.3', useScroll: true});
+  // N4: the same spell cannot be asked for twice by one character in a downtime; another character can.
+  await assert.rejects(t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-SCRIBING', start: 4, spellUuid: 'C.s.3', useScroll: true}), /Choose a spell/);
+  assert.deepEqual((await t.p1.service.options('A1', 'DT-ACT-SCRIBING')).spells.map(x => x.uuid), ['C.s.2']);
+  const s = await t.p2.service.request({actorId: 'A2', activityId: 'DT-ACT-SCRIBING', start: 1, spellUuid: 'C.s.3', useScroll: true});
   await t.gm.service.approve(s.id, {});
   assert.equal(reqOf(t, s.id).check, null, 'no check with a scroll');
   await assert.rejects(t.gm.service.addSpell(r.id), /successful check/);
   assert.equal((await t.gm.service.addSpell(s.id)).ok, true);
-  assert.deepEqual(sources.calls.filter(c => c[0] === 'spell' || c[0] === 'scroll'), [['spell', 'A1', 'C.s.3'], ['scroll', 'A1', 'SCROLL1']]);
+  assert.deepEqual(sources.calls.filter(c => c[0] === 'spell' || c[0] === 'scroll'), [['spell', 'A2', 'C.s.3'], ['scroll', 'A2', 'SCROLL1']]);
   assert.deepEqual(reqOf(t, s.id).actions, {spell: true, scroll: true});
   await assert.rejects(t.gm.service.addSpell(s.id), /already been added/);
   await t.p1.service.roll(r.id);
@@ -279,7 +282,7 @@ test('Bring everyone to camp opens the quiet camp for every player without a per
 });
 
 // ---------- the Foundry adapter, mocked ----------
-test('sources: Ledger recipes come from the imported definitions, the scroll is used up, the check follows the Ledger mapping', async () => {
+test('sources: Ledger recipes come from the Ledger\'s recipeInfo (never another module\'s flags), the scroll is used up, the check follows the Ledger mapping', async () => {
   const items = [];
   const actor = {id: 'A1', name: '[TEST] Mira', hasPlayerOwner: true, classes: {wizard: {}}, system: {spells: {spell1: {max: 2}}, tools: {}},
     items: Object.assign([{id: 'S1', name: 'Spell Scroll: [TEST] Ward', type: 'consumable', system: {type: {value: 'scroll'}, quantity: 2}}], {get(id) { return this.find(i => i.id === id); }}),
@@ -287,8 +290,13 @@ test('sources: Ledger recipes come from the imported definitions, the scroll is 
     async updateEmbeddedDocuments(_t, list) { this.updates.push(...list); }, async deleteEmbeddedDocuments(_t, list) { this.deletes.push(...list); }, async createEmbeddedDocuments(_t, list) { this.created.push(...list); return list; }};
   const recipeDoc = (id, name, effort, kind = 'craft') => ({name, uuid: `Item.${id}`, flags: {'ashen-gate-manager': {source: {entityType: 'Recipe', sourceId: id, status: 'approved', definition: {name, effort, profession_id: 'PROF-ALCHEMY', kind}}}}, toObject: () => ({name, _id: 'x', system: {quantity: 3}})});
   items.push(recipeDoc('REC-ROPE', '[TEST] Rope', 'Short'), recipeDoc('REC-SONG', '[TEST] Song', 'short', 'activity'), recipeDoc('REC-CART', '[TEST] Cart', 'long'));
-  const granted = [];
-  const ledgerApi = {getKnownRecipes: () => ['REC-ROPE', 'REC-SONG', 'REC-CART'], getProfessions: () => [], awardProfessionXP: async () => ({}), craft: async () => { throw new Error('[TEST] Ledger refused'); },
+  const granted = [], asked = [];
+  // The Ledger answers recipeInfo; the world Items above carry Manager flags that Downtime must never read itself.
+  const facts = [{id: 'REC-ROPE', name: '[TEST] Rope', professionId: 'PROF-ALCHEMY', profession: '[TEST] Alchemy', tier: 'apprentice', effort: 'Short', kind: 'craft'},
+    {id: 'REC-SONG', name: '[TEST] Song', professionId: 'PROF-ALCHEMY', tier: null, effort: 'short', kind: 'activity'}, {id: 'REC-CART', name: '[TEST] Cart', professionId: 'PROF-ALCHEMY', tier: 'expert', effort: 'long', kind: 'craft'},
+    {id: 'REC-NAIL', name: '[TEST] Nail', professionId: 'PROF-SMITH', tier: null, effort: 'short', kind: 'craft'}];
+  const ledgerApi = {getKnownRecipes: () => { throw new Error('not used: recipeInfo reads the known recipes'); }, getProfessions: () => [], awardProfessionXP: async () => ({}), craft: async () => { throw new Error('[TEST] Ledger refused'); },
+    recipeInfo: (a, ids, opts = {}) => { asked.push([a.id, ids, {...opts}]); return facts.filter(f => (opts.professionId ? f.professionId === opts.professionId : f.id !== 'REC-NAIL')).map(f => ({...f, secret: 'x'})); },
     professionCheck: (a, prof) => (a?.id === 'A1' && prof === 'PROF-ALCHEMY' ? {options: [{kind: 'tool', key: 'herb'}, {kind: 'skill', key: 'arc'}], selected: 1} : null),
     grantRecipe: async (a, id) => { if (granted.includes(id)) return {ok: true, already: true, message: `${a.name} already knows it.`}; granted.push(id); return {ok: true, already: false, message: `${a.name} learned it.`}; }};
   const game = {modules: new Map([['ashen-gate-profession-ledger', {active: true, api: ledgerApi}]]), actors: new Map([['A1', actor]]), items: {contents: items},
@@ -297,6 +305,12 @@ test('sources: Ledger recipes come from the imported definitions, the scroll is 
   const src = createSources({game, env});
   const o = await src.options('crafting', 'A1', {cfg, period: {type: 'long', length: 2}, run: 1});
   assert.deepEqual(o.recipes.map(r => [r.id, r.effort, r.span]), [['REC-ROPE', 'short', 1]], 'activities and recipes that do not fit are left out');
+  assert.deepEqual(Object.keys(o.recipes[0]).sort(), ['effort', 'id', 'kind', 'name', 'professionId', 'span', 'tier'], 'only the fields Downtime uses');
+  assert.deepEqual(asked.at(-1), ['A1', null, {playerView: false}]);
+  await src.options('crafting', 'A1', {cfg, period: {type: 'long', length: 2}, run: 1, playerView: true});
+  assert.deepEqual(asked.at(-1), ['A1', null, {playerView: true}], 'a player\'s choices are asked for as that player sees them');
+  assert.deepEqual(src.professionRecipes('PROF-ALCHEMY', 'A1').map(r => r.id), ['REC-CART', 'REC-ROPE', 'REC-SONG']);
+  assert.deepEqual(asked.at(-1), ['A1', null, {professionId: 'PROF-ALCHEMY'}]);
   assert.equal((await src.options('scribing', 'A1', {cfg, period: {type: 'long', length: 2}, run: 2})).mode, 'free', 'no spells compendium: free text');
   assert.deepEqual(await src.craft('A1', 'REC-ROPE'), {ok: false, message: '[TEST] Ledger refused'}, 'never throws');
   assert.deepEqual(await src.useScroll('A1', 'S1'), {ok: true, message: 'Spell Scroll: [TEST] Ward was used up.'});
@@ -312,10 +326,31 @@ test('sources: Ledger recipes come from the imported definitions, the scroll is 
   assert.deepEqual(await src.giveRecipe('A1', 'REC-CART'), {ok: true, message: '[TEST] Mira learned it.'}, 'through the Ledger\'s grantRecipe');
   assert.equal((await src.giveRecipe('A1', 'REC-CART')).ok, false, 'already known');
   assert.deepEqual(actor.created, [], 'no recipe Item is made');
-  delete ledgerApi.professionCheck; delete ledgerApi.grantRecipe;
+  delete ledgerApi.professionCheck; delete ledgerApi.grantRecipe; delete ledgerApi.recipeInfo;
+  const older = await src.options('crafting', 'A1', {cfg, period: {type: 'long', length: 2}, run: 1});
+  assert.deepEqual([older.mode, /Update the Profession Ledger/.test(older.note)], ['free', true], 'older Ledger: free text, the Manager flags on the Items are not read');
+  assert.equal(src.professionRecipes('PROF-ALCHEMY', 'A1'), null);
   assert.deepEqual(src.checkFor({actorId: 'A1', inputs: {professionId: 'PROF-ALCHEMY'}, check: {kind: 'research'}}).options, [], 'older Ledger: no check');
   assert.match((await src.giveRecipe('A1', 'REC-ROPE')).message, /Update the Profession Ledger/);
   game.modules = new Map();
   assert.equal((await src.options('research', 'A1', {cfg, period: {type: 'long', length: 2}, run: 2})).mode, 'free', 'no Ledger: free text');
   assert.equal((await src.awardXp('A1', 'PROF-ALCHEMY', 1)).ok, false);
+});
+
+// ---------- N3: recipes through the Ledger's public recipeInfo, as the asking player may see them ----------
+test('N3: a player\'s Crafting choices never carry a draft or GM-only recipe; the GM\'s own form may; the GM client re-checks the pick', async () => {
+  const actor = {id: 'A1', name: '[TEST] Mira', items: [], system: {}};
+  // A Ledger that applies its own rule: playerView hides drafts and GM-only recipes.
+  const all = [{id: 'REC-TEST-ROPE', name: '[TEST] Rope', professionId: 'PROF-TEST', effort: 'short', kind: 'craft', hidden: false},
+    {id: 'REC-TEST-DRAFT', name: '[TEST] Draft Brew', professionId: 'PROF-TEST', effort: 'short', kind: 'craft', hidden: true}];
+  const ledger = {getProfessions: () => [], recipeInfo: (a, ids, {playerView = false} = {}) => all.filter(r => !playerView || !r.hidden).map(({hidden, ...r}) => r)};
+  const game = {modules: new Map([['ashen-gate-profession-ledger', {active: true, api: ledger}]]), actors: new Map([['A1', actor], ['A2', {...actor, id: 'A2'}]]), items: {contents: []}, packs: []};
+  const t = await presented(makeTable({sources: createSources({game, env: {}})}));
+  const mine = await t.p1.service.options('A1', 'DT-ACT-CRAFTING');
+  assert.deepEqual(mine.recipes.map(r => r.id), ['REC-TEST-ROPE']);
+  assert.ok(!JSON.stringify(mine).includes('Draft Brew'), 'the draft never reaches the player');
+  await assert.rejects(t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-CRAFTING', start: 1, recipeId: 'REC-TEST-DRAFT'}), /recipe your character knows/);
+  assert.deepEqual((await t.gm.service.options('A1', 'DT-ACT-CRAFTING')).recipes.map(r => r.id), ['REC-TEST-DRAFT', 'REC-TEST-ROPE'], 'the GM planning for a character sees what the GM may see');
+  const gmReq = await t.gm.service.request({actorId: 'A1', activityId: 'DT-ACT-CRAFTING', start: 1, recipeId: 'REC-TEST-DRAFT'});
+  assert.equal(gmReq.status, 'approved');
 });

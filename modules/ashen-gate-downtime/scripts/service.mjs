@@ -18,7 +18,7 @@
  */
 import {assertGM, refuse, DowntimeRefusal} from './guards.mjs';
 import {CONTRACT, SETTING_STATE, SETTING_LIBRARY, SETTING_CONFIG, PAY_LABELS} from './constants.mjs';
-import {normalizeConfig, configProblems, budgetOf, countLabel, slotMap, capacityOf, participant} from './rules.mjs';
+import {normalizeConfig, configProblems, budgetOf, countLabel, slotMap, capacityOf, participant, liveRequests} from './rules.mjs';
 import {longestRun} from './standard.mjs';
 import * as ops from './ops.mjs';
 import {validateActivity, normalizeActivity, planImport, applyPlan} from './source.mjs';
@@ -246,10 +246,18 @@ export function createService(deps) {
     if (!deps.sources?.craft) return noSources;
     return act(id, () => deps.sources.craft(r.actorId, r.inputs.recipeId), out => ({crafted: out.message}));
   }));
+  const OLD_LEDGER = 'Update the Profession Ledger (0.51.0 or later) to give recipes from Downtime.';
+  /** Every recipe of the request's profession, through the Ledger's recipeInfo. An older Ledger is refused with the plain reason. */
+  const professionRecipes = r => {
+    if (!deps.sources?.professionRecipes) return [];
+    const list = deps.sources.professionRecipes(r.inputs.professionId, r.actorId);
+    if (list === null) refuse(OLD_LEDGER);
+    return list ?? [];
+  };
   const recipeChoices = guard(async id => {
     const r = resultRequest(id);
     if (!r.inputs?.professionId) refuse('This request has no profession.');
-    return deps.sources?.professionRecipes ? deps.sources.professionRecipes(r.inputs.professionId) : [];
+    return professionRecipes(r);
   });
   const giveRecipe = write((id, recipeId) => queued(async () => {
     const r = resultRequest(id);
@@ -257,7 +265,7 @@ export function createService(deps) {
     if (r.check?.success !== true) refuse('A recipe can only be given when the check succeeded.');
     if (r.actions?.recipe) refuse('A recipe has already been given for this request.');
     if (!deps.sources?.giveRecipe) return noSources;
-    const pick = deps.sources.professionRecipes(r.inputs.professionId).find(x => x.id === recipeId);
+    const pick = professionRecipes(r).find(x => x.id === recipeId);
     if (!pick) refuse('Choose a recipe of this profession.');
     return act(id, () => deps.sources.giveRecipe(r.actorId, recipeId), () => ({recipe: pick.name}));
   }));
@@ -394,13 +402,26 @@ export function createService(deps) {
     return {actorId, activityId, start, span, details, spell, level, what, effort, recipeId, professionId, spellUuid, useScroll};
   };
   const STANDARD = ['crafting', 'research', 'scribing'];
-  /** What a character can pick for a standard activity, worked out on the GM's client from the partners (or free text). */
-  async function optionsFor(actorId, activity, period, ignoreId = null) {
+  /**
+   * What a character can pick for a standard activity, worked out on the GM's client from the partners (or free text). `user` is who asks:
+   * for a player the partners answer as for that player (the Ledger's playerView), so a draft or GM-only recipe never reaches them.
+   * N4: a spell this character already asked to scribe in this downtime (a live request) is left out, so it cannot be asked for twice. A
+   * request whose check did not succeed does not count: the character can try that spell again.
+   */
+  async function optionsFor(actorId, activity, period, {ignoreId = null, user = me()} = {}) {
     if (!STANDARD.includes(activity?.kind)) return null;
     if (!deps.sources?.options) return {kind: activity.kind, mode: 'free', note: ''};
     const taken = slotMap(period, actorId, ignoreId), free = Array.from({length: capacityOf(period, actorId)}, (_, i) => i + 1).filter(n => !taken.has(n));
     try {
-      return (await deps.sources.options(activity.kind, actorId, {cfg: config(), period: {type: period.type, length: period.length}, run: longestRun(free)})) ?? {kind: activity.kind, mode: 'free', note: ''};
+      const out = (await deps.sources.options(activity.kind, actorId, {cfg: config(), period: {type: period.type, length: period.length}, run: longestRun(free), playerView: user?.isGM !== true})) ?? {kind: activity.kind, mode: 'free', note: ''};
+      if (out.mode === 'compendium' && Array.isArray(out.spells)) {
+        const asked = new Set(liveRequests(period, actorId).filter(r => r.id !== ignoreId && r.inputs?.spellUuid && r.check?.success !== false).map(r => r.inputs.spellUuid));
+        if (asked.size) {
+          const spells = out.spells.filter(sp => !asked.has(sp.uuid));
+          return {...out, spells, groups: Array.isArray(out.groups) ? out.groups.filter(g => spells.some(sp => sp.level === g.level)) : out.groups, requestedCount: asked.size};
+        }
+      }
+      return out;
     } catch (err) {
       console.warn('ashen-gate-downtime | could not read the options', err);
       return {kind: activity.kind, mode: 'free', note: `The choices could not be read (${err?.message ?? err}), so this takes free text.`};
@@ -414,7 +435,7 @@ export function createService(deps) {
       const input = requestInput(payload);
       ownsOrRefuse(user, input.actorId);
       const p = ops.activePeriod(readState()), activity = library()[input.activityId];
-      const options = p && participant(p, input.actorId) ? await optionsFor(input.actorId, activity, p) : null;
+      const options = p && participant(p, input.actorId) ? await optionsFor(input.actorId, activity, p, {user}) : null;
       const r = await mutate((s, e) => ops.submitRequest(s, input, {userId: user.id, isGM: user.isGM === true}, {...e, options}));
       // F4: a player's request arriving on the GM client that writes is announced quietly to that GM only (never the GM's own).
       if (!user.isGM) { try { deps.onRequest?.({requestId: r.id, actorName: deps.actorInfo(r.actorId)?.name ?? 'A character', activityName: activity?.name ?? 'an activity', pending: r.status === 'pending'}); } catch { /* the notice is optional */ } }
@@ -434,7 +455,7 @@ export function createService(deps) {
       if (!p || (!user.isGM && p.status !== 'presented')) refuse('There is no open downtime period.');
       if (!participant(p, actorId)) refuse('That character is not part of this downtime.');
       if (!activity || !p.activities.includes(activity.id) || (!user.isGM && activity.visibility === 'gm')) refuse('That activity is not available in this downtime.');
-      return optionsFor(actorId, activity, p);
+      return optionsFor(actorId, activity, p, {user});
     }
     if (action === 'roll') {
       const found = findOrRefuse(payload?.requestId);

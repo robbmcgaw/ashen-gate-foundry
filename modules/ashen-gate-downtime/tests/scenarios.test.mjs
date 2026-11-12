@@ -346,7 +346,13 @@ test('scenario: the Ledger absent, or an older Ledger without professionCheck an
   assert.equal(charOf(t.p1, 'A1').requests[0].check.text, 'No check to roll: the GM decided success');
   assert.match(standardStepHtml(gmView(t, r.id), {decide: true}), /aria-pressed="true" type="button" class="ag-btn ag-btn--sm" data-action="std-decide" data-value="yes"/);
   assert.doesNotMatch(standardStepHtml(gmView(t, r.id), {decide: true}), /data-action="std-recipe"[^>]*disabled/, 'Give recipe… unlocks on success');
-  await assert.rejects(t.gm.service.giveRecipe(r.id, 'REC-TEST-ELIXIR'), /Choose a recipe of this profession/, 'past the success gate: this world simply has no recipe of it');
+  await assert.rejects(t.gm.service.giveRecipe(r.id, 'REC-TEST-ELIXIR'), /Update the Profession Ledger \(0\.51\.0 or later\)/, 'past the success gate: an older Ledger cannot list its recipes');
+  await assert.rejects(t.gm.service.recipeChoices(r.id), /Update the Profession Ledger/);
+  const said = [];
+  assert.equal(await createGmActions({service: t.gm.service, notify: (k, m) => said.push(m)}).giveRecipe(r.id), false);
+  assert.match(said[0], /Update the Profession Ledger/, 'Give recipe… says why instead of failing');
+  const older = await t.p1.service.options('A1', 'DT-ACT-CRAFTING');
+  assert.deepEqual([older.mode, /Update the Profession Ledger/.test(older.note)], ['free', true], 'older Ledger: Crafting takes free text');
   assert.equal((await t.gm.service.awardXp(r.id, 1)).ok, true);
   assert.ok(t.p1.service.model().log.some(e => e.text === '[TEST] Mira: Research decided by the GM: success.'));
   assert.match((await sources.giveRecipe('A1', 'REC-TEST-ELIXIR')).message, /Update the Profession Ledger/);

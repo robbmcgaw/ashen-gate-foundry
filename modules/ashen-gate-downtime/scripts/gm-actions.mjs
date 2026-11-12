@@ -214,7 +214,8 @@ export function createGmActions({service, notify = () => {}, openOutcome = null}
   async function giveRecipe(id) {
     const r = find(id);
     if (!r) return false;
-    const list = await service.recipeChoices(id);
+    let list;
+    try { list = await service.recipeChoices(id); } catch (err) { if (!isRefusal(err)) throw err; notify('warn', err.message); return false; }
     if (!list.length) { notify('warn', `No recipe of ${r.profession} is in this world.`); return false; }
     const v = await formDialog(`Give a recipe to ${r.actorName}?`, [{name: 'recipeId', label: `${r.profession} recipe`, type: 'select', value: list[0].id, options: list.map(x => ({value: x.id, label: `${x.name}${x.tier ? ` (${x.tier})` : ''}`}))}], {ok: 'Give recipe'});
     if (!v) return false;
