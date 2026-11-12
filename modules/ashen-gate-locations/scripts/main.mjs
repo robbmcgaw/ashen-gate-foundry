@@ -18,6 +18,7 @@ import {createCanvasDrop} from './canvas-drop.mjs';
 import {createOverland, useOverland, overland as travelService} from './overland.mjs';
 import {createSceneParty, SCENE_MARKS_SETTING} from './scene-party.mjs';
 import {createTravelChannel} from './overland-socket.mjs';
+import {chatCardHtml} from './overland-view.mjs';
 import {createEmbed, EMBED_MODES, EMBED_CONTRACT} from './embed.mjs';
 import {isTestPlayer} from './ag-test-players.mjs';
 import {readThings, writeThings, readThingViews, readThingsLayout, writeThingsLayout} from './things-store.mjs';
@@ -86,8 +87,27 @@ const tables = {
     const draw = await table.draw();
     return {results: (draw?.results ?? []).map(resultText).filter(Boolean)};
   },
+  /**
+   * F9/F10, GM: Travel's rolls. Foundry's own draw, never posted by Foundry: with `whisper` the results go to the GMs only as a whisper (the encounter
+   * check); without it nothing is posted (the weather roll is shown in the draft only).
+   */
+  async travelDraw(uuid, {whisper = false, title = ''} = {}) {
+    if (!game.user?.isGM) throw new Error('Only the GM can do that.');
+    let table = null;
+    try { table = await fromUuid(uuid); } catch { table = null; }
+    if (table?.documentName !== 'RollTable' || typeof table.draw !== 'function') throw new Error('That roll table no longer exists.');
+    const draw = await table.draw({displayChat: false});
+    const results = (draw?.results ?? []).map(resultText).filter(Boolean);
+    if (whisper) {
+      const gms = [...game.users].filter(u => u.isGM).map(u => u.id);
+      await ChatMessage.create({speaker: {alias: 'Travel'}, whisper: gms,
+        content: `<div class="agl-chat-travel"><h4>${escText(title || table.name)}</h4>${results.length ? `<ul>${results.map(r => `<li>${escText(r)}</li>`).join('')}</ul>` : '<p>No result.</p>'}<p><em>Only GMs see this.</em></p></div>`});
+    }
+    return {results};
+  },
   uuidByName: name => (game.tables?.getName?.(name) ?? [...(game.tables ?? [])].find(t => t.name === name))?.uuid ?? ''
 };
+const escText = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const notifyError = err => { console.error(`${MODULE_ID} |`, err); ui.notifications?.error(err?.message ?? String(err)); };
 
 // 1.13.0: compact read-only view for partner modules (embed.mjs).
@@ -252,10 +272,15 @@ Hooks.once('ready', () => {
   // 0.37.0: overland travel. Mount items come from Character Hub's public api.companions when it is there (feature-detected); otherwise every item is "on the character".
   const hubCompanions = () => { const hub = game.modules.get('ashen-gate-character-hub'); return hub?.active && typeof hub.api?.companions === 'function' ? hub.api.companions : null; };
   const travelOn = () => game.settings.get(MODULE_ID, 'travelForPlayers') === true;
+  // F11: Quest Log's public API (feature-detected) for Scout targets: listVisible() gives each client only the quests it may read.
+  const questLog = () => { const m = game.modules.get('ashen-gate-quest-manager'); return m?.active && typeof m.api?.listVisible === 'function' ? m.api : null; };
   const overland = createOverland({
     isGM, playerTravel: travelOn, playerAccess: user => playerAccessFor(user ?? game.user), read: () => game.settings.get(MODULE_ID, 'overland'), write: state => game.settings.set(MODULE_ID, 'overland', state),
     readSecret: () => (isGM() ? readOverlandSecret() : {}), writeSecret: writeOverlandSecret, locations: () => (isGM() ? readAll() : []),
-    sendDeclare: action => travel.send(action), sendPropose: locId => travel.propose(locId),
+    sendDeclare: (action, opts) => travel.send(action, opts), sendPropose: locId => travel.propose(locId), quests: questLog,
+    // F9/F10: GM-only draws (see tables.travelDraw), and Reveal here… through the Codex's own state change (it publishes, as the editor's Reveal does).
+    drawTable: (uuid, opts) => tables.travelDraw(uuid, opts),
+    reveal: (id, state) => game.modules.get(MODULE_ID).api.setLocationState(id, state),
     userId: () => game.user?.id ?? '', autoConditions: () => game.settings.get(MODULE_ID, 'travelAutoConditions') === true,
     isPlayer: id => { const u = game.users.get(id); return !!u && !u.isGM; },
     userLabel: id => { const u = game.users.get(id); return u ? (u.character?.name || u.name || '') : ''; },
@@ -264,16 +289,19 @@ Hooks.once('ready', () => {
     actors: () => [...(game.actors ?? [])].filter(a => a?.type === 'character' && a.hasPlayerOwner === true),
     mountItems: actor => { const companions = hubCompanions(); if (!companions) return null; const m = companions(actor)?.mount;
       return m ? new Set([...(m.perkItemIds ?? []), ...(m.gearItemIds ?? [])]) : new Set(); },
-    announce: text => ChatMessage.create({content: `<p>${String(text).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]))}</p>`, speaker: {alias: 'Travel'}})
+    // F14: a short card per action (chatCardHtml: action, place as players see it, cost, actions left, the journal card's words); the plain line if there is no card.
+    announce: (text, card) => ChatMessage.create({content: card ? chatCardHtml(card, escText) : `<p>${escText(text)}</p>`, speaker: {alias: 'Travel'}})
   });
   useOverland(overland);
   // 0.39.0: a player's Travel request goes to the primary GM's client over the socket (overland-socket.mjs).
-  const travel = createTravelChannel({users: game.users, currentUser: () => game.user, isPrimaryGM, service: overland, socket: game.socket});
+  // F15: requests carry their send time on Foundry's server-synced clock, so the GM's client and the player's agree on how old a request is.
+  const travel = createTravelChannel({users: game.users, currentUser: () => game.user, isPrimaryGM, service: overland, socket: game.socket,
+    now: () => { const t = game.time?.serverTime; return Number.isFinite(t) ? t : Date.now(); }});
   // Moves the old secret keys out of the public setting once, on the primary GM's client (safe to run again).
   if (isPrimaryGM()) overland.migrate().catch(notifyError);
   peopleSvc = createPeopleService({game, moduleId: MODULE_ID, access: peopleAccess});
   mod.api = createApi({
-    overland,
+    overland, quests: questLog,
     embed: {contract: EMBED_CONTRACT, modes: [...EMBED_MODES], mount: embed.mount},
     listContext,
     // 0.42.0: which players count as "this character's player" for the Personal badge in a partner's list (GM: its owners; a player: themself if they own it).

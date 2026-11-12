@@ -36,7 +36,7 @@ function partyDetailCard(mods, {esc}) {
  * The Modifiers card (0.49.0), the same for the GM and for players. `mv` is modifiersView(): conditions (the GM gets all six with a 0 to 3 lever each, a player only those in play)
  * and the party's bonuses. A player's card is built from named fields only: no guidance, no override, no Mounted or Announce.
  */
-function modifiersCard(mv, {esc, btn, gm, applyFrom, started = true}) {
+function modifiersCard(mv, {esc, btn, gm, applyFrom, started = true, weather = null, weatherFrom = null}) {
   const levels = Array.from({length: MAX_SEVERITY + 1}, (_, n) => n);
   const meta = c => c.level > 0 ? `Level ${c.level}${c.mitigation ? `, party ${esc(signed(c.mitigation))}` : ''}: ${c.remaining} ${c.remaining === 1 ? 'step' : 'steps'} left` : '';
   const row = c => `<li class="agl-tile agl-ov-cond" data-cond-row="${esc(c.id)}"><span class="agl-condrow"><strong class="agl-condrow__name">${esc(c.label)}</strong><span class="agl-condrow__text">${esc(c.meaning)}</span>${meta(c) ? `<span class="agl-condrow__text">${meta(c)}</span>` : ''}</span>
@@ -47,10 +47,15 @@ function modifiersCard(mv, {esc, btn, gm, applyFrom, started = true}) {
   // F9: before Start the day the levers are a GM-only draft; "Suggest from <place>" fills the draft from the place's saved conditions.
   const draft = gm && !started;
   const apply = gm && applyFrom?.any ? `<div class="agl-ov-apply">${btn('ov-apply', draft ? `Suggest from ${applyFrom.name}` : `Apply conditions from ${applyFrom.name}`, {kind: 'sm', icon: 'fa-solid fa-download'})}</div>` : '';
+  // F9: Roll today's weather (the Region's weather table, Travel > Settings). The roll is shown here only; the levers stay as the GM sets them.
+  const wx = !draft ? '' : `<div class="agl-ov-weather">${weatherFrom ? `${btn('ov-weather', "Roll today's weather", {kind: 'sm', icon: 'fa-solid fa-cloud-sun-rain'})}<p class="agl-hint">From ${esc(weatherFrom.table)} (${esc(weatherFrom.place)}).</p>`
+      : '<p class="agl-hint">To roll the weather here, pick a weather table for the party\'s Region in Travel &gt; Settings.</p>'}
+    ${weather ? `<div class="agl-tile agl-ov-wxresult" role="status"><strong>Weather roll</strong> <span class="agl-hint">${esc(weather.table)}</span><p>${weather.results.length ? weather.results.map(esc).join('; ') : 'No result.'}</p>
+      <p class="agl-hint">Set the levers to match it. Nothing was changed, and players can't see this.</p>${btn('ov-weather-clear', 'Clear roll', {kind: 'ghost sm'})}</div>` : ''}</div>`;
   const start = draft ? `<div class="agl-ov-start">${btn('ov-start', 'Start the day', {kind: 'primary', icon: 'fa-solid fa-sun'})}<p class="agl-hint">Shows these levels to players and lets them ask for actions.</p></div>` : '';
   return `<aside class="ag-card agl-ov-modcard" aria-labelledby="agl-ov-modh"><h3 id="agl-ov-modh">Modifiers</h3>
     ${draft ? '<p class="ag-badge agl-ov-draft" role="status"><i class="fa-solid fa-lock" aria-hidden="true"></i> Draft: players can\'t see this yet</p>' : ''}
-    <h4>Conditions</h4>${conds}${apply}${start}
+    <h4>Conditions</h4>${conds}${apply}${wx}${start}
     <h4>Party</h4>${bonuses}</aside>`;
 }
 
@@ -79,7 +84,9 @@ export function previewAfterRefusal(p, requests) {
   if (!p.requestUserId) return p;
   const q = (requests ?? []).find(x => x.userId === p.requestUserId);
   if (!q) return null;
-  return q.action === p.action ? p : {...p, action: q.action, terrain: '', reached: '', override: null, cost: null};
+  // F15: the same action asked again has a new request id; the preview takes it (and its Scout target) over.
+  if (q.action === p.action && (q.rid ?? '') === (p.requestId ?? '')) return p;
+  return {...p, action: q.action, terrain: '', reached: '', override: null, cost: null, requestId: q.rid ?? '', target: undefined};
 }
 
 /**
@@ -102,6 +109,27 @@ export function previewCard(pv, ui, {esc, btn, areas = [], now = ''}) {
     : '<p class="agl-hint">No conditions apply to this action.</p>';
   const shortcuts = pv.shortcuts.length ? `<div class="agl-pv__short" role="group" aria-label="Shortcuts for this area"><span class="agl-hint">Open (nothing is rolled or awarded):</span>
       ${pv.shortcuts.map(x => `<button type="button" class="ag-btn ag-btn--sm ag-btn--ghost" data-action="ov-open" data-uuid="${esc(x.uuid)}" data-loc="${esc(x.locationId)}"><i class="${SHORTCUT_ICON[x.kind]}" aria-hidden="true"></i><span>${esc(SHORTCUT_NAME[x.kind])}: ${esc(x.label)}</span></button>`).join('')}</div>` : '';
+  // F11: what the Scout looks for (a place on the Travel list, or a party quest objective). Players read only the masked name.
+  const opt = o => `<option value="${esc(o.key)}"${pv.target?.key === o.key ? ' selected' : ''}>${esc(o.name)}${o.shownAs && o.shownAs !== o.name ? ` (players see ${esc(o.shownAs)})` : ''}</option>`;
+  const tgPlaces = (pv.targets ?? []).filter(o => o.kind === 'place'), tgQuests = (pv.targets ?? []).filter(o => o.kind === 'quest');
+  const target = pv.action === 'scout' ? `<div class="ag-field agl-field"><label for="agl-pv-target">Looking for (optional)</label><select id="agl-pv-target"><option value="">Nothing in particular</option>${tgPlaces.length ? `<optgroup label="Places">${tgPlaces.map(opt).join('')}</optgroup>` : ''}${tgQuests.length ? `<optgroup label="Quest objectives">${tgQuests.map(opt).join('')}</optgroup>` : ''}</select>
+      ${pv.target ? `<p class="agl-hint">Precision step ${esc(pv.precision)} toward ${esc(pv.target.name)}. The journal card says: Scouted for ${esc(pv.target.shownAs)}.</p>` : ''}</div>` : '';
+  // F10: Check for an encounter (opens the table, or with Roll it draws it as a GM-only whisper) and an optional "Encounter" line on the journal card.
+  const et = pv.encounterTable, rec = ui.encounterRecord === true;
+  const rolled = Array.isArray(ui.encounterRoll?.results) ? `<p class="agl-hint" role="status">Rolled (only you see this): ${ui.encounterRoll.results.length ? ui.encounterRoll.results.map(esc).join('; ') : 'no result'}</p>` : '';
+  const encounter = `<fieldset class="agl-tile agl-pv__enc"><legend>Encounter</legend>
+      ${et ? `<div class="agl-pv__encrow">${btn('ov-pv-enc', 'Check for an encounter', {kind: 'sm', icon: 'fa-solid fa-dice-d20'})}<label class="ag-field ag-field--inline agl-switch"><input type="checkbox" id="agl-pv-rollit"${ui.rollIt ? ' checked' : ''}> Roll it (only you see the result)</label></div>
+        <p class="agl-hint">${esc(et.name)}${et.place && et.place !== pv.here?.name ? ` (from ${esc(et.place)})` : ''}. ${ui.rollIt ? 'Rolls it in chat for GMs only.' : 'Opens the table; nothing is rolled.'}</p>${rolled}`
+    : '<p class="agl-hint">No encounter table here. Choose one in Travel &gt; Settings.</p>'}
+      <label class="ag-field ag-field--inline agl-switch"><input type="checkbox" id="agl-pv-encrec"${rec ? ' checked' : ''}> Record an encounter on the journal card</label>
+      ${rec ? `<div class="ag-field agl-field"><label for="agl-pv-enctext">What players read about it (optional)</label><textarea id="agl-pv-enctext" rows="2" maxlength="2000">${esc(ui.encounterText ?? '')}</textarea><p class="agl-hint">Players see "Encounter" and only the words you type here.</p></div>` : ''}
+    </fieldset>`;
+  // F10: Reveal here… (the places inside this one, or linked to it, that are Hidden or Unidentified); applied on Take Action through the Codex's own reveal.
+  const STATE = {unidentified: 'Unidentified', revealed: 'Revealed'};
+  const picks = (ui.reveal ?? []).map(x => ({...x, place: (pv.revealable ?? []).find(p => p.id === x.id)})).filter(x => x.place && x.place.options.includes(x.state));
+  const reveal = pv.revealable?.length ? `<div class="agl-tile agl-pv__reveal"><div class="agl-pv__encrow">${btn('ov-pv-reveal', 'Reveal here…', {kind: 'sm', icon: 'fa-solid fa-eye'})}
+      <span class="agl-hint">${esc(plural(pv.revealable.length, 'place'))} inside or linked to ${esc(pv.here?.name ?? 'here')} ${pv.revealable.length === 1 ? 'is' : 'are'} hidden or unidentified.</span></div>
+      ${picks.length ? `<ul class="agl-pv__reveals" aria-label="Revealed on Take Action">${picks.map(x => `<li>${esc(x.place.name)}: as ${esc(STATE[x.state])}</li>`).join('')}</ul><p class="agl-hint">Revealed when you Take Action, and published as the Codex's Reveal does.</p>` : ''}</div>` : '';
   const ov = pv.override;
   const override = `<fieldset class="agl-tile agl-pv__override"><legend>Override a condition for this action</legend>
       <div class="agl-pv__ovrow"><label class="ag-sr-only" for="agl-pv-ovc">Condition to override</label><select id="agl-pv-ovc"><option value="">No override</option>${OVERLAND_CONDITIONS.map(c => `<option value="${c.id}"${ov?.condition === c.id ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}</select>
@@ -115,17 +143,60 @@ export function previewCard(pv, ui, {esc, btn, areas = [], now = ''}) {
   const resolve = btn('ov-pv-resolve', `Take Action · ${cost} ${unit(cost)}`, {kind: 'primary', icon: 'fa-solid fa-check'});
   return `<section class="ag-card agl-pv" aria-labelledby="agl-pv-h">
     <header class="agl-pv__head"><h3 id="agl-pv-h">${esc(previewHeading(pv))}</h3><span class="agl-hint" role="status">Day ${esc(pv.day)} · ${esc(pv.left)} of ${esc(pv.total)} actions left</span></header>
-    ${dest}
+    ${dest}${target}
     <dl class="agl-pv__stats">${stat('Action cost', cost)}${third ? stat(third.name, third.value, third.note) : ''}${stat('Pressure', pv.pressure.label)}</dl>
     ${chips}
     ${pv.navigation ? `<p class="agl-pv__nav" role="status"><i class="fa-solid fa-compass" aria-hidden="true"></i> <strong>${esc(pv.navigation.text)}</strong></p>` : ''}
     <p class="agl-pv__calc"><strong>Calculated:</strong> ${pv.calculated.map(esc).join(' ')}</p>
     <p class="agl-pv__guide"><strong>GM guidance:</strong> ${pv.guidance.length ? pv.guidance.map(esc).join(' ') : 'Nothing special for this action.'}</p>
-    ${shortcuts}${override}
+    ${shortcuts}${encounter}${reveal}${override}
     <div class="ag-field agl-field"><label for="agl-ov-text">What the party learns (optional)</label><textarea id="agl-ov-text" rows="3" maxlength="2000">${esc(ui.text ?? '')}</textarea></div>
     ${stepper}
     ${short ? `<p class="agl-pv__block" role="alert">${esc(cost === pv.cost && pv.blocked ? pv.blocked.reason : `This costs ${plural(cost, 'action')} and only ${pv.left} ${pv.left === 1 ? 'is' : 'are'} left today.`)}</p>` : ''}
     <div class="agl-pv__foot">${btn('ov-pv-cancel', 'Cancel', {kind: 'ghost'})}${short ? off(resolve) : resolve}</div></section>`;
+}
+
+/** F10: the Reveal here… dialog's fields: one choice per place (Keep as it is, then the states it may become), the current pick selected. */
+export function revealFields(revealable, picked = []) {
+  const LABEL = {unidentified: 'Unidentified', revealed: 'Revealed'};
+  return (revealable ?? []).map(p => ({name: p.id, type: 'select', label: `${p.name} (now ${p.state === 'hidden' ? 'Hidden' : 'Unidentified'}${p.via === 'linked' ? ', linked' : ''})`,
+    value: (picked ?? []).find(x => x.id === p.id)?.state ?? '', options: [{value: '', label: 'Keep as it is'}, ...p.options.map(o => ({value: o, label: `Reveal as ${LABEL[o]}`}))]}));
+}
+/** F10: the dialog's answer as the reveal list resolveAction takes ([{id, state}]); anything not offered is dropped. */
+export const revealPicks = (form, revealable) => (revealable ?? []).filter(p => p.options.includes(form?.[p.id])).map(p => ({id: p.id, state: form[p.id]}));
+/** F8: what the arrival card offers after Take Action: null unless the party arrived at a place with at least one linked scene (GM: api.travelScenes). */
+export function arrivalOffer(result, scenesOf, {marks = true} = {}) {
+  const a = result?.arrival;
+  if (!a?.id) return null;
+  let scenes = [];
+  try { scenes = (scenesOf(a.id) ?? []).map(({uuid, name}) => ({uuid, name})); } catch { scenes = []; }
+  return scenes.length ? {id: a.id, name: a.name, scenes, marks} : null;
+}
+
+/**
+ * F8, GM only: after Take Action moved the party to a place with linked scenes. `arrival`: {id, name, scenes: [{uuid, name}], marks (the GM Setup switch:
+ * activating a linked scene marks the place Active)}. Nothing happens without a click: Show scene to everyone… asks first; View scene is for the GM alone.
+ */
+export function arrivalCard(arrival, {esc, btn}) {
+  const n = arrival.scenes.length, one = n === 1 ? arrival.scenes[0].name : '';
+  return `<section class="ag-card agl-arrive" aria-labelledby="agl-arrive-h"><h3 id="agl-arrive-h"><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> The party reached ${esc(arrival.name)}</h3>
+    <p class="agl-hint">${n === 1 ? `Its scene: ${esc(one)}.` : `It has ${n} scenes.`} Players stay where they are until you show one.${arrival.marks ? ` Showing a scene also marks ${esc(arrival.name)} as where the party is.` : ''}</p>
+    <div class="ag-btn-group">${btn('ov-arrive-show', 'Show scene to everyone…', {kind: 'sm', icon: 'fa-solid fa-display'})}${btn('ov-arrive-view', n > 1 ? 'View scene…' : 'View scene', {kind: 'sm', icon: 'fa-solid fa-map'})}${btn('ov-arrive-close', 'Dismiss', {kind: 'ghost sm'})}</div></section>`;
+}
+
+/**
+ * F9/F10, GM only (Travel > Settings): which linked Roll Table is a place's encounter table, and a Region's weather table. `rows` is tableRoles().
+ * Each change applies at once (like the Travel list). Only places with linked Roll Tables are listed.
+ */
+export function tableRolesHtml(rows, {esc}) {
+  const select = (r, role, label) => `<div class="ag-field agl-field"><label for="agl-tr-${role}-${esc(r.id)}">${label}<span class="ag-sr-only"> for ${esc(r.name)}</span></label>
+      <select id="agl-tr-${role}-${esc(r.id)}" data-tr-role="${role}" data-id="${esc(r.id)}"><option value="">None</option>${r.tables.map(t => `<option value="${esc(t.id)}"${r[role] === t.id ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>`;
+  const body = rows.length ? `<ul class="agl-tr-list" aria-label="Places with roll tables">${rows.map(r => `<li class="agl-tile agl-tr-row"><p class="agl-tr-name"><strong>${esc(r.name)}</strong>${r.isRegion ? ' <span class="agl-hint">(Region)</span>' : ''}</p>
+      <div class="agl-tr-fields">${select(r, 'encounter', 'Encounter table')}${r.isRegion ? select(r, 'weather', 'Weather table') : ''}</div></li>`).join('')}</ul>`
+    : '<div class="ag-empty"><p class="ag-empty__title">No roll tables linked yet</p><p class="ag-empty__text">Link Roll Tables to a place or Region in its editor (Roll Tables), then pick them here.</p></div>';
+  return `<section class="ag-card" aria-labelledby="agl-tr-h"><h3 id="agl-tr-h">Roll tables for Travel</h3>
+    <p class="agl-hint">Check for an encounter uses the place's encounter table, or the nearest Region's. Roll today's weather uses the party's Region. Changes apply at once.</p>
+    ${body}</section>`;
 }
 
 /** The journal: one card per day, newest day first, the day's entries in the order they happened. */
@@ -136,6 +207,8 @@ function journalCard(journal, {esc, gm}) {
   const entry = e => {
     const what = `${ACTIONS[e.kind]}, day ${e.day}`;
     return `<li class="agl-tile agl-ov-entry"><div class="agl-ov-entry__head"><i class="${ICON[e.kind]}" aria-hidden="true"></i><strong>${esc(ACTIONS[e.kind])}</strong>${e.area ? ` <span class="agl-hint">${esc(e.area)}</span>` : ''}${Number.isSafeInteger(e.cost) ? ` <span class="agl-hint">${esc(e.cost)} ${e.cost === 1 ? 'action' : 'actions'}</span>` : ''}${e.by ? ` <span class="agl-hint">Asked by ${esc(e.by)}</span>` : ''}</div>
+      ${e.target ? `<p class="agl-ov-entry__text">Scouted for <strong>${esc(e.target)}</strong></p>` : ''}
+      ${e.encounter ? `<p class="agl-ov-entry__text"><span class="ag-badge">Encounter</span>${e.encounterText ? ` ${lines(e.encounterText)}` : ''}</p>` : ''}
       ${e.text ? `<p class="agl-ov-entry__text">${lines(e.text)}</p>` : ''}
       ${gm ? `<div class="agl-ov-entry__tools">${control('ov-edit', 'Edit…', what, e)}${control('ov-delete', 'Delete entry', what, e, ' ag-btn--danger')}</div>` : ''}</li>`;
   };
@@ -144,6 +217,21 @@ function journalCard(journal, {esc, gm}) {
       : `<div class="ag-empty"><i class="fa-solid fa-book-open" aria-hidden="true"></i><p class="ag-empty__title">Nothing in the journal yet</p>
         <p class="ag-empty__text">${gm ? 'Travel, Scout or Explore adds a card here.' : 'What the party does and learns on the road appears here.'}</p></div>`}
     ${gm && days.length ? `<div class="agl-ov-journal-tools"><button type="button" class="ag-btn ag-btn--sm ag-btn--danger" data-action="ov-clear"><i class="fa-solid fa-trash" aria-hidden="true"></i><span>Clear journal…</span></button></div>` : ''}</section>`;
+}
+
+/**
+ * F14: the chat card Announce posts for one action (overland.mjs chatCardOf). Player-safe by construction: the same words as the public Journal card.
+ * Plain markup that reads well in Foundry's chat log without module styles.
+ */
+export function chatCardHtml(card, esc) {
+  const c = card ?? {}, lines = t => esc(t).replace(/\n/g, '<br>');
+  const facts = [c.area, Number.isSafeInteger(c.cost) ? `${c.cost} ${c.cost === 1 ? 'action' : 'actions'}` : '', Number.isSafeInteger(c.left) ? `${c.left} of ${c.total} left today` : ''].filter(Boolean);
+  return `<div class="agl-chat-travel"><h4><i class="${ICON[c.kind] ?? 'fa-solid fa-person-hiking'}" aria-hidden="true"></i> ${esc(c.label ?? 'Travel')}${Number.isSafeInteger(c.day) ? ` <span>· Day ${esc(c.day)}</span>` : ''}</h4>
+    ${facts.length ? `<p>${facts.map(esc).join(' · ')}</p>` : ''}
+    ${c.target ? `<p>Scouted for <strong>${esc(c.target)}</strong></p>` : ''}
+    ${c.encounter ? `<p><strong>Encounter</strong>${c.encounterText ? `: ${lines(c.encounterText)}` : ''}</p>` : ''}
+    ${c.text ? `<p>${lines(c.text)}</p>` : ''}
+    ${c.by ? `<p><em>Asked by ${esc(c.by)}</em></p>` : ''}</div>`;
 }
 
 /** The New day… confirmation (F6: it says waiting requests are cleared). */
@@ -158,7 +246,7 @@ const ACTION_INFO = {travel: 'Move the party one tile toward the destination. Te
  * 0.50.0: the card a player gets when they pick Travel, Scout or Explore. Built from the PUBLIC state alone (masked names, the conditions in play and the party's totals):
  * never guidance, overrides, Mounted, Announce or the real name of an unidentified or hidden place. Take Action asks the GM, as the old button did. `reason` disables it.
  */
-export function actionCard(kind, state, {esc, btn, can = true, userId = ''}) {
+export function actionCard(kind, state, {esc, btn, can = true, userId = '', targets = [], targetPick = ''}) {
   const left = state.left ?? 0, mine = state.requests.find(q => q.userId === userId);
   // F3: the true cost, worked out on this client from the public copy (publicState().costs, the GM calculator's own rule). The GM still has the final say.
   const price = state.costs?.[kind] ?? {cost: 1, causes: [], protectedBy: 0, mayBeLess: false}, cost = price.cost;
@@ -179,6 +267,7 @@ export function actionCard(kind, state, {esc, btn, can = true, userId = ''}) {
     <p class="agl-hint agl-ov-final">${price.mayBeLess ? "It may be less if the party's gear suits the destination's ground. " : ''}Your GM has the final say.</p>
     ${own.map(b => `<p class="agl-hint">${esc(b.label)}: ${esc(signed(b.value))} ${esc(b.unit)}</p>`).join('')}
     ${conds ? `<ul class="agl-ov-cardconds" aria-label="Conditions in play">${conds}</ul>` : '<p class="agl-hint">No conditions in play.</p>'}
+    ${kind === 'scout' && targets.length ? `<div class="ag-field agl-field"><label for="agl-ov-target">Looking for (optional)</label><select id="agl-ov-target"><option value="">Nothing in particular</option>${targets.map(g => `<optgroup label="${esc(g.label)}">${g.places.map(p => `<option value="${esc(p.ref)}"${p.ref === targetPick ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</optgroup>`).join('')}</select><p class="agl-hint">A place or a quest goal. Your GM tells you what you find.</p></div>` : ''}
     ${reason ? `<p class="agl-pv__block">${esc(reason)}</p>` : ''}
     <div class="agl-pv__foot">${btn('ov-card-close', 'Close', {kind: 'ghost'})}${reason || quiet ? off(take) : take}</div></section>`;
 }
@@ -213,7 +302,7 @@ export function travelListHtml(groups, tl, q, {esc, btn}) {
  * userId: the viewer; sub: 'today' | 'journal' | 'settings' (settings is GM only); groups: api.overland.places().groups (the Pathfinder's picker); pick: the picker's selected ref; card: the action whose card is open (a player); list: the GM's Travel list view (travelListHtml); h: {esc, btn} from app.mjs.
  * Returns the whole pane. The GM gets the pinned footer.
  */
-export function travelHtml({state, mods = null, gm = false, userId = '', text = '', preview = null, pv = {}, areas = [], sub = 'today', groups = [], pick = '', card = null, listHtml = ''}, {esc, btn}) {
+export function travelHtml({state, mods = null, gm = false, userId = '', text = '', preview = null, pv = {}, areas = [], sub = 'today', groups = [], pick = '', card = null, listHtml = '', rolesHtml = '', arrival = null, targets = [], targetPick = ''}, {esc, btn}) {
   const none = state.left < 1;
   const tabs = [{id: 'today', label: 'Today', icon: 'fa-solid fa-sun'}, {id: 'journal', label: 'Journal', icon: 'fa-solid fa-book-open'}, ...(gm ? [{id: 'settings', label: 'Settings', icon: 'fa-solid fa-lock'}] : [])];
   const cur = tabs.some(t => t.id === sub) ? sub : 'today';
@@ -222,7 +311,7 @@ export function travelHtml({state, mods = null, gm = false, userId = '', text = 
   const pf = state.pathfinder, me = pf?.userId === userId;
   const rowBtn = (action, label, what, q) => `<button type="button" class="ag-btn ag-btn--sm" data-action="${action}" data-user="${esc(q.userId)}"${action === 'ov-resolve' && none ? ' disabled' : ''}><span>${label}<span class="ag-sr-only"> ${esc(what)}</span></span></button>`;
   const requests = state.requests.length ? `<h4 id="agl-ov-req">Waiting requests</h4>
-    <ul class="agl-ov-requests" aria-labelledby="agl-ov-req">${state.requests.map(q => `<li class="agl-tile agl-ov-request"><span><strong>${esc(q.name || 'A player')}</strong> asks to ${esc(ACTIONS[q.action])}.</span>
+    <ul class="agl-ov-requests" aria-labelledby="agl-ov-req">${state.requests.map(q => `<li class="agl-tile agl-ov-request"><span><strong>${esc(q.name || 'A player')}</strong> asks to ${esc(ACTIONS[q.action])}${q.targetName ? ` for ${esc(q.targetName)}` : ''}.</span>
       ${gm ? `<span class="agl-ov-request__tools">${rowBtn('ov-resolve', 'Resolve…', `${ACTIONS[q.action]} request from ${q.name || 'a player'}`, q)}${rowBtn('ov-dismiss', 'Dismiss', `${ACTIONS[q.action]} request from ${q.name || 'a player'}`, q)}</span>` : ''}</li>`).join('')}</ul>` : '';
   const left = `<p class="agl-ov-left" role="status" aria-live="polite" id="agl-ov-left"><strong>${esc(state.left)} of ${esc(state.total)}</strong> actions left${gm && state.bonus ? ` <span class="agl-hint">(${esc(state.base)} plus ${esc(state.bonus)} from gear)</span>` : ''}</p>`;
   let main;
@@ -249,19 +338,20 @@ export function travelHtml({state, mods = null, gm = false, userId = '', text = 
     main = `${state.area ? `<p class="agl-ov-fact"><span>Party is in</span> <strong>${esc(state.area)}</strong></p>` : ''}
       <p class="agl-ov-fact"><span>Destination today</span> <strong>${esc(state.destination || 'Not chosen yet')}</strong></p>
       <p class="agl-ov-fact"><span>Pathfinder</span> <strong>${pf ? esc(pf.name || 'Chosen') : 'None'}</strong></p>${propose}
-      <div class="agl-ov-actions">${ask}</div>${note}${card && can && ACTIONS[card] ? actionCard(card, state, {esc, btn, can, userId}) : ''}`;
+      <div class="agl-ov-actions">${ask}</div>${note}${card && can && ACTIONS[card] ? actionCard(card, state, {esc, btn, can, userId, targets, targetPick}) : ''}`;
   }
   const today = `<section class="ag-card agl-ov-todaycard" aria-labelledby="agl-ov-today"><h3 id="agl-ov-today">Day ${esc(state.day)}</h3>
-      <div class="agl-ov-todaygrid"><div class="agl-ov-todaymain">${left}${main}${requests}</div>${modifiersCard(state.modifiers, {esc, btn, gm, applyFrom: state.applyFrom, started: state.started !== false})}</div></section>`;
+      <div class="agl-ov-todaygrid"><div class="agl-ov-todaymain">${left}${main}${requests}</div>${modifiersCard(state.modifiers, {esc, btn, gm, applyFrom: state.applyFrom, started: state.started !== false, weather: gm ? state.weather : null, weatherFrom: gm ? state.weatherFrom : null})}</div></section>`;
   const journal = journalCard(state.journal, {esc, gm});
   if (!gm) return `<div class="agl-setup agl-overland">${nav}<div class="agl-setup__body">${panel(cur === 'journal' ? journal : today)}</div></div>`;
   const previewHtml = preview ? previewCard(preview, {...pv, text}, {esc, btn, areas}) : '';
-  const settings = `${listHtml}<section class="ag-card" aria-labelledby="agl-ov-switches"><h3 id="agl-ov-switches">Table settings</h3>
+  const arriveHtml = arrival && !preview && arrival.scenes?.length ? arrivalCard(arrival, {esc, btn}) : '';
+  const settings = `${listHtml}${rolesHtml}<section class="ag-card" aria-labelledby="agl-ov-switches"><h3 id="agl-ov-switches">Table settings</h3>
         <label class="ag-field ag-field--inline agl-switch"><input type="checkbox" id="agl-ov-mounted" ${state.mounted ? 'checked' : ''}> Mounted</label>
         <label class="ag-field ag-field--inline agl-switch"><input type="checkbox" id="agl-ov-announce" ${state.announce ? 'checked' : ''}> Announce actions in chat</label>
         <p class="agl-hint">Mounted counts modifiers that need a mount. Applying a place's saved conditions automatically is in GM Setup.</p></section>
       ${partyDetailCard(mods ?? {rows: []}, {esc})}`;
-  const body = cur === 'journal' ? journal : cur === 'settings' ? settings : `${previewHtml}${today}`;
+  const body = cur === 'journal' ? journal : cur === 'settings' ? settings : `${arriveHtml}${previewHtml}${today}`;
   return `<div class="agl-setup agl-overland">${nav}
     <div class="agl-setup__body">${panel(body)}</div>
     <footer class="ag-footer"><span class="ag-btn-group">${btn('ov-undo', 'Undo last', {kind: 'ghost', icon: 'fa-solid fa-rotate-left'})}${btn('ov-reset', 'Reset travel day…', {kind: 'ghost', icon: 'fa-solid fa-calendar-xmark'})}</span>
