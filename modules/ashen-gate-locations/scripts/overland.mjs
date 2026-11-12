@@ -28,6 +28,8 @@ const TERRAIN_NAME = Object.freeze({'difficult-terrain': 'Difficult terrain', ma
 export const RUMOR_DEFAULT = 'Rumored place';
 export const TRAVEL_LIST_MAX = 400;
 const TRAVEL_KEY = /^tk[a-z0-9]{8,24}$/;
+/** F15: the id a player's request carries (the socket's requestId). */
+const REQUEST_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const LOC_ID = /^LOC-[A-Z0-9]+(?:-[A-Z0-9]+)*$/;
 const TERRAIN_BY_TYPE = Object.freeze({'difficult terrain': 'difficult-terrain', marsh: 'marsh', forest: 'forest', hills: 'hills', grassland: 'grassland', road: 'road'});
 const whole = (v, min, max) => Number.isSafeInteger(v) && v >= min ? Math.min(v, max) : min;
@@ -41,7 +43,8 @@ export const newEntryId = () => `j${Date.now().toString(36)}${Math.random().toSt
 export function normalizePublic(raw) {
   const r = obj(raw), seenUsers = new Set(), seenIds = new Set();
   const requests = (Array.isArray(r.requests) ? r.requests : []).filter(q => q && typeof q.userId === 'string' && q.userId && q.userId.length <= 64 && ACTIONS[q.action] && !seenUsers.has(q.userId) && seenUsers.add(q.userId))
-    .map(q => ({userId: q.userId, name: short(q.name, 60), action: q.action})).slice(0, REQUESTS_MAX);
+    .map(q => ({userId: q.userId, name: short(q.name, 60), action: q.action, ...(REQUEST_ID.test(q.rid ?? '') ? {rid: q.rid} : {}),
+      ...(q.action === 'scout' && short(q.targetName, 120) ? {targetName: short(q.targetName, 120)} : {})})).slice(0, REQUESTS_MAX);
   const journal = (Array.isArray(r.journal) ? r.journal : []).filter(e => e && typeof e.id === 'string' && e.id && e.id.length <= 64 && ACTIONS[e.kind] && Number.isSafeInteger(e.day) && e.day >= 1 && !seenIds.has(e.id) && seenIds.add(e.id))
     .map(e => ({id: e.id, day: e.day, kind: e.kind, text: body(e.text), by: short(e.by, 60) || null,
       ...(Number.isSafeInteger(e.cost) && e.cost >= 0 && e.cost <= COST_MAX ? {cost: e.cost} : {}), ...(short(e.area, 80) ? {area: short(e.area, 80)} : {})})).slice(-JOURNAL_MAX);
@@ -237,15 +240,16 @@ export function setCondition(state, id, severity, {scope = 'all', areaId = ''} =
 }
 export const NOT_STARTED = "Your GM hasn't started the day yet.";
 export const onlyMessage = name => `Only ${name || 'the Pathfinder'} can ask.`;
-/** One waiting request per user: a second one from the same user replaces the first. */
-export function addRequest(state, user, action) {
+/** One waiting request per user: a second one from the same user replaces the first. F15: `opts.rid` is the request's id; F11: `opts.targetName` the Scout's masked "Looking for". */
+export function addRequest(state, user, action, opts = {}) {
   if (!ACTIONS[action]) throw new Error(`Unknown action "${action}". Use one of: ${Object.keys(ACTIONS).join(', ')}.`);
   if (!user?.id || user.isGM) throw new Error('Only players can ask for an action.');
   if (state.started === false) throw new Error(NOT_STARTED);
   if (state.used >= state.total) throw new Error('No actions left today.');
   if (state.pathfinder && state.pathfinder !== user.id) throw new Error(onlyMessage(state.pathfinderName));
   const others = state.requests.filter(q => q.userId !== user.id);
-  return {...state, requests: [...others, {userId: user.id, name: short(user.name, 60), action}].slice(-REQUESTS_MAX)};
+  const rid = REQUEST_ID.test(opts?.rid ?? '') ? opts.rid : '', targetName = action === 'scout' ? short(opts?.targetName, 120) : '';
+  return {...state, requests: [...others, {userId: user.id, name: short(user.name, 60), action, ...(rid ? {rid} : {}), ...(targetName ? {targetName} : {})}].slice(-REQUESTS_MAX)};
 }
 export function takeRequest(state, userId) {
   const request = state.requests.find(q => q.userId === userId);
@@ -423,7 +427,7 @@ export function createOverland(deps) {
     modifiers: modifiersView(state.mods?.conditions, pubParty(state)),
     // F3: the cost of each action as the player's card shows it, from the public copy only (see playerCost).
     costs: Object.fromEntries(Object.keys(ACTIONS).map(k => [k, playerCost(k, state.mods, state.destTerrain)])),
-    requests: state.requests.map(q => ({userId: q.userId, name: q.name, action: q.action})),
+    requests: state.requests.map(q => ({userId: q.userId, name: q.name, action: q.action, ...(q.targetName ? {targetName: q.targetName} : {})})),
     journal: state.journal.map(e => ({...e}))});
   const travelListOf = st => ({configured: st.travelOn === true, ids: st.travelList.map(e => e.id), entries: st.travelList.map(e => ({id: e.id, rumor: e.rumor, key: e.key}))});
   const autoOn = () => { try { return deps.autoConditions?.() === true; } catch { return false; } };
@@ -470,6 +474,11 @@ export function createOverland(deps) {
     return {contract: OVERLAND_CONTRACT, ...calc, day: state.day, total: totalActions(mods.bonus.actions), left, terrain,
       shortcuts: areaShortcuts(r.action === 'travel' ? destLoc ?? areaLoc : areaLoc), requestUserId: typeof r.requestUserId === 'string' ? r.requestUserId : null};
   };
+  /** F15: a socket request past its deadline (the player's client is about to give up with "Nothing was changed") is refused before anything is written. */
+  const lateCheck = opts => {
+    const d = opts?.deadline, clock = typeof opts?.now === 'function' ? opts.now : Date.now;
+    if (Number.isFinite(d) && clock() > d) throw new Error('The request reached the GM too late. Nothing was changed; ask again.');
+  };
   const withAuto = (next, placeId) => (autoOn() && placeId ? {...next, conditions: normalizeConditions(persistentOf(placeId).severities)} : next);
   const api = {
     /** GM: {contract, enabled, day, used, base, bonus, total, left, mounted, announce, conditions, requests, journal, log}. */
@@ -492,14 +501,19 @@ export function createOverland(deps) {
       return {contract: OVERLAND_CONTRACT, requested: true, action};
     },
     /** The primary GM's client, for a player's request (the socket handler has already matched the sender): the same rules again. */
-    async receiveDeclare(user, action) {
+    async receiveDeclare(user, action, opts = {}) {
       requireGM();
       if (!access(user)) throw new Error(HIDDEN);
       if (!enabled()) throw new Error('Travel is not open to players.');
       // F2: a request carries the same label as the Pathfinder row (the character's name, else the user's), so the request, the journal's "Asked by" and the
       // proposal all name the same person. Cards written before keep the text they had.
       const asker = {...user, name: nameOfUser(user?.id) || user?.name || ''};
-      return serial(async () => { await commit(addRequest({...stored(), pathfinderName: nameOfUser(stored().pathfinder)}, asker, action)); return {requested: true}; });
+      return serial(async () => {
+        const next = addRequest({...stored(), pathfinderName: nameOfUser(stored().pathfinder)}, asker, action, {rid: opts?.requestId});
+        lateCheck(opts);
+        await commit(next);
+        return {requested: true};
+      });
     },
     /**
      * 0.49.0, the Pathfinder only (a player's client): proposes the day's destination from the places they can see; the GM confirms. Resolves {contract, proposed: true}.
@@ -518,7 +532,7 @@ export function createOverland(deps) {
       return {contract: OVERLAND_CONTRACT, proposed: true};
     },
     /** The primary GM's client, for a Pathfinder's proposal: the sender must be the Pathfinder and the place must be one that player can see. */
-    async receivePropose(user, locId) {
+    async receivePropose(user, locId, opts = {}) {
       requireGM();
       if (!access(user)) throw new Error(HIDDEN);
       if (!enabled()) throw new Error('Travel is not open to players.');
@@ -539,6 +553,7 @@ export function createOverland(deps) {
           loc = LOC_ID.test(locId ?? '') ? locs().find(l => l.id === locId && !l.archived) : null;
           if (!loc || !(deps.canSee ? deps.canSee(user.id, loc) : loc.state === 'revealed')) throw new Error('That place is not one you can see.');
         }
+        lateCheck(opts);
         await commit({...st, proposal: {userId: user.id, name: short(nameOfUser(user.id) || user.name, 60), locId: loc.id, locName: loc.name, shownAs: maskedName(loc, st)}});
         return {proposed: true};
       });
@@ -578,6 +593,8 @@ export function createOverland(deps) {
         const taken = typeof r.requestUserId === 'string' && r.requestUserId ? takeRequest(s, r.requestUserId) : {request: null, state: s};
         // The player may have asked for something else since the GM opened this request (one request per user, a new ask replaces it): never spend the old action on the new request.
         if (taken.request && taken.request.action !== pv.action) throw new Error(`${taken.request.name || 'That player'} now asks to ${ACTIONS[taken.request.action]}. Open the request again.`);
+        // F15: the same action asked again (for example a Scout for another target) is a new request: its id differs from the one the GM opened.
+        if (taken.request?.rid && typeof r.requestId === 'string' && r.requestId && r.requestId !== taken.request.rid) throw new Error(`${taken.request.name || 'That player'} asked again. Open the request again.`);
         const all = locs();
         let areaRef = s.areaRef, here = pv.area?.id ? all.find(l => l.id === pv.area.id) : null;
         if (pv.action === 'travel') {

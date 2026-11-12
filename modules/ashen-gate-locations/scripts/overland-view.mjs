@@ -79,7 +79,9 @@ export function previewAfterRefusal(p, requests) {
   if (!p.requestUserId) return p;
   const q = (requests ?? []).find(x => x.userId === p.requestUserId);
   if (!q) return null;
-  return q.action === p.action ? p : {...p, action: q.action, terrain: '', reached: '', override: null, cost: null};
+  // F15: the same action asked again has a new request id; the preview takes it (and its Scout target) over.
+  if (q.action === p.action && (q.rid ?? '') === (p.requestId ?? '')) return p;
+  return {...p, action: q.action, terrain: '', reached: '', override: null, cost: null, requestId: q.rid ?? '', target: undefined};
 }
 
 /**

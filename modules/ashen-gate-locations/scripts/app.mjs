@@ -1727,7 +1727,7 @@ export class LocationsApp extends Base {
   /** The request the open Action preview stands for (same shape previewAction and resolveAction take). */
   travelPreviewRequest() {
     const p = this.travelPreview;
-    return {action: p.action, terrain: p.terrain || undefined, override: p.override ?? undefined, requestUserId: p.requestUserId ?? undefined,
+    return {action: p.action, terrain: p.terrain || undefined, override: p.override ?? undefined, requestUserId: p.requestUserId ?? undefined, requestId: p.requestId || undefined,
       ...(p.reached ? {reached: p.reached} : {})};
   }
   /** Opens (or changes) the Action preview; a changed input drops an adjusted cost. */
@@ -2161,7 +2161,7 @@ export class LocationsApp extends Base {
       let q = null;
       try { q = api().overland.state().requests.find(x => x.userId === el.dataset.user); } catch (err) { ui.notifications?.warn(err?.message ?? String(err)); }
       if (!q) return this.render();
-      return this.travelPreviewSet({action: q.action, terrain: '', reached: '', override: null, requestUserId: q.userId, cost: null}, `[data-action="ov-resolve"][data-user="${el.dataset.user}"]`);
+      return this.travelPreviewSet({action: q.action, terrain: '', reached: '', override: null, requestUserId: q.userId, requestId: q.rid ?? '', cost: null}, `[data-action="ov-resolve"][data-user="${el.dataset.user}"]`);
     }
     if (action === 'ov-pv-cancel') { this.travelPreview = null; return this.travelDo('#agl-ov-dest', () => {}); }
     if (action === 'ov-pv-cost') {

@@ -258,7 +258,7 @@ test('socket: the primary GM\'s client re-checks the sender, then adds the reque
   const {sent, world, gmChannel} = sockets();
   await gmChannel.onSocket({type: 'travel-declare', requestId: 'r1', userId: 'p1', action: 'scout'}, 'p1');
   assert.deepEqual(sent.at(-1), [SOCKET, {type: 'travel-receipt', requestId: 'r1', userId: 'p1', ok: true, message: ''}, {recipients: ['p1']}]);
-  assert.deepEqual(world.world.pub.requests, [{userId: 'p1', name: '[TEST] Pia', action: 'scout'}]);
+  assert.deepEqual(world.world.pub.requests, [{userId: 'p1', name: '[TEST] Pia', action: 'scout', rid: 'r1'}]);
   const warn = console.warn; console.warn = () => {};
   try {
     await gmChannel.onSocket({type: 'travel-declare', requestId: 'r2', userId: 'p2', action: 'scout'}, 'p1');   // p1 claims to be p2
@@ -277,7 +277,9 @@ test('socket: a player\'s client waits for the receipt; a non-primary GM client 
   const sent = [], users = new Users([['gm', {...gm, name: 'GM', active: true}], [PIA.id, PIA]]);
   const channel = createTravelChannel({users, currentUser: () => PIA, isPrimaryGM: () => false, service: boot().playerSvc, socket: {emit: (...a) => sent.push(a)}, randomId: () => 'rq', timeout: 50});
   const asked = channel.send('scout');
-  assert.deepEqual(sent[0], [SOCKET, {type: 'travel-declare', requestId: 'rq', userId: 'p1', action: 'scout'}, {recipients: ['gm']}]);
+  const {sentAt, ...payload} = sent[0][1];
+  assert.deepEqual([sent[0][0], payload, sent[0][2]], [SOCKET, {type: 'travel-declare', requestId: 'rq', userId: 'p1', action: 'scout', ttl: 50}, {recipients: ['gm']}]);
+  assert.ok(Number.isFinite(sentAt), 'F15: the request carries the time it was sent');
   await channel.onSocket({type: 'travel-receipt', requestId: 'rq', userId: 'p2', ok: true}, 'gm');   // someone else's receipt: ignored
   await channel.onSocket({type: 'travel-receipt', requestId: 'rq', userId: 'p1', ok: true}, 'p2');   // not from a GM: ignored
   await channel.onSocket({type: 'travel-receipt', requestId: 'rq', userId: 'p1', ok: true});          // no sender named: ignored

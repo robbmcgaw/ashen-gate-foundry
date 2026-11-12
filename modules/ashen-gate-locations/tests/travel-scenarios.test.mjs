@@ -98,7 +98,8 @@ test('scenario: a whole day. Pathfinder proposes over the socket, GM confirms, T
   await assert.rejects(t.p2.declare('travel'), /Only \[TEST\] Piper can ask/);
 
   await t.p1.declare('travel');
-  assert.deepEqual(t.gm.state().requests, [{userId: 'p1', name: '[TEST] Piper', action: 'travel'}]);
+  assert.deepEqual(t.gm.state().requests.map(({rid, ...q}) => q), [{userId: 'p1', name: '[TEST] Piper', action: 'travel'}]);
+  assert.match(t.gm.state().requests[0].rid, /^rq\d+$/, 'F15: the request keeps its id');
   const pv = t.gm.previewAction({action: 'travel', requestUserId: 'p1'});
   assert.equal(pv.cost, 2, 'Difficult Terrain 2 adds one action');
   assert.equal(pv.destination.name, '[TEST] Ford');

@@ -268,7 +268,9 @@ Hooks.once('ready', () => {
   });
   useOverland(overland);
   // 0.39.0: a player's Travel request goes to the primary GM's client over the socket (overland-socket.mjs).
-  const travel = createTravelChannel({users: game.users, currentUser: () => game.user, isPrimaryGM, service: overland, socket: game.socket});
+  // F15: requests carry their send time on Foundry's server-synced clock, so the GM's client and the player's agree on how old a request is.
+  const travel = createTravelChannel({users: game.users, currentUser: () => game.user, isPrimaryGM, service: overland, socket: game.socket,
+    now: () => { const t = game.time?.serverTime; return Number.isFinite(t) ? t : Date.now(); }});
   // Moves the old secret keys out of the public setting once, on the primary GM's client (safe to run again).
   if (isPrimaryGM()) overland.migrate().catch(notifyError);
   peopleSvc = createPeopleService({game, moduleId: MODULE_ID, access: peopleAccess});
