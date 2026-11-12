@@ -81,7 +81,7 @@ button.agdt-camp-chip:hover{background:var(--ag-surface-hover)}
 /* In the narrow camp panels a row's buttons go below its text when both do not fit, so the text is never squeezed to a few letters a line. */
 .agdt-camp-pop .ag-row{flex-wrap:wrap}
 .agdt-camp-pop .ag-row__main{flex:1 1 14rem}
-.agdt-camp-pop .ag-row__end{flex-wrap:wrap}
+.agdt-camp-pop .ag-row__end{flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;min-width:0}
 .agdt-camp-list{width:22rem;max-width:calc(100% - var(--ag-space-5))}
 .agdt-camp-card{width:26rem;max-width:calc(100% - var(--ag-space-5));z-index:5}
 .agdt-camp-unplaced{width:20rem;max-width:calc(100% - var(--ag-space-5));z-index:3}
