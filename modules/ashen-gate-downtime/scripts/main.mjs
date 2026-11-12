@@ -102,7 +102,7 @@ async function showWaitingResults() {
 /** The GM marked one of this player's characters as done picking: send what this client still had planned for it, then show the lock. */
 async function onLocked(payload) {
   const {flushLockedPlan} = await import('./plan.mjs');
-  const {sent, failed} = await flushLockedPlan(service, await sharedPlan(), payload.actorId);
+  const {sent, failed} = await flushLockedPlan(service, await sharedPlan(), payload.actorId, typeof payload.token === 'string' ? payload.token : null);
   const name = payload.name || 'Your character';
   notify(`The GM marked ${name} as done picking.${sent ? ` ${sent === 1 ? 'One planned activity was' : `${sent} planned activities were`} sent to the GM.` : ''}${failed.length ? ` Not sent: ${failed.join(' ')}` : ''}`, failed.length ? 'warn' : 'info');
   redraw();

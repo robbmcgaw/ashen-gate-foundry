@@ -176,7 +176,7 @@ export function submitRequest(state, input, who, env) {
   if (p.status !== 'presented') refuse('This downtime has not been presented to the players yet.');
   const activity = env.library[input.activityId];
   if (activity && activity.visibility === 'gm' && !who.isGM) refuse('That activity is not available in this downtime.');
-  const locked = lockProblem(p, input.actorId, who, env.now());
+  const locked = lockProblem(p, input.actorId, who, env.now(), {token: input.finalToken});
   if (locked) refuse(locked);
   const ctx = env.options ?? null;
   const problems = requestProblems(p, activity, input, env.cfg, {ctx});
@@ -305,14 +305,18 @@ export function markAction(state, id, patch) {
 // ---------- done picking ----------
 /** How long a player's client may still send the plan it held when the GM locked it (the plan lives only on that client). */
 export const FINAL_GRACE_MS = 120000;
-/** GM: lock (or unlock) one character's plan for the rest of the period. Stored on the period's participant, so it ends with the period. */
-export function setLock(state, actorId, locked, env) {
+/**
+ * GM: lock (or unlock) one character's plan for the rest of the period. Stored on the period's participant, so it ends with the period.
+ * N5: a lock carries a fresh token, sent only to the owners' clients with the lock; during the grace window only requests that carry it
+ * (the plan those clients held) are accepted. Locking again replaces it; unlocking removes it.
+ */
+export function setLock(state, actorId, locked, env, {token = null} = {}) {
   const p = open(state);
   const part = participant(p, actorId);
   if (!part) refuse('That character is not part of this downtime.');
   if (typeof locked !== 'boolean') refuse('A plan is either locked or open.');
-  if (locked) { part.locked = true; part.finalUntil = env.now() + FINAL_GRACE_MS; }
-  else { delete part.locked; delete part.finalUntil; }
+  if (locked) { part.locked = true; part.finalUntil = env.now() + FINAL_GRACE_MS; if (typeof token === 'string' && token) part.finalToken = token; else delete part.finalToken; }
+  else { delete part.locked; delete part.finalUntil; delete part.finalToken; }
   event(state, p, env, {type: 'lock', actorId, text: `${nameOf(env, actorId)}: ${locked ? 'marked as done picking' : 'plan reopened'}.`});
   return p;
 }

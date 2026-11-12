@@ -209,9 +209,14 @@ test('Mark as done picking: GM only, the plan held by the player is sent as a no
   const plan = {drafts: [{activityId: 'DT-ACT-WORKING', actorId: 'A1', name: 'Working', start: 1, span: 2, details: '[TEST] guild'}], actorId: 'A1'};
   await t.gm.service.lockCharacter('A1');
   await tick();
-  assert.deepEqual(t.p1.pushes.find(p => p.kind === 'lock').payload.actorId, 'A1');
+  const lock = t.p1.pushes.find(p => p.kind === 'lock').payload;
+  assert.deepEqual(lock.actorId, 'A1');
+  assert.equal(typeof lock.token, 'string');
   assert.equal(t.gm.service.model().characters.find(c => c.actorId === 'A1').locked, true);
-  const out = await flushLockedPlan(t.p1.service, plan, 'A1');
+  // N5: during the grace a new request without the lock's token is refused; a wrong token too.
+  await assert.rejects(t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-WORKING', start: 5, span: 1}), /locked/);
+  await assert.rejects(t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-WORKING', start: 5, span: 1, finalToken: 'guess'}), /locked/);
+  const out = await flushLockedPlan(t.p1.service, plan, 'A1', lock.token);
   assert.deepEqual([out.sent, out.failed, plan.drafts.length], [1, [], 0]);
   const sent = t.gm.service.model().queue[0];
   assert.deepEqual([sent.status, sent.start, sent.span, sent.details, sent.actorId], ['pending', 1, 2, '[TEST] guild', 'A1'], 'the same request a player Submit makes');
@@ -353,4 +358,27 @@ test('N3: a player\'s Crafting choices never carry a draft or GM-only recipe; th
   assert.deepEqual((await t.gm.service.options('A1', 'DT-ACT-CRAFTING')).recipes.map(r => r.id), ['REC-TEST-DRAFT', 'REC-TEST-ROPE'], 'the GM planning for a character sees what the GM may see');
   const gmReq = await t.gm.service.request({actorId: 'A1', activityId: 'DT-ACT-CRAFTING', start: 1, recipeId: 'REC-TEST-DRAFT'});
   assert.equal(gmReq.status, 'approved');
+});
+
+test('N5: the lock token is new for each lock, gone after Unlock, never sent to other players, and a token from before an Unlock no longer works', async () => {
+  const t = await presented(makeTable());
+  await t.gm.service.lockCharacter('A1');
+  await tick();
+  const first = t.p1.pushes.filter(p => p.kind === 'lock').at(-1).payload.token;
+  assert.equal(t.p2.pushes.some(p => p.kind === 'lock'), false);
+  assert.ok(!JSON.stringify(t.p2.service.model()).includes(first), 'not in another player\'s model');
+  assert.ok(!JSON.stringify(t.p1.service.model()).includes(first), 'not in the owner\'s model either');
+  await t.gm.service.unlockCharacter('A1');
+  const part = () => Object.values(t.settings.state.periods)[0].participants.find(p => p.actorId === 'A1');
+  assert.equal(part().finalToken, undefined);
+  await t.gm.service.lockCharacter('A1');
+  await tick();
+  const second = t.p1.pushes.filter(p => p.kind === 'lock').at(-1).payload.token;
+  assert.notEqual(second, first);
+  await assert.rejects(t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-WORKING', start: 1, span: 1, finalToken: first}), /locked/);
+  const ok = await t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-WORKING', start: 1, span: 1, finalToken: second});
+  assert.equal(Object.values(t.settings.state.periods)[0].requests[ok.id].inputs.finalToken, undefined, 'the token is never stored on the request');
+  // A lock saved before tokens existed (finalUntil, no finalToken) lets nothing new through.
+  delete part().finalToken;
+  await assert.rejects(t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-WORKING', start: 2, span: 1, finalToken: second}), /locked/);
 });

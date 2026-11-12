@@ -223,8 +223,10 @@ export function createService(deps) {
    * plan they hold (it lives only there) for the GM to answer, exactly as if the player had pressed Submit to GM. An empty plan just locks.
    */
   const lockCharacter = write(async actorId => {
-    const p = await mutate((s, e) => ops.setLock(s, actorId, true, e));
-    deps.channel.push('lock', {actorId, periodId: p.id, name: deps.actorInfo(actorId)?.name ?? ''}, deps.ownerIds(actorId));
+    const token = typeof deps.randomId === 'function' ? deps.randomId() : globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+    const p = await mutate((s, e) => ops.setLock(s, actorId, true, e, {token}));
+    // N5: only the owners' clients get the token; what they send with it is the plan they held, nothing new.
+    deps.channel.push('lock', {actorId, periodId: p.id, name: deps.actorInfo(actorId)?.name ?? '', token}, deps.ownerIds(actorId));
     return true;
   });
   const unlockCharacter = write(async actorId => {
@@ -407,8 +409,8 @@ export function createService(deps) {
   }
   const requestInput = raw => {
     if (!plain(raw)) refuse('Choose an activity first.');
-    const {actorId, activityId, start, span, details, spell, level, what, effort, recipeId, professionId, spellUuid, useScroll} = raw;
-    return {actorId, activityId, start, span, details, spell, level, what, effort, recipeId, professionId, spellUuid, useScroll};
+    const {actorId, activityId, start, span, details, spell, level, what, effort, recipeId, professionId, spellUuid, useScroll, finalToken} = raw;
+    return {actorId, activityId, start, span, details, spell, level, what, effort, recipeId, professionId, spellUuid, useScroll, finalToken: typeof finalToken === 'string' && finalToken.length <= 80 ? finalToken : null};
   };
   const STANDARD = ['crafting', 'research', 'scribing'];
   /**

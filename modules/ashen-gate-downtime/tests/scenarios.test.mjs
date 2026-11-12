@@ -174,7 +174,9 @@ test('scenario: Mark as done picking while a plan sits in the camp, then Unlock'
   assert.equal(lock.payload.actorId, 'A1');
   assert.equal(t.p2.pushes.some(p => p.kind === 'lock'), false, 'only the owner is told');
   // The player's client flushes the held plan (main.mjs onLocked does exactly this).
-  const out = await flushLockedPlan(t.p1.service, store, lock.payload.actorId);
+  // N5: before the flush, a new request in the grace window without the lock's token is refused.
+  await assert.rejects(t.p1.service.request({actorId: 'A1', activityId: 'DT-ACT-WORKING', start: 6, span: 1}), /locked/);
+  const out = await flushLockedPlan(t.p1.service, store, lock.payload.actorId, lock.payload.token);
   assert.deepEqual([out.sent, out.failed, store.drafts.length], [2, [], 0]);
   assert.equal(t.gm.service.model().queue.length, 2);
   assert.equal(charOf(t.p1, 'A1').locked, true);
