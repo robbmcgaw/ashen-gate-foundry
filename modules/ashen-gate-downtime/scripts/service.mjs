@@ -11,6 +11,7 @@
  *   gifts (optional, GM client): {findItem(line), giveItem(actorId, line, grantKey) -> {already}, payCharacter(actorId, gp), fund: {available(), pay(gp, reason)}},
  *   playerIds() -> [non-GM user ids] (optional: who is told when the camp opens or closes; defaults to the owners of the characters in the downtime)
  *   sources (optional, sources.mjs): the Profession Ledger and dnd5e for the standard activities; without it they take free text
+ *   wallet (optional, any client, read-only): {coins(actorId) -> coins|null, party() -> coins|null}, for the affordability hint while planning
  *   onRequest({requestId, actorName, activityName, pending}) (optional, GM client): a player's request was just written (F4 notice).
  *   isPrimaryGM() (optional, default true): whether this client is the GM client that writes. Only one GM writes Downtime (Robb, Q10):
  *     a second GM's changes are refused with a plain sentence, never routed. primaryGMName() names the GM who writes.
@@ -18,14 +19,14 @@
  */
 import {assertGM, refuse, DowntimeRefusal} from './guards.mjs';
 import {CONTRACT, SETTING_STATE, SETTING_LIBRARY, SETTING_CONFIG, PAY_LABELS} from './constants.mjs';
-import {normalizeConfig, configProblems, budgetOf, countLabel, slotMap, capacityOf, participant} from './rules.mjs';
+import {normalizeConfig, configProblems, budgetOf, countLabel, slotMap, capacityOf, participant, liveRequests} from './rules.mjs';
 import {longestRun} from './standard.mjs';
 import * as ops from './ops.mjs';
 import {validateActivity, normalizeActivity, planImport, applyPlan} from './source.mjs';
 import {STARTER_ACTIVITIES} from './starter.mjs';
 import {buildModel, requestView} from './model.mjs';
 import {deliverRequest, requestOutstanding} from './outcome.mjs';
-import {gpToCp, payerText} from './cost.mjs';
+import {gpToCp, payerText, valueCp, cpText} from './cost.mjs';
 
 const plain = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const clone = v => (v === undefined ? undefined : structuredClone(v));
@@ -196,6 +197,15 @@ export function createService(deps) {
   };
   const approve = write((id, adj) => mutate((s, e) => ops.approveRequest(s, id, withManual(id, adj), e)).then(r => clone(r)));
   const adjust = write((id, adj) => mutate((s, e) => ops.adjustRequest(s, id, withManual(id, adj), e)).then(r => clone(r)));
+  /**
+   * GM: true when a Scribing request that uses the character's scroll can no longer find it (N4), so Approve…/Adjust… can offer
+   * Scribe with a check instead. False when it is there, the spell is already on the sheet, or it cannot be told.
+   */
+  const scrollGone = guard(async id => {
+    const r = freshRequest(id);
+    if (!(r.inputs?.useScroll === true && r.inputs.scrollId) || r.actions?.spell || typeof deps.sources?.hasScroll !== 'function') return false;
+    try { return (await deps.sources.hasScroll(r.actorId, r.inputs.scrollId))?.ok === false; } catch { return false; }
+  });
   /** GM: whether this request's check is decided by hand (Research with no check to roll, decided or not yet). */
   const decidesByHand = id => {
     let r = null;
@@ -214,8 +224,10 @@ export function createService(deps) {
    * plan they hold (it lives only there) for the GM to answer, exactly as if the player had pressed Submit to GM. An empty plan just locks.
    */
   const lockCharacter = write(async actorId => {
-    const p = await mutate((s, e) => ops.setLock(s, actorId, true, e));
-    deps.channel.push('lock', {actorId, periodId: p.id, name: deps.actorInfo(actorId)?.name ?? ''}, deps.ownerIds(actorId));
+    const token = typeof deps.randomId === 'function' ? deps.randomId() : globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+    const p = await mutate((s, e) => ops.setLock(s, actorId, true, e, {token}));
+    // N5: only the owners' clients get the token; what they send with it is the plan they held, nothing new.
+    deps.channel.push('lock', {actorId, periodId: p.id, name: deps.actorInfo(actorId)?.name ?? '', token}, deps.ownerIds(actorId));
     return true;
   });
   const unlockCharacter = write(async actorId => {
@@ -246,10 +258,18 @@ export function createService(deps) {
     if (!deps.sources?.craft) return noSources;
     return act(id, () => deps.sources.craft(r.actorId, r.inputs.recipeId), out => ({crafted: out.message}));
   }));
+  const OLD_LEDGER = 'Update the Profession Ledger (0.51.0 or later) to give recipes from Downtime.';
+  /** Every recipe of the request's profession, through the Ledger's recipeInfo. An older Ledger is refused with the plain reason. */
+  const professionRecipes = r => {
+    if (!deps.sources?.professionRecipes) return [];
+    const list = deps.sources.professionRecipes(r.inputs.professionId, r.actorId);
+    if (list === null) refuse(OLD_LEDGER);
+    return list ?? [];
+  };
   const recipeChoices = guard(async id => {
     const r = resultRequest(id);
     if (!r.inputs?.professionId) refuse('This request has no profession.');
-    return deps.sources?.professionRecipes ? deps.sources.professionRecipes(r.inputs.professionId) : [];
+    return professionRecipes(r);
   });
   const giveRecipe = write((id, recipeId) => queued(async () => {
     const r = resultRequest(id);
@@ -257,7 +277,7 @@ export function createService(deps) {
     if (r.check?.success !== true) refuse('A recipe can only be given when the check succeeded.');
     if (r.actions?.recipe) refuse('A recipe has already been given for this request.');
     if (!deps.sources?.giveRecipe) return noSources;
-    const pick = deps.sources.professionRecipes(r.inputs.professionId).find(x => x.id === recipeId);
+    const pick = professionRecipes(r).find(x => x.id === recipeId);
     if (!pick) refuse('Choose a recipe of this profession.');
     return act(id, () => deps.sources.giveRecipe(r.actorId, recipeId), () => ({recipe: pick.name}));
   }));
@@ -380,6 +400,20 @@ export function createService(deps) {
     return `${who === 'party_stash' ? 'The party fund has' : `${deps.actorInfo(r.actorId)?.name ?? 'The character'} has`} ${funds.text}.`;
   });
 
+  /**
+   * Whether the payer can afford an activity's gold, for the plan form and the camp card (never blocks anything): {text, short} or null when
+   * there is no gold, the GM decides who pays, or what the payer holds cannot be read on this client. Read-only (deps.wallet).
+   */
+  function affordability(actorId, gold, from) {
+    if (!(typeof gold === 'number' && Number.isFinite(gold) && gold > 0) || !['character', 'party_stash'].includes(from) || !deps.wallet) return null;
+    let coins = null;
+    try { coins = from === 'party_stash' ? deps.wallet.party?.() : deps.wallet.coins?.(actorId); } catch { coins = null; }
+    if (!coins) return null;
+    const have = valueCp(coins), short = have < gpToCp(gold);
+    const who = from === 'party_stash' ? 'The party fund has' : gm() ? `${deps.actorInfo(actorId)?.name ?? 'The character'} has` : 'You have';
+    return {short, text: `${who} ${cpText(have)}${short ? ': the GM may let the cost wait' : ''}`};
+  }
+
   // ---------- players (and the GM) ----------
   function accessOrRefuse(user) {
     if (!user.isGM && !deps.playerAccessFor(user.id)) refuse('The GM has hidden this Ashen Gate player interface.');
@@ -390,17 +424,30 @@ export function createService(deps) {
   }
   const requestInput = raw => {
     if (!plain(raw)) refuse('Choose an activity first.');
-    const {actorId, activityId, start, span, details, spell, level, what, effort, recipeId, professionId, spellUuid, useScroll} = raw;
-    return {actorId, activityId, start, span, details, spell, level, what, effort, recipeId, professionId, spellUuid, useScroll};
+    const {actorId, activityId, start, span, details, spell, level, what, effort, recipeId, professionId, spellUuid, useScroll, finalToken} = raw;
+    return {actorId, activityId, start, span, details, spell, level, what, effort, recipeId, professionId, spellUuid, useScroll, finalToken: typeof finalToken === 'string' && finalToken.length <= 80 ? finalToken : null};
   };
   const STANDARD = ['crafting', 'research', 'scribing'];
-  /** What a character can pick for a standard activity, worked out on the GM's client from the partners (or free text). */
-  async function optionsFor(actorId, activity, period, ignoreId = null) {
+  /**
+   * What a character can pick for a standard activity, worked out on the GM's client from the partners (or free text). `user` is who asks:
+   * for a player the partners answer as for that player (the Ledger's playerView), so a draft or GM-only recipe never reaches them.
+   * N4: a spell this character already asked to scribe in this downtime (a live request) is left out, so it cannot be asked for twice. A
+   * request whose check did not succeed does not count: the character can try that spell again.
+   */
+  async function optionsFor(actorId, activity, period, {ignoreId = null, user = me()} = {}) {
     if (!STANDARD.includes(activity?.kind)) return null;
     if (!deps.sources?.options) return {kind: activity.kind, mode: 'free', note: ''};
     const taken = slotMap(period, actorId, ignoreId), free = Array.from({length: capacityOf(period, actorId)}, (_, i) => i + 1).filter(n => !taken.has(n));
     try {
-      return (await deps.sources.options(activity.kind, actorId, {cfg: config(), period: {type: period.type, length: period.length}, run: longestRun(free)})) ?? {kind: activity.kind, mode: 'free', note: ''};
+      const out = (await deps.sources.options(activity.kind, actorId, {cfg: config(), period: {type: period.type, length: period.length}, run: longestRun(free), playerView: user?.isGM !== true})) ?? {kind: activity.kind, mode: 'free', note: ''};
+      if (out.mode === 'compendium' && Array.isArray(out.spells)) {
+        const asked = new Set(liveRequests(period, actorId).filter(r => r.id !== ignoreId && r.inputs?.spellUuid && r.check?.success !== false).map(r => r.inputs.spellUuid));
+        if (asked.size) {
+          const spells = out.spells.filter(sp => !asked.has(sp.uuid));
+          return {...out, spells, groups: Array.isArray(out.groups) ? out.groups.filter(g => spells.some(sp => sp.level === g.level)) : out.groups, requestedCount: asked.size};
+        }
+      }
+      return out;
     } catch (err) {
       console.warn('ashen-gate-downtime | could not read the options', err);
       return {kind: activity.kind, mode: 'free', note: `The choices could not be read (${err?.message ?? err}), so this takes free text.`};
@@ -414,7 +461,7 @@ export function createService(deps) {
       const input = requestInput(payload);
       ownsOrRefuse(user, input.actorId);
       const p = ops.activePeriod(readState()), activity = library()[input.activityId];
-      const options = p && participant(p, input.actorId) ? await optionsFor(input.actorId, activity, p) : null;
+      const options = p && participant(p, input.actorId) ? await optionsFor(input.actorId, activity, p, {user}) : null;
       const r = await mutate((s, e) => ops.submitRequest(s, input, {userId: user.id, isGM: user.isGM === true}, {...e, options}));
       // F4: a player's request arriving on the GM client that writes is announced quietly to that GM only (never the GM's own).
       if (!user.isGM) { try { deps.onRequest?.({requestId: r.id, actorName: deps.actorInfo(r.actorId)?.name ?? 'A character', activityName: activity?.name ?? 'an activity', pending: r.status === 'pending'}); } catch { /* the notice is optional */ } }
@@ -434,7 +481,7 @@ export function createService(deps) {
       if (!p || (!user.isGM && p.status !== 'presented')) refuse('There is no open downtime period.');
       if (!participant(p, actorId)) refuse('That character is not part of this downtime.');
       if (!activity || !p.activities.includes(activity.id) || (!user.isGM && activity.visibility === 'gm')) refuse('That activity is not available in this downtime.');
-      return optionsFor(actorId, activity, p);
+      return optionsFor(actorId, activity, p, {user});
     }
     if (action === 'roll') {
       const found = findOrRefuse(payload?.requestId);
@@ -537,10 +584,10 @@ export function createService(deps) {
 
   return {
     perform, model, config, library, libraryProblems, getPeriod, getBudget, registerActivity, onResolved,
-    request, cancel, announce, charge, options, roll, checkChoices, standardAvailable: () => typeof deps.sources?.options === 'function',
+    request, cancel, announce, charge, options, roll, checkChoices, affordability, standardAvailable: () => typeof deps.sources?.options === 'function',
     /** True when this client may change Downtime: a player (through the GM), or the GM client that writes. */
     canWrite: () => !gm() || typeof deps.isPrimaryGM !== 'function' || deps.isPrimaryGM() !== false,
-    lockCharacter, unlockCharacter, clearLog, bringToCamp, allowReroll, craftNow, recipeChoices, giveRecipe, awardXp, addSpell,
+    lockCharacter, unlockCharacter, clearLog, bringToCamp, allowReroll, scrollGone, craftNow, recipeChoices, giveRecipe, awardXp, addSpell,
     gmConfig, saveConfig, seedLibrary, saveActivity, deleteActivity, previewImport, applyImport,
     createPeriod, updatePeriod, presentPeriod, setCampOpen, closePeriod, approve, adjust, reject, resolve, release, deliver, waiveCost, costPreview, payerNote, decideCheck, decidesByHand, lastDelivery: guard(async () => structuredClone(lastReport)), listRequests,
     candidates: () => deps.candidates(), labels: {pay: PAY_LABELS}, contract: CONTRACT, countLabel,

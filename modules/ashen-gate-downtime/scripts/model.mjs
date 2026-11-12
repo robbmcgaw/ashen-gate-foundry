@@ -60,6 +60,21 @@ export function requestView(r, deps, library = deps.library) {
   return out;
 }
 
+/**
+ * N6: a character's status in plain words. "Done" only when every live request is released AND either every day is used or the GM marked
+ * the character as done picking; with results in but days still free it reads "Ready · 5 days free". `word` is the short form for lines
+ * that already say the time ("5 days left · Ready").
+ */
+export function characterStatus(live, {remaining, locked, unit, library}) {
+  if (live.some(r => r.status === 'pending')) return {status: 'Waiting for GM', word: 'Waiting for GM'};
+  if (live.length && live.every(r => r.status === 'resolved' && r.result.released)) {
+    if (remaining <= 0 || locked) return {status: 'Done', word: 'Done'};
+    return {status: `Ready · ${countLabel(remaining, unit)} free`, word: 'Ready'};
+  }
+  if (live.length) { const s = `Chose: ${live.map(r => library[r.activityId]?.name ?? 'Activity').filter((n, i, a) => a.indexOf(n) === i).join(', ')}`; return {status: s, word: s}; }
+  return {status: 'Has not chosen', word: 'Has not chosen'};
+}
+
 function characterView(period, actorId, deps) {
   const info = deps.actorInfo(actorId), b = budgetOf(period, actorId), map = slotMap(period, actorId);
   const gm = deps.user.isGM === true;
@@ -69,19 +84,17 @@ function characterView(period, actorId, deps) {
   });
   const mine = requestList(period).filter(r => r.actorId === actorId).sort((a, b) => a.created - b.created || a.id.localeCompare(b.id)).map(r => requestView(r, deps));
   const live = requestList(period).filter(r => r.actorId === actorId && LIVE_STATUSES.includes(r.status));
-  let status = 'Has not chosen';
-  if (live.some(r => r.status === 'pending')) status = 'Waiting for GM';
-  else if (live.length && live.every(r => r.status === 'resolved' && r.result.released)) status = 'Done';
-  else if (live.length) status = `Chose: ${live.map(r => deps.library[r.activityId]?.name ?? 'Activity').filter((n, i, a) => a.indexOf(n) === i).join(', ')}`;
+  const locked = participant(period, actorId)?.locked === true;
+  const {status, word} = characterStatus(live, {remaining: b.remaining, locked, unit: period.unit, library: deps.library});
   return {
-    actorId, name: info?.name ?? 'Unknown character', img: info?.img ?? '', mine: deps.isOwner(deps.user.id, actorId), ...b, slots, requests: mine, status,
-    summary: `${countLabel(b.remaining, period.unit)} left · ${status}`, gmView: gm, locked: participant(period, actorId)?.locked === true,
+    actorId, name: info?.name ?? 'Unknown character', img: info?.img ?? '', mine: deps.isOwner(deps.user.id, actorId), ...b, slots, requests: mine, status, statusWord: word,
+    summary: `${countLabel(b.remaining, period.unit)} left · ${word}`, gmView: gm, locked,
   };
 }
 
 export function activityView(a, cfg) {
   return {id: a.id, name: a.name, summary: a.summary, description: a.description, category: a.category, kind: a.kind, kindLabel: KIND_LABELS[a.kind] ?? '',
-    slots: a.slots, gold: a.gold, payLabel: PAY_LABELS[a.pay_source] ?? '', visibility: a.visibility, needsApproval: approvalNeeded(a, cfg), status: a.status, adapter: a.adapter, registered: a.registered === true};
+    slots: a.slots, gold: a.gold, pay: a.pay_source, payLabel: PAY_LABELS[a.pay_source] ?? '', visibility: a.visibility, needsApproval: approvalNeeded(a, cfg), status: a.status, adapter: a.adapter, registered: a.registered === true};
 }
 
 /**

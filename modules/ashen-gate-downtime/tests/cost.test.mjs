@@ -281,3 +281,76 @@ test('F2: a player never receives another character\'s cost, nor the GM\'s cost 
   assert.doesNotMatch(JSON.stringify({...p2m, party: null}), /Mira|150 gp|10 gp/);
   assert.deepEqual(p2m.party.find(x => x.actorId === 'A1'), {actorId: 'A1', name: '[TEST] Mira', img: 'm.webp', status: 'Scribing', mine: false}, 'only the public word, never the cost');
 });
+
+// ---------- item 5: the Party Fund's one-step payment ----------
+/** A purse with Party Fund's newer pay({amountCp, reason}): the whole amount and the change in one update. `answer` replaces its reply. */
+function payPurse(start = {pp: 1, gp: 2, ep: 0, sp: 0, cp: 0}) {
+  const coins = {...start}, pays = [], adjusts = [];
+  const purse = {totals: () => ({...coins}), async adjust(a) { adjusts.push(a); }, answer: null,
+    async pay({amountCp, reason}) {
+      pays.push({amountCp, reason});
+      if (purse.answer) return typeof purse.answer === 'function' ? purse.answer() : purse.answer;
+      const before = {...coins}, plan = planCoinPayment(coins, amountCp);
+      if (!plan.ok) return {ok: false, error: 'short', message: '[TEST] The purse is short.', before};
+      Object.assign(coins, plan.after);
+      return {ok: true, paid: plan.pay, change: plan.back, before, after: {...coins}};
+    }};
+  return {purse, coins, pays, adjusts};
+}
+const payTable = async p => {
+  const gifts = createGifts({game: {actors: new Map(), modules: new Map([['ashen-gate-party-fund', {active: true, api: {purse: p.purse}}]])}});
+  const t = makeTable({gifts});
+  await t.gm.service.seedLibrary();
+  await t.gm.service.createPeriod({type: 'extended', extendedDays: 7, activities: ['DT-ACT-WORKING'], participants: ['A1', 'A2']});
+  await t.gm.service.presentPeriod();
+  return t;
+};
+async function stashed(t, gold) {
+  const r = await t.p2.service.request({actorId: 'A2', activityId: 'DT-ACT-WORKING', start: 1, span: 1});
+  await t.gm.service.approve(r.id, {gold, pay_source: 'party_stash'});
+  await t.gm.service.resolve(r.id, {text: '[TEST] The party pays.'});
+  return r.id;
+}
+
+test('item 5: with purse.pay the party stash pays in one step (whole amount, change made), never through adjust; never twice', async () => {
+  const p = payPurse();
+  const t = await payTable(p);
+  const id = await stashed(t, 5);
+  await t.gm.service.release();
+  assert.deepEqual(p.pays, [{amountCp: 500, reason: 'Downtime: Working for [TEST] Bram'}]);
+  assert.deepEqual(p.adjusts, [], 'the two adjust calls are not used');
+  assert.deepEqual(p.coins, {pp: 0, gp: 7, ep: 0, sp: 0, cp: 0});
+  assert.deepEqual([stored(t, id).result.cost.state, stored(t, id).result.cost.paid], ['taken', '1 pp']);
+  assert.ok(t.gm.service.model().log.some(e => e.text === 'The party fund paid 5 gp for [TEST] Bram: Working.'));
+  await t.gm.service.release(); await t.gm.service.deliver();
+  assert.equal(p.pays.length, 1, 'never taken twice');
+});
+
+test('item 5: purse.pay short or refused: nothing is taken, the cost waits with the reason, and Settle outstanding… tries again once it can', async () => {
+  const p = payPurse({pp: 0, gp: 2, ep: 0, sp: 0, cp: 0});
+  const t = await payTable(p);
+  const id = await stashed(t, 5);
+  await t.gm.service.release();
+  assert.deepEqual([stored(t, id).result.cost.state, stored(t, id).result.cost.error], ['due', 'The party fund has 2 gp of 5 gp.']);
+  p.purse.answer = {ok: false, error: 'denied', message: '[TEST] Only the GM can pay from the purse.'};
+  await t.gm.service.deliver();
+  assert.equal(stored(t, id).result.cost.error, '[TEST] Only the GM can pay from the purse.');
+  p.purse.answer = {ok: false, error: 'short'};
+  await t.gm.service.deliver();
+  assert.equal(stored(t, id).result.cost.error, 'The party fund has 2 gp of 5 gp.', 'no "before": the totals are read for the sentence');
+  p.purse.answer = () => { throw new Error('[TEST] socket lost'); };
+  await t.gm.service.deliver();
+  assert.equal(stored(t, id).result.cost.error, '[TEST] socket lost');
+  p.purse.answer = null; p.coins.gp = 9;
+  await t.gm.service.deliver();
+  assert.deepEqual([stored(t, id).result.cost.state, p.coins.gp], ['taken', 4]);
+  assert.deepEqual(p.adjusts, []);
+});
+
+test('item 5: without purse.pay (an older Party Fund) the two adjust calls are used, as before', async () => {
+  const {t, w} = await costTable({wallets: {A1: {gp: 0}, A2: {gp: 0}}});
+  const id = await stashed(t, 5);
+  await t.gm.service.release();
+  assert.equal(w.adjusts.length, 2);
+  assert.equal(stored(t, id).result.cost.state, 'taken');
+});

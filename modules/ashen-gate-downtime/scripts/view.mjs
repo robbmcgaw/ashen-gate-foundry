@@ -36,6 +36,16 @@ const cap = s => `${s[0].toUpperCase()}${s.slice(1)}`;
 const TONE = {pending: 'warn', approved: 'accent', resolved: 'ok', rejected: 'danger', cancelled: ''};
 const statusBadge = r => `<span class="ag-badge${TONE[r.status] ? ` ag-badge--${TONE[r.status]}` : ''}">${esc(r.statusLabel)}</span>`;
 const goldText = (gold, payLabel) => (gold === null || gold === undefined ? `Cost set when approved · ${payLabel}` : `${gold} gp · ${payLabel}`);
+/**
+ * Item 3: what the payer holds next to the gold, while planning (" · You have 200 gp", " · You have 40 gp: the GM may let the cost wait").
+ * Never blocks. c.afford(actorId, gold, pay) is the service's affordability; '' when there is nothing to say.
+ */
+const affordText = (c, character, act, gold) => {
+  if (!act || typeof c.afford !== 'function') return '';
+  let a = null;
+  try { a = c.afford(character.actorId, gold, act.pay); } catch { a = null; }
+  return a?.text ? ` · ${a.text}` : '';
+};
 const rangeOf = (from, to, unit) => (from === to ? `${cap(unit)} ${from}` : `${cap(unit)}s ${from} to ${to}`);
 
 export const TABS = [
@@ -87,7 +97,7 @@ function standardInputs(c, character, act, ctx, {pick, unit, offered, free}) {
     return `<div class="ag-form-grid">${first}
       ${list.length ? field('What are you making?', `<select data-bind="recipeId"><option value="">Choose a recipe</option>${options(list.map(r => [r.id, `${r.name} (${EFFORT_LABELS[r.effort]}, ${countLabel(r.span, unit)})`]), f.recipeId)}</select>`) : ''}
       ${readonlyField('Effort', sel ? `${EFFORT_LABELS[sel.effort]}: ${countLabel(sel.span, unit)}` : 'Set by the recipe')}</div>${none}
-      ${notes(`Short takes ${countLabel(iv.short, unit)}, Long ${countLabel(iv.long, unit)}; an Extended recipe takes the whole Extended downtime and the GM confirms it. The GM crafts it with the Profession Ledger when writing the result. ${goldText(act.gold, act.payLabel)}.`)}`;
+      ${notes(`Short takes ${countLabel(iv.short, unit)}, Long ${countLabel(iv.long, unit)}; an Extended recipe takes the whole Extended downtime and the GM confirms it. The GM crafts it with the Profession Ledger when writing the result. ${goldText(act.gold, act.payLabel)}${affordText(c, character, act, act.gold)}.`)}`;
   }
   if (act.kind === 'research') {
     const list = ctx.professions ?? [];
@@ -96,9 +106,11 @@ function standardInputs(c, character, act, ctx, {pick, unit, offered, free}) {
       ${list.length ? field('Profession', `<select data-bind="professionId"><option value="">Choose a profession</option>${options(list.map(p => [p.professionId, `${p.name} (${p.tier}, ${p.xp} XP)`]), f.professionId)}</select>`) : ''}
       ${readonlyField('Time', countLabel(span, unit))}</div>${list.length ? '' : notice('info', 'Your character has no profession yet.')}
       ${span > run ? notice('info', `Research takes ${countLabel(span, unit)} in a row, and fewer are free.`) : ''}
-      ${notes(`Say what you look into. The GM sets the DC when approving; then you roll your profession's check. ${goldText(act.gold, act.payLabel)}.`)}`;
+      ${notes(`Say what you look into. The GM sets the DC when approving; then you roll your profession's check. ${goldText(act.gold, act.payLabel)}${affordText(c, character, act, act.gold)}.`)}`;
   }
-  const list = (ctx.spells ?? []).filter(s => s.level * sc.slotsPerLevel <= run), sel = list.find(s => s.uuid === f.spellUuid);
+  // N4: a spell already in this character's plan is not offered again (the GM's client leaves out the ones already asked for).
+  const planned = new Set(draftsOf(character, c.drafts).map(d => d.spellUuid).filter(Boolean));
+  const list = (ctx.spells ?? []).filter(s => s.level * sc.slotsPerLevel <= run && !planned.has(s.uuid)), sel = list.find(s => s.uuid === f.spellUuid);
   const groups = [...new Set(list.map(s => s.level))].map(l => `<optgroup label="Level ${l}">${options(list.filter(s => s.level === l).map(s => [s.uuid, s.name]), f.spellUuid)}</optgroup>`).join('');
   const useScroll = Boolean(sel?.scrollId) && (f.useScroll === true || f.useScroll === 'true');
   const hint = sel ? `Takes ${countLabel(sel.level * sc.slotsPerLevel, unit)} and ${sel.level * sc.goldPerLevel} gp. ${useScroll ? 'With your scroll there is no check; the scroll is used up.' : `Arcana check, DC ${scribingDC(sel.level)} unless the GM changes it.`}` : 'Choose a spell to see the time, gold and check.';
@@ -106,7 +118,7 @@ function standardInputs(c, character, act, ctx, {pick, unit, offered, free}) {
       ${list.length ? field('Spell', `<select data-bind="spellUuid"><option value="">Choose a spell</option>${groups}</select>`) : ''}</div>
       ${list.length ? '' : notice('info', `No spell your character can learn fits the ${unit}s left.`)}
       ${sel?.scrollId ? checkbox('useScroll', 'Use my scroll', useScroll, `You carry a spell scroll of ${sel.name}.`) : ''}
-      ${notes(`${hint} ${act.payLabel}.`)}`;
+      ${notes(`${hint} ${act.payLabel}${sel ? affordText(c, character, act, sel.level * sc.goldPerLevel) : ''}.`)}`;
 }
 
 /** The one-line reason an activity on the period's list is not offered (Q11), or ''. */
@@ -124,9 +136,9 @@ export function planInputs(c, character, act, {pick = true} = {}) {
   const needsSpan = !scribing && !crafting ? true : crafting ? f.effort === 'extended' : cantrip;
   const cost = c.planCost;
   let hint = '';
-  if (scribing) hint = cantrip ? `A cantrip has no set time or gold. Propose the ${unit}s; the GM sets the time and gold when approving.` : cost?.span ? `Takes ${countLabel(cost.span, unit)} and ${cost.gold} gp.` : c.planLevelInvalid ? 'You tamper with secret magics.' : 'Enter the spell and its level to see the time and gold.';
-  else if (crafting) hint = `Short takes ${countLabel(iv.short, unit)}, Long ${countLabel(iv.long, unit)}. For Extended, propose the ${unit}s and the GM sets them when approving. ${goldText(act.gold, act.payLabel)}.`;
-  else if (act) hint = `${act.slots === null ? `You choose how many ${unit}s it takes; the GM can change it.` : `Takes ${countLabel(act.slots, unit)}.`} ${goldText(act.gold, act.payLabel)}.`;
+  if (scribing) hint = cantrip ? `A cantrip has no set time or gold. Propose the ${unit}s; the GM sets the time and gold when approving.` : cost?.span ? `Takes ${countLabel(cost.span, unit)} and ${cost.gold} gp${affordText(c, character, act, cost.gold)}.` : c.planLevelInvalid ? 'You tamper with secret magics.' : 'Enter the spell and its level to see the time and gold.';
+  else if (crafting) hint = `Short takes ${countLabel(iv.short, unit)}, Long ${countLabel(iv.long, unit)}. For Extended, propose the ${unit}s and the GM sets them when approving. ${goldText(act.gold, act.payLabel)}${affordText(c, character, act, act.gold)}.`;
+  else if (act) hint = `${act.slots === null ? `You choose how many ${unit}s it takes; the GM can change it.` : `Takes ${countLabel(act.slots, unit)}.`} ${goldText(act.gold, act.payLabel)}${affordText(c, character, act, act.gold)}.`;
   const spanLabel = crafting || cantrip ? `${cap(unit)}s you propose` : `${cap(unit)}s it takes`;
   return `<div class="ag-form-grid">
       ${pick ? field('Activity', `<select data-bind="activityId"><option value="">Choose an activity</option>${options(offered.map(a => [a.id, a.name]), f.activityId)}</select>`, notOfferedText(c.model)) : ''}
@@ -152,6 +164,28 @@ export function checkButtons(r, {gm, mk = btn} = {}) {
   return (r.check.canRoll ? mk('req-roll', 'Roll…', {kind: 'sm', data: {id: r.id}, aria: `Roll the check of ${who}`}) : '')
     + (gm && r.check.total !== null && !r.check.reroll ? mk('req-reroll', 'Allow a re-roll…', {kind: 'sm', data: {id: r.id}, aria: `Allow a re-roll for ${who}`}) : '');
 }
+/**
+ * N7: the result step of a standard activity on the request's row (Requests tab and the camp drawer), so the GM can do it as the week
+ * goes: only the steps that can be done now (Craft now…, Give recipe… after a success, Award XP…, Add spell to sheet… after a success or
+ * with a scroll, Use up the scroll…). The same GM actions and service checks as in Write result…. GM request views only (they carry actions).
+ */
+export function stepButtons(r, {mk = btn} = {}) {
+  const a = r.actions;
+  if (!a || !(r.status === 'approved' || (r.status === 'resolved' && !r.released))) return '';
+  const who = r.actorName, out = [];
+  if (r.recipeId && !a.crafted) out.push(mk('req-craft', 'Craft now…', {kind: 'sm', data: {id: r.id}, aria: `Craft ${r.what} for ${who}`}));
+  if (r.professionId && !a.recipe && r.check?.success === true) out.push(mk('req-recipe', 'Give recipe…', {kind: 'sm', data: {id: r.id}, aria: `Give a ${r.profession} recipe to ${who}`}));
+  if (r.professionId && !a.xp) out.push(mk('req-xp', 'Award XP…', {kind: 'sm', data: {id: r.id}, aria: `Award ${r.profession} XP to ${who}`}));
+  if (r.spellUuid && a.spell && r.useScroll && !a.scroll) out.push(mk('req-spell', 'Use up the scroll…', {kind: 'sm', data: {id: r.id}, aria: `Use up the spell scroll of ${r.spell} for ${who}`}));
+  else if (r.spellUuid && !a.spell && (r.useScroll || r.check?.success === true)) out.push(mk('req-spell', 'Add spell to sheet…', {kind: 'sm', data: {id: r.id}, aria: `Add ${r.spell} to ${who}`}));
+  return out.join('');
+}
+/** What the GM already did on the result step, in words for the row ("Crafted · 2 XP awarded"). */
+export function stepDoneText(r) {
+  const a = r.actions ?? {};
+  return [a.crafted ? 'Crafted' : '', a.recipe ? `Recipe given: ${a.recipe}` : '', a.xp ? `${a.xp} XP awarded` : '', a.spell ? (a.scroll ? 'Spell added, scroll used' : 'Spell added') : ''].filter(Boolean).join(' · ');
+}
+
 function planForm(c, character) {
   const act = c.model.offered.find(a => a.id === c.form.activityId);
   const free = freeSlots(character, c.drafts);
@@ -293,11 +327,11 @@ export const periodHtml = c => (c.model.period ? periodActive(c) : periodSetup(c
 
 // ---------- Requests (GM) ----------
 function requestRow(r) {
-  const detail = [r.spell ? `${r.spell}, level ${r.level}` : '', r.what, r.effort ? `${EFFORT_LABELS[r.effort]} effort` : '', standardDetail(r), r.details].filter(Boolean).join(' · ');
+  const detail = [r.spell ? `${r.spell}, level ${r.level}` : '', r.what, r.effort ? `${EFFORT_LABELS[r.effort]} effort` : '', standardDetail(r), stepDoneText(r), r.details].filter(Boolean).join(' · ');
   const actions = r.status === 'pending'
     ? btn('req-approve', 'Approve…', {kind: 'sm', data: {id: r.id}, aria: `Approve ${r.name} for ${r.actorName}`}) + btn('req-reject', 'Decline…', {kind: 'sm', data: {id: r.id}, aria: `Decline ${r.name} for ${r.actorName}`})
-    : r.status === 'resolved' ? btn('req-resolve', 'Edit result…', {kind: 'sm', data: {id: r.id}, aria: `Edit the result of ${r.name} for ${r.actorName}`})
-    : checkButtons(r, {gm: true}) + btn('req-resolve', 'Write result…', {kind: 'sm', data: {id: r.id}, aria: `Write the result of ${r.name} for ${r.actorName}`}) + btn('req-adjust', 'Adjust…', {kind: 'sm', data: {id: r.id}, aria: `Adjust ${r.name} for ${r.actorName}`});
+    : r.status === 'resolved' ? stepButtons(r) + btn('req-resolve', 'Edit result…', {kind: 'sm', data: {id: r.id}, aria: `Edit the result of ${r.name} for ${r.actorName}`})
+    : checkButtons(r, {gm: true}) + stepButtons(r) + btn('req-resolve', 'Write result…', {kind: 'sm', data: {id: r.id}, aria: `Write the result of ${r.name} for ${r.actorName}`}) + btn('req-adjust', 'Adjust…', {kind: 'sm', data: {id: r.id}, aria: `Adjust ${r.name} for ${r.actorName}`});
   return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(r.actorName)}: ${esc(r.name)} (${esc(r.range)})</span>
     <span class="ag-row__meta">${statusBadge(r)} ${esc(r.status !== 'pending' && (r.gold === null || r.gold === undefined) ? 'No gold cost' : goldText(r.gold, r.payLabel))}${detail ? ` · ${esc(detail)}` : ''}</span>${attachedHtml(r.outcome, r.cost)}</span><span class="ag-row__end">${actions}</span></li>`;
 }

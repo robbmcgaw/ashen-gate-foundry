@@ -4,7 +4,7 @@
  * skip link, panel, places (as buttons, in list order), the list, the plan drawer and the place card. DOM order is the focus order.
  */
 import {esc} from './ag-dialogs.mjs';
-import {btn, planInputs, EFFORT_LABELS, receivedHtml, attachedHtml, standardDetail, checkButtons, lockedNotice, costLine, unsettledHtml, notOfferedText} from './view.mjs';
+import {btn, planInputs, EFFORT_LABELS, receivedHtml, attachedHtml, standardDetail, checkButtons, stepButtons, stepDoneText, lockedNotice, costLine, unsettledHtml, notOfferedText} from './view.mjs';
 import {freeSlots} from './plan.mjs';
 import {edgeText} from './camp-geometry.mjs';
 import {countLabel} from './rules.mjs';
@@ -186,7 +186,7 @@ export function drawerHtml(c) {
 export function gmDrawerHtml(c) {
   const m = c.model;
   const row = (r, actions) => {
-    const detail = [r.spell ? `${r.spell}, level ${r.level}` : '', r.what, r.effort ? `${EFFORT_LABELS[r.effort]} effort` : '', standardDetail(r), r.details].filter(Boolean).join(' · ');
+    const detail = [r.spell ? `${r.spell}, level ${r.level}` : '', r.what, r.effort ? `${EFFORT_LABELS[r.effort]} effort` : '', standardDetail(r), stepDoneText(r), r.details].filter(Boolean).join(' · ');
     const gold = r.gold === null || r.gold === undefined ? '' : ` · ${r.gold} gp`;
     return `<li class="ag-row"><span class="ag-row__main"><span class="ag-row__title">${esc(r.actorName)}: ${esc(r.name)} (${esc(r.range)})</span>
       <span class="ag-row__meta"><span class="ag-badge${TONE[r.status] ? ` ag-badge--${TONE[r.status]}` : ''}">${esc(r.statusLabel)}</span>${esc(gold)}${detail ? ` · ${esc(detail)}` : ''}</span>${attachedHtml(r.outcome, r.cost)}</span>
@@ -204,8 +204,8 @@ export function gmDrawerHtml(c) {
     ${nothing ? '<p class="ag-field__hint">Nothing needs you. Requests from your players appear here.</p>' : ''}
     ${owed}
     ${section('Waiting for approval', pending, r => sm('req-approve', 'Approve…', r) + sm('req-reject', 'Decline…', r))}
-    ${section('Approved, waiting for a result', approved, r => checkButtons(r, {gm: true}) + sm('req-resolve', 'Write result…', r) + sm('req-adjust', 'Adjust…', r))}
-    ${section('Written, not released', m.toRelease, r => sm('req-resolve', 'Edit result…', r))}
+    ${section('Approved, waiting for a result', approved, r => checkButtons(r, {gm: true}) + stepButtons(r) + sm('req-resolve', 'Write result…', r) + sm('req-adjust', 'Adjust…', r))}
+    ${section('Written, not released', m.toRelease, r => stepButtons(r) + sm('req-resolve', 'Edit result…', r))}
     <div class="agdt-camp-pop__foot"><span class="ag-footer__status" role="status">${m.unreleased ? `${m.unreleased} not released` : ''}</span>${cbtn('release', m.unreleased ? `Release results (${m.unreleased})` : 'Release results', {kind: 'primary', ic: 'send', disabled: !m.unreleased, data: {id: 'drawer'}})}</div></section>`;
 }
 

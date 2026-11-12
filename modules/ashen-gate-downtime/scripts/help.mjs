@@ -10,13 +10,14 @@ export const helpHtml = () => `<div class="agdt-help">
 <li>Fill in what the activity asks for, then <strong>Add to plan</strong>. An activity can take several days.</li>
 <li><strong>Remove</strong> takes an activity out of the plan before you send it.</li>
 <li><strong>Submit to GM</strong> sends everything in your plan.</li></ol>
+<ul><li>Next to an activity's gold, the form says what your character has (or the party fund, when the party stash pays). Short of it? You can still ask: the GM may let the cost wait.</li></ul>
 <ul><li><strong>Cancel request…</strong> takes back a request the GM has not answered yet.</li>
 <li>You see only your own characters, requests and results.</li>
 <li>If the GM has locked your plan, you can no longer add, change, cancel or send activities.</li></ul></details>
 
 <details><summary>Results</summary>
 <ul><li>When the GM releases a result, a small window shows it. Items and gold that came with it are now on your character.</li>
-<li>Away when it was released? The next time you log in, one <strong>Downtime results</strong> window lists everything you missed. After you close it, it does not come back on this computer.</li>
+<li>Away when it was released? The next time you log in, one <strong>Downtime results</strong> window lists everything you missed. After you close it, it does not come back, on this computer or any other.</li>
 <li>The activity's cost is taken when the result is released: from your character's coins (with change) or from the party fund, as the activity says. The result says what was paid, or why it was not.</li>
 <li><strong>Announce to the table</strong> shares it in chat. Nothing is announced for you.</li></ul></details>
 
@@ -41,7 +42,7 @@ export const helpHtml = () => `<div class="agdt-help">
 <li>Nothing changes for anyone until <strong>Save places</strong>. Cancel, Esc and Leave camp ask before throwing away unsaved changes.</li></ul></details>
 
 <details><summary>Crafting</summary>
-<p>Needs Ashen Gate | Profession Ledger. Without it, the player types what they make and picks the effort.</p>
+<p>Needs Ashen Gate | Profession Ledger (0.51.0 or later). Without it, the player types what they make and picks the effort.</p>
 <ul><li>Pick one of the character's known recipes. Only recipes that fit the days left are listed.</li>
 <li>The recipe sets the effort. Short and Long take as many days as a Short and a Long downtime. An Extended recipe takes a whole Extended downtime.</li>
 <li><strong>GM:</strong> confirm the time of an Extended recipe when you approve.</li>
@@ -62,7 +63,9 @@ export const helpHtml = () => `<div class="agdt-help">
 <ul><li>Pick a spell, grouped by level. Listed: spells on your class lists, at a level you can cast, not on the character yet, that fit the days left. No cantrips.</li>
 <li>Time and gold per spell level come from GM Setup (default 1 day and 50 gp).</li>
 <li>The check is Arcana: DC 10 at level 1, plus 2 per level above. Roll it with <strong>Roll…</strong>, like Research.</li>
+<li>A spell already in your plan, or already asked for in this downtime, is not listed again. After a failed check you can ask for it again.</li>
 <li>Carrying a spell scroll of that spell? Tick <strong>Use my scroll</strong> to skip the check. It costs the same days and gold.</li>
+<li><strong>GM:</strong> if that scroll is gone when you approve or adjust, tick <strong>Scribe with a check instead</strong>: an Arcana check replaces the scroll, for the same days and gold.</li>
 <li>A failed check still spends the gold. <strong>GM:</strong> untick <strong>Charge the cost</strong> in <strong>Write result…</strong> to let it go.</li>
 <li><strong>GM:</strong> you can change the time and the DC when you approve.</li>
 <li><strong>GM:</strong> after a success (or with the scroll), <strong>Add spell to sheet…</strong> in <strong>Write result…</strong> copies the spell onto the character and uses up the scroll.</li></ul></details>
@@ -86,7 +89,8 @@ export const helpHtml = () => `<div class="agdt-help">
 <ul><li>On the Downtime or Period tab, press <strong>Mark as done picking…</strong> next to a character.</li>
 <li>What their player planned but did not send is sent to you (if they are online). The plan is locked for the rest of the downtime.</li>
 <li>The player can no longer add, change, cancel or send activities. You still can.</li>
-<li><strong>Unlock…</strong> reopens the plan.</li></ul></details>
+<li><strong>Unlock…</strong> reopens the plan.</li>
+<li>The Status column reads <strong>Done</strong> once every result is released and every day is used, or the character is marked as done picking. With results in and days still free it reads <strong>Ready · 5 days free</strong>.</li></ul></details>
 
 <details><summary>Requests (GM)</summary>
 <p>Shows only what needs you. Finished requests are in the <strong>Log</strong>.</p>
@@ -94,6 +98,7 @@ export const helpHtml = () => `<div class="agdt-help">
 <ul><li><strong>Approve…</strong> or <strong>Decline…</strong> a waiting request.</li>
 <li><strong>Adjust…</strong> changes an approved request: days, gold, who pays, notes.</li>
 <li><strong>Write result…</strong> once it has happened: the text, optional gold and items. Drag items in or search the world's items; untick one to leave it out. <strong>Edit result…</strong> changes it until you release it.</li>
+<li><strong>Craft now…</strong>, <strong>Give recipe…</strong>, <strong>Award XP…</strong> and <strong>Add spell to sheet…</strong> are on the request's row too (and in the camp's Requests), as soon as each can be done, so you can do them during the week. The row says what is done.</li>
 <li><strong>Approve…</strong> shows what the payer holds next to the gold cost.</li>
 <li><strong>Write result…</strong> has <strong>Charge the cost</strong>, ticked. Untick it to let this request's cost go.</li>
 <li><strong>Release results</strong> shows each player their result, gives the items and gold, and takes each cost once: from the character's coins (with change) or the party fund (needs Ashen Gate | Party Fund). <strong>The GM decides who pays</strong> takes nothing. Until then only you can read results.</li>

@@ -35,6 +35,7 @@ export function checkPlanEntry({character, offered, drafts, form, settings, max,
   for (let n = start; n < start + c.span; n++) if (!free.has(n)) return {ok: false, error: n > character.total ? `It needs ${countLabel(c.span, unit)} from ${unit} ${start}, but the period ends at ${unit} ${character.total}.` : `${unit[0].toUpperCase()}${unit.slice(1)} ${n} is not free.`};
   if (max !== null && max !== undefined && character.requests.filter(r => ['pending', 'approved', 'resolved'].includes(r.status)).length + draftsOf(character, drafts).length >= max) return {ok: false, error: `This downtime allows ${max} ${max === 1 ? 'activity' : 'activities'} each.`};
   const std = ctx && ctx.kind === activity.kind && ctx.mode !== 'free';
+  if (std && activity.kind === 'scribing' && draftsOf(character, drafts).some(d => d.spellUuid && d.spellUuid === c.inputs.spellUuid)) return {ok: false, error: `${c.inputs.spell} is already in your plan.`};
   const extra = !std ? {} : activity.kind === 'crafting' ? {recipeId: c.inputs.recipeId, what: c.inputs.what, effort: c.effort}
     : activity.kind === 'research' ? {professionId: c.inputs.professionId, profession: c.inputs.profession}
     : {spellUuid: c.inputs.spellUuid, spell: c.inputs.spell, level: c.inputs.level, useScroll: c.inputs.useScroll};
@@ -69,11 +70,12 @@ export function optionsFor(plan, service, {rev, actorId, activity}, onReady = ()
 
 /**
  * The GM marked a character as done picking: send the entries this client still holds for that character to the GM (the same request a
- * player's Submit makes) and drop them from the plan, sent or not, since the plan is now locked. Returns {sent, failed}.
+ * player's Submit makes, carrying the lock's token so the GM's client lets them in) and drop them from the plan, sent or not, since the plan
+ * is now locked. Returns {sent, failed}.
  */
-export async function flushLockedPlan(service, plan, actorId) {
+export async function flushLockedPlan(service, plan, actorId, token = null) {
   const mine = plan.drafts.filter(d => (d.actorId ?? plan.actorId) === actorId);
-  const all = [...mine], {failed} = await submitDrafts(service, actorId, mine);
+  const all = [...mine], {failed} = await submitDrafts(service, actorId, mine, {finalToken: token});
   for (const d of all) { const i = plan.drafts.indexOf(d); if (i >= 0) plan.drafts.splice(i, 1); }
   return {sent: all.length - failed.length, failed};
 }
@@ -85,10 +87,10 @@ export const createPlanStore = () => ({drafts: [], actorId: null});
  * Sends each planned entry for one character through the service. Entries that were sent leave `drafts`; the ones the GM's client
  * refused stay, with the reason. Returns {failed: ['<name>: <reason>', ...]}.
  */
-export async function submitDrafts(service, actorId, drafts) {
+export async function submitDrafts(service, actorId, drafts, {finalToken = null} = {}) {
   const failed = [];
   for (const d of [...drafts]) {
-    try { await service.request(toRequest(d.actorId ?? actorId, d)); drafts.splice(drafts.indexOf(d), 1); }
+    try { await service.request({...toRequest(d.actorId ?? actorId, d), ...(typeof finalToken === 'string' && finalToken ? {finalToken} : {})}); drafts.splice(drafts.indexOf(d), 1); }
     catch (err) { failed.push(`${d.name}: ${err.message}`); }
   }
   return {failed};

@@ -176,7 +176,7 @@ export function submitRequest(state, input, who, env) {
   if (p.status !== 'presented') refuse('This downtime has not been presented to the players yet.');
   const activity = env.library[input.activityId];
   if (activity && activity.visibility === 'gm' && !who.isGM) refuse('That activity is not available in this downtime.');
-  const locked = lockProblem(p, input.actorId, who, env.now());
+  const locked = lockProblem(p, input.actorId, who, env.now(), {token: input.finalToken});
   if (locked) refuse(locked);
   const ctx = env.options ?? null;
   const problems = requestProblems(p, activity, input, env.cfg, {ctx});
@@ -194,7 +194,17 @@ export function submitRequest(state, input, who, env) {
   return r;
 }
 
-function adjustFields(p, r, adj, env) {
+/** Returns {toCheck: true} when a scroll Scribing request was changed to scribe with a check instead (N4). */
+function adjustFields(state, p, r, adj, env) {
+  let toCheck = false;
+  if (adj.useScroll !== undefined) {
+    if (adj.useScroll !== false) refuse('A request can only be changed to scribe with a check.');
+    if (r.inputs?.useScroll === true) {
+      if (r.actions?.spell) refuse('The spell is already on the sheet from the scroll, so it stays that way.');
+      r.inputs = {...r.inputs, useScroll: false, scrollId: null};
+      toCheck = true;
+    }
+  }
   if (adj.pay_source !== undefined) { if (!PAY_SOURCES.includes(adj.pay_source)) refuse('Choose who pays.'); r.pay_source = adj.pay_source; }
   if (adj.gold !== undefined) {
     if (adj.gold !== null && !(typeof adj.gold === 'number' && Number.isFinite(adj.gold) && adj.gold >= 0 && adj.gold <= 1e9)) refuse('Gold must be empty or 0 or more.');
@@ -213,6 +223,8 @@ function adjustFields(p, r, adj, env) {
     for (let n = start; n < start + span; n++) if (taken.has(n)) refuse(`${p.unit[0].toUpperCase()}${p.unit.slice(1)} ${n} already has an activity.`);
     r.start = start; r.span = span;
   }
+  if (toCheck) event(state, p, env, {type: 'adjusted', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)}: ${env.library[r.activityId]?.name ?? 'Activity'} will use an Arcana check instead of the scroll.`});
+  return {toCheck};
 }
 
 // ---------- checks (Research and Scribing with their partners) ----------
@@ -293,14 +305,18 @@ export function markAction(state, id, patch) {
 // ---------- done picking ----------
 /** How long a player's client may still send the plan it held when the GM locked it (the plan lives only on that client). */
 export const FINAL_GRACE_MS = 120000;
-/** GM: lock (or unlock) one character's plan for the rest of the period. Stored on the period's participant, so it ends with the period. */
-export function setLock(state, actorId, locked, env) {
+/**
+ * GM: lock (or unlock) one character's plan for the rest of the period. Stored on the period's participant, so it ends with the period.
+ * N5: a lock carries a fresh token, sent only to the owners' clients with the lock; during the grace window only requests that carry it
+ * (the plan those clients held) are accepted. Locking again replaces it; unlocking removes it.
+ */
+export function setLock(state, actorId, locked, env, {token = null} = {}) {
   const p = open(state);
   const part = participant(p, actorId);
   if (!part) refuse('That character is not part of this downtime.');
   if (typeof locked !== 'boolean') refuse('A plan is either locked or open.');
-  if (locked) { part.locked = true; part.finalUntil = env.now() + FINAL_GRACE_MS; }
-  else { delete part.locked; delete part.finalUntil; }
+  if (locked) { part.locked = true; part.finalUntil = env.now() + FINAL_GRACE_MS; if (typeof token === 'string' && token) part.finalToken = token; else delete part.finalToken; }
+  else { delete part.locked; delete part.finalUntil; delete part.finalToken; }
   event(state, p, env, {type: 'lock', actorId, text: `${nameOf(env, actorId)}: ${locked ? 'marked as done picking' : 'plan reopened'}.`});
   return p;
 }
@@ -314,7 +330,7 @@ export function clearLog(state) {
 export function approveRequest(state, id, adj, env) {
   const {period: p, request: r} = requestIn(state, id);
   if (r.status !== 'pending') refuse('Only a waiting request can be approved.');
-  adjustFields(p, r, adj ?? {}, env);
+  adjustFields(state, p, r, adj ?? {}, env);
   applyDc(r, adj, {approving: true});
   r.status = 'approved';
   event(state, p, env, {type: 'approved', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)}: ${env.library[r.activityId]?.name ?? 'Activity'} approved.`});
@@ -324,8 +340,8 @@ export function approveRequest(state, id, adj, env) {
 export function adjustRequest(state, id, adj, env) {
   const {period: p, request: r} = requestIn(state, id);
   if (!['pending', 'approved'].includes(r.status)) refuse('Only a waiting or approved request can be adjusted.');
-  adjustFields(p, r, adj ?? {}, env);
-  if (r.status === 'approved' && adj?.dc !== undefined) applyDc(r, adj, {approving: false});
+  const {toCheck} = adjustFields(state, p, r, adj ?? {}, env);
+  if (r.status === 'approved' && (adj?.dc !== undefined || toCheck)) applyDc(r, adj, {approving: false});
   event(state, p, env, {type: 'adjusted', actorId: r.actorId, requestId: r.id, text: `${nameOf(env, r.actorId)}: ${env.library[r.activityId]?.name ?? 'Activity'} adjusted.`, gm: true});
   return r;
 }

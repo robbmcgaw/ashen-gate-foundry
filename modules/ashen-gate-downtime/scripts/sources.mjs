@@ -16,17 +16,16 @@ export function createSources({game = globalThis.game, env = globalThis} = {}) {
   const ledger = () => { const m = game?.modules?.get?.(LEDGER_ID); return m?.active === true && m.api ? m.api : null; };
   const actorOf = id => { const a = game?.actors?.get?.(id); if (!a) throw new Error('The character was not found.'); return a; };
 
-  /** Recipe definitions as Manager imported them (world Items with a Recipe source), by REC-* id. */
-  function recipeDefinitions() {
-    const out = new Map();
-    for (const doc of game?.items?.contents ?? []) {
-      const src = doc?.flags?.[MANAGER]?.source;
-      if (src?.entityType !== 'Recipe' || typeof src.sourceId !== 'string' || ['retired', 'superseded'].includes(src.status)) continue;
-      if (out.has(src.sourceId)) continue;
-      const def = src.definition && typeof src.definition === 'object' ? src.definition : {};
-      out.set(src.sourceId, {id: src.sourceId, name: String(def.name ?? doc.name ?? ''), effort: def.effort ?? null, professionId: def.profession_id ?? null, tier: def.tier ?? null, kind: def.kind ?? 'craft', uuid: doc.uuid, doc});
-    }
-    return out;
+  /**
+   * Recipe facts through the Ledger's public recipeInfo (Ledger 0.51.0): [{id, name, professionId, profession, tier, effort, kind}], under the
+   * Ledger's own visibility rules (playerView: what the character's player may see, so a draft or GM-only recipe never reaches a player).
+   * null when the Ledger is older and has no recipeInfo: Downtime never reads another module's records itself.
+   */
+  function recipeInfo(actor, ids, opts) {
+    const L = ledger();
+    if (typeof L?.recipeInfo !== 'function') return null;
+    const list = L.recipeInfo(actor, ids, opts);
+    return Array.isArray(list) ? list.filter(r => r && typeof r.id === 'string').map(r => ({id: r.id, name: String(r.name ?? ''), professionId: r.professionId ?? null, tier: r.tier ?? null, effort: r.effort ?? null, kind: r.kind ?? 'craft'})) : [];
   }
 
   function spellPack() {
@@ -54,12 +53,13 @@ export function createSources({game = globalThis.game, env = globalThis} = {}) {
   const inventory = actor => [...(actor.items ?? [])].map(i => ({id: i.id, name: i.name, type: i.type, subtype: i.system?.type?.value ?? null, quantity: Number(i.system?.quantity ?? 1), castUuids: castUuids(i)}));
 
   /** What a character can pick for one standard activity kind. ctx: {cfg, period: {type, length}, run}. */
-  async function options(kind, actorId, {cfg, period, run}) {
+  async function options(kind, actorId, {cfg, period, run, playerView = false}) {
     const actor = actorOf(actorId), L = ledger();
     if (kind === 'crafting') {
-      if (typeof L?.getKnownRecipes !== 'function') return {kind, mode: 'free', note: 'The Profession Ledger is not active, so you describe what you are making.'};
-      const defs = recipeDefinitions(), ids = L.getKnownRecipes(actor) ?? [];
-      const known = ids.map(id => defs.get(id)).filter(r => r && r.kind !== 'activity').map(({doc, ...r}) => r);
+      if (!L) return {kind, mode: 'free', note: 'The Profession Ledger is not active, so you describe what you are making.'};
+      const info = recipeInfo(actor, null, {playerView: playerView === true});
+      if (!info) return {kind, mode: 'free', note: 'Update the Profession Ledger to pick a known recipe here. For now you describe what you are making.'};
+      const known = info.filter(r => r.kind !== 'activity');
       return {kind, mode: 'ledger', recipes: fittingRecipes(known, {cfg, period, run}), knownCount: known.length};
     }
     if (kind === 'research') {
@@ -113,7 +113,11 @@ export function createSources({game = globalThis.game, env = globalThis} = {}) {
       return {ok: res.ok !== false, message: String(res.message ?? 'Crafted.')};
     } catch (err) { return {ok: false, message: errText(err)}; }
   }
-  const professionRecipes = professionId => [...recipeDefinitions().values()].filter(r => r.professionId === professionId).map(({doc, ...r}) => r).sort((a, b) => a.name.localeCompare(b.name));
+  /** Every recipe of a profession the GM may give (GM client; the Ledger lists all of them for the GM). null with an older Ledger. */
+  const professionRecipes = (professionId, actorId) => {
+    const list = recipeInfo(actorOf(actorId), null, {professionId});
+    return list ? list.filter(r => r.professionId === professionId).sort((a, b) => a.name.localeCompare(b.name)) : null;
+  };
   /** Gives the recipe through the Ledger's GM grantRecipe (Ledger 0.50.0): straight into the character's known recipes, no recipe Item. */
   async function giveRecipe(actorId, recipeId) {
     try {

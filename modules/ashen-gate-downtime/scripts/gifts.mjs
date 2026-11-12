@@ -5,9 +5,10 @@
  * older `purse` (up to 0.48.1) as the second choice, both feature-detected: nothing of either is imported, and without one every fund path
  * reports "not available" and the option is hidden.
  *
- * Costs (0.6.0) are taken the same way: from the character's dnd5e coins in one Actor update, or from the party purse through the Party
- * Fund's public `purse.totals()` and `purse.adjust({coin, op: 'remove' | 'add', amount, reason})` (GM only, one coin per call, each in the
- * fund log). Nothing of the Party Fund is written directly.
+ * Costs (0.6.0) are taken the same way: from the character's dnd5e coins in one Actor update, or from the party purse. When the Party Fund
+ * offers its one-step `purse.pay({amountCp, reason})` (it takes the whole amount and gives change in one update), that is used; otherwise
+ * its public `purse.totals()` and `purse.adjust({coin, op: 'remove' | 'add', amount, reason})` (GM only, one coin per call, each in the fund
+ * log). Nothing of the Party Fund is written directly.
  */
 import {MODULE_ID} from './constants.mjs';
 import {resolveRef, grantBundle} from './ag-item-drop.mjs';
@@ -32,6 +33,27 @@ export function fundModuleName(game = globalThis.game) {
 }
 
 const held = coins => (coinsText(coins) === 'nothing' ? 'no coins' : coinsText(coins));
+const plainCoins = v => (v && typeof v === 'object' && !Array.isArray(v) && typeof v.then !== 'function' ? v : null);
+
+/**
+ * What a payer holds, read-only, on any client (for the affordability hint while planning): the character's dnd5e coins when this user
+ * owns the character (or is the GM), and the party purse through the Party Fund's public `purse.totals()` (feature-detected; the Party Fund
+ * applies its own player gate, and a refusal reads as "cannot tell"). Never writes. Each returns coins {cp, sp, ep, gp, pp} or null.
+ */
+export function createWallet({game = globalThis.game} = {}) {
+  return {
+    coins(actorId) {
+      try {
+        const actor = game?.actors?.get?.(actorId), user = game?.user;
+        if (!actor || !(user?.isGM || actor.testUserPermission?.(user, 'OWNER') === true)) return null;
+        return plainCoins(actor.system?.currency);
+      } catch { return null; }
+    },
+    party() {
+      try { const purse = fundPurse(game); return typeof purse?.totals === 'function' ? plainCoins(purse.totals()) : null; } catch { return null; }
+    },
+  };
+}
 
 export function createGifts({game = globalThis.game} = {}) {
   const actorOf = id => { const a = game.actors?.get(id); if (!a) throw new Error('The character was not found.'); return a; };
@@ -80,6 +102,17 @@ export function createGifts({game = globalThis.game} = {}) {
       if (from === 'party_stash') {
         const purse = fundPurse(game);
         if (!purse) throw new Error('Ashen Gate | Party Fund is not active, so the party fund cannot pay.');
+        // Item 5: the Party Fund's one-step payment, when it has it: the whole amount, change made, in one update and one log entry.
+        if (typeof purse.pay === 'function') {
+          const res = await purse.pay({amountCp, reason});
+          if (res?.ok === true) return {paid: res.paid && typeof res.paid === 'object' ? coinsText(res.paid) : cpText(amountCp)};
+          if (res?.error === 'short') {
+            let have = res.before && typeof res.before === 'object' ? res.before : null;
+            if (!have && typeof purse.totals === 'function') { try { have = await purse.totals(); } catch { have = null; } }
+            throw new Error(have ? `The party fund has ${held(have)} of ${cpText(amountCp)}.` : String(res?.message || `The party fund has less than ${cpText(amountCp)}.`));
+          }
+          throw new Error(String(res?.message || 'The Party Fund did not take the payment, so nothing was taken.'));
+        }
         if (typeof purse.totals !== 'function') throw new Error('This version of Ashen Gate | Party Fund cannot say what is in the purse, so nothing was taken.');
         const coins = await purse.totals();
         const plan = planCoinPayment(coins, amountCp);

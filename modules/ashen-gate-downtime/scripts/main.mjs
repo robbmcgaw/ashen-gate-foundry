@@ -6,17 +6,17 @@ import {createService} from './service.mjs';
 import {createChannel} from './channel.mjs';
 import {createApi} from './api.mjs';
 import {createCampSync} from './camp-sync.mjs';
-import {createGifts} from './gifts.mjs';
+import {createGifts, createWallet} from './gifts.mjs';
 import {createSources} from './sources.mjs';
 import {mountDowntimeLauncher} from './launcher.mjs';
 import {registerWithDock, DOCK_MODULE_ID} from './dock-entry.mjs';
 import {createArrivalNotice} from './notice.mjs';
-import {createSeenStore, seenKey, waitingResults} from './seen.mjs';
+import {createUserSeenStore, seenKey, waitingResults} from './seen.mjs';
 
 let service = null, app = null, camp = null, campSync = null;
 let planStore = null, seen = null;
-/** F1: which released results this player has seen, in this browser (no world write). */
-const seenStore = () => (seen ??= createSeenStore({storage: (() => { try { return globalThis.localStorage; } catch { return null; } })(), key: seenKey(game.world?.id, game.user?.id)}));
+/** F1 / item 4: which released results this player has seen, on their own User document (0.6.0's per-browser list is merged in once). */
+const seenStore = () => (seen ??= createUserSeenStore({user: game.user, legacy: {storage: (() => { try { return globalThis.localStorage; } catch { return null; } })(), key: seenKey(game.world?.id, game.user?.id)}}));
 const popups = new Map();
 const OWNER = 'OWNER';
 
@@ -93,6 +93,7 @@ async function showResult(payload) {
 /** F1: at login, one "Downtime results" window with the results released while this player was away (never one pop-up each). */
 async function showWaitingResults() {
   if (!service || game.user?.isGM) return;
+  await seenStore().migrate().catch(err => console.warn(`${MODULE_ID} | could not move the seen results`, err));
   const list = waitingResults({model: service.model(), seen: seenStore(), allowed: playerAccessAllowed(game, MODULE_ID)});
   if (!list.length) return;
   const {ResultsWindow} = await import('./app.mjs');
@@ -102,7 +103,7 @@ async function showWaitingResults() {
 /** The GM marked one of this player's characters as done picking: send what this client still had planned for it, then show the lock. */
 async function onLocked(payload) {
   const {flushLockedPlan} = await import('./plan.mjs');
-  const {sent, failed} = await flushLockedPlan(service, await sharedPlan(), payload.actorId);
+  const {sent, failed} = await flushLockedPlan(service, await sharedPlan(), payload.actorId, typeof payload.token === 'string' ? payload.token : null);
   const name = payload.name || 'Your character';
   notify(`The GM marked ${name} as done picking.${sent ? ` ${sent === 1 ? 'One planned activity was' : `${sent} planned activities were`} sent to the GM.` : ''}${failed.length ? ` Not sent: ${failed.join(' ')}` : ''}`, failed.length ? 'warn' : 'info');
   redraw();
@@ -152,6 +153,7 @@ Hooks.once('ready', () => {
     channel,
     onRequest: createArrivalNotice({notify: message => notify(message)}),
     gifts: createGifts({game}),
+    wallet: createWallet({game}),
     sources: createSources({game}),
     postChat: (html, alias, opts = {}) => ChatMessage.create({content: html, speaker: {alias}, ...(Array.isArray(opts.whisper) && opts.whisper.length ? {whisper: opts.whisper} : {})}),
   });

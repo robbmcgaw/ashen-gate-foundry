@@ -198,11 +198,14 @@ export function standardCost(activity, input, cfg, ctx, details) {
   return null;
 }
 
-/** A locked plan (the GM marked the character done picking) refuses a player's changes; the GM is never refused. Returns a sentence or ''. */
-export function lockProblem(period, actorId, who, now, {action = 'request'} = {}) {
+/**
+ * A locked plan (the GM marked the character done picking) refuses a player's changes; the GM is never refused. Returns a sentence or ''.
+ * N5: during the short grace after the lock, only a request carrying the lock's token (the plan the player's client held) gets through.
+ */
+export function lockProblem(period, actorId, who, now, {action = 'request', token = null} = {}) {
   const part = participant(period, actorId);
   if (!part?.locked || who?.isGM) return '';
-  if (action === 'request' && Number.isFinite(part.finalUntil) && now <= part.finalUntil) return '';
+  if (action === 'request' && Number.isFinite(part.finalUntil) && now <= part.finalUntil && typeof part.finalToken === 'string' && part.finalToken && token === part.finalToken) return '';
   return 'The GM has locked this character\'s plan for this downtime.';
 }
 

@@ -217,6 +217,35 @@ function listProfessions(actor){
   return professionsOf(actor).map(p=>({professionId:p.sourceId,name:p.name,level:p.level,xp:p.xp,xpToNext:p.toNext,maxLevel:MAX_PROFESSION_LEVEL,
     tier:p.tier,unspentPerkChoices:progressOf(actor,p.sourceId)?.unspentPerkChoices??0}));
 }
+/** Recipe statuses that are never live recipes, for anyone. */
+const GONE_STATUSES=['retired','superseded'];
+/**
+ * Public read for partner modules (Downtime): the plain facts of recipes, as this user may see them. GM or the Actor's owner; reads only.
+ * `ids` (REC-*): those recipes; without ids, the character's known recipes; `professionId` keeps only that profession's recipes and, for the
+ * GM without ids, lists every recipe of it in the catalog. A player (or the GM asking with `playerView: true`, to answer for a player) gets only
+ * recipes the character knows or holds that are approved and player-visible: never a draft, a GM-only or reveal-gated recipe, never the whole
+ * catalog. Fields: {id, name, professionId, profession, tier, effort, kind}; nothing else (no status, visibility, ingredients or notes).
+ */
+function recipeInfo(actor,ids=null,{professionId=null,playerView=false}={}){
+  checkPlayerLedger();
+  if(!actor)throw Error('No Actor given');
+  if(!game.user?.isGM&&actor.testUserPermission?.(game.user,'OWNER')!==true)throw Error('Actor access denied');
+  if(ids!=null&&!Array.isArray(ids))throw Error('Recipe ids must be a list');
+  const asPlayer=!game.user?.isGM||playerView===true,lib=catalog();
+  const known=new Set(knownRecipesOf(actor));
+  for(const item of heldRecipeItems(actor))if(sourceAvailableToPlayer(item))known.add(agSourceId(item));
+  const prof=professionId==null?null:String(professionId);
+  let want=Array.isArray(ids)?[...new Set(ids.map(String))]:prof&&!asPlayer?(lib.recipes??[]).filter(r=>r.professionId===prof).map(r=>r.id):[...knownRecipesOf(actor)];
+  if(asPlayer)want=want.filter(id=>known.has(id));
+  const out=[];
+  for(const id of want){
+    // A real player reads a known id the player catalog does not index through partyRecipeDefinition (approved, player-visible only).
+    const r=game.user?.isGM?(lib.recipes??[]).find(x=>x.id===id):partyRecipeDefinition(id,lib);
+    if(!r||GONE_STATUSES.includes(r.status)||(asPlayer&&hiddenFromPlayers(r))||(prof&&r.professionId!==prof))continue;
+    out.push({id:r.id,name:String(r.name??''),professionId:r.professionId??null,profession:String(r.profession??''),tier:r.tier??null,effort:r.effort??null,kind:r.kind??'craft'});
+  }
+  return out.sort((a,b)=>compareText(a.name,b.name));
+}
 /**
  * 0.44.0, GM only: every character's professions, known recipes and favorites, the party roster and the GM's gathering node templates as plain JSON
  * (`ag-ledger-state-export/0.1`), through the readers the Ledger already uses (professionsOf, progressOf, knownRecipesOf, favoritesOf, readNodeStore,
@@ -5323,6 +5352,10 @@ Hooks.once('ready',()=>{
       await actor.setFlag(ID,'knownRecipes',[...before,id]);
       await actor.setFlag(ID,'grantedRecipes',[...new Set([...grantedRecipesOf(actor),id])]);
       return {ok:true,already:false,message:`${actor.name} learned ${rec.name}.`};},
+    /** 0.51.0: read-only recipe facts for a partner module (Downtime Crafting and Research): recipeInfo(actor, ids?, {professionId, playerView}) →
+     * [{id, name, professionId, profession, tier, effort, kind}]. Owner or GM. A player (or the GM with playerView) gets only approved, player-visible
+     * recipes the character knows or holds; drafts and GM-only recipes never. Feature-detect it. */
+    recipeInfo:(actor,ids,options)=>recipeInfo(actor,ids,options),
     craft:(actor,recipeId,options)=>craft(actor,recipeId,options),
     /** 0.28.0: complete an activity recipe (kind "activity"): roll, post the card with the GM's XP award. Owner or GM. */
     completeActivity:(actor,recipeId,options)=>completeActivity(actor,recipeId,options),
