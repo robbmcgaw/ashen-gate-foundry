@@ -1,3 +1,16 @@
+## 0.7.0 — 2026-11-12
+
+- **Recipes come through the Profession Ledger's own public call.** Crafting's list of known recipes and Give recipe…'s list now use the Ledger's `recipeInfo` (Ledger 0.51.0 or later), asked as the player would see them: a draft or GM-only recipe never reaches a player. Downtime no longer reads General Manager's item data itself. With an older Ledger, Crafting takes free text and says to update the Ledger, and Give recipe… says the same.
+- **Scribing: no spell twice.** A spell already in your plan, or already asked for in this downtime, is not listed again. After a failed check you can ask for it again.
+- **Scribe with a check instead.** When the spell scroll a request uses is no longer in the character's inventory, Approve… and Adjust… offer **Scribe with a check instead**: the scroll is dropped and an Arcana check at the usual DC takes its place, for the same days and gold.
+- **Tighter lock.** After **Mark as done picking…**, only the plan the player's computer was holding can still arrive in the two-minute window; a new request is refused at once.
+- **Plain status words.** A character shows **Done** only when every result is released and every day is used, or they are marked as done picking. With results in and days still free it shows **Ready · 5 days free**.
+- **The result step on the row.** **Craft now…**, **Give recipe…**, **Award XP…** and **Add spell to sheet…** are on the request's row in Requests and in the camp's Requests drawer, as soon as each can be done, so you can do them during the week. The row says what is already done. In the camp drawer a row's buttons wrap when they do not fit.
+- **Can I afford it?** The plan form and the camp card say what the payer holds next to the gold: "150 gp · The character pays · You have 200 gp", or "You have 40 gp: the GM may let the cost wait". When the party stash pays, it reads the Party Fund's purse (if the Party Fund lets you see it). It never stops you from asking.
+- **Results seen follow the player, not the computer.** Which results you have seen is saved with your user, so a new computer does not show old results again. What 0.6.0 remembered on each computer is carried over the first time you log in there.
+- **The party stash pays in one step** when Ashen Gate | Party Fund offers it (its new one-step payment): the whole amount and the change in one go, one entry in the fund log. An older Party Fund pays as before.
+Check it in Forge: see the report for the clicks. Tests prove the logic with a mocked Ledger, Party Fund and dnd5e, not the live dialogs.
+
 ## 0.6.0 — 2026-11-10
 
 - **Costs are paid.** When you release results, each activity's gold is taken once from whoever pays: the character's coins (change is made from their coins) or the party fund (needs Ashen Gate | Party Fund). "The GM decides who pays" takes nothing. The release confirmation lists the costs, the request and the Log record what was paid, and the player's result says it.

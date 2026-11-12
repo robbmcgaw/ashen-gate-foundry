@@ -1,3 +1,8 @@
+## 0.51.0 — 2026-11-12
+
+- For partner modules: `recipeInfo(actor, ids?, {professionId, playerView})` gives the plain facts of recipes (id, name, profession, tier, effort, kind) and changes nothing. Without ids it reads the character's known recipes; with `professionId` the GM gets every recipe of that profession. The owner or the GM only. A player (or the GM asking on a player's behalf) gets only released, player-visible recipes the character knows or holds: never a draft, GM-only or reveal-gated recipe, and never the whole catalog. Retired recipes are left out. Downtime uses it. Feature-detect it.
+- README: the public API list now names `professionCheck` and `grantRecipe` (0.50.0) too.
+
 ## 0.50.2 — 2026-11-09
 
 - **Party and Individual open without the hang.** Every recipe row asked dnd5e for the name of every tool (and sorted all tools by name), and dnd5e looks each one up by UUID, which took seconds in a real world. Tool names and the sorted tool list are now worked out once per render. Nothing is kept after the render.
