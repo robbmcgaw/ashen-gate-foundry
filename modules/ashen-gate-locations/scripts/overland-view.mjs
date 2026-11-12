@@ -138,6 +138,8 @@ function journalCard(journal, {esc, gm}) {
   const entry = e => {
     const what = `${ACTIONS[e.kind]}, day ${e.day}`;
     return `<li class="agl-tile agl-ov-entry"><div class="agl-ov-entry__head"><i class="${ICON[e.kind]}" aria-hidden="true"></i><strong>${esc(ACTIONS[e.kind])}</strong>${e.area ? ` <span class="agl-hint">${esc(e.area)}</span>` : ''}${Number.isSafeInteger(e.cost) ? ` <span class="agl-hint">${esc(e.cost)} ${e.cost === 1 ? 'action' : 'actions'}</span>` : ''}${e.by ? ` <span class="agl-hint">Asked by ${esc(e.by)}</span>` : ''}</div>
+      ${e.target ? `<p class="agl-ov-entry__text">Scouted for <strong>${esc(e.target)}</strong></p>` : ''}
+      ${e.encounter ? `<p class="agl-ov-entry__text"><span class="ag-badge">Encounter</span>${e.encounterText ? ` ${lines(e.encounterText)}` : ''}</p>` : ''}
       ${e.text ? `<p class="agl-ov-entry__text">${lines(e.text)}</p>` : ''}
       ${gm ? `<div class="agl-ov-entry__tools">${control('ov-edit', 'Edit…', what, e)}${control('ov-delete', 'Delete entry', what, e, ' ag-btn--danger')}</div>` : ''}</li>`;
   };
@@ -146,6 +148,21 @@ function journalCard(journal, {esc, gm}) {
       : `<div class="ag-empty"><i class="fa-solid fa-book-open" aria-hidden="true"></i><p class="ag-empty__title">Nothing in the journal yet</p>
         <p class="ag-empty__text">${gm ? 'Travel, Scout or Explore adds a card here.' : 'What the party does and learns on the road appears here.'}</p></div>`}
     ${gm && days.length ? `<div class="agl-ov-journal-tools"><button type="button" class="ag-btn ag-btn--sm ag-btn--danger" data-action="ov-clear"><i class="fa-solid fa-trash" aria-hidden="true"></i><span>Clear journal…</span></button></div>` : ''}</section>`;
+}
+
+/**
+ * F14: the chat card Announce posts for one action (overland.mjs chatCardOf). Player-safe by construction: the same words as the public Journal card.
+ * Plain markup that reads well in Foundry's chat log without module styles.
+ */
+export function chatCardHtml(card, esc) {
+  const c = card ?? {}, lines = t => esc(t).replace(/\n/g, '<br>');
+  const facts = [c.area, Number.isSafeInteger(c.cost) ? `${c.cost} ${c.cost === 1 ? 'action' : 'actions'}` : '', Number.isSafeInteger(c.left) ? `${c.left} of ${c.total} left today` : ''].filter(Boolean);
+  return `<div class="agl-chat-travel"><h4><i class="${ICON[c.kind] ?? 'fa-solid fa-person-hiking'}" aria-hidden="true"></i> ${esc(c.label ?? 'Travel')}${Number.isSafeInteger(c.day) ? ` <span>· Day ${esc(c.day)}</span>` : ''}</h4>
+    ${facts.length ? `<p>${facts.map(esc).join(' · ')}</p>` : ''}
+    ${c.target ? `<p>Scouted for <strong>${esc(c.target)}</strong></p>` : ''}
+    ${c.encounter ? `<p><strong>Encounter</strong>${c.encounterText ? `: ${lines(c.encounterText)}` : ''}</p>` : ''}
+    ${c.text ? `<p>${lines(c.text)}</p>` : ''}
+    ${c.by ? `<p><em>Asked by ${esc(c.by)}</em></p>` : ''}</div>`;
 }
 
 /** The New day… confirmation (F6: it says waiting requests are cleared). */

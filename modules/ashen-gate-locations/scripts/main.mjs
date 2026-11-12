@@ -18,6 +18,7 @@ import {createCanvasDrop} from './canvas-drop.mjs';
 import {createOverland, useOverland, overland as travelService} from './overland.mjs';
 import {createSceneParty, SCENE_MARKS_SETTING} from './scene-party.mjs';
 import {createTravelChannel} from './overland-socket.mjs';
+import {chatCardHtml} from './overland-view.mjs';
 import {createEmbed, EMBED_MODES, EMBED_CONTRACT} from './embed.mjs';
 import {isTestPlayer} from './ag-test-players.mjs';
 import {readThings, writeThings, readThingViews, readThingsLayout, writeThingsLayout} from './things-store.mjs';
@@ -88,6 +89,7 @@ const tables = {
   },
   uuidByName: name => (game.tables?.getName?.(name) ?? [...(game.tables ?? [])].find(t => t.name === name))?.uuid ?? ''
 };
+const escText = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const notifyError = err => { console.error(`${MODULE_ID} |`, err); ui.notifications?.error(err?.message ?? String(err)); };
 
 // 1.13.0: compact read-only view for partner modules (embed.mjs).
@@ -264,7 +266,8 @@ Hooks.once('ready', () => {
     actors: () => [...(game.actors ?? [])].filter(a => a?.type === 'character' && a.hasPlayerOwner === true),
     mountItems: actor => { const companions = hubCompanions(); if (!companions) return null; const m = companions(actor)?.mount;
       return m ? new Set([...(m.perkItemIds ?? []), ...(m.gearItemIds ?? [])]) : new Set(); },
-    announce: text => ChatMessage.create({content: `<p>${String(text).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]))}</p>`, speaker: {alias: 'Travel'}})
+    // F14: a short card per action (chatCardHtml: action, place as players see it, cost, actions left, the journal card's words); the plain line if there is no card.
+    announce: (text, card) => ChatMessage.create({content: card ? chatCardHtml(card, escText) : `<p>${escText(text)}</p>`, speaker: {alias: 'Travel'}})
   });
   useOverland(overland);
   // 0.39.0: a player's Travel request goes to the primary GM's client over the socket (overland-socket.mjs).

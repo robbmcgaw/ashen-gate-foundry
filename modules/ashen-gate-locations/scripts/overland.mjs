@@ -47,7 +47,7 @@ export function normalizePublic(raw) {
       ...(q.action === 'scout' && short(q.targetName, 120) ? {targetName: short(q.targetName, 120)} : {})})).slice(0, REQUESTS_MAX);
   const journal = (Array.isArray(r.journal) ? r.journal : []).filter(e => e && typeof e.id === 'string' && e.id && e.id.length <= 64 && ACTIONS[e.kind] && Number.isSafeInteger(e.day) && e.day >= 1 && !seenIds.has(e.id) && seenIds.add(e.id))
     .map(e => ({id: e.id, day: e.day, kind: e.kind, text: body(e.text), by: short(e.by, 60) || null,
-      ...(Number.isSafeInteger(e.cost) && e.cost >= 0 && e.cost <= COST_MAX ? {cost: e.cost} : {}), ...(short(e.area, 80) ? {area: short(e.area, 80)} : {})})).slice(-JOURNAL_MAX);
+      ...(Number.isSafeInteger(e.cost) && e.cost >= 0 && e.cost <= COST_MAX ? {cost: e.cost} : {}), ...(short(e.area, 80) ? {area: short(e.area, 80)} : {}), ...entryExtras(e)})).slice(-JOURNAL_MAX);
   return {day: whole(r.day, 1, 99999), used: whole(r.used, 0, 99), total: whole(r.total, BASE_ACTIONS, BASE_ACTIONS + 2), requests, journal, area: short(r.area, 80),
     // F9: false only while the GM drafts today's conditions (before Start the day). A world saved before has no key: it counts as started.
     started: r.started !== false,
@@ -56,6 +56,12 @@ export function normalizePublic(raw) {
     ...(DEST_TERRAINS.includes(r.destTerrain) ? {destTerrain: r.destTerrain} : {}),
     ...(r.proposalBy && (TRAVEL_KEY.test(r.proposalKey ?? '') || PIN_KEY.test(r.proposalKey ?? '')) ? {proposalKey: r.proposalKey} : {})};
 }
+/**
+ * F10/F11: what else a journal card may say, all of it written for players: `target` (F11, the Scout's "Looking for" as players see it) and
+ * `encounter` / `encounterText` (F10: the GM ticked "Record an encounter"; the text only if the GM typed it). Never a roll result or a table.
+ */
+const entryExtras = e => ({...(e.kind === 'scout' && short(e.target, 120) ? {target: short(e.target, 120)} : {}),
+  ...(e.encounter === true ? {encounter: true, ...(body(e.encounterText) ? {encounterText: body(e.encounterText)} : {})} : {})});
 /** F3: the destination's terrain as players may read it: a terrain id, 'none' (a place they can see with no terrain type), or absent (not known to players). */
 const DEST_TERRAINS = Object.freeze([...TERRAINS, 'none']);
 /**
@@ -190,17 +196,28 @@ export function planMigration(publicRaw, secretRaw) {
   return {changed, public: pub, secret: normalizeSecret(hasSecret(secretRaw) ? secretRaw : r)};
 }
 
+/**
+ * F14: the player-safe chat card for one action, from its journal card only: {kind, label, day, area, cost, left, total, text, by, target?, encounter?, encounterText?}.
+ * No GM-only field can reach it: every value is one the public Journal already shows.
+ */
+export function chatCardOf(entry, {kind, cost, left, total}) {
+  const e = obj(entry), k = ACTIONS[e.kind] ? e.kind : kind;
+  return {kind: k, label: ACTIONS[k], day: Number.isSafeInteger(e.day) ? e.day : null, area: short(e.area, 80), cost: Number.isSafeInteger(e.cost) ? e.cost : cost, left, total,
+    text: body(e.text), by: short(e.by, 60), ...(short(e.target, 120) ? {target: short(e.target, 120)} : {}),
+    ...(e.encounter === true ? {encounter: true, encounterText: body(e.encounterText)} : {})};
+}
 export const totalActions = bonus => BASE_ACTIONS + whole(bonus, 0, 2);
 export const actionsLeft = (state, bonus) => Math.max(0, totalActions(bonus) - state.used);
 export const logLine = e => `Day ${e.day}: ${ACTIONS[e.kind]}`;
 
 /** Spends one action and adds a journal card for it. Throws when none are left (the GM can start a New day, or adjudicate a bonus action at the table). */
-export function spend(state, kind, bonus, {text = '', by = null, id = newEntryId(), cost = null, area = ''} = {}) {
+export function spend(state, kind, bonus, {text = '', by = null, id = newEntryId(), cost = null, area = '', target = '', encounter = false, encounterText = ''} = {}) {
   if (!ACTIONS[kind]) throw new Error(`Unknown action "${kind}". Use one of: ${Object.keys(ACTIONS).join(', ')}.`);
   const n = cost === null ? 1 : cost;
   if (!Number.isSafeInteger(n) || n < 0 || n > COST_MAX) throw new Error(`The cost is a whole number from 0 to ${COST_MAX}.`);
   if (actionsLeft(state, bonus) < n) throw new Error('No actions left today. Start a New day when the party has rested.');
-  const entry = {id, day: state.day, kind, text: body(text), by: short(by, 60) || null, ...(cost === null ? {} : {cost: n}), ...(short(area, 80) ? {area: short(area, 80)} : {})};
+  const entry = {id, day: state.day, kind, text: body(text), by: short(by, 60) || null, ...(cost === null ? {} : {cost: n}), ...(short(area, 80) ? {area: short(area, 80)} : {}),
+    ...entryExtras({kind, target, encounter, encounterText})};
   return {...state, used: state.used + n, journal: [...state.journal, entry].slice(-JOURNAL_MAX)};
 }
 /** Takes back the latest journal card from today and gives its action back. Throws when there is none. */
@@ -457,8 +474,15 @@ export function createOverland(deps) {
     requireGM();
     return serial(async () => { const done = await commit(change(stored())); return gmView(done.state, done.mods); });
   };
+  /**
+   * F14: with Announce on, each action posts a short card players may read: the action, the place by the name players see (the journal card's), the cost,
+   * the actions left, and the journal card's own words (the GM's "What the party learns", the Scout's target, an encounter the GM chose to record).
+   * Built from the journal card alone, so it never says more than the Journal. `deps.announce(text, card)`: `text` is the one-line fallback.
+   */
   const speak = async (kind, {state, mods}, cost = 1) => {
-    if (state.announce && deps.announce) await deps.announce(`${ACTIONS[kind]}: the party uses ${cost === 1 ? 'a travel action' : `${cost} travel actions`} (${actionsLeft(state, mods.bonus.actions)} left today).`);
+    if (!state.announce || !deps.announce) return;
+    const left = actionsLeft(state, mods.bonus.actions), e = state.journal.at(-1);
+    await deps.announce(`${ACTIONS[kind]}: the party uses ${cost === 1 ? 'a travel action' : `${cost} travel actions`} (${left} left today).`, chatCardOf(e, {kind, cost, left, total: totalActions(mods.bonus.actions)}));
   };
   /** The calculator's input for one request, from the stored state. Throws for an unknown action or area. */
   const buildPreview = (state, mods, req = {}) => {

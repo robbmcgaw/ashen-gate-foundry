@@ -12,6 +12,7 @@ import {createApi} from '../scripts/api.mjs';
 import {createOverland} from '../scripts/overland.mjs';
 import {createTravelChannel} from '../scripts/overland-socket.mjs';
 import {inAudience, normalizeLocation} from '../scripts/model.mjs';
+import {chatCardHtml} from '../scripts/overland-view.mjs';
 
 const MOD = 'ashen-gate-locations';
 class Users extends Map { *[Symbol.iterator]() { yield* this.values(); } }
@@ -170,4 +171,38 @@ test('F15: Take Action on an old copy of a request is refused when the player as
   const now = t.gm.state().requests[0].rid;
   const r = await t.gm.resolveAction({action: 'explore', requestUserId: 'p1', requestId: now});
   assert.equal(r.state.left, 2);
+});
+
+// ------------------------------------------------------------------------------------------------ F14 per-action chat cards
+const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+test('F14: with Announce on each action posts a short card: action, the place as players see it, cost, actions left and the GM\'s words', async () => {
+  const t = table();
+  await t.gs.setAnnounce(true); await t.gs.setArea('LOC-TEST-CAMP'); await t.gm.setCondition('hard-ground', 2); await t.gm.setDestination('LOC-TEST-FORD');
+  await t.p1.declare('travel');
+  await t.gm.resolveAction({action: 'travel', requestUserId: 'p1', text: '[TEST] Knee-deep mud.'});
+  const {text: line, card} = t.world.chat.at(-1);
+  assert.equal(line, 'Travel: the party uses 2 travel actions (1 left today).', 'the one-line fallback stays');
+  assert.deepEqual(card, {kind: 'travel', label: 'Travel', day: 1, area: '[TEST] Ford', cost: 2, left: 1, total: 3, text: '[TEST] Knee-deep mud.', by: '[TEST] Piper'});
+  const html = chatCardHtml(card, esc);
+  for (const bit of ['Travel', 'Day 1', '[TEST] Ford', '2 actions', '1 of 3 left today', '[TEST] Knee-deep mud.', 'Asked by [TEST] Piper']) assert.ok(html.includes(esc(bit)), bit);
+  // Explore in a hidden area: the card names it as players do ("Unknown area"), never the real name.
+  await t.gs.setArea('LOC-TEST-HOLLOW');
+  await t.gm.resolveAction({action: 'explore', text: ''});
+  const hidden = t.world.chat.at(-1).card;
+  assert.equal(hidden.area, 'Unknown area');
+  assert.ok(!text(t.world.chat).includes('Hollow Shrine'), 'no hidden name in any chat card');
+  assert.ok(!chatCardHtml(hidden, esc).includes('<p></p>'), 'empty lines are left out');
+});
+
+test('F14: Announce off posts nothing; the card says no more than the public Journal card', async () => {
+  const t = table();
+  await t.gm.resolveAction({action: 'scout', text: '[TEST] North-east.'});
+  assert.deepEqual(t.world.chat, []);
+  await t.gs.setAnnounce(true);
+  await t.gm.resolveAction({action: 'scout', text: '[TEST] Still north-east.'});
+  const card = t.world.chat.at(-1).card, entry = t.p1.publicState().journal.at(-1);
+  assert.deepEqual([card.kind, card.day, card.area, card.cost, card.text], [entry.kind, entry.day, entry.area ?? '', entry.cost, entry.text], 'the journal card\'s own fields');
+  assert.deepEqual(Object.keys(card).sort(), ['area', 'by', 'cost', 'day', 'kind', 'label', 'left', 'text', 'total']);
+  assert.ok(!/severity|guidance|mounted|override|LOC-/i.test(text(card)), 'nothing GM-only');
 });
