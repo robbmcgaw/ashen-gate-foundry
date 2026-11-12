@@ -30,7 +30,7 @@ test('registers its own settings under its own id, and a versioned api with the 
   const api = game.modules.get(ID).api;
   assert.equal(api.contract, 'ag-party-fund/0.1'); assert.equal(api.version, VERSION);
   assert.equal(api.purse.contract, 'ag-party-fund-purse/1');
-  for (const k of ['totals', 'deposit', 'take', 'adjust', 'undo', 'exchange', 'quoteExchange', 'exchangeFee', 'isEnabled', 'setEnabled', 'isVoteRequired', 'setVoteRequired', 'convertElectrum', 'undoConvert', 'openAdjust', 'openConvert', 'log']) assert.equal(typeof api.purse[k], 'function', k);
+  for (const k of ['totals', 'deposit', 'take', 'adjust', 'pay', 'undo', 'exchange', 'quoteExchange', 'exchangeFee', 'isEnabled', 'setEnabled', 'isVoteRequired', 'setVoteRequired', 'convertElectrum', 'undoConvert', 'openAdjust', 'openConvert', 'log']) assert.equal(typeof api.purse[k], 'function', k);
   assert.equal(api.embed.contract, 'ag-party-fund-embed/1'); assert.equal(api.legacy.contract, 'ag-party-fund-legacy/1');
   assert.equal(api.stash.contract, 'ag-party-fund-stash/1'); assert.equal(api.currency.contract, 'ag-party-fund-currency/1'); assert.equal(api.gold.contract, 'ag-party-fund-gold/1');
   for (const k of ['isEnabled', 'setEnabled', 'isVoteRequired', 'setVoteRequired', 'history', 'clearHistory', 'open', 'create', 'deposit', 'withdraw', 'deleteItem', 'listItems']) assert.equal(typeof api.stash[k], 'function', `stash.${k}`);

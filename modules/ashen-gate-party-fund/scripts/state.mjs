@@ -72,7 +72,7 @@ export function fundLog() {
   if (isGM()) return list;
   fundGate(game.user);
   return list.filter(h => (h?.kind !== 'bank-exchange' && h?.kind !== COIN_EXCHANGE) || h.payFrom === 'purse' || h.userId === game.user?.id)
-    .map(h => PURSE_KINDS.includes(h?.kind) ? {...h, actorBefore: null, actorAfter: null, undo: []} : h?.kind === 'purse-convert' ? {...h, undo: []} : h);
+    .map(h => PURSE_KINDS.includes(h?.kind) ? {...h, actorBefore: null, actorAfter: null, undo: []} : h?.kind === 'purse-convert' || h?.kind === 'purse-pay' ? {...h, undo: []} : h);
 }
 export async function clearFundLog() {
   if (!isGM()) throw Error('GM only.');

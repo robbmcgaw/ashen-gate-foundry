@@ -262,7 +262,7 @@ export const exchangeLine = h => `${h.userName} changed ${h.total} ${h.from} int
  */
 export function fundLogEntry(h) {
   const k = h?.kind;
-  if (PURSE_KINDS.includes(k) || k === 'purse-convert' || k === COIN_EXCHANGE || k === 'bank-exchange') return true;
+  if (PURSE_KINDS.includes(k) || k === 'purse-convert' || k === 'purse-pay' || k === COIN_EXCHANGE || k === 'bank-exchange') return true;
   return (k === 'shop-purchase' && h.payFrom === 'purse') || (k === 'shop-sale' && h.payTo === 'purse');
 }
 /** History line for a shop entry. */
@@ -324,3 +324,85 @@ export function exchangeQuote({hold, from, to, receive, feePercent = 0, electrum
 }
 /** "Changed 200 cp into 2 gp for [TEST] Kestrel." (fee named when there is one). */
 export const exchangeText = (q, whoseName) => `Changed ${q.total} ${q.from} into ${q.receive} ${q.to}${q.fee ? ` (fee ${q.fee} ${q.from})` : ''} for ${whoseName}.`;
+
+/*
+ * One-step payment from the party purse (api.purse.pay). The coins are chosen the way Ashen Gate | Merchants pays a shop
+ * (planShopPayment): the price coin (gp) first, then the smaller coins, then the smallest larger coin that covers what is
+ * left. Change is given largest coin first, never electrum, and is unlimited (whoever is paid hands it back). Electrum pays
+ * only while Use electrum is on; electrum held while it is off is left as it is. Pure: no Foundry globals.
+ */
+export const PURSE_PAY = 'purse-pay';
+const PAY_CHANGE_COINS = Object.freeze(['pp', 'gp', 'sp', 'cp']);
+const byValueDesc = list => [...list].sort((a, b) => CP_VALUE[b] - CP_VALUE[a]);
+const zeroCoins = () => Object.fromEntries(COINS.map(c => [c, 0]));
+/** "15 gp 5 sp" for an amount in copper (gp, sp, cp: how prices read); "0 cp" for none. */
+export const cpPriceText = cp => { const n = Math.max(0, Math.floor(Number(cp) || 0)), gp = Math.floor(n / 100), sp = Math.floor((n % 100) / 10), c = n % 10;
+  return [gp ? `${gp} gp` : '', sp ? `${sp} sp` : '', c ? `${c} cp` : ''].filter(Boolean).join(' ') || '0 cp'; };
+/** "1 pp 5 gp", largest coin first; "nothing" for none. */
+export const coinsListText = coins => byValueDesc(COINS).filter(c => Number(coins?.[c]) > 0).map(c => `${coins[c]} ${c}`).join(' ') || 'nothing';
+const payRefusal = (error, message) => ({ok: false, error, message});
+/**
+ * The plan for paying `amountCp` from `coins` (the purse as readCoins gives it). → {ok: true, amountCp, paid, change, before, after}
+ * (all five coins each) or {ok: false, error: 'no-stash' | 'bad' | 'short', message}. Zero is refused ('bad'): there is nothing to pay.
+ */
+export function planPursePay({coins, amountCp, priceCoin = 'gp', electrum = false} = {}) {
+  if (!coins || typeof coins !== 'object') return payRefusal('no-stash', 'The party purse has no dnd5e currency (system.currency).');
+  if (!Number.isSafeInteger(amountCp) || amountCp < 1) return payRefusal('bad', 'The amount must be a whole number of copper (amountCp), 1 or more.');
+  const use = coinChoices(electrum), before = coinSet(coins, COINS), have = coinSet(coins, use);
+  const start = use.includes(priceCoin) ? priceCoin : priceCoin === 'ep' ? 'sp' : null;
+  if (!start) return payRefusal('bad', `The price coin must be one of ${use.join(', ')}.`);
+  const heldCp = coinValueCp(have);
+  if (heldCp < amountCp) return payRefusal('short', `The party purse holds ${cpPriceText(heldCp)}, less than ${cpPriceText(amountCp)}.`);
+  const given = zeroCoins();
+  let rem = amountCp;
+  for (const c of byValueDesc(use.filter(c => CP_VALUE[c] <= CP_VALUE[start]))) {
+    const n = Math.min(have[c], Math.floor(rem / CP_VALUE[c])); given[c] += n; rem -= n * CP_VALUE[c];
+  }
+  while (rem > 0) {
+    const left = use.filter(c => have[c] > given[c]), cover = left.filter(c => CP_VALUE[c] >= rem);
+    if (cover.length) { const c = cover.sort((a, b) => CP_VALUE[a] - CP_VALUE[b])[0]; given[c] += 1; rem -= CP_VALUE[c]; continue; }
+    const c = byValueDesc(left)[0], n = Math.min(have[c] - given[c], Math.floor(rem / CP_VALUE[c]));
+    given[c] += n; rem -= n * CP_VALUE[c];
+  }
+  const back = zeroCoins();
+  let owed = -rem;
+  for (const c of PAY_CHANGE_COINS) { back[c] = Math.floor(owed / CP_VALUE[c]); owed -= back[c] * CP_VALUE[c]; }
+  // Net per coin: a coin never goes out and straight back.
+  const net = Object.fromEntries(COINS.map(c => [c, back[c] - given[c]]));
+  const paid = Object.fromEntries(COINS.map(c => [c, Math.max(0, -net[c])])), change = Object.fromEntries(COINS.map(c => [c, Math.max(0, net[c])]));
+  const after = Object.fromEntries(COINS.map(c => [c, before[c] + net[c]]));
+  if (coinValueCp(before) - coinValueCp(after) !== amountCp || COINS.some(c => after[c] < 0)) return payRefusal('bad', 'That payment does not add up; nothing was taken.');
+  return {ok: true, amountCp, paid, change, before, after};
+}
+/** Fund-log entry for a payment (one per payment). `source` names the caller (e.g. Downtime), shown in the History. */
+export function payEntry({id, plan, user, reason = '', source = '', worldTime = null, realTime = Date.now()} = {}) {
+  if (!plan?.ok) throw new TypeError('A payment entry needs a payment plan.');
+  return {id: String(id ?? `pay${realTime}`), kind: PURSE_PAY, approval: 'gm', moved: true, userId: str(user?.id), userName: str(user?.name) ?? 'Unknown',
+    amountCp: plan.amountCp, paid: {...plan.paid}, change: {...plan.change}, before: {...plan.before}, after: {...plan.after},
+    reason: String(reason ?? '').trim().slice(0, 240), source: String(source ?? '').trim().slice(0, 80),
+    undone: false, undo: [], worldTime: num(worldTime), realTime: num(realTime) ?? Date.now()};
+}
+export const payUndoable = h => h?.kind === PURSE_PAY && h.moved === true && !h.undone && h.paid && typeof h.paid === 'object';
+export const payLine = h => `${h.userName} paid ${cpPriceText(h.amountCp)} from the party purse${h.source ? ` (${h.source})` : ''}`;
+/** "Paid 1 pp · change 8 gp 5 sp" */
+export const payDetailText = h => `Paid ${coinsListText(h.paid)}${coinsListText(h.change) !== 'nothing' ? ` · change ${coinsListText(h.change)}` : ''}`;
+/**
+ * Undo puts the paid coins back and takes the change out again, in one update. Refused (nothing changes) if the purse no longer
+ * holds the change. `coins` is the purse now (undefined = no stash, null = no dnd5e currency).
+ */
+export function planPayUndo(entry, coins) {
+  if (entry?.kind !== PURSE_PAY) throw Error('That history entry is not a payment.');
+  if (entry.undone) throw Error('This payment was already undone.');
+  if (!payUndoable(entry)) throw Error('This payment cannot be undone.');
+  if (coins === undefined) return {ok: false, reason: 'The party stash no longer exists.'};
+  if (!coins) return {ok: false, reason: 'The party purse has no dnd5e currency (system.currency).'};
+  const now = coinSet(coins, COINS), next = {};
+  for (const c of COINS) {
+    const p = Math.max(0, Math.floor(Number(entry.paid?.[c]) || 0)), b = Math.max(0, Math.floor(Number(entry.change?.[c]) || 0));
+    if (!p && !b) continue;
+    if (now[c] + p - b < 0) return {ok: false, reason: `The party purse has ${now[c]} ${c}, fewer than the ${b} ${c} change the payment gave.`};
+    next[c] = now[c] + p - b;
+  }
+  return {ok: true, reason: '', next};
+}
+export const applyPayUndo = (entry, result, opts) => applyConvertUndo(entry, result, opts);
