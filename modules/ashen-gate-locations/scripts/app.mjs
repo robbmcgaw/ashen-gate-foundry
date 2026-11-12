@@ -2935,16 +2935,26 @@ export class LocationsApp extends Base {
       topic('Travel', [
         'Sub-tabs: <strong>Today</strong>, <strong>Journal</strong> and <strong>Settings</strong> (you only).',
         'The party shares <strong>3 actions a day</strong>: <strong>Travel</strong> (one neighbouring map tile, normally no check), <strong>Scout</strong> (roughly which way a known goal lies), <strong>Explore</strong> (this tile and the ones next to it). Encounters, fights and talking cost none.',
-        'It is a tally to help you rule; it never rolls. <strong>Reset travel day…</strong> is for testing.']),
+        'It is a tally to help you rule. It rolls only when you press <strong>Roll today\'s weather</strong> or <strong>Check for an encounter</strong> with <em>Roll it</em>, and a roll never changes anything by itself. <strong>Reset travel day…</strong> is for testing.']),
       steps('Travel: run a day', [
         'A new day starts as a <strong>draft</strong>: set the six levers on the <strong>Modifiers</strong> card (it says <em>Draft: players can\'t see this yet</em>). <strong>Suggest from &lt;place&gt;</strong> fills them from the place\'s saved conditions.',
+        'Optional: <strong>Roll today\'s weather</strong> (in the draft) shows a roll from the Region\'s weather table. Set the levers to match it yourself.',
         '<strong>Start the day</strong>: players now see the levels in play and can ask for actions.',
         'Check <strong>Party is in</strong>, choose the <strong>Destination today</strong> and the <strong>Pathfinder</strong>. Travel, Scout and Explore use them.',
         'Press an action button, or <strong>Resolve…</strong> on a player\'s request. The <strong>Action preview</strong> (<em>Travel from &lt;area&gt; to &lt;destination&gt;</em>, <em>Scout from &lt;area&gt;</em>, <em>Explore &lt;area&gt;</em>) shows the cost, survey range or Scout precision, encounter pressure, the conditions in play, a <em>Calculated</em> line and <em>GM guidance</em>.',
         '<strong>Adjust cost</strong> or <strong>Override a condition</strong> changes that one action only. <strong>Take Action</strong> spends the cost, adds a Journal card and clears the request. If the player changed their request meanwhile, it is refused and the preview reopens on the new request (or closes if it is gone).',
+        'After a Travel to a place with scenes, <strong>Show scene to everyone…</strong> (asks first) or <strong>View scene</strong> (only you). Showing a scene also marks the place Active.',
         '<strong>Undo last</strong> gives back the cost and the previous area.',
         '<strong>New day…</strong> (asks first): actions back, one more day, the six conditions to 0, destination and waiting requests cleared, and a new draft. The Pathfinder and the journal stay.'],
         'Worlds from before the draft step carry on as already started.'),
+      steps('Travel: encounters and discoveries', [
+        'In <strong>Travel &gt; Settings &gt; Roll tables for Travel</strong>, pick a place\'s <em>Encounter table</em> and a Region\'s <em>Weather table</em> from the tables linked to it.',
+        'In the Action preview, <strong>Check for an encounter</strong> opens the table. Tick <em>Roll it</em> to roll it in chat for GMs only.',
+        'Tick <em>Record an encounter on the journal card</em> to add <em>Encounter</em>. Players read only the words you type under it.',
+        '<strong>Reveal here…</strong> lists hidden and unidentified places inside or linked to this place. Pick Unidentified or Revealed for each.',
+        '<strong>Take Action</strong> reveals them (and publishes, like the Codex\'s Reveal).',
+        'For Scout, <strong>Looking for</strong> picks a place on the Travel list or a party quest objective. The journal says <em>Scouted for &lt;the name players see&gt;</em>.'],
+        'Places use their own encounter table, or the nearest Region\'s.'),
       topic('Travel: conditions', [
         'Six levers, 0 to 3, on the <strong>Modifiers</strong> card: Harsh Weather, Difficult Terrain, Poor Visibility, Warped Paths, Blight Taint, Ashen Menace. Choosing a destination never changes them.',
         'Before <strong>Start the day</strong> they are yours alone. After it, a change reaches players at once.',
@@ -2959,7 +2969,7 @@ export class LocationsApp extends Base {
         '<strong>Places players can travel to</strong> (Settings): tick places in any state. Players see Known places by name, Heard of (unidentified) places by their label and Rumored (hidden) places only by the rumor label you type. With nothing ticked they choose from every revealed place; <strong>Use every revealed place</strong> clears the list.']),
       topic('Travel: Journal and Settings', [
         '<strong>Journal:</strong> one card per day, newest first. <strong>Edit…</strong>, <strong>Delete entry</strong> and <strong>Clear journal…</strong> each ask first.',
-        '<strong>Mounted</strong> counts modifiers that need a mount. <strong>Announce actions in chat</strong> posts a short line per action. The party modifiers table lists every source.']),
+        '<strong>Mounted</strong> counts modifiers that need a mount. <strong>Announce actions in chat</strong> posts a short card per action: the action, the place as players see it, the cost, the actions left and your words. The party modifiers table lists every source.']),
       topic('Party Notes', [
         'Players write them, one at a time, on any place they can see. They are not your <em>Notes</em> block and are never published, exported or changed by an import.',
         'They have their own <strong>Save Party Notes</strong>; Save Changes never touches them. You can edit, take over or clear them.',
@@ -3000,7 +3010,8 @@ export class LocationsApp extends Base {
           '<em>Today</em> shows the day, the actions left, where the party is, the destination, the Pathfinder and the party\'s modifiers: the conditions in play and what your gear does about them.',
           'Until your GM starts the day, today\'s conditions are hidden and nobody can ask yet.',
           '<strong>Travel</strong>, <strong>Scout</strong> and <strong>Explore</strong> open a card with what it will cost, e.g. <em>Uses 2 actions (Difficult Terrain 2)</em>. Your GM has the final say.',
-          '<strong>Take Action</strong> asks the GM for that action. You then see <em>Waiting for the GM</em> until they answer.',
+          '<strong>Scout</strong> can name what you look for: a place, or a goal from your party\'s quests (<em>Looking for</em>).',
+          '<strong>Take Action</strong> asks the GM for that action. You then see <em>Waiting for the GM</em> until they answer. If the GM can\'t answer in time you are told nothing was changed; ask again.',
           'If your GM picked a <strong>Pathfinder</strong>, only that player can ask, and propose where to go. A proposal stays selected until the GM answers.',
           'The GM decides and writes what the party learns on a <em>Journal</em> card.'],
           'Shown when your GM has turned on <strong>Travel for players</strong>.'),
