@@ -12,6 +12,7 @@ export function helpHtml({gm = false} = {}) {
     `<strong>Take:</strong> pick who gets them, choose <em>Take</em>, enter the coin and amount, then <em>Take coins</em>. ${vote}`,
     `<strong>Change coins:</strong> swaps coins at the standard rates, from a character's coins or the party purse. Pick <em>Change from</em>, <em>Into</em> and <em>How many to get</em>, then <em>Confirm exchange</em>. ${gm ? 'No fee unless you set <em>Coin exchange fee (%)</em> in GM Setup.' : 'No fee unless the GM sets one.'}`,
     gm ? '<strong>GM:</strong> <em>Adjust purse…</em> adds, removes or sets coins directly; <em>Award Gold…</em> pays characters (the same amount each, or split evenly). Undo either one, or a coin Take, in History.' : '',
+    gm ? '<strong>Payments:</strong> when another Ashen Gate module (for example Downtime) pays from the purse, the coins and the change are worked out for you and taken in one step. Each payment is one row in History, which you can Undo.' : '',
     gm ? '<strong>Electrum:</strong> used only while <em>Use electrum</em> is on. If you turn it off while the purse still holds some, <em>Convert electrum to silver or gold…</em> appears (undo it in History).' : '',
     'Shops in Ashen Gate | Merchants can pay from the purse while both modules are active.'
   ]));

@@ -9,7 +9,7 @@
 import {ID, COINS, COIN_LABELS, CONSENT_TIMEOUT_MS, FUND_LOG_CAP, PURSE_KINDS, COIN_EXCHANGE, coinChoices, readCoin, readCoins, strandedElectrum,
   planCoinMove, planPurseAdjust, purseEntry, purseUndoable, planPurseUndo, applyPurseUndo, purseLine, planElectrumConvert, convertPreview, convertEntry,
   planConvertUndo, applyConvertUndo, convertLine, consentVoters, createPoll, coinStripHTML, shopLine, approvalLabel,
-  appendFundLog, escapeHTML as E} from './core.mjs';
+  appendFundLog, PURSE_PAY, planPursePay, payEntry, payUndoable, payLine, payDetailText, planPayUndo, applyPayUndo, escapeHTML as E} from './core.mjs';
 import {electrumOn} from './electrum.mjs';
 import {isGM, accessFor, fundActor, fundEnabled, fundVisible, purseVoteRequired, fundGate, takers, isOwned, targetActor, queueLog, queuePurse, rawLog, logFund, fundLog} from './state.mjs';
 import {postTradeCard} from './trade.mjs';
@@ -126,12 +126,46 @@ export async function adjustPurse({coin, op, amount, reason = ''} = {}) {
   const entry = await logFund(newPurseEntry({kind: 'purse-adjust', approval: 'gm', plan, user: game.user, reason}));
   return structuredClone(entry);
 }
-/** API: GM-only Undo of a purse adjustment or a completed take; refused (and the refusal logged) when it would go negative. */
+/**
+ * API (ag-party-fund-purse/1): pays a whole amount in copper from the party purse, choosing the coins and giving change (planPursePay),
+ * in one stash update, logged as one fund-log entry (`purse-pay`, with Undo). GM only, like adjust. Never throws for a normal refusal:
+ * → {ok: true, paid, change, before, after, entryId} or {ok: false, error: 'short' | 'denied' | 'no-stash' | 'bad', message}.
+ */
+export async function payFromPurse({amountCp, reason = '', source = ''} = {}) {
+  const no = (error, message) => ({ok: false, error, message});
+  if (!isGM()) return no('denied', 'Only the GM can pay from the party purse.');
+  if (!Number.isSafeInteger(amountCp) || amountCp < 1) return no('bad', 'The amount must be a whole number of copper (amountCp), 1 or more.');
+  if ((reason != null && typeof reason !== 'string') || (source != null && typeof source !== 'string')) return no('bad', 'The reason and source must be text.');
+  const stash = fundActor();
+  if (!stash || !readCoins(stash)) return no('no-stash', stash ? 'The stash has no dnd5e currency (system.currency).' : 'There is no party purse yet. The GM creates the stash in the Party Fund.');
+  const plan = await queuePurse(async () => {
+    const p = planPursePay({coins: readCoins(stash), amountCp, electrum: electrumOn()});
+    if (!p.ok) return p;
+    // One update: only the coins that change.
+    await stash.update(Object.fromEntries(COINS.filter(c => p.after[c] !== p.before[c]).map(c => [coinKey(c), p.after[c]])));
+    return p;
+  });
+  if (!plan.ok) return no(plan.error, plan.message);
+  const entry = payEntry({id: crypto.randomUUID(), plan, user: game.user, reason: reason ?? '', source: source ?? '', worldTime: game.time?.worldTime ?? null, realTime: Date.now()});
+  const out = {ok: true, paid: {...plan.paid}, change: {...plan.change}, before: {...plan.before}, after: {...plan.after}, entryId: entry.id};
+  try { await logFund(entry); } catch (e) { warn(`Could not write the fund log: ${e?.message ?? e}`); out.warning = 'The coins were taken, but the fund log could not be written.'; }
+  return out;
+}
+/** Undo of a payment: the paid coins back, the change out, in one update; refused (and the refusal logged) if the change has left the purse. */
+async function undoPay(entry) {
+  const stash = fundActor(), r = planPayUndo(entry, stash ? readCoins(stash) : undefined);
+  if (r.ok) { try { await stash.update(Object.fromEntries(Object.entries(r.next).map(([c, n]) => [coinKey(c), n]))); } catch (e) { r.ok = false; r.reason = e?.message ?? String(e); } }
+  const next = applyPayUndo(entry, r, {user: game.user, realTime: Date.now()});
+  await game.settings.set(ID, 'fundLog', rawLog().map(h => h?.id === entry.id ? next : h));
+  return {ok: r.ok, reason: r.reason ?? '', change: 0};
+}
+/** API: GM-only Undo of a purse adjustment, a completed take or a payment; refused (and the refusal logged) when it would go negative. */
 export async function undoPurseEntry(entryId) {
   if (!isGM()) throw Error('GM only.');
   return queuePurse(() => queueLog(async () => {
     const entry = rawLog().find(h => h?.id === entryId);
     if (!entry) throw Error('That purse change is no longer in the fund log.');
+    if (entry.kind === PURSE_PAY) return undoPay(entry);
     const stash = fundActor(), actor = entry.actorId ? game.actors.get(entry.actorId) : null;
     const r = planPurseUndo(entry, {purseHas: stash ? readCoin(stash, entry.coin) : undefined, actorHas: actor ? readCoin(actor, entry.coin) : undefined});
     if (r.ok) {
@@ -252,8 +286,13 @@ function convertDetail(h) {
   const refused = (h.undo ?? []).filter(u => !u.ok).map(u => u.reason).filter(Boolean);
   return `${h.reason ? logLine(h.reason) : ''}${logLine(parts.join(' · '))}${isGM() && refused.length && !h.undone ? logLine(`Last undo refused: ${refused.at(-1)}`, true) : ''}`;
 }
+function payDetail(h) {
+  const refused = (h.undo ?? []).filter(u => !u.ok).map(u => u.reason).filter(Boolean);
+  return `${h.reason ? logLine(h.reason) : ''}${logLine(`${payDetailText(h)}${h.undone ? ' · undone' : ''}`)}${isGM() && refused.length && !h.undone ? logLine(`Last undo refused: ${refused.at(-1)}`, true) : ''}`;
+}
 function purseDetail(h) {
   if (h.kind === 'purse-convert') return convertDetail(h);
+  if (h.kind === PURSE_PAY) return payDetail(h);
   if (h.kind === 'bank-exchange' || h.kind === COIN_EXCHANGE) return Number.isFinite(h.fromBefore) ? logLine(`${h.payFrom === 'purse' ? 'Purse' : h.payerName} ${h.fromBefore} → ${h.fromAfter} ${h.from} · ${h.toBefore} → ${h.toAfter} ${h.to}`) : '';
   if (!PURSE_KINDS.includes(h.kind)) return '';
   const parts = [];
@@ -268,6 +307,7 @@ export function logEntryLine(h) {
   if (h.kind === 'shop-sale' || h.kind === 'bank-exchange' || h.kind === COIN_EXCHANGE) return shopLine(h);
   if (h.kind === 'shop-purchase') return h.moved === false ? `${h.userName}${h.actorName ? ` (${h.actorName})` : ''} asked to buy ${h.itemName}${h.quantity > 1 ? ` ×${h.quantity}` : ''} at ${h.shopName} with the party purse` : shopLine(h);
   if (h.kind === 'purse-convert') return convertLine(h);
+  if (h.kind === PURSE_PAY) return payLine(h);
   return String(h.kind ?? '');
 }
 const historyTone = a => a === 'denied' || a === 'timed-out' ? 'ag-badge--danger' : a === 'accepted' ? 'ag-badge--ok' : a === 'gm' ? 'ag-badge--accent' : '';
@@ -276,11 +316,12 @@ function logActions(h) {
   if (!isGM()) return '';
   const named = label => `data-entry="${E(h.id)}" aria-label="${E(`${label}: ${logEntryLine(h)}`)}"`;
   if (h.kind === 'purse-convert') return h.undone ? '' : button('purse-convert-undo', 'Undo', {kind: 'sm', attrs: named('Undo')});
+  if (h.kind === PURSE_PAY) return payUndoable(h) ? button('purse-undo', 'Undo', {kind: 'sm', attrs: named('Undo')}) : '';
   return PURSE_KINDS.includes(h.kind) && purseUndoable(h) ? button('purse-undo', 'Undo', {kind: 'sm', attrs: named('Undo')}) : '';
 }
 export const logRow = h => rowHTML({cls: 'agpf-log-row', lead: leadIcon(h.kind === 'purse-convert' || h.kind === COIN_EXCHANGE || h.kind === 'bank-exchange' ? 'fa-scale-balanced' : h.kind?.startsWith('shop-') ? 'fa-store' : 'fa-sack-dollar'), title: E(logEntryLine(h)),
   meta: `${purseDetail(h)}${logLine(`${new Date(h.realTime).toLocaleString()}${Number.isFinite(h.worldTime) ? ` · ${worldClock(h.worldTime)}` : ''}`)}`,
-  end: `<span class="ag-badge ${historyTone(h.approval)}">${E((PURSE_KINDS.includes(h.kind) || h.kind === 'purse-convert') && h.approval === 'gm' ? 'Purse · GM' : (h.kind === 'bank-exchange' || h.kind === COIN_EXCHANGE) ? 'Exchange' : approvalLabel(h))}</span>${logActions(h)}`});
+  end: `<span class="ag-badge ${historyTone(h.approval)}">${E((PURSE_KINDS.includes(h.kind) || h.kind === 'purse-convert' || h.kind === PURSE_PAY) && h.approval === 'gm' ? 'Purse · GM' : (h.kind === 'bank-exchange' || h.kind === COIN_EXCHANGE) ? 'Exchange' : approvalLabel(h))}</span>${logActions(h)}`});
 /** The Purse tab: the purse and Deposit / Take / Change coins. One Character picker at the top drives every form. The coin log is in the History tab. */
 export function fundBody(app) {
   const stash = fundActor();

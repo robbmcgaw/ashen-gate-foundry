@@ -9,7 +9,7 @@
 import {ID, VERSION, COINS, coinChoices, escapeHTML as E} from './core.mjs';
 import {electrumOn} from './electrum.mjs';
 import {isGM, accessFor, fundActor, stashActor, fundEnabled, fundVisible, stashEnabled, stashVoteRequired, purseVoteRequired, fundLog, clearFundLog, queuePurse, logFund} from './state.mjs';
-import {fundBody, purseTotals, depositCoins, takeCoins, adjustPurse, undoPurseEntry, adjustPurseDialog, convertElectrum, undoElectrumConvert, convertElectrumDialog, executePurseDeposit, executePurseTake} from './fund.mjs';
+import {fundBody, purseTotals, depositCoins, takeCoins, adjustPurse, payFromPurse, undoPurseEntry, adjustPurseDialog, convertElectrum, undoElectrumConvert, convertElectrumDialog, executePurseDeposit, executePurseTake} from './fund.mjs';
 import {exchange, quoteExchange, executeExchange, fundFee, FUND_FEE_MAX, FUND_SLOW, fundRequest, bindExchange} from './party-fund.mjs';
 import {onSocket, SOCKET, gmHandlers, pollHandlers, POLL_HANDLER_CODE} from './socket.mjs';
 import {mountEmbed, EMBED_MODES, refreshEmbeds} from './embed.mjs';
@@ -271,7 +271,7 @@ Hooks.once('ready', () => {
     purse: {
       contract: 'ag-party-fund-purse/1', coins: COINS, exchange, quoteExchange: req => structuredClone(quoteExchange(req)), exchangeFee: fundFee,
       isEnabled: fundEnabled, setEnabled: setFundEnabled, isVoteRequired: purseVoteRequired, setVoteRequired: async on => { if (typeof on !== 'boolean') throw TypeError('Boolean required.'); return setPurseVoteRequired(on); },
-      totals: purseTotals, deposit: depositCoins, take: takeCoins, adjust: adjustPurse, undo: undoPurseEntry, openAdjust: adjustPurseDialog,
+      totals: purseTotals, deposit: depositCoins, take: takeCoins, adjust: adjustPurse, pay: payFromPurse, undo: undoPurseEntry, openAdjust: adjustPurseDialog,
       convertElectrum, undoConvert: undoElectrumConvert, openConvert: convertElectrumDialog, log: () => structuredClone(fundLog()),
       /** What Ashen Gate | Merchants uses to let a shop pay from, or pay into, the purse. The caller applies the requesting user's own gate. */
       trade: {
