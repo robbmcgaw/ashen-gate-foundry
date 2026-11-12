@@ -99,7 +99,7 @@ export function table({quests = true, gmConnected = true, timeout = 300} = {}) {
     });
     const channel = createTravelChannel({users, currentUser: () => users.get(me), isPrimaryGM: () => isGM, service: svc, socket: b.socketFor(me), timeout, randomId: () => `rq${++world.n}`, now: () => world.clock});
     if (me !== 'gm' || gmConnected) b.channels.set(me, channel);
-    const api = createApi({version: '0.0.0-test', isGM: () => isGM, playerAccessEnabled: () => world.access, overland: svc, readViews: () => viewsFor(world, me),
+    const api = createApi({version: '0.0.0-test', isGM: () => isGM, playerAccessEnabled: () => world.access, overland: svc, readViews: () => viewsFor(world, me), quests: () => questApi,
       readAll: () => (isGM ? world.locs : []), writeAll: async all => { if (!isGM) throw new Error('Only the GM can do that.'); world.locs = structuredClone(all); },
       currentUser: () => users.get(me), resolveScene: scene, sceneState: () => ({viewingId: null, loading: false, ready: false})});
     apiRef = api;
@@ -205,4 +205,211 @@ test('F14: Announce off posts nothing; the card says no more than the public Jou
   assert.deepEqual([card.kind, card.day, card.area, card.cost, card.text], [entry.kind, entry.day, entry.area ?? '', entry.cost, entry.text], 'the journal card\'s own fields');
   assert.deepEqual(Object.keys(card).sort(), ['area', 'by', 'cost', 'day', 'kind', 'label', 'left', 'text', 'total']);
   assert.ok(!/severity|guidance|mounted|override|LOC-/i.test(text(card)), 'nothing GM-only');
+});
+
+// ------------------------------------------------------------------------------------------------ F11 Scout aims at something
+test('F11: the Pathfinder\'s Scout looks for a place on the Travel list (masked name, opaque key) and the journal card says "Scouted for <masked name>"', async () => {
+  const t = table();
+  await t.gm.setPathfinder('p1');
+  await t.gm.setTravelList([{id: 'LOC-TEST-FORD'}, {id: 'LOC-TEST-MIST'}, {id: 'LOC-TEST-HOLLOW', rumor: '[TEST] Smoke on the ridge'}]);
+  await t.gs.setArea('LOC-TEST-CAMP');
+  const {groups} = t.p1.scoutTargets();
+  assert.deepEqual(groups.map(g => [g.id, g.places.map(p => p.name)]), [['known', ['[TEST] Ford']], ['heard', ['[TEST] Odd lights']], ['rumor', ['[TEST] Smoke on the ridge']], ['quest', ['[TEST] The Lost Lamp: [TEST] Find the lamp']]]);
+  const rumor = groups.find(g => g.id === 'rumor').places[0].ref;
+  assert.match(rumor, /^tk/, 'an opaque Travel list key');
+  await t.p1.declare('scout', {target: rumor});
+  assert.equal(t.p2.publicState().requests[0].targetName, '[TEST] Smoke on the ridge', 'everyone reads the rumor label only');
+  assert.ok(!text(t.world.pub).includes('Hollow Shrine'), 'no real name in the world setting');
+  assert.ok(!text(t.world.pub.requests).includes(rumor), 'the request carries the masked name only; the key stays in the GM-only store');
+  assert.deepEqual(t.world.gmData.flags[MOD].overland.askTargets.map(x => x.key), [rumor]);
+  const pv = t.gm.previewAction({action: 'scout', requestUserId: 'p1'});
+  assert.deepEqual([pv.target.name, pv.target.shownAs], ['[TEST] Hollow Shrine', '[TEST] Smoke on the ridge'], 'the GM sees the real name and what players see');
+  await t.gm.resolveAction({action: 'scout', requestUserId: 'p1', text: '[TEST] Smoke, north-east.'});
+  const entry = t.p2.publicState().journal.at(-1);
+  assert.deepEqual([entry.kind, entry.target, entry.text], ['scout', '[TEST] Smoke on the ridge', '[TEST] Smoke, north-east.']);
+  assert.deepEqual(t.world.gmData.flags[MOD].overland.askTargets, [], 'the stored target goes with the request');
+});
+
+test('F11: a quest objective target needs Quest Log; only party quests and open objectives; anything else is refused on both clients', async () => {
+  const t = table();
+  const quest = t.p1.scoutTargets().groups.find(g => g.id === 'quest').places;
+  assert.deepEqual(quest, [{ref: 'q:QUEST-TEST-LAMP:find', name: '[TEST] The Lost Lamp: [TEST] Find the lamp'}], 'no individual quest, no done objective, no finished quest');
+  await t.p1.declare('scout', {target: 'q:QUEST-TEST-LAMP:find'});
+  const r = await t.gm.resolveAction({action: 'scout', requestUserId: 'p1'});
+  assert.equal(r.entry.target, '[TEST] The Lost Lamp: [TEST] Find the lamp');
+  // Piper's own individual quest is never a target: the journal is public.
+  await t.quiet(() => assert.rejects(t.p1.declare('scout', {target: 'q:QUEST-TEST-SOLO:x'}), /isn't something the party can scout for/));
+  await t.quiet(() => assert.rejects(t.clients.p1.channel.send('scout', {target: 'q:QUEST-TEST-LAMP:done'}), /scout for/, 'a done objective, straight over the socket'));
+  await t.quiet(() => assert.rejects(t.clients.p1.channel.send('scout', {target: 'LOC-TEST-HOLLOW'}), /scout for/, 'a hidden place by its real id'));
+  await t.quiet(() => assert.rejects(t.clients.p1.channel.send('scout', {target: 'LOC-TEST-OWN'}).then(() => t.clients.p2.channel.send('scout', {target: 'LOC-TEST-OWN'})), /scout for/, 'a place another player cannot see'));
+  await assert.rejects(t.p1.declare('travel', {target: 'q:QUEST-TEST-LAMP:find'}), /scout for/, 'only Scout takes a target');
+  // Without Quest Log there are no quest targets and a quest key is refused.
+  const bare = table({quests: false});
+  assert.equal(bare.p1.scoutTargets().groups.some(g => g.id === 'quest'), false);
+  await bare.quiet(() => assert.rejects(bare.clients.p1.channel.send('scout', {target: 'q:QUEST-TEST-LAMP:find'}), /scout for/));
+});
+
+test('F11: the GM picks a target for a direct Scout, or changes the player\'s; "Nothing in particular" clears it; precision is shown against it', async () => {
+  const t = table();
+  await t.gs.setArea('LOC-TEST-CAMP');
+  const options = t.gm.scoutTargets().groups;
+  assert.deepEqual(options.map(g => g.id), ['places', 'quest']);
+  assert.ok(options[0].places.every(p => p.shownAs), 'each place says what players see');
+  assert.ok(!options[0].places.some(p => p.name.includes('Hideout')), 'no Selected-players place: the journal is public');
+  const pv = t.gm.previewAction({action: 'scout', target: 'LOC-TEST-FORD'});
+  assert.equal(pv.target.name, '[TEST] Ford');
+  await t.p1.declare('scout', {target: 'LOC-TEST-FORD'});
+  assert.equal(t.gm.previewAction({action: 'scout', requestUserId: 'p1', target: ''}).target, null);
+  const r = await t.gm.resolveAction({action: 'scout', requestUserId: 'p1', target: ''});
+  assert.equal(r.entry.target, undefined, 'no target, no "Scouted for"');
+  assert.throws(() => t.p1.scoutTargets && t.clients.p1.svc.scoutTargets(), /Only the GM/);
+});
+
+// ------------------------------------------------------------------------------------------------ F10 encounter check and Reveal here
+test('F10: Check for an encounter uses the place\'s table, else its Region\'s; Roll it is a GM-only whisper; players get no table, no roll, no result', async () => {
+  const t = table();
+  await t.gs.setArea('LOC-TEST-CAMP');
+  assert.equal(t.gm.previewAction({action: 'explore'}).encounterTable, null, 'no table picked yet');
+  await assert.rejects(t.gm.rollEncounter({action: 'explore'}), /No encounter table/);
+  await t.gm.setTableRole('LOC-TEST-MARCH', 'encounter', 'te');
+  assert.deepEqual(t.gm.previewAction({action: 'explore'}).encounterTable, {uuid: 'RollTable.enc', name: '[TEST] March encounters', place: '[TEST] Grey March'}, 'the Camp uses its Region\'s table');
+  await t.gm.setTableRole('LOC-TEST-FORD', 'encounter', 'tf');
+  await t.gm.setDestination('LOC-TEST-FORD');
+  assert.equal(t.gm.previewAction({action: 'travel'}).encounterTable.name, '[TEST] Ford wanderers', 'a place\'s own table wins');
+  const roll = await t.gm.rollEncounter({action: 'explore'});
+  assert.deepEqual(roll, {table: '[TEST] March encounters', place: '[TEST] Grey March', results: ['[TEST] 2 grey wolves']});
+  assert.deepEqual(t.world.chat.at(-1).whisper, ['gm'], 'a whisper to the GM');
+  assert.deepEqual(t.world.draws.at(-1), {uuid: 'RollTable.enc', whisper: true});
+  // Players: no table, no roll, nothing in the world setting.
+  await assert.rejects(t.p1.rollEncounter({action: 'explore'}), /Only the GM/);
+  await assert.rejects(t.p1.setTableRole('LOC-TEST-MARCH', 'encounter', 'te'), /Only the GM/);
+  assert.throws(() => t.p1.previewAction({action: 'explore'}), /Only the GM/);
+  assert.throws(() => t.p1.tableRoles(), /Only the GM/);
+  for (const bit of ['RollTable', 'grey wolves', 'March encounters', 'Ford wanderers']) assert.ok(!text(t.world.pub).includes(bit), bit);
+  // Recording it: "Encounter" plus only the words the GM typed.
+  await t.gs.setAnnounce(true);
+  const r = await t.gm.resolveAction({action: 'explore', encounter: {record: true, text: '[TEST] Wolves at dusk; driven off.'}});
+  const entry = t.p1.publicState().journal.at(-1);
+  assert.deepEqual([entry.encounter, entry.encounterText], [true, '[TEST] Wolves at dusk; driven off.']);
+  assert.equal(t.world.chat.at(-1).card.encounterText, '[TEST] Wolves at dusk; driven off.');
+  await t.gm.resolveAction({action: 'explore', encounter: {record: true}});
+  assert.deepEqual(Object.keys(t.p1.publicState().journal.at(-1)).filter(k => k.startsWith('encounter')), ['encounter'], 'no text unless typed');
+  assert.ok(!text(t.world.pub).includes('grey wolves'), 'the roll result itself never reaches the journal');
+  assert.equal(r.state.left, 2);
+});
+
+test('F10: Reveal here… lists Hidden and Unidentified places inside the area and linked to it; ticking reveals them on Take Action through setLocationState', async () => {
+  const t = table();
+  await t.gm.setPathfinder('p1');
+  await t.gm.setTravelList([{id: 'LOC-TEST-FORD'}, {id: 'LOC-TEST-MIST'}]);
+  await t.gs.setArea('LOC-TEST-FORD');
+  const pv = t.gm.previewAction({action: 'scout'});
+  assert.deepEqual(pv.revealable.map(p => [p.name, p.state, p.via, p.options.join('|')]), [
+    ['[TEST] Deep Cellar', 'hidden', 'inside', 'unidentified|revealed'], ['[TEST] Drowned Tower', 'hidden', 'linked', 'unidentified|revealed'],
+    ['[TEST] Hollow Shrine', 'hidden', 'inside', 'unidentified|revealed'], ['[TEST] Mist Vale', 'unidentified', 'inside', 'revealed']]);
+  assert.deepEqual(t.p1.places().groups.map(g => [g.id, g.places.map(p => p.name)]), [['known', ['[TEST] Ford']], ['heard', ['[TEST] Odd lights']]]);
+  // A bad pick spends nothing.
+  await assert.rejects(t.gm.resolveAction({action: 'scout', reveal: [{id: 'LOC-TEST-CAMP', state: 'revealed'}]}), /cannot be revealed from here/);
+  await assert.rejects(t.gm.resolveAction({action: 'scout', reveal: [{id: 'LOC-TEST-MIST', state: 'unidentified'}]}), /cannot be revealed/);
+  assert.equal(t.gm.state().left, 3);
+  const r = await t.gm.resolveAction({action: 'scout', reveal: [{id: 'LOC-TEST-MIST', state: 'revealed'}, {id: 'LOC-TEST-TOWER', state: 'unidentified'}]});
+  assert.deepEqual(r.revealed.map(x => [x.name, x.state]), [['[TEST] Mist Vale', 'revealed'], ['[TEST] Drowned Tower', 'unidentified']]);
+  const mist = t.world.locs.find(l => l.id === 'LOC-TEST-MIST');
+  assert.deepEqual([mist.state, mist.revealed, !!mist.published], ['revealed', true, true], 'published, as the Codex\'s Reveal does');
+  assert.equal(t.world.locs.find(l => l.id === 'LOC-TEST-TOWER').state, 'unidentified');
+  assert.deepEqual(t.p1.places().groups.map(g => [g.id, g.places.map(p => p.name)]), [['known', ['[TEST] Ford', '[TEST] Mist Vale']]], 'the Pathfinder\'s picker moved it to Known places at once');
+  assert.ok(!text(t.world.pub).includes('Drowned Tower') && !text(t.world.pub).includes('Hollow Shrine'), 'an unidentified or still hidden place is never named in Travel');
+  await assert.rejects(t.p1.resolveAction({action: 'scout', reveal: [{id: 'LOC-TEST-HOLLOW', state: 'revealed'}]}), /Only the GM/);
+  assert.equal(t.world.locs.find(l => l.id === 'LOC-TEST-HOLLOW').state, 'hidden');
+});
+
+// ------------------------------------------------------------------------------------------------ F9 Roll today's weather
+test('F9: Roll today\'s weather draws the party\'s Region\'s weather table into the draft only: no chat, no lever changes, nothing for players', async () => {
+  const t = table();
+  await t.gs.newDay();                                   // a draft
+  await t.gs.setArea('LOC-TEST-CAMP');
+  assert.equal(t.gm.state().weatherFrom, null);
+  await assert.rejects(t.gm.rollWeather(), /No weather table/);
+  await assert.rejects(t.gm.setTableRole('LOC-TEST-FORD', 'weather', 'tf'), /Only a Region/);
+  await assert.rejects(t.gm.setTableRole('LOC-TEST-MARCH', 'weather', 'nope'), /not linked/);
+  await t.gm.setTableRole('LOC-TEST-MARCH', 'weather', 'tw');
+  assert.deepEqual(t.gm.state().weatherFrom, {table: '[TEST] March weather', place: '[TEST] Grey March'});
+  const levers = t.gm.state().conditions;
+  const s = await t.gm.rollWeather();
+  assert.deepEqual(s.weather, {day: 2, table: '[TEST] March weather', place: '[TEST] Grey March', results: ['[TEST] Sleet from the north']});
+  assert.deepEqual(s.conditions, levers, 'the levers are untouched');
+  assert.deepEqual(t.world.chat, [], 'nothing posted');
+  assert.deepEqual(t.world.draws.at(-1), {uuid: 'RollTable.weather', whisper: false});
+  assert.ok(!text(t.world.pub).includes('Sleet') && !text(t.world.pub).includes('weather'), 'never in the world setting');
+  await assert.rejects(t.p1.rollWeather(), /Only the GM/);
+  // The GM sets the levers by hand, then starts the day; the roll can't be redone once started; New day clears it.
+  await t.gm.setCondition('harsh-weather', 2); await t.gm.startDay();
+  assert.equal(t.p1.publicState().modifiers.conditions[0].id, 'harsh-weather');
+  await assert.rejects(t.gm.rollWeather(), /has started/);
+  await t.gs.newDay();
+  assert.equal(t.gm.state().weather, null);
+  assert.deepEqual((await t.gm.rollWeather()).weather.day, 3);
+  assert.equal((await t.gm.clearWeather()).weather, null);
+});
+
+// ------------------------------------------------------------------------------------------------ F8 arrival
+import {arrivalOffer, arrivalCard, previewCard, revealFields, revealPicks, tableRolesHtml} from '../scripts/overland-view.mjs';
+const H = {esc, btn: (a, l, o = {}) => `<button type="button" class="ag-btn ${o.kind ?? ''}" data-action="${a}"><span>${esc(l)}</span></button>`};
+
+test('F8: Take Action to a place with linked scenes offers its scenes; nothing is shown or activated until the GM clicks', async () => {
+  const t = table();
+  await t.gs.setArea('LOC-TEST-CAMP'); await t.gm.setDestination('LOC-TEST-FORD');
+  const r = await t.gm.resolveAction({action: 'travel'});
+  assert.deepEqual(r.arrival, {id: 'LOC-TEST-FORD', name: '[TEST] Ford'});
+  assert.deepEqual([t.world.activated, t.world.viewed], [[], []], 'never automatic');
+  const offer = arrivalOffer(r, id => t.gapi.travelScenes(id), {marks: true});
+  assert.deepEqual(offer.scenes.map(x => x.name), ['[TEST] Ford at dusk', '[TEST] Ford, the far bank']);
+  const html = arrivalCard(offer, H);
+  assert.match(html, /The party reached \[TEST\] Ford/);
+  assert.match(html, /data-action="ov-arrive-show"><span>Show scene to everyone…<\/span>/);
+  assert.match(html, /data-action="ov-arrive-view"><span>View scene…<\/span>/, 'several scenes: a chooser');
+  assert.match(html, /also marks \[TEST\] Ford as where the party is/);
+  assert.doesNotMatch(html, /ag-btn--primary|class="ag-btn primary"/, 'no second primary on Today');
+  // Show scene to everyone (after the window's confirmation): Scene#activate on the picked scene only.
+  assert.deepEqual(await t.gapi.showSceneToEveryone('LOC-TEST-FORD'), {ok: false, reason: 'Choose which scene to show.'});
+  assert.deepEqual(await t.gapi.showSceneToEveryone('LOC-TEST-FORD', {sceneUuid: 'Scene.ford2'}), {ok: true, sceneUuid: 'Scene.ford2', name: '[TEST] Ford, the far bank'});
+  assert.deepEqual(t.world.activated, ['Scene.ford2']);
+  // View scene is the GM's own view.
+  await t.gapi.travelToLocation('LOC-TEST-FORD', {sceneUuid: 'Scene.ford'});
+  assert.deepEqual(t.world.viewed, ['Scene.ford']);
+  // A place with no linked scene, or a Scout, offers nothing.
+  assert.equal(arrivalOffer({arrival: {id: 'LOC-TEST-CAMP', name: '[TEST] Camp'}}, id => t.gapi.travelScenes(id)), null);
+  assert.equal((await t.gm.resolveAction({action: 'scout'})).arrival, null);
+});
+
+test('F8: players can never show a scene to everyone; a deleted scene is skipped', async () => {
+  const t = table();
+  await assert.rejects(t.clients.p1.api.showSceneToEveryone('LOC-TEST-OWN', {sceneUuid: 'Scene.own'}), /Only the GM/);
+  assert.deepEqual(t.world.activated, []);
+  assert.deepEqual(await t.gapi.showSceneToEveryone('LOC-TEST-FORD', {sceneUuid: 'Scene.gone'}), {ok: false, reason: 'That scene is no longer linked to this place.'});
+  assert.equal(arrivalOffer({arrival: {id: 'LOC-TEST-MIST', name: '[TEST] Mist Vale'}}, () => { throw new Error('boom'); }), null, 'never throws');
+});
+
+// ------------------------------------------------------------------------------------------------ markup: the GM's preview, settings and dialogs
+test('markup: the preview\'s Looking for, Encounter and Reveal here… are labelled controls with verbs; the roll text shows only after Roll it', async () => {
+  const t = table();
+  await t.gs.setArea('LOC-TEST-FORD'); await t.gm.setTableRole('LOC-TEST-FORD', 'encounter', 'tf');
+  const pv = t.gm.previewAction({action: 'scout', target: 'LOC-TEST-CAMP'});
+  const html = previewCard(pv, {encounterRecord: true, encounterText: '[TEST] typed', rollIt: true, reveal: [{id: 'LOC-TEST-MIST', state: 'revealed'}], encounterRoll: {results: ['[TEST] A ferryman']}}, H);
+  for (const id of ['agl-pv-target', 'agl-pv-rollit', 'agl-pv-encrec', 'agl-pv-enctext']) assert.match(html, new RegExp(`(for="${id}"|id="${id}"[^>]*>[^<]*<|<input type="checkbox" id="${id}")`), id);
+  assert.match(html, /<label for="agl-pv-target">Looking for \(optional\)<\/label>/);
+  assert.match(html, /<label for="agl-pv-enctext">What players read about it \(optional\)<\/label>/);
+  assert.match(html, /<span>Check for an encounter<\/span>/); assert.match(html, /<span>Reveal here…<\/span>/);
+  assert.match(html, />\[TEST\] typed<\/textarea>/, 'typed words are kept across a redraw');
+  assert.match(html, /\[TEST\] Mist Vale: as Revealed/);
+  assert.match(html, /Rolled \(only you see this\): \[TEST\] A ferryman/);
+  assert.match(html, /Precision step 0 toward \[TEST\] Camp/);
+  assert.equal((html.match(/ag-btn primary/g) ?? []).length, 1, 'one primary: Take Action');
+  const fields = revealFields(pv.revealable, [{id: 'LOC-TEST-MIST', state: 'revealed'}]);
+  assert.deepEqual(fields.find(f => f.name === 'LOC-TEST-MIST').options.map(o => o.label), ['Keep as it is', 'Reveal as Revealed']);
+  assert.deepEqual(revealPicks({'LOC-TEST-MIST': 'revealed', 'LOC-TEST-HOLLOW': 'unidentified', 'LOC-TEST-CAMP': 'revealed', 'LOC-TEST-DEEP': ''}, pv.revealable),
+    [{id: 'LOC-TEST-HOLLOW', state: 'unidentified'}, {id: 'LOC-TEST-MIST', state: 'revealed'}]);
+  const roles = tableRolesHtml(t.gm.tableRoles(), {esc});
+  assert.match(roles, /<label for="agl-tr-weather-LOC-TEST-MARCH">Weather table<span class="ag-sr-only"> for \[TEST\] Grey March<\/span><\/label>/);
+  assert.doesNotMatch(roles, /agl-tr-weather-LOC-TEST-FORD/, 'weather only for Regions');
 });

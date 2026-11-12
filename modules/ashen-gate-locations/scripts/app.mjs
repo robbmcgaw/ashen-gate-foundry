@@ -25,7 +25,7 @@ import {captureView, restoreView, keepScroll} from './keep-view.mjs';
 import {readDrop, resolveItemDrop, itemIdOf} from './ag-item-drop.mjs';
 import {overland, ACTIONS as ACTION_NAMES} from './overland.mjs';
 import {testPlayerIds} from './ag-test-players.mjs';
-import {travelHtml, travelListHtml, previewAfterRefusal, NEW_DAY_TEXT} from './overland-view.mjs';
+import {travelHtml, travelListHtml, previewAfterRefusal, NEW_DAY_TEXT, tableRolesHtml, revealFields, revealPicks, arrivalOffer} from './overland-view.mjs';
 import {listGroups} from './travel-places.mjs';
 import {SCENE_MARKS_SETTING} from './scene-party.mjs';
 import {resetDayDialog} from './overland-reset.mjs';
@@ -1694,15 +1694,20 @@ export class LocationsApp extends Base {
         // The player-readable copy of the party totals is refreshed from here (gear changes between actions); it writes only when something differs.
         if (!this.travelSyncing) { this.travelSyncing = true; overland().syncPublic().catch(() => {}).finally(() => { this.travelSyncing = false; }); }
         return travelHtml({state: o.state(), mods: o.partyModifiers(), gm: true, userId: game.user?.id ?? '', text: this.travelText ?? '', preview, pv: this.travelPreview ?? {},
-          areas: overland().areas(), sub: this.travelSub(),
-          listHtml: this.travelSub() === 'settings' ? travelListHtml(listGroups(api().listLocations({archived: 'exclude'}), o.travelList().entries, this.travelListQ ?? ''), o.travelList(), this.travelListQ ?? '', {esc, btn}) : ''}, {esc, btn});
+          areas: overland().areas(), sub: this.travelSub(), arrival: this.travelArrival ?? null,
+          listHtml: this.travelSub() === 'settings' ? travelListHtml(listGroups(api().listLocations({archived: 'exclude'}), o.travelList().entries, this.travelListQ ?? ''), o.travelList(), this.travelListQ ?? '', {esc, btn}) : '',
+          rolesHtml: this.travelSub() === 'settings' ? tableRolesHtml(o.tableRoles(), {esc}) : ''}, {esc, btn});
       }
       const st = o.publicState();
       let groups = [];
       if (st.pathfinder?.userId === game.user?.id) { try { groups = o.places().groups; } catch { groups = []; } }
       // 0.50.0: the picker keeps what was chosen while the day's destination is unchanged; once the GM confirms (or New day), it shows the day's destination.
       const pick = this.travelPick && this.travelPick.base === (st.destKey ?? '') ? this.travelPick.ref : '';
-      return travelHtml({state: st, gm: false, userId: game.user?.id ?? '', sub: this.travelSub(), groups, pick, card: this.travelSub() === 'today' ? this.travelCard ?? null : null}, {esc, btn});
+      // F11: the Scout card's "Looking for" (places as this player sees them, and party quest objectives when Quest Log is active).
+      let targets = [];
+      if (this.travelCard === 'scout') { try { targets = o.scoutTargets().groups; } catch { targets = []; } }
+      return travelHtml({state: st, gm: false, userId: game.user?.id ?? '', sub: this.travelSub(), groups, pick, card: this.travelSub() === 'today' ? this.travelCard ?? null : null,
+        targets, targetPick: this.travelTarget ?? ''}, {esc, btn});
     } catch (err) {
       return `<div class="ag-empty"><i class="fa-solid fa-person-hiking" aria-hidden="true"></i><p class="ag-empty__title">Travel can't be shown</p><p class="ag-empty__text">${esc(err?.message ?? String(err))}</p></div>`;
     }
@@ -1728,6 +1733,7 @@ export class LocationsApp extends Base {
   travelPreviewRequest() {
     const p = this.travelPreview;
     return {action: p.action, terrain: p.terrain || undefined, override: p.override ?? undefined, requestUserId: p.requestUserId ?? undefined, requestId: p.requestId || undefined,
+      ...(typeof p.target === 'string' ? {target: p.target} : {}),
       ...(p.reached ? {reached: p.reached} : {})};
   }
   /** Opens (or changes) the Action preview; a changed input drops an adjusted cost. */
@@ -1883,6 +1889,14 @@ export class LocationsApp extends Base {
     for (const r of root.querySelectorAll('[data-action="tl-rumor"]')) r.addEventListener('change', () => this.travelListChange(list => list.map(e => (e.id === r.dataset.id ? {...e, rumor: r.value.trim()} : e)), `[data-action="tl-rumor"][data-id="${r.dataset.id}"]`));
     root.querySelector('#agl-ov-pf')?.addEventListener('change', e => this.travelDo('#agl-ov-pf', s => s.setPathfinder(e.target.value || null)));
     root.querySelector('#agl-pv-terrain')?.addEventListener('change', e => this.travelPreviewSet({terrain: e.target.value, cost: null}, '#agl-pv-terrain'));
+    // F10/F11: the preview's Scout target, encounter and its journal line. Typed text is kept in the preview draft (never lost on a redraw).
+    root.querySelector('#agl-pv-target')?.addEventListener('change', e => this.travelPreviewSet({target: e.target.value}, '#agl-pv-target'));
+    root.querySelector('#agl-pv-rollit')?.addEventListener('change', e => this.travelPreviewSet({rollIt: e.target.checked}, '#agl-pv-rollit'));
+    root.querySelector('#agl-pv-encrec')?.addEventListener('change', e => this.travelPreviewSet({encounterRecord: e.target.checked}, e.target.checked ? '#agl-pv-enctext' : '#agl-pv-encrec'));
+    root.querySelector('#agl-pv-enctext')?.addEventListener('input', e => { if (this.travelPreview) this.travelPreview.encounterText = e.target.value; });
+    root.querySelector('#agl-ov-target')?.addEventListener('change', e => { this.travelTarget = e.target.value; });
+    // F9/F10: Travel > Settings > Roll tables for Travel. Each change applies at once.
+    for (const sel of root.querySelectorAll('[data-tr-role]')) sel.addEventListener('change', () => this.travelDo(`#${sel.id}`, s => s.setTableRole(sel.dataset.id, sel.dataset.trRole, sel.value || null)));
     root.querySelector('#agl-pv-reached')?.addEventListener('change', e => this.travelPreviewSet({reached: e.target.value}, '#agl-pv-reached'));
     root.querySelector('#agl-pv-ovc')?.addEventListener('change', e => this.travelPreviewSet({override: e.target.value ? {condition: e.target.value, severity: this.travelPreview?.override?.severity ?? 1} : null, cost: null}, '#agl-pv-ovc'));
     if (!this.gm) return;
@@ -2146,7 +2160,9 @@ export class LocationsApp extends Base {
     // Take Action: the same call the old button made. The card closes and focus goes back to the button that opened it.
     if (action === 'ov-declare') {
       const kind = el.dataset.kind; this.travelCard = null;
-      return this.travelDo(`[data-action="ov-card"][data-kind="${kind}"]`, async () => { await api().overland.declare(kind); ui.notifications?.info('Asked the GM.'); });
+      // F11: a Scout may name what it looks for.
+      const target = kind === 'scout' ? this.element?.querySelector('#agl-ov-target')?.value ?? '' : '';
+      return this.travelDo(`[data-action="ov-card"][data-kind="${kind}"]`, async () => { await api().overland.declare(kind, target ? {target} : {}); this.travelTarget = ''; ui.notifications?.info('Asked the GM.'); });
     }
     if (action === 'tl-add' || action === 'tl-remove') {
       const ids = (el.dataset.ids ?? '').split(' ').filter(Boolean);
@@ -2173,9 +2189,16 @@ export class LocationsApp extends Base {
     if (action === 'ov-pv-resolve') {
       const p = this.travelPreview ?? {}, text = this.travelText ?? '';
       try {
-        const r = await api().overland.resolveAction({...this.travelPreviewRequest(), text, ...(p.cost !== null && p.cost !== undefined ? {cost: p.cost} : {})});
+        const r = await api().overland.resolveAction({...this.travelPreviewRequest(), text, ...(p.cost !== null && p.cost !== undefined ? {cost: p.cost} : {}),
+          ...(p.encounterRecord ? {encounter: {record: true, text: p.encounterText ?? ''}} : {}), ...(p.reveal?.length ? {reveal: p.reveal} : {})});
         this.travelPreview = null; this.travelText = '';
         ui.notifications?.info(r.summary);
+        if (r.revealed?.length) ui.notifications?.info(`Revealed: ${r.revealed.map(x => `${x.name} (${x.state === 'revealed' ? 'Revealed' : 'Unidentified'})`).join(', ')}.`);
+        for (const f of r.revealFailed ?? []) ui.notifications?.warn(`${f.name} was not revealed: ${f.reason}`);
+        // F8: arriving at a place with linked scenes offers Show scene to everyone… and View scene. Nothing is shown without a click.
+        let marks = true;
+        try { marks = game.settings.get(MODULE_ID, SCENE_MARKS_SETTING) !== false; } catch { marks = true; }
+        this.travelArrival = arrivalOffer(r, id => api().travelScenes(id), {marks});
       } catch (err) {
         ui.notifications?.warn(err?.message ?? String(err));
         // F5: a refused Take Action reloads the preview from the player's current request, or closes it when the request is gone.
@@ -2185,6 +2208,51 @@ export class LocationsApp extends Base {
       }
       return this.redrawTravel('#agl-ov-dest');
     }
+    // F10: Check for an encounter. With Roll it: a GM-only whisper; otherwise the table opens and nothing is rolled.
+    if (action === 'ov-pv-enc') {
+      if (!this.travelPreview) return this.render();
+      const pv = api().overland.previewAction(this.travelPreviewRequest());
+      if (!pv.encounterTable) return ui.notifications?.warn('No encounter table for this place. Choose one in Travel > Settings.');
+      if (this.travelPreview.rollIt) {
+        try { this.travelPreview.encounterRoll = await api().overland.rollEncounter(this.travelPreviewRequest()); } catch (err) { ui.notifications?.warn(err?.message ?? String(err)); }
+        return this.redrawTravel('[data-action="ov-pv-enc"]');
+      }
+      const doc = await fromUuid(pv.encounterTable.uuid).catch(() => null);
+      return doc?.sheet ? doc.sheet.render(true) : ui.notifications?.warn('That roll table no longer exists.');
+    }
+    // F10: Reveal here… picks places to reveal; they are revealed only when Take Action runs.
+    if (action === 'ov-pv-reveal') {
+      if (!this.travelPreview) return this.render();
+      const pv = api().overland.previewAction(this.travelPreviewRequest());
+      const form = await formDialog('Reveal here', revealFields(pv.revealable, this.travelPreview.reveal), {ok: 'Use these choices'});
+      if (!form || !this.travelPreview) return this.focusBack('[data-action="ov-pv-reveal"]');
+      return this.travelPreviewSet({reveal: revealPicks(form, pv.revealable)}, '[data-action="ov-pv-reveal"]');
+    }
+    // F8: the arrival card. Show scene to everyone… asks which scene (when there are several), then "Show <scene> to everyone?".
+    if (action === 'ov-arrive-show' || action === 'ov-arrive-view') {
+      const a = this.travelArrival;
+      if (!a) return this.render();
+      if (action === 'ov-arrive-view') return travel(a.id);
+      const scenes = api().travelScenes(a.id);
+      if (!scenes.length) { this.travelArrival = null; ui.notifications?.warn('That place has no scene to show any more.'); return this.redrawTravel('#agl-ov-dest'); }
+      let pick = scenes[0];
+      if (scenes.length > 1) {
+        const uuid = await choiceDialog('Show which scene to everyone?', '<p>Everyone is moved to the scene you pick.</p>', scenes.map(x => ({action: x.uuid, label: esc(x.name || 'Scene'), icon: 'fa-solid fa-map'})), {cancel: 'Cancel'});
+        pick = scenes.find(x => x.uuid === uuid);
+        if (!pick) return this.focusBack('[data-action="ov-arrive-show"]');
+      }
+      const name = pick.name || 'this scene';
+      if (!(await confirmDialog(`Every player is moved to ${name}.${a.marks ? ` ${a.name} is marked as where the party is.` : ''}`, {title: `Show ${name} to everyone?`, yes: 'Show scene'}))) return this.focusBack('[data-action="ov-arrive-show"]');
+      const r = await api().showSceneToEveryone(a.id, {sceneUuid: pick.uuid});
+      if (!r.ok) { ui.notifications?.warn(r.reason); return this.focusBack('[data-action="ov-arrive-show"]'); }
+      ui.notifications?.info(`Showing ${name} to everyone.`);
+      this.travelArrival = null;
+      return this.redrawTravel('#agl-ov-dest');
+    }
+    if (action === 'ov-arrive-close') { this.travelArrival = null; return this.redrawTravel('#agl-ov-dest'); }
+    // F9: Roll today's weather (the draft only; the levers never change by themselves).
+    if (action === 'ov-weather') return this.travelDo('[data-action="ov-weather"]', s => s.rollWeather());
+    if (action === 'ov-weather-clear') return this.travelDo('[data-action="ov-weather"]', s => s.clearWeather());
     if (action === 'ov-propose') {
       const pick = this.element?.querySelector('#agl-ov-prop')?.value;
       if (!pick) return ui.notifications?.warn('Choose a place to propose.');
@@ -2207,6 +2275,7 @@ export class LocationsApp extends Base {
     if (action === 'ov-undo') return this.travelDo('[data-action="ov-undo"]', s => s.undo());
     if (action === 'ov-newday') {
       if (!(await confirmDialog(NEW_DAY_TEXT, {title: 'Start a new day?', yes: 'Start new day'}))) return;
+      this.travelArrival = null;
       return this.travelDo('[data-action="ov-newday"]', s => s.newDay());
     }
     if (action === 'ov-reset') {
