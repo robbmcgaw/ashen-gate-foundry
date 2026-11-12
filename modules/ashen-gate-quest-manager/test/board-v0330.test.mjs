@@ -8,6 +8,9 @@ import {cardFor,playerCard,PLAYER_CARD_FIELDS,pinRefusal,groupByTag,matchesCard,
 import {createBoardApi,acceptedState} from '../scripts/board-api.mjs';
 import {playerBoard,gmBoard,cardHtml,EMPTY_TITLE,filterPostings} from '../scripts/board-ui.mjs';
 import {backupPackage} from '../scripts/bulk.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 
 const SECRET='[TEST] SECRET objective: the baker is the Ember King';
 const src=(id,name,o={})=>({id,entity_type:'Objective',objective_kind:id.startsWith('ORDER')?'work_order':id.startsWith('CONTRACT')?'contract':'quest',status:'approved',version:'1',provenance:{sources:['[TEST]']},visibility:'reveal_gated',refs:[],name,
@@ -298,7 +301,7 @@ test('GM markup: empty state, and the order buttons are offered only while the l
 test('version strings agree: module.json, download URL, CHANGELOG, README',()=>{
  const dir=new URL('..',import.meta.url),read=f=>fs.readFileSync(new URL(f,dir),'utf8');
  const m=JSON.parse(read('module.json'));
- assert.equal(m.version,'0.35.0');assert.match(m.download,/ashen-gate-quest-manager-v0\.35\.0\/ashen-gate-quest-manager\.zip$/);
+ assert.equal(m.version,MODULE_VERSION);assert.match(m.download,new RegExp(String.raw`ashen-gate-quest-manager-v${MODULE_VERSION_RE}\/ashen-gate-quest-manager\.zip$`));
  assert.match(read('CHANGELOG.md'),/^## 0\.33\.8 /m);assert.match(read('CHANGELOG.md'),/^## 0\.33\.1 /m);assert.match(read('CHANGELOG.md'),/^## 0\.33\.0 /m);assert.match(read('README.md'),/Bounty Board \(0\.33\.0\)/);assert.match(read('README.md'),/ag-bounty-board\/1/);
- assert.match(read('scripts/main.mjs'),/const VERSION='0\.35\.0'/);
+ assert.match(read('scripts/main.mjs'),new RegExp(String.raw`const VERSION='${MODULE_VERSION_RE}'`));
 });

@@ -3,13 +3,15 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {QA_FIXTURE,QA_TREES,qaTreeLayouts,qaSourceItems,qaActorData,isQaDocument,qaCleanupBlockers} from '../scripts/qa-fixtures.mjs';
 import {SCHEMA,validatePackage,publicTree} from '../scripts/engine.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 const moduleJson=JSON.parse(readFileSync(new URL('../module.json',import.meta.url),'utf8'));
 const template=readFileSync(new URL('../templates/tree.hbs',import.meta.url),'utf8');
 const source=readFileSync(new URL('../scripts/main.js',import.meta.url),'utf8');
 
 test('v0.6.0 QA creates real native Actor and feat Item payloads with synthetic provenance',()=>{
  const trees=qaTreeLayouts(), items=qaSourceItems(),actor=qaActorData();
- assert.equal(moduleJson.version,'0.29.4');
+ assert.equal(moduleJson.version,MODULE_VERSION);
  assert.equal(validatePackage({schema:SCHEMA,trees}).errors.length,0);
  assert.equal(trees.length,3);assert.equal(items.length,2);
  assert.equal(actor.type,'character');assert.ok(isQaDocument(actor));

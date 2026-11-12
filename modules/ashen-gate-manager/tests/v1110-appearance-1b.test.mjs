@@ -5,6 +5,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createAppearanceController,APPEARANCE_CONTRACT,LEGACY_APPEARANCE_CONTRACT} from '../scripts/appearance.js';
 import {declaredLook,listModuleLooks,setModuleLook,LOOK_CONTRACT} from '../scripts/module-looks.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const ctl=(world='',user='')=>createAppearanceController({currentUser:()=>({id:'u',isGM:true}),getSetting:k=>k==='worldSkin'?world:k==='userSkin'?user:'',setSetting:async()=>{},subscribeSettings:()=>()=>{}});
@@ -95,7 +98,7 @@ test('My Appearance shows the Module looks section with an empty state and appli
 
 test('the Dock entry, manifest and docs are in step with 0.111.0',()=>{
   const m=JSON.parse(read('../module.json'));
-  assert.equal(m.version,'0.119.0');assert.deepEqual(m.flags,{'ashen-gate':{defersDockTo:'ag-dock/1'}});
-  assert.match(read('../CHANGELOG.md'),/^## 0\.119\.0 /);
+  assert.equal(m.version,MODULE_VERSION);assert.deepEqual(m.flags,{'ashen-gate':{defersDockTo:'ag-dock/1'}});
+  assert.match(read('../CHANGELOG.md'),new RegExp(String.raw`^## ${MODULE_VERSION_RE} `));
   assert.match(read('../README.md'),/ag-appearance\/1/);assert.match(read('../README.md'),/Module looks/);
 });

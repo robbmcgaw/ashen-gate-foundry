@@ -10,6 +10,8 @@ import {readAll, writeAll, readViews, placeNote, players} from '../scripts/store
 import {normalizeLocation, playerView, companionView, publishable} from '../scripts/model.mjs';
 import {buildRegionSections, VIEW_ACCESS, GM_ACCESS, UNIDENTIFIED, NO_REGION} from '../scripts/region-groups.mjs';
 import {buildListModel} from '../scripts/list-model.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 globalThis.foundry = {applications: {api: {ApplicationV2: class { constructor(o) { this.options = o; } }}}};
 globalThis.CSS ??= {escape: v => String(v)};
@@ -26,10 +28,10 @@ async function world() {
     ['p2', {id: 'p2', name: '[TEST] Bram', isGM: false, active: true}]]);
   g.users = users; g.user = users.get('gm'); g.scenes = [new Scene()];
   const apis = new Map();
-  for (const u of users.values()) apis.set(u.id, createApi({version: '0.61.0', isGM: () => u.isGM, playerAccessEnabled: () => true, setPlayerAccess: async () => {},
+  for (const u of users.values()) apis.set(u.id, createApi({version: MODULE_VERSION, isGM: () => u.isGM, playerAccessEnabled: () => true, setPlayerAccess: async () => {},
     readAll: () => as(u, readAll), writeAll: list => as(u, () => writeAll(list)), readViews: () => as(u, readViews), placeNote: (loc, o) => as(u, () => placeNote(loc, o)),
     open: () => {}, openLocation: () => {}, playerIds: () => players().map(x => x.id)}));
-  g.modules = {get: id => id === MOD ? {version: '0.61.0', active: true, api: apis.get(game.user.id)} : null};
+  g.modules = {get: id => id === MOD ? {version: MODULE_VERSION, active: true, api: apis.get(game.user.id)} : null};
   const gm = apis.get('gm');
   const ids = {};
   const make = async (key, name, extra = {}) => { ids[key] = (await gm.saveLocation({id: `LOC-TEST-${key.toUpperCase()}`, name, description: ['frontier', 'fosstryn', 'muster', 'private', 'lonely'].includes(key) ? `[TEST] open text of ${name}` : `[TEST] secret text of ${name}`, teaser: `teaser ${key}`, ...extra})).id; };
@@ -146,7 +148,7 @@ test('GM view is unchanged: records, tree and Region grouping with real names', 
 
 test('Test player (Player Access off in the world): the same views and the same rules', async () => {
   const w = await world();
-  const t = createApi({version: '0.61.0', isGM: () => false, playerAccessEnabled: () => true, playerAccessSetting: () => false, setPlayerAccess: async () => {},
+  const t = createApi({version: MODULE_VERSION, isGM: () => false, playerAccessEnabled: () => true, playerAccessSetting: () => false, setPlayerAccess: async () => {},
     readAll: () => [], writeAll: async () => {}, readViews: () => readViewsAs(w, 'p1'), placeNote: async () => ({}), open: () => {}, openLocation: () => {}});
   const out = t.listLocations({includeUnidentified: true});
   assert.deepEqual(out.filter(v => v.state === 'unidentified' && v.parent).map(v => v.parent.name).sort(), ['[TEST] Fosstryn', '[TEST] Lonely Region']);

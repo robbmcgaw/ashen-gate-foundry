@@ -2,6 +2,8 @@ import test,{mock} from 'node:test';
 import assert from 'node:assert/strict';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import path from 'node:path';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 // 0.47.1: the recipe previews are a derived cache. Only changes that can affect them (a real player character's known recipes / recipe Items,
 // a world definition Item) schedule a republish; synthetic token actors and their Items, HP, effects and the preview flag itself never do. Mocked Foundry; [TEST] data.
 const ID='ashen-gate-profession-ledger';
@@ -18,7 +20,7 @@ const synthetic=mkActor('pc',{extra:{isToken:true,parent:{documentName:'Token'}}
 const stray=mkActor('stray'); // looks like a character but is not in game.actors
 let contentsReads=0;
 const actorList=[pc,npc];
-const ledgerModule={active:true,version:'0.51.0',set api(v){this._api=v},get api(){return this._api}};
+const ledgerModule={active:true,version:MODULE_VERSION,set api(v){this._api=v},get api(){return this._api}};
 globalThis.game={user:gm,users:{contents:[gm,alice],get:id=>[gm,alice].find(u=>u.id===id),get activeGM(){return gm;}},items:{contents:[],get:()=>null},
   actors:{get contents(){contentsReads++;return actorList;},get:id=>actorList.find(a=>a.id===id)},socket:{emit:()=>{},on:()=>{}},journal:[],
   modules:{get:id=>id===ID?ledgerModule:null},settings:{register:()=>{},registerMenu:()=>{},get:(m,k)=>values[k],set:async(m,k,v)=>{values[k]=v;}}};

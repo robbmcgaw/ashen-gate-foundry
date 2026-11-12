@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MOD} from '../scripts/core.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 const readyCallbacks=new Map(),handlers=new Map(),registered=new Map();
 globalThis.Hooks={once:(e,fn)=>readyCallbacks.set(e,fn),on:(e,fn)=>{handlers.set(e,fn);return fn;},off:(e)=>handlers.delete(e)};
 globalThis.foundry={applications:{api:{ApplicationV2:class{}}}};
@@ -19,7 +21,7 @@ globalThis.ui={actors:{element:null},notifications:{info(){},error(){}}};
 await import('../scripts/main.mjs?runtime-pack-wire');
 readyCallbacks.get('init')();readyCallbacks.get('ready')();
 test('standalone Quest v0.3.1 manifest-facing API loads configured pack via bundled pin',async()=>{
- assert.equal(quest.api.version,'0.35.0');
+ assert.equal(quest.api.version,MODULE_VERSION);
  assert.equal(registered.get('compendiumPackIds').scope,'world');
  const res=await quest.api.consumer.refreshCompendiums();assert.equal(res.status,'ok');
  const r=quest.api.consumer.resolveObjective('CONTRACT-PACK',{entityType:'Objective'});

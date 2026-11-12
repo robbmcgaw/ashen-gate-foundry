@@ -6,6 +6,8 @@ import {SOURCE_LABEL, SOURCE_PATH, withSourceLabel, withSourceLabelFields, adopt
 import {writeOverwrite, recreateItem} from '../scripts/sync-apply.js';
 import {applyActorUpdate} from '../scripts/actor-update.js';
 import {createCoreLinks, adoptDiff, LINK_FLAG, SOURCES_SETTING, LINK_HISTORY_SETTING} from '../scripts/core-links.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const M = 'ashen-gate-manager';
 const GM = {isGM: true}, PLAYER = {isGM: false};
@@ -222,6 +224,6 @@ test('release.js and Organize never write the label: nothing else sets system.so
 
 test('version 0.96.0, 0.x only, changelog entry', () => {
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.119.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
+  assert.equal(m.version, MODULE_VERSION); assert.ok(m.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`)); assert.match(m.version, /^0\./);
   assert.match(read('../CHANGELOG.md'), /^## 0\.91\.0 /m);
 });

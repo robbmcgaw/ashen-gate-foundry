@@ -1,5 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {MOD} from '../scripts/core.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 const callbacks=new Map();
 globalThis.Hooks={once:(event,fn)=>callbacks.set(event,fn),on:()=>{},off:()=>{}};
 globalThis.foundry={applications:{api:{ApplicationV2:class{}}}};
@@ -16,7 +18,7 @@ globalThis.ui={actors:{element:null},notifications:{info:()=>{},error:()=>{}}};
 await import('../scripts/main.mjs');
 callbacks.get('init')();callbacks.get('ready')();
 test('mock boot publishes exact-ID consumer and Quest-owned Assignment API',()=>{
- assert.equal(module.api.version,'0.35.0');assert.equal(module.api.consumer.contract,'ag-objective-consumer/0.2-alpha');assert.equal(module.api.assignments.contract,'ag-quest-assignments/0.1-alpha');
+ assert.equal(module.api.version,MODULE_VERSION);assert.equal(module.api.consumer.contract,'ag-objective-consumer/0.2-alpha');assert.equal(module.api.assignments.contract,'ag-quest-assignments/0.1-alpha');
 });
 test('direct non-GM APIs reject hidden Player Access, including resolver',()=>{
  game.user=alice;access=false;

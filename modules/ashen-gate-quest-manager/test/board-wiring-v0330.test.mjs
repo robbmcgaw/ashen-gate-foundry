@@ -2,6 +2,8 @@
 // Mocked Foundry only: it proves what is stored, who can read it and what the actions do; it does not prove the live Forge windows.
 import test from 'node:test';import assert from 'node:assert/strict';
 import {MOD} from '../scripts/core.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const once=new Map(),hooks=new Map(),notes=[],dialogs=[];let answer='confirm';
 globalThis.Hooks={once:(e,fn)=>once.set(e,fn),on:(e,fn)=>hooks.set(e,[...(hooks.get(e)??[]),fn]),off:()=>{}};
@@ -48,7 +50,7 @@ const click=async(action,id,extra={})=>{const app=await api.open();const btn={da
 test('the API is there, frozen, and says its contract',()=>{
  assert.equal(api.board.contract,'ag-bounty-board/1');assert.ok(Object.isFrozen(api.board));
  assert.deepEqual(Object.keys(api.board).sort(),['accept','contract','list','mine','pin','reorder','tags','unpin','update']);
- assert.equal(api.version,'0.35.0');
+ assert.equal(api.version,MODULE_VERSION);
 });
 test('tabs: players get four, the GM six with Bounty Board before the GM-only tabs; same tabs every time',async()=>{
  const tabsOf=h=>[...h.matchAll(/data-tab="(\w+)"/g)].map(m=>m[1]);

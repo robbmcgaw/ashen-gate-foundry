@@ -7,6 +7,8 @@ import {materialDecision} from '../scripts/material-visibility.js';
 import {recipeGoldFlavorProblems, goldFlavorText, GOLD_FLAVOR_MAX} from '../scripts/recipe-definitions.js';
 import {validatePackage} from '../scripts/core.js';
 import {professionFacts} from '../scripts/profession-records.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const GM = {isGM: true}, PLAYER = {isGM: false};
 const rec = (entity_type, id, over = {}) => ({status: 'approved', visibility: 'player', entity_type, id, ...over});
@@ -117,6 +119,6 @@ test('wiring and version', () => {
   const tpl = fs.readFileSync(new URL('../templates/manager.hbs', import.meta.url), 'utf8');
   assert.doesNotMatch(tpl, /Make materials visible to players|agmatvis/);
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.119.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
+  assert.equal(m.version, MODULE_VERSION); assert.ok(m.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`)); assert.match(m.version, /^0\./);
   assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /\n## 0\.90\.0 /);
 });

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import path from 'node:path';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 let hooks={},settings={},menu={},api=null;
 globalThis.foundry={applications:{api:{ApplicationV2:class{render(){this.rendered=true;return this;}},HandlebarsApplicationMixin:App=>App,DialogV2:class{}}},utils:{escapeHTML:s=>s}};
 globalThis.Hooks={once:(name,fn)=>{hooks[name]=fn;},on:()=>{}};
@@ -13,7 +15,7 @@ assert.equal(menu.open.restricted,true,'0.25.0: no Ledger section in players’ 
 assert.equal(settings.libraryData.scope,'world');
 assert.equal(settings.partyRoster.scope,'world');
 assert.deepEqual(settings.partyRoster.default,[]);
-assert.equal(api.version,'0.51.0');
+assert.equal(api.version,MODULE_VERSION);
 const window=api.open({view:'party',demo:true});
 assert.equal(window.view,'party');assert.equal(window.rendered,true);
 console.log('PASS module registration and launch smoke test');

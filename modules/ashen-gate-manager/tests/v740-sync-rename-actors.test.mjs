@@ -7,6 +7,8 @@ import {sourceMetadata, replacingSourceFlag} from '../scripts/source-projection.
 import {buildSyncSet, makeSnapshot, nameIndex, planSync, SYNC_PHRASE, phraseOk, phraseRequired, compareVersions, ledgerKey} from '../scripts/sync.js';
 import {executeSync, writeOverwrite, writeRename, buildSyncBackup} from '../scripts/sync-apply.js';
 import {syncView} from '../scripts/sync-view.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const GM = {isGM: true}, PLAYER = {isGM: false};
 const clone = v => structuredClone(v);
@@ -428,7 +430,7 @@ test('wiring: the switch is off by default, GM-gated where it is read, dropped o
   assert.match(main, /phraseRequired\(plan\)&&!phraseOk\(this\.sync\.phrase\)/);
   assert.match(view, /Also update Actors from the package/); assert.match(hbs, /phraseRequired\(plan\) && !phraseOk\(confirmation\)/);
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.119.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip'));
+  assert.equal(m.version, MODULE_VERSION); assert.ok(m.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`));
   assert.match(read('../CHANGELOG.md'), /^## 0\.74\.0 /m); assert.match(read('../README.md'), /Also update Actors from the package/);
   assert.match(main, /Also update Actors from the package/, 'Help mentions it');
 });

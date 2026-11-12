@@ -3,6 +3,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {createCinders} from '../scripts/cinder-runtime.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 
 const gm={id:'gm',name:'Robb',isGM:true,active:true},gm2={id:'gm2',name:'Co-GM',isGM:true,active:true};
 const p1={id:'p1',name:'Pat',isGM:false,active:true},p2={id:'p2',name:'Quinn',isGM:false,active:true};
@@ -55,6 +58,6 @@ test('audit: the only socket emit in Cinders is inside emitTo and it names recip
 });
 test('version 0.18.1, docs',()=>{
   const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');const m=JSON.parse(read('../module.json'));
-  assert.equal(m.version,'0.19.4');assert.match(m.download,/ashen-gate-cinders-v0\.19\.4\/ashen-gate-cinders\.zip$/);
-  assert.match(read('../scripts/main.mjs'),/VERSION='0\.19\.4'/);assert.match(read('../CHANGELOG.md'),/^## 0\.19\.4/);assert.ok(read('../README.md').includes('Socket messages'));
+  assert.equal(m.version,MODULE_VERSION);assert.match(m.download,new RegExp(String.raw`ashen-gate-cinders-v${MODULE_VERSION_RE}\/ashen-gate-cinders\.zip$`));
+  assert.match(read('../scripts/main.mjs'),new RegExp(String.raw`VERSION='${MODULE_VERSION_RE}'`));assert.match(read('../CHANGELOG.md'),new RegExp(String.raw`^## ${MODULE_VERSION_RE}`));assert.ok(read('../README.md').includes('Socket messages'));
 });

@@ -7,6 +7,8 @@ import {FakeDocument,fakeStorage} from '../../../scripts/kit-tests/fake-dom.mjs'
 import {registerAppearanceSettings,createAppearanceController,PLAYER_SCREEN_FLAGS,DOCK_CORNERS,MOVE_SCENE_NAV_KEY} from '../scripts/appearance.js';
 import {createControlsLayout,toggleUserConfiguration,findUserConfiguration,userConfigurationOpen,shouldOffsetNavigation,CONTROLS_DOCKED_CLASS,NAV_OFFSET_CLASS,NAV_GAP_PX} from '../scripts/dock-controls.js';
 import {applyPlayerDock,installPlayerDock,LIVE_HOOKS} from '../scripts/player-dock.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const tick=()=>new Promise(r=>setTimeout(r,0));
@@ -216,7 +218,7 @@ test('CSS: the navigation rule exists only under body.agm-nav-offset and uses th
 });
 test('wiring: version 0.85.3, changelog, Help, wording, 0.x',()=>{
   const man=JSON.parse(read('../module.json')),log=read('../CHANGELOG.md'),main=read('../scripts/main.js');
-  assert.equal(man.version,'0.119.0');assert.ok(man.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip'));assert.match(man.version,/^0\./);
+  assert.equal(man.version,MODULE_VERSION);assert.ok(man.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`));assert.match(man.version,/^0\./);
   assert.match(log,/^## 0\.85\.0 /m);assert.doesNotMatch(log.split('## 0.84.1')[0],/\b(Alpha|Beta|Preview)\b/);
   assert.match(main,/Quest Log, User Settings and Foundry Settings open on the first press and close on the second/);
   assert.match(main,/bottom right/);assert.match(main,/slid to the right of the dock/);

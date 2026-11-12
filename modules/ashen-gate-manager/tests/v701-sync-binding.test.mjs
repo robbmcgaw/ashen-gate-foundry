@@ -6,6 +6,8 @@ import {executeSync} from '../scripts/sync-apply.js';
 import {SYNC_PHRASE} from '../scripts/sync.js';
 import {createConnection, ConnectionLost, SyncTimeout} from '../scripts/sync-connection.js';
 import {createProgress, progressLine, stepText, STALL_MS, HEARTBEAT_MS, clock} from '../scripts/sync-progress.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const M = 'ashen-gate-manager', ITEM_FLAG = 'itemKey';
 const read = rel => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
@@ -215,8 +217,8 @@ test('0.70.1 wiring: no per-record world scans in the Sync path; legacy conversi
 });
 test('0.70.1 version, CHANGELOG, README and Help agree', () => {
   const manifest = JSON.parse(read('../module.json'));
-  assert.equal(manifest.version, '0.119.0');
-  assert.ok(manifest.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip'));
+  assert.equal(manifest.version, MODULE_VERSION);
+  assert.ok(manifest.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`));
   assert.match(read('../CHANGELOG.md'), /^## 0\.70\.1 /m);
   assert.match(read('../README.md'), /has not moved for 60 s/);
   assert.match(read('../scripts/main.js'), /not moved for 60 s|resumes/);

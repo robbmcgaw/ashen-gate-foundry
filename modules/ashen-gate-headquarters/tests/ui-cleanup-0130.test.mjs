@@ -7,6 +7,8 @@ import {emptyState,applyOperation,freeSpot} from '../js/logic.mjs';
 import {assertNoIds} from '../../../scripts/test-helpers/no-ids.mjs';
 import {guildhallRecords,locationPickRecords,defaultCampaignKey} from '../js/activation-links.mjs';
 import {rosterGroups,stationLabels,employmentLabel,perkStatus,localDate} from '../js/hirelings-tab.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const hooks={once:{},on:{}};
 const warnings=[],writes=[],infos=[];
@@ -39,7 +41,7 @@ globalThis.Hooks={once:(k,f)=>{hooks.once[k]=f;},on:(k,f)=>{(hooks.on[k]??=[]).p
 globalThis.ui={notifications:{warn:m=>warnings.push(m),info:m=>infos.push(m),error:m=>warnings.push(m)}};
 globalThis.document={querySelectorAll:()=>[]};
 let menu;
-const mod={id:'ashen-gate-headquarters',version:'0.21.3'};
+const mod={id:'ashen-gate-headquarters',version:MODULE_VERSION};
 globalThis.game={user:gm,users:Object.assign(new Map([['gm',gm],['p1',player]]),{activeGM:gm}),modules:{get:()=>mod},
   settings:{register:()=>{},registerMenu:(_m,_k,o)=>{menu=o;},get:(m,k)=>structuredClone(settings.get(`${m}.${k}`)),set:async(m,k,v)=>{writes.push({[k]:v});settings.set(`${m}.${k}`,v);}},
   keybindings:{register:()=>{}},journal:{contents:[],get:()=>null},items:{contents:[hire('HIRE-TEST-ADA','[TEST] Ada'),hire('HIRE-TEST-BEN','[TEST] Ben'),hire('HIRE-TEST-CAL','[TEST] Cal')]},actors:{contents:[]}};

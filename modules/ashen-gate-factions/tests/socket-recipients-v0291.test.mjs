@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {makeFaction,blankStanding,adjustStanding} from '../scripts/core.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 let checks=0;const test=(v,msg)=>{assert.ok(v,msg);checks++;};
 const hooks=new Map(),socketHandlers=new Map(),emitted=[];
 globalThis.Hooks={on:(name,fn)=>hooks.set(name,fn),once:(name,fn)=>hooks.set(name,fn)};
@@ -97,6 +100,6 @@ assert.deepEqual([...types].sort(),['(requests: request, share)','receipt','refr
 
 // Version and docs.
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8'),manifest=JSON.parse(read('../module.json'));
-test(manifest.version==='0.30.3'&&manifest.download.endsWith('/ashen-gate-factions-v0.30.3/ashen-gate-factions.zip'),'version 0.29.1 with its download URL');
-test(/^## 0\.30\.3/.test(read('../CHANGELOG.md'))&&read('../README.md').includes('Socket messages'),'changelog and README');
+test(manifest.version===MODULE_VERSION&&manifest.download.endsWith(`/ashen-gate-factions-v${MODULE_VERSION}/ashen-gate-factions.zip`),'version 0.29.1 with its download URL');
+test(new RegExp(String.raw`^## ${MODULE_VERSION_RE}`).test(read('../CHANGELOG.md'))&&read('../README.md').includes('Socket messages'),'changelog and README');
 console.log(`socket recipients: ${checks} checks`);

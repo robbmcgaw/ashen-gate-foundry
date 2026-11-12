@@ -9,6 +9,9 @@ import {readMarkers} from '../scripts/panel-extras.mjs';
 import {DOCK_ENTRIES} from '../scripts/dock-entries.mjs';
 import {validateEntry} from '../../ashen-gate-dock/scripts/registry.js';
 import {registerEntries} from '../scripts/ag-dock-register.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 
 test('ownFlags reads this module\'s namespace and the older Utilities one, the new one winning per key', () => {
   assert.equal(ID, 'ashen-gate-combat-rolls'); assert.equal(LEGACY_ID, 'ashen-gate-utilities');
@@ -73,7 +76,7 @@ test('the options window shows the GM-only switches to a GM only, and every chec
   game.user.isGM = true;
   const gm = optionsHTML();
   assert.match(gm, /data-agp-setting="actionHistoryShowAll"/); assert.match(gm, /data-agp-world="targetVisibility"/); assert.match(gm, /data-agp-world-box="autoRevealAc"/); assert.match(gm, /data-agp-world-box="autoApplyEffects"/); assert.doesNotMatch(player, /autoApplyEffects/);
-  assert.match(gm, /Ashen Gate<\/span> \| Combat Rolls/); assert.match(gm, /class="ag-version">v0\.10\.0</); assert.match(gm, /data-action="help"/);
+  assert.match(gm, /Ashen Gate<\/span> \| Combat Rolls/); assert.match(gm, new RegExp(String.raw`class="ag-version">v${MODULE_VERSION_RE}<`)); assert.match(gm, /data-action="help"/);
   delete globalThis.game;
 });
 test('the shared rules files and their test are present and no panel file reaches into Utilities', () => {
@@ -86,7 +89,7 @@ test('the shared rules files and their test are present and no panel file reache
 test('docs: README, CHANGELOG, module.json agree on 0.3.0', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   const mod = JSON.parse(read('../module.json'));
-  assert.equal(mod.id, ID); assert.equal(mod.version, '0.10.0'); assert.equal(mod.socket, true); assert.equal(mod.flags, undefined);
-  assert.match(read('../CHANGELOG.md'), /^## 0\.10\.0/); assert.match(read('../README.md'), /ag-combat-rolls\/0\.1/);
+  assert.equal(mod.id, ID); assert.equal(mod.version, MODULE_VERSION); assert.equal(mod.socket, true); assert.equal(mod.flags, undefined);
+  assert.match(read('../CHANGELOG.md'), new RegExp(String.raw`^## ${MODULE_VERSION_RE}`)); assert.match(read('../README.md'), /ag-combat-rolls\/0\.1/);
   assert.match(read('../scripts/main.mjs'), /contract: 'ag-combat-rolls\/0\.1'/);
 });

@@ -8,6 +8,8 @@ import {createOverland, modifiersView, normalizePubMods} from '../scripts/overla
 import {createTravelChannel} from '../scripts/overland-socket.mjs';
 import {travelHtml} from '../scripts/overland-view.mjs';
 import {SOCKET} from '../scripts/party-notes.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const mod = (target, value, extra = {}) => ({target, value, label: '[TEST] x', ...extra});
 const item = (id, mods) => ({id: `i-${id}`, name: `[TEST] ${id}`, type: 'feat', flags: {'ashen-gate-manager': {source: {sourceId: id, definition: {modifiers: {schema: 'ag-modifiers/0.1', scope: 'travel', list: mods}}}}}});
@@ -36,7 +38,7 @@ function boot({actors = [], me = 'p1'} = {}) {
     sendPropose: async locId => gmSvc.receivePropose(world.who === 'p1' ? PIA : CALEB, locId)
   });
   const gmSvc = make(true), playerSvc = make(false);
-  const apiFor = (svc, isGM) => createApi({version: '0.61.0', isGM: () => isGM, playerAccessEnabled: () => true, overland: svc});
+  const apiFor = (svc, isGM) => createApi({version: MODULE_VERSION, isGM: () => isGM, playerAccessEnabled: () => true, overland: svc});
   return {world, gmSvc, playerSvc, gmApi: apiFor(gmSvc, true), playerApi: apiFor(playerSvc, false)};
 }
 

@@ -5,6 +5,9 @@ import {readFileSync} from 'node:fs';
 import {installGlobals} from './foundry-mock.mjs';
 import {managerAppearance, isAppearanceContract, APPEARANCE_CONTRACTS, effectiveLook} from '../scripts/look.mjs';
 import {VERSION} from '../scripts/constants.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 
 const manifest = JSON.parse(readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
 const api = contract => ({contract, getState: () => ({}), listSkins: () => [], setUserOverride: async () => ({})});
@@ -39,6 +42,6 @@ test('without Manager the Hub keeps its own Dark/Light and Compact/Comfortable f
 });
 
 test('version is 0.76.15 in the code, module.json and its download URL', () => {
-  assert.equal(VERSION, '0.79.0'); assert.equal(manifest.version, '0.79.0');
-  assert.match(manifest.download, /ashen-gate-character-hub-v0\.79\.0\/ashen-gate-character-hub\.zip$/);
+  assert.equal(VERSION, MODULE_VERSION); assert.equal(manifest.version, MODULE_VERSION);
+  assert.match(manifest.download, new RegExp(String.raw`ashen-gate-character-hub-v${MODULE_VERSION_RE}\/ashen-gate-character-hub\.zip$`));
 });

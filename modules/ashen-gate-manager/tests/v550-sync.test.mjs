@@ -6,6 +6,8 @@ import {withSourceLabel} from '../scripts/source-label.js';
 import {itemKeys, ITEM_FLAG, ACTOR_ITEMS_FLAG} from '../scripts/actor-update.js';
 import {buildSyncSet, makeSnapshot, nameIndex, planSync, SYNC_PHRASE, phraseOk, compareVersions, ledgerKey} from '../scripts/sync.js';
 import {executeSync, writeOverwrite, removeDoc, assertSyncTarget, buildSyncBackup} from '../scripts/sync-apply.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const GM = {isGM: true}, PLAYER = {isGM: false};
 const clone = v => structuredClone(v);
@@ -542,7 +544,7 @@ test('wiring: switch off by default, separate wording, data-layer guards, shared
   assert.match(apply, /Character sheets are never changed by Sync/);
   assert.doesNotMatch(read('../scripts/sync.js') + apply, /\bgame\.|ui\.notifications|globalThis\.foundry|\bfoundry\.(utils|applications)/, 'planning and writing stay free of Foundry globals');
   const manifest = JSON.parse(read('../module.json'));
-  assert.equal(manifest.version, '0.119.0');
+  assert.equal(manifest.version, MODULE_VERSION);
   assert.match(read('../CHANGELOG.md'), /^## 0\.56\.0 /m);
 });
 

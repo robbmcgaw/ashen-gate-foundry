@@ -4,6 +4,8 @@ import {pathToFileURL,fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {effectiveMapping,rollModeFor,advantageToolsOf,compactCheckMapping} from '../scripts/checks.mjs';
 import {catalogCrosswalk,qualifications,parseBaselineFile} from '../scripts/assign.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 // 0.27.0: GM Setup → Tools and checks cells are multi-selects; the imported Profession content (catalog layer) is shown
 // in the table and its gathering advantage tools are applied to gathering checks. Mocked Foundry and dnd5e 6 tool config
 // (keys with no labels, as CONFIG.DND5E.tools has them): logic only, not the live UI.
@@ -42,7 +44,7 @@ const actor=(id,{tools={},items=[]}={})=>({id,name:`[TEST] ${id}`,type:'characte
 const kitCarrier=actor('carrier',{items:[{id:'k',name:'Herbalism Kit',type:'tool',system:{quantity:1,type:{baseItem:'herb'}}}]});
 const leather=actor('leather',{tools:{leatherworker:1}}),mason=actor('mason',{tools:{mason:1}}),plain=actor('plain');
 const all=[kitCarrier,leather,mason,plain];
-const ledgerModule={active:true,version:'0.51.0',set api(v){api=v},get api(){return api}};
+const ledgerModule={active:true,version:MODULE_VERSION,set api(v){api=v},get api(){return api}};
 globalThis.game={user:gm,users:{contents:[gm,alice],get:id=>[gm,alice].find(u=>u.id===id),get activeGM(){return gm;}},items:{contents:world,get:id=>world.find(x=>x.id===id)},
   actors:{contents:all,get:id=>all.find(a=>a.id===id)},socket:{emit:()=>{},on:()=>{}},
   modules:{get:id=>id==='ashen-gate-profession-ledger'?ledgerModule:null},settings:{register:()=>{},registerMenu:()=>{},get:(m,k)=>values[k],set:async(m,k,v)=>{values[k]=structuredClone(v);}}};

@@ -8,6 +8,8 @@ import path from 'node:path';
 import {normalizeRecipe,normalizeLibrary,effectNoteOf,EFFECT_NOTE_MAX} from '../scripts/core.mjs';
 import {suggestActivityXP,TIERS} from '../scripts/progression.mjs';
 import {DRAFT_RECIPE_LABEL_DEFAULTS,GENERIC_RECIPE_LABEL,cleanRecipeLabel,recipeLabelsOf,pluralLabel,caseLabel,resolveRecipeLabels,pickRecipeLabel,cleanLabelStore} from '../scripts/recipe-labels.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 const here=path.dirname(fileURLToPath(import.meta.url));
 
 test('suggestActivityXP: max(1, ceil(tier × effort / 2)) over the whole 5 × 3 table',()=>{
@@ -121,7 +123,7 @@ const bard=makeActor('bard','[TEST] Bard','u1',[profItem('bart','[TEST] Artistry
 const smith=makeActor('smith','[TEST] Smith','u2',[profItem('salch','[TEST] Alchemy','PROF-TEST-ALCHEMY',{recipeLabel:'Tincture'}),held('sherb','[TEST] Herb',src('MAT-TEST-HERB','Material'),2)],['REC-TEST-SALVE'],
   {skills:{},tools:{alchemist:{value:1,total:4}},abilities:{int:{mod:2}}});
 const actors=[bard,smith];
-const mod={active:true,version:'0.51.0',get api(){return api},set api(v){api=v}};
+const mod={active:true,version:MODULE_VERSION,get api(){return api},set api(v){api=v}};
 globalThis.game={user:gm,users:{contents:users,get:id=>users.find(u=>u.id===id)},items:{contents:world,get:world.get},actors:{contents:actors,get:id=>actors.find(a=>a.id===id)},
   socket:{emit(){},on(){}},modules:{get:id=>id==='ashen-gate-profession-ledger'?mod:undefined},
   settings:{register(){},registerMenu(){},get:(i,k)=>values[k],set:async(i,k,v)=>{values[k]=v;}}};

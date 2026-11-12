@@ -6,6 +6,8 @@ import {MODULE_ID} from '../scripts/core.js';
 import {buildSyncSet, planSync, SYNC_RETIRED_SETTING} from '../scripts/sync.js';
 import {syncView} from '../scripts/sync-view.js';
 import {SYNC_SUPERSEDED_SETTING, allowRetiredIds, noteSupersededIds, planAllowRetired, allowTitle, allowConfirmText, ALLOW_BUTTON, REFUSAL} from '../scripts/sync-retired.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const prov = {source: 'test'};
 const rec = (id, name, over = {}) => ({id, entity_type: 'Recipe', status: 'approved', version: '1.0.0', visibility: 'player', refs: [], provenance: prov, ...over,
@@ -153,6 +155,6 @@ test('the wiring: GM check, preview re-run (scroll pane and Refused fold kept), 
 
 test('0.103.0 version', () => {
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.119.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
+  assert.equal(m.version, MODULE_VERSION); assert.ok(m.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`)); assert.match(m.version, /^0\./);
   assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /^## 0\.102\.0 /m);
 });

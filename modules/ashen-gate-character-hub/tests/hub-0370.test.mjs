@@ -11,6 +11,9 @@ import {installGlobals, makeActor, users, FakeActorSheetV2} from './foundry-mock
 import {createHubSheetClass} from '../scripts/sheet.mjs';
 import {LONG_NAME} from '../scripts/views.mjs';
 import {VERSION, HUB_TITLE} from '../scripts/constants.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 
 const Hub = createHubSheetClass(FakeActorSheetV2);
 const CSS = fs.readFileSync(new URL('../styles/character-hub.css', import.meta.url), 'utf8');
@@ -43,7 +46,7 @@ test('the window title is the brand and the name (0.37.1); the header heading is
   assert.doesNotMatch(h, /<b>Bold/);
   assert.doesNotMatch(h, /Character Hub/, 'the brand is not repeated inside the Hub');
   assert.equal((html.match(/<h1\b/g) ?? []).length, 1, 'one h1');
-  assert.match(h, /class="ag-header__actions">[\s\S]*data-action="compact-toggle"[\s\S]*data-action="look-menu"[\s\S]*data-action="level-up"[\s\S]*data-action="more-menu"[\s\S]*class="ag-version">v0\.79\.0<\/span>[\s\S]*data-action="help"/, 'actions keep their place');
+  assert.match(h, new RegExp(String.raw`class="ag-header__actions">[\s\S]*data-action="compact-toggle"[\s\S]*data-action="look-menu"[\s\S]*data-action="level-up"[\s\S]*data-action="more-menu"[\s\S]*class="ag-version">v${MODULE_VERSION_RE}<\/span>[\s\S]*data-action="help"`), 'actions keep their place');
 });
 
 test('no second name in the character column; the column starts with the Cinders / star row, then the art', async () => {

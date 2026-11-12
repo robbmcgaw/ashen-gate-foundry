@@ -8,6 +8,8 @@ import {EFFECT_IDS, EFFECT_LABELS, FLICKERING, LOOK, MAX_PARTICLES, registerBlig
   isBlightEffect, resetWarnings} from '../scripts/blight-weather.js';
 import {DEFAULT_LAYERS, validatePreset, upgradeStoredPreset, createSceneMoods, MOODS_SETTING, LAYERS_SETTING, CALM_SETTING} from '../scripts/scene-moods.js';
 import {rollWeather} from '../scripts/scene-looks.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const ALL = Object.values(EFFECT_IDS);
 class Base { static get defaultUniforms() { return {alpha: 1, tint: [1, 1, 1]}; } static get FRAGMENT_HEADER() { return 'HEADER'; } static COMPUTE_MASK = 'float mask = 1.0;'; }
@@ -203,8 +205,8 @@ test('Manager registers the effects in init and manifest/version agree (0.x only
   assert.match(main, /import \{registerBlightWeather[^}]*\} from '\.\/blight-weather\.js'/);
   assert.match(main, /registerBlightWeather\(blightWeatherEnv\)/);
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.119.0'); assert.match(m.version, /^0\./);
-  assert.ok(m.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip'));
+  assert.equal(m.version, MODULE_VERSION); assert.match(m.version, /^0\./);
+  assert.ok(m.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`));
   assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /^## 0\.99\.0 /m);
 });
 

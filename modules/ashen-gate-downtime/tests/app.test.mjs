@@ -6,6 +6,9 @@ import {tabsFor, popupHtml} from '../scripts/view.mjs';
 import {helpHtml} from '../scripts/help.mjs';
 
 import {StrictApplicationV2} from './strict-appv2.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 globalThis.foundry = {applications: {api: {ApplicationV2: StrictApplicationV2}}};
 const {DowntimeApp, ResultPopup, newActivityId} = await import('../scripts/app.mjs');
 const {ACTIVITY_ID} = await import('../scripts/source.mjs');
@@ -71,7 +74,7 @@ test('roles: a player gets three tabs, the GM six with the GM ones last and mark
   assert.equal((g.match(/ag-tab--gm/g) ?? []).length, 3);
   assert.doesNotMatch(p, /GM Setup|data-tab="(period|requests|setup)"/);
   assert.match(g, /<h1><span class="ag-header__brand">Ashen Gate<\/span> \| Downtime<\/h1>/);
-  assert.match(p, /class="ag-version">v0\.7\.0/);
+  assert.match(p, new RegExp(String.raw`class="ag-version">v${MODULE_VERSION_RE}`));
 });
 
 test('a player never gets a GM control, another player\'s name, or a result before release', async () => {

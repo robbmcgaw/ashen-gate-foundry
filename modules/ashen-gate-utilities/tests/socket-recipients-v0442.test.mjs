@@ -4,6 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
 import {ID} from '../scripts/core.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 
 const handlers = {once: new Map(), on: new Map()};
 globalThis.HTMLElement = class {};
@@ -80,6 +83,6 @@ test('audit: every game.socket emit in Utilities names its recipients, and the m
 });
 test('version 0.51.0, docs', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
-  assert.equal(JSON.parse(read('../module.json')).version, '0.51.1'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-utilities-v0\.51\.1\/ashen-gate-utilities\.zip$/);
-  assert.match(read('../scripts/core.mjs'), /VERSION = '0\.51\.1'/); assert.match(read('../CHANGELOG.md'), /^## 0\.51\.1/); assert.ok(read('../README.md').includes('Socket messages'));
+  assert.equal(JSON.parse(read('../module.json')).version, MODULE_VERSION); assert.match(JSON.parse(read('../module.json')).download, new RegExp(String.raw`ashen-gate-utilities-v${MODULE_VERSION_RE}\/ashen-gate-utilities\.zip$`));
+  assert.match(read('../scripts/core.mjs'), new RegExp(String.raw`VERSION = '${MODULE_VERSION_RE}'`)); assert.match(read('../CHANGELOG.md'), new RegExp(String.raw`^## ${MODULE_VERSION_RE}`)); assert.ok(read('../README.md').includes('Socket messages'));
 });

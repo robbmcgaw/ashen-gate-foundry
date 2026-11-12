@@ -6,9 +6,11 @@ import {readFileSync} from 'node:fs';
 import {createAppearanceController,registerAppearanceSettings,SIZE_KEY,SIZES,DEFAULT_SIZE,listSizes,APPEARANCE_CONTRACT} from '../scripts/appearance.js';
 import {bindSkinPicker} from '../scripts/skin-picker.js';
 import {windowSize,COMFORTABLE_SCALE} from '../scripts/ag-html.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
-const VERSION='0.119.0';
+const VERSION=MODULE_VERSION;
 
 // One browser: client settings live per device, world/user settings are shared.
 function device(user,{world=new Map([['worldSkin','ag-tiles']]),client=new Map()}={}){

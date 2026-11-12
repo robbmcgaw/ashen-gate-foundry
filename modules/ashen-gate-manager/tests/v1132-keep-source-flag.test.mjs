@@ -11,6 +11,8 @@ import {createCoreLinks, LINK_FLAG, SOURCES_SETTING, LINK_HISTORY_SETTING} from 
 import {planRestoreCrafted, applyRestoreCrafted, undoRestoreCrafted} from '../scripts/crafted-restore.js';
 import {withLiveFlags} from '../scripts/core.js';
 import {nameIndex, nameLocations, planSync, buildSyncSet} from '../scripts/sync.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const M = 'ashen-gate-manager';
 const GM = {isGM: true};
@@ -102,5 +104,5 @@ test('Sync names the unmanaged document that blocks a new record: folder and id'
 
 test('module.json and the changelog carry 0.117.0', () => {
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.119.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip'));
+  assert.equal(m.version, MODULE_VERSION); assert.ok(m.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`));
 });

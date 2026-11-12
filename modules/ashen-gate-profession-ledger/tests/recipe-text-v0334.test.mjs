@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {recipeTexts,normalizeText} from '../scripts/recipe-text.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 const hooks={};let api;
 const gm={id:'gm',isGM:true,name:'GM',active:true},alice={id:'u1',isGM:false,name:'Alice',active:true};
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -25,7 +27,7 @@ world.get=id=>world.find(x=>x.id===id);
 const values={partyRoster:['belwar','cara'],libraryData:{schema:'ag-ledger/0.1',recipes:[],materials:[]}};
 const mk=(id,name,known)=>({id,name,type:'character',hasPlayerOwner:true,items:Object.assign([],{get:()=>null}),flags:{'ashen-gate-profession-ledger':{knownRecipes:known}},testUserPermission:()=>true});
 const belwar=mk('belwar','[TEST] Belwar',defs.map(d=>d.id)),cara=mk('cara','[TEST] Cara',['REC-TEST-SAME']);
-const moduleObj={active:true,version:'0.51.0',set api(v){api=v},get api(){return api}};
+const moduleObj={active:true,version:MODULE_VERSION,set api(v){api=v},get api(){return api}};
 globalThis.game={user:gm,users:{contents:[gm,alice],get:id=>[gm,alice].find(u=>u.id===id)},items:{contents:world,get:world.get},actors:{contents:[belwar,cara],get:id=>[belwar,cara].find(a=>a.id===id)},
   socket:{emit:()=>{},on:()=>{}},modules:{get:id=>id==='ashen-gate-profession-ledger'?moduleObj:undefined},
   settings:{register:()=>{},registerMenu:()=>{},get:(id,k)=>values[k],set:async()=>{}}};

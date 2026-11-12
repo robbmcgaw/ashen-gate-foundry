@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import path from 'node:path';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 // recipeInfo (owner or GM, reads only): the recipe facts Downtime needs, under the Ledger's own visibility rules.
 const hooks={};let api;
 const values={partyRoster:['ana','bo'],libraryData:{schema:'ag-ledger/0.1',recipes:[],materials:[]},checkMapping:{},playerAccessEnabled:true};
@@ -37,7 +39,7 @@ const ana=makeActor('ana','[TEST] Ana',{items:[held('r-salve','Recipe: [TEST] Sa
   known:['REC-TEST-TEA','REC-TEST-DRAFT','REC-TEST-SECRET','REC-TEST-GATED','REC-TEST-OLD','REC-TEST-GONE','REC-TEST-NAIL']});
 const bo=makeActor('bo','[TEST] Bo',{owners:['u2']});
 const all=[ana,bo];
-const ledgerModule={active:true,version:'0.51.0',set api(v){api=v},get api(){return api}};
+const ledgerModule={active:true,version:MODULE_VERSION,set api(v){api=v},get api(){return api}};
 globalThis.game={user:gm,users:{contents:users,get:id=>users.find(u=>u.id===id),get activeGM(){return gm;}},items:{contents:world,get:id=>world.find(x=>x.id===id)},
   actors:{contents:all,get:id=>all.find(a=>a.id===id)},socket:{emit:()=>{},on:()=>{}},
   modules:{get:id=>id==='ashen-gate-profession-ledger'?ledgerModule:null},settings:{register:()=>{},registerMenu:()=>{},get:(m,k)=>values[k],set:async(m,k,v)=>{values[k]=v;}}};

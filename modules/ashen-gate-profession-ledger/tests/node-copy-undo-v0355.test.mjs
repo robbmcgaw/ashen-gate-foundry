@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {normalizeStore,migrateLocationNodes,previewLocationCopy,planCopyUndo,applyCopyUndo,saveTemplate} from '../scripts/nodes.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 // 0.35.5: Copy Location nodes shows a preview and asks first; the last copy can be undone (snapshot first, edited and in-use templates kept). Synthetic ([TEST]).
 
 const entry=(id,label,skill,extra={})=>({id,label,skill,tier:1,dc:10,materialId:'MAT-TG-HERB',visible:true,available:true,...extra});
@@ -66,7 +68,7 @@ globalThis.JournalEntry={create:async data=>{
   const j=makeJournal({id:`j${journals.length}`,...data});journals.push(j);return j;}};
 const locs=[{id:'LOC-A',name:'[TEST] A',revealed:true,resources:[entry('seed','[TEST] Seed','Herbalism')]}];
 const locApi={listLocations:()=>structuredClone(locs),resourcesAt:id=>structuredClone(locs.find(l=>l.id===id)?.resources??[]),markNodeExhausted:async()=>{}};
-const ledgerModule={active:true,version:'0.51.0',set api(v){api=v},get api(){return api}};
+const ledgerModule={active:true,version:MODULE_VERSION,set api(v){api=v},get api(){return api}};
 const modules={'ashen-gate-profession-ledger':ledgerModule,'ashen-gate-locations':{active:true,version:'0.20.4',api:locApi}};
 globalThis.game={user:gm,users:{contents:users,get:id=>users.find(u=>u.id===id),get activeGM(){return gm;}},items:{contents:[],get:()=>null},actors:{contents:[],get:()=>null},journal:journals,
   socket:{emit:()=>{},on:()=>{}},modules:{get:id=>modules[id]},settings:{register:()=>{},registerMenu:()=>{},get:(id,k)=>values[k],set:async(id,k,v)=>{values[k]=v;}}};

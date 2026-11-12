@@ -11,6 +11,9 @@ import {installGlobals, makeActor, users, FakeActorSheetV2} from './foundry-mock
 import {createHubSheetClass, railStep} from '../scripts/sheet.mjs';
 import {HELP_HTML} from '../scripts/help.mjs';
 import {VERSION} from '../scripts/constants.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 
 const manifest = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
 const CSS = fs.readFileSync(new URL('../styles/character-hub.css', import.meta.url), 'utf8');
@@ -21,9 +24,9 @@ const narrow = CSS.split('@container (max-width: 900px) {').slice(1).map(b => b.
 const rule = sel => { const at = narrow.indexOf(`  ${sel} {`); assert.ok(at >= 0, `narrow rule ${sel}`); return narrow.slice(at, narrow.indexOf('}', at)); };
 
 test('version is 0.76.15 in the code, module.json and its download URL', () => {
-  assert.equal(VERSION, '0.79.0');
-  assert.equal(manifest.version, '0.79.0');
-  assert.match(manifest.download, /ashen-gate-character-hub-v0\.79\.0\/ashen-gate-character-hub\.zip$/);
+  assert.equal(VERSION, MODULE_VERSION);
+  assert.equal(manifest.version, MODULE_VERSION);
+  assert.match(manifest.download, new RegExp(String.raw`ashen-gate-character-hub-v${MODULE_VERSION_RE}\/ashen-gate-character-hub\.zip$`));
 });
 
 test('a new Hub shows the whole character column: Hide character, no folded class', async () => {

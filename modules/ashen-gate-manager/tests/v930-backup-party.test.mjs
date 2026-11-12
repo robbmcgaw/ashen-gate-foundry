@@ -7,6 +7,8 @@ import * as bk from '../scripts/world-backup.js';
 import {fakeGitlabWrite} from './fake-gitlab.mjs';
 import {plainText, PARTY_SCHEMA} from '../scripts/party-sheets.js';
 import {confirmHint, exportView} from '../scripts/backup-view.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const TOKEN = 'glpat-TESTBACKUP0123456789abcd';
 const sha = n => String(n).padStart(40, '0');
@@ -204,5 +206,5 @@ test('dialog hint, export text, Help, README, docs and changelog say it holds ch
 
 test('version 0.96.0, 0.x only, download URL agrees', () => {
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.119.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip'));
+  assert.equal(m.version, MODULE_VERSION); assert.ok(m.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`));
 });

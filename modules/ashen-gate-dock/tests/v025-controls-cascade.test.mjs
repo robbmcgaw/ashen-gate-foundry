@@ -8,6 +8,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {FakeDocument} from '../../../scripts/kit-tests/fake-dom.mjs';
 import {createControlsLayout} from '../scripts/dock-controls.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 
 const VW = 1600, VH = 1000, DW = 174, DH = 200, CW0 = 312, CH0 = 70, SIDEBAR = 300, SP2 = 6, SP3 = 8, SP4 = 12, BOTTOM = 8;
 const read = rel => fs.readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -131,6 +134,6 @@ test('right corners: the Dock sets right:auto so a Manager right offset never ov
 
 test('version: 0.2.7 in module.json (version and download), package.json and config', async () => {
   const mod = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')), pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(mod.version, '0.2.18'); assert.equal(pkg.version, '0.2.18'); assert.match(mod.download, /ashen-gate-dock-v0\.2\.18\/ashen-gate-dock\.zip$/);
-  assert.equal((await import('../scripts/config.js')).VERSION, '0.2.18');
+  assert.equal(mod.version, MODULE_VERSION); assert.equal(pkg.version, MODULE_VERSION); assert.match(mod.download, new RegExp(String.raw`ashen-gate-dock-v${MODULE_VERSION_RE}\/ashen-gate-dock\.zip$`));
+  assert.equal((await import('../scripts/config.js')).VERSION, MODULE_VERSION);
 });

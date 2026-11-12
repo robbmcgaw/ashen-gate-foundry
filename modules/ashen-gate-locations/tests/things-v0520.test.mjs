@@ -13,6 +13,8 @@ import {LOCATION_LAUNCHER} from '../scripts/launcher.js';
 import {focusSelector} from '../scripts/keep-view.mjs';
 import {buildPlayerTree} from '../scripts/things-layout.mjs';
 import {treeHtml, toggleNode, openKey} from '../scripts/things-tree-ui.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 globalThis.foundry = {applications: {api: {ApplicationV2: class { constructor(o) { this.options = o; } }}}};
 const {LocationsApp} = await import('../scripts/app.mjs');
@@ -27,9 +29,9 @@ async function world() {
   game.users = [gm, player, p2, p3];
   game.user = gm;
   const items = new Map([[SWORD.uuid, SWORD]]);
-  const mod = {version: '0.61.0', active: true};
+  const mod = {version: MODULE_VERSION, active: true};
   const playerIds = () => [player.id, p2.id, p3.id];
-  mod.api = createApi({version: '0.61.0', isGM: () => game.user.isGM, playerAccessEnabled: () => access, setPlayerAccess: async v => { access = v; },
+  mod.api = createApi({version: MODULE_VERSION, isGM: () => game.user.isGM, playerAccessEnabled: () => access, setPlayerAccess: async v => { access = v; },
     readAll, writeAll, readViews, placeNote, open: () => {}, openLocation: () => {}, playerIds,
     things: {readAll: readThings, writeAll: writeThings, readViews: readThingViews, playerIds, resolveItem: async uuid => items.get(uuid) ?? null,
       canOpen: uuid => itemAccess(uuid, game.user, {fromUuidSync: u => items.get(u)}), open: async () => {}}});

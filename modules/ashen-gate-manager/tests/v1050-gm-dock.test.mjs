@@ -8,6 +8,8 @@ import {createCustomizeForm, openGmDockCustomize} from '../scripts/gm-dock-custo
 import * as L from '../scripts/gm-dock-layout.js';
 import {applyPlayerDock, DOCK_ID} from '../scripts/player-dock.js';
 import {saveGmSetup, readGmSetupForm} from '../scripts/gm-setup.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 const settle = async () => { for (let i = 0; i < 8; i++) await tick(); };
@@ -423,7 +425,7 @@ test('README, Help and CHANGELOG describe the GM dock; version 0.106.0, 0.x only
   assert.match(main, /helpSec\('GM Setup: GM Dock'/); assert.match(main, /Reset to defaults/);
   assert.match(log, /^## 0\.105\.0/m); assert.match(log, /Check in Forge/); assert.match(log, /Customize…/);
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.119.0'); assert.match(m.version, /^0\./); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip'));
+  assert.equal(m.version, MODULE_VERSION); assert.match(m.version, /^0\./); assert.ok(m.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`));
   assert.match(readme, /Quest Log, Renown, Battle Sim/); assert.match(main, /Renown, Battle Sim/); assert.match(log, /^## 0\.106\.0/m); assert.match(log, /Battle Sim/);
 });
 

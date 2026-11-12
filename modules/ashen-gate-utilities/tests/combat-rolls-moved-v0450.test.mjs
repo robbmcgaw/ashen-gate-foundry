@@ -3,6 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync, readFileSync, readdirSync} from 'node:fs';
 import {ID} from '../scripts/core.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 const handlers={once:new Map(),on:new Map()};
 globalThis.HTMLElement=class {};
 globalThis.foundry={applications:{api:{ApplicationV2:class{constructor(){this.rendered=false;}async render(){this.rendered=true;return this;}async close(){this.rendered=false;}}}}};
@@ -37,5 +40,5 @@ test('GM Setup points to the new module only while it is not active',()=>{
   assert.match(src,/combatRollsPointer=\(\)=>combatRollsActive\(\)\?'':/);
 });
 test('the docs say where the panel went',()=>{
-  assert.match(read('../README.md'),/ashen-gate-combat-rolls/); assert.match(read('../CHANGELOG.md'),/^## 0\.51\.1/); assert.equal(JSON.parse(read('../module.json')).version,'0.51.1');
+  assert.match(read('../README.md'),/ashen-gate-combat-rolls/); assert.match(read('../CHANGELOG.md'),new RegExp(String.raw`^## ${MODULE_VERSION_RE}`)); assert.equal(JSON.parse(read('../module.json')).version,MODULE_VERSION);
 });

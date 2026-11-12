@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {facilityRow,decorationRow,listFacilitiesTab,facilitiesPanel,plural,CONTENT_ACTIONS,CONTENT_FORMS,QUARTERS_ACTIONS,SETUP_ACTIONS,SETUP_FORMS,DEV_ACTIONS,CHIPS} from '../js/facilities-tab.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 const code=readFileSync(new URL('../js/main.mjs',import.meta.url),'utf8');
 const manifest=JSON.parse(readFileSync(new URL('../module.json',import.meta.url),'utf8'));
 const def=(n,extra={})=>({id:`FAC-TEST-${n}`,name:`[TEST] ${n}`,status:'draft',version:'0.1.0',scope:'generic_rules',placements:['shared'],stages:[{key:'s1'}],...extra});
@@ -102,7 +104,7 @@ test('Facilities tab is GM-only in the shell and the data layer still enforces G
  assert.match(code,/Headquarters facility import is GM-only/);
  for(const k of ['importFacilities','previewFacilityImport'])assert.match(code,new RegExp(k));
 });
-test('manifest bumped',()=>{assert.equal(manifest.version,'0.21.3');assert.ok(manifest.download.includes('ashen-gate-headquarters-v0.21.3'));});
+test('manifest bumped',()=>{assert.equal(manifest.version,MODULE_VERSION);assert.ok(manifest.download.includes(`ashen-gate-headquarters-v${MODULE_VERSION}`));});
 test('Facilities toolbar: search, Sort and Group in the row; Status and Placement behind Filters (n); no toolbar with nothing to filter',()=>{
  const html=facilitiesPanel({},listFacilitiesTab(rows));
  const bar=html.slice(html.indexOf('class="ag-toolbar"'),html.indexOf('data-catalog-count'));

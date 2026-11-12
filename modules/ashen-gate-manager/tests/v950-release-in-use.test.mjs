@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {LEVEL, BASELINE_FLAG, MODULE_ID} from '../scripts/release.js';
 import {gatherInUseFacts, planInUseRelease, applyInUseRelease, tierRank, readTierOrder, powerRequirement, inUseLines, DEFAULT_TIER_ORDER, CHUNK} from '../scripts/in-use-release.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const GM = {isGM: true}, PLAYER = {isGM: false};
 const sourceOf = d => d.source;
@@ -229,7 +231,7 @@ test('wiring: button, GM check, labelled confirmation, no chat, version and docs
   assert.match(tpl, /data-ag-action="inuse-run"[^>]*>[\s\S]*Release items in use…/);
   assert.match(main, /<strong>Release items in use…<\/strong> releases just what the current party uses/);
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.119.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
+  assert.equal(m.version, MODULE_VERSION); assert.ok(m.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`)); assert.match(m.version, /^0\./);
   assert.match(read('../CHANGELOG.md'), /^## 0\.95\.0 /m);
   assert.match(read('../README.md'), /Release items in use/);
 });

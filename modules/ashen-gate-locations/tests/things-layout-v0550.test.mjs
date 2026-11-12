@@ -10,6 +10,8 @@ import {itemAccess, normalizeThing, exportThings, importThings} from '../scripts
 import * as L from '../scripts/things-layout.mjs';
 import {treeKeydown, toggleNode, openKey, bindTree, DRAG_THING} from '../scripts/things-tree-ui.mjs';
 import {MODULE_ID} from '../scripts/model.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 globalThis.foundry = {applications: {api: {ApplicationV2: class { constructor(o) { this.options = o; } }}}};
 const {ThingsPane} = await import('../scripts/things-ui.mjs');
@@ -32,9 +34,9 @@ async function world({layoutDeps = true} = {}) {
   game.users = [gm, player, p2];
   game.user = gm;
   Object.keys(store).forEach(k => delete store[k]); log.length = 0; dialogs.length = 0; asked = [];
-  const mod = {version: '0.61.0', active: true};
+  const mod = {version: MODULE_VERSION, active: true};
   const playerIds = () => [player.id, p2.id];
-  mod.api = createApi({version: '0.61.0', isGM: () => game.user.isGM, playerAccessEnabled: () => true, thingsForPlayers: () => true, setPlayerAccess: async () => {}, readAll, writeAll, readViews, placeNote,
+  mod.api = createApi({version: MODULE_VERSION, isGM: () => game.user.isGM, playerAccessEnabled: () => true, thingsForPlayers: () => true, setPlayerAccess: async () => {}, readAll, writeAll, readViews, placeNote,
     open: () => {}, openLocation: () => {}, playerIds,
     things: {readAll: readThings, writeAll: writeThings, ...(layoutDeps ? {readLayout: readThingsLayout, writeLayout: writeThingsLayout} : {}), readViews: readThingViews, playerIds,
       resolveItem: async uuid => (uuid === ITEM.uuid ? ITEM : null), canOpen: uuid => itemAccess(uuid, game.user, {fromUuidSync: () => ITEM}), open: async () => {}}});

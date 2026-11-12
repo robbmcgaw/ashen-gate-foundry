@@ -7,6 +7,8 @@ import {createAppearanceLook, LOOK_CONTRACT, USE_DEFAULT_SETTING} from '../scrip
 import {createApi} from '../scripts/api.mjs';
 import {MODULE_ID, VERSION} from '../scripts/constants.mjs';
 import {ownLookProblems} from '../../../scripts/appearance-rules.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const read = p => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 const manifest = JSON.parse(read('../module.json'));
@@ -18,7 +20,7 @@ const world = (useDefault = false, managerSkin = '') => {
 };
 
 test('version is 0.x only and the download URL agrees', () => {
-  assert.equal(VERSION, '0.11.7'); assert.equal(manifest.version, VERSION); assert.match(manifest.version, /^0\./);
+  assert.equal(VERSION, MODULE_VERSION); assert.equal(manifest.version, VERSION); assert.match(manifest.version, /^0\./);
   assert.ok(manifest.download.endsWith(`/ashen-gate-battle-sim-v${VERSION}/ashen-gate-battle-sim.zip`));
   assert.match(read('../CHANGELOG.md'), /^## \d+\.\d+\.\d+ /);
 });

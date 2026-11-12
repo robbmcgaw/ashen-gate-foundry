@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {staleAfterPull, activeStale, staleNotice, STALE_PULL_HINT, STALE_REFUSAL} from '../scripts/sync-stale.js';
 import {syncView} from '../scripts/sync-view.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const read = p => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 const gh = {name: '[TEST] a.json', github: true}, hand = {name: '[TEST] hand.json'};
@@ -67,5 +69,5 @@ test('main.js wiring: set after a different-commit pull, cleared by Preview in S
 test('Help describes it; version is 0.83.0', () => {
   assert.match(read('../scripts/main.js'), /Pulling again does not replace the files Sync already holds/);
   const man = JSON.parse(read('../module.json'));
-  assert.equal(man.version, '0.119.0'); assert.ok(man.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip'));
+  assert.equal(man.version, MODULE_VERSION); assert.ok(man.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`));
 });

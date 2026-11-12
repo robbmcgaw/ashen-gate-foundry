@@ -10,6 +10,9 @@ import {sanitizeLore, stripSecretBlocks, loreForSave, normalizeThing, thingView,
 import {MODULE_ID} from '../scripts/model.mjs';
 import {focusSelector} from '../scripts/keep-view.mjs';
 import {isTestPlayer} from '../scripts/ag-test-players.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 
 globalThis.foundry = {applications: {api: {ApplicationV2: class { constructor(o) { this.options = o; } }}}};
 const {LocationsApp} = await import('../scripts/app.mjs');
@@ -26,9 +29,9 @@ async function world() {
   game.user = gm;
   access = true; thingsOn = true; settings = {};
   const items = new Map([[SWORD.uuid, SWORD], [LAMP.uuid, LAMP]]);
-  const mod = {version: '0.61.0', active: true};
+  const mod = {version: MODULE_VERSION, active: true};
   const playerIds = () => [player.id, p2.id, p3.id];
-  mod.api = createApi({version: '0.61.0', isGM: () => game.user.isGM, playerAccessEnabled: () => access, thingsForPlayers: () => thingsOn, setPlayerAccess: async v => { access = v; },
+  mod.api = createApi({version: MODULE_VERSION, isGM: () => game.user.isGM, playerAccessEnabled: () => access, thingsForPlayers: () => thingsOn, setPlayerAccess: async v => { access = v; },
     readAll, writeAll, readViews, placeNote, open: () => {}, openLocation: () => {}, playerIds,
     things: {readAll: readThings, writeAll: writeThings, readViews: readThingViews, playerIds, resolveItem: async uuid => items.get(uuid) ?? null,
       canOpen: uuid => itemAccess(uuid, game.user, {fromUuidSync: u => items.get(u)}), open: async () => {}}});
@@ -422,8 +425,8 @@ test('players are still refused every Things write in the API, new methods inclu
 
 test('the window source: the module is 0.58.1 everywhere', () => {
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.61.0'); assert.match(m.download, /ashen-gate-locations-v0\.61\.0\/ashen-gate-locations\.zip$/);
-  assert.match(fs.readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8'), /const VERSION = '0\.61\.0'/);
+  assert.equal(m.version, MODULE_VERSION); assert.match(m.download, new RegExp(String.raw`ashen-gate-locations-v${MODULE_VERSION_RE}\/ashen-gate-locations\.zip$`));
+  assert.match(fs.readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8'), new RegExp(String.raw`const VERSION = '${MODULE_VERSION_RE}'`));
 });
 
 // ---------- 0.55.1: the editor tidying its HTML is not an edit ----------

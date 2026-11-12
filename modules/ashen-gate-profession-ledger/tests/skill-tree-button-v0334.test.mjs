@@ -6,6 +6,8 @@ import test from 'node:test';
 import fs from 'node:fs';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import path from 'node:path';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 const here=path.dirname(fileURLToPath(import.meta.url));
 const hooks={},values={partyRoster:['a'],playerAccessEnabled:true,libraryData:{schema:'ag-ledger/0.1',recipes:[],materials:[]}};
 let moduleApi=null;const opened=[],errs=[];let trees={active:true,api:{open:o=>opened.push(o),listTreesForProfession:ref=>ref==='PROF-TEST-GEM'?[{id:'TREE-GEM'}]:[]}};
@@ -20,7 +22,7 @@ globalThis.document={documentElement:{dataset:{}}};
 globalThis.foundry={applications:{api:{ApplicationV2:FakeApp,HandlebarsApplicationMixin:x=>x,DialogV2:{}}},utils:{escapeHTML:esc}};
 globalThis.Hooks={once:(n,f)=>hooks[n]=f,on:()=>{},callAll:()=>{}};
 globalThis.ui={notifications:{info:()=>{},error:e=>errs.push(String(e))}};
-const moduleObj={get api(){return moduleApi},set api(v){moduleApi=v},active:true,version:'0.51.0'};
+const moduleObj={get api(){return moduleApi},set api(v){moduleApi=v},active:true,version:MODULE_VERSION};
 globalThis.game={user:gm,users:{contents:[gm,player]},actors:{contents:[actor],get:id=>id==='a'?actor:null},items:{contents:[]},
   modules:{get:id=>id==='ashen-gate-profession-ledger'?moduleObj:id==='ashen-gate-skill-trees'?trees:undefined},
   settings:{register:()=>{},registerMenu:()=>{},get:(id,key)=>values[key],set:async(id,key,v)=>{values[key]=v;}}};

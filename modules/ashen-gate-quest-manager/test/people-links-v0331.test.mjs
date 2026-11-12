@@ -2,6 +2,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {npcRecords,npcSourceList,linkOptions} from '../scripts/quest-links.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 
 const person=(id,name,role)=>({id,name,fields:[{key:'role',label:'Role',value:role},{key:'wants',value:'x'}]});
 const PEOPLE=[person('NPC-TEST-ALDER','[TEST] Alder','Warden'),person('NPC-TEST-BRIN','[TEST] Brin','Smith')];
@@ -48,8 +51,8 @@ test('GM-only people never reach a player picker: GM-only records stay filtered 
 
 test('version strings and wording',()=>{
  const m=JSON.parse(readFileSync(new URL('../module.json',import.meta.url),'utf8'));
- assert.equal(m.version,'0.35.0');assert.match(m.download,/ashen-gate-quest-manager-v0\.35\.0\/ashen-gate-quest-manager\.zip$/);
+ assert.equal(m.version,MODULE_VERSION);assert.match(m.download,new RegExp(String.raw`ashen-gate-quest-manager-v${MODULE_VERSION_RE}\/ashen-gate-quest-manager\.zip$`));
  const main=readFileSync(new URL('../scripts/main.mjs',import.meta.url),'utf8');
- assert.match(main,/const VERSION='0\.35\.0'/);
+ assert.match(main,new RegExp(String.raw`const VERSION='${MODULE_VERSION_RE}'`));
  assert.doesNotMatch(main,/NPC Codex/);assert.match(main,/People \(in Codex\) is not available/);
 });

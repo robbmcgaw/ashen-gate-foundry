@@ -8,6 +8,8 @@ import * as C from '../scripts/attack-panel-core.mjs';
 import * as G from '../scripts/roll-grants-core.mjs';
 import * as M from '../scripts/maneuver-core.mjs';
 import {TARGET_CONDITION_GRANTS, APPLIED_STATUSES} from '../scripts/roll-grants-table.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const ID = 'ashen-gate-combat-rolls';
 const deep = (a, b) => { for (const [k, v] of Object.entries(b ?? {})) a[k] = (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype && a[k] && typeof a[k] === 'object') ? deep(a[k], v) : v; return a; };
@@ -300,7 +302,7 @@ test('the options window has the switch, and the source registers a client setti
   assert.match(opt, /box\(SETTING\.MANEUVER_OFFER, get\(SETTING\.MANEUVER_OFFER\) !== false, 'Offer maneuvers on a hit'/);
   assert.match(readFileSync(new URL('../scripts/attack-panel.mjs', import.meta.url), 'utf8'), /register\(ID, SETTING\.MANEUVER_OFFER, \{[^}]*scope: 'client'[^}]*default: true\}/);
   assert.equal(C.SETTING.MANEUVER_OFFER, 'attackPanelManeuverOffer');
-  assert.equal(JSON.parse(readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.10.0');
+  assert.equal(JSON.parse(readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, MODULE_VERSION);
 });
 
 test('the highlight plays once: a re-render of the same open prompt is not "new" again; reduced motion turns it off; the styles use tokens only', async () => {

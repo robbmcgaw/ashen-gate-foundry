@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import {initialOwnership, releasable, playerVisible, setItemsPolicy, getItemsPolicy, previewRelease, LEVEL, BASELINE_FLAG, MODULE_ID} from '../scripts/release.js';
 import {planVisibility, applyVisibility, hideable, releasableByChoice, visibilityUpdate, folderPathOf} from '../scripts/item-visibility.js';
 import {readGmSetupForm, saveGmSetup} from '../scripts/gm-setup.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const GM = {isGM: true}, PLAYER = {isGM: false};
 const approved = (entityType = 'Item', over = {}) => ({status: 'approved', visibility: 'player', entityType, sourceId: `${entityType.toUpperCase()}-X`, ...over});
@@ -127,6 +129,6 @@ test('wiring and version', () => {
   const tpl = fs.readFileSync(new URL('../templates/manager.hbs', import.meta.url), 'utf8');
   assert.match(tpl, /data-ag-setup-items/); assert.match(tpl, /data-ag-action="itemvis-hide-scan"[^>]*>[\s\S]*?Hide…/); assert.match(tpl, /data-ag-action="itemvis-release-scan"[^>]*>[\s\S]*?Release…/);
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.119.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip'));
+  assert.equal(m.version, MODULE_VERSION); assert.ok(m.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`));
   assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /^## 0\.72\.0 /m);
 });

@@ -7,6 +7,8 @@ import fs from 'node:fs';
 import {FakeDocument,fakeStorage} from '../../../scripts/kit-tests/fake-dom.mjs';
 import {createControlsLayout,CONTROLS_DOCKED_CLASS,NAV_OFFSET_CLASS,NAV_ATTR,NAV_PARENT_ATTR,NAV_GAP_PX,NAV_EDGE_PX} from '../scripts/dock-controls.js';
 import {applyPlayerDock} from '../scripts/player-dock.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const css=fs.readFileSync(new URL('../styles/player-dock.css',import.meta.url),'utf8');
 const log=fs.readFileSync(new URL('../CHANGELOG.md',import.meta.url),'utf8');
@@ -100,7 +102,7 @@ test('cleanup: undocked, dock off, corner change and GM restore everything, incl
 });
 test('wiring: 0.85.4, changelog names the real cause, 0.x, no status wording',()=>{
   const man=JSON.parse(fs.readFileSync(new URL('../module.json',import.meta.url),'utf8'));
-  assert.equal(man.version,'0.119.0');assert.ok(man.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip'));assert.match(man.version,/^0\./);
+  assert.equal(man.version,MODULE_VERSION);assert.ok(man.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`));assert.match(man.version,/^0\./);
   assert.match(log,/^## 0\.85\.4 /m);
   const entry=log.slice(log.indexOf('## 0.85.4'),log.indexOf('## 0.85.3'));
   assert.match(entry,/--control-columns/);assert.doesNotMatch(entry,/\b(alpha|beta|preview)\b/i);

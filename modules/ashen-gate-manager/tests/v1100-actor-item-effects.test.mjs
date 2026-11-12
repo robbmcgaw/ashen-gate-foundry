@@ -9,6 +9,9 @@ import {executeSync, buildSyncBackup} from '../scripts/sync-apply.js';
 import {syncView} from '../scripts/sync-view.js';
 import {itemKeys, ITEM_FLAG, ACTOR_ITEMS_FLAG, planActor as planImportActor, applyActorUpdate} from '../scripts/actor-update.js';
 import {planEmbeddedEffects, effectPath} from '../scripts/actor-item-effects.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 
 const GM = {isGM: true}, clone = v => structuredClone(v), isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const read = rel => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
@@ -180,6 +183,6 @@ test('create path unchanged: a new Actor carries the package effects exactly as 
 
 test('version 0.110.1, 0.x only, download URL, changelog entry, README and Help mention', () => {
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.119.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip')); assert.match(m.version, /^0\./);
-  assert.match(read('../CHANGELOG.md'), /^## 0\.119\.0/); assert.match(read('../README.md'), /Added effects/); assert.match(read('../scripts/main.js'), /Added effects/);
+  assert.equal(m.version, MODULE_VERSION); assert.ok(m.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`)); assert.match(m.version, /^0\./);
+  assert.match(read('../CHANGELOG.md'), new RegExp(String.raw`^## ${MODULE_VERSION_RE}`)); assert.match(read('../README.md'), /Added effects/); assert.match(read('../scripts/main.js'), /Added effects/);
 });

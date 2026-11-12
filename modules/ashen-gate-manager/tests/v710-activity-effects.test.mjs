@@ -7,6 +7,8 @@ import {effectCreateData, flagWarnings} from '../scripts/item-effects.js';
 import {bindPackageLinks} from '../scripts/link-binding.js';
 import {buildSyncSet, makeSnapshot, nameIndex, planSync} from '../scripts/sync.js';
 import {sourceMetadata} from '../scripts/source-projection.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const read = rel => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
 const EFF = {eff_id: 'EFF-TEST-RESIST', name: '[TEST] Resist', transfer: false, changes: [{key: 'system.traits.dr.value', type: 'add', value: 'poison'}]};
@@ -115,6 +117,6 @@ test('0.71.0 wiring: create strips the raw link, Import refreshes a stale link, 
   const main = read('../scripts/main.js');
   assert.match(main, /data\.system=withoutActivityEffectRefs\(data\.system\)/);
   assert.match(main, /activityLinksNeeded\(record,matches\[0\]\.doc/);
-  assert.equal(JSON.parse(read('../module.json')).version, '0.119.0');
+  assert.equal(JSON.parse(read('../module.json')).version, MODULE_VERSION);
   assert.match(read('../CHANGELOG.md'), /^## 0\.71\.0 /m); assert.match(read('../README.md'), /eff_id/);
 });

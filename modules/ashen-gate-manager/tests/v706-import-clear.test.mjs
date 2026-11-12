@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {syncView} from '../scripts/sync-view.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const read = rel => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
 const hbs = read('../templates/manager.hbs'), main = read('../scripts/main.js'), css = read('../styles/manager.css');
@@ -54,7 +56,7 @@ test('0.70.7 declutter: no inner scroll boxes on the Import tab, three steps, on
 });
 
 test('0.70.7 version, CHANGELOG, README and Help', () => {
-  assert.equal(JSON.parse(read('../module.json')).version, '0.119.0');
+  assert.equal(JSON.parse(read('../module.json')).version, MODULE_VERSION);
   assert.match(read('../CHANGELOG.md'), /^## 0\.70\.7 /m);
   assert.match(read('../README.md'), /Clear inputs…/); assert.match(main, /Clear inputs…<\/em> empties the Import page/);
 });

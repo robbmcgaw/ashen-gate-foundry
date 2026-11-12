@@ -9,6 +9,8 @@ import {executeSync} from '../scripts/sync-apply.js';
 import {makeFaction, sourceDefinition} from '../../ashen-gate-factions/scripts/core.mjs';
 import {planImport, runImport, IMPORT_SCHEMA} from '../../ashen-gate-factions/scripts/import.mjs';
 import {definitionHash} from '../../ashen-gate-factions/scripts/update.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const def = (key, name, tags = []) => { const f = makeFaction({id: `FACTION-QA-${key}`, trackId: `RENOWN-QA-${key}`, name}); f.tags = tags; return sourceDefinition(f); };
 const file = (...defs) => ({schema_version: IMPORT_SCHEMA, definitions: defs});
@@ -113,5 +115,5 @@ test('Sync from package: update rows are listed per record, edited ones are coun
 test('docs name the new behaviour', () => {
   const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   assert.match(readme, /Renown[^\n]*update/i);
-  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.119.0');
+  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, MODULE_VERSION);
 });

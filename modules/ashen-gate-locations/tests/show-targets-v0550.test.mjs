@@ -13,6 +13,8 @@ import {isTestPlayer} from '../scripts/ag-test-players.mjs';
 import {showSummary} from '../scripts/show-dialog.mjs';
 import {SOCKET} from '../scripts/party-notes.mjs';
 import {MODULE_ID} from '../scripts/model.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 globalThis.foundry = {applications: {api: {ApplicationV2: class { constructor(o) { this.options = o; } }}}};
 globalThis.CSS ??= {escape: v => String(v)};
@@ -48,8 +50,8 @@ function setup(me = 'gm') {
     pc('a1', '[TEST] Ash', 'p1'), pc('a2', '[TEST] Bo', 'p2'), pc('a4', '[TEST] Cy', 'p4')]};
   game.settings = {get: () => false};
   const people = createPeopleService({game, moduleId: MODULE_ID, access: u => playerAccessFor(u) && peopleFor(u)});
-  const mod = {version: '0.61.0', active: true};
-  mod.api = createApi({version: '0.61.0', isGM: () => game.user.isGM, playerAccessEnabled: () => settings.playerAccessEnabled, thingsForPlayers: () => settings.thingsForPlayers, setPlayerAccess: async () => {},
+  const mod = {version: MODULE_VERSION, active: true};
+  mod.api = createApi({version: MODULE_VERSION, isGM: () => game.user.isGM, playerAccessEnabled: () => settings.playerAccessEnabled, thingsForPlayers: () => settings.thingsForPlayers, setPlayerAccess: async () => {},
     readAll, writeAll, readViews, placeNote, open: () => {}, openLocation: () => {}, playerIds: () => ['p1', 'p2', 'p3', 'p4'], showTargets, people, openPlayerView: () => {},
     things: {readAll: readThings, writeAll: writeThings, readLayout: readThingsLayout, writeLayout: writeThingsLayout, readViews: readThingViews, playerIds: () => ['p1', 'p2', 'p3', 'p4'],
       resolveItem: async () => ITEM, canOpen: uuid => itemAccess(uuid, game.user, {fromUuidSync: () => ITEM}), open: async () => {}}});

@@ -7,6 +7,8 @@ import {pathToFileURL,fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {skillKeyOf,skillProficiency} from '../scripts/checks.mjs';
 import {cleanDescription,resolveEnrichers,snapshotItem,readRecipePreviews} from '../scripts/result-preview.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 const here=path.dirname(fileURLToPath(import.meta.url));
 const hooks={},opened=[],dialogs=[];let api;
 const memory=new Map();globalThis.localStorage={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,String(v)),removeItem:k=>memory.delete(k)};
@@ -41,7 +43,7 @@ const skills={arc:{value:1},med:{value:2},his:{value:0.5},nat:{value:0}};
 const belwar={id:'belwar',name:'[TEST] Belwar',type:'character',hasPlayerOwner:true,system:{skills},items:[{id:'bprof',name:'[TEST] Alchemy — Profession',type:'feat',system:{quantity:1,description:{value:''}},flags:src('PROF-TEST-ALCHEMY','Profession',{definition:def('PROF-TEST-ALCHEMY','Profession',{name:'[TEST] Alchemy'})})}],
   flags:{'ashen-gate-profession-ledger':{knownRecipes:['REC-TEST-SALVE','REC-TEST-PLAIN'],recipePreviews:previews}},testUserPermission:(u,role)=>u.isGM||u.id==='u1'||role==='LIMITED'};
 belwar.items.get=id=>belwar.items.find(i=>i.id===id)??null;
-const moduleObj={active:true,version:'0.51.0',set api(v){api=v},get api(){return api}};
+const moduleObj={active:true,version:MODULE_VERSION,set api(v){api=v},get api(){return api}};
 const values={partyRoster:['belwar'],libraryData:{schema:'ag-ledger/0.1',recipes:[],materials:[]}};
 globalThis.game={user:alice,users:{contents:[gm,alice],get:id=>[gm,alice].find(u=>u.id===id)},items:{contents:world,get:world.get},actors:{contents:[belwar],get:id=>id==='belwar'?belwar:undefined},
   socket:{emit:()=>{},on:()=>{}},modules:{get:id=>id==='ashen-gate-profession-ledger'?moduleObj:undefined},

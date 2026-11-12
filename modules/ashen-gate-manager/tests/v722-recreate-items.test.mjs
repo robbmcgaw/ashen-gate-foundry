@@ -7,6 +7,8 @@ import {sourceMetadata, replacingSourceFlag} from '../scripts/source-projection.
 import {buildSyncSet, makeSnapshot, nameIndex, planSync, SYNC_PHRASE, phraseOk, compareVersions, ledgerKey} from '../scripts/sync.js';
 import {executeSync, writeOverwrite, buildSyncBackup} from '../scripts/sync-apply.js';
 import {syncView} from '../scripts/sync-view.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const GM = {isGM: true}, PLAYER = {isGM: false};
 const clone = v => structuredClone(v);
@@ -186,5 +188,5 @@ test('version and wiring', () => {
   const main = fs.readFileSync(new URL('../scripts/main.js', import.meta.url), 'utf8');
   assert.match(main, /data-ag-sync-recreate/); assert.match(main, /recreateTypeChange:Boolean\(this\.sync\.recreateTypeChange/);
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.119.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip'));
+  assert.equal(m.version, MODULE_VERSION); assert.ok(m.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`));
 });

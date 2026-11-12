@@ -7,6 +7,8 @@ import {facilityRow,facilitiesPanel,listFacilitiesTab,CONTENT_ACTIONS} from '../
 import {buildStateExport} from '../js/state-export.mjs';
 import {projectPublicState,isPublicProjectionSafe} from '../js/private-state.mjs';
 import {PLAYER_OPS} from '../js/player-intent-bridge.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const gm={id:'gm',isGM:true,name:'GM'},alice={id:'alice',isGM:false};
 const stage=(key,w,h)=>({key,label:key,width:w,height:h,staffing_slots:1,art:'',benefits:[{name:'Station access',description:'Descriptive only.',recipient:'guild'}]});
@@ -175,7 +177,7 @@ globalThis.Hooks = {once: (k, f) => { hooks.once[k] = f; }, on: (k, f) => { (hoo
 globalThis.ui = {notifications: {warn: m => warnings.push(m), info: m => infos.push(m), error: m => warnings.push(m)}};
 globalThis.document = {querySelectorAll: () => []};
 let menu;
-const mod = {id: 'ashen-gate-headquarters', version: '0.21.3'};
+const mod = {id: 'ashen-gate-headquarters', version: MODULE_VERSION};
 globalThis.game = {user: gm, users: Object.assign(new Map([['gm', gm], ['alice', player]]), {activeGM: gm}), modules: {get: () => mod},
   settings: {register: () => {}, registerMenu: (_m, _k, o) => { menu = o; }, get: (m, k) => structuredClone(settings.get(`${m}.${k}`)), set: async (m, k, v) => { writes.push({[k]: v}); settings.set(`${m}.${k}`, v); }},
   keybindings: {register: () => {}}, journal: {contents: [], get: () => null}, items: {contents: []}, actors: {contents: []}};

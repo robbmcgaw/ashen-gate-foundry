@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import {RING_KINDS, listOf, sceneTokenRefs, sceneImagePaths, applyRingRepair, ringRepairPlan} from '../scripts/token-ring.js';
 import {planAssetLinks, applyAssetLinks} from '../scripts/assets.js';
 import {liveEffectValue} from '../scripts/item-effects.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const M = 'ashen-gate-manager', GM = {isGM: true}, P = 'https://assets.test/u1/art/';
 // A Foundry-like collection: a Map with `contents`, iterable by value, and deliberately NO flatMap/filter/map.
@@ -91,7 +93,7 @@ test('wiring: no Array methods on game collections remain in main.js; version', 
   assert.doesNotMatch(main, /\(game\.scenes\s*\?\?\s*\[\]\)\.flatMap|game\.scenes\?\?\[\]\)\.flatMap/);
   assert.doesNotMatch(main, /scene\.tokens\s*\?\?\s*\[\]\)\.filter/);
   assert.doesNotMatch(main, /d\.background\?\.src/);
-  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.119.0');
+  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, MODULE_VERSION);
 });
 
 import {pullView as githubView, OTHER_FOLDERS_TITLE, NO_MANIFEST_NOTE} from '../scripts/pull-view.js';

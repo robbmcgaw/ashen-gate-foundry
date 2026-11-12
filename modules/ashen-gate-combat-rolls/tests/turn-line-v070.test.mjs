@@ -5,6 +5,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {ID, VERSION, escapeHTML} from '../scripts/constants.mjs';
 import * as C from '../scripts/turn-line-core.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 
 const NS = 'ashen-gate-battle-sim';
 const handlers = {once: new Map(), on: new Map()};
@@ -171,9 +174,9 @@ test('Target it: sets the GM\'s own targets only, refuses a player, and remember
 test('version 0.x, download agrees, the options window offers the GM switch, and the README documents the turn line', async () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   const manifest = JSON.parse(read('../module.json'));
-  assert.equal(VERSION, '0.10.0'); assert.equal(manifest.version, VERSION); assert.match(manifest.version, /^0\./);
+  assert.equal(VERSION, MODULE_VERSION); assert.equal(manifest.version, VERSION); assert.match(manifest.version, /^0\./);
   assert.ok(manifest.download.endsWith(`/ashen-gate-combat-rolls-v${VERSION}/ashen-gate-combat-rolls.zip`));
-  assert.match(read('../CHANGELOG.md'), /^## 0\.10\.0 /);
+  assert.match(read('../CHANGELOG.md'), new RegExp(String.raw`^## ${MODULE_VERSION_RE} `));
   assert.match(read('../scripts/options.mjs'), /GM turn line for NPCs/);
   const readme = read('../README.md');
   for (const k of ['useHint', 'targeting', 'spellPrefs', 'healer']) assert.match(readme, new RegExp(k));

@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import {syncView} from '../scripts/sync-view.js';
 import {SYNC_PHRASE} from '../scripts/sync.js';
 import * as sync from '../scripts/sync.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const row = (id, meta = true) => ({group: 'overwrite', metadataOnly: meta, key: id, id, name: `[TEST] ${id}`, kind: 'Item', reason: 'Content already matches; refreshes definition.', changes: []});
 function planOf(counts, rows = []) {
@@ -67,5 +69,5 @@ test('wiring: jump handler, metadata-only confirmation, version', () => {
   const main = fs.readFileSync(new URL('../scripts/main.js', import.meta.url), 'utf8');
   assert.match(main, /data-ag-sync-jump/); assert.match(main, /plan\.metadataOnly\s*\?await confirmDialog/);
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.119.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip'));
+  assert.equal(m.version, MODULE_VERSION); assert.ok(m.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`));
 });

@@ -11,6 +11,8 @@ import {MODULE_ID, VERSION} from '../scripts/constants.mjs';
 import {creature, fakeWorld, setupFor} from './fake-world.mjs';
 import {createEngine} from '../scripts/engine.mjs';
 import {buildReport} from '../scripts/report.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 globalThis.foundry = {applications: {api: {ApplicationV2: class { constructor(o) { this.options = o; } }}}};
 const {BattleSimApp} = await import('../scripts/app.mjs');
@@ -86,7 +88,7 @@ test('the setting is per client and defaults to off, so the Battle Ledger look s
   assert.equal(ns, 'ashen-gate-battle-sim'); assert.equal(key, 'useDefaultLook');
   assert.equal(o.scope, 'client'); assert.equal(o.type, Boolean); assert.equal(o.default, false); assert.equal(o.name, 'Use the default look');
   assert.equal(readUseDefault({settings: {get: () => { throw new Error('unregistered'); }}}), false);
-  assert.equal(VERSION, '0.11.7');
+  assert.equal(VERSION, MODULE_VERSION);
 });
 
 /* ---------- 3. The stylesheet ---------- */

@@ -10,6 +10,8 @@ import {readGmSetupForm, saveGmSetup} from '../scripts/gm-setup.js';
 import {PLAYER_SCREEN_FLAGS, registerAppearanceSettings, createAppearanceController} from '../scripts/appearance.js';
 import {registerGmDockSettings} from '../scripts/gm-dock.js';
 import {applyPlayerDock} from '../scripts/player-dock.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const read = p => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 const dock = (over = {}) => ({active: true, flags: {'ashen-gate-dock': {provides: ['ag-dock/1']}}, ...over});
@@ -38,7 +40,7 @@ test('the Dock\'s api is used only when it speaks ag-dock/1, and open() is just 
 
 test('the manifest declares the hand-off, nothing else changed, and the module imports nothing from the Dock', () => {
   const m = JSON.parse(read('../module.json'));
-  assert.deepEqual(m.flags, {'ashen-gate': {defersDockTo: 'ag-dock/1'}}); assert.equal(m.version, '0.119.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip'));
+  assert.deepEqual(m.flags, {'ashen-gate': {defersDockTo: 'ag-dock/1'}}); assert.equal(m.version, MODULE_VERSION); assert.ok(m.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`));
   assert.equal(m.relationships, undefined, 'no hard dependency either way');
   const scripts = fs.readdirSync(new URL('../scripts/', import.meta.url)).filter(f => /\.m?js$/.test(f));
   for (const f of scripts) assert.doesNotMatch(read(`../scripts/${f}`).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''), /from\s+['"][^'"]*ashen-gate-dock[^'"]*['"]/, `${f} imports nothing from the Dock`);

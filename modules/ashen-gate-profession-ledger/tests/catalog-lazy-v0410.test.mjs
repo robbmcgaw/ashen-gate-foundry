@@ -7,6 +7,8 @@ import path from 'node:path';
 import * as L from '../scripts/catalog-list.mjs';
 import {buildTree,treeHtml,rowHtmlOf,compareText,folderBodyHtml} from '../scripts/catalog-tree.mjs';
 import {lookupWorldDefinition} from '../scripts/definition-lookup.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 const store=new Map();
 globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
 const here=path.dirname(fileURLToPath(import.meta.url));
@@ -37,7 +39,7 @@ const actor=(id,name,known)=>({id,name,type:'character',hasPlayerOwner:true,item
 const alpha=actor('a1','[TEST] Alpha',['REC-TEST-000','REC-TEST-001']),bravo=actor('a2','[TEST] Bravo',['REC-TEST-000']);
 let itemReads=0;
 const items={get contents(){itemReads++;return world;},get size(){return world.length;},get:id=>world.find(x=>x.id===id)};
-const moduleObj={get api(){return api},set api(v){api=v},active:true,version:'0.51.0'};
+const moduleObj={get api(){return api},set api(v){api=v},active:true,version:MODULE_VERSION};
 globalThis.game={user:gm,users:{contents:[gm,player],get:id=>[gm,player].find(u=>u.id===id),get activeGM(){return gm;}},items,
   actors:{contents:[alpha,bravo],size:2,get:id=>[alpha,bravo].find(a=>a.id===id)},socket:{emit:()=>{},on:()=>{}},
   modules:{get:id=>id==='ashen-gate-profession-ledger'?moduleObj:undefined},settings:{register:()=>{},registerMenu:()=>{},get:(m,k)=>values[k],set:async(m,k,v)=>{values[k]=v;}}};

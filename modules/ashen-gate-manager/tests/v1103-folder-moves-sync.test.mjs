@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {moveManagerFolders, planFolderMoves, FOLDER_MOVES} from '../scripts/folders.js';
 import {attachFolderMoves, phraseRequired} from '../scripts/sync.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 
 const read = rel => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
 const doc = (id, sourceId) => ({id, name: `[TEST] ${id}`, flags: {'ashen-gate-manager': sourceId ? {source: {sourceId}} : {}}});
@@ -135,6 +138,6 @@ test('wiring: Sync previews and runs the moves; startup and Import do not run th
   assert.match(main, /Doc\.updateDocuments\(docs\.slice\(i,i\+25\)/);
   assert.match(view, /group\('Folder moves'/); assert.match(view, /folder move/);
   assert.doesNotMatch(folders.slice(folders.indexOf('FOLDER_MOVES')), /\.delete\(/);
-  assert.equal(JSON.parse(read('../module.json')).version, '0.119.0');
-  assert.match(read('../CHANGELOG.md'), /^## 0\.119\.0 /);
+  assert.equal(JSON.parse(read('../module.json')).version, MODULE_VERSION);
+  assert.match(read('../CHANGELOG.md'), new RegExp(String.raw`^## ${MODULE_VERSION_RE} `));
 });

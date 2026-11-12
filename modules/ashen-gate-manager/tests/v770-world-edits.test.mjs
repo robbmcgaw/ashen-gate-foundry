@@ -5,6 +5,8 @@ import {MODULE_ID, exportedFields} from '../scripts/core.js';
 import {sourceMetadata} from '../scripts/source-projection.mjs';
 import {itemKeys, ITEM_FLAG} from '../scripts/actor-update.js';
 import {EDITS_SCHEMA, EDIT_TYPES, scanWorldEdits, buildEditsFile, saveWorldEdits, previewHtml, summaryText} from '../scripts/world-edits.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const clone = v => structuredClone(v);
 const read = rel => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
@@ -258,8 +260,8 @@ test('wiring: button, handler, API, versions and docs', () => {
   assert.match(tpl, /data-ag-action="world-edits-export"[^>]*>.*Export edited records…/s);
   assert.match(main, /case "world-edits-export"/);
   assert.match(main, /exportEdits:options=>saveWorldEdits\(game,options,\{save:downloadJson\}\)/);
-  assert.equal(JSON.parse(read('../module.json')).version, '0.119.0');
-  assert.ok(JSON.parse(read('../module.json')).download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip'));
+  assert.equal(JSON.parse(read('../module.json')).version, MODULE_VERSION);
+  assert.ok(JSON.parse(read('../module.json')).download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`));
   assert.ok(fs.existsSync(new URL('../../../docs/world-edits-export.md', import.meta.url)));
   assert.match(read('../CHANGELOG.md'), /^## 0\.77\.0/m);
   assert.match(read('../README.md'), /Export edited records/);

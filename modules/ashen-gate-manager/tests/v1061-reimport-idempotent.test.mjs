@@ -5,6 +5,9 @@ import fs from 'node:fs';
 import {planRecord, exportedFields} from '../scripts/core.js';
 import {markerTextMatches} from '../scripts/sync.js';
 import {richTextMatches} from '../scripts/rich-link-match.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 
 const D = 'system.description.value';
 const UUIDS = new Map([['Item.aaa', 'MAT-IRON-001'], ['Item.bbb', 'MAT-OTHER-001'], ['Item.ccc', 'REC-CALTROPS-001']]);
@@ -71,6 +74,6 @@ test('Sync keeps its behaviour: markerTextMatches still compares markers with li
   assert.equal(markerTextMatches('a @UUID[Item.aaa]{Iron} b', 'a [[AGREF:MAT-IRON-001|Iron]] b', UUIDS), true);
   assert.equal(markerTextMatches('a @UUID[Item.bbb]{Iron} b', 'a [[AGREF:MAT-IRON-001|Iron]] b', UUIDS), false);
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(m.version, '0.119.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip'));
-  assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /^## 0\.119\.0/);
+  assert.equal(m.version, MODULE_VERSION); assert.ok(m.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`));
+  assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), new RegExp(String.raw`^## ${MODULE_VERSION_RE}`));
 });

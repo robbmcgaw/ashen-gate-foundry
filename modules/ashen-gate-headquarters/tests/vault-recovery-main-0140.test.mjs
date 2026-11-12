@@ -3,6 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState,applyOperation} from '../js/logic.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const hooks={once:{},on:{}};
 const toasts=[],dialogs=[];
@@ -19,7 +21,7 @@ globalThis.foundry={applications:{api:{
 globalThis.Hooks={once:(k,f)=>{hooks.once[k]=f;},on:(k,f)=>{(hooks.on[k]??=[]).push(f);return k;},off:()=>{}};
 globalThis.ui={notifications:{warn:m=>toasts.push(['warn',m]),info:m=>toasts.push(['info',m]),error:m=>toasts.push(['error',m])}};
 globalThis.document={querySelectorAll:()=>[]};
-const mod={id:'ashen-gate-headquarters',version:'0.21.3'};
+const mod={id:'ashen-gate-headquarters',version:MODULE_VERSION};
 const journals=[];
 globalThis.game={user:gm,users:Object.assign(new Map([['gm',gm],['p1',player]]),{activeGM:gm}),modules:{get:()=>mod},
  settings:{register:()=>{},registerMenu:()=>{},get:(m,k)=>settings.get(`${m}.${k}`),set:async(m,k,v)=>{settings.set(`${m}.${k}`,v);}},

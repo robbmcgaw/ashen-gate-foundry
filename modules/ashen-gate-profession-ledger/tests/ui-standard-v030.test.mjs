@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import path from 'node:path';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 const hooks={},errors=[],values={partyRoster:['a'],libraryData:{schema:'ag-ledger/0.1',recipes:[],materials:[]}};
 let moduleApi=null;let prompts=[],renderCount=0;
 const gm={id:'gm',isGM:true,name:'GM'},player={id:'u1',isGM:false,name:'Player'};
@@ -25,12 +28,12 @@ app.element={querySelectorAll:s=>s==='[data-roster-actor]'||s==='[data-roster-ac
 test('GM Setup owns roster, access and tool mapping only; standard header/footer',async()=>{
  const html=(await app._prepareContext({})).html;
  assert.match(html,/<header class="ag-header"><div class="ag-header__title"><h1><span class="ag-header__brand">Ashen Gate<\/span> \| Profession Ledger<\/h1>/);
- assert.match(html,/<span class="ag-version">v0\.51\.0<\/span><button type="button" class="ag-btn ag-btn--ghost ag-btn--sm" data-action="help"><i class="fa-solid fa-circle-question" aria-hidden="true"><\/i> Help<\/button>/,'version, then Help (ghost, small) on the right');
+ assert.match(html,new RegExp(String.raw`<span class="ag-version">v${MODULE_VERSION_RE}<\/span><button type="button" class="ag-btn ag-btn--ghost ag-btn--sm" data-action="help"><i class="fa-solid fa-circle-question" aria-hidden="true"><\/i> Help<\/button>`),'version, then Help (ghost, small) on the right');
  assert.doesNotMatch(html.slice(0,html.indexOf('</header>')),/Alpha|Beta/,'no Alpha/Beta in the window header');
  assert.match(html,/<nav class="ag-tabs ag-tabs--scroll" role="tablist"/);
  assert.match(html,/role="tab" id="agl-tab-individual" aria-controls="agl-panel" data-action="tab" data-id="individual" class="" aria-selected="false" tabindex="-1">Individual/);
  assert.match(html,/role="tab" id="agl-tab-assign" aria-controls="agl-panel" data-action="tab" data-id="assign" class="ag-tab--gm" aria-selected="false" tabindex="-1">Assign<\/button><button type="button" role="tab" id="agl-tab-gm" aria-controls="agl-panel" data-action="tab" data-id="gm" class="active ag-tab--gm" aria-selected="true" tabindex="0">GM Setup<\/button><\/nav><main class="agl-main" id="agl-panel" role="tabpanel" aria-labelledby="agl-tab-gm"/,'GM-only tabs last, GM Setup at the end');
- assert.match(html,/v0\.51\.0/);
+ assert.match(html,new RegExp(String.raw`v${MODULE_VERSION_RE}`));
  assert.match(html,/data-id="gm"/);
  assert.match(html,/data-action="help"/);
  assert.match(html,/data-action="roster-save"/);

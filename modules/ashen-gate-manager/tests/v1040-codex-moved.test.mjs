@@ -7,6 +7,8 @@ import {npcLayer} from '../scripts/world-backup.js';
 import {legacyBackupLayer, CODEX_ACCESS_SETTING} from '../scripts/legacy-codex-backup.js';
 import {MANAGER_TABS, resolveTab} from '../scripts/item-filters.js';
 import {renameManagerRefs} from '../scripts/supersede-run.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const read = p => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 const exists = p => fs.existsSync(new URL(p, import.meta.url));
@@ -186,7 +188,7 @@ test('README, Help and CHANGELOG say where the NPC Codex went; api.codex is mark
 
 test('version 0.110.1, 0.x only, download URL', () => {
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.119.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip'));
+  assert.equal(m.version, MODULE_VERSION); assert.ok(m.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`));
 });
 
 test('codex-record.js keeps what the content validator imports, unchanged', async () => {

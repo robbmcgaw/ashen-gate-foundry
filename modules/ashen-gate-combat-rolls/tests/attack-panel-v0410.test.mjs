@@ -5,6 +5,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as C from '../scripts/attack-panel-core.mjs';
 import * as X from '../scripts/panel-extras-core.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 
 const ID = 'ashen-gate-combat-rolls';
 const eff = (name, extra = {}) => ({id: `e-${name}`, name, changes: [], ...extra});
@@ -544,9 +547,9 @@ test('settings: two new client settings with object defaults; panel options swit
 test('structure: version strings, changelog, README contract, accessibility, no status words', () => {
   const read = f => readFileSync(new URL(f, import.meta.url), 'utf8');
   const mod = JSON.parse(read('../module.json'));
-  assert.equal(mod.version, '0.10.0'); assert.match(mod.download, /ashen-gate-combat-rolls-v0\.10\.0\/ashen-gate-combat-rolls\.zip$/);
-  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.10\.0'/);
-  assert.match(read('../CHANGELOG.md'), /^## 0\.10\.0/);
+  assert.equal(mod.version, MODULE_VERSION); assert.match(mod.download, new RegExp(String.raw`ashen-gate-combat-rolls-v${MODULE_VERSION_RE}\/ashen-gate-combat-rolls\.zip$`));
+  assert.match(read('../scripts/constants.mjs'), new RegExp(String.raw`VERSION = '${MODULE_VERSION_RE}'`));
+  assert.match(read('../CHANGELOG.md'), new RegExp(String.raw`^## ${MODULE_VERSION_RE}`));
   const readme = read('../README.md');
   for (const w of ['`kind`', '`group`', '`order`', '`always`', 'variants', 'oncePerTurn', 'Spend Heroic Inspiration and reroll?', 'Used this turn', 'panel-extras-core.mjs']) assert.ok(readme.includes(w), w);
   const panel = read('../scripts/attack-panel.mjs') + read('../scripts/panel-extras-core.mjs') + read('../scripts/panel-extras.mjs');

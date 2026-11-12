@@ -4,6 +4,8 @@ import {pathToFileURL,fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {startingRecipePlan,isStartingRecipe} from '../scripts/assign.mjs';
 import {normalizeRecipe} from '../scripts/core.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 // 0.50.0: professionCheck (owner or GM, reads only) and grantRecipe (GM only), the public calls Downtime uses.
 const hooks={},errors=[],infos=[],writes=[];let api,confirmAnswer=true,failFor=null;
 const values={partyRoster:['ana','bo','cy','npc','loner'],libraryData:{schema:'ag-ledger/0.1',recipes:[],materials:[]},checkMapping:{}};
@@ -48,7 +50,7 @@ const npc=makeActor('npc','[TEST] Goblin',{type:'npc',owner:false,items:[alchemy
 const loner=makeActor('loner','[TEST] Hireling',{owner:false,items:[alchemy()]});
 const backup=makeActor('bak','[TEST] Ana - level 3',{items:[alchemy()],backup:true});
 const all=[ana,bo,cy,npc,loner,backup];
-const ledgerModule={active:true,version:'0.51.0',set api(v){api=v},get api(){return api}};
+const ledgerModule={active:true,version:MODULE_VERSION,set api(v){api=v},get api(){return api}};
 globalThis.game={user:gm,users:{contents:users,get:id=>users.find(u=>u.id===id),get activeGM(){return gm;}},items:{contents:world,get:id=>world.find(x=>x.id===id)},
   actors:{contents:all,get:id=>all.find(a=>a.id===id)},socket:{emit:()=>{},on:()=>{}},
   modules:{get:id=>id==='ashen-gate-profession-ledger'?ledgerModule:null},settings:{register:()=>{},registerMenu:()=>{},get:(m,k)=>values[k],set:async(m,k,v)=>{values[k]=v;}}};

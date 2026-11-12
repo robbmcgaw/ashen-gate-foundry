@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {checkBattleSim, runPreSessionCheck} from '../scripts/pre-session-check.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const ID = 'ashen-gate-battle-sim';
 const sim = (api, over = {}) => ({active: true, version: '0.3.3', api, ...over});
@@ -46,5 +48,5 @@ test('Manager imports nothing from Battle Sim and does not depend on it', () => 
   assert.doesNotMatch(src, /from ['"][^'"]*battle-sim/);
   const mod = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
   assert.ok(!JSON.stringify(mod.relationships ?? {}).includes(ID));
-  assert.equal(mod.version, '0.119.0'); assert.ok(mod.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip'));
+  assert.equal(mod.version, MODULE_VERSION); assert.ok(mod.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`));
 });

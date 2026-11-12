@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createApi} from '../scripts/api.mjs';
 import {normalizeLocation, publishable, playerView} from '../scripts/model.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const rec = (id, name, state, extra = {}) => { const r = normalizeLocation({id, name, state, ...extra}); return {...r, published: state === 'hidden' ? null : publishable(r)}; };
 const cond = (key, label) => ({key, label, text: `${label} text`, visible: true});
@@ -20,7 +22,7 @@ const build = (extra = {}) => {
 };
 const apis = locs => {
   const views = () => locs.filter(l => l.published && !l.archived).map(l => (l.state === 'revealed' ? playerView(l, locs) : l.state === 'unidentified' ? playerView(l, locs) : null)).filter(Boolean);
-  const mk = (isGM, access = true) => createApi({version: '0.61.0', isGM: () => isGM, playerAccessEnabled: () => access, readAll: () => structuredClone(locs), readViews: () => structuredClone(views())});
+  const mk = (isGM, access = true) => createApi({version: MODULE_VERSION, isGM: () => isGM, playerAccessEnabled: () => access, readAll: () => structuredClone(locs), readViews: () => structuredClone(views())});
   return {gm: mk(true), player: mk(false), off: mk(false, false)};
 };
 const pairs = r => r.map(c => `${c.label}|${c.text}`);

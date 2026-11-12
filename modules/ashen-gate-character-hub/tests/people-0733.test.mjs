@@ -9,6 +9,9 @@ import {moreItems} from '../scripts/views.mjs';
 import {HELP_HTML} from '../scripts/help.mjs';
 import {ACTIONS} from '../scripts/sheet.mjs';
 import {VERSION} from '../scripts/constants.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 
 const calls = [];
 const people = ({can = true, open = true} = {}) => ({active: true, api: {people: {playersCanSee: () => can, ...(open ? {openPlayerView: async id => { calls.push(['people.open', id]); return 'P'; }} : {})}}});
@@ -89,7 +92,7 @@ test('labels: the menu entry reads Open People… with a People tooltip; no NPC 
 
 test('version strings are 0.76.15 everywhere', () => {
   const m = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
-  assert.equal(VERSION, '0.79.0'); assert.equal(m.version, '0.79.0');
-  assert.match(m.download, /ashen-gate-character-hub-v0\.79\.0\/ashen-gate-character-hub\.zip$/);
-  assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), /^## 0\.79\.0 /);
+  assert.equal(VERSION, MODULE_VERSION); assert.equal(m.version, MODULE_VERSION);
+  assert.match(m.download, new RegExp(String.raw`ashen-gate-character-hub-v${MODULE_VERSION_RE}\/ashen-gate-character-hub\.zip$`));
+  assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), new RegExp(String.raw`^## ${MODULE_VERSION_RE} `));
 });

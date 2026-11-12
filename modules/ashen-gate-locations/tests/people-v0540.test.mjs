@@ -11,6 +11,8 @@ import {PEOPLE_FLAG, normalizeState, playerEntry, setReveal, buildPeopleBlock, p
 import {renderPlayerPeopleHtml, groupPeople} from '../scripts/people-render.mjs';
 import {isTestPlayer} from '../scripts/ag-test-players.mjs';
 import {MODULE_ID} from '../scripts/model.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 globalThis.foundry = {applications: {api: {ApplicationV2: class { constructor(o) { this.options = o; } }}}};
 globalThis.CSS ??= {escape: v => String(v)};
@@ -46,8 +48,8 @@ const svcFor = (game, access, user) => { const g = Object.create(game); g.user =
 function apiWorld(opts) {
   const w = world(opts);
   const gmSvc = svcFor(w.game, w.access, users.get('gm'));
-  const mod = {version: '0.61.0', active: true};
-  const build = svc => createApi({version: '0.61.0', isGM: () => w.game.user.isGM, playerAccessEnabled: () => settings.playerAccessEnabled, setPlayerAccess: async () => {}, readAll, writeAll, readViews, placeNote,
+  const mod = {version: MODULE_VERSION, active: true};
+  const build = svc => createApi({version: MODULE_VERSION, isGM: () => w.game.user.isGM, playerAccessEnabled: () => settings.playerAccessEnabled, setPlayerAccess: async () => {}, readAll, writeAll, readViews, placeNote,
     open: () => {}, openLocation: () => {}, playerIds: () => ['p1', 'p2'], people: svc, openPlayerView: id => ({opened: id})});
   mod.api = build(gmSvc);
   w.game.modules = {get: id => id === MODULE_ID ? mod : null};

@@ -7,6 +7,8 @@ import {updateSummary, resolveRelative, validateConfig, maskToken} from '../scri
 import {mapGitlabError, parseGitlabRepo} from '../scripts/gitlab-paths.js';
 import {readSyncInput, joinSyncInputs} from '../scripts/sync-load.js';
 import {pullView as githubView} from '../scripts/pull-view.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const GM = {isGM: true}, PLAYER = {isGM: false};
 const TOKEN = 'glpat-TESTTOKEN0123456789abcdefABCDEFGHIJ';
@@ -217,5 +219,5 @@ test('the section is wired into the Import tab without startup requests', () => 
   assert.match(hbs, /\{\{\{githubHtml\}\}\}/);
   assert.match(main, /case "gh-pull"/);
   assert.doesNotMatch(fs.readFileSync(new URL('../scripts/pack-pull.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('../scripts/pack-paths.js', import.meta.url), 'utf8'), /\beval\(|new Function|robbmcgaw|ashen-gate-supplement/);
-  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.119.0');
+  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, MODULE_VERSION);
 });

@@ -13,6 +13,8 @@ import {normalizeSetup} from '../scripts/plan.mjs';
 import {SPEEDS, VIEWS, DEFAULT_VIEW, DEFAULT_SPEED, normalizeSpeed, VERSION} from '../scripts/constants.mjs';
 import {createEngine, DELAYS} from '../scripts/engine.mjs';
 import {creature, fakeWorld, setupFor} from './fake-world.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 globalThis.foundry = {applications: {api: {ApplicationV2: class { constructor(o) { this.options = o; } }}}};
 const {BattleSimApp} = await import('../scripts/app.mjs');
@@ -32,7 +34,7 @@ const statusInfo = id => ({name: id === 'prone' ? 'Prone' : id, img: ''});
 const input = (over = {}) => ({run: {status: 'running', round: 2, events}, draft, combatants, activeId: 'c1', statusInfo, speed: '1x', view: 'ladder', logOpen: true, ...over});
 
 test('the version is 0.10.0 and the defaults are Ladder and 1x', () => {
-  assert.equal(VERSION, '0.11.7');
+  assert.equal(VERSION, MODULE_VERSION);
   assert.deepEqual([...VIEWS], ['ladder', 'armies', 'table']); assert.equal(DEFAULT_VIEW, 'ladder');
   assert.deepEqual([...SPEEDS], ['1x', '3x', '10x', 'instant']); assert.equal(DEFAULT_SPEED, '1x');
   assert.deepEqual(VIEW_LABELS, {ladder: 'Ladder', armies: 'Armies', table: 'Table'});

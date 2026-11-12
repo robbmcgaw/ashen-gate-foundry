@@ -14,6 +14,9 @@ import {shellHtml, npcTabs} from '../scripts/npc-views.mjs';
 import {npcHelpHtml, NPC_HELP_SECTIONS} from '../scripts/npc-help.mjs';
 import {VERSION, NPC_SHEET_LABEL} from '../scripts/constants.mjs';
 import {captureScroll} from '../scripts/redraw.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 
 const manifest = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8'));
 const read = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
@@ -316,10 +319,10 @@ test('Help names the sheet buttons and has no status words or ids; sources use n
 });
 
 test('version is 0.76.15 everywhere and the stylesheet is listed', () => {
-  assert.equal(VERSION, '0.79.0'); assert.equal(manifest.version, '0.79.0');
-  assert.match(manifest.download, /ashen-gate-character-hub-v0\.79\.0\/ashen-gate-character-hub\.zip$/);
+  assert.equal(VERSION, MODULE_VERSION); assert.equal(manifest.version, MODULE_VERSION);
+  assert.match(manifest.download, new RegExp(String.raw`ashen-gate-character-hub-v${MODULE_VERSION_RE}\/ashen-gate-character-hub\.zip$`));
   assert.ok(manifest.styles.includes('styles/npc-sheet.css'));
-  assert.match(read('../CHANGELOG.md'), /^## 0\.79\.0 /);
+  assert.match(read('../CHANGELOG.md'), new RegExp(String.raw`^## ${MODULE_VERSION_RE} `));
   assert.match(read('../README.md'), /NPC sheet/);
 });
 

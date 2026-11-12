@@ -8,6 +8,8 @@ import fs from 'node:fs';
 import {buildSyncSet, planSync, nameIndex, SYNC_PHRASE} from '../scripts/sync.js';
 import {executeSync, buildSyncBackup} from '../scripts/sync-apply.js';
 import {syncView} from '../scripts/sync-view.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const read = p => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 const base = {status: 'approved', version: '1.0.0', provenance: {sources: ['synthetic test data']}};
@@ -177,7 +179,7 @@ test('wiring, Help, README, CHANGELOG, version', () => {
   assert.match(main, /Where the update switches live/);
   assert.match(main, /Quest Log and Renown/);
   const m = JSON.parse(read('../module.json'));
-  assert.equal(m.version, '0.119.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip'));
+  assert.equal(m.version, MODULE_VERSION); assert.ok(m.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`));
   assert.match(read('../CHANGELOG.md'), /^## 0\.76\.0 /m);
   assert.match(read('../README.md'), /Also update existing locations, routes and shops/);
 });

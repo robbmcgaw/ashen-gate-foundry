@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import * as bk from '../scripts/world-backup.js';
 import {fakeGitlabWrite} from './fake-gitlab.mjs';
 import {confirmFields, confirmHint, exportView} from '../scripts/backup-view.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const TOKEN = 'glpat-TESTBACKUP0123456789abcd';
 const sha = n => String(n).padStart(40, '0');
@@ -131,5 +133,5 @@ test('the dialog and Help say standings are play state', () => {
   const main = fs.readFileSync(new URL('../scripts/main.js', import.meta.url), 'utf8');
   assert.match(main, /standings\.json<\/code>[^]*play state/);
   assert.match(main, /ag-factions-state-export\/0\.1/);
-  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, '0.119.0');
+  assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, MODULE_VERSION);
 });

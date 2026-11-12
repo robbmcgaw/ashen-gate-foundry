@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSession,acceptRoll,formatBonus,skillBonus,skillRollMode,tallyHTML,describeTableResult,resolveStatusSources,removeUnknownStatus,VERSION} from '../scripts/core.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
-test('version is 0.51.1',()=>assert.equal(VERSION,'0.51.1'));
+test('VERSION matches module.json',()=>assert.equal(VERSION,MODULE_VERSION));
 test('skill bonus reads the prepared dnd5e total and formats signs',()=>{
  const actor={system:{skills:{acr:{total:5},ath:{total:-1},prc:{}}}};
  assert.equal(skillBonus(actor,'acr'),5);assert.equal(skillBonus(actor,'prc'),null);assert.equal(skillBonus({},'acr'),null);

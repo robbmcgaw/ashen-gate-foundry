@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {FakeDocument, fakeStorage} from '../../../scripts/kit-tests/fake-dom.mjs';
 import {applyPlayerDock} from '../scripts/player-dock.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 const settle = async () => { for (let i = 0; i < 6; i++) await tick(); };
@@ -128,7 +130,7 @@ test('layout: the tools group is a Manager element, present with an empty portra
 test('popout position memory and the other toggles are untouched', async () => {
   const src = read('../scripts/player-dock.js');
   assert.match(src, /combat: \(\) => toggleTab\('combat', 'popout'/); assert.match(src, /music: \(\) => toggleTab\('playlists', 'tab'/);
-  const m = JSON.parse(read('../module.json')); assert.equal(m.version, '0.119.0'); assert.ok(m.download.endsWith('/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip'));
+  const m = JSON.parse(read('../module.json')); assert.equal(m.version, MODULE_VERSION); assert.ok(m.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`));
 });
 
 // ---- Macros button (beside Combat)

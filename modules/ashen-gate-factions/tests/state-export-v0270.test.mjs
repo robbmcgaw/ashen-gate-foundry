@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import {makeFaction,makeGroupRecord,makePersonalRecord,adjustStanding} from '../scripts/core.mjs';
 import {makeDeity} from '../scripts/deity.mjs';
 import {buildStateExport,STATE_EXPORT_SCHEMA} from '../scripts/state-export.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 const hooks=new Map();
 globalThis.Hooks={on:(n,f)=>hooks.set(n,f),once:(n,f)=>hooks.set(n,f)};
 globalThis.HTMLElement=class{};
@@ -95,7 +97,7 @@ test('exportState writes nothing and the same state gives the same bytes',()=>{
 });
 test('wiring: shipped since 0.27.0 and the api and README list it',()=>{
   const m=JSON.parse(fs.readFileSync(new URL('../module.json',import.meta.url),'utf8'));
-  assert.equal(m.version,'0.30.3');assert.ok(m.download.endsWith('/ashen-gate-factions-v0.30.3/ashen-gate-factions.zip'));
+  assert.equal(m.version,MODULE_VERSION);assert.ok(m.download.endsWith(`/ashen-gate-factions-v${MODULE_VERSION}/ashen-gate-factions.zip`));
   assert.match(fs.readFileSync(new URL('../README.md',import.meta.url),'utf8'),/exportState\(\)/);
   assert.match(fs.readFileSync(new URL('../CHANGELOG.md',import.meta.url),'utf8'),/^## 0\.27\.0/m);
 });

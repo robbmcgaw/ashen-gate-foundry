@@ -4,6 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState,applyOperation,site} from '../js/logic.mjs';
 import {buildStateExport,STATE_EXPORT_SCHEMA} from '../js/state-export.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const hooks={once:{},on:{}};
 const gm={id:'gm',isGM:true,active:true,name:'GM'};
@@ -30,7 +32,7 @@ globalThis.foundry={applications:{api:{ApplicationV2:class{constructor(o){this.o
 globalThis.Hooks={once:(k,f)=>{hooks.once[k]=f;},on:(k,f)=>{(hooks.on[k]??=[]).push(f);return k;},off:()=>{}};
 globalThis.ui={notifications:{warn:()=>{},info:()=>{},error:()=>{}}};
 globalThis.document={querySelectorAll:()=>[]};
-const mod={id:'ashen-gate-headquarters',version:'0.21.3'};
+const mod={id:'ashen-gate-headquarters',version:MODULE_VERSION};
 const journals=[];
 globalThis.game={user:gm,users:Object.assign(new Map([['gm',gm],['p1',player],['p0',p0]]),{activeGM:gm}),modules:{get:()=>mod},
  settings:{register:()=>{},registerMenu:()=>{},get:(m,k)=>settings.get(`${m}.${k}`),set:async(m,k,v)=>{settings.set(`${m}.${k}`,v);}},

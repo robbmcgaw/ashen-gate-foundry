@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {isTestPlayer, testPlayerIds, TEST_PLAYERS_CONTRACT} from '../scripts/ag-test-players.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const KEY = 'ashen-gate-manager.testPlayers';
 const gm = {id: 'gm1', isGM: true}, tester = {id: 'u-test', isGM: false}, normal = {id: 'u-real', isGM: false};
@@ -67,7 +69,7 @@ import {createApi} from '../scripts/api.mjs';
 import {createShareService} from '../scripts/sharing.mjs';
 
 test('getState reports the world setting alone; access checks use the effective answer (Test players included)', () => {
-  const base = {version: '0.61.0', isGM: () => false, setPlayerAccess: async () => {}, readAll: () => [], writeAll: async () => {}, readViews: () => [],
+  const base = {version: MODULE_VERSION, isGM: () => false, setPlayerAccess: async () => {}, readAll: () => [], writeAll: async () => {}, readViews: () => [],
     placeNote: async () => ({}), open: () => {}, openLocation: () => {}};
   const api = createApi({...base, playerAccessEnabled: () => true, playerAccessSetting: () => false});
   assert.equal(api.playerAccess.getState().playerAccessEnabled, false, 'a Test player does not change what Manager reads');
@@ -79,7 +81,7 @@ test('getState reports the world setting alone; access checks use the effective 
 });
 
 test('a Test player cannot change Player Access (no GM power)', async () => {
-  const api = createApi({version: '0.61.0', isGM: () => false, playerAccessEnabled: () => true, playerAccessSetting: () => false, setPlayerAccess: async () => {},
+  const api = createApi({version: MODULE_VERSION, isGM: () => false, playerAccessEnabled: () => true, playerAccessSetting: () => false, setPlayerAccess: async () => {},
     readAll: () => [], writeAll: async () => {}, readViews: () => [], placeNote: async () => ({}), open: () => {}, openLocation: () => {}});
   await assert.rejects(() => api.playerAccess.setEnabled(true), /Only the GM/);
 });

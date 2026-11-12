@@ -1,6 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {assertNoIds,assertNoMachineText,findId} from '../../../scripts/test-helpers/no-ids.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 // 0.21.2: canonical ids (PERK-*, PROF-*, NODE-*, TREE-* ...) are never shown. Mocked Foundry: proves the view data, embed HTML,
 // messages and template, not the live window.
 class FakeApplication {static DEFAULT_OPTIONS={};constructor(o){this.options=o;}render(){return this;}async _prepareContext(){return {};}async _onRender(){}}
@@ -20,7 +22,7 @@ const gm={id:'gm',isGM:true,name:'GM'},owner={id:'u1',isGM:false,name:'Owner'};
 const hero={id:'hero',name:'[TEST] Hero',type:'character',flags:{[MOD]:{progressV2:{'tree:TREE-TP-PROF':{unlocks:['NODE-P1'],history:[]}}}},items:[],
   async setFlag(m,k,v){this.flags[m]??={};this.flags[m][k]=structuredClone(v);},get isOwner(){return true;},testUserPermission:()=>true};
 const ledger={active:true,api:{progression:{contract:'ag-ledger-progression/1',level:()=>({profId:PROF,xp:5,level:3,tier:'Apprentice'})}}};
-globalThis.game={modules:new Map([[MOD,{id:MOD,active:true,version:'0.29.4'}],['ashen-gate-profession-ledger',ledger]]),
+globalThis.game={modules:new Map([[MOD,{id:MOD,active:true,version:MODULE_VERSION}],['ashen-gate-profession-ledger',ledger]]),
   settings:{register:()=>{},registerMenu:()=>{},get:(_m,k)=>saved.get(k)??(k==='playerAccessEnabled'?true:undefined),set:async(_m,k,v)=>{saved.set(k,v);return v;}},
   journal:{contents:[journal]},items:{contents:[perk('P1'),perk('P2')]},actors:{contents:[hero],get:id=>id==='hero'?hero:null},
   user:gm,users:{contents:[gm,owner],get:id=>[gm,owner].find(u=>u.id===id),activeGM:gm},socket:{on:()=>{},emit:()=>{}}};

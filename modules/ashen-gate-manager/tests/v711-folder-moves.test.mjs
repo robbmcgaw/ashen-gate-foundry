@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {moveManagerFolders, FOLDER_MOVES} from '../scripts/folders.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const read = rel => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
 const doc = (id, sourceId) => ({id, name: id, flags: {'ashen-gate-manager': sourceId ? {source: {sourceId}} : {}}});
@@ -77,7 +79,7 @@ test('0.71.1 wiring: GM only, runs where the other folder renames run, bulk-safe
 });
 
 test('0.71.1 version, CHANGELOG, README and Help', () => {
-  assert.equal(JSON.parse(read('../module.json')).version, '0.119.0');
+  assert.equal(JSON.parse(read('../module.json')).version, MODULE_VERSION);
   assert.match(read('../CHANGELOG.md'), /^## 0\.71\.1 /m); assert.match(read('../README.md'), /Ashen Gate\/Bestiary/);
   assert.match(read('../scripts/main.js'), /Draft Frontier Creatures/);
 });

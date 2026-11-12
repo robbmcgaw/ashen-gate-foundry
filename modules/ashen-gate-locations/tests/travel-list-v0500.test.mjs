@@ -7,6 +7,8 @@ import {createOverland, normalizePublic, RUMOR_DEFAULT} from '../scripts/overlan
 import {travelHtml, travelListHtml, actionCard} from '../scripts/overland-view.mjs';
 import {playerPlaces, listGroups} from '../scripts/travel-places.mjs';
 import {normalizeLocation, publishable, playerView, effectiveConditions, mergeChildren, previewView, layoutWithChildren} from '../scripts/model.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const PIA = {id: 'p1', name: '[TEST] Pia', isGM: false, active: true}, CALEB = {id: 'p2', name: '[TEST] Caleb', isGM: false, active: true};
 const CHAR = {p1: '[TEST] Piper', p2: '[TEST] Cal'};
@@ -28,7 +30,7 @@ function boot(locs = WORLD()) {
     sendPropose: async ref => gm.receivePropose(world.who === 'p1' ? PIA : CALEB, ref)
   });
   const gm = make(true), player = make(false);
-  const api = (svc, isGM) => createApi({version: '0.61.0', isGM: () => isGM, playerAccessEnabled: () => true, overland: svc, readViews: views});
+  const api = (svc, isGM) => createApi({version: MODULE_VERSION, isGM: () => isGM, playerAccessEnabled: () => true, overland: svc, readViews: views});
   return {world, gm, player, gmApi: api(gm, true), playerApi: api(player, false), locs, views};
 }
 

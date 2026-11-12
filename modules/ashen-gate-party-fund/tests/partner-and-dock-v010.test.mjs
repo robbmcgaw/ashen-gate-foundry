@@ -7,6 +7,9 @@ import {ID, VERSION} from '../scripts/core.mjs';
 import {DOCK_ENTRIES} from '../scripts/dock-entries.mjs';
 import {registerEntries} from '../scripts/ag-dock-register.mjs';
 import {validateEntry} from '../../ashen-gate-dock/scripts/registry.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 
 const handlers = {once: new Map(), on: new Map()};
 const modules = new Map(), warnings = [], settings = new Map(), registered = new Map();
@@ -104,9 +107,9 @@ test('no script reaches into another Ashen Gate module: only its public api, and
 test('docs: module.json, CHANGELOG and README agree on 0.3.0', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   const mod = JSON.parse(read('../module.json'));
-  assert.equal(mod.id, ID); assert.equal(mod.version, '0.4.0'); assert.equal(mod.socket, true); assert.equal(VERSION, '0.4.0');
-  assert.match(mod.download, /ashen-gate-party-fund-v0\.4\.0\/ashen-gate-party-fund\.zip$/);
-  assert.match(read('../CHANGELOG.md'), /^## 0\.4\.0/); assert.match(read('../README.md'), /ag-party-fund\/0\.1/);
+  assert.equal(mod.id, ID); assert.equal(mod.version, MODULE_VERSION); assert.equal(mod.socket, true); assert.equal(VERSION, MODULE_VERSION);
+  assert.match(mod.download, new RegExp(String.raw`ashen-gate-party-fund-v${MODULE_VERSION_RE}\/ashen-gate-party-fund\.zip$`));
+  assert.match(read('../CHANGELOG.md'), new RegExp(String.raw`^## ${MODULE_VERSION_RE}`)); assert.match(read('../README.md'), /ag-party-fund\/0\.1/);
   assert.equal(mod.relationships.requires, undefined);
 });
 console.warn = origWarn;

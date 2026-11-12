@@ -9,6 +9,8 @@ import {readThings, writeThings, readThingViews} from '../scripts/things-store.m
 import {itemAccess, sanitizeLore, thingView, viewHtml, itemDescriptionLore, hasUnpublishedChanges} from '../scripts/things.mjs';
 import {sanitizeRich, safeUrl, stripSecretBlocks, enrichRich, enrichIn, textEditorOf} from '../scripts/rich-html.mjs';
 import {MODULE_ID} from '../scripts/model.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 globalThis.foundry = {applications: {api: {ApplicationV2: class { constructor(o) { this.options = o; } }}}};
 const {ThingsPane} = await import('../scripts/things-ui.mjs');
@@ -28,9 +30,9 @@ async function world() {
   const game = installFoundry();
   game.users = [gm, player];
   game.user = gm;
-  const mod = {version: '0.61.0', active: true};
+  const mod = {version: MODULE_VERSION, active: true};
   const playerIds = () => [player.id];
-  mod.api = createApi({version: '0.61.0', isGM: () => game.user.isGM, playerAccessEnabled: () => true, thingsForPlayers: () => true, setPlayerAccess: async () => {}, readAll, writeAll, readViews, placeNote,
+  mod.api = createApi({version: MODULE_VERSION, isGM: () => game.user.isGM, playerAccessEnabled: () => true, thingsForPlayers: () => true, setPlayerAccess: async () => {}, readAll, writeAll, readViews, placeNote,
     open: () => {}, openLocation: () => {}, playerIds,
     things: {readAll: readThings, writeAll: writeThings, readViews: readThingViews, playerIds, resolveItem: async uuid => (uuid === NOTICE_ITEM.uuid ? NOTICE_ITEM : null),
       canOpen: uuid => itemAccess(uuid, game.user, {fromUuidSync: () => NOTICE_ITEM}), open: async () => {}}});

@@ -9,6 +9,9 @@ import * as K from '../scripts/activity-kinds-core.mjs';
 import * as C from '../scripts/attack-panel-core.mjs';
 import * as G from '../scripts/roll-grants-core.mjs';
 import {TARGET_CONDITION_GRANTS, APPLIED_STATUSES} from '../scripts/roll-grants-table.mjs';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
+const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 
 const ID = 'ashen-gate-combat-rolls';
 const deep = (a, b) => { for (const [k, v] of Object.entries(b ?? {})) a[k] = (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype && a[k] && typeof a[k] === 'object') ? deep(a[k], v) : v; return a; };
@@ -405,8 +408,8 @@ test('malformed stored history in the setting renders as an empty list', () => {
 test('structure: version strings, docs, kit classes, no status words, tokens-only css, no AC in the history', () => {
   const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
   const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.equal(JSON.parse(read('../module.json')).version, '0.10.0'); assert.match(JSON.parse(read('../module.json')).download, /ashen-gate-combat-rolls-v0\.10\.0\/ashen-gate-combat-rolls\.zip$/);
-  assert.match(read('../scripts/constants.mjs'), /VERSION = '0\.10\.0'/); assert.match(read('../CHANGELOG.md'), /^## 0\.10\.0/);
+  assert.equal(JSON.parse(read('../module.json')).version, MODULE_VERSION); assert.match(JSON.parse(read('../module.json')).download, new RegExp(String.raw`ashen-gate-combat-rolls-v${MODULE_VERSION_RE}\/ashen-gate-combat-rolls\.zip$`));
+  assert.match(read('../scripts/constants.mjs'), new RegExp(String.raw`VERSION = '${MODULE_VERSION_RE}'`)); assert.match(read('../CHANGELOG.md'), new RegExp(String.raw`^## ${MODULE_VERSION_RE}`));
   const readme = read('../README.md');
   for (const w of ['Healing, save spells and damage-only activities', 'dnd5e.preRollDamageV2', 'HealActivity#rollDamage', 'actionHistory', 'actionHistoryShowAll', 'recipients', 'Petrified', '`activities`']) assert.ok(readme.includes(w), w);
   const main = read('../scripts/help.mjs'); assert.match(main, /Healing \(a Heal activity/); assert.match(main, /<em>History<\/em> button \(clock\) in the panel header/);
