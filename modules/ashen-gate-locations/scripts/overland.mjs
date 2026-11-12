@@ -11,9 +11,30 @@
 import {CONDITION_IDS, OVERLAND_CONDITIONS, normalizeConditions, stepsRemaining, effectiveLocationConditions} from './overland-conditions.mjs';
 import {blockModifiers, combine, SCOUT_LADDER, MODIFIER_SCOPE, TERRAINS, TARGETS} from './travel-modifiers.mjs';
 import {ACTION_LABEL, actionCost, calculateAction, cleanOverride} from './overland-preview.mjs';
-import {DEFAULT_UNIDENTIFIED_LABEL, PIN_KEY} from './model.mjs';
+import {DEFAULT_UNIDENTIFIED_LABEL, PIN_KEY, QUEST_ID} from './model.mjs';
 
 export const NOT_LISTED = "That place isn't on the Travel list.";
+export const NOT_A_TARGET = "That isn't something the party can scout for.";
+/** F11: a quest objective as a Scout target: `q:<quest id>:<objective key>`. Quest Log's own ids, already in the player's Quest Log; never shown. */
+const QUEST_TARGET = /^q:((?:QUEST|ORDER|CONTRACT)-[A-Z0-9]+(?:-[A-Z0-9]+)*):([A-Za-z0-9_-]{1,40})$/;
+/**
+ * F11: the quest objectives a Scout may aim at, from Quest Log's public views (api.listVisible(), feature-detected by the caller). Only PARTY quests
+ * (every player can read them, and the Journal is public), only quests still open, only objectives Quest Log shows and not yet done or failed.
+ * Returns [{key, name}] with name "<quest>: <objective>", sorted.
+ */
+export function questTargets(views) {
+  const out = [];
+  for (const v of Array.isArray(views) ? views : []) {
+    if (!v || v.scope !== 'party' || !QUEST_ID.test(v.id ?? '') || ['Completed', 'Failed', 'Hidden'].includes(v.status)) continue;
+    for (const o of Array.isArray(v.objectives) ? v.objectives : []) {
+      if (!o || o.complete || o.failed || !/^[A-Za-z0-9_-]{1,40}$/.test(o.key ?? '')) continue;
+      const name = [short(v.name, 60), short(o.goal, 80)].filter(Boolean).join(': ');
+      if (name) out.push({key: `q:${v.id}:${o.key}`, name: name.slice(0, 120)});
+    }
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+export const isTargetKey = k => typeof k === 'string' && (TRAVEL_KEY.test(k) || LOC_ID.test(k) || QUEST_TARGET.test(k));
 export const OVERLAND_CONTRACT = 'ag-overland/1';
 export const BASE_ACTIONS = 3;
 export const JOURNAL_MAX = 400;
@@ -160,7 +181,33 @@ export function normalizeSecret(raw) {
   return {mounted: r.mounted === true, announce: r.announce === true, conditions: normalizeConditions(r.conditions), areaConditions, areaRef: areaRefOf(r.areaRef), moves,
     // F9: has the GM started the day? Until then the levers are a GM-only draft. No key (a world saved before) = started.
     started: r.started !== false,
-    destRef: destRefOf(r.destRef), proposal: proposalOf(r.proposal), ...(r.travelOn === true ? {travelOn: true, travelList: normalizeTravelList(r.travelList)} : {})};
+    destRef: destRefOf(r.destRef), proposal: proposalOf(r.proposal), askTargets: askTargetsOf(r.askTargets), tableRoles: tableRolesOf(r.tableRoles), weather: weatherOf(r.weather),
+    ...(r.travelOn === true ? {travelOn: true, travelList: normalizeTravelList(r.travelList)} : {})};
+}
+export const TABLE_ROLES = Object.freeze({encounter: 'Encounter table', weather: 'Weather table'});
+/**
+ * F9/F10, GM only: which of a place's linked Roll Tables Travel uses, [{placeId, role: 'encounter' | 'weather', tableId}] (tableId: the place's own
+ * Roll Tables entry id). The data has no such convention, so the GM picks (Travel > Settings). Weather is for Regions only. A list (the flag merges objects).
+ */
+function tableRolesOf(raw) {
+  const seen = new Set();
+  return (Array.isArray(raw) ? raw : []).map(obj).filter(o => LOC_ID.test(o.placeId ?? '') && TABLE_ROLES[o.role] && typeof o.tableId === 'string' && o.tableId && o.tableId.length <= 40
+    && !seen.has(`${o.placeId}:${o.role}`) && seen.add(`${o.placeId}:${o.role}`)).map(o => ({placeId: o.placeId, role: o.role, tableId: o.tableId})).slice(0, TRAVEL_LIST_MAX);
+}
+/** F9, GM only: today's weather roll, shown in the draft and never applied to the levers: {day, table, place, results: [text]} or null. */
+function weatherOf(raw) {
+  const o = obj(raw);
+  if (!Number.isSafeInteger(o.day) || o.day < 1) return null;
+  return {day: o.day, table: short(o.table, 120), place: short(o.place, 120), results: (Array.isArray(o.results) ? o.results : []).map(x => short(x, 500)).filter(Boolean).slice(0, 10)};
+}
+/**
+ * F11, GM only: the target each waiting Scout request named, [{userId, rid, key}] (the key as the GM resolves it: a Travel list key, a LOC id or a quest key).
+ * A list, not an object keyed by user: the GM Data Journal's flag merges objects on update, so a removed key would come back.
+ */
+function askTargetsOf(raw) {
+  const seen = new Set();
+  return (Array.isArray(raw) ? raw : []).map(obj).filter(o => typeof o.userId === 'string' && o.userId && o.userId.length <= 64 && isTargetKey(o.key) && !seen.has(o.userId) && seen.add(o.userId))
+    .map(o => ({userId: o.userId, rid: typeof o.rid === 'string' ? o.rid.slice(0, 64) : '', key: o.key})).slice(0, REQUESTS_MAX);
 }
 const hasSecret = raw => Object.keys(obj(raw)).length > 0;
 /** The whole working state: the public setting plus the GM-only store. A world not yet migrated still has the secret keys in the public setting; they are read from there until planMigration moves them. */
@@ -175,6 +222,9 @@ export const splitState = state => ({
   secret: {mounted: state.mounted, announce: state.announce, started: state.started !== false, conditions: {...state.conditions}, areaConditions: structuredClone(state.areaConditions ?? {}),
     areaRef: state.areaRef ? {...state.areaRef} : null, destRef: state.destRef ? {...state.destRef} : null, proposal: state.proposal ? {...state.proposal} : null,
     // Always written, also when off: the GM Data Journal's flag is MERGED on update (as Foundry does), so a key left out would keep its old value and the list could never be turned off.
+    // F11: only targets of Scout requests still waiting (same request id) are kept. Always written (the flag merges on update): a dropped target must not come back.
+    askTargets: (state.askTargets ?? []).filter(t => state.requests.some(q => q.userId === t.userId && q.action === 'scout' && (q.rid ?? '') === (t.rid ?? ''))).map(t => ({...t})),
+    tableRoles: (state.tableRoles ?? []).map(t => ({...t})), weather: state.weather ? structuredClone(state.weather) : null,
     travelOn: state.travelOn === true, travelList: state.travelOn === true ? (state.travelList ?? []).map(e => ({...e})) : [], moves: (state.moves ?? []).map(m => ({entryId: m.entryId, prevRef: m.prevRef ? {...m.prevRef} : null}))}
 });
 
@@ -233,7 +283,7 @@ export function undo(state) {
  * A new day gives the actions back, adds one to the day, clears the DAILY conditions (all areas and per area) back to 0 and (F6) drops the waiting requests:
  * a request is about today's actions. F9: the new day starts as a draft (the GM sets the levers privately, then Start the day). Persistent conditions on Locations and Regions are untouched; the journal and the Pathfinder stay.
  */
-export const newDay = state => ({...state, day: state.day + 1, used: 0, conditions: normalizeConditions(null), areaConditions: {}, moves: [], destRef: null, destination: '', proposal: null, requests: [], started: false});
+export const newDay = state => ({...state, day: state.day + 1, used: 0, conditions: normalizeConditions(null), areaConditions: {}, moves: [], destRef: null, destination: '', proposal: null, requests: [], started: false, weather: null});
 /**
  * Testing aid (0.40.1): sets the day number (a whole number from 1; anything else reads as 1) and, per option, restores today's actions (`clearUsed`),
  * empties the journal (`clearJournal`), drops the waiting requests (`clearRequests`) and clears the daily condition overlay, all areas and per area (`clearDaily`).
@@ -245,7 +295,7 @@ export function resetDay(state, {day = 1, clearJournal = false, clearUsed = true
   if (clearUsed) next.used = 0;
   if (clearJournal) { next.journal = []; next.moves = []; }
   if (clearRequests) next.requests = [];
-  if (clearDaily) { next.conditions = normalizeConditions(null); next.areaConditions = {}; next.destRef = null; next.destination = ''; next.proposal = null; }
+  if (clearDaily) { next.conditions = normalizeConditions(null); next.areaConditions = {}; next.destRef = null; next.destination = ''; next.proposal = null; next.weather = null; }
   return next;
 }
 /** Sets one DAILY condition (one of the six) to severity 0 to 3, for all areas (default) or for one area (`scope: 'area'` with `areaId`). */
@@ -432,6 +482,71 @@ export function createOverland(deps) {
     if (!loc) return '';
     return st.travelOn ? placeKey(loc, st) : PIN_KEY.test(loc.pinKey ?? '') ? loc.pinKey : '';
   };
+  /** The place itself, then its parents (cycle-safe). */
+  const lineage = (loc, all) => { const out = [], seen = new Set(); for (let p = loc; p && !seen.has(p.id); p = all.find(x => x.id === p.parentLocationId)) { seen.add(p.id); out.push(p); } return out; };
+  /** F9/F10: the linked Roll Table a place uses for `role`: {uuid, name, place} or null. */
+  const roleTableOf = (st, loc, role) => {
+    const pick = (st.tableRoles ?? []).find(t => t.placeId === loc?.id && t.role === role);
+    const t = pick ? (loc.rollTables ?? []).find(x => x.id === pick.tableId && x.uuid) : null;
+    return t ? {uuid: t.uuid, name: t.name || 'Roll table', place: loc.name} : null;
+  };
+  /** F10: the encounter table for a place: its own, else the nearest Region around it that has one. */
+  const encounterTableFor = (st, loc) => { if (!loc) return null; for (const p of lineage(loc, locs())) { if (p !== loc && !p.isRegion) continue; const t = roleTableOf(st, p, 'encounter'); if (t) return t; } return null; };
+  /** F9: the weather table for today: the Region the party is in (itself, or the nearest Region around it), else around the destination. */
+  const weatherTableFor = st => {
+    const all = locs(), area = currentArea(st), dest = st.destRef?.id ? all.find(l => l.id === st.destRef.id) : null;
+    for (const start of [area?.id ? all.find(l => l.id === area.id) : null, dest]) {
+      if (!start) continue;
+      for (const p of lineage(start, all)) if (p.isRegion) { const t = roleTableOf(st, p, 'weather'); if (t) return t; }
+    }
+    return null;
+  };
+  /**
+   * F10: the places "Reveal here…" offers for `loc`: Hidden or Unidentified places inside it (any depth) and places linked to it (Related Locations,
+   * either way). [{id, name, state, via: 'inside' | 'linked', options: ['unidentified', 'revealed'] | ['revealed']}], by name. GM only (real names).
+   */
+  const revealableAt = loc => {
+    if (!loc) return [];
+    const all = locs().filter(l => !l.archived), out = new Map();
+    const add = (l, via) => { if (l && l.id !== loc.id && (l.state === 'hidden' || l.state === 'unidentified') && !out.has(l.id)) out.set(l.id, {id: l.id, name: l.name, state: l.state, via, options: l.state === 'hidden' ? ['unidentified', 'revealed'] : ['revealed']}); };
+    for (const l of all) if (lineage(l, all).slice(1).some(p => p.id === loc.id)) add(l, 'inside');
+    const linked = new Set((loc.related ?? []).map(e => e.locationId));
+    for (const l of all) if (linked.has(l.id) || (l.related ?? []).some(e => e.locationId === loc.id)) add(l, 'linked');
+    return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
+  };
+  /** F11: Quest Log's public views on this client (feature-detected: api.listVisible), or []. Never throws. */
+  const questViews = () => { try { const q = deps.quests?.(); return typeof q?.listVisible === 'function' ? q.listVisible() ?? [] : []; } catch { return []; } };
+  /**
+   * F11, GM: what the Scout may look for. Places: the Travel list (any state, by the name players see), or with no list every place Revealed to everyone.
+   * Quest objectives: party quests from Quest Log (questTargets). [{key, kind, name (the GM's), shownAs (what players read)}].
+   */
+  const targetOptions = st => {
+    const all = locs().filter(l => !l.archived);
+    const places = st.travelOn
+      ? st.travelList.map(e => ({e, l: all.find(x => x.id === e.id)})).filter(x => x.l && x.e.key).map(({e, l}) => ({key: e.key, kind: 'place', id: l.id, name: l.name, shownAs: maskedName(l, st)}))
+      : all.filter(l => l.state === 'revealed' && l.audience?.mode !== 'selected').map(l => ({key: l.id, kind: 'place', id: l.id, name: l.name, shownAs: maskedName(l, st)}));
+    const quests = questTargets(questViews()).map(q => ({key: q.key, kind: 'quest', name: q.name, shownAs: q.name}));
+    const byName = (a, b) => a.name.localeCompare(b.name);
+    return [...places.sort(byName), ...quests];
+  };
+  /**
+   * F11: a Scout target key -> {key, kind, name, shownAs}, or throws NOT_A_TARGET. For a player's request (`user`), the same rules as a proposal:
+   * a Travel list key (a Revealed place only if that player can see it) or, with no list, a place they can see; a quest objective of a party quest.
+   */
+  const resolveTarget = (st, key, user = null) => {
+    if (!isTargetKey(key)) throw new Error(NOT_A_TARGET);
+    if (QUEST_TARGET.test(key)) { const q = questTargets(questViews()).find(x => x.key === key); if (!q) throw new Error(NOT_A_TARGET); return {key, kind: 'quest', name: q.name, shownAs: q.name}; }
+    let loc;
+    if (st.travelOn) {
+      const entry = TRAVEL_KEY.test(key) ? st.travelList.find(e => e.key === key) : null;
+      loc = entry ? locs().find(l => l.id === entry.id && !l.archived) : null;
+      if (!loc || (user && loc.state === 'revealed' && deps.canSee && !deps.canSee(user.id, loc))) throw new Error(NOT_A_TARGET);
+    } else {
+      loc = LOC_ID.test(key) ? locs().find(l => l.id === key && !l.archived) : null;
+      if (!loc || (user ? !(deps.canSee ? deps.canSee(user.id, loc) : loc.state === 'revealed') : !targetOptions(st).some(o => o.key === key))) throw new Error(NOT_A_TARGET);
+    }
+    return {key, kind: 'place', id: loc.id, name: loc.name, shownAs: maskedName(loc, st)};
+  };
   const pubParty = state => state.mods?.party ?? normalizePubMods(null).party;
   const party = state => combine(collectSources(deps.actors(), {mountItems: deps.mountItems}), {mounted: state.mounted});
   const publicView = state => ({contract: OVERLAND_CONTRACT, enabled: enabled(), day: state.day, total: state.total, used: state.used, left: Math.max(0, state.total - state.used), started: state.started !== false,
@@ -455,7 +570,9 @@ export function createOverland(deps) {
     area, areaConditions: structuredClone(state.areaConditions ?? {}), here: hereOf(state, area),
     destination: destOf(state), pathfinder: state.pathfinder ? {userId: state.pathfinder, name: nameOfUser(state.pathfinder)} : null,
     proposal: state.proposal ? {...state.proposal} : null, travelList: travelListOf(state), players: playersList(), applyFrom: (a => a && {id: a.id, name: a.name, any: a.any})(applyFromOf(state, area)),
-    modifiers: modifiersView(state.conditions, pubPartyOf(mods), {all: true}), autoConditions: autoOn()}); };
+    modifiers: modifiersView(state.conditions, pubPartyOf(mods), {all: true}), autoConditions: autoOn(),
+    // F9: the draft's weather roll (today's only) and where Roll today's weather would draw from.
+    weather: state.weather?.day === state.day ? structuredClone(state.weather) : null, weatherFrom: (t => t && {table: t.name, place: t.place})(weatherTableFor(state))}); };
   /** Writes what changed: the GM-only store first, then the public setting (with the live total of actions). */
   const commit = async next => {
     const mods = party(next), area = next.areaRef ? locs().find(l => l.id === next.areaRef.id) : null;
@@ -495,7 +612,20 @@ export function createOverland(deps) {
     const terrain = TERRAINS.includes(r.terrain) ? r.terrain : terrainOfLocation(destLoc);
     const left = actionsLeft(state, mods.bonus.actions);
     const calc = calculateAction({action: r.action, area, destination, severities, party: mods, left, terrain, override: cleanOverride(r.override)});
-    return {contract: OVERLAND_CONTRACT, ...calc, day: state.day, total: totalActions(mods.bonus.actions), left, terrain,
+    // F11: what the Scout looks for: `r.target` (a key, or '' for nothing in particular), else the target the waiting request named.
+    let target = null, targets = [];
+    if (r.action === 'scout') {
+      targets = targetOptions(state);
+      const asked = typeof r.requestUserId === 'string' ? (state.askTargets ?? []).find(t => t.userId === r.requestUserId) : null;
+      const key = typeof r.target === 'string' ? r.target : asked?.key ?? '';
+      if (key) { try { target = resolveTarget(state, key); } catch { target = null; } }
+      if (target && !targets.some(o => o.key === target.key)) targets = [...targets, target];
+    }
+    // F10: the place this action happens at (Travel: where the party arrives), its encounter table and what "Reveal here…" can show.
+    const hereLoc = r.action === 'travel' ? destLoc ?? areaLoc ?? null : areaLoc ?? null;
+    const here = hereLoc ? {id: hereLoc.id, name: hereLoc.name} : null;
+    return {contract: OVERLAND_CONTRACT, ...calc, day: state.day, total: totalActions(mods.bonus.actions), left, terrain, target, targets,
+      here, encounterTable: encounterTableFor(state, hereLoc), revealable: revealableAt(hereLoc),
       shortcuts: areaShortcuts(r.action === 'travel' ? destLoc ?? areaLoc : areaLoc), requestUserId: typeof r.requestUserId === 'string' ? r.requestUserId : null};
   };
   /** F15: a socket request past its deadline (the player's client is about to give up with "Nothing was changed") is refused before anything is written. */
@@ -512,17 +642,21 @@ export function createOverland(deps) {
     /** GM: {contract, scope, mounted, bonus, ladder, conditions, rows}. */
     partyModifiers() { requireGM(); const s = stored(); return withConditions(structuredClone(party(s)), s.conditions); },
     /** A player (only while Travel for players is on): asks the GM for an action. One waiting request per user. Resolves {contract, requested: true, action}. */
-    async declare(action) {
+    async declare(action, opts = {}) {
       if (gm()) throw new Error('The GM uses the Travel, Scout and Explore buttons directly.');
       requireView();
       if (!ACTIONS[action]) throw new Error(`Unknown action "${action}". Use one of: ${Object.keys(ACTIONS).join(', ')}.`);
+      // F11: a Scout may name what it looks for (an opaque key from scoutTargets()); the GM's client checks it again.
+      const target = typeof opts?.target === 'string' ? opts.target : '';
+      if (target && (action !== 'scout' || !isTargetKey(target))) throw new Error(NOT_A_TARGET);
       const pub = normalizePublic(deps.read());
       if (pub.started === false) throw new Error(NOT_STARTED);
       if (pub.pathfinder && pub.pathfinder !== meId()) throw new Error(onlyMessage(nameOfUser(pub.pathfinder)));
       if (pub.used >= pub.total) throw new Error('No actions left today.');
+      if (target && TRAVEL_KEY.test(target) && !(pub.travelPlaces ?? []).some(e => e.key === target)) throw new Error(NOT_A_TARGET);
       if (!deps.sendDeclare) throw new Error('Travel is unavailable.');
-      await deps.sendDeclare(action);
-      return {contract: OVERLAND_CONTRACT, requested: true, action};
+      await deps.sendDeclare(action, target ? {target} : {});
+      return {contract: OVERLAND_CONTRACT, requested: true, action, ...(target ? {target} : {})};
     },
     /** The primary GM's client, for a player's request (the socket handler has already matched the sender): the same rules again. */
     async receiveDeclare(user, action, opts = {}) {
@@ -533,7 +667,11 @@ export function createOverland(deps) {
       // proposal all name the same person. Cards written before keep the text they had.
       const asker = {...user, name: nameOfUser(user?.id) || user?.name || ''};
       return serial(async () => {
-        const next = addRequest({...stored(), pathfinderName: nameOfUser(stored().pathfinder)}, asker, action, {rid: opts?.requestId});
+        const st = stored(), wanted = typeof opts?.target === 'string' && opts.target ? opts.target : '';
+        if (wanted && action !== 'scout') throw new Error(NOT_A_TARGET);
+        const target = wanted ? resolveTarget(st, wanted, user) : null;
+        let next = addRequest({...st, pathfinderName: nameOfUser(st.pathfinder)}, asker, action, {rid: opts?.requestId, targetName: target?.shownAs});
+        next = {...next, askTargets: [...(st.askTargets ?? []).filter(t => t.userId !== user.id), ...(target ? [{userId: user.id, rid: REQUEST_ID.test(opts?.requestId ?? '') ? opts.requestId : '', key: target.key}] : [])]};
         lateCheck(opts);
         await commit(next);
         return {requested: true};
@@ -627,17 +765,92 @@ export function createOverland(deps) {
           areaRef = reachedRef?.id ? {id: reachedRef.id, name: reachedRef.name} : areaRef;
         } else if (pv.area?.id) areaRef = {id: pv.area.id, name: pv.area.name};
         const moved = JSON.stringify(areaRef) !== JSON.stringify(s.areaRef);
+        // F10: places to reveal, checked against what "Reveal here…" offers for this action before anything is spent.
+        const reveals = (Array.isArray(r.reveal) ? r.reveal : []).map(obj).filter(x => x.id);
+        for (const x of reveals) {
+          const c = pv.revealable.find(p => p.id === x.id);
+          if (!c || !c.options.includes(x.state)) throw new Error('That place cannot be revealed from here. Open Reveal here… again.');
+        }
+        if (reveals.length && typeof deps.reveal !== 'function') throw new Error('Revealing places is unavailable.');
+        const enc = obj(r.encounter);
         const id = deps.id?.() ?? newEntryId(), areaName = maskedName(here, s);
-        let next = spend(taken.state, pv.action, mods.bonus.actions, {text: r.text, by: taken.request?.name ?? null, id, cost, area: areaName});
+        let next = spend(taken.state, pv.action, mods.bonus.actions, {text: r.text, by: taken.request?.name ?? null, id, cost, area: areaName, target: pv.target?.shownAs ?? '',
+          encounter: enc.record === true, encounterText: enc.record === true ? enc.text : ''});
         if (moved) next = {...next, areaRef, moves: [...(next.moves ?? []), {entryId: id, prevRef: s.areaRef}].slice(-MOVES_MAX)};
         if (moved && pv.action === 'travel') next = withAuto(next, areaRef?.id);   // 0.49.0: only with the GM Setup switch on
-        const done = await commit(next);
+        let done = await commit(next);
+        // F10: each ticked place goes through the Codex's own state change (api.setLocationState: it publishes the saved content), then the public copy is refreshed.
+        const revealed = [], revealFailed = [];
+        for (const x of reveals) {
+          const c = pv.revealable.find(p => p.id === x.id);
+          try { await deps.reveal(x.id, x.state); revealed.push({id: c.id, name: c.name, state: x.state}); }
+          catch (err) { revealFailed.push({id: c.id, name: c.name, state: x.state, reason: err?.message ?? String(err)}); }
+        }
+        if (revealed.length) done = await commit(stored());
         await speak(pv.action, done, cost);
-        const entry = done.state.journal.at(-1);
+        const entry = done.state.journal.find(e => e.id === id) ?? done.state.journal.at(-1);
+        // F8: where the party arrived (GM only): the window offers that place's scenes. Nothing is shown or activated here.
+        const arrival = pv.action === 'travel' && moved && areaRef?.id ? {id: areaRef.id, name: areaRef.name} : null;
         return {contract: OVERLAND_CONTRACT, action: pv.action, cost, area: areaName, summary: [ACTION_LABEL[pv.action], areaName, `${cost} ${cost === 1 ? 'action' : 'actions'}`].filter(Boolean).join(' \u00b7 '),
-          entry: {...entry}, preview: pv, state: gmView(done.state, done.mods)};
+          entry: {...entry}, preview: pv, arrival, revealed, revealFailed, state: gmView(done.state, done.mods)};
       });
     },
+    /**
+     * F10, GM: "Check for an encounter" with Roll it: draws the encounter table of the place this action happens at (as previewAction reports it) as a
+     * GM-only (whispered) chat message. Nothing reaches players; the journal card says "Encounter" only if the GM ticks it at Take Action.
+     * Resolves {table, place, results: [text]}.
+     */
+    async rollEncounter(req) {
+      requireGM();
+      const s = stored(), pv = buildPreview(s, party(s), req);
+      if (!pv.encounterTable) throw new Error('No encounter table for this place. Choose one in Travel > Settings.');
+      if (typeof deps.drawTable !== 'function') throw new Error('Roll tables are unavailable.');
+      const r = await deps.drawTable(pv.encounterTable.uuid, {whisper: true, title: `Encounter check: ${pv.encounterTable.name}`});
+      return {table: pv.encounterTable.name, place: pv.encounterTable.place, results: [...(r?.results ?? [])]};
+    },
+    /**
+     * F9, GM, while the day is a draft: Roll today's weather draws the weather table of the party's Region (Travel > Settings) without posting to chat,
+     * and keeps the result in the GM-only store to show in the draft. The levers never change: the GM sets them. Resolves the GM state().
+     */
+    async rollWeather() {
+      requireGM();
+      return serial(async () => {
+        const s = stored();
+        if (s.started !== false) throw new Error('The day has started. Roll the weather while the day is still a draft (after New day…).');
+        const t = weatherTableFor(s);
+        if (!t) throw new Error('No weather table for the party\'s Region. Choose one in Travel > Settings.');
+        if (typeof deps.drawTable !== 'function') throw new Error('Roll tables are unavailable.');
+        const r = await deps.drawTable(t.uuid, {whisper: false});
+        const done = await commit({...s, weather: weatherOf({day: s.day, table: t.name, place: t.place, results: r?.results ?? []})});
+        return gmView(done.state, done.mods);
+      });
+    },
+    /** F9: clears today's weather roll from the draft. */
+    clearWeather: () => edit(s => ({...s, weather: null})),
+    /**
+     * F9/F10, GM: the places with linked Roll Tables and which of them Travel uses: [{id, name, isRegion, tables: [{id, name}], encounter: tableId | '', weather: tableId | ''}].
+     * Weather is offered for Regions only.
+     */
+    tableRoles() {
+      requireGM();
+      const s = stored(), role = (id, r) => (s.tableRoles ?? []).find(t => t.placeId === id && t.role === r)?.tableId ?? '';
+      return locs().filter(l => !l.archived && (l.rollTables ?? []).some(t => t.uuid)).map(l => ({id: l.id, name: l.name, isRegion: l.isRegion === true,
+        tables: l.rollTables.filter(t => t.uuid).map(t => ({id: t.id, name: t.name || 'Roll table'})), encounter: role(l.id, 'encounter'), weather: l.isRegion ? role(l.id, 'weather') : ''}))
+        .sort((a, b) => (b.isRegion - a.isRegion) || a.name.localeCompare(b.name));
+    },
+    /** F9/F10, GM: picks the place's linked Roll Table for `role` ('encounter' or 'weather' (Regions only)), or null / '' for none. Applies at once. */
+    setTableRole: (placeId, role, tableId) => edit(s => {
+      if (!TABLE_ROLES[role]) throw new Error('Choose an encounter or a weather table.');
+      const loc = locs().find(l => l.id === placeId && !l.archived);
+      if (!loc) throw new Error('That place is not one of your Locations or Regions.');
+      if (role === 'weather' && !loc.isRegion) throw new Error('Only a Region has a weather table.');
+      const rest = (s.tableRoles ?? []).filter(t => !(t.placeId === placeId && t.role === role));
+      if (tableId === null || tableId === undefined || tableId === '') return {...s, tableRoles: rest};
+      if (!(loc.rollTables ?? []).some(t => t.id === tableId && t.uuid)) throw new Error(`That table is not linked to ${loc.name}.`);
+      return {...s, tableRoles: [...rest, {placeId, role, tableId}]};
+    }),
+    /** F11, GM: what a Scout may look for: [{key, kind: 'place' | 'quest', name, shownAs}]. Players get theirs from api.overland.scoutTargets(). */
+    scoutTargets() { requireGM(); return targetOptions(stored()).map(({id, ...o}) => o); },
     /** GM: the Locations and Regions the party can be in, for the area pickers: [{id, name, kind, parent, active}]. */
     areas() { requireGM(); const all = locs().filter(l => !l.archived); return all.map(l => ({...refOf(l), parent: all.find(p => p.id === l.parentLocationId)?.name ?? '', active: l.active === true, type: l.type ?? ''})).sort((a, b) => a.name.localeCompare(b.name)); },
     /** GM: sets the party's current area (a Location or Region id, or null). With the GM Setup switch on, the area's saved conditions are applied. */

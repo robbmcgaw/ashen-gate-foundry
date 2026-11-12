@@ -255,7 +255,8 @@ test('preview: the shape of the answer, and it spends nothing', async () => {
   const {gmApi, world, gmSvc} = boot();
   await gmSvc.setCondition('hard-ground', 3); const written = JSON.stringify([world.pub, world.sec]);
   const pv = gmApi.overland.previewAction({action: 'travel', area: 'LOC-TEST-CAMP', destination: 'LOC-TEST-SUB'});
-  assert.deepEqual(Object.keys(pv).sort(), ['action', 'area', 'baseCost', 'blocked', 'calculated', 'conditions', 'contract', 'cost', 'day', 'destination', 'guidance', 'left', 'navigation', 'override', 'precision', 'pressure', 'protectedFrom', 'rangeRings', 'requestUserId', 'severities', 'shortcuts', 'terrain', 'total']
+  assert.deepEqual(Object.keys(pv).sort(), ['action', 'area', 'baseCost', 'blocked', 'calculated', 'conditions', 'contract', 'cost', 'day', 'destination', 'guidance', 'left', 'navigation', 'override', 'precision', 'pressure', 'protectedFrom', 'rangeRings', 'requestUserId', 'severities', 'shortcuts', 'terrain', 'total',
+    'encounterTable', 'here', 'revealable', 'target', 'targets'].sort()
     .filter(k => k !== 'blocked'));
   assert.deepEqual([pv.contract, pv.action, pv.cost, pv.day, pv.left, pv.total], ['ag-overland/1', 'travel', 2, 1, 3, 3]);
   assert.deepEqual(pv.area, {id: 'LOC-TEST-CAMP', name: '[TEST] Camp', kind: 'location'});
@@ -270,7 +271,7 @@ test('resolve is one atomic step: spends the calculated cost, adds a card with t
   const r = await gmApi.overland.resolveAction({action: 'travel', destination: 'LOC-TEST-SUB', text: 'Rain on the ridge.', requestUserId: 'p1'});
   assert.equal(r.cost, 2); assert.equal(r.area, '[TEST] Low Reach'); assert.equal(r.summary, 'Travel · [TEST] Low Reach · 2 actions');
   assert.deepEqual(r.entry, {id: 'e1', day: 1, kind: 'travel', text: 'Rain on the ridge.', by: '[TEST] Pia', cost: 2, area: '[TEST] Low Reach'});
-  assert.deepEqual(Object.keys(r).sort(), ['action', 'area', 'contract', 'cost', 'entry', 'preview', 'state', 'summary']);
+  assert.deepEqual(Object.keys(r).sort(), ['action', 'area', 'arrival', 'contract', 'cost', 'entry', 'preview', 'revealFailed', 'revealed', 'state', 'summary']);
   assert.equal(r.state.used, 2); assert.equal(r.state.left, 1); assert.deepEqual(r.state.requests, []);
   assert.equal(r.state.area.id, 'LOC-TEST-SUB'); assert.equal(world.pub.area, '[TEST] Low Reach');
   assert.equal(world.pub.used, 2);

@@ -15,7 +15,7 @@ import {checkMove} from './tree.mjs';
 import {travelOptions, viewDiagnostics, TRAVEL_UNAVAILABLE} from './travel.mjs';
 import {planRouteConversion} from './route-convert.mjs';
 import {buildListModel, LIST_CONTRACT} from './list-model.mjs';
-import {OVERLAND_CONTRACT} from './overland.mjs';
+import {OVERLAND_CONTRACT, questTargets} from './overland.mjs';
 import {playerPlaces} from './travel-places.mjs';
 import {MODIFIER_CONTRACT, MODIFIER_SCOPE, TARGET_IDS, validateModifiers} from './travel-modifiers.mjs';
 import {createThingsApi} from './things-api.mjs';
@@ -218,6 +218,23 @@ export function createApi(deps) {
       return run;
     },
 
+    /**
+     * F8, GM only: shows one of a place's linked scenes to everyone (Scene#activate). The window asks first ("Show <scene> to everyone?"); this call does not.
+     * `sceneUuid` picks one; with several linked scenes it is required. Activating a linked scene also marks the place Active (scene-party.mjs), as any activation does.
+     * Resolves {ok: true, sceneUuid, name} or {ok: false, reason}. Feature-detect: `typeof api.showSceneToEveryone === 'function'`.
+     */
+    async showSceneToEveryone(ref, {sceneUuid} = {}) {
+      requireGM();
+      const options = travelFor(ref);
+      if (!options.length) return {ok: false, reason: TRAVEL_UNAVAILABLE};
+      if (sceneUuid === undefined && options.length > 1) return {ok: false, reason: 'Choose which scene to show.'};
+      const pick = sceneUuid === undefined ? options[0] : options.find(o => o.uuid === sceneUuid);
+      if (!pick) return {ok: false, reason: 'That scene is no longer linked to this place.'};
+      if (typeof pick.scene.activate !== 'function') return {ok: false, reason: 'That scene cannot be shown.'};
+      if (deps.sceneState?.()?.loading) return {ok: false, reason: 'Wait for the current scene to finish loading, then try again.'};
+      try { await pick.scene.activate(); } catch (err) { return {ok: false, reason: err?.message || 'That scene could not be shown right now.'}; }
+      return {ok: true, sceneUuid: pick.uuid, name: pick.name};
+    },
     /**
      * GM: all (or revealed only; `placeableOnly` (1.8.0): only those marked Placeable on a map). Player: revealed only,
      * sanitized; with includeUnidentified also the unidentified ones ({key, state, name: generic label, teaser?}, no id).
@@ -715,6 +732,17 @@ export function createApi(deps) {
       /** GM only (F9): Start the day. Until then the six levers are a GM-only draft and players cannot ask; New day returns to the draft. Resolves the GM state(). Feature-detect: `typeof api.overland.startDay === 'function'`. */
       startDay() { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.startDay(); },
       applyPlaceConditions() { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.applyPlaceConditions(); },
+      /**
+       * GM only (F9/F10): the Roll Tables Travel uses. tableRoles() -> [{id, name, isRegion, tables: [{id, name}], encounter, weather}] (places with linked tables);
+       * setTableRole(placeId, 'encounter' | 'weather', tableId | null) picks one (weather: Regions only). rollWeather() draws the party's Region's weather table into
+       * the draft without chat (the levers never change); clearWeather() removes it. rollEncounter(req) draws the encounter table for a previewAction req as a
+       * GM-only whisper and resolves {table, place, results}. Feature-detect: `typeof api.overland.rollEncounter === 'function'`.
+       */
+      tableRoles() { requireGM(); if (!deps.overland) throw new Error('Travel is unavailable.'); return deps.overland.tableRoles(); },
+      setTableRole(placeId, role, tableId) { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.setTableRole(placeId, role, tableId); },
+      rollWeather() { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.rollWeather(); },
+      clearWeather() { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.clearWeather(); },
+      rollEncounter(req) { if (!gm()) return Promise.reject(new Error('Only the GM can do that.')); if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.rollEncounter(req); },
       publicState() { if (!deps.overland) throw new Error('Travel is unavailable.'); return deps.overland.publicState(); },
       /**
        * 0.50.0, GM only: the Travel list. travelList() -> {configured, ids, entries: [{id, rumor, key}]}; not configured = players choose from every revealed place they can see.
@@ -735,7 +763,28 @@ export function createApi(deps) {
       },
       /** 0.49.0, the Pathfinder only (a player, while Travel for players is on): proposes the day's destination (a LOC id of a place they can see) for the GM to confirm. */
       propose(locId) { if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.propose(locId); },
-      declare(action) { if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.declare(action); }
+      /** A player: asks the GM for an action. F11: `opts.target` (Scout only) is a `ref` from scoutTargets(): what the Scout looks for. */
+      declare(action, opts) { if (!deps.overland) return Promise.reject(new Error('Travel is unavailable.')); return deps.overland.declare(action, opts); },
+      /**
+       * F11: what a Scout may look for, as {groups: [{id, label, places: [{ref, name, shownAs?}]}]}. A player: the places their destination picker offers
+       * (Known places, Heard of, Rumored; opaque keys with a Travel list) plus "Quest objectives" (party quests Quest Log shows them, when Quest Log is active).
+       * The GM: "Places" (the Travel list, or every place Revealed to everyone) with what players see (`shownAs`), plus the same quest objectives.
+       * Feature-detect: `typeof api.overland.scoutTargets === 'function'`.
+       */
+      scoutTargets() {
+        if (!deps.overland) throw new Error('Travel is unavailable.');
+        const quest = list => (list.length ? [{id: 'quest', label: 'Quest objectives', places: list}] : []);
+        if (gm()) {
+          const all = deps.overland.scoutTargets(), ref = o => ({ref: o.key, name: o.name, shownAs: o.shownAs});
+          const places = all.filter(o => o.kind === 'place').map(ref);
+          return {groups: [...(places.length ? [{id: 'places', label: 'Places', places}] : []), ...quest(all.filter(o => o.kind === 'quest').map(ref))]};
+        }
+        const pub = deps.overland.publicState();
+        let views = [];
+        try { const q = deps.quests?.(); views = typeof q?.listVisible === 'function' ? q.listVisible() ?? [] : []; } catch { views = []; }
+        return {groups: [...playerPlaces(pub.travelPlaces, deps.readViews()).map(({id, label, places}) => ({id, label, places: places.map(({ref, name}) => ({ref, name}))})),
+          ...quest(questTargets(views).map(q => ({ref: q.key, name: q.name})))]};
+      }
     }),
 
     playerAccess: Object.freeze({

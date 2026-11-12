@@ -150,10 +150,15 @@ test('GM only: every read and write other than publicState and declare refuses a
   assert.throws(() => playerApi.overland.state(), /Only the GM/); assert.throws(() => playerApi.overland.partyModifiers(), /Only the GM/);
   assert.throws(() => playerSvc.state(), /Only the GM/); assert.throws(() => playerSvc.partyModifiers(), /Only the GM/);
   for (const [fn, a, b] of [['act', 'travel'], ['resolve', 'p1'], ['dismiss', 'p1'], ['undo'], ['newDay'], ['setMounted', true], ['setAnnounce', true], ['setCondition', 'harsh-weather', 1],
-    ['editEntry', 'e1', 'x'], ['deleteEntry', 'e1'], ['clearJournal'], ['migrate'], ['receiveDeclare', PIA, 'travel'], ['resetDay', {day: 2}], ['setPathfinder', 'p1'], ['setDestination', 'LOC-X'], ['confirmProposal'], ['dismissProposal'], ['applyPlaceConditions'], ['syncPublic'], ['receivePropose', PIA, 'LOC-X'], ['startDay']]) await assert.rejects(playerSvc[fn](a, b), /Only the GM/, fn);
+    ['editEntry', 'e1', 'x'], ['deleteEntry', 'e1'], ['clearJournal'], ['migrate'], ['receiveDeclare', PIA, 'travel'], ['resetDay', {day: 2}], ['setPathfinder', 'p1'], ['setDestination', 'LOC-X'], ['confirmProposal'], ['dismissProposal'], ['applyPlaceConditions'], ['syncPublic'], ['receivePropose', PIA, 'LOC-X'], ['startDay'],
+    ['rollEncounter', {action: 'explore'}], ['rollWeather'], ['clearWeather'], ['setTableRole', 'LOC-X', 'encounter', 't1']]) await assert.rejects(playerSvc[fn](a, b), /Only the GM/, fn);
+  assert.throws(() => playerSvc.tableRoles(), /Only the GM/); assert.throws(() => playerSvc.scoutTargets(), /Only the GM/);
+  assert.throws(() => playerApi.overland.tableRoles(), /Only the GM/);
+  for (const fn of ['rollEncounter', 'rollWeather', 'clearWeather', 'setTableRole']) await assert.rejects(playerApi.overland[fn]({action: 'explore'}), /Only the GM/, `api ${fn}`);
   assert.deepEqual([world.writes, world.secretWrites], [0, 0]);
   assert.equal(Object.isFrozen(playerApi.overland), true);
-  assert.deepEqual(Object.keys(playerApi.overland).sort(), ['applyPlaceConditions', 'confirmProposal', 'contract', 'declare', 'dismissProposal', 'partyModifiers', 'places', 'previewAction', 'propose', 'publicState', 'resetDay', 'resolveAction', 'setCondition', 'setDestination', 'setPathfinder', 'setTravelList', 'startDay', 'state', 'travelList']);
+  assert.deepEqual(Object.keys(playerApi.overland).sort(), ['applyPlaceConditions', 'confirmProposal', 'contract', 'declare', 'dismissProposal', 'partyModifiers', 'places', 'previewAction', 'propose', 'publicState', 'resetDay', 'resolveAction', 'setCondition', 'setDestination', 'setPathfinder', 'setTravelList', 'startDay', 'state', 'travelList',
+    'clearWeather', 'rollEncounter', 'rollWeather', 'scoutTargets', 'setTableRole', 'tableRoles'].sort());
   const none = createApi({version: '0.39.0', isGM: () => true, playerAccessEnabled: () => true});
   assert.throws(() => none.overland.state(), /unavailable/); assert.throws(() => none.overland.publicState(), /unavailable/); await assert.rejects(none.overland.declare('travel'), /unavailable/);
 });
@@ -215,7 +220,7 @@ test('migration: moves severities, Mounted and Announce out of the public settin
   assert.deepEqual(await gmSvc.migrate(), {moved: true, journal: 2});
   assert.deepEqual(Object.keys(world.pub).sort(), PUB_KEYS);
   assert.doesNotMatch(JSON.stringify(world.pub), SECRET_WORDS);
-  assert.deepEqual(world.sec, {mounted: true, announce: true, started: true, areaConditions: {}, areaRef: null, destRef: null, proposal: null, moves: [], travelOn: false, travelList: [], conditions: {'harsh-weather': 3, 'hard-ground': 0, 'poor-visibility': 0, 'warped-paths': 1, 'blight-taint': 0, 'ashen-menace': 0}});
+  assert.deepEqual(world.sec, {mounted: true, announce: true, started: true, areaConditions: {}, areaRef: null, destRef: null, proposal: null, moves: [], askTargets: [], tableRoles: [], weather: null, travelOn: false, travelList: [], conditions: {'harsh-weather': 3, 'hard-ground': 0, 'poor-visibility': 0, 'warped-paths': 1, 'blight-taint': 0, 'ashen-menace': 0}});
   assert.deepEqual(world.pub.journal, [{id: 'old-1', day: 3, kind: 'travel', text: '', by: null}, {id: 'old-2', day: 4, kind: 'scout', text: '', by: null}]);
   assert.deepEqual([world.pub.day, world.pub.used], [4, 2]);
   const st = gmSvc.state();
