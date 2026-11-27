@@ -21,8 +21,12 @@ No work queues, handoff docs, delivery receipts, evidence files, SHA files or pe
 - **The suite is pre-release: every module stays on 0.x.** Never introduce a 1.x version. Locations was renumbered from 1.18.0 to 0.18.0 (its 1.x tags stay as history; never reuse a tag). `scripts/check.mjs` fails on a non-0.x version, on a `module.json` relationship pinning an Ashen Gate module at 1.x, and on code that compares a Locations version: partners feature-detect its API instead.
 - **Reinstalling Locations after the renumber** (Foundry won't offer a lower number as an update): Forge → Setup → Add-on Modules → uninstall *Ashen Gate | Locations* → Install Module → Manifest URL `https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-locations/module.json` → Install → launch the world and enable Locations in Manage Modules. World data (locations, routes, pins, Party Notes) lives in the world and is kept.
 
-## Hosting (since 2026-11-09)
-The repos live on GitLab (`gitlab.com/ashen-gate-group`); the old GitHub account is suspended, so never push or link there. Forge reads each `module.json` from `main` and downloads the zip from the `releases` branch, both as raw file URLs of this public project. `scripts/release.sh` builds the zips; there is no CI release job.
+## Hosting (GitHub again since 2026-11-27)
+The repos live on GitHub: `github.com/robbmcgaw/ashen-gate-foundry` (this one, public) and `github.com/robbmcgaw/ashen-gate-supplement` (private). `origin` is GitHub; push `main`, `releases` and tags there. GitLab (`gitlab.com/ashen-gate-group`, used 2026-11-09 to 2026-11-27) is retired (Robb, 2026-11-27): never push there. The `gitlab` remote is kept read-only for reference.
+
+**Not moved yet:** everything else in this file and in the code still names GitLab. Each `module.json` (`url`, `manifest`, `download`), the README install table, `scripts/check.mjs`'s download-URL rule and General Manager's pack sync and world backup (`gitlab-paths.js`, the GitLab API) point at GitLab, so Forge still installs and updates from GitLab until those are repointed to GitHub and every module is re-released. Treat the GitLab URLs below as the current state, not the target.
+
+Forge reads each `module.json` from `main` and downloads the zip from the `releases` branch, both as raw file URLs of this public project. `scripts/release.sh` builds the zips; there is no CI release job.
 
 ## Public repo
 This repo is public (so Forge can read the manifest URLs). Never put setting spoilers, campaign notes or GM-secret content here — test data must be synthetic (`[TEST]`-style names). Design/setting material lives in the private `ashen-gate-group/ashen-gate-supplement` GitLab repo (read it for rules/design context when needed; its `governance/` process docs are historical, don't follow them).
