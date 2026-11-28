@@ -1,3 +1,7 @@
+## 0.4.1 — 2026-11-28
+
+Updates now come from GitHub again: the manifest and download addresses point at `github.com/robbmcgaw/ashen-gate-foundry` (GitLab is no longer used). Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.
+
 ## 0.4.0 — 2026-11-12
 
 - **One-step payments from the purse.** New `api.purse.pay({amountCp, reason, source?})` (GM only, like Adjust; same contract `ag-party-fund-purse/1`) takes a whole amount from the party purse, choosing the coins the way a Merchants shop is paid (gold first, then smaller coins, then the smallest larger coin; change back largest coin first, never electrum) in **one** update of the stash. Electrum pays only while *Use electrum* is on; electrum held while it is off is left alone. Returns `{ok: true, paid, change, before, after, entryId}` or `{ok: false, error: 'short' | 'denied' | 'no-stash' | 'bad', message}`; a refusal never throws and changes nothing. Other modules (Downtime) no longer need two Adjusts to make change, so a purse can't be left half-changed.

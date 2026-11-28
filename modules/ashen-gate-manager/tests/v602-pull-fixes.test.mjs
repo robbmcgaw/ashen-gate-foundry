@@ -1,18 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fakeGitlab, API} from './fake-gitlab.mjs';
 import fs from 'node:fs';
 import * as gh from '../scripts/pack-pull.js';
 import {cleanToken, tokenProblem, readableName, readManifest} from '../scripts/pack-paths.js';
-import {pullView as githubView} from '../scripts/pull-view.js';
+import {pullView} from '../scripts/pull-view.js';
 
 const GM = {isGM: true};
-const TOKEN = 'glpat-TESTTOKEN0123456789abcdefABCDEFGHIJ';
+const TOKEN = 'github_pat_TESTTOKEN0123456789abcdefABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_abcdefghijklmn';
 const sha = n => String(n).padStart(40, '0');
-const mkStore = (init = {}) => { const data = {gitlabToken: TOKEN, githubConfig: {}, githubPullState: {}, ...init}; return {data, get: k => data[k], set: async (k, v) => { data[k] = v; }}; };
+const mkStore = (init = {}) => { const data = {githubToken: TOKEN, githubConfig: {}, githubPullState: {}, ...init}; return {data, get: k => data[k], set: async (k, v) => { data[k] = v; }}; };
 const item = id => JSON.stringify({manifest: {schema_version: 'ag-foundry-import/0.2', package_id: 'PKG-TEST'}, records: [{id, entity_type: 'Item', name: `[TEST] ${id}`}]});
-/** The shared pretend GitLab (0.118.0); `fail` keys are GitLab path fragments. */
-const fakeGithub = (files, {commit = 'a'.repeat(40), fail = {}} = {}) => { const g = fakeGitlab(files, {project: 'owner/repo', commit, fail}); return {...g, bySha: g.shaOf}; };
+function fakeGithub(files, {fail = {}} = {}) {
+  const calls = [], tree = [], blobs = new Map();
+  let n = 1;
+  for (const [path, body] of Object.entries(files)) { const s = sha(n++); blobs.set(s, body); tree.push({path, type: 'blob', sha: s, size: body.length}); }
+  const res = (status, body) => ({ok: status < 300, status, headers: {get: () => null}, text: async () => (typeof body === 'string' ? body : JSON.stringify(body)), json: async () => body});
+  const fetch = async (url, opts) => {
+    calls.push({url, opts});
+    const p = decodeURIComponent(new URL(url).pathname);
+    for (const [frag, r] of Object.entries(fail)) if (p.includes(frag)) return res(...r);
+    if (/\/commits\//.test(p)) return res(200, 'a'.repeat(40));
+    if (/\/git\/trees\//.test(p)) return res(200, {truncated: false, tree});
+    const m = /\/contents\/(.+)$/.exec(p);
+    if (m) return m[1] in files ? res(200, files[m[1]]) : res(404, {});
+    if (/\/repos\/[^/]+\/[^/]+$/.test(p)) return res(200, {full_name: 'owner/repo'});
+    return res(404, {});
+  };
+  return {fetch, calls};
+}
 
 // Same shape as the real pack: a manifest in one folder listing REPO-ROOT paths into a sibling folder (synthetic names).
 const ROOT = 'content/packs';
@@ -84,7 +99,7 @@ test('pack names are readable', () => {
 });
 
 test('the progress table and pack rows show file names, not repository paths', () => {
-  const html = githubView({draft: {}, packs: [{id: 'a/b.json', label: 'Alpha import', source: 'b.json', fileCount: 2, missing: 0}], selected: [], rows: [{path: 'deep/folder/L01.json', status: 'done'}]});
+  const html = pullView({draft: {}, packs: [{id: 'a/b.json', label: 'Alpha import', source: 'b.json', fileCount: 2, missing: 0}], selected: [], rows: [{path: 'deep/folder/L01.json', status: 'done'}]});
   assert.match(html, /<code>L01\.json<\/code>/);
   assert.doesNotMatch(html, /deep\/folder/);
   assert.match(html, /Alpha import/);
@@ -98,37 +113,37 @@ test('pasted tokens are cleaned: newline, zero-width characters, quotes and Bear
 });
 
 test('the 10 dots seen in Forge are told apart from a real refusal', () => {
-  assert.match(tokenProblem('•'.repeat(10)), /does not look like a GitLab token: it contains characters/);
+  assert.match(tokenProblem('•'.repeat(10)), /does not look like a token: it contains characters/);
   assert.match(tokenProblem('hunter2hunt'), /only 11 characters/);
   assert.match(tokenProblem('   '), /box is empty/);
   assert.ok(!tokenProblem('hunter2hunt').includes('hunter2'));
 });
 
-test('saving a token checks it with GitLab first and reports saved only when accepted', async () => {
+test('saving a token checks it with GitHub first and reports saved only when accepted', async () => {
   const cfg = {repo: 'owner/repo', branch: 'main', paths: ['x']};
-  const rejected = mkStore({gitlabToken: ''});
-  const r401 = await gh.saveToken(GM, {store: rejected, token: TOKEN, config: cfg, fetch: fakeGithub(REPO, {fail: {'/projects/owner%2Frepo': [401, {}]}}).fetch});
+  const rejected = mkStore({githubToken: ''});
+  const r401 = await gh.saveToken(GM, {store: rejected, token: TOKEN, config: cfg, fetch: fakeGithub(REPO, {fail: {'/repos/owner/repo': [401, {}]}}).fetch});
   assert.equal(r401.ok, false);
-  assert.match(r401.message, /GitLab rejected the token \(401\)/);
+  assert.match(r401.message, /GitHub rejected the token \(401\)/);
   assert.match(r401.message, /was not saved/);
-  assert.equal(rejected.data.gitlabToken, '');
-  const r404 = await gh.saveToken(GM, {store: rejected, token: TOKEN, config: cfg, fetch: fakeGithub(REPO, {fail: {'/projects/owner%2Frepo': [404, {}]}}).fetch});
-  assert.match(r404.message, /well-formed token, but GitLab cannot see owner\/repo/);
+  assert.equal(rejected.data.githubToken, '');
+  const r404 = await gh.saveToken(GM, {store: rejected, token: TOKEN, config: cfg, fetch: fakeGithub(REPO, {fail: {'/repos/owner/repo': [404, {}]}}).fetch});
+  assert.match(r404.message, /well-formed token, but GitHub cannot see owner\/repo/);
   const offline = await gh.saveToken(GM, {store: rejected, token: TOKEN, config: cfg, fetch: async () => { throw new TypeError('x'); }});
-  assert.match(offline.message, /Could not reach GitLab/);
+  assert.match(offline.message, /Could not reach GitHub/);
   const text = await gh.saveToken(GM, {store: rejected, token: '•'.repeat(10), config: cfg, fetch: async () => { throw new Error('no request for non-tokens'); }});
   assert.equal(text.kind, 'text');
   const ok = fakeGithub(REPO);
   const good = await gh.saveToken(GM, {store: rejected, token: `"${TOKEN}"\n`, config: cfg, fetch: ok.fetch});
   assert.ok(good.ok);
-  assert.equal(rejected.data.gitlabToken, TOKEN);
-  assert.ok(ok.calls.every(c => c.url === 'https://gitlab.com/api/v4/projects/owner%2Frepo'));
+  assert.equal(rejected.data.githubToken, TOKEN);
+  assert.ok(ok.calls.every(c => c.url === 'https://api.github.com/repos/owner/repo'));
   for (const result of [r401, r404, offline, text, good]) assert.ok(!JSON.stringify(result).includes(TOKEN));
 });
 
 test('the token box is not a password field, so browsers and password managers do not fill it', () => {
   for (const saved of [false, true]) {
-    const html = githubView({draft: {token: ''}, token: {saved, masked: '••••1234'}, packs: []});
+    const html = pullView({draft: {token: ''}, token: {saved, masked: '••••1234'}, packs: []});
     assert.doesNotMatch(html, /type="password"/);
     assert.match(html, /agm-secret/);
     assert.match(html, /data-1p-ignore/);
@@ -151,7 +166,7 @@ test('0.60.6 folder packs without a manifest start unticked, manifest packs stay
   const picked = defaultSelection(packs);
   assert.deepEqual(picked, packs.filter(p => !p.noManifest).map(p => p.id));
   assert.equal(picked.length, 1);
-  const html = githubView({draft: {}, packs, selected: picked});
+  const html = pullView({draft: {}, packs, selected: picked});
   assert.equal(html.split(NO_MANIFEST_NOTE).length - 1, 1);
   const boxes = html.match(/<input type="checkbox"[^>]*>/g);
   assert.equal(boxes.filter(b => /\schecked/.test(b)).length, 1);
@@ -163,6 +178,8 @@ test('0.60.6 folder packs without a manifest start unticked, manifest packs stay
 
 // 0.60.6: logic only (mocked module API). Skill Trees' row summary is shown when present; absent means the old line.
 import {planSpecialist} from '../scripts/specialist-handoff.js';
+import { readFileSync as readManifestFile } from 'node:fs';
+const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 test('0.60.6 tree rows show the Skill Trees summary when present, feature-detected', () => {
   const file = {schema: 'ag-skill-trees/0.1', trees: [{id: 'TREE-T1'}, {id: 'TREE-T2'}]};
   const api = rows => ({previewTreeImport: () => ({errors: [], rows}), importTrees: async () => ({})});

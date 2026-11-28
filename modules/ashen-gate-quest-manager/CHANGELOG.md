@@ -1,3 +1,7 @@
+## 0.35.1 — 2026-11-28
+
+Updates now come from GitHub again: the manifest and download addresses point at `github.com/robbmcgaw/ashen-gate-foundry` (GitLab is no longer used). Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.
+
 ## 0.35.0 — 2026-11-09
 
 - **Remove an objective (GM).** Each step in a quest's Objectives has a **Remove** button. It asks first; the step and its progress go when you **Save Changes**, and **Cancel** puts it back. A quest always keeps at least one objective.

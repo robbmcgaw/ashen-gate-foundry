@@ -1,4 +1,4 @@
-/** 0.78.0: Sync warns when it holds an older pull (GitLab since 0.118.0). Mocked data only; proves logic and markup, not the live Foundry window. */
+/** 0.78.0: Sync warns when it holds an older GitHub pull. Mocked data only; proves logic and markup, not the live Foundry window. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -30,7 +30,7 @@ test('activeStale ignores a stale record once no pulled input is held', () => {
 });
 test('notice uses short commit ids and no other ids or timestamps', () => {
   const text = staleNotice({heldCommit: 'abc1234def9999', newCommit: 'def5678abc0000'});
-  assert.equal(text, 'Sync is still holding files from an older pull (commit abc1234). Press Preview in Sync from package under Pull from GitLab to load the new pull (commit def5678).');
+  assert.equal(text, 'Sync is still holding files from an older pull (commit abc1234). Press Preview in Sync from package under Pull from GitHub to load the new pull (commit def5678).');
   assert.equal(staleNotice(null), '');
   assert.match(STALE_PULL_HINT, /Preview in Sync from package/);
 });
@@ -39,7 +39,7 @@ const base = {inputs: [{name: 'a.json', imports: [{filename: 'a.json', label: 'M
 test('stale Sync shows the notice and the commit it holds, and disables Preview sync with a reason', () => {
   const html = syncView({...base, githubStale: {heldCommit: 'abc1234def', newCommit: 'def5678abc'}, githubStaleNotice: staleNotice({heldCommit: 'abc1234def', newCommit: 'def5678abc'})});
   assert.match(html, /data-ag-sync-stale/); assert.match(html, /older pull \(commit abc1234\)/);
-  assert.match(html, /Pulled from GitLab:<\/strong> test\/repo@main at commit <code>abc1234<\/code>/);
+  assert.match(html, /Pulled from GitHub:<\/strong> test\/repo@main at commit <code>abc1234<\/code>/);
   assert.match(html, /data-ag-action="sync-preview" disabled aria-describedby="agm-stale-why"/);
   assert.match(html, /id="agm-stale-why"/);
 });

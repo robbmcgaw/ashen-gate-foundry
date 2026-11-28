@@ -1,3 +1,7 @@
+## 0.51.1 — 2026-11-28
+
+Updates now come from GitHub again: the manifest and download addresses point at `github.com/robbmcgaw/ashen-gate-foundry` (GitLab is no longer used). Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.
+
 ## 0.51.0 — 2026-11-12
 
 - For partner modules: `recipeInfo(actor, ids?, {professionId, playerView})` gives the plain facts of recipes (id, name, profession, tier, effort, kind) and changes nothing. Without ids it reads the character's known recipes; with `professionId` the GM gets every recipe of that profession. The owner or the GM only. A player (or the GM asking on a player's behalf) gets only released, player-visible recipes the character knows or holds: never a draft, GM-only or reveal-gated recipe, and never the whole catalog. Retired recipes are left out. Downtime uses it. Feature-detect it.

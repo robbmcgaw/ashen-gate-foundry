@@ -150,9 +150,9 @@ if (api?.embed?.mount) {
 
 Foundry or The Forge: **Add-on Modules → Install Module → Manifest URL**, paste
 
-`https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-profession-ledger/module.json`
+`https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-profession-ledger/module.json`
 
-and Install. Updates arrive through Check for Updates / Forge's update button. Every version from 2026-11-09 on is also kept on the [`releases` branch](https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/tree/releases) (folder `ashen-gate-profession-ledger-v<version>`) for manual install or rollback. Change history is in [CHANGELOG.md](CHANGELOG.md).
+and Install. Updates arrive through Check for Updates / Forge's update button. Every version from 2026-11-09 on is also kept on the [`releases` branch](https://github.com/robbmcgaw/ashen-gate-foundry/tree/releases) (folder `ashen-gate-profession-ledger-v<version>`) for manual install or rollback. Change history is in [CHANGELOG.md](CHANGELOG.md).
 - **Gather history** (0.37.8, GM): Gathering → **History** lists the last 10 completed gathers, newest first (spot, tier, DC, professions, when, and per character the total, outcome, what was given, XP awarded). Written at **Reveal results**, updated as loot is given, removed if the gather is cancelled. **Clear history…** and, on the Last gather banner, **Clear last gather…** (GM only, labelled confirmation with a tick box); neither touches loot, XP, materials or Actors. API `gathering.history()`, `gathering.clearHistory({alsoLast})`, `gathering.clearLast({alsoHistory})`. World setting `gatherHistory`, capped at 10; no migration needed (missing or malformed data reads as empty).
 - **Player gather flow** (0.37.7): after a player presses Roll as… in the gather pop-up the Ledger opens on Gathering, and it opens there again when the GM reveals the results so the reel plays on their screen (same public view; the GM's screen is unchanged).
 

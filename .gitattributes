@@ -1,0 +1,6 @@
+# Always LF in the working tree, on every OS: release zips and tests read these files as they are.
+* text=auto eol=lf
+# Committed with CRLF; left exactly as they are.
+modules/ashen-gate-headquarters/fixtures/HQ_v0.6.0_Live_Test_Cases.csv -text
+modules/ashen-gate-headquarters/fixtures/HQ_v0.6.0_Live_Test_Cases.tsv -text
+modules/ashen-gate-skill-trees/tests/AG_Skill_Trees_v0.6.0_Test_Cases.csv -text

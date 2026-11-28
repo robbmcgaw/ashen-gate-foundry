@@ -1,3 +1,7 @@
+## 0.61.1 — 2026-11-28
+
+Updates now come from GitHub again: the manifest and download addresses point at `github.com/robbmcgaw/ashen-gate-foundry` (GitLab is no longer used). Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.
+
 ## 0.61.0 — 2026-11-12
 
 - **Travel: show the scene when the party arrives.** After **Take Action** moves the party to a place with linked scenes, Today shows *The party reached <place>* with **Show scene to everyone…** (choose a scene if there are several, then confirm *Show <scene> to everyone?*) and **View scene** (only you). Nothing happens until you click. Showing a scene also marks that place Active, as activating any linked scene does.

@@ -2,7 +2,7 @@
 
 Synthetic data for testing every shipped feature from imports. Everything is `[TEST]`-named placeholder content with no rules effects. Not canon.
 
-Five generated files (`node scripts/build-test-pack.mjs`; never hand-edit them). Raw links: `https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/test-fixtures/playtest/<file>` (Save As).
+Five generated files (`node scripts/build-test-pack.mjs`; never hand-edit them). Raw links: `https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/test-fixtures/playtest/<file>` (Save As).
 
 | File | Imported by |
 |---|---|

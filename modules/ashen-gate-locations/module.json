@@ -2,7 +2,7 @@
   "id": "ashen-gate-locations",
   "title": "Ashen Gate | Codex",
   "description": "The party Codex. Places: configurable campaign locations with threat level, gathering resources, hazards, roll tables, factions, quests, related places, notes and shared Party Notes, with per-field player visibility and Map Note pins. Things: lore cards for any item the GM shares with the party. Foundry V14.",
-  "version": "0.61.0",
+  "version": "0.61.1",
   "authors": [
     {
       "name": "Ashen Gate"
@@ -20,7 +20,7 @@
     "styles/ag-ui.css",
     "styles/locations.css"
   ],
-  "url": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry",
-  "manifest": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-locations/module.json",
-  "download": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/releases/ashen-gate-locations-v0.61.0/ashen-gate-locations.zip"
+  "url": "https://github.com/robbmcgaw/ashen-gate-foundry",
+  "manifest": "https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-locations/module.json",
+  "download": "https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/releases/ashen-gate-locations-v0.61.1/ashen-gate-locations.zip"
 }

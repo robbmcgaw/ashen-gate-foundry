@@ -1,10 +1,10 @@
 /**
- * Pull from GitLab (0.59.0 for GitHub; GitLab only since 0.118.0): reads a content pack from a GitLab project the GM names,
- * through the GitLab REST API, and hands the files to Sync from package as if the GM had chosen them. GM only: every
- * exported function checks the user itself (hiding the section is not the guard). Reading never writes to the world.
+ * Pull from GitHub (0.59.0; GitLab only from 0.118.0 to 0.119.0, GitHub only since 0.120.0): reads a content pack from a GitHub repository the GM names, through the GitHub REST API, and
+ * hands the files to Sync from package as if the GM had chosen them. GM only: every exported function checks the user
+ * itself (hiding the section is not the guard). Reading never writes to the world.
  *
  *  - The token lives in a CLIENT-scope setting (this browser only; a world setting is readable by every player) and is
- *    sent to https://gitlab.com/api/v4 only. It is never logged, never put in an error, and shown back only masked.
+ *    sent to https://api.github.com only. It is never logged, never put in an error, and shown back only masked.
  *  - Nothing is read until the GM presses a button: no request is made at startup.
  *  - Every file is read at one commit, so a push in the middle of a pull cannot mix two versions of a pack.
  *  - If any file of a pull cannot be read, nothing is handed on: Sync treats "not in the files" as "delete", so a partly
@@ -13,20 +13,25 @@
  * `store` is {get(name), set(name, value)} over client-scope settings; `fetch` defaults to the browser's.
  */
 import {
-  validateConfig, isSha, baseOf, dirOf, readManifest, readableName, folderFiles, FOLDER_PREFIX, looksLikeManifest, maskToken, tokenProblem, cleanToken, scrub
+  validateConfig, encodePath, isSha, baseOf, dirOf, readManifest, readableName, folderFiles, FOLDER_PREFIX, looksLikeManifest, mapGithubError, isTooLarge, maskToken, tokenProblem, cleanToken, scrub
 } from './pack-paths.js';
-import {GITLAB_API, projectPath, mapGitlabError, nextPage, migrateRepo} from './gitlab-paths.js';
+import {migrateRepo} from './repo-names.js';
 
-/** Settings (all client scope), registered by main.js. The stored names are kept from the GitHub days so nothing saved is lost;
- * `oldGithubToken` is only read once to clear it (0.118.0). */
-export const PULL_SETTINGS = Object.freeze({token: 'gitlabToken', config: 'githubConfig', state: 'githubPullState', oldGithubToken: 'githubToken'});
-/** GitLab lists a project 100 files a page; past this many pages the project is refused as too large for packs. */
-export const MAX_TREE_PAGES = 100;
+export const GITHUB_API = 'https://api.github.com';
+export const API_VERSION = '2022-11-28';
+export const RAW_ACCEPT = 'application/vnd.github.raw+json';
+export const JSON_ACCEPT = 'application/vnd.github+json';
+export const SHA_ACCEPT = 'application/vnd.github.sha';
+/** Settings (all client scope), registered by main.js. `oldGitlabToken` (the GitLab pull token of 0.116.0 to 0.119.0) is
+ * only read once to clear it (0.120.0). */
+export const PULL_SETTINGS = Object.freeze({token: 'githubToken', config: 'githubConfig', state: 'githubPullState', oldGitlabToken: 'gitlabToken'});
+/** Above this size a file is read through the git blobs API (the contents API stops returning bodies near 1 MB). */
+export const BLOB_THRESHOLD = 1_000_000;
 export const MAX_FILE_BYTES = 10_000_000;
 export const MAX_FILES = 150;
 export const MAX_MANIFESTS = 12;
 export const CONCURRENCY = 4;
-export const GM_ONLY = 'Only a GM can pull from GitLab.';
+export const GM_ONLY = 'Only a GM can pull from GitHub.';
 /** The schema a Profession Ledger gathering node file carries; those files belong to the Ledger's own import. */
 export const LEDGER_SCHEMA = /^ag-gathering-nodes\//;
 
@@ -41,7 +46,7 @@ const cancelled = () => new PullError('Cancelled. Nothing in your world changed.
 // ---------- Settings (client scope) ----------
 const readStore = (store, name, fallback) => { try { return store?.get?.(PULL_SETTINGS[name]) ?? fallback; } catch { return fallback; } };
 
-/** The saved project, branch and paths; nothing is prefilled. A project saved for GitHub before 0.118.0 is shown as its GitLab home. */
+/** The saved repository, branch and paths; nothing is prefilled. A project saved under its GitLab name (0.118.0 to 0.119.0) is shown as its GitHub home. */
 export function loadConfig(user, {store} = {}) {
   if (!isGM(user)) return denied({config: {repo: '', branch: 'main', paths: []}});
   const c = readStore(store, 'config', {}) ?? {};
@@ -64,16 +69,16 @@ export function tokenStatus(user, {store} = {}) {
   return {ok: true, saved: Boolean(token), masked: maskToken(token)};
 }
 
-/** 0.118.0: a GitHub token left on this device from before is removed (it is never sent anywhere). -> {ok, cleared}. */
-export async function clearOldGithubToken(user, {store} = {}) {
+/** 0.120.0: a GitLab token left on this device from before is removed (it is never sent anywhere). -> {ok, cleared}. */
+export async function clearOldGitlabToken(user, {store} = {}) {
   if (!isGM(user)) return denied({cleared: false});
-  if (!String(readStore(store, 'oldGithubToken', '') ?? '')) return {ok: true, cleared: false};
-  try { await store.set(PULL_SETTINGS.oldGithubToken, ''); return {ok: true, cleared: true}; } catch { return {ok: false, cleared: false, message: 'The old GitHub token could not be cleared.'}; }
+  if (!String(readStore(store, 'oldGitlabToken', '') ?? '')) return {ok: true, cleared: false};
+  try { await store.set(PULL_SETTINGS.oldGitlabToken, ''); return {ok: true, cleared: true}; } catch { return {ok: false, cleared: false, message: 'The old GitLab token could not be cleared.'}; }
 }
 
 /**
- * Checks a token against the chosen project WITHOUT saving it: a plain-language reason it was refused, or ok.
- * "The text is not a token" (tokenProblem) and "GitLab says no" are told apart, and the token is never echoed.
+ * Checks a token against the chosen repository WITHOUT saving it: a plain-language reason it was refused, or ok.
+ * "The text is not a token" (tokenProblem) and "GitHub says no" are told apart, and the token is never echoed.
  */
 export async function verifyToken(user, {fetch, signal, token, config} = {}) {
   if (!isGM(user)) return denied();
@@ -83,14 +88,13 @@ export async function verifyToken(user, {fetch, signal, token, config} = {}) {
   if (!input.ok) return input;
   const ctx = {token: cleanToken(token), fetch: fetch ?? globalThis.fetch?.bind(globalThis), signal};
   try {
-    await request(ctx, projectPath(input.config.repo), false, input.config.repo);
+    await request(ctx, `/repos/${input.repo.owner}/${input.repo.name}`, JSON_ACCEPT, input.config.repo);
     return {ok: true};
   } catch (error) {
     if (!(error instanceof PullError)) return {ok: false, kind: 'other', message: 'The token could not be checked, so it was not saved.'};
     const tail = ' The token was not saved.';
-    if (error.status === 401) return {ok: false, kind: 'token', message: `GitLab rejected the token (401): it is expired, revoked or was not copied completely.${tail}`};
-    if (error.status === 404) return {ok: false, kind: 'access', message: `The text is a well-formed token, but GitLab cannot see ${input.config.repo} with it (404). Check the project path, and that the token belongs to an account that is a member of the project, with the read_api scope.${tail}`};
-    if (error.status === 403) return {ok: false, kind: 'access', message: `GitLab refused the token for ${input.config.repo} (403). It needs the read_api scope.${tail}`};
+    if (error.status === 401) return {ok: false, kind: 'token', message: `GitHub rejected the token (401): it is expired, revoked or was not copied completely.${tail}`};
+    if (error.status === 404) return {ok: false, kind: 'access', message: `The text is a well-formed token, but GitHub cannot see ${input.config.repo} with it (404). Check the repository name, and that the token was made for this repository with Contents set to read-only.${tail}`};
     if (error.kind === 'cancelled') return {ok: false, kind: 'cancelled', message: `Cancelled.${tail}`};
     return {ok: false, kind: error.kind, message: `${error.message}${tail}`};
   }
@@ -98,7 +102,7 @@ export async function verifyToken(user, {fetch, signal, token, config} = {}) {
 
 /**
  * Stores the token on this device. The text is cleaned and checked first; when `config` is given it is also checked against
- * GitLab, and "saved" is reported only when GitLab accepted it.
+ * GitHub, and "saved" is reported only when GitHub accepted it.
  */
 export async function saveToken(user, {store, token, config, fetch, signal} = {}) {
   if (!isGM(user)) return denied();
@@ -109,7 +113,7 @@ export async function saveToken(user, {store, token, config, fetch, signal} = {}
     if (!checked.ok) return checked;
   }
   await store.set(PULL_SETTINGS.token, cleanToken(token));
-  return {ok: true, message: config ? 'GitLab accepted the token. It is kept on this device only.' : 'Token saved on this device only.', ...tokenStatus(user, {store})};
+  return {ok: true, message: config ? 'GitHub accepted the token. It is kept on this device only.' : 'Token saved on this device only.', ...tokenStatus(user, {store})};
 }
 
 export async function removeToken(user, {store} = {}) {
@@ -125,56 +129,63 @@ function makeContext(user, {store, fetch: fetchImpl, signal} = {}) {
   return {token, fetch: f, signal};
 }
 
-/** One GET to gitlab.com/api/v4 (the token as a Bearer header; GitLab's API allows that header from any site, so this works from Forge). */
-async function request(ctx, path, raw, what) {
-  if (!ctx.token) throw new PullError('Save a GitLab token first (Settings, Token).', 'token');
-  if (!ctx.fetch) throw new PullError('This browser cannot reach GitLab from here.', 'network');
+/** One GET to api.github.com. The Authorization header is attached to nothing else. */
+async function request(ctx, path, accept, what) {
+  if (!ctx.token) throw new PullError('Save a GitHub token first (Settings, Token).', 'token');
+  if (!ctx.fetch) throw new PullError('This browser cannot reach GitHub from here.', 'network');
   if (ctx.signal?.aborted) throw cancelled();
+  const url = `${GITHUB_API}${path}`;
   let res;
   try {
-    res = await ctx.fetch(`${GITLAB_API}${path}`, {
+    res = await ctx.fetch(url, {
       method: 'GET', mode: 'cors', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctx.signal,
-      headers: {Accept: raw ? '*/*' : 'application/json', Authorization: `Bearer ${ctx.token}`}
+      headers: {Accept: accept, Authorization: `Bearer ${ctx.token}`, 'X-GitHub-Api-Version': API_VERSION}
     });
   } catch (error) {
     if (error?.name === 'AbortError' || ctx.signal?.aborted) throw cancelled();
-    throw new PullError('Could not reach GitLab. Check your connection and try again.', 'network');
+    throw new PullError('Could not reach GitHub. Check your connection and try again.', 'network');
   }
   if (!res.ok) {
-    const mapped = mapGitlabError(res.status, {headers: res.headers, what});
+    let bodyText = '';
+    try { bodyText = (await res.text()).slice(0, 400); } catch { /* the status is enough */ }
+    const mapped = mapGithubError(res.status, {headers: res.headers, bodyText, what});
     const error = new PullError(scrub(mapped.message, ctx.token), mapped.kind);
     error.status = res.status;
+    error.tooLarge = isTooLarge(res.status, bodyText);
     throw error;
   }
   return res;
 }
 
+const refQuery = ref => `?ref=${encodeURIComponent(ref)}`;
+
 async function branchCommit(ctx, repo, branch) {
-  const res = await request(ctx, `${projectPath(repo)}/repository/branches/${encodeURIComponent(branch)}`, false, `the branch "${branch}"`);
-  const sha = String((await res.json())?.commit?.id ?? '');
-  if (!isSha(sha)) throw new PullError('GitLab sent an unexpected answer for the branch. Try again.', 'other');
+  const res = await request(ctx, `/repos/${repo.owner}/${repo.name}/commits/${encodePath(branch)}`, SHA_ACCEPT, `the branch "${branch}"`);
+  const sha = (await res.text()).trim();
+  if (!isSha(sha)) throw new PullError('GitHub sent an unexpected answer for the branch. Try again.', 'other');
   return sha;
 }
 
-/** Every file of the commit: Map path → {sha, size}. GitLab lists 100 entries a page and gives no sizes (checked once read). */
+/** Every file of the commit: Map path → {sha, size}. A repository too large to list in one answer is refused plainly. */
 async function commitTree(ctx, repo, commit) {
+  const res = await request(ctx, `/repos/${repo.owner}/${repo.name}/git/trees/${commit}?recursive=1`, JSON_ACCEPT, 'the repository contents');
+  const data = await res.json();
+  if (data?.truncated) throw new PullError('This repository is too large for GitHub to list in one request. Use a smaller repository (or a branch with fewer files) for packs.', 'other');
   const entries = new Map();
-  for (let page = 1, pages = 0; page; pages++) {
-    if (pages >= MAX_TREE_PAGES) throw new PullError(`This project has more than ${MAX_TREE_PAGES * 100} files, too many to list for a pull. Use a smaller project (or a branch with fewer files) for packs.`, 'other');
-    const res = await request(ctx, `${projectPath(repo)}/repository/tree?ref=${encodeURIComponent(commit)}&recursive=true&per_page=100&page=${page}`, false, 'the project contents');
-    const data = await res.json();
-    for (const e of Array.isArray(data) ? data : []) if (e?.type === 'blob' && typeof e.path === 'string' && isSha(e.id)) entries.set(e.path, {sha: e.id, size: 0});
-    page = nextPage(res.headers);
-  }
+  for (const e of Array.isArray(data?.tree) ? data.tree : []) if (e?.type === 'blob' && typeof e.path === 'string' && isSha(e.sha)) entries.set(e.path, {sha: e.sha, size: Number(e.size) || 0});
   return entries;
 }
 
-/** One file's text, exactly as GitLab holds it at the pulled commit (the blob is fixed by its id). */
+/** One file's text, exactly as GitHub holds it. Large files go through the blobs API. */
 async function fileText(ctx, repo, commit, path, entry) {
-  const res = await request(ctx, `${projectPath(repo)}/repository/blobs/${entry.sha}/raw`, true, path);
-  const text = await res.text();
-  if (new TextEncoder().encode(text).length > MAX_FILE_BYTES) throw new PullError(`${path} is larger than 10 MB, the limit for a package file.`, 'other');
-  return text;
+  const blob = () => request(ctx, `/repos/${repo.owner}/${repo.name}/git/blobs/${entry.sha}`, RAW_ACCEPT, path);
+  let res;
+  if (entry.size > BLOB_THRESHOLD) res = await blob();
+  else {
+    try { res = await request(ctx, `/repos/${repo.owner}/${repo.name}/contents/${encodePath(path)}${refQuery(commit)}`, RAW_ACCEPT, path); }
+    catch (error) { if (error.tooLarge) res = await blob(); else throw error; }
+  }
+  return res.text();
 }
 
 async function pool(items, limit, worker, signal) {
@@ -242,13 +253,13 @@ async function resolvePacks(ctx, repo, commit, entries, ids) {
 
 function fail(error) {
   if (error instanceof PullError) return {ok: false, message: error.message, kind: error.kind, cancelled: error.kind === 'cancelled'};
-  return {ok: false, message: 'Something went wrong talking to GitLab. Nothing in your world changed.', kind: 'other'};
+  return {ok: false, message: 'Something went wrong talking to GitHub. Nothing in your world changed.', kind: 'other'};
 }
 
 const checkInput = input => {
   const checked = validateConfig(input);
   if (!checked.ok) return checked;
-  return {ok: true, repo: checked.config.repo, config: checked.config};
+  return {ok: true, repo: {owner: checked.owner, name: checked.name}, config: checked.config};
 };
 
 /**
@@ -358,7 +369,7 @@ export async function pullPacks(user, {store, fetch, signal, config, manifestPat
 }
 
 /**
- * The fetched files as File-like objects, byte for byte what GitLab sent, for Sync from package's input stage
+ * The fetched files as File-like objects, byte for byte what GitHub sent, for Sync from package's input stage
  * (readSyncInput). Gathering node files are left out: the Profession Ledger imports them.
  */
 export function syncFiles(user, {files} = {}) {
@@ -373,7 +384,7 @@ export function syncFiles(user, {files} = {}) {
 }
 
 // ---------- Remembering a pull, and Check for updates (no secrets stored) ----------
-const stateKey = config => `gitlab:${config.repo}@${config.branch}`;
+const stateKey = config => `${config.repo}@${config.branch}`;
 
 /** Keeps the commit and each file's blob SHA of a finished pull, per repository and branch. */
 export async function recordPull(user, {store, config, state} = {}) {

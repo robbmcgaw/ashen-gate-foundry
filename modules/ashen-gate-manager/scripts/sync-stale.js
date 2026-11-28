@@ -3,7 +3,7 @@
  * would re-check the old files. These pure helpers decide when Sync is holding an older pull and say so. They never touch the world.
  */
 export const STALE_PULL_HINT = 'Sync is holding older files; press Preview in Sync from package.';
-export const STALE_REFUSAL = 'Sync is still holding files from an older pull. Press Preview in Sync from package under Pull from GitLab first. Nothing in your world changed.';
+export const STALE_REFUSAL = 'Sync is still holding files from an older pull. Press Preview in Sync from package under Pull from GitHub first. Nothing in your world changed.';
 
 const short = commit => String(commit ?? '').slice(0, 7);
 
@@ -25,5 +25,5 @@ export function activeStale(sync) {
 export function staleNotice(stale) {
   if (!stale) return '';
   const held = short(stale.heldCommit), fresh = short(stale.newCommit);
-  return `Sync is still holding files from an older pull${held ? ` (commit ${held})` : ''}. Press Preview in Sync from package under Pull from GitLab to load the new pull${fresh ? ` (commit ${fresh})` : ''}.`;
+  return `Sync is still holding files from an older pull${held ? ` (commit ${held})` : ''}. Press Preview in Sync from package under Pull from GitHub to load the new pull${fresh ? ` (commit ${fresh})` : ''}.`;
 }

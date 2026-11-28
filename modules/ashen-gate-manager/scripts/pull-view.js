@@ -1,6 +1,6 @@
 /**
- * Pull from GitLab (0.59.0; GitLab only and a tidier layout since 0.118.0): the Import tab section, as HTML text so the Node
- * suite can check what the GM is told. Once a project and a token are saved the settings fold into one summary line
+ * Pull from GitHub (0.59.0; a tidier layout since 0.118.0; GitHub only again since 0.120.0): the Import tab section, as HTML text so the Node
+ * suite can check what the GM is told. Once a repository and a token are saved the settings fold into one summary line
  * ("Change settings" opens them again) and the pack actions lead.
  * The wiring (inputs, buttons, progress) is in main.js; every control here carries a data attribute it binds.
  * The token field never carries a value, and the saved token is only ever shown masked.
@@ -12,8 +12,8 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** Rows listed while a pull runs; the rest are counted. */
 export const SHOWN_ROWS = 300;
 
-export const INTRO = 'Pull your content pack straight from its GitLab project instead of downloading ZIP files. Enter the project, branch and the folder (or manifest file) of the pack and a read-only token, save, then find the packs, tick the ones you want and pull them. The files go to Sync from package, so you read the preview first and nothing changes before you confirm.';
-export const TOKEN_HINT = 'On GitLab, open Preferences, Access tokens, and add a token with the read_api scope. It is kept on this device only (this browser), never saved in the world, never shown to players and sent to GitLab only. Another device or browser needs its own copy.';
+export const INTRO = 'Pull your content pack straight from its GitHub repository instead of downloading ZIP files. Enter the repository, branch and the folder (or manifest file) of the pack and a read-only token, save, then find the packs, tick the ones you want and pull them. The files go to Sync from package, so you read the preview first and nothing changes before you confirm.';
+export const TOKEN_HINT = 'On GitHub, make a fine-grained personal access token for this one repository with Contents set to Read-only. It is kept on this device only (this browser), never saved in the world, never shown to players and sent to GitHub only. Another device or browser needs its own copy.';
 export const LEDGER_NOTE = 'Gathering node files are imported by the Profession Ledger’s own import. They are read, listed as handled by the Ledger and not sent to Sync.';
 
 export const OTHER_FOLDERS_TITLE = 'Other folders without a manifest';
@@ -55,7 +55,7 @@ export function pullView(state) {
   } else {
     parts.push(`<p class="agmanager-tiny">${esc(INTRO)}</p>`);
     parts.push(`<div class="agm-gh-fields">
-    ${input('agm-gh-repo', 'Project (group/project)', 'repo', d.repo, {placeholder: 'group/project', disabled: busy})}
+    ${input('agm-gh-repo', 'Repository (owner/name)', 'repo', d.repo, {placeholder: 'owner/repository', disabled: busy})}
     ${input('agm-gh-branch', 'Branch', 'branch', d.branch, {placeholder: 'main', disabled: busy})}
     <div class="ag-field"><label for="agm-gh-paths">Pack folders or manifest files (one per line)</label>
       <textarea id="agm-gh-paths" data-ag-gh-field="paths" rows="3" autocomplete="off" spellcheck="false" placeholder="folder/for/the/pack" ${busy ? 'disabled' : ''}>${esc(d.paths)}</textarea>
@@ -118,6 +118,6 @@ export function pullView(state) {
       ${state.syncOn ? '' : `<button type="button" class="ag-btn ag-btn--ghost" data-ag-action="gh-send-import" ${busy ? 'disabled' : ''}><i class="fa-solid fa-file-import" aria-hidden="true"></i> Use the normal import instead</button>`}</div>
       <p class="agmanager-tiny">${plural(p.count, 'file')} ready${p.ledger.length ? `; ${plural(p.ledger.length, 'gathering node file')} left for the Ledger` : ''}. Nothing in your world has changed. Sync shows a full preview first${state.syncOn ? '' : ' (it turns Sync from package on)'}; the normal import previews each file before you apply it.</p>`);
   }
-  const title = 'Pull from GitLab';
+  const title = 'Pull from GitHub';
   return fold({key: 'github', title, body: `<section class="ag-section agm-github" aria-label="${title}">${parts.join('\n')}</section>`});
 }

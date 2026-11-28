@@ -1,6 +1,6 @@
 /** Ashen Gate | Party Fund: pure rules for the party purse, coin moves, electrum and coin exchange. No Foundry globals. */
 export const ID = 'ashen-gate-party-fund';
-export const VERSION = '0.4.0';
+export const VERSION = '0.4.1';
 /** The namespace the purse and stash settings, logs and the stash marker lived under before they moved here (Ashen Gate | Utilities up to 0.50.x). Read only. */
 export const LEGACY_ID = 'ashen-gate-utilities';
 /** The name a new stash character gets (the GM may rename it: the stash is found by its marker flag, not its name). */

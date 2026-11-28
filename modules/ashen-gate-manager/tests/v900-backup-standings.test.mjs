@@ -1,19 +1,18 @@
-// 0.90.0: Back up world: standings.json (Renown play state). Mocked Foundry globals and a mocked GitLab (fetch); synthetic [TEST] data only.
+// 0.90.0: Back up world: standings.json (Renown play state). Mocked Foundry globals and a mocked GitHub (fetch); synthetic [TEST] data only.
 // Proves logic, not the live Forge dialog or a real commit.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as bk from '../scripts/world-backup.js';
-import {fakeGitlabWrite} from './fake-gitlab.mjs';
 import {confirmFields, confirmHint, exportView} from '../scripts/backup-view.js';
 import { readFileSync as readManifestFile } from 'node:fs';
 const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
-const TOKEN = 'glpat-TESTBACKUP0123456789abcd';
+const TOKEN = 'github_pat_TESTBACKUP0123456789abcdef';
 const sha = n => String(n).padStart(40, '0');
 const H = {commit: sha(1), tree: sha(2), newTree: sha(3), newCommit: sha(4)};
 const GM = {isGM: true};
-const mkStore = (init = {}) => { const data = {backupTokenGitlab: TOKEN, backupConfig: {repo: 'owner/priv', branch: 'world-backup'}, backupLast: {}, ...init}; return {data, get: k => data[k], set: async (k, v) => { data[k] = v; }}; };
+const mkStore = (init = {}) => { const data = {backupToken: TOKEN, backupConfig: {repo: 'owner/priv', branch: 'world-backup'}, backupLast: {}, ...init}; return {data, get: k => data[k], set: async (k, v) => { data[k] = v; }}; };
 const STATE = {schema_version: 'ag-factions-state-export/0.1', factions: [{id: 'FACTION-TEST-A', kind: 'faction', name: '[TEST] Guild A', group: {standing: {score: 4}}}], personal: [{actor_id: 'A1', actor_name: '[TEST] Hero', vow: null, vow_log: [], factions: []}]};
 const DEFS = {schema_version: 'ag-factions-source-export/0.4', definitions: [], note: 'x'};
 function mkGame(renown = {exportDefinitions: () => DEFS, exportState: () => STATE}, extra = {}) {
@@ -22,7 +21,22 @@ function mkGame(renown = {exportDefinitions: () => DEFS, exportState: () => STAT
   for (const k of Object.keys(modules)) if (modules[k] === undefined) delete modules[k];
   return {user: GM, world: {id: 'w'}, modules: new Map(Object.entries(modules)), items: list([]), journal: list([]), actors: list([]), tables: list([]), macros: list([])};
 }
-const fakeGitlab = ({isPrivate = true, defaultBranch = 'main'} = {}) => fakeGitlabWrite({visibility: isPrivate ? 'private' : 'public', defaultBranch});
+function fakeGithub({isPrivate = true, defaultBranch = 'main'} = {}) {
+  const calls = [];
+  const res = (status, body) => ({ok: status < 300, status, headers: {get: () => null}, text: async () => JSON.stringify(body), json: async () => body});
+  const fetch = async (url, opts = {}) => {
+    const p = decodeURIComponent(new URL(url).pathname), method = opts.method ?? 'GET';
+    calls.push({method, p, auth: opts.headers?.Authorization, body: opts.body ? JSON.parse(opts.body) : null});
+    if (method === 'GET' && p === '/repos/owner/priv') return res(200, {private: isPrivate, default_branch: defaultBranch});
+    if (method === 'GET' && p.includes('/git/ref/heads/world-backup')) return res(200, {object: {sha: H.commit}});
+    if (method === 'GET' && p.includes('/git/commits/')) return res(200, {tree: {sha: H.tree}});
+    if (method === 'POST' && p.endsWith('/git/trees')) return res(201, {sha: H.newTree});
+    if (method === 'POST' && p.endsWith('/git/commits')) return res(201, {sha: H.newCommit});
+    if (method === 'PATCH') return res(200, {});
+    return res(404, {});
+  };
+  return {fetch, calls, writes: () => calls.filter(c => c.method !== 'GET')};
+}
 
 test('standings.json is Renown\'s exportState byte for byte, in the play-state schema, not a content schema', () => {
   const p = bk.collectBackup(mkGame(), {selection: ['standings']});
@@ -64,31 +78,31 @@ test('exportState that throws (not a GM, say) is skipped without leaking its mes
 });
 
 test('unticked means untouched: a run without standings writes no standings path and removes nothing', async () => {
-  const g = mkGame(), gh = fakeGitlab();
+  const g = mkGame(), gh = fakeGithub();
   const plan = bk.collectBackup(g, {selection: ['factions']});
   const r = await bk.runBackup(g, {store: mkStore(), fetch: gh.fetch, plan});
   assert.equal(r.ok, true);
-  const tree = {tree: gh.committed()};
-  assert.equal(gh.commits().length, 1, 'one commit; earlier files on the branch stay (nothing is deleted)');
-  assert.deepEqual(tree.tree.map(t => t.path), ['world-backup/factions.json']);
-  assert.ok(tree.tree.every(t => t.content && t.action !== 'delete'));
+  const tree = gh.writes().find(c => /git\/trees$/.test(c.p));
+  assert.equal(tree.body.base_tree, H.tree);
+  assert.deepEqual(tree.body.tree.map(t => t.path), ['world-backup/factions.json']);
+  assert.ok(tree.body.tree.every(t => t.content && t.sha !== null));
 });
 
 test('standings go through the same write path: one commit with the standings content, private-repo and default-branch checks first', async () => {
-  const g = mkGame(), gh = fakeGitlab();
+  const g = mkGame(), gh = fakeGithub();
   const plan = bk.collectBackup(g, {selection: ['standings']});
   const r = await bk.runBackup(g, {store: mkStore(), fetch: gh.fetch, plan});
   assert.equal(r.ok, true);
-  const tree = {tree: gh.committed()};
-  assert.deepEqual(tree.tree.map(t => t.path), ['world-backup/standings.json']);
-  assert.equal(JSON.parse(tree.tree[0].content).schema_version, 'ag-factions-state-export/0.1');
-  assert.equal(new URL(gh.calls[0].url).pathname, '/api/v4/projects/owner%2Fpriv', 'the project is read before any write');
+  const tree = gh.writes().find(c => /git\/trees$/.test(c.p));
+  assert.deepEqual(tree.body.tree.map(t => t.path), ['world-backup/standings.json']);
+  assert.equal(JSON.parse(tree.body.tree[0].content).schema_version, 'ag-factions-state-export/0.1');
+  assert.equal(gh.calls[0].p, '/repos/owner/priv', 'the repository is read before any write');
   // A public repository: nothing is sent.
-  const pub = fakeGitlab({isPrivate: false});
+  const pub = fakeGithub({isPrivate: false});
   const refused = await bk.runBackup(g, {store: mkStore(), fetch: pub.fetch, plan});
   assert.equal(refused.ok, false); assert.equal(refused.kind, 'public'); assert.equal(pub.writes().length, 0);
   // The default branch: nothing is sent.
-  const dflt = fakeGitlab({defaultBranch: 'world-backup'});
+  const dflt = fakeGithub({defaultBranch: 'world-backup'});
   const refusedBranch = await bk.runBackup(g, {store: mkStore(), fetch: dflt.fetch, plan});
   assert.equal(refusedBranch.ok, false); assert.equal(refusedBranch.kind, 'default-branch'); assert.equal(dflt.writes().length, 0);
   // Players cannot back up at all.
@@ -96,7 +110,7 @@ test('standings go through the same write path: one commit with the standings co
 });
 
 test('the token is never in the plan, the result, the saved selection or any message', async () => {
-  const g = mkGame(), gh = fakeGitlab(), store = mkStore();
+  const g = mkGame(), gh = fakeGithub(), store = mkStore();
   const plan = bk.collectBackup(g, {selection: ['standings']});
   const r = await bk.runBackup(g, {store, fetch: gh.fetch, plan});
   assert.doesNotMatch(JSON.stringify({plan, r, selection: store.data.backupTypes, fields: confirmFields(plan, {repo: 'owner/priv', branch: 'world-backup'}, ['standings'])}), new RegExp(TOKEN));

@@ -107,9 +107,9 @@ Records: a GM-only Journal `[AG] Cinders — GM Records` (flag `registry`; each 
 
 Foundry or The Forge: **Add-on Modules → Install Module → Manifest URL**, paste
 
-`https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-cinders/module.json`
+`https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-cinders/module.json`
 
-and Install. Updates arrive through Check for Updates / Forge's update button. Every version from 2026-11-09 on is also kept on the [`releases` branch](https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/tree/releases) (folder `ashen-gate-cinders-v<version>`). Change history is in [CHANGELOG.md](CHANGELOG.md).
+and Install. Updates arrive through Check for Updates / Forge's update button. Every version from 2026-11-09 on is also kept on the [`releases` branch](https://github.com/robbmcgaw/ashen-gate-foundry/tree/releases) (folder `ashen-gate-cinders-v<version>`). Change history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Test players
 

@@ -36,7 +36,7 @@ adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; doe
 
 /** Skill Trees: perk-assigned nodes, private GM definitions, GM-side unlocks that add the perk Item to the sheet. */
 const MODULE='ashen-gate-skill-trees';
-const VERSION='0.29.4';
+const VERSION='0.29.5';
 const SOCKET=`module.${MODULE}`;
 const {ApplicationV2,HandlebarsApplicationMixin,DialogV2}=foundry.applications.api;
 const STORAGE_FLAG='privateStore';

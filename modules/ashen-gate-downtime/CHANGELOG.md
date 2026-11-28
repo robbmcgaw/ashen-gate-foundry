@@ -1,3 +1,7 @@
+## 0.7.1 — 2026-11-28
+
+Updates now come from GitHub again: the manifest and download addresses point at `github.com/robbmcgaw/ashen-gate-foundry` (GitLab is no longer used). Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.
+
 ## 0.7.0 — 2026-11-12
 
 - **Recipes come through the Profession Ledger's own public call.** Crafting's list of known recipes and Give recipe…'s list now use the Ledger's `recipeInfo` (Ledger 0.51.0 or later), asked as the player would see them: a draft or GM-only recipe never reaches a player. Downtime no longer reads General Manager's item data itself. With an older Ledger, Crafting takes free text and says to update the Ledger, and Give recipe… says the same.

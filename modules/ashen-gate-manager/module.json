@@ -2,7 +2,7 @@
   "id": "ashen-gate-manager",
   "title": "Ashen Gate | General Manager",
   "description": "GM-only import/library and optional module hub, Player Access dashboard, plus the appearance controller with separate GM and player choices. For Foundry V14.",
-  "version": "0.119.0",
+  "version": "0.120.0",
   "socket": true,
   "authors": [
     {
@@ -31,7 +31,7 @@
       "defersDockTo": "ag-dock/1"
     }
   },
-  "url": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry",
-  "manifest": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-manager/module.json",
-  "download": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/releases/ashen-gate-manager-v0.119.0/ashen-gate-manager.zip"
+  "url": "https://github.com/robbmcgaw/ashen-gate-foundry",
+  "manifest": "https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-manager/module.json",
+  "download": "https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/releases/ashen-gate-manager-v0.120.0/ashen-gate-manager.zip"
 }

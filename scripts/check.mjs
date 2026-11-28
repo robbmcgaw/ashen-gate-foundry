@@ -17,12 +17,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { runUiLint } from './ui-lint.mjs';
 import { locationsVersionCompare, relationshipProblems } from './version-rules.mjs';
 import { ownLookProblems } from './appearance-rules.mjs';
 
-const REPO_URL = 'https://gitlab.com/ashen-gate-group/ashen-gate-foundry';
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const RAW_URL = 'https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const modulesDir = path.join(root, 'modules');
 const wanted = process.argv.slice(2);
 const ids = fs.readdirSync(modulesDir).filter(id => !wanted.length || wanted.includes(id)).sort();
@@ -63,8 +64,8 @@ for (const id of ids) {
     for (const problem of ownLookProblems(manifest, readme)) fail(id, problem);
   }
   const expected = {
-    manifest: `${REPO_URL}/-/raw/main/modules/${id}/module.json`,
-    download: `${REPO_URL}/-/raw/releases/${id}-v${v}/${id}.zip`,
+    manifest: `${RAW_URL}/main/modules/${id}/module.json`,
+    download: `${RAW_URL}/releases/${id}-v${v}/${id}.zip`,
   };
   for (const [key, url] of Object.entries(expected)) {
     if (manifest[key] !== url) fail(id, `${key} should be ${url}`);

@@ -8,9 +8,9 @@
 // Usage: node scripts/ui-lint.mjs
 import fs from 'node:fs';
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const modulesDir = path.join(root, 'modules');
 const MANAGER = 'ashen-gate-manager';
 // Every skin stylesheet in styles/skins (not the -fonts sheets): skins may use px sizes and their own --agx-* tokens, like the kit.

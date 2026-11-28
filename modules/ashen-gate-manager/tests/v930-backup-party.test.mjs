@@ -1,19 +1,18 @@
-// 0.93.0: Back up world: party.json (players' character sheets, play state). Mocked Foundry globals and a mocked GitLab (fetch); synthetic [TEST] data only.
+// 0.93.0: Back up world: party.json (players' character sheets, play state). Mocked Foundry globals and a mocked GitHub (fetch); synthetic [TEST] data only.
 // Proves logic, not the live Forge dialog, real character sheets or a real commit.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as bk from '../scripts/world-backup.js';
-import {fakeGitlabWrite} from './fake-gitlab.mjs';
 import {plainText, PARTY_SCHEMA} from '../scripts/party-sheets.js';
 import {confirmHint, exportView} from '../scripts/backup-view.js';
 import { readFileSync as readManifestFile } from 'node:fs';
 const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
-const TOKEN = 'glpat-TESTBACKUP0123456789abcd';
+const TOKEN = 'github_pat_TESTBACKUP0123456789abcdef';
 const sha = n => String(n).padStart(40, '0');
 const H = {commit: sha(1), tree: sha(2), newTree: sha(3), newCommit: sha(4)};
-const mkStore = (init = {}) => { const data = {backupTokenGitlab: TOKEN, backupConfig: {repo: 'owner/priv', branch: 'world-backup'}, backupLast: {}, ...init}; return {data, get: k => data[k], set: async (k, v) => { data[k] = v; }}; };
+const mkStore = (init = {}) => { const data = {backupToken: TOKEN, backupConfig: {repo: 'owner/priv', branch: 'world-backup'}, backupLast: {}, ...init}; return {data, get: k => data[k], set: async (k, v) => { data[k] = v; }}; };
 const list = contents => ({contents, get: id => contents.find(x => x.id === id), [Symbol.iterator]: () => contents[Symbol.iterator]()});
 const item = (type, name, system = {}) => ({id: `i-${name}`, type, name, system});
 const users = [{id: 'gm1', name: '[TEST] GM', isGM: true}, {id: 'p1', name: '[TEST] Zed', isGM: false}, {id: 'p2', name: '[TEST] Amy', isGM: false}];
@@ -58,7 +57,22 @@ function mkGame({user = {isGM: true}, actors = ACTORS(), mods = {ledger: LEDGER(
   if (mods.trees) m.set('ashen-gate-skill-trees', {active: true, api: mods.trees});
   return {user, world: {id: 'w'}, users: {get: id => users.find(u => u.id === id)}, modules: m, actors: list(actors), items: list([]), journal: list([]), tables: list([]), macros: list([])};
 }
-const fakeGitlab = ({isPrivate = true, defaultBranch = 'main'} = {}) => fakeGitlabWrite({visibility: isPrivate ? 'private' : 'public', defaultBranch});
+function fakeGithub({isPrivate = true, defaultBranch = 'main'} = {}) {
+  const calls = [];
+  const res = (status, body) => ({ok: status < 300, status, headers: {get: () => null}, text: async () => JSON.stringify(body), json: async () => body});
+  const fetch = async (url, opts = {}) => {
+    const p = decodeURIComponent(new URL(url).pathname), method = opts.method ?? 'GET';
+    calls.push({method, p, auth: opts.headers?.Authorization, body: opts.body ? JSON.parse(opts.body) : null});
+    if (method === 'GET' && p === '/repos/owner/priv') return res(200, {private: isPrivate, default_branch: defaultBranch});
+    if (method === 'GET' && p.includes('/git/ref/heads/world-backup')) return res(200, {object: {sha: H.commit}});
+    if (method === 'GET' && p.includes('/git/commits/')) return res(200, {tree: {sha: H.tree}});
+    if (method === 'POST' && p.endsWith('/git/trees')) return res(201, {sha: H.newTree});
+    if (method === 'POST' && p.endsWith('/git/commits')) return res(201, {sha: H.newCommit});
+    if (method === 'PATCH') return res(200, {});
+    return res(404, {});
+  };
+  return {fetch, calls, writes: () => calls.filter(c => c.method !== 'GET')};
+}
 const party = (game = mkGame()) => { const p = bk.collectBackup(game, {selection: ['party']}); assert.equal(p.ok, true); return {plan: p, doc: JSON.parse(p.files[0].text)}; };
 
 test('party.json: path, own non-content schema, exact top-level shape, no timestamps', () => {
@@ -166,14 +180,14 @@ test('selection memory: party starts ticked for older saved choices, and an unti
 });
 
 test('unticked means untouched: a run without party writes no party path; ticked writes exactly one blob', async () => {
-  const g = mkGame(), gh = fakeGitlab(), store = mkStore();
+  const g = mkGame(), gh = fakeGithub(), store = mkStore();
   const without = bk.collectBackup(g, {selection: ['shops']});
   assert.ok(!without.files.some(f => f.path.endsWith('party.json')));
   const plan = bk.collectBackup(g, {selection: ['party']});
   const r = await bk.runBackup(g, {store, fetch: gh.fetch, plan});
   assert.equal(r.ok, true);
-  const tree = {tree: gh.committed()};
-  assert.equal(gh.commits().length, 1, 'one commit; earlier files on the branch stay (nothing is deleted)');
+  const tree = gh.writes().find(c => c.p.endsWith('/git/trees')).body;
+  assert.equal(tree.base_tree, H.tree);
   assert.deepEqual(tree.tree.map(t => t.path), ['world-backup/party.json']);
   assert.equal(tree.tree[0].content, plan.files[0].text);
   assert.ok(!gh.writes().some(c => c.method === 'DELETE'));
@@ -181,13 +195,13 @@ test('unticked means untouched: a run without party writes no party path; ticked
 
 test('safety: public repository and default branch are refused before any write; the token is never in output', async () => {
   const g = mkGame(), plan = bk.collectBackup(g, {selection: ['party']});
-  const pub = fakeGitlab({isPrivate: false});
+  const pub = fakeGithub({isPrivate: false});
   const r1 = await bk.runBackup(g, {store: mkStore(), fetch: pub.fetch, plan});
   assert.equal(r1.ok, false); assert.equal(r1.kind, 'public'); assert.equal(pub.writes().length, 0);
-  const def = fakeGitlab({defaultBranch: 'world-backup'});
+  const def = fakeGithub({defaultBranch: 'world-backup'});
   const r2 = await bk.runBackup(g, {store: mkStore(), fetch: def.fetch, plan});
   assert.equal(r2.ok, false); assert.equal(def.writes().length, 0);
-  const ok = fakeGitlab(), r3 = await bk.runBackup(g, {store: mkStore(), fetch: ok.fetch, plan});
+  const ok = fakeGithub(), r3 = await bk.runBackup(g, {store: mkStore(), fetch: ok.fetch, plan});
   assert.ok(!JSON.stringify(r1).includes(TOKEN) && !JSON.stringify(r2).includes(TOKEN) && !JSON.stringify(r3).includes(TOKEN));
   assert.ok(!plan.files[0].text.includes(TOKEN)); assert.ok(!JSON.stringify(plan.types).includes(TOKEN));
 });

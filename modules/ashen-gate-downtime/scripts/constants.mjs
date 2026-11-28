@@ -1,6 +1,6 @@
 /** Shared names for Ashen Gate | Downtime. Settings and flags live under the module id only. */
 export const MODULE_ID = 'ashen-gate-downtime';
-export const VERSION = '0.7.0';
+export const VERSION = '0.7.1';
 /** Public API contract other modules compare (never the module version). */
 export const CONTRACT = 'ag-downtime/1';
 /** The module's own import format (activity records); Manager does not import it. */

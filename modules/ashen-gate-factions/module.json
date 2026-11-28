@@ -2,7 +2,7 @@
   "id": "ashen-gate-factions",
   "title": "Ashen Gate | Renown",
   "description": "Renown (formerly Factions & Renown): group and per-character standing with factions and deities, with discovery, rewards and service requests. Foundry V14.",
-  "version": "0.30.3",
+  "version": "0.30.4",
   "authors": [
     {
       "name": "Ashen Gate project"
@@ -19,7 +19,7 @@
     "styles/module.css"
   ],
   "socket": true,
-  "url": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry",
-  "manifest": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/main/modules/ashen-gate-factions/module.json",
-  "download": "https://gitlab.com/ashen-gate-group/ashen-gate-foundry/-/raw/releases/ashen-gate-factions-v0.30.3/ashen-gate-factions.zip"
+  "url": "https://github.com/robbmcgaw/ashen-gate-foundry",
+  "manifest": "https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-factions/module.json",
+  "download": "https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/releases/ashen-gate-factions-v0.30.4/ashen-gate-factions.zip"
 }

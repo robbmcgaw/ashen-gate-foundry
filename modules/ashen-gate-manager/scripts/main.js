@@ -73,7 +73,7 @@ import {readSyncInput, joinSyncInputs} from './sync-load.js';
 import {syncView} from './sync-view.js';
 import {replacementText} from './kept-edits.js';
 import {staleAfterPull, activeStale, staleNotice, STALE_PULL_HINT, STALE_REFUSAL} from './sync-stale.js';
-import * as github from './pack-pull.js';  // the GitLab pull (named github before 0.118.0; GitLab only since)
+import * as github from './pack-pull.js';
 import {updateSummary, cleanToken, tokenProblem} from './pack-paths.js';
 import {pullView, rowsTable, defaultSelection} from './pull-view.js';
 import * as backup from './world-backup.js';
@@ -423,13 +423,13 @@ const MANAGER_HELP=['<p><strong>General Manager</strong> brings Ashen Gate conte
     '<strong>Links that cannot bind:</strong> when a record needs another record the Sync does not write, the preview notes say so and a failed link names the reason. Fix that record and run the same Sync again.',
     'A recipe shows one requirement: <em>Workstation</em>, <em>Tools</em> (any one of them) or <em>Tools: Profession default</em>.'
   ]),
-  helpSec('Pull from GitLab',[
-    'On Import, above the sync switch. Enter the project (group/project), the branch and the folder or manifest file of the pack, and paste a read-only token (a GitLab token with the read_api scope).',
+  helpSec('Pull from GitHub',[
+    'On Import, above the sync switch. Enter the repository (owner/name), the branch and the folder or manifest file of the pack, and paste a read-only token (a GitHub fine-grained token for that one repository with Contents set to Read-only).',
     '<em>Find packs</em>, tick the packs, then <em>Pull selected packs</em>. Pulled files go to Sync from package for its full preview (or to the normal import); nothing changes before you confirm.',
     'Once saved, the settings show as one line; <em>Change settings</em> opens them again. <em>Remove token…</em> deletes the token. <em>Check for updates</em> says whether the files changed since your last pull.',
     'Pulling again does not replace the files Sync already holds: press <em>Preview in Sync from package</em> again to load the new pull.',
     'If any file cannot be read, nothing is sent on. A folder with no manifest is offered as a pack of its JSON files in name order, unticked. Gathering node files are left for the Profession Ledger’s own import.',
-    'The token is kept on this device only, is never saved in the world or shown to players, and is sent to GitLab only.'
+    'The token is kept on this device only, is never saved in the world or shown to players, and is sent to GitHub only.'
   ]),
   helpSec('Items: find a record',[
     'Sub-tabs: <em>Browse</em> (world documents, Ashen Gate records from every module and, after <em>Load compendiums</em>, compendium indexes), <em>Records</em> (Manager-imported records), <em>Folders</em>, <em>Core links</em>, <em>Checks</em>, <em>Assets</em> and <em>Export</em>.',
@@ -468,11 +468,11 @@ const MANAGER_HELP=['<p><strong>General Manager</strong> brings Ashen Gate conte
   ]),
   helpSec('Items: Export and back up',[
     '<em>Back up world now…</em> is the main safety copy. <em>Export edited records…</em> saves one file of just your edits for the content pack (tick records under Records first to export only those).',
-    '<strong>Back up world to GitLab:</strong> copies your content to a branch of a private GitLab project. The confirmation has one tick box per type and writes only the ones you tick: edited Items, Journals, Actors, Roll Tables and Macros; Locations; Quests, Orders and Contracts; Factions and deities; Shops; Renown standings and claims; Portrait and token art; Party characters; Skill Trees layouts and progress; Cinders instances and Strain; Profession Ledger state; Headquarters state.',
+    '<strong>Back up world to GitHub:</strong> copies your content to a branch of a private GitHub repository. The confirmation has one tick box per type and writes only the ones you tick: edited Items, Journals, Actors, Roll Tables and Macros; Locations; Quests, Orders and Contracts; Factions and deities; Shops; Renown standings and claims; Portrait and token art; Party characters; Skill Trees layouts and progress; Cinders instances and Strain; Profession Ledger state; Headquarters state.',
     'All are ticked the first time; this device remembers your last choice. A type you leave unticked is not written and not removed: its earlier file stays on the branch.',
     'A module that is missing, inactive or too old to offer its export is not offered, and the dialog says why. Quest progress is not included, and a backup changes nothing in your world.',
-    'GitLab is asked first whether the project is private; a public project or the default branch is refused.',
-    'Set the repository, branch (default <em>world-backup</em>, created if missing) and token in <em>GM Setup &gt; General &gt; World backup</em>; <em>Clear token…</em> removes the token. Make the token on GitLab: Preferences, Access tokens, Generate token (Legacy token), with the api scope; its account needs at least the Developer role.'
+    'GitHub is asked first whether the repository is private; a public repository or the default branch is refused.',
+    'Set the repository, branch (default <em>world-backup</em>, created if missing) and token in <em>GM Setup &gt; General &gt; World backup</em>; <em>Clear token…</em> removes the token. Make the token on GitHub: a fine-grained personal access token for the backup repository only, with Contents set to Read and write.'
   ]),
   helpSec('Modules',[
     'Each Ashen Gate module shows whether its player window is <em>On for players</em> or <em>Off for players</em>.',
@@ -536,7 +536,7 @@ const MANAGER_HELP=['<p><strong>General Manager</strong> brings Ashen Gate conte
     '<strong>Related lists:</strong> an Item whose refs point at a person, a handout or a quest, order or contract ends with a short <em>Related</em> list (up to 5 links). Import and Sync keep it up to date; gear, materials, recipes, shops and locations get none, and an Item you edited is left alone. Players see only the links they may open.',
     '<strong>Package authoring:</strong> templates (<code>templates</code> + <code>template_ref</code>) compile on load. Folder destinations use <code>foundry.folder_path</code>, for example <code>Ashen Gate/Professions/Recipes</code>. Explicit links use an <code>[[AGREF:…|Label]]</code> marker. A record replaces an old one with <code>supersedes</code>. An Item activity links to its effect with <code>effects: [{"eff_id": …}]</code>; Manager points it at the live effect on every import and sync, and warns about one it cannot find.',
     '<strong>Developer Tools:</strong> <em>Load example package</em> puts the demonstration on the Import tab for a dry run; nothing changes until you Import. The Adopt &amp; tag review export includes all tagged world Items (rules, effects and module flags; no Actors or macros) and is unreviewed until reconciled for the repo. Check copyright and hidden GM details before you upload.',
-    '<strong>Backup files</strong> on the GitLab branch (a backup sends only the files that changed, in one commit): <em>Edited Items, Journals, Actors, Roll Tables and Macros</em> (<code>manager-edits.json</code>, the same bundle as Export edited records, including records made by hand), <em>Locations</em> (<code>locations.json</code>), <em>Quests, Orders and Contracts</em> (<code>quests.json</code>), <em>Factions and deities</em> (<code>factions.json</code>, definitions only), <em>Shops</em> (<code>shops.json</code>), <em>Portrait and token art</em> (<code>art.json</code>, <code>ag-art-export/0.1</code>: image paths, token size and ring on imported documents, only where they differ from the record; no images, scene tokens or player characters).',
+    '<strong>Backup files</strong> on the GitHub branch (one commit holds every file of a backup): <em>Edited Items, Journals, Actors, Roll Tables and Macros</em> (<code>manager-edits.json</code>, the same bundle as Export edited records, including records made by hand), <em>Locations</em> (<code>locations.json</code>), <em>Quests, Orders and Contracts</em> (<code>quests.json</code>), <em>Factions and deities</em> (<code>factions.json</code>, definitions only), <em>Shops</em> (<code>shops.json</code>), <em>Portrait and token art</em> (<code>art.json</code>, <code>ag-art-export/0.1</code>: image paths, token size and ring on imported documents, only where they differ from the record; no images, scene tokens or player characters).',
     '<strong>Play state, not content:</strong> <em>Renown standings and claims</em> (<code>standings.json</code>, <code>ag-factions-state-export/0.1</code>), <em>Party characters</em> (<code>party.json</code>, <code>ag-party-sheets-export/0.1</code>: a slim copy of each player-owned character sheet, with Ledger professions, Cinders and Skill Trees points when those modules are active; no biography, notes or effects), <em>Skill Trees layouts and progress</em> (<code>skill-trees.json</code>, <code>ag-skill-trees-state-export/0.1</code>), <em>Cinders instances and Strain</em> (<code>cinders.json</code>, <code>ag-cinders-state-export/0.1</code>), <em>Profession Ledger state</em> (<code>ledger.json</code>, <code>ag-ledger-state-export/0.1</code>) and <em>Headquarters state</em> (<code>headquarters.json</code>, <code>ag-headquarters-state-export/0.1</code>). Each module state is that module’s own GM-only export, and is play state too.',
     '<strong>People:</strong> the NPC Codex is now Codex &gt; People (Ashen Gate | Codex), with your reveals copied across. Manager’s old codex API still answers macros by forwarding to Codex, and says so when Codex is off.',
     '<strong>Dock module:</strong> while Ashen Gate | Dock is on, it draws the docks and everything players see on their own screen, and Manager stops drawing them. Nothing was removed. Your saved choices are kept; turn the Dock module off and Manager’s controls and docks return.',
@@ -600,7 +600,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     this.previewShown = PREVIEW_PAGE;
     // 0.56.0 Sync from package: off by default; its files, preview and progress live here, apart from the normal import.
     this.sync = {on:false, inputs:[], githubStale:null, set:null, plan:null, deleteUnscoped:false, overwriteEdited:false, replaceArt:false, recreateTypeChange:false, updateActors:false, archiveMissing:false, updateExternal:false, phrase:'', progress:null, stopping:false, abort:null, result:null, message:'Choose the package files, then press Preview sync. Nothing in your world changes before you confirm.'};
-    // 0.59.0 Pull (GitLab since 0.118.0): the form draft, the packs found and the last pull. The token is never kept here beyond what is typed.
+    // 0.59.0 Pull from GitHub: the form draft, the packs found and the last pull. The token is never kept here beyond what is typed.
     this.gh = {draft:null, dirty:false, editing:false, packs:[], selected:[], rows:[], progress:null, message:null, update:null, pulled:null, abort:null, stopping:false};
     this.uploadZipArtwork = true;
     this.packageSource = null;
@@ -4014,7 +4014,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
     }
     await this.render();
   }
-  // ---------- Back up world to GitLab (0.86.0; GitLab only since 0.118.0) ----------
+  // ---------- Back up world to GitHub (0.86.0; GitHub only again since 0.120.0) ----------
   // The write token lives in a client-scope setting and is read only inside world-backup.js; this window never holds it beyond what the GM types.
   #backupSettingsHtml() {
     if(!game.user?.isGM)return '';
@@ -4029,7 +4029,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
     return backupExportView({target,busy:this.busy,lastLabel:at?backup.relativeLabel(at):'',message:this.backupMessage??null});
   }
   async #backupTokenClear() {
-    const yes=await confirmDanger('Clear the GitLab backup token from this device? Backing up stops working here until you save a token again. The token itself stays valid on GitLab: delete it there too if you no longer want it to exist.',{title:'Clear backup token?',yes:'Clear token'});
+    const yes=await confirmDanger('Clear the backup token from this device? Backing up stops working here until you save a token again. The token itself stays valid on GitHub: delete it there too if you no longer want it to exist.',{title:'Clear backup token?',yes:'Clear token'});
     if(!yes)return;
     const r=await backup.clearBackupToken(game.user,{store:this.#ghStore()});
     this.setupMessage=r.message;toast(r.message,!r.ok);await this.render();
@@ -4048,7 +4048,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
       const everything=backup.collectBackup(game);
       if(!everything.ok){say('danger',everything.message);return;}
       const shown=new Set(everything.types.filter(t=>t.available).map(t=>t.id));
-      const form=await formDialog('Back up world to GitLab',backupConfirmFields(everything,target.config,remembered),{ok:'Back up'});
+      const form=await formDialog('Back up world to GitHub',backupConfirmFields(everything,target.config,remembered),{ok:'Back up'});
       if(!form)return;
       const picked=Array.isArray(form.types)?form.types.filter(id=>shown.has(id)):[];
       if(!picked.length){say('danger','Tick at least one type to back up. Nothing was sent.');return;}
@@ -4056,7 +4056,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
       await backup.saveBackupSelection(game.user,{store,selection:[...picked,...remembered.filter(id=>!shown.has(id))]});
       const plan=backup.collectBackup(game,{selection:picked});
       if(!plan.ok){say('danger',plan.message);return;}
-      this.busy=true;this.backupMessage={tone:'info',text:'Backing up to GitLab…'};await this.render();
+      this.busy=true;this.backupMessage={tone:'info',text:'Backing up to GitHub…'};await this.render();
       const r=await backup.runBackup(game,{store,plan});
       if(r.ok)say(r.unchanged?'info':'ok',r.message,r.commitUrl??null);else say('danger',r.message);
     } catch(error){say('danger',String(error?.message??error));}
@@ -4071,7 +4071,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
     if(out.saved.includes('core sources'))this.clPreview=null;
     await this.render();
   }
-  // ---------- Pull from GitLab (0.59.0; GitLab only since 0.118.0) ----------
+  // ---------- Pull from GitHub (0.59.0; GitHub only again since 0.120.0) ----------
   // The token lives in a client-scope setting and is read only inside pack-pull.js; this window never holds it beyond what the GM types.
   #ghStore() { return {get:name=>game.settings.get(MODULE_ID,name),set:(name,value)=>game.settings.set(MODULE_ID,name,value)}; }
   #ghDraft() {
@@ -4083,7 +4083,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
   }
   #ghHtml_state() {
     const g=this.gh, store=this.#ghStore(), status=github.tokenStatus(game.user,{store});
-    // 0.118.0: with a saved project and token the settings fold into one line (Change settings opens them).
+    // 0.118.0: with a saved repository and token the settings fold into one line (Change settings opens them).
     const configured=status.saved&&Boolean(github.loadConfig(game.user,{store}).config?.repo);
     return {draft:this.#ghDraft(),dirty:g.dirty,configured,editing:g.editing||!configured,token:{saved:status.saved,masked:status.masked},packs:g.packs,selected:g.selected,busy:this.busy,stopping:g.stopping,
       rows:g.rows,progress:g.progress,message:g.message,update:g.update,pulled:g.pulled,syncOn:this.sync.on};
@@ -4144,7 +4144,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
     if(!saved.ok)return saved;
     d.repo=saved.config.repo;d.branch=saved.config.branch;d.paths=saved.config.paths.join('\n');
     if(JSON.stringify(before)!==JSON.stringify(saved.config)) Object.assign(this.gh,{packs:[],selected:[],rows:[],pulled:null,update:null});
-    // A token is saved only when the pasted text is a token AND GitLab accepts it for this project.
+    // A token is saved only when the pasted text is a token AND GitHub accepts it for this repository.
     let tokenNote='';
     if(cleanToken(d.token)) {
       const t=await github.saveToken(game.user,{store,token:d.token,config:verify?saved.config:undefined});
@@ -4157,17 +4157,17 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
     return {ok:true,config:saved.config,tokenNote};
   }
   async #ghSave() {
-    this.busy=true;this.gh.message={tone:'info',text:`Checking the token with GitLab\u2026`};await this.render();
+    this.busy=true;this.gh.message={tone:'info',text:'Checking the token with GitHub\u2026'};await this.render();
     let r;
     try { r=await this.#ghCommit(); } finally { this.busy=false; }
     const has=github.tokenStatus(game.user,{store:this.#ghStore()}).saved;
-    if(r.ok&&has)this.gh.editing=false;  // 0.118.0: saved project and token fold back into the summary line
+    if(r.ok&&has)this.gh.editing=false;  // 0.118.0: saved repository and token fold back into the summary line
     this.gh.message=r.ok?{tone:'ok',text:r.tokenNote?`Settings saved. ${r.tokenNote}`:has?'Settings saved. The token already saved on this device was not changed.':'Settings saved. There is no token yet: paste one and press Save settings.'}
       :{tone:'danger',text:r.message};
     await this.render();
   }
   async #ghRemoveToken() {
-    const yes=await confirmDanger('Remove the GitLab token from this device? Pulling from GitLab stops working here until you save a token again. The token itself stays valid on GitLab: delete it there too if you no longer want it to exist.',{title:'Remove token?',yes:'Remove token'});
+    const yes=await confirmDanger('Remove the GitHub token from this device? Pulling from GitHub stops working here until you save a token again. The token itself stays valid on GitHub: delete it there too if you no longer want it to exist.',{title:'Remove token?',yes:'Remove token'});
     if(!yes)return;
     const r=await github.removeToken(game.user,{store:this.#ghStore()});
     this.gh.message={tone:r.ok?'info':'danger',text:r.message};
@@ -4177,7 +4177,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
   async #ghWork(job) {
     const committed=await this.#ghCommit();
     if(!committed.ok) { this.gh.message={tone:'danger',text:committed.message};await this.render();return; }
-    if(!github.tokenStatus(game.user,{store:this.#ghStore()}).saved) { this.gh.message={tone:'danger',text:`Paste a GitLab token first (see Token above).`};await this.render();return; }
+    if(!github.tokenStatus(game.user,{store:this.#ghStore()}).saved) { this.gh.message={tone:'danger',text:'Paste a GitHub token first (see Token above).'};await this.render();return; }
     const controller=new AbortController();
     Object.assign(this.gh,{abort:controller,stopping:false,message:null});
     this.busy=true;await this.render();
@@ -4259,7 +4259,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
     this.sync.githubStale=null;
     this.sync.on=true;
     this.sync.keptUse={};
-    this.#syncDrop(`Files pulled from GitLab. Review the preview below; nothing in your world changes until you confirm.`);
+    this.#syncDrop(`Files pulled from GitHub. Review the preview below; nothing in your world changes until you confirm.`);
     this.gh.message={tone:'info',text:`${inputs.length} file${inputs.length===1?'':'s'} sent to Sync from package.`};
     await this.#syncPreview();
   }
@@ -4272,9 +4272,9 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
     sortBundleFiles(files,files.map(f=>f.filename.split('/').at(-1)));
     this.#clearLoaded('');
     this.zipMedia=new Map();
-    this.zipBundle={source:'GitLab',files,skipped:inputs.flatMap(i=>i.skipped),assets:new Map(),duplicateArt:[],picked:new Set(files.map(f=>f.filename)),queue:null,current:null,outcome:new Map(),
+    this.zipBundle={source:'GitHub',files,skipped:inputs.flatMap(i=>i.skipped),assets:new Map(),duplicateArt:[],picked:new Set(files.map(f=>f.filename)),queue:null,current:null,outcome:new Map(),
       auto:false,autoUpdates:false,autoRunning:false,stopRequested:false,paused:null,summary:new Map()};
-    this.message=`GitLab: ${bundleSummary(this.zipBundle)} Tick the files to import, then press Import selected files. Nothing in your world has changed.`;
+    this.message=`GitHub: ${bundleSummary(this.zipBundle)} Tick the files to import, then press Import selected files. Nothing in your world has changed.`;
     this.gh.message={tone:'info',text:'The files are listed under ZIP contents in the normal import.'};
     this.tab='import';await this.render();
   }
@@ -5090,18 +5090,18 @@ Hooks.once("init",()=>{
   Hooks.on?.("preUpdateSetting",(setting,_change,_options,userId)=>guardTestPlayersWrite(setting,userId,game)?undefined:false);
   // 0.45.0: one-time folder renames already run in this world ({cinderPowers:true}).
   // 0.45.0: Import tab folds and message drawer, per device (presentation only).
-  // 0.59.0 Pull (GitLab only since 0.118.0). All CLIENT scope on purpose: a world setting is readable by every connected player,
-  // and the token (and the name of a private project) must stay in this browser. The stored ids are kept from the GitHub days.
-  game.settings.register(MODULE_ID,github.PULL_SETTINGS.token,{name:"GitLab pull token (this device only)",scope:"client",config:false,type:String,default:""});
+  // 0.59.0 Pull from GitHub. All CLIENT scope on purpose: a world setting is readable by every connected player,
+  // and the token (and the name of a private repository) must stay in this browser.
+  game.settings.register(MODULE_ID,github.PULL_SETTINGS.token,{name:"GitHub pull token (this device only)",scope:"client",config:false,type:String,default:""});
   game.settings.register(MODULE_ID,github.PULL_SETTINGS.config,{name:"Pull settings",scope:"client",config:false,type:Object,default:{}});
   game.settings.register(MODULE_ID,github.PULL_SETTINGS.state,{name:"Last pull",scope:"client",config:false,type:Object,default:{}});
-  game.settings.register(MODULE_ID,backup.BACKUP_SETTINGS.token,{name:"GitLab backup token (this device only)",scope:"client",config:false,type:String,default:""});
-  game.settings.register(MODULE_ID,backup.BACKUP_SETTINGS.config,{name:"World backup project and branch",scope:"client",config:false,type:Object,default:{}});
+  game.settings.register(MODULE_ID,backup.BACKUP_SETTINGS.token,{name:"GitHub backup token (this device only)",scope:"client",config:false,type:String,default:""});
+  game.settings.register(MODULE_ID,backup.BACKUP_SETTINGS.config,{name:"World backup repository and branch",scope:"client",config:false,type:Object,default:{}});
   game.settings.register(MODULE_ID,backup.BACKUP_SETTINGS.types,{name:"World backup: types ticked last time",scope:"client",config:false,type:Object,default:{}});
   game.settings.register(MODULE_ID,backup.BACKUP_SETTINGS.last,{name:"World backup last run",scope:"client",config:false,type:Object,default:{}});
-  // 0.118.0: the old GitHub tokens stay registered only so they can be cleared from this device at startup (GM).
-  game.settings.register(MODULE_ID,github.PULL_SETTINGS.oldGithubToken,{name:"Old GitHub token (cleared)",scope:"client",config:false,type:String,default:""});
-  game.settings.register(MODULE_ID,backup.BACKUP_SETTINGS.oldGithubToken,{name:"Old GitHub backup token (cleared)",scope:"client",config:false,type:String,default:""});
+  // 0.120.0: the GitLab tokens of 0.116.0 to 0.119.0 stay registered only so they can be cleared from this device at startup (GM).
+  game.settings.register(MODULE_ID,github.PULL_SETTINGS.oldGitlabToken,{name:"Old GitLab token (cleared)",scope:"client",config:false,type:String,default:""});
+  game.settings.register(MODULE_ID,backup.BACKUP_SETTINGS.oldGitlabToken,{name:"Old GitLab backup token (cleared)",scope:"client",config:false,type:String,default:""});
   game.settings.register(MODULE_ID,LAYOUT_SETTING,{name:"Import tab layout",scope:"client",config:false,type:Object,default:{}});
   game.settings.register(MODULE_ID,FOLDER_RENAMES_SETTING,{name:"Folder renames",scope:"world",config:false,type:Object,default:{}});
   // 0.47.0: Items → Checks → Improve icons keeps its last run here for one-step Undo ({at, applied:[{uuid, before, after}]}).
@@ -5132,9 +5132,9 @@ function refreshForTestPlayers() {
   try{globalThis.ui?.actors?.render?.();}catch(error){console.warn(`[${MODULE_ID}] Could not redraw the Actors launchers`,error);}
 }
 Hooks.once("ready",()=>{
-  // 0.118.0: GitHub is no longer used; any GitHub token left on this device is removed (GM, once; never sent anywhere).
+  // 0.120.0: GitLab is no longer used; any GitLab token left on this device is removed (GM, once; never sent anywhere).
   if(game.user?.isGM) { const store={get:n=>game.settings.get(MODULE_ID,n),set:(n,v)=>game.settings.set(MODULE_ID,n,v)};
-    void github.clearOldGithubToken(game.user,{store});void backup.clearOldGithubBackupToken(game.user,{store}); }
+    void github.clearOldGitlabToken(game.user,{store});void backup.clearOldGitlabBackupToken(game.user,{store}); }
   // 0.103.0: add any Blight weather whose shader classes were not available at init.
   try{registerBlightWeather(blightWeatherEnv);}catch{/* fails soft */}
   // 0.99.0: a change to the system's reduced-motion preference redraws a Blight weather effect on the viewed scene.

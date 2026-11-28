@@ -1,3 +1,9 @@
+## 0.120.0 — 2026-11-28
+
+**Pull and Back up world use GitHub again.** The section on the Import tab is **Pull from GitHub** and the Export action is **Back up world to GitHub**; GitLab is no longer used and nothing is sent there. Enter the repository as `owner/name`. A campaign repository saved under its GitLab name (`ashen-gate-group/ashen-gate-supplement`) reads as its GitHub home `robbmcgaw/ashen-gate-supplement`, and the backup repository defaults to it. Tokens are GitHub fine-grained personal access tokens made for that one repository: Contents set to Read-only to pull, Contents set to Read and write to back up. Each is kept on this device only and sent to `api.github.com` only. **Each device needs its tokens pasted in once:** a GitLab token still saved on a device is cleared the first time a GM opens the world and is never used. The first Check for updates after this says nothing has been pulled yet; pull once and it compares as before. A backup is still one commit to a private repository, never to the default branch; it now writes every ticked file in that commit, and a backup where nothing changed makes no commit. The tidier Pull section of 0.118.0 (settings folded into one line once saved) stays.
+
+Updates now come from GitHub again: the manifest and download addresses point at `github.com/robbmcgaw/ashen-gate-foundry` (GitLab is no longer used). Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.
+
 ## 0.119.0 — 2026-11-12
 
 - **The original look is the default again, for everyone.** Standard (warm gold on charcoal, the look from before the skins) now stays dark under **Match system**, like the original, which had no light mode; only choosing **Light** gives its parchment look. Other skins still follow the computer.
