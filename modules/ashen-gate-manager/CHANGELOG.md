@@ -1,6 +1,7 @@
 ## 0.121.0 — 2026-12-06
 
 - **Help is easier to find your way around.** Each topic is a fold you can open or close, the topics for the tab you are on open by themselves, and a **Search help** box at the top shows only the topics that mention what you type (shared kit 2.7.0).
+- **The docks come from the Dock module only.** General Manager's own player dock, GM dock and player-screen tools (sidebar tabs, scene controls, collapse, launcher hiding) are removed, with GM Setup's *Player Dock* and *GM Dock* sub-tabs. *Ashen Gate | Dock* draws all of it and its settings are in **Modules → Player Dock / GM Dock**. Without the Dock module the Modules tab says to turn it on. Your saved dock choices are kept (the Dock can still copy them); about 2,000 lines of duplicate code are gone.
 - The module now tells Foundry it is made for dnd5e 6 (tested on 6.0.6) and verified on Foundry V14, with no upper limit, so a future Foundry version shows the usual "not verified" note instead of being refused.
 
 ## 0.120.0 — 2026-11-28

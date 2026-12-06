@@ -24,8 +24,7 @@
     "styles/manager.css",
     "styles/chat.css",
     "styles/pause.css",
-    "styles/pause-glow.css",
-    "styles/player-dock.css"
+    "styles/pause-glow.css"
   ],
   "flags": {
     "ashen-gate": {

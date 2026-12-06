@@ -25,7 +25,7 @@ test('hosting needs the Dock on, ag-dock-setup/1, mount and registerHost; Dock 0
   assert.equal(dockSetup(null), null);
 });
 
-test('Dock absent or not hostable: the Modules tab renders exactly the markup it always had', () => {
+test('Dock absent or not hostable: the Modules tab has its two sections and a notice about the Dock, with no sub-tabs', () => {
   const tpl = read('../templates/manager.hbs');
   for (const render of [withoutDock, withDock]) {
     const out = render(tpl);
@@ -34,6 +34,9 @@ test('Dock absent or not hostable: the Modules tab renders exactly the markup it
   }
   const modules = withoutDock(tpl); const at = modules.lastIndexOf('{{#if modulesActive}}', modules.indexOf('agmanager-presession')); assert.ok(at > 0);
   assert.doesNotMatch(modules.slice(at, modules.indexOf('{{#if scenesActive}}', at)), /agm-subpanel/, 'no extra wrapper element when nothing is hosted');
+  // 0.121.0: General Manager draws no dock of its own, so the Modules tab says where the docks come from.
+  assert.match(withoutDock(tpl), /data-agm-dock-notice[\s\S]*Turn it on in Manage Modules/);
+  assert.doesNotMatch(withoutDock(tpl), /dock-open-settings/);
 });
 
 test('Dock hosted: sub-tabs row, today\'s two sections in the first panel, a host container in the active Dock panel, and GM Setup points to the Modules area', () => {
@@ -43,15 +46,15 @@ test('Dock hosted: sub-tabs row, today\'s two sections in the first panel, a hos
   assert.match(modules, /\{\{\{modulesPanels\.player\}\}\}[^>]*>\{\{#if modulesDockOnPlayer\}\}<div data-agm-dock-host><\/div>\{\{\/if\}\}/);
   assert.match(modules, /\{\{\{modulesPanels\.gm\}\}\}[^>]*>\{\{#if modulesDockOnGm\}\}<div data-agm-dock-host><\/div>\{\{\/if\}\}/);
   assert.ok(!out.includes('{{{setupPanels.screen}}}') && !out.includes('{{{setupPanels.gmdock}}}'), 'hosted: GM Setup has no Player Dock or GM Dock panel');
-  assert.doesNotMatch(out, /dock-open-settings|Managed by the Dock module|data-ag-setup-screen=|data-ag-setup-gmdock|gmdock-customize/);
+  assert.doesNotMatch(out, /dock-open-settings|data-agm-dock-notice|Managed by the Dock module|data-ag-setup-screen=|data-ag-setup-gmdock|gmdock-customize/);
   const general = out.slice(out.indexOf('{{{setupPanels.general}}}'), out.indexOf('{{{setupPanels.sources}}}'));
   assert.match(general, /data-ag-setup-handouts-only/, 'the directory filters stay, in General');
   assert.ok((out.match(/data-agm-dock-host/g) ?? []).length === 2, 'one container per panel, filled for the active one only');
 });
 
-test('Dock 0.1.0 (not hostable): GM Setup keeps the Open Dock settings button', () => {
+test('Dock 0.1.0 (not hostable): the Modules tab offers the Open Dock settings button', () => {
   const out = withDock(read('../templates/manager.hbs'));
-  assert.equal((out.match(/data-ag-action="dock-open-settings"/g) ?? []).length, 2); assert.doesNotMatch(out, /data-ag-goto-tab="modules:(player|gm)"/);
+  assert.equal((out.match(/data-ag-action="dock-open-settings"/g) ?? []).length, 1); assert.doesNotMatch(out, /data-ag-goto-tab="modules:(player|gm)"/);
 });
 
 test('wiring: render detaches the form first and attaches it after; leaving asks; the host is registered; the sub-tab click is handled without a re-render', () => {

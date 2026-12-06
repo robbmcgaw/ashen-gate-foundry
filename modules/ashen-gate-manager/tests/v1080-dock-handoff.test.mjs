@@ -8,8 +8,7 @@ import {dockOwnsChrome, dockApi, openDockSettings, DOCK_MODULE_ID, DOCK_CONTRACT
 import {withDock, withoutDock} from './helpers-dock.mjs';
 import {readGmSetupForm, saveGmSetup} from '../scripts/gm-setup.js';
 import {PLAYER_SCREEN_FLAGS, registerAppearanceSettings, createAppearanceController} from '../scripts/appearance.js';
-import {registerGmDockSettings} from '../scripts/gm-dock.js';
-import {applyPlayerDock} from '../scripts/player-dock.js';
+import {registerGmDockSettings} from '../scripts/gm-dock-settings.js';
 import { readFileSync as readManifestFile } from 'node:fs';
 const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
@@ -57,53 +56,6 @@ test('manifest handshake: when the Dock ships in this checkout, each side declar
   assert.equal(JSON.parse(read('../module.json')).flags['ashen-gate'].defersDockTo, d.flags['ashen-gate-dock'].provides[0], 'the Dock recognises Manager\'s');
 });
 
-test('wiring: with the Dock on, every dock and chrome install is skipped; the directory filters are not; decided once at ready', () => {
-  const main = read('../scripts/main.js');
-  const ready = main.slice(main.indexOf('dockOwns=dockOwnsChrome(game);'));
-  const open = ready.indexOf('if(!dockOwns){'), close = ready.indexOf('\n  }\n', open);
-  assert.ok(open > 0 && close > open);
-  const inside = ready.slice(open, close), outside = ready.slice(close);
-  for (const name of ['migrateSidebarTabs', 'installSidebarTabHider', 'sceneControlHider?.attach', 'startSidebarCollapsed', 'installSidebarIdleCollapse', 'installPlayerDock', 'installGmDock']) {
-    assert.ok(inside.includes(name), `${name} is inside the Dock-off block`); assert.ok(!outside.includes(`${name}(`) || name === 'sceneControlHider?.attach', `${name} not repeated outside`);
-  }
-  assert.ok(outside.includes('installDirectoryFilter({'), 'the directory filters stay');
-  assert.equal((main.match(/dockOwns=dockOwnsChrome\(game\)/g) ?? []).length, 1);
-  assert.match(main, /if\(dockOwns\)return openDockSettings\(game,\{tab:'gm'\}\);return openGmDockCustomizer\(\)/, 'gmDock.customize forwards while the Dock is on');
-  assert.match(main, /case "dock-open-settings":/);
-});
-
-test('every setting key is still registered with the same name and scope (no data change, rollback keeps its values)', () => {
-  const regs = [];
-  const g = {settings: {register: (ns, key, cfg) => regs.push([key, cfg.scope])}};
-  registerAppearanceSettings({game: g, namespace: 'ashen-gate-manager'}); registerGmDockSettings({game: g, namespace: 'ashen-gate-manager'});
-  const keys = Object.fromEntries(regs);
-  for (const k of ['playerDock', 'playerDockCorner', 'dockSceneControls', 'hidePlayerSceneTools', 'hidePlayersList', 'collapsePlayerSidebar', 'autoCollapseSeconds', 'pullSceneNavigationLeft', 'hideLaunchersWithDock', 'playerSidebarTabs', 'hideJournalsTab', 'hideCompendiumsTab', 'chatOnlySidebar', 'moveSceneNavigation', 'playerHandoutsOnly', 'playersFolderOnly']) assert.equal(keys[k], 'world', k);
-  assert.equal(keys.gmDock, 'client'); assert.equal(keys.gmDockCorner, 'client'); assert.equal(keys.gmDockLayout, 'user');
-  assert.equal(PLAYER_SCREEN_FLAGS.length, 7);
-});
-
-// ---- Dock absent: the old behaviour, the old markup
-test('Dock absent: GM Setup renders the whole Player dock and GM dock panels as in 0.107.1; the pointer is not part of them', () => {
-  const tpl = withoutDock(read('../templates/manager.hbs'));
-  for (const marker of ['data-ag-setup-screen="playerDock"', 'data-ag-setup-dock-corner', 'data-ag-setup-tab=', 'data-ag-setup-screen="hideSceneTools"', 'data-ag-setup-screen="hidePlayersList"', 'data-ag-setup-screen="collapsePlayerSidebar"',
-    'data-ag-setup-autocollapse', 'data-ag-setup-screen="hideLaunchersWithDock"', 'data-ag-setup-handouts-only', 'data-ag-setup-players-only', 'data-ag-setup-gmdock', 'data-ag-action="gmdock-customize"']) assert.ok(tpl.includes(marker), marker);
-  assert.ok(!tpl.includes('dock-open-settings') && !tpl.includes('Managed by the Dock module') && !tpl.includes('dockOwns'));
-});
-
-test('Dock present: both sub-tabs show the pointer panel with Open Dock settings…; no dock control is in the form; the directory filters are in General', () => {
-  const tpl = withDock(read('../templates/manager.hbs'));
-  const screen = tpl.slice(tpl.indexOf('{{{setupPanels.screen}}}'), tpl.indexOf('{{{setupPanels.gmdock}}}')), gm = tpl.slice(tpl.indexOf('{{{setupPanels.gmdock}}}'), tpl.indexOf('{{{setupPanels.sources}}}'));
-  for (const panel of [screen, gm]) {
-    assert.match(panel, /Managed by the Dock module/); assert.match(panel, /data-ag-action="dock-open-settings"[^>]*>[\s\S]*Open Dock settings…/);
-    assert.doesNotMatch(panel, /data-ag-setup-screen=|data-ag-setup-dock-corner|data-ag-setup-tab=|data-ag-setup-autocollapse|data-ag-setup-gmdock|gmdock-customize|data-ag-tab-preset/);
-  }
-  assert.doesNotMatch(screen, /data-ag-setup-handouts-only|data-ag-setup-players-only/, 'the directory filters moved to General');
-  const general = tpl.slice(tpl.indexOf('{{{setupPanels.general}}}'), tpl.indexOf('{{{setupPanels.screen}}}'));
-  assert.match(general, /aria-label="Directory filters"/); assert.match(general, /data-ag-setup-handouts-only/); assert.match(general, /data-ag-setup-players-only/);
-  assert.doesNotMatch(screen, /Hide Foundry's own interface|Sidebar tabs|<h4>Scene controls|Launchers/);
-  assert.equal((tpl.match(/data-ag-action="dock-open-settings"/g) ?? []).length, 2, 'one button per sub-tab');
-});
-
 test('saving GM Setup with the dock controls absent writes none of the dock settings (a missing control is not "off")', async () => {
   const root = {querySelector: sel => sel === '[data-ag-setup-handouts-only]' ? {checked: true} : null, querySelectorAll: () => []};
   const values = readGmSetupForm(root);
@@ -114,12 +66,28 @@ test('saving GM Setup with the dock controls absent writes none of the dock sett
   assert.equal(out.ok, true); assert.deepEqual(writes, ['playerHandoutsOnly']);
 });
 
-test('Dock absent: the player dock is still drawn from the same code with the same buttons (the Downtime entry included)', async () => {
-  const doc = new FakeDocument(); doc.body.classList = {add() {}, remove() {}, toggle: () => false, contains: () => false}; doc.documentElement = {style: {setProperty() {}, removeProperty() {}}};
-  const access = {contract: 'ag-player-access/1', getState: () => ({contract: 'ag-player-access/1', audience: 'player', playerAccessEnabled: true})};
-  const g = {user: {isGM: false, id: 'p1'}, modules: new Map([['ashen-gate-downtime', {active: true, api: {open() {}, playerAccess: access}}]])};
-  const d = applyPlayerDock({game: g, doc, appearance: {getState: () => ({playerDock: true}), subscribe: () => () => {}}, getUi: () => ({notifications: {warn() {}}}), peek: {}, memory: {}, storage: fakeStorage(), layout: null, setTimer: () => 0, clearTimer: () => {}});
-  assert.ok(d); d.querySelector('[data-agm-dock="ashen-gate"]').click();
-  for (let i = 0; i < 6; i++) await new Promise(r => setTimeout(r, 0));
-  assert.ok(d.querySelector('[data-agm-launcher="ashen-gate-downtime"]'));
+
+// 0.121.0: General Manager's own copy of the docks is gone; the Dock module draws them.
+test('wiring: General Manager installs no dock or player-screen chrome at all; the directory filters stay; customize forwards to the Dock', () => {
+  const main = read('../scripts/main.js');
+  for (const name of ['installSidebarTabHider', 'installSceneControlHider', 'startSidebarCollapsed', 'installSidebarIdleCollapse', 'installPlayerDock', 'installGmDock', 'openGmDockCustomize', 'if(!dockOwns){'])
+    assert.ok(!main.includes(name), `${name} is gone`);
+  assert.ok(main.includes('installDirectoryFilter({'), 'the directory filters stay');
+  assert.equal((main.match(/dockOwns=dockOwnsChrome\(game\)/g) ?? []).length, 1);
+  assert.match(main, /if\(dockOwns\)return openDockSettings\(game,\{tab:'gm'\}\);return toast\(/, 'gmDock.customize forwards to the Dock, or says to turn it on');
+  assert.match(main, /case "dock-open-settings":/);
+  for (const f of ['player-dock', 'gm-dock', 'gm-dock-layout', 'gm-dock-customize', 'dock-controls', 'dock-core', 'scene-controls', 'sidebar-tabs', 'sidebar-collapse', 'sidebar-idle', 'popout-position'])
+    assert.ok(!fs.existsSync(new URL(`../scripts/${f}.js`, import.meta.url)), `${f}.js removed`);
+  assert.ok(!JSON.parse(read('../module.json')).styles.includes('styles/player-dock.css'));
+});
+
+test('every setting key is still registered with the same name and scope, so the Dock can still copy them', () => {
+  const regs = [];
+  const g = {settings: {register: (ns, key, cfg) => regs.push([key, cfg.scope, cfg.config])}};
+  registerAppearanceSettings({game: g, namespace: 'ashen-gate-manager'}); registerGmDockSettings({game: g, namespace: 'ashen-gate-manager'});
+  const keys = Object.fromEntries(regs.map(([k, scope]) => [k, scope]));
+  for (const k of ['playerDock', 'playerDockCorner', 'dockSceneControls', 'hidePlayerSceneTools', 'hidePlayersList', 'collapsePlayerSidebar', 'autoCollapseSeconds', 'pullSceneNavigationLeft', 'hideLaunchersWithDock', 'playerSidebarTabs'])
+    assert.ok(keys[k], `${k} registered`);
+  assert.equal(keys.gmDock, 'client'); assert.equal(keys.gmDockCorner, 'client'); assert.equal(keys.gmDockLayout, 'user');
+  assert.ok(regs.filter(([k]) => k.startsWith('gmDock')).every(([, , config]) => config === false), 'never shown in Configure Settings');
 });
