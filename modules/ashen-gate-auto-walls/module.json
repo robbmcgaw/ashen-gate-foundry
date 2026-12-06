@@ -1,0 +1,24 @@
+{
+  "id": "ashen-gate-auto-walls",
+  "title": "Ashen Gate | Auto Walls",
+  "description": "Walls a scene from its map image. Finds the edge of the floor or the drawn wall lines, snaps them to the grid, suggests doors, and shows them on the map before anything is made. Undo removes only the walls it made. GM only, for Foundry V14.",
+  "version": "0.1.0",
+  "authors": [
+    {
+      "name": "Ashen Gate project"
+    }
+  ],
+  "compatibility": {
+    "minimum": "14"
+  },
+  "esmodules": [
+    "scripts/main.mjs"
+  ],
+  "styles": [
+    "styles/ag-ui.css",
+    "styles/auto-walls.css"
+  ],
+  "url": "https://github.com/robbmcgaw/ashen-gate-foundry",
+  "manifest": "https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-auto-walls/module.json",
+  "download": "https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/releases/ashen-gate-auto-walls-v0.1.0/ashen-gate-auto-walls.zip"
+}

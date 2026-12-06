@@ -1,0 +1,20 @@
+/* Ashen Gate | Auto Walls. Layout only; colours, sizes and type come from the kit (ag-ui.css). */
+.agaw-window .window-content { padding: 0; }
+.agaw-body { display: flex; flex-direction: column; gap: var(--ag-space-4); padding: var(--ag-space-4); }
+.agaw-scene { margin: 0; color: var(--ag-muted); font-size: var(--ag-text-sm); overflow-wrap: anywhere; }
+.agaw-form { display: flex; flex-direction: column; gap: var(--ag-space-4); }
+.agaw-field { display: flex; flex-direction: column; gap: var(--ag-space-1); }
+.agaw-label { display: flex; justify-content: space-between; gap: var(--ag-space-2); font-weight: 600; }
+.agaw-value { color: var(--ag-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.agaw-field input[type="range"] { width: 100%; }
+.agaw-field .ag-segmented { align-self: flex-start; flex-wrap: wrap; }
+.agaw-check { margin: 0; }
+.agaw-check-hint { margin: calc(-1 * var(--ag-space-3)) 0 0; }
+.agaw-preview, .agaw-made { margin: 0; display: flex; flex-direction: column; gap: var(--ag-space-2); }
+.agaw-summary, .agaw-made__text { margin: 0; }
+.agaw-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--ag-space-2) var(--ag-space-4); color: var(--ag-muted); font-size: var(--ag-text-sm); }
+.agaw-legend li { display: inline-flex; align-items: center; gap: var(--ag-space-2); }
+.agaw-swatch { display: inline-block; width: calc(22px * var(--ag-space-scale)); height: calc(4px * var(--ag-space-scale)); border-radius: var(--ag-radius-control); position: relative; }
+.agaw-swatch--wall { background: #ff8c1a; } /* ag-lint-allow: same orange as the map preview lines */
+.agaw-swatch--door { background: #3ab4ff; } /* ag-lint-allow: same blue as the map preview doors */
+.agaw-swatch--door::after { content: ""; position: absolute; left: 50%; top: 50%; width: calc(10px * var(--ag-space-scale)); height: calc(10px * var(--ag-space-scale)); transform: translate(-50%, -50%); border: var(--ag-border-w) solid currentColor; border-radius: 50%; color: #3ab4ff; } /* ag-lint-allow: same blue as the map preview doors */
