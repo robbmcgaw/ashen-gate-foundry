@@ -198,11 +198,12 @@ test('players: no Strain editing through the window or the API; Cinders settings
   assert.equal(hooks.get('renderSettingsConfig')?.length,1,'and the rendered Settings window drops the category');
   game.user=gm;app.strainDraft=null;app.tab='cinders';
 });
-test('the GM still gets the Cinders settings in Configure Settings',()=>{
-  // Each client registers its own settings: a GM client never turns them off.
-  for(const s of settingsMap.values())if(s.namespace===MOD&&registered.get(s.key)?.config)s.config=true;
+test('0.20.0: every Cinders setting lives in the window (GM Setup); Configure Settings lists none of them, for the GM too',()=>{
+  // Each client registers its own settings; none is registered with config:true any more.
+  assert.deepEqual([...registered.entries()].filter(([,o])=>o?.config).map(([k])=>k),[]);
+  for(const key of ['strainChip','maxCindersPerActor','socketsPerCinder','initialCinderPoints','playerAccessEnabled'].filter(k=>registered.has(k)))assert.equal(registered.get(key).config,false,key);
   game.user=gm;oneTime.get('setup')();
-  assert.ok([...settingsMap.values()].filter(s=>s.namespace===MOD&&s.config).map(s=>s.key).includes('strainChip'));
+  assert.deepEqual([...settingsMap.values()].filter(s=>s.namespace===MOD&&s.config).map(s=>s.key),[]);
 });
 
 // 0.9.0: the Cinder art turns slowly (CSS). World switch in GM Setup (Save Changes), per-device switch for everyone.

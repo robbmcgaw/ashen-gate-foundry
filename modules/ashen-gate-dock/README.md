@@ -25,7 +25,7 @@ Each dock has a handle: drag it, or focus it and press the arrow keys (Shift for
 **Configure Settings → Module Settings → Ashen Gate | Dock → Dock settings…** (GM) or `game.modules.get('ashen-gate-dock').api.open()`. Tabs: **Player Dock** and **GM Dock** (Customize is part of that tab). Changes are saved with **Save Changes**; **Cancel** puts every control back; **Maintenance…** (header) shows what was copied from General Manager and can copy again. **Help** is in the header.
 
 ## With General Manager
-General Manager 0.108.0 and later stand down their own dock and chrome when this module is active, and General Manager's Player dock / GM dock settings tabs point here. With an older General Manager this module stays idle (the old dock keeps running) and the settings window says so. Disable this module and General Manager's dock comes back, using the settings it still holds.
+General Manager 0.108.0 and later stand down their own dock and chrome when this module is active, and General Manager's Player dock / GM dock settings tabs point here. With an older General Manager this module stays idle (the old dock keeps running) and the settings window says so. Since General Manager 0.121.0 there is no General Manager dock to come back: with this module off there is no player or GM dock.
 
 First GM load after enabling: the dock settings are **copied** from General Manager (same names, new namespace). General Manager is only read: nothing in it is changed, moved or deleted. Until a GM has logged in, players read General Manager's values directly, so nothing changes for them.
 

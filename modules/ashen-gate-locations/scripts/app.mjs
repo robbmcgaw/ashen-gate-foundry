@@ -12,7 +12,7 @@ import {GROUP_MODES, SORTS, FILTER_CONTROLS, emptyFilters, hasFilters, searchTex
 import {buildTree, withAncestors, breadcrumb, regionChoices, regionNames, regionAfterParentChange, VIEW} from './tree.mjs';
 import {idPrefix, previewHtml, BULK_VERBS} from './bulk.mjs';
 import {buildRegionSections, arrangeFolds, readFolds, toggleFold, GM_ACCESS, VIEW_ACCESS} from './region-groups.mjs';
-import {confirmDialog, confirmDanger, choiceDialog, formDialog, infoDialog, guardDirty} from './ag-dialogs.mjs';
+import {confirmDialog, confirmDanger, choiceDialog, formDialog, infoDialog, helpDialog, guardDirty} from './ag-dialogs.mjs';
 import {scrollHtml, SCROLL_WINDOW_CLASSES} from './dialog-scroll.mjs';
 import {travel, travelCount, onRowContextMenu} from './travel-ui.mjs';
 import {hereMarks, hereMarkHtml} from './here-marker.mjs';
@@ -3021,6 +3021,9 @@ export class LocationsApp extends Base {
           'Click <em>Save Party Notes</em>.'],
           'Shared by the whole party. One person edits at a time; everyone else sees who is editing. Saving works whether or not a GM is connected.')
       ].join('');
-    return infoDialog('Codex Help', scrollHtml(gm));
+    const start = gm
+      ? ['<strong>Places</strong>: click <strong>New location</strong>, type a name, then <strong>Save Changes</strong>.', 'Choose who sees it (<strong>Hidden</strong>, <strong>Unidentified</strong> or <strong>Revealed</strong>); players get your edits after <strong>Publish</strong>.', '<strong>Place on Scene</strong> pins it to the map. <strong>People</strong>, <strong>Things</strong> and <strong>Travel</strong> are the other tabs.']
+      : ['<strong>Places</strong> lists what your GM has revealed.', 'Double-click a pin on the map to open its location card.', '<strong>Party Notes</strong> are shared by the whole party: <em>Edit</em>, type, then <em>Save Party Notes</em>.'];
+    return helpDialog('Codex Help', scrollHtml(gm), {root: this.element, start});
   }
 }

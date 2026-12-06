@@ -1,5 +1,5 @@
 import {MODULE_ID,emptyState,applyOperation,activeLock,site,rankConfig,slotsUsed,stageFor,facilities,decorations,findDef,placedDecoration,decorationsIn,freeDecorSpot,migrateDecorations,owned,planFacilityImport,planFacilityUpdate,roomRemovalSummary,costText,freeSpot,unlockSources,facilityCopies} from './logic.mjs';
-import {confirmDialog,confirmDanger,guardDirty,infoDialog,choiceDialog,formDialog} from './ag-dialogs.mjs';
+import {confirmDialog,confirmDanger,guardDirty,infoDialog,helpDialog,choiceDialog,formDialog} from './ag-dialogs.mjs';
 import {buildStateExport} from './state-export.mjs';
 import {createVaultRecovery} from './vault-recovery.mjs';
 import {facilitiesPanel,updatePreviewHtml,facilityRow,decorationRow,listFacilitiesTab,plural,SUB_TABS,DEFAULT_VIEW as FAC_VIEW} from './facilities-tab.mjs';
@@ -616,7 +616,7 @@ class HeadquartersApp extends HandlebarsApplicationMixin(ApplicationV2){
  if(tab){if(GM_TABS.includes(tab)&&!game.user.isGM)return allowedOpsError('Hirelings, Facilities and GM Setup require GM permissions.');await this.selectTab(tab);return;}
  if(room){this.selectedRoom=room;this.selectedCopy='';this.render();return;}
   const op=btn.dataset.action;if(!op)return;event.preventDefault();
- if(op==='help'){await infoDialog('Headquarters help',this.help());return;}
+ if(op==='help'){await helpDialog('Headquarters help',this.help(),{root:this.element,start:game.user.isGM?['Activate the Guildhall once, on the <strong>Activation</strong> tab.','Unlock and acquire facilities on <strong>Facilities</strong>, then place them in the <strong>Guildhall Builder</strong>.','<strong>Personal Quarters</strong> &rarr; <strong>Create missing player rooms</strong> gives each player a room.']:['The <strong>Guildhall Builder</strong> shows the party\'s hall.','<strong>Personal Quarters</strong> is your own room.','<strong>Benefits</strong> lists what the facilities give and whether each is active.']});return;}
  if(op==='unlock-group'){if(setGroupChecked(btn,btn.dataset.mode==='all'))this.setupGuard.markDirty();return;}
  if(op==='cancel-setup'){this.setupGuard.markClean();this.render();return;}
  if(op==='zoom-in'||op==='zoom-out'){this.zoom=Math.max(.5,Math.min(1.75,this.zoom+(op==='zoom-in'?.15:-.15)));this.render();return;}

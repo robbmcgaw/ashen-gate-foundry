@@ -19,7 +19,7 @@ import {PLAYER_ACCESS_CONTRACT,PLAYER_ACCESS_SETTING,playerAccessAllowed,assertP
 import {lookupWorldDefinition,buildDefinitionIndex} from './definition-lookup.mjs';
 import {launcherRoot,mountLauncher} from './ag-launchers.mjs';
 import {journalFolderId,migrateFolders,SETTING as FOLDER_SETTING} from './folder-nesting.mjs';
-import {confirmDialog,confirmDanger,guardDirty,infoDialog} from './ag-dialogs.mjs';
+import {confirmDialog,confirmDanger,guardDirty,infoDialog,helpDialog} from './ag-dialogs.mjs';
 import {windowSize,uiState,subTabs,tabPanelAttrs,bindTablist,bindFolds,linkButton,refPicker,pickerOptions,bindRefPickers} from './ag-html.mjs';
 import {SOURCE_KINDS,sourceRecords,missingSourceMessage} from './source-pick.mjs';
 import {readDrop,resolveItemDrop} from './ag-item-drop.mjs';
@@ -36,7 +36,7 @@ adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; doe
 
 /** Skill Trees: perk-assigned nodes, private GM definitions, GM-side unlocks that add the perk Item to the sheet. */
 const MODULE='ashen-gate-skill-trees';
-const VERSION='0.29.5';
+const VERSION='0.30.0';
 const SOCKET=`module.${MODULE}`;
 const {ApplicationV2,HandlebarsApplicationMixin,DialogV2}=foundry.applications.api;
 const STORAGE_FLAG='privateStore';
@@ -1373,7 +1373,7 @@ class SkillTreeApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
   async _help(){
     const gm=game.user.isGM;
-    await infoDialog('Skill Trees help',`
+    await helpDialog('Skill Trees help',`
       <h3>Read a tree</h3>
       <ul><li><strong>Professions</strong> and <strong>Cinders</strong> show a character’s trees. Cinders shows the Cinder trees of the chosen character.</li>
         <li>A tree that needs a tool proficiency you don’t have is hidden until you have it.</li>
@@ -1425,7 +1425,10 @@ class SkillTreeApp extends HandlebarsApplicationMixin(ApplicationV2) {
       <ul><li>Player access, saved with <strong>Save Changes</strong>.</li>
         <li>Developer Tools.</li></ul>
       <h3>How it works (GM)</h3>
-      <p>Players see a published, trimmed copy of each tree, kept in a world setting. The windows and API show players only their own character’s trees, but a player who opens the browser console can read the raw copy.</p>`:''}`);
+      <p>Players see a published, trimmed copy of each tree, kept in a world setting. The windows and API show players only their own character’s trees, but a player who opens the browser console can read the raw copy.</p>`:''}`,{root:this.element,start:[
+      'Hover a node, or Tab to it, to read its perk in the card.',
+      'Click a node (or press Enter) to select it, then unlock it if the character has points.',
+      'Profession trees get 1 point per profession level from the Profession Ledger.']});
   }
   async _installQa(){
     if(!game.user.isGM)throw Error('GM only');

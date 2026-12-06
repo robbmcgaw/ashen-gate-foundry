@@ -27,6 +27,6 @@ test('changing the system preference while on Match system changes the mode in u
   assert.equal(f.getState().scheme,'light');
 });
 test('no module CSS or code outside the retired skin files references a retired skin id',()=>{
-  const files=['../styles/manager.css','../styles/ag-ui.css','../styles/chat.css','../styles/pause.css','../styles/player-dock.css','../scripts/main.js','../scripts/dock-controls.js'];
+  const files=['../styles/manager.css','../styles/ag-ui.css','../styles/chat.css','../styles/pause.css','../scripts/main.js'];
   for(const f of files)assert.doesNotMatch(read(f),/data-ag-skin="ag-(default|parchment|high-contrast|moss-plum)"/,f);
 });

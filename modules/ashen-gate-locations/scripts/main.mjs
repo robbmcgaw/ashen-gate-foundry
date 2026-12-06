@@ -36,7 +36,7 @@ import {optionsClass as codexOptionsClass} from './card-options.mjs';
 import {describeScene, safeImageSrc} from './scene-match.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 
-const VERSION = '0.61.1';
+const VERSION = '0.62.0';
 /** The Scenes collection's own document first (the one Foundry's Scenes bar views), then fromUuidSync (which can return an index entry or miss a world Scene this client holds). */
 function resolveScene(uuid) {
   try { const m = /^Scene\.([A-Za-z0-9]+)$/.exec(String(uuid)); const s = m ? game.scenes?.get(m[1]) : null; if (s?.documentName === 'Scene') return s; } catch { /* try the uuid */ }

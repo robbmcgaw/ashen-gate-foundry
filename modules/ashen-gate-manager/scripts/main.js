@@ -1,21 +1,14 @@
 import {bindSkinPicker} from "./skin-picker.js";
 import {windowSize, uiState, subTabs, tabPanelAttrs, bindTablist, bindSplitNav, bindFolds, fileButton, bindFileButtons, linkButton} from "./ag-html.mjs";
 import {focusSelector, restoreFocus} from "./focus-key.js";
-import {confirmDialog, confirmDanger, guardDirty, infoDialog, promptText, formDialog, choiceDialog, esc} from "./ag-dialogs.mjs";
+import {confirmDialog, confirmDanger, guardDirty, infoDialog, helpDialog, promptText, formDialog, choiceDialog, esc} from "./ag-dialogs.mjs";
 import {AP_TABS, knownTab, buildContext, refreshInPlace, bindAppearance, copyText} from "./my-appearance-view.js";
 import {collapseItemDescriptions} from "./chat-style.js";
 import {installPauseMirror} from "./pause-indicator.js";
-import {installSidebarTabHider, listExtraTabs} from "./sidebar-tabs.js";
-import {checklistRows, summarizeRows} from "./sidebar-policy.js";
-import {installSceneControlHider} from "./scene-controls.js";
-import {startSidebarCollapsed} from "./sidebar-collapse.js";
-import {installPlayerDock} from "./player-dock.js";
-import {registerGmDockSettings, installGmDock, GM_DOCK_KEY} from "./gm-dock.js";
-import {openGmDockCustomize} from "./gm-dock-customize.js";
-import {installSidebarIdleCollapse} from "./sidebar-idle.js";
+import {registerGmDockSettings} from "./gm-dock-settings.js";
 import {installDirectoryFilter,DIRECTORIES} from "./directory-filter.js";
 import {pauseGlowReport} from "./pause-glow-report.js";
-import {PLAYER_SCREEN_FLAGS, DOCK_CORNERS, registerAppearanceSettings, makeFoundryAppearanceController, syncSkinStylesheet, APPEARANCE_CONTRACT, LEGACY_APPEARANCE_CONTRACT} from "./appearance.js";
+import {registerAppearanceSettings, makeFoundryAppearanceController, syncSkinStylesheet, APPEARANCE_CONTRACT, LEGACY_APPEARANCE_CONTRACT} from "./appearance.js";
 import {listModuleLooks, setModuleLook} from "./module-looks.js";
 import {auditTypedReferences, renderGmReferenceMarkers} from "./manager-resolver-bridge.mjs";
 import {createManagerDefinitionReader, READER_CONTRACT} from './native-definition-reader.mjs';
@@ -95,8 +88,8 @@ const IMPORT_TABS=[{id:'package',label:'Load and preview'},{id:'history',label:'
 /** 0.109.0: with the Dock's settings hosted here, the Modules area has sub-tabs; the first is today's pane. */
 const MODULES_TABS=[{id:'modules',label:'Modules'},{id:'player',label:'Player Dock'},{id:'gm',label:'GM Dock'}];
 /** 0.114.0: with the Dock hosting its forms in Modules, GM Setup has no Player Dock or GM Dock sub-tab (decided at ready, so the row is the same all session). */
-const DOCK_SETUP_TABS=['screen','gmdock'];
-const SETUP_TABS=[{id:'general',label:'General'},{id:'screen',label:'Player Dock'},{id:'gmdock',label:'GM Dock'},{id:'sources',label:'Core sources'},{id:'developer',label:'Developer Tools'}];
+// 0.121.0: the Player Dock and GM Dock sub-tabs are gone; the Dock module's own form is shown in the Modules area.
+const SETUP_TABS=[{id:'general',label:'General'},{id:'sources',label:'Core sources'},{id:'developer',label:'Developer Tools'}];
 /** Kit badge tones for History results, check and pre-session rows (0.46.0). */
 const RESULT_TONE=status=>/^(ok|created|updated|linked|pass|done)/i.test(String(status??''))?'ok':/(error|fail)/i.test(String(status??''))?'danger':/(warn|skip|partial)/i.test(String(status??''))?'warn':'';
 const MOOD_TRANSITIONS=[{value:'',label:'Preset default'},{value:0,label:'Instant'},{value:3000,label:'3 s'},{value:10000,label:'10 s'},{value:30000,label:'30 s'}];
@@ -478,7 +471,7 @@ const MANAGER_HELP=['<p><strong>General Manager</strong> brings Ashen Gate conte
     'Each Ashen Gate module shows whether its player window is <em>On for players</em> or <em>Off for players</em>.',
     '<em>Turn on for players</em> and <em>Turn off for players</em> change that module’s own Player Access setting; <em>Turn off all</em> asks first. Turning one off never deletes progress.',
     '<strong>Pre-session check</strong> (read-only): module versions, GM storage, Player Access, [TEST] data, hidden names in player views, the People migration and content links (recipes with missing results or materials, perks with no Item, Items with a core_ref still to adopt, Ledger tool and skill names it cannot match, quest item rewards whose item is gone). It also has <em>Player visibility</em>, <em>Dock module</em> and, while Battle Sim is on, <em>Battle Sim: Multiattack data</em> lines. <em>Clear results</em> only removes the report from this window.',
-    'While Ashen Gate | Dock is on, its settings are here in <em>Modules &rarr; Player Dock</em> and <em>Modules &rarr; GM Dock</em>, and GM Setup then has no <em>Player Dock</em> or <em>GM Dock</em> sub-tab. Leaving unsaved Dock changes asks first. With an older Dock, those GM Setup sub-tabs say <em>Managed by the Dock module</em> with <em>Open Dock settings…</em>.'
+    'The player dock, the GM dock and what players see on their own screen come from Ashen Gate | Dock. While it is on, its settings are here in <em>Modules &rarr; Player Dock</em> and <em>Modules &rarr; GM Dock</em>; leaving unsaved Dock changes asks first. Without it, the Modules tab says so.'
   ]),
   helpSec('Scenes',[
     '<em>Live</em> applies a base mood, layers on top and a fine-tune draft to the current scene. It also has a Time of day blend, Random weather (a seeded proposal you preview) and a No flashing switch.',
@@ -492,27 +485,7 @@ const MANAGER_HELP=['<p><strong>General Manager</strong> brings Ashen Gate conte
     '<strong>General:</strong> the world default skin (players who have not picked their own see it live), <em>Show the pause as a small indicator</em>, who can read new Items (<em>Items and players</em>), <em>Test players</em>, the two directory filters and <em>World backup</em>.',
     '<strong>Pause indicator:</strong> hides the large Game Paused banner for everyone and shows a small Paused label at the top center; pausing works as usual. Foundry\'s colored glow around the screen edges is switched off too. If a glow still shows, see "Pause glow" in the module README.',
     '<strong>Directory filters:</strong> <em>Show players only Player Handouts in the Items tab</em> and <em>Show players only the Players folder in the Actors tab</em>. Only the list changes; access, sheets, compendiums and links are unchanged.',
-    '<strong>Core sources</strong> tells Core links where to look. <strong>Developer Tools</strong> holds the example package, sample files and the Adopt &amp; tag review export.',
-    '<em>Player Dock</em> and <em>GM Dock</em> appear here only while the Dock module is not hosting them (see below).'
-  ]),
-  helpSec('GM Setup: Player Dock',[
-    'What players see on their own screen. It is all visual only: you always see the normal screen, nothing is locked, removed or re-permissioned, and journals, compendium entries, sheets and links still open for players.',
-    '<strong>Dock:</strong> <em>Show the player dock</em> and <em>Player dock corner</em> (top left, top right, bottom left or bottom right; the dock and anything docked to it move with the corner). <em>Move players’ scene controls under the player dock</em> shows the tools as one row of Select, Select Targets, Measure and Find My Token.',
-    '<strong>Scene navigation:</strong> Foundry centers the scene navigation bar. <em>Pull the scene navigation to the left</em> moves the players’ bar beside the dock or the scene controls; it works with or without the dock. With it off, the bar is slid to the right of the dock only when the dock is in the top left corner, so nothing overlaps.',
-    '<strong>On the dock</strong>, top to bottom: Combat, Conditions, Quest Log, User Settings, Foundry Settings, Ashen Gate (a menu of the windows that player may open). Beside the portrait, round <em>Music</em> and <em>Macros</em> buttons, then minimize (kept on each player’s device). Conditions and Quest Log show only when Utilities or Quest Log is on and the player may open it. <em>Quest Log</em> shows or hides the tracked objectives overlay.',
-    'Combat, Conditions, Quest Log, User Settings and Foundry Settings open on the first press and close on the second, and so do Music and Macros. Module buttons follow Player Access at once, with no reload. GMs never see the player dock.',
-    'The dock stays in front of Ashen Gate and Foundry windows; Foundry dialogs, tooltips, notifications and menus still appear above it. The combat tracker it opens returns to the spot and size you left it.',
-    '<strong>Hide Foundry\'s own interface:</strong> <em>Tabs players keep</em> is one checklist (Chat is always kept; tabs other modules add are listed too). <em>Keep everything</em> and <em>Keep Chat only</em> tick or untick the whole list. A player who had a hidden tab open lands on Chat.',
-    'Also: <em>Hide Region Controls and Journal Notes from players’ scene controls</em>, <em>Hide the players list from players</em>, <em>Start players with the sidebar collapsed</em> (once, when a player loads the game).',
-    '<em>Auto-collapse chat and Settings after (seconds)</em> (default 8, 0 is off): a chat or Settings panel a player opened closes after that long unused, never while they type, hover or have a window open from it; any click, key press or mouse movement restarts the count. You are never collapsed.',
-    '<strong>Launchers:</strong> <em>Hide the Actors sidebar launchers while the dock is showing</em> (on by default). The dock’s Ashen Gate menu opens the same windows. A minimized dock still counts as showing. Only the buttons are hidden, and GMs always see their launchers.'
-  ]),
-  helpSec('GM Setup: GM Dock',[
-    'A small floating group of navigation buttons for you. In <em>GM Setup &rarr; GM Dock</em> (or <em>Modules &rarr; GM Dock</em> when the Dock module is on): <em>Show the GM dock</em> (on by default, kept on this device) and <em>Customize the GM dock…</em>.',
-    'By default it lists <em>Run the table</em>: Combat, Conditions, Codex, Utilities, Quest Log, Renown, Battle Sim; <em>Prep and rules</em>: Professions, Skill Trees, Cinders, Headquarters; <em>Setup</em>: Manager, Foundry Settings, User Settings; then <em>Customize…</em>. Module entries appear only while that module is active and open its own window.',
-    'Combat, Conditions, Foundry Settings and User Settings are toggles (the second press closes). Your portrait sits in the top row with round Music and Macros buttons and the minimize handle; this device remembers whether it is minimized.',
-    '<strong>Customize:</strong> tick entries on or off, reorder them (drag a row, or Move up and Move down), add or rename headings, pick the corner, and <em>Reset to defaults</em>. Add your own entry by dragging a Journal, Scene, Actor, Roll Table, Playlist or Macro into <em>Add an entry</em> (or pasting its link). An entry whose document was deleted shows as <em>(Missing)</em> until you remove it.',
-    'Your entries and order are kept for your user on every device. The dock only adds buttons: nothing in Foundry’s sidebar, hotbar, scene controls or players list is hidden or moved.'
+    '<strong>Core sources</strong> tells Core links where to look. <strong>Developer Tools</strong> holds the example package, sample files and the Adopt &amp; tag review export.'
   ]),
   helpSec('Test players',[
     'The users ticked under <em>GM Setup &rarr; General &rarr; Test players</em> see every Ashen Gate module as if Player Access were on. Other players follow each module’s own Player Access.',
@@ -539,7 +512,7 @@ const MANAGER_HELP=['<p><strong>General Manager</strong> brings Ashen Gate conte
     '<strong>Backup files</strong> on the GitHub branch (one commit holds every file of a backup): <em>Edited Items, Journals, Actors, Roll Tables and Macros</em> (<code>manager-edits.json</code>, the same bundle as Export edited records, including records made by hand), <em>Locations</em> (<code>locations.json</code>), <em>Quests, Orders and Contracts</em> (<code>quests.json</code>), <em>Factions and deities</em> (<code>factions.json</code>, definitions only), <em>Shops</em> (<code>shops.json</code>), <em>Portrait and token art</em> (<code>art.json</code>, <code>ag-art-export/0.1</code>: image paths, token size and ring on imported documents, only where they differ from the record; no images, scene tokens or player characters).',
     '<strong>Play state, not content:</strong> <em>Renown standings and claims</em> (<code>standings.json</code>, <code>ag-factions-state-export/0.1</code>), <em>Party characters</em> (<code>party.json</code>, <code>ag-party-sheets-export/0.1</code>: a slim copy of each player-owned character sheet, with Ledger professions, Cinders and Skill Trees points when those modules are active; no biography, notes or effects), <em>Skill Trees layouts and progress</em> (<code>skill-trees.json</code>, <code>ag-skill-trees-state-export/0.1</code>), <em>Cinders instances and Strain</em> (<code>cinders.json</code>, <code>ag-cinders-state-export/0.1</code>), <em>Profession Ledger state</em> (<code>ledger.json</code>, <code>ag-ledger-state-export/0.1</code>) and <em>Headquarters state</em> (<code>headquarters.json</code>, <code>ag-headquarters-state-export/0.1</code>). Each module state is that module’s own GM-only export, and is play state too.',
     '<strong>People:</strong> the NPC Codex is now Codex &gt; People (Ashen Gate | Codex), with your reveals copied across. Manager’s old codex API still answers macros by forwarding to Codex, and says so when Codex is off.',
-    '<strong>Dock module:</strong> while Ashen Gate | Dock is on, it draws the docks and everything players see on their own screen, and Manager stops drawing them. Nothing was removed. Your saved choices are kept; turn the Dock module off and Manager’s controls and docks return.',
+    '<strong>Dock module:</strong> Ashen Gate | Dock draws the player dock, the GM dock and everything players see on their own screen. Manager no longer has its own copy (since 0.121.0). Your saved choices are kept, so the Dock can still copy them.',
     '<strong>One-time moves:</strong> creatures imported into the old Actor folders <em>Draft Frontier Creatures</em> and <em>Draft Ashen Additions</em> are moved once into <em>Ashen Gate/Bestiary</em>; no folder is deleted. Your old sidebar-tab switches were copied into <em>Tabs players keep</em> the first time you opened the world as GM.'
   ])].join('');
 class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
@@ -1064,7 +1037,6 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     if(resolved.importView)this.importView=resolved.importView;
     if(resolved.setupTab)this.setupTab=resolved.setupTab;
     const dockHosted=Boolean(dockSetup(game));
-    if(dockHosted&&DOCK_SETUP_TABS.includes(this.setupTab))this.setupTab='general';
     this.librarySection=null;
     const items=this.tab==='items', view=this.itemsView;
     const {all:library,rows:libraryInScope,browser}=this.#libraryBrowser();
@@ -1087,7 +1059,6 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       this.smartIcons?(this.repickIcons?'smart icons, re-pick':'smart icons'):'smart icons off'].join(' · ');
     const tabRow=(group,label,tabs,selected)=>subTabs({group,label,tabs,selected});
     const goto=(label,tab)=>linkButton(label,{data:{agGotoTab:tab}});
-    const sidebarRows=this.tab==='setup'?checklistRows(this.setupDraft?.playerSidebarTabs??appearanceController?.getState?.()?.playerSidebarTabs,listExtraTabs(globalThis.document)):[];
     const setupSkins=this.tab==='setup'?(()=>{const st=appearanceController?.getState?.()??{};const pick=this.setupDraft?.worldSkin??st.worldDefault;
       return (appearanceController?.listSkins?.()??[]).map(skin=>({...skin,current:skin.id===st.worldDefault,selected:skin.id===pick}));})():[];
     const captureRows = allItems.filter(row => (!this.captureTaggedOnly || row.capture) && (!this.captureSearch || row.name.toLowerCase().includes(this.captureSearch.toLowerCase()) || row.type.toLowerCase().includes(this.captureSearch.toLowerCase())));
@@ -1108,7 +1079,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       itemsTabsHtml: items?tabRow('agm-items','Items sections',ITEM_VIEWS,view):'',
       itemsPanelAttrs: tabPanelAttrs('agm-items',view),
       itemsFilters: items&&Boolean(ITEM_VIEWS.find(v=>v.id===view)?.filters), itemFiltersOpen:this.itemFiltersOpen,
-      setupTabsHtml: this.tab==='setup'?tabRow('agm-setup','GM Setup sections',dockHosted?SETUP_TABS.filter(t=>!DOCK_SETUP_TABS.includes(t.id)):SETUP_TABS,this.setupTab):'',
+      setupTabsHtml: this.tab==='setup'?tabRow('agm-setup','GM Setup sections',SETUP_TABS,this.setupTab):'',
       setupPanels: Object.fromEntries(SETUP_VIEWS.map(id=>[id,tabPanelAttrs('agm-setup',id,{hidden:id!==this.setupTab})])),
       fileButtons: {
         import: fileButton({label:'Choose JSON or ZIP package…',accept:'.json,.zip,application/json,application/zip',icon:'fa-solid fa-folder-open',disabled:this.busy,data:{agFileKind:'import'}}),
@@ -1184,16 +1155,9 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       worldDefaultsCount: this.tab === "setup" ? Object.keys(appearanceController?.getState?.()?.worldOverrides ?? {}).length : 0,
       worldDefaultsText: this.tab === "setup" ? (n=>n?`${n} default value${n===1?'':'s'} set.`:'No default values set.')(Object.keys(appearanceController?.getState?.()?.worldOverrides ?? {}).length) : '',
       dockOwns,
-      gmDock: this.tab === "setup" ? Boolean(this.setupDraft?.gmDock ?? (game.settings.get(MODULE_ID,GM_DOCK_KEY) !== false)) : true,
       compactPause: this.tab === "setup" ? Boolean(this.setupDraft?.compactPause ?? appearanceController?.getState?.()?.compactPause) : false,
-      sidebarTabRows: sidebarRows,
-      sidebarTabSummary: summarizeRows(sidebarRows),
       playerHandoutsOnly: this.tab === "setup" ? Boolean(this.setupDraft?.playerHandoutsOnly ?? appearanceController?.getState?.()?.playerHandoutsOnly) : false,
       playersFolderOnly: this.tab === "setup" ? Boolean(this.setupDraft?.playersFolderOnly ?? appearanceController?.getState?.()?.playersFolderOnly) : false,
-      ...Object.fromEntries(PLAYER_SCREEN_FLAGS.map(flag=>[flag.state,this.tab === "setup" ? Boolean(this.setupDraft?.[flag.state] ?? appearanceController?.getState?.()?.[flag.state]) : false])),
-      autoCollapseSeconds: this.tab === "setup" ? Number(this.setupDraft?.autoCollapseSeconds ?? appearanceController?.getState?.()?.autoCollapseSeconds ?? 8) : 8,
-      playerDockCorner: this.tab === "setup" ? String(this.setupDraft?.playerDockCorner ?? appearanceController?.getState?.()?.playerDockCorner ?? "top-left") : "top-left",
-      dockCornerChoices: Object.entries(DOCK_CORNERS).map(([value,label])=>({value,label,selected:value===String(this.setupDraft?.playerDockCorner ?? appearanceController?.getState?.()?.playerDockCorner ?? "top-left")})),
       testPlayerRows: this.tab === "setup" ? testPlayerRows(game.users,readTestPlayers(game),this.setupDraft?.testPlayers) : [],
       testPlayersHint: TEST_PLAYERS_HINT,
       hasPackage: Boolean(this.pkg || this.specialist),
@@ -1685,7 +1649,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
         break;
       }
       case "help": {
-        await infoDialog('General Manager help',MANAGER_HELP);
+        await helpDialog('General Manager help',MANAGER_HELP,{root:this.element});
         break;
       }
       case "preview": await this.#preview(); break;
@@ -1752,7 +1716,6 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       case "backup-run": await this.#backupRun(); break;
       case "backup-token-clear": await this.#backupTokenClear(); break;
       case "setup-save": await this.#saveSetup(); break;
-      case "gmdock-customize": await openGmDockCustomizer(); break;
       case "dock-open-settings": if(!game.user.isGM)return refuse("Only GMs can open the Dock settings."); if(!(await openDockSettings(game).catch(error=>{toast(error?.message??String(error),true);return true;})))toast("The Dock settings could not be opened.",true); break;
       case "setup-cancel": this.setupDraft=null; this.setupGuard.markClean(); this.setupMessage="Changes discarded."; await this.render(); break;
       case "inuse-run": await this.#inUseReleaseAction(); break;
@@ -4065,7 +4028,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
   /** GM Setup → Save Changes: world appearance and core sources save together (D4). */
   async #saveSetup() {
     const form=this.element?.querySelector('[data-ag-setup-form]')??this.element;
-    const out=await saveGmSetup(readGmSetupForm(form),{game,moduleId:MODULE_ID,itemsKey:ITEMS_READABLE_SETTING,appearance:appearanceController,coreLinks:coreLinks(),backup:{save:input=>backup.saveBackupSettings(game.user,{store:this.#ghStore(),input})},gmDock:{get:()=>game.settings.get(MODULE_ID,GM_DOCK_KEY)!==false,set:value=>game.settings.set(MODULE_ID,GM_DOCK_KEY,value)}});
+    const out=await saveGmSetup(readGmSetupForm(form),{game,moduleId:MODULE_ID,itemsKey:ITEMS_READABLE_SETTING,appearance:appearanceController,coreLinks:coreLinks(),backup:{save:input=>backup.saveBackupSettings(game.user,{store:this.#ghStore(),input})}});
     this.setupMessage=out.message;toast(out.message,!out.ok);
     if(out.ok){this.setupDraft=null;this.setupGuard.markClean();}
     if(out.saved.includes('core sources'))this.clPreview=null;
@@ -5002,8 +4965,6 @@ async function convertLegacyReferenceBlocks({chunk=25}={}){
 let appearanceController=null;
 /** 0.108.0: true once the Dock module owns the docks and the player-screen chrome (set at ready; see dock-handoff.js). */
 let dockOwns=false;
-// 0.81.0: the scene controls are built before ready, so the hook is registered at load; it reads the setting lazily and does nothing until attach().
-const sceneControlHider=(()=>{try{return typeof Hooks!=='undefined'&&typeof Hooks.on==='function'?installSceneControlHider({game:{get user(){return globalThis.game?.user;}},hooks:Hooks,doc:globalThis.document}):null;}catch(error){console.warn(`[${MODULE_ID}] Scene controls setting not installed`,error);return null;}})();
 let definitionsReader=null;
 let myAppearanceApp=null;
 let worldAppearanceApp=null;
@@ -5047,15 +5008,13 @@ async function runFolderRenames({includeSync=false}={}) {
   } catch(error) {console.warn(`[${MODULE_ID}] Folder rename skipped`,error);return null;}
 }
 const blightWeatherEnv={calm:()=>game.settings.get(MODULE_ID,CALM_SETTING)===true};
-let gmDockHandle=null;
-/** 0.105.0: the GM dock's Customize window (GM only). The dock redraws itself from the saved settings. */
-const openGmDockCustomizer=()=>openGmDockCustomize({game,getSetting:key=>game.settings.get(MODULE_ID,key),setSetting:(key,value)=>game.settings.set(MODULE_ID,key,value),notify:message=>toast(message,true)});
 Hooks.once("init",()=>{
   // Templates write counts as {{agPlural n 'record'}} ("1 record", "2 records") or {{agNoun n 'document'}} (the noun alone).
   globalThis.Handlebars?.registerHelper?.('agPlural',(n,one)=>plural(n,String(one)));
   globalThis.Handlebars?.registerHelper?.('agNoun',(n,one)=>Number(n)===1?String(one):`${one}s`);
   registerAppearanceSettings({game,namespace:MODULE_ID,onSettingChange:(key,value,userId)=>appearanceController?.noteChange(key,value,userId)});
-  registerGmDockSettings({game,namespace:MODULE_ID,onChange:()=>gmDockHandle?.apply?.()});
+  // 0.121.0: the GM dock settings stay registered (never shown) so the Dock module can still copy them; nothing here draws a dock.
+  registerGmDockSettings({game,namespace:MODULE_ID});
   game.settings.register(MODULE_ID,SNAPSHOT_SETTING,{name:"World export snapshot",scope:"world",config:false,type:Object,default:{}});
   game.settings.register(MODULE_ID,"importHistory",{name:"Import History",scope:"world",config:false,type:Array,default:[]});
   game.settings.register(MODULE_ID,LEGACY_REFS_SETTING,{name:"Older References sections converted",scope:"world",config:false,type:Boolean,default:false});
@@ -5158,8 +5117,8 @@ Hooks.once("ready",()=>{
   try{globalThis.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change',()=>appearanceController.refresh());}catch{/* optional */}
   // Compact pause: mirror Foundry's paused state to html[data-ag-paused]; styles/pause.css only acts when the GM setting is on.
   try{installPauseMirror({game,hooks:Hooks,doc:document});}catch(error){console.warn(`[${MODULE_ID}] Pause indicator not installed`,error);}
-  // 0.108.0: when the Dock module is active it draws the docks and the player-screen chrome, so none of that is installed here (the directory
-  // filters below stay). Decided once; disable the Dock and the next load runs this block as before. No setting is removed or changed.
+  // 0.108.0: the Dock module draws the docks and the player-screen chrome. Since 0.121.0 General Manager never does (its old copy was removed);
+  // the directory filters below stay. No setting is removed or changed, so the Dock can still copy them.
   dockOwns=dockOwnsChrome(game);
   // 0.109.0: tell the Dock where its settings live (this window's Modules area), so its own window, the Configure Settings button and the keybinding open them here.
   if(dockOwns&&game.user?.isGM){
@@ -5174,23 +5133,8 @@ Hooks.once("ready",()=>{
   }
   // 0.119.0: once per world, the world look goes back to Standard (the original Ashen Gate look); the GM is told once. Only the active GM writes.
   if(game.user?.isGM&&(game.users?.activeGM?.isSelf??true))void appearanceController.restoreStandardDefault?.().then(r=>{if(r?.changed)ui.notifications?.info('Ashen Gate: the world look is Standard again (warm gold on charcoal). Your sliders and switches are kept. Pick another skin for the world in My Appearance if you want one.');}).catch?.(error=>console.warn(`[${MODULE_ID}] World look not returned to Standard`,error));
-  if(!dockOwns){
-    // 0.84.0: copy the old Journals / Compendiums / Chat-only settings into the tab checklist once (GM only; writes only the checklist).
-    // Until then the old settings are read as a fallback, so players see no change either way. Safe to run on every load.
-    if(game.user?.isGM)void appearanceController.migrateSidebarTabs?.().catch?.(error=>console.warn(`[${MODULE_ID}] Sidebar tabs not migrated`,error));
-    // 0.79.0, checklist since 0.84.0: optional, visual-only: hide sidebar tabs from players (never for the GM). Reapplied on setting change and sidebar renders.
-    let sidebarTabs=null;
-    try{sidebarTabs=installSidebarTabHider({game,hooks:Hooks,doc:document,getUi:()=>globalThis.ui,appearance:appearanceController});}catch(error){console.warn(`[${MODULE_ID}] Sidebar tabs setting not applied`,error);}
-    // 0.81.0: optional, visual-only player screen settings (never for the GM): scene control groups, sidebar collapsed at load, player dock.
-    try{sceneControlHider?.attach(appearanceController);}catch(error){console.warn(`[${MODULE_ID}] Scene controls setting not applied`,error);}
-    try{startSidebarCollapsed({game,hooks:Hooks,getUi:()=>globalThis.ui,appearance:appearanceController}).run();}catch(error){console.warn(`[${MODULE_ID}] Sidebar collapse not applied`,error);}
-    // 0.82.0: players' chat and Settings collapse again after a GM-set idle time (never for the GM); the dock arms it when it opens Settings.
-    let sidebarIdle=null;
-    try{sidebarIdle=installSidebarIdleCollapse({game,hooks:Hooks,doc:document,getUi:()=>globalThis.ui,appearance:appearanceController,onCollapsed:()=>sidebarTabs?.apply?.(),isDockMenuOpen:()=>Boolean(document.getElementById('agm-player-dock')?.agmIsOpen?.())});}catch(error){console.warn(`[${MODULE_ID}] Sidebar auto-collapse not installed`,error);}
-    try{installPlayerDock({game,hooks:Hooks,doc:document,getUi:()=>globalThis.ui,appearance:appearanceController,tabs:sidebarTabs,idle:sidebarIdle?.idle});}catch(error){console.warn(`[${MODULE_ID}] Player dock not installed`,error);}
-    // 0.105.0: the GM dock (GM only, adds a floating group of navigation buttons; nothing in Foundry is hidden or moved).
-    try{gmDockHandle=installGmDock({game,hooks:Hooks,doc:document,getUi:()=>globalThis.ui,tabs:sidebarTabs,openManager:()=>game.modules.get(MODULE_ID)?.api?.open?.(),openCustomize:openGmDockCustomizer});}catch(error){console.warn(`[${MODULE_ID}] GM dock not installed`,error);}
-  }
+  // 0.121.0: General Manager no longer draws a player dock, a GM dock or the player-screen chrome; the Dock module does. Without it the GM is told once per load.
+  if(!dockOwns&&game.user?.isGM)console.info(`[${MODULE_ID}] The player and GM docks come from the Ashen Gate | Dock module, which is not active.`);
   // 0.79.0: optional, visual-only: players' Items tab lists only the Player Handouts folder (never for the GM).
   // The same for the Actors tab (the Players folder); list rows only, the Ashen Gate launchers in the directory are untouched.
   for(const config of Object.values(DIRECTORIES)){try{installDirectoryFilter({game,hooks:Hooks,getUi:()=>globalThis.ui,appearance:appearanceController,config});}catch(error){console.warn(`[${MODULE_ID}] Sidebar list not applied`,error);}}
@@ -5317,7 +5261,8 @@ Hooks.once("ready",()=>{
     sync:{allowRetiredIds:ids=>allowRetiredIds(game,MODULE_ID,ids,{set:activeApp?.sync?.set??null})},
     // 0.105.0, GM only: the GM dock's Customize window.
     // 0.108.0: with the Dock module active this forwards to the Dock's settings (its GM Dock tab holds Customize).
-    gmDock:{customize:()=>{if(!game.user.isGM)return toast("Only the GM can customize the GM dock.",true);if(dockOwns)return openDockSettings(game,{tab:'gm'});return openGmDockCustomizer();}},
+    // 0.121.0: always the Dock's settings; without the Dock module there is no GM dock to customize.
+    gmDock:{customize:()=>{if(!game.user.isGM)return toast("Only the GM can customize the GM dock.",true);if(dockOwns)return openDockSettings(game,{tab:'gm'});return toast("Turn on Ashen Gate | Dock in Manage Modules to use the GM dock.",true);}},
     open:()=>{
       if(!game.user.isGM) return toast("Only GMs can open the Ashen Gate importer.",true);
       activeApp ??= new AshenGateManager();

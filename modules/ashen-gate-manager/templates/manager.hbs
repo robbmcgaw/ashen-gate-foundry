@@ -937,6 +937,12 @@
 
   {{#if modulesActive}}
   {{#if dockHosted}}{{{modulesTabsHtml}}}<div {{{modulesPanels.modules}}} class="agm-subpanel">{{/if}}
+  {{#unless dockHosted}}
+  <section class="ag-notice" aria-label="Docks" data-agm-dock-notice>
+    {{#if dockOwns}}<p>The player dock, the GM dock and what players see on their own screen are set in the Dock's own window. <button type="button" class="ag-btn ag-btn--sm" data-ag-action="dock-open-settings"><i class="fa-solid fa-grip" aria-hidden="true"></i> Open Dock settings…</button></p>
+    {{else}}<p>The player dock, the GM dock and what players see on their own screen come from <strong>Ashen Gate | Dock</strong>. Turn it on in Manage Modules to set them here.</p>{{/if}}
+  </section>
+  {{/unless}}
   <section class="ag-section agmanager-presession" aria-label="Pre-session check">
     <div class="ag-section__head"><h3 class="ag-section__title">Pre-session check</h3>
       <span class="ag-btn-group">
@@ -1320,83 +1326,6 @@
       </section>
       {{{backupSettingsHtml}}}
     </div>
-    {{#unless dockHosted}}
-    <div {{{setupPanels.screen}}} class="agm-subpanel">
-      {{#if dockOwns}}
-      <section class="ag-section agm-setup-group" aria-label="Managed by the Dock module" data-agm-dock-pointer="screen">
-        <div class="ag-section__head"><h3 class="ag-section__title">Managed by the Dock module</h3></div>
-        <p class="agmanager-tiny">The Dock module now sets what players see on their own screen.</p>
-        <p><button type="button" class="ag-btn" data-ag-action="dock-open-settings"><i class="fa-solid fa-grip" aria-hidden="true"></i> Open Dock settings…</button></p>
-      </section>
-      {{/if}}
-      {{#unless dockOwns}}
-      <p class="agmanager-tiny">Sets the player dock and what players see on their own screen. You always see the normal screen.</p>
-      <section class="ag-section agm-setup-group" aria-label="Dock">
-        <div class="ag-section__head"><h3 class="ag-section__title">Dock</h3></div>
-        <label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-setup-screen="playerDock" {{#if playerDock}}checked{{/if}}> Show the player dock</label>
-        <fieldset class="ag-field agmanager-corner"><legend>Player dock corner</legend>
-          {{#each dockCornerChoices}}<label class="ag-field--inline"><input type="radio" name="agm-dock-corner" value="{{value}}" data-ag-setup-dock-corner {{#if selected}}checked{{/if}}> {{label}}</label>{{/each}}
-        </fieldset>
-        <p class="agmanager-tiny">A small button group in the corner you pick. GMs never see the dock.</p>
-        <label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-setup-screen="dockSceneControls" {{#if dockSceneControls}}checked{{/if}}> Move players' scene controls under the player dock</label>
-        <p class="agmanager-tiny">Puts the players' tools in one row under the dock. Needs the player dock.</p>
-        <label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-setup-screen="pullSceneNavigationLeft" {{#if pullSceneNavigationLeft}}checked{{/if}}> Pull the scene navigation to the left</label>
-        <p class="agmanager-tiny">Moves the players' scene navigation left, beside the dock or the scene controls.</p>
-      </section>
-      {{/unless}}
-      {{#unless dockOwns}}
-      <section class="ag-section agm-setup-group" aria-label="Hide Foundry's own interface">
-        <div class="ag-section__head"><h3 class="ag-section__title">Hide Foundry's own interface</h3></div>
-        <h4>Sidebar tabs</h4>
-        <fieldset class="ag-field"><legend>Tabs players keep</legend>
-          <div class="agm-checks">{{#each sidebarTabRows}}<label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-setup-tab="{{id}}" {{#if kept}}checked{{/if}} {{#if locked}}disabled{{/if}}> {{label}}{{#if locked}} (always kept){{/if}}{{#if note}} <span class="agmanager-tiny">({{note}})</span>{{/if}}</label>{{/each}}</div>
-        </fieldset>
-        <div class="ag-cluster">
-          <button type="button" class="ag-btn ag-btn--sm" data-ag-tab-preset="everything">Keep everything</button>
-          <button type="button" class="ag-btn ag-btn--sm" data-ag-tab-preset="chat">Keep Chat only</button>
-          <span class="agmanager-tiny" data-ag-tab-summary role="status">{{sidebarTabSummary}}</span>
-        </div>
-        <p class="agmanager-tiny">Unticked tabs disappear for players. Chat is always kept.</p>
-        <h4>Scene controls</h4>
-        <label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-setup-screen="hideSceneTools" {{#if hideSceneTools}}checked{{/if}}> Hide Region Controls and Journal Notes from players' scene controls</label>
-        <p class="agmanager-tiny">Removes those two tool groups for players. Only the buttons go: permissions, notes and regions are unchanged.</p>
-        <h4>Players list</h4>
-        <label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-setup-screen="hidePlayersList" {{#if hidePlayersList}}checked{{/if}}> Hide the players list from players</label>
-        <p class="agmanager-tiny">Hides the players, latency and FPS panel at the bottom left for players.</p>
-        <h4>Collapse</h4>
-        <label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-setup-screen="collapsePlayerSidebar" {{#if collapsePlayerSidebar}}checked{{/if}}> Start players with the sidebar collapsed</label>
-        <p class="agmanager-tiny">Collapses the sidebar once when a player loads the game. Takes effect on their next load.</p>
-        <label class="ag-field">Auto-collapse chat and Settings after (seconds)
-          <input type="number" min="0" max="600" step="1" value="{{autoCollapseSeconds}}" data-ag-setup-autocollapse></label>
-        <p class="agmanager-tiny">Closes the sidebar chat or Settings after this many seconds unused. 0 turns it off.</p>
-      </section>
-      <section class="ag-section agm-setup-group" aria-label="Launchers">
-        <div class="ag-section__head"><h3 class="ag-section__title">Launchers</h3></div>
-        <label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-setup-screen="hideLaunchersWithDock" {{#if hideLaunchersWithDock}}checked{{/if}}> Hide the Actors sidebar launchers while the dock is showing</label>
-        <p class="agmanager-tiny">Players with the dock do not also see the Ashen Gate buttons at the top of the Actors tab.</p>
-      </section>
-      {{/unless}}
-    </div>
-    {{/unless}}
-    {{#unless dockHosted}}
-    <div {{{setupPanels.gmdock}}} class="agm-subpanel">
-      {{#if dockOwns}}
-      <section class="ag-section agm-setup-group" aria-label="Managed by the Dock module" data-agm-dock-pointer="gmdock">
-        <div class="ag-section__head"><h3 class="ag-section__title">Managed by the Dock module</h3></div>
-        <p class="agmanager-tiny">The Dock module now sets the GM dock. Your saved choices return if you turn it off.</p>
-        <p><button type="button" class="ag-btn" data-ag-action="dock-open-settings"><i class="fa-solid fa-grip" aria-hidden="true"></i> Open Dock settings…</button></p>
-      </section>
-      {{/if}}
-      {{#unless dockOwns}}
-      <section class="ag-section" aria-label="GM dock">
-        <div class="ag-section__head"><h3 class="ag-section__title">GM dock</h3></div>
-        <label class="ag-field--inline agmanager-toggle"><input type="checkbox" data-ag-setup-gmdock {{#if gmDock}}checked{{/if}}> Show the GM dock</label>
-        <p class="agmanager-tiny">A small button group on your screen. It adds buttons and hides nothing.</p>
-        <p><button type="button" class="ag-btn" data-ag-action="gmdock-customize"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Customize the GM dock…</button></p>
-      </section>
-      {{/unless}}
-    </div>
-    {{/unless}}
     <div {{{setupPanels.sources}}} class="agm-subpanel">
       <section class="ag-section" aria-label="Core sources">
         <div class="ag-section__head"><h3 class="ag-section__title">Core sources</h3></div>

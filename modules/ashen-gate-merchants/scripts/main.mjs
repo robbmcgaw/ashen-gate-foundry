@@ -20,7 +20,7 @@ import {firstLegacyImport, legacyShopsLive} from './legacy-import.mjs';
 import {helpHtml} from './help.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
 import {adoptDock} from './ag-dock-register.mjs';
-import {confirmDanger, guardDirty, infoDialog} from './ag-dialogs.mjs';
+import {confirmDanger, guardDirty, infoDialog, helpDialog} from './ag-dialogs.mjs';
 import {windowSize, bindTablist, bindRadioGroups, bindFolds, uiState} from './ag-html.mjs';
 import {button, emptyState, focusKey, restoreFocus, refocusSoon, guardKeys, tip} from './ui-parts.mjs';
 
@@ -120,7 +120,7 @@ class MerchantsApp extends ApplicationV2 {
     try {
       if (await handleTrade(this, action, b, {render: () => this.render()})) return;
       if (await handleShops(this, action, b, {render: () => this.render(), root})) return;
-      if (action === 'help') { await infoDialog('Merchants Help', helpHtml({gm: isGM()})); return; }
+      if (action === 'help') { await helpDialog('Merchants Help', helpHtml({gm: isGM()}), {root, start: isGM() ? ['<strong>Shops</strong>: make a shop, then fill its <strong>Items</strong> and <strong>Coins &amp; buying</strong>.', '<strong>Present…</strong> shows a shop to players; <strong>Stop showing</strong> hides it again.', 'Purchases can be paid from the Party Fund when it is on.'] : undefined}); return; }
       if (action === 'setup-cancel') { if (!isGM()) throw Error('GM only.'); this.setupGuard?.markClean(); this.setupStatus = ''; await this.render(); return; }
       if (action === 'save-access') { if (!isGM()) throw Error('GM only.'); await saveSetup(root); this.setupGuard?.markClean(); this.setupStatus = 'Saved'; await this.render(); return; }
     } finally { b.disabled = false; refocusSoon(root, keys); }
