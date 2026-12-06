@@ -41,7 +41,9 @@ test('the Dock\'s api is used only when it speaks ag-dock/1, and open() is just 
 test('the manifest declares the hand-off, nothing else changed, and the module imports nothing from the Dock', () => {
   const m = JSON.parse(read('../module.json'));
   assert.deepEqual(m.flags, {'ashen-gate': {defersDockTo: 'ag-dock/1'}}); assert.equal(m.version, MODULE_VERSION); assert.ok(m.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`));
-  assert.equal(m.relationships, undefined, 'no hard dependency either way');
+  // 0.121.0: the only relationship is the dnd5e system; no hard dependency on the Dock either way.
+  assert.deepEqual(Object.keys(m.relationships ?? {}), ['systems'], 'no module dependency either way');
+  assert.deepEqual(m.relationships.systems.map(s => s.id), ['dnd5e']);
   const scripts = fs.readdirSync(new URL('../scripts/', import.meta.url)).filter(f => /\.m?js$/.test(f));
   for (const f of scripts) assert.doesNotMatch(read(`../scripts/${f}`).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''), /from\s+['"][^'"]*ashen-gate-dock[^'"]*['"]/, `${f} imports nothing from the Dock`);
   assert.doesNotMatch(read('../scripts/dock-handoff.js').replace(/\/\*[\s\S]*?\*\//g, ''), /\bimport\b/);

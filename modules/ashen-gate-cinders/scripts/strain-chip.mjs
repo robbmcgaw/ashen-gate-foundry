@@ -115,7 +115,7 @@ export function createStrainChip({module, strain, blocked = () => null}) {
   return {
     sync, syncAll, registerStatuses, offReason,
     register(onChange = () => {}) {
-      game.settings.register(module, CHIP_SETTING, {name: 'Show Strain chip on tokens', scope: 'world', config: true, type: Boolean, default: true,
+      game.settings.register(module, CHIP_SETTING, {name: 'Show Strain chip on tokens', scope: 'world', config:false, type: Boolean, default: true,
         hint: 'A status icon for the character\'s Strain band on its token, seen by everyone who sees the token (also listed in Utilities\' Conditions). Display only: Strain is unchanged. Not shown while Character Hub hides the Strain bar from players.',
         onChange: () => { syncAll(); onChange(); }});
     },

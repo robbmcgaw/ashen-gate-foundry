@@ -16,9 +16,9 @@ function mockDialog(choose) {
   return calls;
 }
 
-test('Help opens through infoDialog with one Close button and the kit classes', async () => {
+test('Help opens through helpDialog (kit 2.7.0) with one Close button and the kit classes', async () => {
   const at = main.indexOf('case "help"');
-  assert.match(main.slice(at, at + 120), /await infoDialog\('General Manager help'/);
+  assert.match(main.slice(at, at + 120), /await helpDialog\('General Manager help'/);
   const calls = mockDialog(() => undefined);
   await infoDialog('General Manager help', '<p>x</p>');
   assert.equal(calls[0].ok.label, 'Close');

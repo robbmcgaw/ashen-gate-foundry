@@ -12,7 +12,7 @@ import {HISTORY_SHOW_ALL} from './action-history-core.mjs';
 import {openHistory} from './action-history.mjs';
 import {button, tip, focusKey, restoreFocus, guardKeys} from './ui-parts.mjs';
 import {windowSize} from './ag-html.mjs';
-import {infoDialog} from './ag-dialogs.mjs';
+import {infoDialog,helpDialog} from './ag-dialogs.mjs';
 import {helpHtml} from './help.mjs';
 import {AUTO_APPLY} from './effects-core.mjs';
 import {FAIL_AUTO} from './save-ends-core.mjs';
@@ -96,7 +96,7 @@ export function optionsClass() {
       });
       for (const b of root.querySelectorAll?.('[data-action]') ?? []) b.addEventListener('click', () => {
         const a = b.dataset.action;
-        if (a === 'help') infoDialog('Combat Rolls Help', helpHtml({gm: isGM()})).catch?.(fail);
+        if (a === 'help') helpDialog('Combat Rolls Help', helpHtml({gm: isGM()}), {root}).catch?.(fail);
         else if (a === 'agp-history') openHistory().catch?.(fail);
         else if (a === 'agcr-close') this.close();
       });

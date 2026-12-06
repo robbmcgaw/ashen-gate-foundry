@@ -1,7 +1,7 @@
 import {bindSkinPicker} from "./skin-picker.js";
 import {windowSize, uiState, subTabs, tabPanelAttrs, bindTablist, bindSplitNav, bindFolds, fileButton, bindFileButtons, linkButton} from "./ag-html.mjs";
 import {focusSelector, restoreFocus} from "./focus-key.js";
-import {confirmDialog, confirmDanger, guardDirty, infoDialog, promptText, formDialog, choiceDialog, esc} from "./ag-dialogs.mjs";
+import {confirmDialog, confirmDanger, guardDirty, infoDialog, helpDialog, promptText, formDialog, choiceDialog, esc} from "./ag-dialogs.mjs";
 import {AP_TABS, knownTab, buildContext, refreshInPlace, bindAppearance, copyText} from "./my-appearance-view.js";
 import {collapseItemDescriptions} from "./chat-style.js";
 import {installPauseMirror} from "./pause-indicator.js";
@@ -1685,7 +1685,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
         break;
       }
       case "help": {
-        await infoDialog('General Manager help',MANAGER_HELP);
+        await helpDialog('General Manager help',MANAGER_HELP,{root:this.element});
         break;
       }
       case "preview": await this.#preview(); break;

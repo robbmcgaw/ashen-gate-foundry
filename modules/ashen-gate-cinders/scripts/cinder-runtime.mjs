@@ -892,10 +892,10 @@ export function createCinders(deps){
     setLocked,setCount,attachDropped};
   return {api,modifiersApi,socketsApi,emitTo,exportState,itemGuards,onDeleteActor,onProgressChanged,onCheckProgress,onSocket,onUseActivity,recoveryBonus,readRegistry,definitionName,cinderTree,store,
     register(){
-      game.settings.register(module,MAX_CINDERS_SETTING,{name:'Cinders per character',hint:'GM: the most Cinders one character can bear at once (default 1).',scope:'world',config:true,type:Number,default:1,range:{min:1,max:9,step:1}});
-      game.settings.register(module,SOCKETS_SETTING,{name:'Sockets per Cinder',hint:'GM: how many items a Cinder can hold in its sockets (default 3). A Cinder can have its own number (Manage), and perks or items can add sockets.',scope:'world',config:true,type:Number,default:3,range:{min:0,max:MAX_SOCKETS,step:1}});
+      game.settings.register(module,MAX_CINDERS_SETTING,{name:'Cinders per character',hint:'GM: the most Cinders one character can bear at once (default 1).',scope:'world',config:false,type:Number,default:1,range:{min:1,max:9,step:1}});
+      game.settings.register(module,SOCKETS_SETTING,{name:'Sockets per Cinder',hint:'GM: how many items a Cinder can hold in its sockets (default 3). A Cinder can have its own number (Manage), and perks or items can add sockets.',scope:'world',config:false,type:Number,default:3,range:{min:0,max:MAX_SOCKETS,step:1}});
       game.settings.register(module,DEFINITION_ART_SETTING,{scope:'world',config:false,type:Object,default:{}});
-      game.settings.register(module,INITIAL_POINTS_SETTING,{name:'Starting Cinder points',hint:'GM: points a Cinder gets the first time it is bound (once per Cinder; a transferred Cinder keeps its points and gets none).',scope:'world',config:true,type:Number,default:1,range:{min:0,max:CINDER_WALLET_CAP,step:1}});
+      game.settings.register(module,INITIAL_POINTS_SETTING,{name:'Starting Cinder points',hint:'GM: points a Cinder gets the first time it is bound (once per Cinder; a transferred Cinder keeps its points and gets none).',scope:'world',config:false,type:Number,default:1,range:{min:0,max:CINDER_WALLET_CAP,step:1}});
     }
   };
 }

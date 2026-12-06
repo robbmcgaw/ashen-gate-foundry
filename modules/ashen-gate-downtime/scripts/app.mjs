@@ -1,7 +1,7 @@
 /** The Downtime window (ApplicationV2). Draws from view.mjs; every change goes through the service, which does the permission checks. */
 import {MODULE_ID, VERSION} from './constants.mjs';
 import {windowSize, bindTablist, bindRadioGroups, bindFileButtons, fileButton, uiState, generateId, idSlug} from './ag-html.mjs';
-import {confirmDialog, confirmDanger, formDialog, infoDialog, checklistDialog, guardDirty, esc} from './ag-dialogs.mjs';
+import {confirmDialog, confirmDanger, formDialog, infoDialog, helpDialog, checklistDialog, guardDirty, esc} from './ag-dialogs.mjs';
 import {windowHtml, tabsFor, popupHtml, resultsWindowHtml} from './view.mjs';
 import {checkPlanEntry, createPlanStore, submitDrafts, planCostFor, optionsFor, toRequest} from './plan.mjs';
 import {extendedValue} from './rules.mjs';
@@ -218,7 +218,7 @@ export class DowntimeApp extends Base {
     switch (action) {
       case 'retry': return this.redraw();
       case 'open-camp': return this.openCamp();
-      case 'help': return infoDialog('Downtime help', helpHtml());
+      case 'help': return helpDialog('Downtime help', helpHtml(), {root: this.element});
       // ----- player plan -----
       case 'plan-add': return this.planAdd();
       case 'plan-remove': this.drafts.splice(Number(data.index), 1); return this.redraw();

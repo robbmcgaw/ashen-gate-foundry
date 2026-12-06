@@ -14,7 +14,7 @@ import {selectTrackedViews,planRevealTracker,validTrackedId,trackingState,overla
 import {captureView,restoreView} from './view-state.mjs';
 import {launcherRoot,mountLauncher} from './ag-launchers.mjs';
 import {isTestPlayer} from './ag-test-players.mjs';
-import {confirmDialog,confirmDanger,guardDirty,infoDialog,formDialog,choiceDialog} from './ag-dialogs.mjs';
+import {confirmDialog,confirmDanger,guardDirty,infoDialog,helpDialog,formDialog,choiceDialog} from './ag-dialogs.mjs';
 import {windowSize,uiState,bindTablist,bindSplitNav,bindFolds,bindFileButtons,linkButton,refPicker,refList,readRefList,bindRefPickers,bindRefLists,generateId} from './ag-html.mjs';
 import {KIND_PREFIX,newQuestId,readLinks,applyLinks,rememberLinkNames,locationRecords,npcRecords,npcSourceList,factionRecords,questRecords,linkOptions} from './quest-links.mjs';
 import {readDrop,worldItemById} from './ag-item-drop.mjs';
@@ -33,7 +33,7 @@ import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const cardsMatching=(cards,search)=>cards.filter(c=>matchesCard(c,search)).length;
 
-const VERSION='0.35.1';
+const VERSION='0.36.0';
 let instance=null;
 let objectiveConsumer=null;
 let questDefinitionReader=null;
@@ -532,7 +532,9 @@ class QuestLogApplication extends Base {
    sec('How it works',[
     'A hidden or archived quest is also left out of the Quest Log API and of player exports.'])
   );
-  return infoDialog('Quest Log Help',parts.join(''));
+  const start=gm?['<strong>Quests</strong>: every quest. Click <strong>New quest</strong>, or bring quests in with General Manager.','In a quest\'s editor set its status and who sees it, then <strong>Save changes</strong>. Drafts never reach players.','Pin postings on the <strong>Bounty Board</strong>; keep session notes in the <strong>Journal</strong>.']
+   :['<strong>Party</strong> and <strong>Individual</strong> list the quests you know.','Tick <strong>Track</strong> on a quest, then <strong>Show objectives overlay</strong> for a small on-screen tracker.','The <strong>Journal</strong> holds the party\'s session notes.'];
+  return helpDialog('Quest Log Help',parts.join(''),{root:this.element,start});
  }
  // Appearance is inherited: the kit's --ag-* tokens live on the document, kept in sync by General Manager when active.
  // 0.14.0 A redraw keeps each panel's scroll place and the field being typed in (view-state.mjs). Unsaved text is put

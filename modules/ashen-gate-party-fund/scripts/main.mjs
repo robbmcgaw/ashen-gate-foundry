@@ -24,7 +24,7 @@ import {readDrop} from './ag-item-drop.mjs';
 import {helpHtml} from './help.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
 import {adoptDock} from './ag-dock-register.mjs';
-import {confirmDialog, confirmDanger, guardDirty, infoDialog} from './ag-dialogs.mjs';
+import {confirmDialog, confirmDanger, guardDirty, infoDialog, helpDialog} from './ag-dialogs.mjs';
 import {windowSize, bindTablist, bindRadioGroups, bindFolds, uiState} from './ag-html.mjs';
 import {button, emptyState, focusKey, restoreFocus, refocusSoon, guardKeys, tip} from './ui-parts.mjs';
 
@@ -134,7 +134,7 @@ class PartyFundApp extends ApplicationV2 {
   async handle(action, b, root) {
     if (b.disabled) return; b.disabled = true; const keys = action === 'stash-take' || action === 'stash-delete' ? takeFocusKeys(b, focusKey) : [focusKey(b)];
     try {
-      if (action === 'help') { await infoDialog('Party Fund Help', helpHtml({gm: isGM()})); return; }
+      if (action === 'help') { await helpDialog('Party Fund Help', helpHtml({gm: isGM()}), {root, start: ['<strong>Purse</strong>: pick a character, then <strong>Deposit</strong> or <strong>Take</strong> coins.', '<strong>Items</strong>: drop an item to stash it; <strong>Take into</strong> gives it to a character.', '<strong>History</strong> lists every coin and item move.']}); return; }
       if (action === 'goto-tab') { await this.selectTab(b.dataset.tab); return; }
       if (action === 'purse-deposit' || action === 'purse-take') {
         const args = {actorId: root.querySelector('#agpf-purse-actor')?.value, coin: root.querySelector('#agpf-purse-coin')?.value, amount: Number(root.querySelector('#agpf-purse-amount')?.value)};

@@ -1,4 +1,4 @@
-import {infoDialog} from './ag-dialogs.mjs';
+import {helpDialog} from './ag-dialogs.mjs';
 import {fold} from './ag-html.mjs';
 import {MODULE_ID, esc} from './constants.mjs';
 
@@ -120,8 +120,8 @@ export function helpHtml(isGM = false) {
 /** The player version of the Help body (no GM fold, no About). */
 export const HELP_HTML = helpHtml(false);
 
-/** Help opens the shared info dialog with one Close button; About (module versions) comes last. */
-export function showHelp() {
+/** Help opens the shared help window (folds, search) with one Close button; About (module versions) comes last. */
+export function showHelp(sheet) {
   const isGM = globalThis.game?.user?.isGM === true;
-  return infoDialog('Character Hub Help', helpHtml(isGM) + aboutHtml(), {close: 'Close'});
+  return helpDialog('Character Hub Help', helpHtml(isGM) + aboutHtml(), {root: sheet?.element, close: 'Close'});
 }
