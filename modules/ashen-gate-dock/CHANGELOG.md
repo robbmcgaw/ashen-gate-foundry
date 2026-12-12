@@ -1,3 +1,7 @@
+## 0.2.20 — 2026-12-12
+
+**Fix: a minimized dock no longer disappears.** Minimizing the GM dock (or the player dock) dropped its small handle to a low layer, under Foundry's own interface (the scene navigation at the top left) and every open window, so it could vanish with no way to bring the dock back. The handle now stays in the dock's own layer, above windows and below dialogs, tooltips and notifications, like the expanded dock; window clearance already keeps windows off a collapsed dock. Minimizing the GM dock also re-measures the layout at once, as the player dock already did, so docked scene controls and the scene navigation close up behind the handle. No settings or saved data change. Tests are mocked (CSS text and mocked DOM); in Forge, minimize the GM dock with the scene navigation showing and a window open at the top left, and check the handle stays visible and restores the dock.
+
 ## 0.2.19 — 2026-11-28
 
 Updates now come from GitHub again: the manifest and download addresses point at `github.com/robbmcgaw/ashen-gate-foundry` (GitLab is no longer used). Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.

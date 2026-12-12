@@ -288,7 +288,7 @@ export function applyGmDock({ game, doc, registry, tracker = null, appearance = 
         return entryIsOpen(registry?.byId?.(id), tracker);
       },
       refreshView, setTimer, clearTimer,
-      setMinimized: minimized => { writeMinimized(storage, GM_MINIMIZED_KEY_PREFIX, userId, minimized); },
+      setMinimized: minimized => { writeMinimized(storage, GM_MINIMIZED_KEY_PREFIX, userId, minimized); try { layout?.measure?.(); } catch { /* sizes catch up on the next render */ } },
       notify
     }
   });
