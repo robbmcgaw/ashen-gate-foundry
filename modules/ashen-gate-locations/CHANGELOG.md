@@ -1,3 +1,9 @@
+## 0.63.0 — 2026-12-12
+
+- **Things folders fold for players.** A player's Things tab was never wired up, so its folders, search box, tabs and filters did nothing (People search and its deity links were affected the same way). They all work now.
+- **Things and People look and work the same.** People groups are now folders like Things folders: a chevron, the folder name and a count, opened and closed in place, remembered for you, opened by a search, and Up/Down/Left/Right move through them. People with no group sit at the top, as loose Things do. List rows on both tabs show a picture, the name, then badges: a Thing's state (Hidden, Unidentified, Revealed) is now a labelled badge, in the same colours as a person's *Whole party* / *Hidden*. Both lists are the same width, and players' cards use the same grid and picture size.
+- **Codex spacing.** The Things toolbar and filter row no longer touch the window edge, players' People cards have the same margins as Things cards, the People toolbar shows a count like Things, and the Places tree (Tree view) no longer picks up extra gaps from the Things list. Long folder names wrap at spaces; folder buttons move under the name when the list is narrow.
+
 ## 0.61.1 — 2026-11-28
 
 Updates now come from GitHub again: the manifest and download addresses point at `github.com/robbmcgaw/ashen-gate-foundry` (GitLab is no longer used). Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.

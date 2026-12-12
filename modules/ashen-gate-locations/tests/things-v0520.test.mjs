@@ -195,7 +195,7 @@ test('0.55.0: a snapshot from before folders (a `group` only) is a one-level fol
   assert.deepEqual(tree.children.map(f => [f.name, f.items.map(i => i.name)]), [['[TEST] Weapons', ['A', 'B']]]);
   assert.deepEqual(tree.items.map(i => i.name), ['C'], 'no group means the top level');
   const html = treeHtml(tree, {isOpen: () => true, itemsHtml: n => n.items.map(v => pane.cardHtml(v)).join('')});
-  assert.match(html, /data-action="thing-fold" data-node="root\/\[TEST\] Weapons" aria-expanded="true"/);
+  assert.match(html, /data-action="thing-fold" data-tree-fold data-node="root\/\[TEST\] Weapons" aria-expanded="true"/);
   assert.equal(foldKey('[TEST] Weapons'), 'things:g-test-weapons');
   // remembered per user and in place: the stored choice closes the folder; toggling stores the new one
   const store = {}, state = {get: (n, f) => (n in store ? store[n] : f), set: (n, v) => { store[n] = v; return v; }};

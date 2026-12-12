@@ -1,5 +1,6 @@
 /**
- * Codex > Things tree drawing and wiring (0.55.0), shared by the GM's list and the players' cards.
+ * Codex folder tree drawing and wiring (0.55.0 for Things; 0.63.0 People uses it too, so both tabs fold, look and answer the keyboard the same way).
+ * Shared by the GM's lists and the players' cards.
  * Pure strings plus small DOM binders; the Things pane (things-ui.mjs) owns the data, the dialogs and render().
  *
  * Markup: nested lists. Each folder (and each tab section in "All") is a disclosure: a <button aria-expanded> that opens or closes its body IN PLACE (no
@@ -11,23 +12,29 @@ import {esc} from './model.mjs';
 export const DRAG_THING = 'AshenGateThing';
 export const DRAG_FOLDER = 'AshenGateThingFolder';
 export const openKey = id => `thopen:${id}`;
+/** 0.63.0: the class of a tree's outer box (it was .agl-tree, which the Places tree also uses, so Places picked up the Things gap and minimum height). */
+export const TREE_CLASS = 'agl-ttree';
 const KEYS = new Set(['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End']);
 
 /**
  * One folder or tab section.
- * o: {isOpen(id) -> boolean, itemsHtml(node) -> html, tools?(node) -> html (buttons beside the name), nameHtml?(node) -> html, dropAttrs?(node) -> attributes, dragAttrs?(node) -> attributes}
+ * o: {isOpen(id) -> boolean, itemsHtml(node) -> html, tools?(node) -> html (buttons beside the name), nameHtml?(node) -> html, dropAttrs?(node) -> attributes, dragAttrs?(node) -> attributes,
+ *     action? (the toggle's data-action, default 'thing-fold'; People pass 'people-fold'), noun? ([one, many], default ['thing', 'things'])}
  */
 export function nodeHtml(n, o) {
   const open = o.isOpen(n.id);
   const icon = n.kind === 'tab' ? 'fa-layer-group' : 'fa-folder';
-  const label = `${n.kind === 'tab' ? 'Tab' : 'Folder'} ${n.name}, ${n.total} ${n.total === 1 ? 'thing' : 'things'}`;
+  const [one, many] = o.noun ?? ['thing', 'things'];
+  const label = `${n.kind === 'tab' ? 'Tab' : 'Folder'} ${n.name}, ${n.total} ${n.total === 1 ? one : many}`;
   return `<li class="agl-tnode agl-tnode--${n.kind}" data-node="${esc(n.id)}" ${o.dropAttrs?.(n) ?? ''}>
     <div class="agl-thead" ${o.dragAttrs?.(n) ?? ''}>
-      <button type="button" class="agl-ttoggle agl-tnav" data-action="thing-fold" data-node="${esc(n.id)}" aria-expanded="${open}" aria-label="${esc(label)}">
+      <button type="button" class="agl-ttoggle agl-tnav" data-action="${esc(o.action ?? 'thing-fold')}" data-tree-fold data-node="${esc(n.id)}" aria-expanded="${open}" aria-label="${esc(label)}">
         <i class="fa-solid ${open ? 'fa-chevron-down' : 'fa-chevron-right'}" aria-hidden="true"></i><i class="fa-solid ${icon}" aria-hidden="true"></i>
-        <span class="agl-tname">${o.nameHtml ? o.nameHtml(n) : esc(n.name)}</span><span class="agl-count">${n.total}</span></button>${o.tools?.(n) ?? ''}</div>
+        <span class="agl-tname">${o.nameHtml ? o.nameHtml(n) : esc(n.name)}</span><span class="agl-count ag-fold__count">${n.total}</span></button>${o.tools?.(n) ?? ''}</div>
     <div class="agl-tbody"${open ? '' : ' hidden'}>${o.itemsHtml(n)}${n.children.length ? `<ul class="agl-tlist">${n.children.map(c => nodeHtml(c, o)).join('')}</ul>` : ''}</div></li>`;
 }
+/** A tree's outer box: the arrow keys work inside it. `attrs` adds attributes (drop targets). */
+export const treeBoxHtml = (inner, attrs = '') => `<div class="${TREE_CLASS}"${attrs ? ` ${attrs}` : ''}>${inner}</div>`;
 /** The top of a tree: the items that sit at the root, then the folders and tab sections. */
 export function treeHtml(root, o) {
   return `${root.items.length || o.alwaysItems ? o.itemsHtml(root) : ''}${root.children.length ? `<ul class="agl-tlist agl-tlist--root">${root.children.map(c => nodeHtml(c, o)).join('')}</ul>` : ''}`;
@@ -84,8 +91,8 @@ export function treeKeydown(root, state) {
  */
 export function bindTree(root, {state, drag = null} = {}) {
   const undo = [], on = (el, type, fn) => { el.addEventListener(type, fn); undo.push(() => el.removeEventListener(type, fn)); };
-  for (const b of root.querySelectorAll('[data-action="thing-fold"]')) on(b, 'click', e => { e.preventDefault(); toggleNode(b, state); });
-  for (const tree of root.querySelectorAll('.agl-tree')) on(tree, 'keydown', treeKeydown(tree, state));
+  for (const b of root.querySelectorAll('[data-tree-fold]')) on(b, 'click', e => { e.preventDefault(); toggleNode(b, state); });
+  for (const tree of root.querySelectorAll(`.${TREE_CLASS}`)) on(tree, 'keydown', treeKeydown(tree, state));
   if (drag?.enabled) {
     let carrying = null;
     const readTarget = el => ({tabId: el.dataset.dropTab ?? '', folderId: el.dataset.dropFolder ?? '', node: el.closest?.('.agl-tnode')?.dataset?.node ?? ''});

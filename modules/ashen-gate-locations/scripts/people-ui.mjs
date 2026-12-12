@@ -5,9 +5,10 @@
  */
 import {MODULE_ID} from './model.mjs';
 import {STATUS_VALUES, STATUS_LABELS, GROUP_LIMIT} from './people.mjs';
-import {esc, groupPeople, foldKey, portraitHtml, renderPlayerPeopleHtml} from './people-render.mjs';
+import {esc, peopleTree, PEOPLE_TREE, portraitHtml, renderPlayerPeopleHtml, filterPeopleCards} from './people-render.mjs';
+import {treeHtml, treeBoxHtml, bindTree, openKey} from './things-tree-ui.mjs';
 import {askRevealTo, bulkStatus, runBulkReveal} from './people-reveal-dialog.mjs';
-import {fold, bindFolds, uiState, subTabs, tabPanelAttrs, bindTablist, bindRadioGroups, fileButton, bindFileButtons} from './ag-html.mjs';
+import {bindFolds, uiState, subTabs, tabPanelAttrs, bindTablist, bindRadioGroups, fileButton, bindFileButtons} from './ag-html.mjs';
 import {confirmDanger, guardDirty} from './ag-dialogs.mjs';
 import {askShowTo, showSummary} from './show-dialog.mjs';
 
@@ -37,6 +38,8 @@ export class PeoplePane {
   get gm() { return game.user?.isGM === true; }
   get dirty() { return this.guard.dirty; }
   get sub() { return mem().get('peopleSub', 'reveals', PEOPLE_TABS.map(t => t.id)); }
+  /** 0.63.0: a folder is open unless this user closed it (the same memory as Things folders); a search or filter shows every folder open. */
+  isOpen(id, force = false) { return force || mem().get(openKey(id), true) !== false; }
 
   // ---------- selection ----------
   select(id) {
@@ -78,10 +81,11 @@ export class PeoplePane {
       try { this.playerEntries = await people().forPlayer(); this.playerError = ''; } catch (err) { this.playerEntries = []; this.playerError = err?.message ?? String(err); }
       this.playerLoaded = true;
     }
-    const deityLink = people().deityLinks();
+    const deityLink = people().deityLinks(), all = this.playerEntries ?? [], searching = !!this.query.trim(), n = searching ? filterPeopleCards(all, this.query).length : all.length;
+    const count = all.length && !this.playerError ? `<span class="ag-toolbar__count" aria-live="polite">${searching ? `${n} ${n === 1 ? 'result' : 'results'}` : `${n} ${n === 1 ? 'person' : 'people'}`}</span>` : '';
     return `<div class="ag-toolbar agl-toolbar"><label class="ag-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" id="agl-people-search" placeholder="Search people" value="${esc(this.query)}" aria-label="Search people"></label>
-      <div class="ag-toolbar__end">${btn('people-refresh', 'Refresh', {kind: 'sm', icon: 'fa-solid fa-rotate', title: 'Ask your GM for the latest list'})}</div></div>`
-      + renderPlayerPeopleHtml(this.playerEntries ?? [], {message: this.playerError, deityLink, query: this.query});
+      ${count}<div class="ag-toolbar__end">${btn('people-refresh', 'Refresh', {kind: 'sm', icon: 'fa-solid fa-rotate', title: 'Ask your GM for the latest list'})}</div></div>`
+      + renderPlayerPeopleHtml(all, {message: this.playerError, deityLink, query: this.query, isOpen: id => this.isOpen(id)});
   }
 
   gmHtml() {
@@ -91,14 +95,16 @@ export class PeoplePane {
     const rows = filterGmPeople(all, {query: this.query, state: this.stateFilter});
     const known = all.filter(e => e.discoveryMode !== 'hidden').length;
     const n = this.stateFilter !== 'all' ? 1 : 0;
-    const filterRow = this.filtersOpen ? `<div class="agl-filterrow ag-toolbar" id="agl-people-filter-row"><label class="ag-field ag-field--inline">Show <select data-people-filter="state" aria-label="Filter by who knows"><option value="all"${this.stateFilter === 'all' ? ' selected' : ''}>All (${all.length})</option><option value="known"${this.stateFilter === 'known' ? ' selected' : ''}>Known to players (${known})</option><option value="hidden"${this.stateFilter === 'hidden' ? ' selected' : ''}>Hidden (${all.length - known})</option></select></label>
+    const filterRow = this.filtersOpen ? `<div class="ag-toolbar agl-filter-row" id="agl-people-filter-row"><label class="ag-field ag-field--inline">Show <select data-people-filter="state" aria-label="Filter by who knows"><option value="all"${this.stateFilter === 'all' ? ' selected' : ''}>All (${all.length})</option><option value="known"${this.stateFilter === 'known' ? ' selected' : ''}>Known to players (${known})</option><option value="hidden"${this.stateFilter === 'hidden' ? ' selected' : ''}>Hidden (${all.length - known})</option></select></label>
       ${n ? btn('people-clear', 'Clear filters', {kind: 'sm', icon: 'fa-solid fa-filter-circle-xmark'}) : ''}</div>` : '';
     const toolbar = `<div class="ag-toolbar agl-toolbar"><label class="ag-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" id="agl-people-search" placeholder="Search name, role or group" value="${esc(this.query)}" aria-label="Search people"></label>
       <button type="button" class="ag-chip" id="agl-people-filters-toggle" aria-pressed="${this.filtersOpen}" aria-expanded="${this.filtersOpen}" aria-controls="agl-people-filter-row"${tip('Filter the list by who knows them')}><i class="fa-solid fa-filter" aria-hidden="true"></i> Filters${n ? ` (${n})` : ''}</button>
       <span class="ag-toolbar__count" aria-live="polite">Showing ${rows.length} of ${all.length}</span>
       <div class="ag-toolbar__end">${fileButton({label: 'Restore reveals…', accept: '.json,application/json', icon: 'fa-solid fa-file-import', className: 'ag-btn ag-btn--sm', data: {import: 'people'}})}${btn('people-export', 'Export people…', {kind: 'sm', icon: 'fa-solid fa-file-export', title: 'Download a GM file: it holds GM-only fields'})}</div></div>${filterRow}`;
-    const list = rows.length ? `<ul class="agl-groups">${groupPeople(rows).map(g => `<li class="agl-group">${fold({key: `peoplelist:${foldKey(g.key)}`, title: g.label, count: g.items.length, open: true,
-        body: `<div class="ag-rows">${g.items.map(e => this.rowHtml(e)).join('')}</div>`})}</li>`).join('')}</ul>`
+    // 0.63.0: groups are folders of the shared tree (the same look, keys and memory as Things folders).
+    const filtered = !!this.query.trim() || this.stateFilter !== 'all';
+    const list = rows.length ? treeBoxHtml(treeHtml(peopleTree(rows), {...PEOPLE_TREE, isOpen: id => this.isOpen(id, filtered),
+        itemsHtml: nd => (nd.items.length ? `<ul class="agl-titems ag-rows">${nd.items.map(e => `<li class="agl-titem">${this.rowHtml(e)}</li>`).join('')}</ul>` : '')}))
       : all.length ? this.empty('fa-filter', 'Nothing matches', 'No people match this search and filter.', btn('people-clear', 'Clear filters', {kind: 'sm', icon: 'fa-solid fa-filter-circle-xmark'}))
         : this.empty('fa-address-book', 'No people yet', 'NPC records (entity type NPC) appear here once you import them with General Manager. Players see a person only after you reveal them.');
     return `${toolbar}<div class="agl-people agl-people--split ag-split agl-body" data-people="gm">
@@ -108,7 +114,7 @@ export class PeoplePane {
   rowHtml(e) {
     const {mark, tip} = this.h, selected = e.id === this.selectedId, role = e.fields.find(f => f.key === 'role')?.value;
     // 0.54.1: name and role on top, the state chips on their own wrapping line under them, so a narrow list column never squeezes the name.
-    return `<div class="agl-prow"><button type="button" class="ag-row agl-row agl-prow__row${selected ? ' is-selected' : ''}"${selected ? ' aria-current="true"' : ''} data-action="people-select" data-id="${esc(e.id)}">
+    return `<div class="agl-prow"><button type="button" class="ag-row agl-row agl-tnav agl-prow__row${selected ? ' is-selected' : ''}"${selected ? ' aria-current="true"' : ''} data-action="people-select" data-id="${esc(e.id)}">
       ${portraitHtml(e.img, e.name)}<span class="ag-row__main agl-prow__main"><span class="ag-row__title agl-row__name">${esc(e.name)}</span>${role ? `<span class="ag-row__meta">${esc(role)}</span>` : ''}
         <span class="agl-prow__chips"><span class="ag-badge${e.discovery.party ? ' ag-badge--ok' : ''}">${esc(e.discoveryLabel)}</span>${e.revealedCount ? `<span class="ag-badge">${e.revealedCount} ${e.revealedCount === 1 ? 'field' : 'fields'}</span>` : ''}${e.onlyYou ? mark('fa-solid fa-lock', 'Only you can see this person') : ''}</span></span></button>
       <button type="button" class="ag-btn ag-btn--sm agl-prow__reveal" data-action="people-reveal-to" data-id="${esc(e.id)}" aria-label="Reveal ${esc(e.name)} to players…"${tip(`Reveal ${e.name} to players…`)}><i class="fa-solid fa-eye" aria-hidden="true"></i> Reveal to…</button></div>`;
@@ -238,6 +244,8 @@ export class PeoplePane {
   // ---------- binding ----------
   bind(root) {
     bindFolds(root, mem());
+    this.unbindTree?.();
+    this.unbindTree = bindTree(root, {state: mem()});   // 0.63.0: the folders (GM list and player cards), as on the Things tab
     bindTablist(root.querySelector('.agl-people') ?? root);
     for (const g of root.querySelectorAll('[data-people-bulk-mode]')) bindRadioGroups(g);
     bindFileButtons(root, ([file]) => this.restoreFile(file).catch(this.h.notifyError));
@@ -297,6 +305,7 @@ export class PeoplePane {
   // ---------- actions ----------
   async onAction(action, el) {
     const app = this.app;
+    if (action === 'people-fold') return undefined;   // opened and closed in place by the tree (things-tree-ui.mjs)
     if (action === 'people-refresh') { this.playerLoaded = false; await app.render(); return app.focusBack('[data-action="people-refresh"]'); }
     if (!this.gm) return undefined;
     switch (action) {
