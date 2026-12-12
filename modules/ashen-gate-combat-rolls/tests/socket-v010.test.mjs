@@ -96,3 +96,19 @@ test('audit: every game.socket emit in Combat Rolls names its recipients, and th
   for (const m of all.matchAll(/emitTo\(\{\.\.\.data, type,/g)) types.add('(requests)');
   assert.deepEqual([...types].sort(), ['(requests)', 'history-entry', 'receipt']);
 });
+
+// 0.10.2: the GM client answers at most 12 requests per player in 10 seconds and ignores oversized messages.
+test('0.10.2 a flood of requests from one player is refused after the limit; an oversized message is ignored', async () => {
+  reset(); game.user = gm; users.find(u => u.id === 'gm2').active = false;
+  M.resetRequestLimiterForTests();
+  p1.active = false; // the requester check answers at once ("Unknown requester."), after the limit is counted
+  for (let i = 0; i < 14; i++) await S.onSocket({type: 'reveal-ac', requestId: `r${i}`, userId: 'p1', messageId: 'missing', targetUuid: 'x'}, 'p1');
+  p1.active = true;
+  const receipts = emitted.filter(([, m]) => m.type === 'receipt').map(([, m]) => m.message);
+  assert.equal(receipts.length, 14, 'every request still gets an answer');
+  assert.equal(receipts.filter(m => /Too many requests/.test(m)).length, 2, 'the 13th and 14th are refused');
+  emitted.length = 0;
+  await S.onSocket({type: 'reveal-ac', requestId: 'big', userId: 'p2', pad: 'a'.repeat(9000)}, 'p2');
+  assert.equal(emitted.length, 0, 'an oversized message gets no answer and runs nothing');
+  M.resetRequestLimiterForTests(); users.find(u => u.id === 'gm2').active = true;
+});

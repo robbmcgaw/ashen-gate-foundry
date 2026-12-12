@@ -1,6 +1,7 @@
 /* ---- 0.7.0 The GM's turn line: the Foundry half. ----
    Runs on the coordinating GM client only (main.mjs decides). At the start of an NPC's turn it reads the creature's combat data as plain properties (the shared
    rules; never getFlag) and whispers one card to the GMs. Reading writes nothing; the card's "Target it" button sets this GM's own targets, and that is all. */
+import {guardedWrite} from './write-guard.mjs';
 import {ID, escapeHTML} from './constants.mjs';
 import {TURN_LINES, buildTurnLines, turnCardHTML, lastAttackerOf} from './turn-line-core.mjs';
 import {markedBy} from './ag-rules-contracts.mjs';
@@ -75,7 +76,7 @@ export async function postTurnLine(combat, {delay = 600} = {}) {
   if (!content) return null;
   const whisper = safe(() => [...game.users].filter(u => u.isGM).map(u => u.id), []);
   if (!whisper.length) return null;
-  try { return await ChatMessage.create({content, whisper, flags: {[ID]: {turnLine: {combat: combat.id, token: combatant.tokenId}}}}); }
+  try { return await guardedWrite('GM turn line', () => ChatMessage.create({content, whisper, flags: {[ID]: {turnLine: {combat: combat.id, token: combatant.tokenId}}}})); }
   catch (e) { safe(() => console.warn(`[${ID}] The GM turn line could not be posted.`, e), null); return null; }
 }
 
