@@ -1,3 +1,8 @@
+## 0.30.5 — 2026-12-12
+
+- **Players no longer miss a Renown change made at the same moment as another.** If a change came in while Renown was still updating the players' views (for example a player swearing a Vow while you saved a Renown change), the second update was skipped and some players kept seeing the old standing or claim until the next change. Renown now runs one more update when that happens.
+- **Fewer needless writes.** Renown only rewrites a player's view when something in it changed, so a change no longer re-sends every player's view to every client.
+
 ## 0.30.4 — 2026-11-28
 
 Updates now come from GitHub again: the manifest and download addresses point at `github.com/robbmcgaw/ashen-gate-foundry` (GitLab is no longer used). Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.

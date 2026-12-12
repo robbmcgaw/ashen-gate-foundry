@@ -638,6 +638,7 @@ test('Companions tab: three pet boxes with their own sockets, dropdown choices, 
   await ACTIONS['companion-label-edit'](sheet, {dataset: {uuid: 'Actor.owl'}});
   html = await sheet._renderHTML();
   assert.match(html, /data-label-form[\s\S]*data-field="name"[\s\S]*Save changes/); assert.match(html, /placeholder="\[TEST\] owl"/);
+  assert.match(html, /<div class="agch-labelform" data-label-form role="group"/, '0.79.2: a plain group'); assert.doesNotMatch(html, /<form/, '0.79.2: no form inside the sheet\'s own form');
   await EDITS['companion-label-field'](sheet, {dataset: {field: 'name'}, value: 'Hoots'});
   await EDITS['companion-label-field'](sheet, {dataset: {field: 'description'}, value: 'Night watch.'});
   html = await sheet._renderHTML(); assert.match(html, /value="Hoots"/); assert.match(html, /Unsaved changes/, 'typed text survives a redraw');

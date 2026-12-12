@@ -1,3 +1,9 @@
+## 0.79.2 — 2026-12-12
+
+- **Companion name editor and NPC Notes keep their layout.** The companion's Name and Description editor and the NPC sheet's My notes box were drawn as a form inside the sheet's own form, which the browser throws away, so their spacing rules never applied. They are plain groups now and show with the intended spacing and full-width boxes.
+- **Queued level backups are made as soon as the GM is on.** A level backup a player's level-up had to queue (the GM client did not answer in time) now reaches the GM's client straight away. Before, it waited until the GM reloaded the world.
+- **Safer GM requests.** The GM client ignores a request whose type is not one of the Hub's own requests.
+
 ## 0.79.1 — 2026-11-28
 
 Updates now come from GitHub again: the manifest and download addresses point at `github.com/robbmcgaw/ashen-gate-foundry` (GitLab is no longer used). Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.

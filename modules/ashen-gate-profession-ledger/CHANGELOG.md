@@ -1,3 +1,9 @@
+## 0.51.2 — 2026-12-12
+
+- **Shared materials can't be used twice.** When two crafts used the same character's materials at nearly the same moment (for example two players both drawing on a third character's stock, handled by the GM's client), both could read the same amount and both succeed, using the materials only once. Crafts and enchantments now use up materials one at a time, and each checks the amounts again when its turn comes; if there isn't enough left, that craft is refused and nothing is used.
+
+No settings or saved data change.
+
 ## 0.51.1 — 2026-11-28
 
 Updates now come from GitHub again: the manifest and download addresses point at `github.com/robbmcgaw/ashen-gate-foundry` (GitLab is no longer used). Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.

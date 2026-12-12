@@ -76,6 +76,18 @@ test('a forged receipt from a player is ignored; a player never handles another 
   emitted.length = 0; await S.onSocket({type: 'consume-grant', requestId: 'x', userId: 'p2'}, 'p2'); assert.equal(emitted.length, 0);
   assert.equal(S.fromGM('p1'), false); assert.equal(S.fromGM('gm'), true);
 });
+test('0.10.2: a request or receipt Foundry does not name a sender for is refused (as Cinders does)', async () => {
+  reset(); game.user = gm; warns.length = 0;
+  await S.onSocket({type: 'consume-grant', requestId: 'u1', userId: 'p1', messageId: 'm', effectUuid: 'x'}, undefined);
+  assert.ok(warns.some(w => /sender unknown/.test(w)), warns.join('|'));
+  assert.ok(emitted.every(e => e[1].ok === false));
+  game.user = p1; let settled = null;
+  const pending = S.requestGM('consume-grant', {messageId: 'm4'}, 60, {timeoutMessage: 'timed out'}).then(v => { settled = v; }, e => { settled = e.message; });
+  const requestId = emitted.at(-1)[1].requestId;
+  await S.onSocket({type: 'receipt', requestId, userId: 'p1', ok: true, message: 'unsigned'});
+  assert.equal(settled, null, 'an unsigned receipt is not accepted'); await pending; assert.equal(settled, 'timed out');
+  assert.equal(S.fromGM(undefined), false); assert.equal(S.fromGM(null), false);
+});
 test('history-entry: a GM client keeps it only from a non-GM sender; a GM-sent or unsigned one is dropped', () => {
   const entry = {id: 'e1', ts: 1, kind: 'save', item: {name: 'Fireball'}};
   const base = {payload: entry, self: gm, isGM: true, enabled: true};

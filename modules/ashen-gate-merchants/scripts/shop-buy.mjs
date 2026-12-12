@@ -243,9 +243,12 @@ export async function presentDialog(id){
 }
 
 /* ---------- The purchase (GM client) ---------- */
-const buyQueues=new Map();
-/** One purchase at a time per shop. */
-export function queueBuy(shopId,run){const next=(buyQueues.get(shopId)??Promise.resolve()).then(run);buyQueues.set(shopId,next.catch(()=>{}));return next;}
+let tradeQueue=Promise.resolve();
+/**
+ * One trade (purchase or sale) at a time on this client, across every shop. Coins are written as whole new amounts, so two trades on
+ * one character's coins in different shops must not overlap: the second re-reads the coins on its turn and is refused if they changed.
+ */
+export function queueTrade(run){const next=tradeQueue.then(run);tradeQueue=next.catch(()=>{});return next;}
 const handled=new Map(),HANDLED_MS=10*60000;
 const voting=new Set();
 const pick=(coins,keys)=>Object.fromEntries(keys.map(k=>[k,Math.max(0,Math.floor(Number(coins?.[k])||0))]));
@@ -348,8 +351,8 @@ async function runBuy(r,user){
    approval='accepted';
   }finally{voting.delete(user.id);}
  }
- // After the vote: checks 3–5 and the plan again, inside the shop's queue (and the purse's, for purse money).
- return queueBuy(r.shopId,()=>r.payFrom==='purse'&&ctx.queuePurse?ctx.queuePurse(()=>carryOut(r,user,approval)):carryOut(r,user,approval));
+ // After the vote: checks 3–5 and the plan again, inside the trade queue (and the purse's, for purse money).
+ return queueTrade(()=>r.payFrom==='purse'&&ctx.queuePurse?ctx.queuePurse(()=>carryOut(r,user,approval)):carryOut(r,user,approval));
 }
 /**
  * GM client: one purchase request. The same requestId is never carried out twice. If it ends after the buyer's

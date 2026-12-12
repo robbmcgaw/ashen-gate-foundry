@@ -209,7 +209,8 @@ export function projectionOwnership(s,actor,users=[]){
   if(s.scope==='party')return {default:2};
   if(!actor)throw new Error('Individual Actor unavailable: cannot publish.');
   const ownership={default:0};
-  for(const u of users){if(u?.active!==false&&u?.id&&actor.testUserPermission?.(u,'OWNER'))ownership[u.id]=2;}
+  // Ownership follows Actor ownership, not who is connected: an offline owner still gets the quest (0.35.2).
+  for(const u of users){if(u?.id&&actor.testUserPermission?.(u,'OWNER'))ownership[u.id]=2;}
   return ownership;
 }
 export function accessSignature(s,ownership){return JSON.stringify({scope:s.scope,actorId:s.actorId||null,ownership:Object.entries(ownership).sort(([a],[b])=>a.localeCompare(b))});}
@@ -219,14 +220,27 @@ export function normalizePackage(payload){
   if(payload?.schema_version&&!['ag-quest-source/0.1','ag-source-records/0.1'].includes(payload.schema_version))throw new Error('Unsupported source records schema_version.');
   const ids=new Set();return raw.map(x=>{const s=validSource(x);if(ids.has(s.id))throw new Error(`Duplicate source ID ${s.id}`);ids.add(s.id);return s;});
 }
-/** What an import would do, without writing. mode 'skip' keeps existing Objectives; 'update' replaces their source and keeps their state. */
-export function planQuestImport(payload,existingIds=new Set(),{mode='skip'}={}){
+/** Objective keys that the state still uses (progress or reveal) but `source` no longer defines. validState refuses such a state. */
+export function orphanedObjectiveKeys(source,state){
+  const keys=new Set((source?.objectives||[]).map(o=>o?.key));
+  return [...new Set([...Object.keys(state?.progress||{}),...(Array.isArray(state?.objectiveReveal)?state.objectiveReveal:[])])].filter(k=>!keys.has(k));
+}
+const blockedReason=(oldSource,keys)=>{
+  const goals=keys.map(k=>(oldSource?.objectives||[]).find(o=>o?.key===k)?.goal?.trim()).filter(Boolean);
+  const which=goals.length?`: ${goals.map(g=>`“${g}”`).join(', ')}`:'';
+  return `Blocked, will not update: this world has progress on objectives the new definition no longer has${which}. Put them back in the file, or clear their progress in the Quest Log first. The quest is kept as is.`;
+};
+/** What an import would do, without writing. mode 'skip' keeps existing Objectives; 'update' replaces their source and keeps their state.
+ *  existing (optional Map id -> {source,state}): an update whose kept state names objectives the new source drops is marked blocked. */
+export function planQuestImport(payload,existingIds=new Set(),{mode='skip',existing=null}={}){
   if(!['skip','update'].includes(mode))throw new Error('mode must be skip or update.');
   let rows;try{rows=normalizePackage(payload);}catch(e){return {errors:[e.message],rows:[],notes:[]};}
   const notes=itemRewardIds(rows).map(({questId,itemId})=>`${questId}: item reward ${itemId} must be imported as an Item (in this file or already in the world).`);
   return {errors:[],notes,rows:rows.map(source=>{
     const exists=existingIds.has(source.id);
     const action=!exists?'new':mode==='update'?'update':'skip';
+    const prior=action==='update'?existing?.get?.(source.id):null,orphans=prior?orphanedObjectiveKeys(source,prior.state):[];
+    if(orphans.length)return {id:source.id,name:source.name,action,blocked:true,source,reason:blockedReason(prior.source,orphans)};
     return {id:source.id,name:source.name,action,source,
       reason:action==='new'?'':action==='update'?'Replaces the quest definition; keeps its status and notes.':'Already in this world; kept as is.'};
   })};

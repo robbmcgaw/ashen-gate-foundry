@@ -1,3 +1,8 @@
+## 0.29.6 — 2026-12-12
+
+- **Unlock answers go to the right player only.** When a player asks to unlock a perk, the GM's answer is now sent only to that player, and a player's window believes an answer only when it comes from a GM. Another player can no longer make someone's unlock look as if it worked or failed.
+- **No error when Skill Trees is hidden from players.** If the GM hides Skill Trees while a player's window would redraw, the player sees a short message and the window closes, instead of an error.
+
 ## 0.29.5 — 2026-11-28
 
 Updates now come from GitHub again: the manifest and download addresses point at `github.com/robbmcgaw/ashen-gate-foundry` (GitLab is no longer used). Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.

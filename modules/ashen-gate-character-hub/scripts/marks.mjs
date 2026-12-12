@@ -310,7 +310,8 @@ export async function onSocket(msg, senderId) {
     p.resolve(msg.ok ? {ok: true, result: msg.message} : refuse(msg.message || 'The GM client refused the request.'));
     return;
   }
-  const handler = GM_HANDLERS[msg.type];
+  // 0.79.2: own keys only, so a type such as 'constructor' or 'toString' is not taken for a handler.
+  const handler = typeof msg.type === 'string' && Object.hasOwn(GM_HANDLERS, msg.type) ? GM_HANDLERS[msg.type] : null;
   if (!handler || !g.user?.isGM || !isCoordinator()) return;
   let ok = false, message = '';
   try {
