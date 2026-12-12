@@ -1,6 +1,7 @@
 /* ---- 0.6.0 GM whisper for player rolls (Foundry half). ----
    Runs on the coordinating GM client only (main.mjs decides). The player's client sends nothing new: this reads the History summary it already sends to
    GM clients. The whisper is created by the GM client, so the player never sees a message about it. A GM's own rolls are never sent, so never whispered. */
+import {guardedWrite} from './write-guard.mjs';
 import {ID, escapeHTML} from './constants.mjs';
 import {normalizeEntry} from './action-history-core.mjs';
 import {GM_WHISPER, WHISPER_DELAY, whisperPlan, whisperHTML, allowLine} from './gm-whisper-core.mjs';
@@ -26,7 +27,7 @@ async function post(key) {
   if (!allowLine(list, Date.now())) return;
   slot.posted = plan.posted;
   const whisper = gmIds(); if (!whisper.length) return;
-  try { await ChatMessage.create({content: whisperHTML(plan.line, escapeHTML), whisper, flags: {[ID]: {gmWhisper: true}}}); }
+  try { await guardedWrite('GM whisper', () => ChatMessage.create({content: whisperHTML(plan.line, escapeHTML), whisper, flags: {[ID]: {gmWhisper: true}}})); }
   catch (e) { try { console.warn(`[${ID}] The GM whisper could not be posted.`, e); } catch { /* no console */ } }
 }
 /**

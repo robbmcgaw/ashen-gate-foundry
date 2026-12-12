@@ -1,6 +1,7 @@
 /* ---- 0.41.0 Combat Rolls panel extras: the Foundry side. ----
    Reads tokens and the once-per-turn markers, writes the markers, spends effects, and listens to combat. Everything is fail-soft: a missing API gives
    null/false and the matching reminder or option is simply absent. The rules live in panel-extras-core.mjs. */
+import {guardedWrite} from './write-guard.mjs';
 import {ID, LEGACY_ID} from './constants.mjs';
 import {verifyConsume} from './roll-grants-core.mjs';
 import {riderMarkers, combatEvent, tokenDistanceFeet, hostileAdjacent, COVER_BONUS} from './panel-extras-core.mjs';
@@ -22,7 +23,7 @@ async function writeMarkers(actor, next) {
     if (k in legacy) update[`flags.${LEGACY_ID}.${MARKER_FLAG}.-=${k}`] = null; // a cleared marker must not come back from the older namespace
   }
   for (const [k, v] of Object.entries(next)) update[`flags.${ID}.${MARKER_FLAG}.${k}`] = v;
-  if (Object.keys(update).length) await actor.update(update);
+  if (Object.keys(update).length) await guardedWrite('once-per-turn marker', () => actor.update(update));
 }
 export async function markRiderUsed(actor, key) {
   const combat = safe(() => game.combat, null);
@@ -96,25 +97,25 @@ export const coverBonuses = () => safe(() => {
 export async function consumeEffect(actor, effectId) {
   const e = actor?.effects?.get?.(effectId) ?? safe(() => [...actor.appliedEffects].find(x => x.id === effectId), null);
   if (!e || e.disabled) return false;
-  await e.update({disabled: true});
+  await guardedWrite('used bonus die', () => e.update({disabled: true}));
   return true;
 }
 export async function spendInspiration(actor) {
   if (actor?.system?.attributes?.inspiration !== true) return false;
-  await actor.update({'system.attributes.inspiration': false});
+  await guardedWrite('Heroic Inspiration', () => actor.update({'system.attributes.inspiration': false}));
   return true;
 }
 export async function spendLuckPoint(item) {
   const spent = item?.system?.uses?.spent ?? 0, max = Number(item?.system?.uses?.max);
   if (!(max > spent)) return false;
-  await item.update({'system.uses.spent': spent + 1});
+  await guardedWrite('Luck point', () => item.update({'system.uses.spent': spent + 1}));
   return true;
 }
 
 /** 0.41.1: ends a one-time grant (Guiding Bolt) on the target. Deleting an effect is what dnd5e does when one expires. */
 export async function endGrantEffect(effect) {
   if (!effect || typeof effect.delete !== 'function') return false;
-  await effect.delete();
+  await guardedWrite('end one-time effect', () => effect.delete());
   return true;
 }
 /** The GM client's side of a player's request (the socket handler in main.mjs calls this after the sender is known). */
