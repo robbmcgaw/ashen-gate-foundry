@@ -1461,7 +1461,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     });
     root.querySelector("[data-ag-profile]")?.addEventListener("change", async event => {
       if(this.busy)return;
-      this.profile=event.target.value;this.applyProfile();await this.#preview();
+      this.profile=event.target.value;this.applyProfile();await this.#preview().catch(err=>this.#fail(err));
     });
     for(const [field,attribute] of [['status','libraryStatus'],['package','libraryPackage']]) {
       root.querySelector(`[data-ag-library-${field}]`)?.addEventListener('change',event=>{
@@ -1557,17 +1557,17 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     root.querySelectorAll("[data-ag-supersede]").forEach(el => el.addEventListener("change", async event => {
       if (this.busy || !event.target.checked) return;
       this.supersedeChoices = {...this.supersedeChoices, [event.target.dataset.agSupersede]: event.target.value};
-      await this.#preview();
+      await this.#preview().catch(err => this.#fail(err));
     }));
     root.querySelector("[data-ag-update-existing]")?.addEventListener("change", async event => {
       if (this.busy) return;
       this.updateExisting = event.target.checked;
-      await this.#preview();
+      await this.#preview().catch(err => this.#fail(err));
     });
     root.querySelector("[data-ag-update-actors]")?.addEventListener("change", async event => {
       if (this.busy) return;
       this.updateActors = event.target.checked;
-      await this.#preview();
+      await this.#preview().catch(err => this.#fail(err));
     });
     root.querySelector("[data-ag-capture-filter]")?.addEventListener("change", e=>{
       this.captureSearch=e.target.value.trim();void this.render();
@@ -4647,7 +4647,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
     // 0.70.1: the id set was rebuilt from the whole world (3 times) for every record; the argument is only passed through, so one set serves the run.
     let presentIds=null;
     const present=id=>{presentIds??=new Set(existingSourceIndex().keys());presentIds.add(id);return presentIds;};
-    const connection=createConnection(game.socket?.io);
+    const connection=createConnection(game.socket);
     const archiveFolders=new Map();
     this.sync.connection=connection;
     return {
@@ -5340,10 +5340,6 @@ function addManagerSidebarButton(app,html) {
   }});
 }
 if(typeof Hooks.on==='function') Hooks.on('renderItemDirectory',addManagerSidebarButton);
-if(typeof Hooks.on==='function') Hooks.on('renderSidebarTab',(app,html)=>{
-  const tab=app?.tabName??app?.id??'';
-  if(String(tab)==='items')addManagerSidebarButton(app,html);
-});
 // 0.61.0: opt-in default look when a scene becomes active (only the active GM acts; off unless switched on in Scenes > Looks).
 if(typeof Hooks.on==='function') Hooks.on('updateScene',(scene,changes)=>{
   if(changes?.active===true) void sceneLooks().onSceneActivated(scene);

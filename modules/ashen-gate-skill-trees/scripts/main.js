@@ -36,7 +36,7 @@ adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; doe
 
 /** Skill Trees: perk-assigned nodes, private GM definitions, GM-side unlocks that add the perk Item to the sheet. */
 const MODULE='ashen-gate-skill-trees';
-const VERSION='0.29.5';
+const VERSION='0.29.6';
 const SOCKET=`module.${MODULE}`;
 const {ApplicationV2,HandlebarsApplicationMixin,DialogV2}=foundry.applications.api;
 const STORAGE_FLAG='privateStore';
@@ -769,7 +769,8 @@ const pendingRequests=new Map();
 function onSocket(message,senderId){
   if(!message||typeof message!=='object')return;
   if(message.type==='unlock-result'){
-    const wait=pendingRequests.get(message.requestId);if(!wait||message.userId!==game.user.id)return;
+    // 0.29.6: only a GM's answer, addressed to this user, is believed (a player's console cannot forge one).
+    const wait=pendingRequests.get(message.requestId);if(!wait||message.userId!==game.user.id||game.users?.get?.(senderId)?.isGM!==true)return;
     pendingRequests.delete(message.requestId);clearTimeout(wait.timer);
     if(message.ok)wait.resolve(message);else wait.reject(Error(message.message));
     return;
@@ -778,7 +779,8 @@ function onSocket(message,senderId){
 }
 async function handleUnlockRequest(message,senderId){
   const userId=typeof senderId==='string'&&game.users?.get(senderId)?senderId:message.userId;
-  const reply=(ok,text)=>game.socket.emit(SOCKET,{type:'unlock-result',requestId:message.requestId,userId,ok,message:text});
+  // 0.29.6: the answer goes to the requesting user only.
+  const reply=(ok,text)=>game.socket.emit(SOCKET,{type:'unlock-result',requestId:message.requestId,userId,ok,message:text},{recipients:[userId]});
   try{
     const user=game.users?.get(userId),actor=game.actors?.get(message.actorId);
     if(!user||user.isGM)throw Error('Unknown player');
@@ -832,7 +834,8 @@ class SkillTreeApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS={id:'agst-window-v2',classes:['ag-app','agst-window-v2'],window:{title:'Ashen Gate | Skill Trees',resizable:true,icon:'fa-solid fa-diagram-project'},position:{width:1120,height:740}}; // Compact; Comfortable scales it when the window opens (windowSize)
   static PARTS={main:{template:`modules/${MODULE}/templates/tree.hbs`}};
   render(options){
-    checkTreePlayerAccess();
+    // 0.29.6: refused quietly when the GM hid Skill Trees (a notification, the window closes), never a synchronous throw.
+    try{checkTreePlayerAccess();}catch(error){notify(error.message,true);if(this.rendered)void this.close?.({animate:false});return Promise.resolve(this);}
     // Keep the canvas and sidebar scroll positions: tall trees must not jump to the top on every click.
     const el=this.element;
     if(el?.querySelector)this._scroll={vp:[el.querySelector('.agst-viewport')?.scrollLeft??0,el.querySelector('.agst-viewport')?.scrollTop??0],side:el.querySelector('.agst-sidebar-scroll')?.scrollTop??0};

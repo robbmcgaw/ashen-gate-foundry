@@ -6,7 +6,7 @@ import {DEFAULT_VIEW,KIND_LABELS,listQuestsTab,gmViewState,filterCount,hideIds,U
 import {planBulk,runBulk,confirmText,backupPackage} from './bulk.mjs';
 import {createBulkApi} from './bulk-api.mjs';
 import {runSupersede} from './supersede.mjs';
-import {getPrivate,allPrivate,findProjection,visibleViews,visibleById,saveRecord,updateState,removeRecord,previewQuestImport,importQuests,savePersonalNote,reconcileActorAudience,noteText,ensureFolder} from './store.mjs';
+import {getPrivate,allPrivate,findProjection,visibleViews,visibleById,saveRecord,updateState,removeRecord,previewQuestImport,importQuests,savePersonalNote,reconcileActorAudience,republishAll,noteText,ensureFolder} from './store.mjs';
 import {createObjectiveConsumer} from './resolver-consumer.mjs';
 import {createQuestDefinitionReader,parsePackIds} from './pinned-runtime.mjs';
 import {ASSIGNMENT_CONTRACT,listAssignments,getAssignment,saveAssignment,removeAssignment} from './assignments.mjs';
@@ -33,7 +33,7 @@ import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const cardsMatching=(cards,search)=>cards.filter(c=>matchesCard(c,search)).length;
 
-const VERSION='0.35.1';
+const VERSION='0.35.2';
 let instance=null;
 let objectiveConsumer=null;
 let questDefinitionReader=null;
@@ -1286,6 +1286,8 @@ Hooks.once('ready',()=>{
   game.socket?.on?.(`module.${MOD}`,(msg,senderId)=>{(msg?.type===SHOW_SOCKET_TYPE?showToPlayers.onSocket(msg,senderId):journalStore.onSocket(msg,senderId)).catch(notifyError);});
   const addPages=()=>{if(hasGM()&&(game.users?.activeGM?.isSelf??true))journalStore.ensurePages().catch(notifyError);};
   addPages();Hooks.on('createUser',addPages);
+  // 0.35.2 Quests published while a player was offline before this version left them out: the primary GM re-shares once per load.
+  if(hasGM()&&(game.users?.activeGM?.isSelf??true))republishAll().then(f=>{if(f.length)console.warn(`${MOD}: some quests could not be re-shared`,f);}).catch(notifyError);
   for(const hook of ['createJournalEntryPage','deleteJournalEntryPage'])Hooks.on(hook,(doc,options)=>{if(isBulk(options))return;updateWindows();});
   Hooks.on('updateSetting',setting=>{if(setting?.key==='ashen-gate-character-hub.playerVisibility')updateWindows();});
   renderTracker();

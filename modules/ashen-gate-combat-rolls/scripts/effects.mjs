@@ -202,8 +202,12 @@ export async function requestEffects({messageId, targetToken}) {
 
 /* ---------- hooks ---------- */
 /** A new roll message on the GM client: the coordinating GM lists effects for GM attacks and for every save. A player's attack arrives as their request. */
+/** Battle Sim marks the chat cards of a run with this flag (its public message data; nothing else of Battle Sim is read). */
+const SIM_RUN_FLAG = ['ashen-gate-battle-sim', 'runId'];
+export const isSimRunMessage = message => Boolean(safe(() => message?.flags?.[SIM_RUN_FLAG[0]]?.[SIM_RUN_FLAG[1]], null));
 export async function onCreateMessage(message) {
   if (!isGM() || !bridge.isCoordinator()) return;
+  if (isSimRunMessage(message)) return; // a Battle Sim run applies its own effects: no tray, no auto-apply
   const kind = kindOf(message); if (!kind) return;
   if (kind === 'attack' && !safe(() => message.author?.isGM === true, false)) return;
   await new Promise(r => setTimeout(r, kind === 'save' ? 300 : 0));

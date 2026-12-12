@@ -120,3 +120,19 @@ test('non-GM cannot access private snapshot via app API export style guard',asyn
  e.game.user=PLAYER;
  assert.throws(exportState,/GM-only/);assert.throws(getState,/GM-only/);assert.throws(getPersonnel,/GM-only/);
 });
+
+test('0.21.5: a GM who is not the primary GM never creates the vault or writes settings; it loads one that exists',async()=>{
+ const e=fake(),before=structuredClone(e.records.get('state'));
+ const other=e.getStore();
+ await assert.rejects(()=>other.initialize({primary:false}),e=>e.code==='vault-pending'&&/primary GM/.test(e.message));
+ assert.equal(e.journals.length,0,'no vault created');assert.equal(other.isReady(),false);
+ assert.deepEqual(e.records.get('state'),before,'public setting untouched');assert.equal(e.records.get(VAULT_POINTER),'');
+ await e.getStore().initialize();assert.equal(e.journals.length,1,'the primary GM creates it');
+ // A stale public copy and a missing pointer are repaired only by the primary GM.
+ const pointer=e.records.get(VAULT_POINTER);e.records.set(VAULT_POINTER,'');e.records.set('state',before);
+ const second=e.getStore(),r=await second.initialize({primary:false});
+ assert.equal(r.reconciled,false);assert.equal(second.isReady(),true);
+ assert.deepEqual(second.read(),e.journals[0].flags[MODULE_ID][VAULT_FLAG],'loads the vault');
+ assert.equal(e.records.get(VAULT_POINTER),'','pointer not written');assert.deepEqual(e.records.get('state'),before,'public copy not written');
+ await e.getStore().initialize();assert.equal(e.records.get(VAULT_POINTER),pointer);assert.ok(isPublicProjectionSafe(e.records.get('state')));
+});

@@ -35,8 +35,8 @@ function emitTo(msg, recipients) {
   game.socket.emit(SOCKET, msg, {recipients: to});
   return true;
 }
-/** A message that only a GM may originate (receipts): when Foundry names the sender, it must be a GM. */
-const fromGM = senderId => typeof senderId !== 'string' || game.users.get(senderId)?.isGM === true;
+/** A message that only a GM may originate (receipts): Foundry must name the sender, and it must be a GM. */
+const fromGM = senderId => typeof senderId === 'string' && game.users.get(senderId)?.isGM === true;
 /** One active GM client handles each request: the one with the lowest user id. */
 function coordinatorIsMe() { return [...game.users].filter(u => u.active && u.isGM).sort((a, b) => a.id.localeCompare(b.id))[0]?.id === game.user.id; }
 const pendingRequests = new Map();
@@ -79,8 +79,9 @@ async function onSocket(msg, senderId) {
   const handler = gmHandlers[msg.type]; if (!handler || !isGM() || !coordinatorIsMe()) return;
   let ok = false, message = '';
   try {
-    // When Foundry supplies the sender's id, it must match the claimed requester.
-    if (typeof senderId === 'string' && senderId !== msg.userId) throw Error('Request sender mismatch.');
+    // Foundry must name the sender (as Cinders requires), and it must be the claimed requester.
+    if (typeof senderId !== 'string' || !senderId) throw Error('Request sender unknown.');
+    if (senderId !== msg.userId) throw Error('Request sender mismatch.');
     const user = game.users.get(msg.userId); if (!user?.active) throw Error('Unknown requester.');
     message = await handler(msg, user); ok = true;
   } catch (e) { message = e?.message || String(e); console.warn(`[${ID}] Rejected ${msg.type} from ${msg.userId}: ${message}`); }

@@ -1,7 +1,7 @@
 /* ---- 0.19.0: selling to a shop (design §7c S1–S9, brief 4).
    A player sells an item from a character they own to a presented shop that buys from players. The player confirms
    the item, the price and who is paid; the GM client checks everything again on its own records and carries it out
-   all or nothing, in the same queue as purchases for that shop: A the shop page (merchant's coins, stock or a new hidden
+   all or nothing, in the same queue as every purchase and sale: A the shop page (merchant's coins, stock or a new hidden
    line, the sale), B pay the receiver, C remove the item, D history and the rebuilt player view. The item is removed
    last, so a failure anywhere leaves the seller holding it and no coins moved. ---- */
 import {ID,escapeHTML as E,coinsText,readCoins,checkSell,planShopPayout,sellStockChange,shopSaleEntry,SHOP_REFUSALS,SELL_REFUSALS,
@@ -9,7 +9,7 @@ import {ID,escapeHTML as E,coinsText,readCoins,checkSell,planShopPayout,sellStoc
 import {electrumOn} from './electrum.mjs';
 import {itemButton} from './item-tips.mjs';
 import {readAll,writeShop,queueShops,appendLog,logOf,norm,randomId,button,icon,dragData} from './shops.mjs';
-import {tradeCtx,playerGate,viewOf,readablePurse,owns,queueBuy,whisper,gmIds,warn,syncPlayerView,empty,postTradeCard} from './shop-buy.mjs';
+import {tradeCtx,playerGate,viewOf,readablePurse,owns,queueTrade,whisper,gmIds,warn,syncPlayerView,empty,postTradeCard} from './shop-buy.mjs';
 import {formDialog,choiceDialog} from './ag-dialogs.mjs';
 
 export const SELL_TIMEOUT_MS=15000;
@@ -141,7 +141,7 @@ async function carryOut(r,user){
 }
 const handled=new Map(),HANDLED_MS=10*60000;
 /**
- * GM client: one sale request, in the same queue as purchases for that shop (and the purse's, when it is paid). The
+ * GM client: one sale request, in the same queue as every purchase and sale (and the purse's, when it is paid). The
  * same requestId is never carried out twice. If it ends after the seller stopped waiting, they get a whisper.
  */
 export async function executeSell(msg,user){
@@ -150,7 +150,7 @@ export async function executeSell(msg,user){
  for(const [k,t] of handled)if(started-t>HANDLED_MS)handled.delete(k);
  if(id){if(handled.has(id))throw Error('That sale was already handled.');handled.set(id,started);}
  const r=cleanReq(msg),limit=Number(msg?.timeoutMs)||SELL_TIMEOUT_MS,q=tradeCtx().queuePurse;let ok=false,text='';
- try{text=await queueBuy(r.shopId,()=>r.payTo==='purse'&&q?q(()=>carryOut(r,user)):carryOut(r,user));ok=true;return text;}
+ try{text=await queueTrade(()=>r.payTo==='purse'&&q?q(()=>carryOut(r,user)):carryOut(r,user));ok=true;return text;}
  catch(e){text=e?.message??String(e);throw Error(text);}
  finally{
   if(!user.isGM&&Date.now()-started>limit-2000){

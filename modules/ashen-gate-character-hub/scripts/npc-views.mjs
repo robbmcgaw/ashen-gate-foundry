@@ -182,13 +182,16 @@ export function gmSectionsHtml(ctx) {
   const sec = (title, list) => list.length ? `<section class="agnpc-gmsec"><h3 class="agch-heading">${title}</h3>${paras(list)}</section>` : '';
   return `${aloud}${sec('GM tactics and notes', g.notes)}${sec('GM loot', g.loot)}`;
 }
-/** GM notes: the GM sections above, then My notes: a draft kept on the sheet, saved with Save Changes. Plain text. */
+/**
+ * GM notes: the GM sections above, then My notes: a draft kept on the sheet, saved with Save Changes. Plain text.
+ * 0.79.2: a plain group, not a <form> (the sheet is already a form, and the browser drops a nested one).
+ */
 export function notesTab(ctx) {
   const saved = readNotes(ctx.actor), draft = ctx.sheet?.notesDraft, text = draft ?? saved, dirty = draft !== null && draft !== undefined && draft !== saved;
-  return `${gmSectionsHtml(ctx)}<form class="agnpc-notes" data-npc-notes-form onsubmit="return false"><label class="ag-field agnpc-notes__field"><span>My notes</span>
+  return `${gmSectionsHtml(ctx)}<div class="agnpc-notes" data-npc-notes-form role="group" aria-label="My notes"><label class="ag-field agnpc-notes__field"><span>My notes</span>
     <textarea class="agnpc-notes__text" data-npc-notes maxlength="${NOTES_MAX}" rows="10" placeholder="Tactics, secrets, what it wants.">${esc(text)}</textarea></label>
     <p class="agch-muted agnpc-hint">Only you see these notes in the Hub, but Foundry cannot hide actor data from its owners. Put real secrets in the Codex or a GM-only Journal.</p>
-    <footer class="ag-footer">${btn('npc-notes-cancel', 'Cancel', {kind: 'ghost', always: true})}<span class="ag-footer__status" role="status"${dirty ? ' data-ag-dirty="true"' : ''}>${dirty ? 'Unsaved changes' : ''}</span>${btn('npc-notes-save', 'Save Changes', {kind: 'primary', always: true})}</footer></form>`;
+    <footer class="ag-footer">${btn('npc-notes-cancel', 'Cancel', {kind: 'ghost', always: true})}<span class="ag-footer__status" role="status"${dirty ? ' data-ag-dirty="true"' : ''}>${dirty ? 'Unsaved changes' : ''}</span>${btn('npc-notes-save', 'Save Changes', {kind: 'primary', always: true})}</footer></div>`;
 }
 
 /** The tabs this user gets: the same ones every time for a role. Spells only for a creature that has spells. */

@@ -142,7 +142,7 @@ test('consumption requests: one per effect, only Guiding Bolt style effects, ski
 test('GM side check: requester must be the author of an attack message against that creature, and the effect must be a consumed grant', async () => {
   const holder = {uuid: 'Actor.Orc', name: 'Orc', token: null, parent: null};
   const gb = {documentName: 'ActiveEffect', name: 'Guiding Bolt', parent: holder, disabled: false};
-  const msg = {author: {id: 'u1'}, rolls: [{}], system: {targets: [{actor: 'Actor.Orc'}]}};
+  const msg = {type: 'attack', author: {id: 'u1'}, rolls: [{}], system: {targets: [{actor: 'Actor.Orc'}]}};
   const deps = {getMessage: id => (id === 'm1' ? msg : null), resolveEffect: async uuid => (uuid === 'E1' ? gb : uuid === 'E2' ? {...gb, name: 'Faerie Fire'} : null)};
   assert.equal(await G.verifyConsume({messageId: 'm1', effectUuid: 'E1'}, {id: 'u1'}, deps), gb);
   await assert.rejects(G.verifyConsume({messageId: 'm1', effectUuid: 'E1'}, {id: 'u2'}, deps), /Only the player who rolled/);
@@ -151,6 +151,7 @@ test('GM side check: requester must be the author of an attack message against t
   await assert.rejects(G.verifyConsume({messageId: 'm1', effectUuid: 'E2'}, {id: 'u1'}, deps), /not one an attack ends/);
   await assert.rejects(G.verifyConsume({messageId: 'm1', effectUuid: 'E1'}, {id: 'u1'}, {...deps, getMessage: () => ({...msg, system: {targets: [{actor: 'Actor.Imp'}]}})}), /not made against/);
   await assert.rejects(G.verifyConsume({messageId: 'm1', effectUuid: 'E1'}, {id: 'u1'}, {...deps, getMessage: () => ({...msg, rolls: []})}), /no attack roll/);
+  await assert.rejects(G.verifyConsume({messageId: 'm1', effectUuid: 'E1'}, {id: 'u1'}, {...deps, getMessage: () => ({...msg, type: 'save'})}), /Only an attack roll/, '0.10.2: a save or other roll message cannot end a grant');
   await assert.rejects(G.verifyConsume({messageId: 'm1', effectUuid: 'E1'}, {id: 'u1'}, {...deps, resolveEffect: async () => ({...gb, disabled: true})}), /not one an attack ends/, 'a disabled effect is not a grant');
 });
 test('reminders: with automatic detection on, what is applied is not repeated; with it off they stay', () => {

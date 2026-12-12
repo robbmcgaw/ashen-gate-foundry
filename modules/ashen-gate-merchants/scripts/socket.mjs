@@ -21,10 +21,19 @@ export function emitTo(msg, recipients) {
 /** A message that only a GM may originate (receipts, vote requests, shop pings): when Foundry names the sender, it must be a GM. */
 export const fromGM = senderId => typeof senderId !== 'string' || game.users.get(senderId)?.isGM === true;
 export const isGM = () => Boolean(game.user?.isGM);
-export function coordinatorIsMe() { return [...game.users].filter(u => u.active && u.isGM).sort((a, b) => a.id.localeCompare(b.id))[0]?.id === game.user.id; }
+/**
+ * The one GM client that answers requests: Foundry's `game.users.activeGM` (a full GM before an Assistant GM, then by id), the same
+ * client Party Fund, Downtime and the Profession Ledger use, so every purse write lands in one queue. When Foundry doesn't offer it, the same rule.
+ */
+export const primaryGM = () => {
+  const users = game.users;
+  if (users?.activeGM !== undefined) return users.activeGM ?? null;
+  return [...(users ?? [])].filter(u => u.active && u.isGM).sort((a, b) => (Number(b.role) || 0) - (Number(a.role) || 0) || a.id.localeCompare(b.id))[0] ?? null;
+};
+export function coordinatorIsMe() { const gm = primaryGM(); return Boolean(gm && game.user && (gm.isSelf === true || gm.id === game.user.id)); }
 
 export const pendingRequests = new Map();
-export function requestGM(type, data, timeout = 15000, {timeoutMessage = 'The GM client did not answer. Nothing was changed.'} = {}) {
+export function requestGM(type, data, timeout = 15000, {timeoutMessage = 'The GM client did not answer in time, so the result is not known yet: it may still go through. Check before you try again.'} = {}) {
   if (!game.socket?.emit) return Promise.reject(Error('The Merchants socket is unavailable.'));
   if (![...game.users].some(u => u.isGM && u.active)) return Promise.reject(Error('A GM must be connected.'));
   const requestId = crypto.randomUUID();

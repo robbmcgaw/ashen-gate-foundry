@@ -256,6 +256,7 @@ test('GM notes: saved as a module flag by the GM only; the draft guard asks befo
   sheet.tab = 'notes';
   const html = await sheet._renderHTML();
   assert.match(html, /<textarea[^>]*data-npc-notes[^>]*>a\nb<\/textarea>/);
+  assert.match(html, /<div class="agnpc-notes" data-npc-notes-form role="group"/, '0.79.2: a plain group'); assert.doesNotMatch(html, /<form/, '0.79.2: no form inside the sheet\'s own form');
   assert.match(html, /Foundry cannot hide actor data/);
   sheet.notesDraft = 'changed';
   assert.equal(notesDirty(sheet), true);

@@ -87,7 +87,11 @@ test('reveal restores launcher; open player window closes on live hide, and GM s
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(app.closed,true);
   assert.equal(sidebar.querySelectorAll('[data-ag-launcher="ashen-gate-skill-trees"]').length,0);
-  assert.throws(()=>app.render(),/GM has hidden/);
+  // 0.29.6: refused with a notification and no synchronous throw.
+  const errors=[];const was=ui.notifications.error;ui.notifications.error=m=>errors.push(m);
+  let result;assert.doesNotThrow(()=>{result=app.render();});
+  assert.equal(await result,app);assert.equal(app.rendered,false);assert.match(errors.join('\n'),/GM has hidden/);
+  ui.notifications.error=was;
   await assert.rejects(()=>app._prepareContext({}),/GM has hidden/);
   user.isGM=true;
 });

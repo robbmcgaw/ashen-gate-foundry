@@ -105,7 +105,14 @@ test('0.70.1 a lost connection stops the binding with ConnectionLost instead of 
 });
 
 // ---- connection ----
-function fakeSocket() { const h = {}; return {connected: true, on(e, f) { (h[e] ??= new Set()).add(f); }, off(e, f) { h[e]?.delete(f); }, fire(e) { this.connected = e === 'connect'; [...(h[e] ?? [])].forEach(f => f()); }}; }
+// Models Foundry's two socket.io objects as socket.io-client v4 has them: `game.socket` is the Socket ('connect' / 'disconnect',
+// `connected`); `game.socket.io` is the Manager ('open' / 'close', no `connected`). fire() emits both, as a real drop does.
+function fakeSocket() {
+  const emitter = () => { const h = {}; return {on(e, f) { (h[e] ??= new Set()).add(f); }, off(e, f) { h[e]?.delete(f); }, emit(e) { [...(h[e] ?? [])].forEach(f => f()); }}; };
+  const io = emitter(), sock = {...emitter(), connected: true, io};
+  sock.fire = e => { sock.connected = e === 'connect'; sock.emit(e); io.emit(e === 'connect' ? 'open' : 'close'); };
+  return sock;
+}
 
 test('0.70.1 connection: a write that never answers settles when the socket drops, or times out', async () => {
   const sock = fakeSocket(), conn = createConnection(sock, {timeoutMs: 20});
@@ -120,6 +127,17 @@ test('0.70.1 connection: a write that never answers settles when the socket drop
   assert.equal(await waiting, true, 'ready() waits for the reconnect');
   sock.fire('disconnect');
   assert.equal(await createConnection(sock, {waitMs: 10}).ready(), false, 'and gives up when it does not come back');
+});
+
+test('0.70.1 connection: Sync listens on game.socket (the Socket), not game.socket.io (the Manager, which never emits disconnect)', async () => {
+  const sock = fakeSocket();
+  const wrong = createConnection(sock.io), right = createConnection(sock);
+  sock.fire('disconnect');
+  assert.equal(wrong.isLost(), false, 'the Manager never reports the drop');
+  assert.equal(right.isLost(), true, 'the Socket does');
+  const src = read('../scripts/main.js');
+  assert.match(src, /createConnection\(game\.socket\)/);
+  assert.doesNotMatch(src, /createConnection\(game\.socket\??\.io\)/);
 });
 
 // ---- executeSync ----

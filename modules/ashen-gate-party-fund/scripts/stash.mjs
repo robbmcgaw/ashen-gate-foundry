@@ -98,6 +98,9 @@ export async function moveItem(item, target) {
   catch (e) { await removeCopies(target, data); throw Error(`Could not move ${item.name}: ${e?.message ?? e}. ${nothing}`); }
   const missing = data.filter(d => !target.items.get(d._id)).length;
   if (missing) { await removeCopies(target, data); throw Error(`Could not move ${item.name}: ${missing} of ${data.length} items did not arrive in ${target.name}. ${nothing}`); }
+  // Something else moved or deleted (part of) it meanwhile: the copies are taken back, so the move is refused rather than duplicating it.
+  const gone = sourceIds.filter(id => !source.items.get(id)).length;
+  if (gone) { await removeCopies(target, data); throw Error(`${item.name} is no longer with ${source.name}. Nothing was moved.`); }
   try { await source.deleteEmbeddedDocuments('Item', sourceIds); }
   catch (e) {
     const left = sourceIds.filter(id => source.items.get(id)).length;
@@ -106,13 +109,26 @@ export async function moveItem(item, target) {
   }
   return {made: target.items.get(data[0]._id), contents};
 }
+/**
+ * Every stash move on this client (deposit, take-out, delete) runs one at a time through this queue, and each step looks the item
+ * up again first, so two overlapping moves of the same item can't both succeed: the second finds it gone and is refused.
+ * A take-out's party vote runs before its turn in the queue, so a vote never holds up other moves.
+ */
+let stashQueue = Promise.resolve();
+export const queueStash = run => { const next = stashQueue.then(run); stashQueue = next.catch(() => {}); return next; };
+
 /** Runs on the GM client (directly, or for a player's request after re-checking everything). */
 export async function executeDeposit(uuid, user) {
+  stashGate(user);
+  return queueStash(() => depositNow(uuid, user));
+}
+async function depositNow(uuid, user) {
   stashGate(user);
   const stash = stashActor();
   if (!stash) throw Error('There is no stash yet.');
   const item = await fromUuid(uuid);
-  if (item?.documentName !== 'Item') throw Error('Only items can go in the stash.');
+  if (!item) throw Error('That item is no longer there. Nothing was moved.');
+  if (item.documentName !== 'Item') throw Error('Only items can go in the stash.');
   const from = item.parent;
   if (from === stash || from?.id === stash.id) return `${item.name} is already in the stash.`;
   if (!from) {
@@ -140,34 +156,38 @@ export async function executeWithdraw(itemId, actorId, user) {
   if (!actor || actor.id === stash.id) throw Error('Choose a character to receive the item.');
   if (!(user.isGM || actor.testUserPermission?.(user, 'OWNER'))) throw Error(`You do not own ${actor.name}.`);
   const row = {...stashRow(item), contents: containedItems(item, stash.items).length - 1};
-  let approval = 'gm';
-  if (!user.isGM) {
-    if (takingItems.has(item.id)) throw Error(`${item.name} already has a request waiting for the party.`);
-    takingItems.add(item.id);
-    try {
-      if (!stashVoteRequired()) approval = 'not-required';
-      else {
-        const outcome = await runConsent(createPoll({id: crypto.randomUUID(), requesterId: user.id, voters: consentVoters(game.users, user.id)}),
-          {purpose: 'items', requester: user.name, item: item.name, quantity: row.quantity, contents: row.contents, actor: actor.name});
-        if (outcome !== 'approved') {
-          await logQuietly({kind: 'withdraw', approval: outcome === 'denied' ? 'denied' : 'timed-out', user, actor, item: row});
-          throw Error(outcome === 'denied' ? `The party denied taking ${item.name}. It stays in the stash.` : `Not every player answered in time. ${item.name} stays in the stash.`);
-        }
-        approval = 'accepted';
+  // The move itself waits its turn in the stash queue and finds the item again there, so a GM Take racing a player's is refused, not doubled.
+  const move = (approval, goneMessage) => queueStash(async () => {
+    const now = stashActor()?.items.get(itemId);
+    if (!now) throw Error(goneMessage);
+    const {made, contents} = await moveItem(now, actor);
+    await logQuietly({kind: 'withdraw', approval, user, actor, item: {...row, uuid: made?.uuid ?? row.uuid, contents}});
+    return `${actor.name} took ${now.name}${contentsNote(contents)} from the stash.`;
+  });
+  if (user.isGM) return move('gm', 'That item is no longer in the stash.');
+  if (takingItems.has(item.id)) throw Error(`${item.name} already has a request waiting for the party.`);
+  takingItems.add(item.id);
+  try {
+    let approval = 'not-required';
+    if (stashVoteRequired()) {
+      const outcome = await runConsent(createPoll({id: crypto.randomUUID(), requesterId: user.id, voters: consentVoters(game.users, user.id)}),
+        {purpose: 'items', requester: user.name, item: item.name, quantity: row.quantity, contents: row.contents, actor: actor.name});
+      if (outcome !== 'approved') {
+        await logQuietly({kind: 'withdraw', approval: outcome === 'denied' ? 'denied' : 'timed-out', user, actor, item: row});
+        throw Error(outcome === 'denied' ? `The party denied taking ${item.name}. It stays in the stash.` : `Not every player answered in time. ${item.name} stays in the stash.`);
       }
-      if (!stash.items.get(item.id)) throw Error('That item left the stash while the party was voting.');
-      const {made, contents} = await moveItem(item, actor);
-      await logQuietly({kind: 'withdraw', approval, user, actor, item: {...row, uuid: made?.uuid ?? row.uuid, contents}});
-      return `${actor.name} took ${item.name}${contentsNote(contents)} from the stash.`;
-    } finally { takingItems.delete(item.id); }
-  }
-  const {made, contents} = await moveItem(item, actor);
-  await logQuietly({kind: 'withdraw', approval, user, actor, item: {...row, uuid: made?.uuid ?? row.uuid, contents}});
-  return `${actor.name} took ${item.name}${contentsNote(contents)} from the stash.`;
+      approval = 'accepted';
+    }
+    return await move(approval, 'That item left the stash while the party was voting.');
+  } finally { takingItems.delete(item.id); }
 }
 const deletingItems = new Set();
 /** Only the GM client calls this (a player's request is checked here against the sender): the GM, or a player with Player Access, the stash on and a character they own. No party vote. */
 export async function executeDelete(itemId, quantity, user) {
+  stashGate(user);
+  return queueStash(() => deleteNow(itemId, quantity, user));
+}
+async function deleteNow(itemId, quantity, user) {
   stashGate(user);
   if (!user.isGM && ![...game.actors].some(a => a.type === 'character' && isOwned(a, user))) throw Error('You need a character you own to delete from the stash.');
   const stash = stashActor(), item = stash?.items.get(itemId);

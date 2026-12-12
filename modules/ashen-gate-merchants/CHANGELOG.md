@@ -1,3 +1,10 @@
+## 0.4.3 — 2026-12-12
+
+- **Trades in different shops can't overlap any more.** Purchases and sales used to wait in line only within one shop, so one character buying or selling in two shops at nearly the same moment could be charged once for two items, or sell an item twice and end up with neither the item nor the payment. Every purchase and sale now runs one at a time on the GM's client, and each checks the character's coins again when its turn comes; if they changed, that trade is refused and nothing is charged. A party vote still happens before the trade waits its turn, so a vote never holds up other shops.
+- **The right GM answers.** With two GM-level users connected, Merchants now uses the same GM client as Party Fund, Downtime and the Profession Ledger (Foundry's active GM: a full GM before an Assistant GM), so purse writes from shops and from Party Fund go through one queue.
+
+No settings or saved data change.
+
 ## 0.4.2 — 2026-11-28
 
 Updates now come from GitHub again: the manifest and download addresses point at `github.com/robbmcgaw/ashen-gate-foundry` (GitLab is no longer used). Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.

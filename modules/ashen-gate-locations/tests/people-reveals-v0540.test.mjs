@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {mergeFlag} from './foundry-mock.mjs'; // setFlag merges like Foundry (0.61.2)
 import fs from 'node:fs';
 import {normalizeState, applyReveals, undoReveals, checkRevealKeys, presetKeys, revealMessage, joinNames, playerEntry,
   REVEAL_KEYS, REVEAL_FIELDS, GM_FIELDS} from '../scripts/people.mjs';
@@ -19,7 +20,7 @@ function world({isGM = true} = {}) {
   const flags = new Map(); let writes = 0;
   const mira = {id: 'mira', uuid: 'Actor.mira', name: 'Mira', img: 'm.webp', type: 'npc',
     getFlag: (m, k) => k === 'source' ? {sourceId: 'NPC-TEST-MIRA', definition: def()} : flags.get(k) ?? null,
-    setFlag: async (m, k, v) => { writes++; flags.set(k, structuredClone(v)); }};
+    setFlag: async (m, k, v) => { writes++; flags.set(k, mergeFlag(flags.get(k), v)); }};
   const pc = (id, name, user) => ({id, name, type: 'character', hasPlayerOwner: true, getFlag: () => null, testUserPermission: u => u.id === user});
   const users = new Map([['u1', {id: 'u1', name: 'Sam', isGM: false, active: true}], ['u2', {id: 'u2', name: 'Kit', isGM: false, active: false}],
     ['gm', {id: 'gm', name: 'GM', isGM: true, active: true}]]);

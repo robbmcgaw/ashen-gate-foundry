@@ -330,6 +330,32 @@ test('player with no GM on: level-up goes ahead, the copy is queued and made whe
   assert.equal(await bk.flushQueue(), 0, 're-run makes nothing');
 });
 
+test('0.79.2: the GM client flushes a queue a player added (the updateActor hook in main.mjs); a player client and the GM\'s own write do not', async t => {
+  const {actor} = setup({steps: 0, gmOn: false});
+  await startLevelUp(actor, {choose: pickClass('fig')});
+  assert.equal(bk.readQueue(actor).length, 1);
+  // Load main.mjs fresh with a Hooks recorder, and take its updateActor listener for the queue.
+  const hooks = [];
+  globalThis.Hooks = {on(name, fn) { hooks.push({name, fn}); return hooks.length; }, once(name, fn) { hooks.push({name, fn}); return hooks.length; }, off() {}, callAll() {}};
+  await import('../scripts/main.mjs?queue-flush-0792');
+  const listener = hooks.find(h => h.name === 'updateActor' && /queueNeedsFlush/.test(String(h.fn)))?.fn;
+  assert.ok(listener, 'main.mjs listens for queue changes');
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const settle = async () => { t.mock.timers.tick(1500); for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r)); };
+  const fire = userId => listener(actor, {flags: {[MODULE_ID]: {[bk.QUEUE_FLAG]: bk.readQueue(actor)}}}, {}, userId);
+  // A player's client: nothing happens there (only a GM can make the copy).
+  fire('owner'); await settle();
+  assert.equal(copies().length, 0);
+  // The GM comes on; the GM's own write never starts a flush (no loop on a copy that keeps failing).
+  globalThis.game.user = users.gm; globalThis.game.users[0].active = true;
+  fire('gm'); await settle();
+  assert.equal(copies().length, 0);
+  // The player's write reaches the GM client: the copy is made and the queue cleared.
+  fire('owner'); await settle();
+  assert.equal(copies().length, 1); assert.deepEqual(bk.readQueue(actor), []);
+  assert.equal(bk.queueNeedsFlush({flags: {[MODULE_ID]: {[bk.QUEUE_FLAG]: []}}}, 'owner', users.gm), false, 'an emptied queue is not flushed');
+});
+
 test('Journey: the copy records nothing; the source records its new level once', async () => {
   const {actor} = setup({user: users.gm, steps: 0});
   await startLevelUp(actor, {choose: pickClass('fig')});

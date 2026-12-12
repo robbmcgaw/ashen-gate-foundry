@@ -1,3 +1,7 @@
+## 0.61.2 — 2026-12-12
+
+- **People: Revert to pack text works again.** Reverting an edited field, or typing a field back to the pack text and saving, now really removes your edit. Before, Foundry kept the old edit, so the field still showed your text and the *Edited in your world* badge. Edits you reverted before this version may still be stored: revert them once more and they are gone. Nothing else in your saved data changes.
+
 ## 0.61.1 — 2026-11-28
 
 Updates now come from GitHub again: the manifest and download addresses point at `github.com/robbmcgaw/ashen-gate-foundry` (GitLab is no longer used). Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.

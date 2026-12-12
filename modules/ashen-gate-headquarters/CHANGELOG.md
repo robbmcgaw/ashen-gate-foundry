@@ -1,3 +1,7 @@
+## 0.21.5 — 2026-12-12
+
+- **Only one GM sets up the save.** When more than one GM is connected, only the main GM now creates Headquarters' private save journal, carries old saves forward and tidies its settings on load. Before, every connected GM did, and two GMs loading a fresh world at the same moment could end up with two save journals, which stops Headquarters until one is deleted. Another GM just loads the existing save. With one GM nothing changes.
+
 ## 0.21.4 — 2026-11-28
 
 Updates now come from GitHub again: the manifest and download addresses point at `github.com/robbmcgaw/ashen-gate-foundry` (GitLab is no longer used). Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.

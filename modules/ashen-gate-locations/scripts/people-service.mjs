@@ -38,6 +38,19 @@ export function rawFlag(doc, scope, key) {
   try { const v = doc?.flags?.[scope]?.[key]; if (v !== undefined) return v; } catch { /* try getFlag */ }
   try { return doc?.getFlag?.(scope, key); } catch { return undefined; }
 }
+const isPlain = v => !!v && typeof v === 'object' && !Array.isArray(v);
+/**
+ * 0.61.2: the value for a setFlag that REPLACES the stored People state `old` with `next`. Foundry merges plain objects on update, so a key
+ * the stored object had and `next` lacks (a reverted edit, or an edit typed back to the pack text) would survive. Each such key is written
+ * as Foundry's `-=key: null` deletion; arrays and values are taken as they are. Equal to `next` when nothing is missing. Never mutates.
+ */
+export function replaceDelta(old, next) {
+  if (!isPlain(old) || !isPlain(next)) return next;
+  const out = {};
+  for (const [k, v] of Object.entries(next)) out[k] = isPlain(v) && isPlain(old[k]) ? replaceDelta(old[k], v) : v;
+  for (const k of Object.keys(old)) if (!(k in next) && !k.startsWith('-=')) out[`-=${k}`] = null;
+  return out;
+}
 /**
  * deps: {game, moduleId (this module: owns the People flag), access?(user) -> boolean (may that user read People? Player Access, the People switch and Test players;
  * default true), sourceModuleId? (where the NPC records are; default General Manager)}
@@ -182,7 +195,10 @@ export function createPeopleService({game, moduleId, access = () => true, source
       message: revealMessage({count: out.keys.length, mode, names, already: out.keys.length - out.changed.length}),
       canUndo: undoStack.has(id)};
   };
-  const write = async (npc, state) => { await npc.actor.setFlag(moduleId, PEOPLE_FLAG, state); return state; };
+  // 0.61.2: setFlag merges objects, so a revert (an edit key removed) is written as a `-=key` deletion; see replaceDelta.
+  const write = async (npc, state) => {
+    await npc.actor.setFlag(moduleId, PEOPLE_FLAG, replaceDelta(rawFlag(npc.actor, moduleId, PEOPLE_FLAG), state)); return state;
+  };
   // Player Access and the People switch (a Test player, ag-test-players/1, counts as both ON) are decided by main.mjs and handed in as `access`; a failure means no.
   const accessOn = (user = game.user) => { try { return access(user) === true; } catch { return false; } };
 

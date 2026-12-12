@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {installFoundry, gm, player} from './foundry-mock.mjs';
+import {installFoundry, gm, player, mergeFlag} from './foundry-mock.mjs';
 import {createApi} from '../scripts/api.mjs';
 import {readAll, writeAll, readViews, placeNote} from '../scripts/store.mjs';
 import {createPeopleService, rawFlag, PEOPLE_QUERY} from '../scripts/people-service.mjs';
@@ -25,7 +25,7 @@ const def = (id, name, over = {}) => ({id, entity_type: 'NPC', name, role: `${na
 function npcActor(id, definition, flags = {}) {
   const a = {id, name: definition.name, uuid: `Actor.${id}`, img: '', type: 'npc', flags: {[MGR]: {source: {definition}, ...flags}},
     getFlag(scope, key) { if (scope !== MGR && scope !== MODULE_ID) throw new Error(`Flag scope "${scope}" is not valid or not currently active`); return this.flags[scope]?.[key]; },
-    async setFlag(scope, key, value) { (this.flags[scope] ??= {})[key] = structuredClone(value); return this; }};
+    async setFlag(scope, key, value) { (this.flags[scope] ??= {})[key] = mergeFlag(this.flags[scope][key], value); return this; }}; // merges like Foundry
   return a;
 }
 const pc = (id, name, owner) => ({id, name, type: 'character', hasPlayerOwner: true, flags: {}, getFlag: () => undefined, testUserPermission: u => u.id === owner});
@@ -346,4 +346,41 @@ test('GM actions: reveal buttons save at once through the api; saving details is
   assert.deepEqual([e.group, e.learned, e.notes, e.life.value, e.gmLinks], ['Ferry folk', 'L', 'N', 'unknown', ['LOC-TEST-GATE']]);
   assert.match(pane.message, /Not a linkable id, left out: JUNK/);
   await assert.rejects(mod.api.people.setReveal('NPC-TEST-MIRA', 'portrayal', {mode: 'party'}), /GM-only/);
+});
+
+// ---------- 0.61.2: Foundry merges object flags, so a removed edit must be written as a deletion ----------
+test('0.61.2: mergeFlag is a Foundry-like merge (removed keys survive a plain write; a -=key deletes)', () => {
+  assert.deepEqual(mergeFlag({edits: {role: 'x', name: 'y'}}, {edits: {name: 'y'}}), {edits: {role: 'x', name: 'y'}}, 'a plain write keeps the old key, as in Foundry');
+  assert.deepEqual(mergeFlag({edits: {role: 'x', name: 'y'}}, {edits: {name: 'y', '-=role': null}}), {edits: {name: 'y'}});
+  assert.deepEqual(mergeFlag(undefined, {edits: {'-=role': null}}), {edits: {}});
+});
+test('0.61.2: Revert to pack text removes the stored edit (the flag merges like Foundry)', async () => {
+  const {game, access} = world();
+  const svc = svcFor(game, access, users.get('gm'));
+  const mira = actors[0];
+  await svc.setDetails('NPC-TEST-MIRA', {edits: {role: 'GM edited role', wants: 'GM wants'}});
+  assert.deepEqual(mira.flags[MODULE_ID][PEOPLE_FLAG].edits, {role: 'GM edited role', wants: 'GM wants'});
+  await svc.revertEdit('NPC-TEST-MIRA', 'role');
+  assert.deepEqual(mira.flags[MODULE_ID][PEOPLE_FLAG].edits, {wants: 'GM wants'}, 'the reverted edit is gone from the Actor, the other stays');
+  assert.ok(!JSON.stringify(mira.flags).includes('-='), 'no deletion marker is left in the stored data');
+  assert.equal(svc.get('NPC-TEST-MIRA').edits?.role, undefined);
+});
+test('0.61.2: typing a field back to its pack text removes the stored edit', async () => {
+  const {game, access} = world();
+  const svc = svcFor(game, access, users.get('gm'));
+  const mira = actors[0];
+  await svc.setDetails('NPC-TEST-MIRA', {edits: {role: 'GM edited role'}});
+  const {state} = await svc.setDetails('NPC-TEST-MIRA', {edits: {role: '[TEST] Mira role'}});
+  assert.deepEqual(state.edits, {});
+  assert.deepEqual(mira.flags[MODULE_ID][PEOPLE_FLAG].edits, {}, 'the pack text is stored as no edit at all');
+});
+test('0.61.2: replaceDelta deletes only the keys that are gone, never mutates, leaves arrays and first writes alone', async () => {
+  const {replaceDelta} = await import('../scripts/people-service.mjs');
+  const old = {edits: {role: 'a', name: 'b'}, links: ['LOC-A'], fields: {role: {party: true, actors: ['a1']}}};
+  const next = {edits: {name: 'b'}, links: [], fields: {role: {party: false, actors: []}}};
+  const before = structuredClone(next);
+  assert.deepEqual(replaceDelta(old, next), {edits: {name: 'b', '-=role': null}, links: [], fields: {role: {party: false, actors: []}}});
+  assert.deepEqual(next, before);
+  assert.equal(replaceDelta(null, next), next, 'nothing stored yet: written as is');
+  assert.deepEqual(replaceDelta({'-=x': null, a: 1}, {a: 2}), {a: 2}, 'a stray marker is not doubled');
 });

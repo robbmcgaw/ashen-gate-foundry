@@ -1,3 +1,8 @@
+## 0.35.2 — 2026-12-12
+
+- **Individual quests reach players who are offline.** A quest you publish or advance for a character between sessions is now shared with that character's player even when they are not connected, along with their Character notes. Before, it stayed hidden from them until something else changed. Quests shared before this fix are re-shared automatically when the GM loads the world.
+- **Blocked updates show in the import preview.** When a re-import (update) would drop or rename an objective that already has progress in this world, the preview now says the quest is blocked and will not update, and names the objective. The quest and its progress are kept as they are, as before; put the objective back in the file or clear its progress first.
+
 ## 0.35.1 — 2026-11-28
 
 Updates now come from GitHub again: the manifest and download addresses point at `github.com/robbmcgaw/ashen-gate-foundry` (GitLab is no longer used). Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.

@@ -1,3 +1,11 @@
+## 0.10.3 — 2026-12-12
+
+**Save-ends prompts now reach the creatures they should.** At the end of a creature's turn, its owner is asked to roll the save to end an effect such as Paralyzed. Two cases were missed: a player was never asked when the GM pressed Next Turn (only when the player ended their own turn), and NPCs on unlinked tokens were never asked at all, because the effect sits on the token while Combat Rolls looked at the world actor. Both now work. To check in Forge: give an unlinked NPC a save-ends effect (for example Hold Person), let its turn end, and the GM sees "Roll Wisdom save DC … to end Paralyzed?"; do the same with a player's character while the GM advances the turn, and the player sees it.
+
+During a Battle Sim run with chat cards on, the sim's attack cards no longer open **Effects to apply** or apply effects automatically; the sim already applies its own.
+
+Safer requests to the GM: a request or answer that Foundry cannot name a sender for is refused, and ending a one-time effect such as Guiding Bolt's needs an attack roll, not some other roll message. No settings or saved data change.
+
 ## 0.10.1 — 2026-11-28
 
 Updates now come from GitHub again: the manifest and download addresses point at `github.com/robbmcgaw/ashen-gate-foundry` (GitLab is no longer used). Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.
