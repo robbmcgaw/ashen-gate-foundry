@@ -280,7 +280,10 @@ test('player window: lore cards in collapsible groups, only revealed fields, no 
   const entries = svcFor(game, access, users.get('p1')) && await playerView(game, access, users.get('p1')).forPlayer.call({}, undefined).catch(() => null);
   const direct = gmSvc.previewAs([]);
   const html = renderPlayerPeopleHtml(direct, {});
-  assert.match(html, /<details class="ag-fold" data-ag-fold-key="people:g-ferry-folk" open>/);
+  // 0.63.0: groups are folders of the shared tree (as Things), open unless the player closed them
+  assert.match(html, /data-action="people-fold" data-tree-fold data-node="people:g-ferry-folk" aria-expanded="true" aria-label="Folder Ferry folk, 1 person"/);
+  assert.match(renderPlayerPeopleHtml(direct, {isOpen: () => false}), /data-node="people:g-ferry-folk" aria-expanded="false"[\s\S]*<div class="agl-tbody" hidden>/);
+  assert.match(renderPlayerPeopleHtml(direct, {isOpen: () => false, query: 'mira'}), /aria-expanded="true"/, 'a search opens every folder');
   assert.match(html, /<article class="ag-card agl-person" data-person="NPC-TEST-MIRA">/);
   assert.match(html, /&lt;b&gt;\[TEST\]&lt;\/b&gt; Mira/); assert.doesNotMatch(html, /<b>/);
   assert.match(html, /agl-plink is-unknown/); assert.doesNotMatch(html, /LOC-TEST-GATE/);

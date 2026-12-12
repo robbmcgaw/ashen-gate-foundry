@@ -8,7 +8,7 @@ import {THING_STATES, THING_STATE_LABELS, THING_SHOW_DEFAULTS, DEFAULT_THING_IMG
   thingView, itemAccess, duplicateItemMessage} from './things.mjs';
 import {THING_SORTS, MAX_DEPTH, MAX_TABS, buildGmTree, buildPlayerTree, playerTabs, playerFolders, viewMatches, viewPlace, recordMatches, markText, norm, descendantFolderIds, folderChain,
   folderDepth, folderHeight, folderOf, tabOf, moveDestinations, parseDestination, placeLabel} from './things-layout.mjs';
-import {treeHtml, bindTree, openKey, DRAG_THING, DRAG_FOLDER} from './things-tree-ui.mjs';
+import {treeHtml, treeBoxHtml, bindTree, openKey, TREE_CLASS, DRAG_THING, DRAG_FOLDER} from './things-tree-ui.mjs';
 import {enrichIn} from './rich-html.mjs';
 import {askShowTo, showSummary} from './show-dialog.mjs';
 import {fold, bindFolds, uiState, subTabs, tabPanelAttrs, bindTablist} from './ag-html.mjs';
@@ -18,6 +18,8 @@ import {readDrop, resolveItemDrop} from './ag-item-drop.mjs';
 const api = () => game.modules.get(MODULE_ID)?.api;
 const things = () => api().things;
 const STATE_ICONS = {hidden: 'fa-solid fa-eye-slash', unidentified: 'fa-solid fa-circle-question', revealed: 'fa-solid fa-eye'};
+/** 0.63.0: a row's state is a text badge, in the same tones as a person's "who knows" badge (Revealed like Whole party, Hidden plain). */
+const STATE_TONES = {hidden: '', unidentified: ' ag-badge--accent', revealed: ' ag-badge--ok'};
 /** True when Foundry's rich text editor element (<prose-mirror>, V13+) is there. Otherwise the lore is a plain textarea. */
 export const richEditorAvailable = () => { try { return !!globalThis.customElements?.get?.('prose-mirror'); } catch { return false; } };
 /**
@@ -176,7 +178,7 @@ export class ThingsPane {
     if (this.folderFilter && !folders.includes(this.folderFilter)) this.folderFilter = '';
     const root = buildPlayerTree(all, {tab: this.tabSel, folder: this.folderFilter, sort: this.sort, keep});
     const n = (this.folderFilter ? 1 : 0) + (this.sort !== 'name' ? 1 : 0);
-    const filterRow = this.filtersOpen ? `<div class="agl-filterrow ag-toolbar" id="agl-things-filter-row">
+    const filterRow = this.filtersOpen ? `<div class="ag-toolbar agl-filter-row" id="agl-things-filter-row">
         ${folders.length ? `<label class="ag-field ag-field--inline">Folder <select data-thing-filter="folder" aria-label="Filter by folder"><option value="">All folders</option>${folders.map(f => `<option value="${esc(f)}"${f === this.folderFilter ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select></label>` : ''}
         <label class="ag-field ag-field--inline">Sort <select data-thing-filter="sort" aria-label="Sort things">${THING_SORTS.map(([v, l]) => `<option value="${v}"${v === this.sort ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
         ${n ? btn('thing-clear', 'Clear filters', {kind: 'sm', icon: 'fa-solid fa-filter-circle-xmark'}) : ''}</div>` : '';
@@ -184,10 +186,10 @@ export class ThingsPane {
       <button type="button" class="ag-chip" id="agl-things-filters-toggle" aria-pressed="${this.filtersOpen}" aria-expanded="${this.filtersOpen}" aria-controls="agl-things-filter-row"${tip('Filter by folder and change the order')}><i class="fa-solid fa-filter" aria-hidden="true"></i> Filters${n ? ` (${n})` : ''}</button>
       <span class="ag-toolbar__count" aria-live="polite">${searching ? `${root.total} ${root.total === 1 ? 'result' : 'results'}` : `${root.total} ${root.total === 1 ? 'thing' : 'things'}`}</span></div>${filterRow}`;
     const items = n => n.items.length ? `<div class="agl-thing__grid">${n.items.map(v => this.cardHtml(v, {canOpen: this.canOpenView(v), q})).join('')}</div>` : '';
-    const tree = root.total ? `<div class="agl-tree">${treeHtml(root, {isOpen: id => this.isOpen(id, searching), itemsHtml: items})}</div>`
+    const tree = root.total ? treeBoxHtml(treeHtml(root, {isOpen: id => this.isOpen(id, searching), itemsHtml: items}))
       : !all.length ? this.empty('fa-gem', 'No things yet', "Your GM hasn't added anything to the Codex for you yet.")
         : this.empty('fa-filter', 'No results', searching ? 'No things match this search.' : 'Nothing is in this tab or folder.', btn('thing-clear', searching ? 'Clear search' : 'Clear filters', {kind: 'sm', icon: 'fa-solid fa-filter-circle-xmark'}));
-    return `${tabsRow}<div ${tabPanelAttrs('agl-things', selId)}>${toolbar}<div class="agl-things agl-things--cards" data-things="player">${tree}</div></div>`;
+    return `${tabsRow}<div class="agl-tabpanel" ${tabPanelAttrs('agl-things', selId)}>${toolbar}<div class="agl-things agl-things--cards" data-things="player">${tree}</div></div>`;
   }
 
   // ---------- GM ----------
@@ -214,7 +216,7 @@ export class ThingsPane {
       tabs: [{id: 'all', label: 'All', count: all.filter(keep).length}, ...layout.tabs.map((t, i) => ({id: `t${i}`, label: t.name, count: tabCount(t.id)}))]})}</div>`;
     const n = this.gmFilters();
     const folderOpts = layout.folders.map(f => ({id: f.id, label: folderChain(layout, f.id).map(x => x.name).join(' / ')})).sort((a, b) => a.label.localeCompare(b.label));
-    const filterRow = this.filtersOpen ? `<div class="agl-filterrow ag-toolbar" id="agl-things-filter-row">
+    const filterRow = this.filtersOpen ? `<div class="ag-toolbar agl-filter-row" id="agl-things-filter-row">
         <label class="ag-field ag-field--inline">State <select data-thing-filter="state" aria-label="Filter by state"><option value="">Any state</option>${THING_STATES.map(s => `<option value="${s}"${s === this.stateFilter ? ' selected' : ''}>${THING_STATE_LABELS[s]}</option>`).join('')}</select></label>
         <label class="ag-field ag-field--inline">Audience <select data-thing-filter="audience" aria-label="Filter by audience"><option value="">Anyone</option><option value="everyone"${this.audienceFilter === 'everyone' ? ' selected' : ''}>Everyone</option><option value="selected"${this.audienceFilter === 'selected' ? ' selected' : ''}>Chosen players</option></select></label>
         ${folderOpts.length ? `<label class="ag-field ag-field--inline">Folder <select data-thing-filter="folder" aria-label="Filter by folder"><option value="">All folders</option>${folderOpts.map(f => `<option value="${esc(f.id)}"${f.id === this.folderFilter ? ' selected' : ''}>${esc(f.label)}</option>`).join('')}</select></label>` : ''}
@@ -226,13 +228,13 @@ export class ThingsPane {
       <div class="ag-toolbar__end">${btn('thing-new', 'Add Thing…', {icon: 'fa-solid fa-plus', title: 'Pick an item, or start a lore card with no item. You can also drop an item on this tab.'})}</div></div>${filterRow}`;
     const rootTab = this.tabSel === 'all' ? '' : this.tabSel;
     const body = root.total || (!filtered && (root.children.length || layout.tabs.length))
-      ? `<div class="agl-tree" data-drop-tab="${esc(rootTab)}" data-drop-folder="">${treeHtml(root, {isOpen: id => this.isOpen(id, filtered), itemsHtml: n => this.itemsHtml(n, {q, shift: this.sort === 'manual' && !filtered}),
+      ? `<div class="${TREE_CLASS}" data-drop-tab="${esc(rootTab)}" data-drop-folder="">${treeHtml(root, {isOpen: id => this.isOpen(id, filtered), itemsHtml: n => this.itemsHtml(n, {q, shift: this.sort === 'manual' && !filtered}),
         tools: n => this.nodeTools(n, layout), dropAttrs: n => `data-drop-tab="${esc(n.tabId ?? '')}" data-drop-folder="${n.kind === 'folder' ? esc(n.id) : ''}"`,
         dragAttrs: n => n.kind === 'folder' ? `draggable="true" data-drag-folder="${esc(n.id)}"` : '', alwaysItems: false})}</div>`
       : all.length ? this.empty('fa-filter', 'Nothing matches', 'No things match this search and these filters.', btn('thing-clear', 'Clear filters', {kind: 'sm', icon: 'fa-solid fa-filter-circle-xmark'}))
         : this.empty('fa-gem', 'No things yet', 'Drop an item here, or choose Add Thing…. Players see a Thing only after you reveal it.', btn('thing-new', 'Add Thing…', {kind: 'sm', icon: 'fa-solid fa-plus'}));
     const emptyTab = this.tabSel !== 'all' && !root.total && !filtered ? '<p class="agl-hint">This tab is empty. Add a folder, or use Move to… to put Things in it.</p>' : '';
-    return `${tabsRow}<div ${tabPanelAttrs('agl-things', selId)}>${toolbar}<div class="agl-things ag-split agl-body" data-things="gm" data-thing-drop="add">
+    return `${tabsRow}<div class="agl-tabpanel" ${tabPanelAttrs('agl-things', selId)}>${toolbar}<div class="agl-things ag-split agl-body" data-things="gm" data-thing-drop="add">
       <aside class="agl-list ag-split__list">${this.organizeHtml(all)}${this.bulkBarHtml()}${body}${emptyTab}<p class="agl-hint">Drop an item on this tab to add it as a Thing. Drag a Thing onto a folder to move it, or use Move to….</p></aside>
       <section class="agl-detail ag-split__detail">${this.editorHtml()}</section></div></div>`;
   }
@@ -276,10 +278,10 @@ export class ThingsPane {
     const {mark, tip, btn} = this.h, selected = t.id === this.selectedId, picked = this.picked.has(t.id);
     return `<li class="agl-titem" data-id="${esc(t.id)}" ${this.picking ? '' : `draggable="true" data-drag-thing="${esc(t.id)}"`}>
       ${this.picking ? `<label class="agl-pick"><input type="checkbox" data-thing-pick="${esc(t.id)}" ${picked ? 'checked' : ''}><span class="ag-sr-only">Select ${esc(t.name)}</span></label>` : ''}
-      <button type="button" class="ag-row agl-row agl-tnav${selected ? ' is-selected' : ''}"${selected ? ' aria-current="true"' : ''} data-action="thing-select" data-id="${esc(t.id)}">
-      <span class="ag-row__main"><span class="ag-row__title agl-row__name">${q ? markText(t.name, q) : esc(t.name)}</span></span>
-      <span class="ag-row__end">${t.itemUuid ? mark('fa-solid fa-link', 'Linked to an item') : ''}${t.audience.mode === 'selected' ? mark('fa-solid fa-user-lock', 'Chosen players only') : ''}
-        ${t.unpublished ? `<span class="agl-dot"${tip('Saved changes not published yet')} aria-hidden="true"></span><span class="ag-sr-only">Saved changes not published yet</span>` : ''}${mark(STATE_ICONS[t.state], THING_STATE_LABELS[t.state])}</span></button>
+      <button type="button" class="ag-row agl-row agl-tnav agl-prow__row${selected ? ' is-selected' : ''}"${selected ? ' aria-current="true"' : ''} data-action="thing-select" data-id="${esc(t.id)}">
+      <img class="agl-portrait agl-portrait--sq" src="${esc(t.img || DEFAULT_THING_IMG)}" alt="" loading="lazy">
+      <span class="ag-row__main agl-prow__main"><span class="ag-row__title agl-row__name">${q ? markText(t.name, q) : esc(t.name)}</span>
+        <span class="agl-prow__chips"><span class="ag-badge${STATE_TONES[t.state] ?? ''}"><i class="${STATE_ICONS[t.state]}" aria-hidden="true"></i> ${esc(THING_STATE_LABELS[t.state])}</span>${t.audience.mode === 'selected' ? '<span class="ag-badge">Chosen players</span>' : ''}${t.itemUuid ? mark('fa-solid fa-link', 'Linked to an item') : ''}${t.unpublished ? `<span class="agl-dot"${tip('Saved changes not published yet')} aria-hidden="true"></span><span class="ag-sr-only">Saved changes not published yet</span>` : ''}</span></span></button>
       ${shift ? `${btn('thing-shift', '', {kind: 'sm ghost', icon: 'fa-solid fa-arrow-up', title: `Move ${t.name} up`, data: {id: t.id, dir: -1}})}${btn('thing-shift', '', {kind: 'sm ghost', icon: 'fa-solid fa-arrow-down', title: `Move ${t.name} down`, data: {id: t.id, dir: 1}})}` : ''}</li>`;
   }
 
