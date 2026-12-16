@@ -6,7 +6,6 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createAppearanceController,registerAppearanceSettings,PLAYER_TABS_KEY,HIDE_JOURNALS_KEY,HIDE_COMPENDIUMS_KEY,CHAT_ONLY_KEY} from '../scripts/appearance.js';
 import {CORE_TAB_IDS,EVERYTHING,cleanPolicy,parseStoredPolicy,serializePolicy,tabKept,isEverything,presetPolicy,presetOf,policyFromChecklist,policyFromLegacy,samePolicy,checklistRows,summarizeRows} from '../scripts/sidebar-policy.js';
-import {applySidebarTabs,listTabIds,listExtraTabs,installSidebarTabHider,setTabHidden} from '../scripts/sidebar-tabs.js';
 import {readGmSetupForm,saveGmSetup,readTabChecklist,applyTabPreset,describeTabChoice} from '../scripts/gm-setup.js';
 import { readFileSync as readManifestFile } from 'node:fs';
 const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
@@ -124,75 +123,6 @@ const hiddenPanels=d=>Object.entries(d.tabs).filter(([,t])=>t.panel.hidden).map(
 const fixed=state=>{const subs=new Set();return {getState:()=>state,subscribe:fn=>{subs.add(fn);return()=>subs.delete(fn);},fire:()=>subs.forEach(f=>f()),set:s=>Object.assign(state,s)};};
 function uiMock(active='combat'){const calls=[];const ui={calls,sidebar:{tabGroups:{primary:active},changeTab:(t,g)=>{calls.push(['changeTab',t,g]);ui.sidebar.tabGroups.primary=t;}}};return ui;}
 
-test('apply: players lose exactly the unticked tabs, button wrapper and panel, so no gap is left; GM keeps everything',()=>{
-  const d=sidebarDom(['modtab']),ui=uiMock('journal'),ap=fixed({playerSidebarTabs:policyFromChecklist([...CORE_TAB_IDS,'modtab'],['chat','combat','actors','items','settings'])});
-  const hidden=applySidebarTabs({game:player,doc:d.doc,ui,appearance:ap,peek:{}});
-  assert.deepEqual(hidden.sort(),['cards','compendium','journal','macros','modtab','placeables','playlists','scenes','tables'].sort());
-  assert.deepEqual(hiddenTabs(d).sort(),hidden.sort(),'the <li> wrapper of each hidden tab is hidden, not just the button');
-  assert.deepEqual(hiddenPanels(d).sort(),hidden.sort());
-  assert.equal(d.tabs.journal.li.styles.get('display')[1],'important');assert.equal(d.tabs.combat.li.styles.has('display'),false);
-  assert.deepEqual(ui.calls,[['changeTab','chat','primary']],'a player on a hidden tab is moved to Chat');
-  assert.equal(d.attrs.get('data-agm-tabs-hidden').split(' ').sort().join(' '),[...hidden].sort().join(' '));assert.equal(d.classes.has('agm-chat-only-sidebar'),false);
-  const d2=sidebarDom(['modtab']);applySidebarTabs({game:gm,doc:d2.doc,ui:uiMock(),appearance:ap,peek:{}});assert.deepEqual(hiddenTabs(d2),[],'GM exempt');assert.equal(d2.attrs.has('data-agm-tabs-hidden'),false);
-});
-test('apply: live change restores exactly what was hidden, is idempotent, and the Chat-only preset also hides added tabs',()=>{
-  const d=sidebarDom(['modtab']),ui=uiMock('chat'),ap=fixed({playerSidebarTabs:presetPolicy('chat')}),peek={tab:null,armed:false};
-  applySidebarTabs({game:player,doc:d.doc,ui,appearance:ap,peek});
-  assert.deepEqual(hiddenTabs(d).sort(),[...CORE_TAB_IDS.filter(t=>t!=='chat'),'modtab'].sort());assert.ok(d.classes.has('agm-chat-only-sidebar'));
-  const snap=JSON.stringify(hiddenTabs(d));applySidebarTabs({game:player,doc:d.doc,ui,appearance:ap,peek});assert.equal(JSON.stringify(hiddenTabs(d)),snap);
-  ap.set({playerSidebarTabs:presetPolicy('everything')});applySidebarTabs({game:player,doc:d.doc,ui,appearance:ap,peek});
-  assert.deepEqual(hiddenTabs(d),[]);assert.deepEqual(hiddenPanels(d),[]);assert.equal(d.classes.has('agm-chat-only-sidebar'),false);assert.equal(d.attrs.has('data-agm-tabs-hidden'),false);
-  ap.set({playerSidebarTabs:policyFromChecklist(CORE_TAB_IDS,CORE_TAB_IDS.filter(t=>t!=='journal'&&t!=='compendium'))});applySidebarTabs({game:player,doc:d.doc,ui,appearance:ap,peek});
-  assert.deepEqual(hiddenTabs(d),['journal','compendium'],'Journals and Compendiums are just two boxes in the list');
-});
-test('apply: a tab Foundry had hidden stays hidden after the setting is switched off; no state at all means nothing hidden',()=>{
-  const d=sidebarDom([],{coreHidden:['macros']}),ap=fixed({playerSidebarTabs:presetPolicy('chat')});
-  applySidebarTabs({game:player,doc:d.doc,ui:uiMock('chat'),appearance:ap,peek:{}});
-  ap.set({playerSidebarTabs:presetPolicy('everything')});applySidebarTabs({game:player,doc:d.doc,ui:uiMock('chat'),appearance:ap,peek:{}});
-  assert.deepEqual(hiddenTabs(d),['macros'],"Foundry's own hidden tab is put back as it was");assert.equal(d.tabs.macros.li.styles.has('display'),false);
-  const d3=sidebarDom();assert.deepEqual(applySidebarTabs({game:player,doc:d3.doc,ui:uiMock(),appearance:fixed({}),peek:{}}),[]);
-  assert.deepEqual(applySidebarTabs({game:player,doc:d3.doc,ui:uiMock(),appearance:undefined,peek:{}}),[]);
-});
-test('apply: the dock can peek a hidden tab (Combat or Settings) without bringing the others back',()=>{
-  const d=sidebarDom(),ui=uiMock('settings'),ap=fixed({playerSidebarTabs:policyFromChecklist(CORE_TAB_IDS,['chat'])}),peek={tab:'settings',armed:false};
-  applySidebarTabs({game:player,doc:d.doc,ui,appearance:ap,peek});
-  assert.equal(d.tabs.settings.li.hidden,true,'button hidden');assert.equal(d.tabs.settings.panel.hidden,false,'panel shown while peeked');assert.deepEqual(ui.calls,[]);
-  ui.sidebar.tabGroups.primary='chat';applySidebarTabs({game:player,doc:d.doc,ui,appearance:ap,peek});assert.equal(d.tabs.settings.panel.hidden,true);
-});
-test('installer: applies on load, on setting change and on every sidebar tab render (renderAbstractSidebarTab), and stops',()=>{
-  const d=sidebarDom(),ap=fixed({playerSidebarTabs:presetPolicy('chat')}),reg=[];
-  const hooks={on:(n,f)=>{reg.push([n,f]);return reg.length;},off:(n,id)=>{reg[id-1]=null;}};
-  const stop=installSidebarTabHider({game:player,hooks,doc:d.doc,getUi:()=>uiMock('chat'),appearance:ap});
-  assert.ok(hiddenTabs(d).length>0,'applied on load');
-  for(const name of ['ready','renderSidebar','renderAbstractSidebarTab','changeSidebarTab'])assert.ok(reg.some(r=>r&&r[0]===name),name);
-  ap.set({playerSidebarTabs:presetPolicy('everything')});ap.fire();assert.deepEqual(hiddenTabs(d),[]);
-  stop();assert.ok(reg.every(r=>r===null));
-});
-test('added tabs are found from the sidebar buttons, with their own name',()=>{
-  const d=sidebarDom(['modtab']);
-  assert.ok(listTabIds(d.doc).includes('modtab'));assert.deepEqual(listExtraTabs(d.doc),[{id:'modtab',label:'Label modtab'}]);
-  assert.deepEqual(listExtraTabs(undefined),[]);
-});
-
-// ---------- GM Setup form: presets, summary, save
-function formDom(ids=CORE_TAB_IDS,ticked=ids){
-  const boxes=ids.map(id=>({dataset:{agSetupTab:id},checked:ticked.includes(id)||id==='chat',disabled:id==='chat'}));
-  return {boxes,querySelectorAll:s=>s==='[data-ag-setup-tab]'?boxes:[],querySelector:()=>null};
-}
-test('presets only change the form: Keep Chat only unticks everything but Chat, Keep everything ticks all, summary follows',()=>{
-  const f=formDom();
-  assert.equal(describeTabChoice(f),'Players keep: Everything.');
-  applyTabPreset(f,'chat');assert.deepEqual(f.boxes.filter(b=>b.checked).map(b=>b.dataset.agSetupTab),['chat']);assert.equal(describeTabChoice(f),'Players keep: Chat only.');
-  assert.equal(presetOf(readTabChecklist(f)),'chat');assert.equal(readTabChecklist(f).others,'hide');
-  f.boxes.find(b=>b.dataset.agSetupTab==='items').checked=true;assert.equal(describeTabChoice(f),'Players keep 2 of 13 tabs.');
-  applyTabPreset(f,'everything');assert.equal(f.boxes.every(b=>b.checked),true);assert.equal(describeTabChoice(f),'Players keep: Everything.');
-  assert.equal(readTabChecklist({querySelectorAll:()=>[]}),null);assert.equal(describeTabChoice({querySelectorAll:()=>[]}),'');
-});
-test('form: readGmSetupForm returns the checklist; a form without it leaves the setting alone',()=>{
-  const f=formDom([...CORE_TAB_IDS,'modtab'],['chat','items']);
-  const v=readGmSetupForm(f);assert.deepEqual(hiddenOf(v.playerSidebarTabs).sort(),[...CORE_TAB_IDS.filter(t=>!['chat','items'].includes(t)),'modtab'].sort());
-  assert.equal(tabKept(v.playerSidebarTabs,'items'),true);assert.equal(readGmSetupForm({querySelector:()=>null,querySelectorAll:()=>[]}).playerSidebarTabs,undefined);
-});
 test('save: writes the checklist only when the choice changed; GM only; plain wording',async()=>{
   const mk=(isGM,values={})=>{const w=world({isGM,values});return {...w,ctx:{game:{user:{isGM},settings:{get:()=>false}},moduleId:'m',codexAccessKey:'k',appearance:w.c}};};
   let t=mk(true);let out=await saveGmSetup({playerSidebarTabs:presetPolicy('chat')},t.ctx);
@@ -207,22 +137,3 @@ test('save: writes the checklist only when the choice changed; GM only; plain wo
 });
 
 // ---------- wiring
-test('wiring: Player screen sub-tab with five labelled groups, old switches gone, Help, changelog, version',()=>{
-  const tpl=withoutDock(read('../templates/manager.hbs')),main=read('../scripts/main.js'),man=JSON.parse(read('../module.json')),log=read('../CHANGELOG.md');
-  assert.match(main,/const SETUP_TABS=\[\{id:'general',label:'General'\},\{id:'screen',label:'Player Dock'\},\{id:'gmdock',label:'GM Dock'\},/);
-  const panel=tpl.slice(tpl.indexOf('{{{setupPanels.screen}}}'),tpl.indexOf('{{{setupPanels.sources}}}'));
-  const order=['aria-label="Dock"','data-ag-setup-screen="playerDock"','data-ag-setup-dock-corner','data-ag-setup-screen="dockSceneControls"','data-ag-setup-screen="pullSceneNavigationLeft"','aria-label="Hide Foundry\'s own interface"','<h4>Sidebar tabs</h4>','data-ag-setup-tab="{{id}}"','data-ag-tab-preset="everything"','data-ag-tab-preset="chat"','<h4>Scene controls</h4>','data-ag-setup-screen="hideSceneTools"','<h4>Players list</h4>','data-ag-setup-screen="hidePlayersList"','<h4>Collapse</h4>','data-ag-setup-screen="collapsePlayerSidebar"','data-ag-setup-autocollapse','aria-label="Launchers"','data-ag-setup-screen="hideLaunchersWithDock"'].map(x=>panel.indexOf(x));
-  assert.ok(order.every(i=>i>=0),'every control is in the Player dock panel');assert.deepEqual([...order].sort((a,b)=>a-b),order,'in the three groups, in order');
-  assert.doesNotMatch(tpl,/data-ag-setup-hide-journals|data-ag-setup-hide-compendiums|data-ag-setup-screen="chatOnlySidebar"|aria-label="Sidebar"/);
-  assert.doesNotMatch(panel,/<details/,'no folds: nothing nested');
-  assert.match(panel,/<button type="button" class="ag-btn ag-btn--sm" data-ag-tab-preset="everything">Keep everything<\/button>/);
-  assert.match(panel,/role="status"/);assert.doesNotMatch(panel,/\b(Alpha|Beta|Preview)\b|\bNew\b/);
-  assert.match(main,/<strong>Hide Foundry\\'s own interface:<\/strong> <em>Tabs players keep<\/em> is one checklist/);assert.match(main,/<em>Keep Chat only<\/em>/);assert.match(main,/<strong>Launchers:<\/strong>/);
-  assert.doesNotMatch(main,/<em>Hide the Journals tab from players<\/em>/);
-  assert.match(main,/migrateSidebarTabs/);
-  assert.equal(man.version,MODULE_VERSION);assert.ok(man.download.endsWith(`/ashen-gate-manager-v${MODULE_VERSION}/ashen-gate-manager.zip`));assert.match(log,/^## 0\.85\.0 /m);assert.match(log,/^## 0\.84\.1 /m);assert.match(log,/^## 0\.84\.0 /m);
-  assert.match(log,/Why the Journals and Compendiums switches seemed to do nothing/);assert.match(log,/playerSidebarTabs/);assert.match(log,/Show players only the Chat tab\* on: Chat kept/);
-  const src=read('../scripts/sidebar-tabs.js').replace(/\/\*[\s\S]*?\*\//g,'')+read('../scripts/sidebar-policy.js').replace(/\/\*[\s\S]*?\*\//g,'');
-  assert.doesNotMatch(src,/ownership|permission|setFlag|update\(|updateDocuments|settings\.set/);
-  assert.equal(setTabHidden(sidebarDom().doc,'nothing',true),0);
-});

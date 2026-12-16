@@ -406,3 +406,19 @@ test('Party Fund present: the purse comes from its api; the vote follows its coi
  assert.equal((await as(gm,()=>trade.readablePurse())).id,'stash','the GM always can');
  pf.enabled=true;
 });
+test('one character buying in two shops at once: trades run one at a time, so the coins are charged for each item or the second is refused',async()=>{
+ const shops=[];
+ for(const n of [1,2]){const s=await api.create({name:`[TEST] Race Stall ${n}`,merchant:{name:`[TEST] Stall Keeper ${n}`},purse:{cp:0,sp:0,gp:0,pp:0},
+  lines:[{lineId:`ln_race${n}`,priceCp:200,priceCoin:'gp',item:{_id:`race${n}`,name:`[TEST] Lantern ${n}`,type:'loot',system:{quantity:1}}}]});await api.present(s.id,{mode:'all'});shops.push(s.id);}
+ const coins={...wren.system.currency},items=wren.items.length;
+ Object.assign(wren.system.currency,{cp:0,sp:0,ep:0,gp:3,pp:0});
+ // The coin write lands a moment later, as it does in Foundry, so two overlapping trades would both read 3 gp.
+ const realUpdate=wren.update;wren.update=async d=>{await new Promise(r=>setTimeout(r,5));return realUpdate(d);};
+ try{
+  const req=(shopId,n)=>({requestId:`race${++idn}`,shopId,lineId:`ln_race${n}`,quantity:1,actorId:'wren',payFrom:'actor',rev:gmRecord(shopId).rev});
+  const [a,b]=await Promise.allSettled([as(gm,()=>trade.executeBuy(req(shops[0],1),bob)),as(gm,()=>trade.executeBuy(req(shops[1],2),bob))]);
+  assert.equal(a.status,'fulfilled');assert.equal(b.status,'rejected');assert.match(b.reason.message,/Nothing was charged/);
+  assert.equal(wren.system.currency.gp,1,'charged once, for the one item given');
+  assert.equal(wren.items.length,items+1);
+ }finally{wren.update=realUpdate;Object.assign(wren.system.currency,coins);}
+});

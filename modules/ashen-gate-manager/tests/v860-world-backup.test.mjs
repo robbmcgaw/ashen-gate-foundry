@@ -210,7 +210,7 @@ test('the action lives in the Export area and the settings in GM Setup; help exp
   const main = fs.readFileSync(new URL('../scripts/main.js', import.meta.url), 'utf8');
   const hbs = fs.readFileSync(new URL('../templates/manager.hbs', import.meta.url), 'utf8');
   assert.match(hbs, /\{\{\{backupSettingsHtml\}\}\}/); assert.match(hbs, /\{\{\{backupExportHtml\}\}\}/);
-  assert.ok(hbs.indexOf('backupSettingsHtml') < hbs.indexOf('setupPanels.screen'));
+  assert.ok(hbs.indexOf('backupSettingsHtml') < hbs.indexOf('setupPanels.sources'));
   assert.match(main, /case "backup-run"/); assert.match(main, /case "backup-token-clear"/);
   assert.match(main, /Back up world to GitHub:<\/strong>/);
   const view = exportView({target: {branch: 'world-backup'}, lastLabel: '2 hours ago', message: {tone: 'ok', text: 'Done.', url: 'https://github.com/o/r/commit/x'}});

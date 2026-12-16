@@ -3,13 +3,18 @@ const LEVELS = {INHERIT: -1, NONE: 0, LIMITED: 1, OBSERVER: 2, OWNER: 3};
 let nextId = 1;
 const id = () => `id${nextId++}`;
 const getFlag = flags => (scope, key) => flags?.[scope]?.[key];
+const plain = v => !!v && typeof v === 'object' && !Array.isArray(v);
+/** Foundry's update merge: plain objects merge key by key, anything else is replaced, and a `-=key` marker deletes `key`. */
 const merge = (target, source) => {
   for (const [k, v] of Object.entries(source)) {
-    if (v && typeof v === 'object' && !Array.isArray(v) && target[k] && typeof target[k] === 'object' && !Array.isArray(target[k])) merge(target[k], v);
+    if (k.startsWith('-=')) { delete target[k.slice(2)]; continue; }
+    if (plain(v)) target[k] = merge(plain(target[k]) ? target[k] : {}, v);
     else target[k] = structuredClone(v);
   }
   return target;
 };
+/** What a flag holds after Foundry's setFlag(scope, key, value) over `old`: objects merge, `-=key` deletes. For Actor mocks. */
+export const mergeFlag = (old, value) => merge({v: structuredClone(old)}, {v: value}).v;
 const expand = data => {
   const out = {};
   for (const [path, v] of Object.entries(data)) {

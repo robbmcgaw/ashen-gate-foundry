@@ -153,7 +153,7 @@ test('Strain bar: fills to the guarantee point, then shows how far past it', asy
 });
 
 // 0.4.1: Help and confirmations go through the shared ag-dialogs.mjs helper (mocked DialogV2).
-test('Help opens through infoDialog with one Close button; Reset to defaults is a danger confirm and Cancel changes nothing',async()=>{
+test('Help opens through helpDialog with one Close button; Reset to defaults is a danger confirm and Cancel changes nothing',async()=>{
   game.user=gm;
   const api=foundry.applications.api,before=api.DialogV2;
   const app=game.modules.get(MOD).api.open();

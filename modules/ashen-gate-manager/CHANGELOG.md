@@ -1,3 +1,15 @@
+## 0.121.0 — 2026-12-12
+
+- **Help is easier to find your way around.** Each topic is a fold you can open or close, the topics for the tab you are on open by themselves, and a **Search help** box at the top shows only the topics that mention what you type (shared kit 2.7.0).
+- **The docks come from the Dock module only.** General Manager's own player dock, GM dock and player-screen tools (sidebar tabs, scene controls, collapse, launcher hiding) are removed, with GM Setup's *Player Dock* and *GM Dock* sub-tabs. *Ashen Gate | Dock* draws all of it and its settings are in **Modules → Player Dock / GM Dock**. Without the Dock module the Modules tab says to turn it on. Your saved dock choices are kept (the Dock can still copy them); about 2,000 lines of duplicate code are gone.
+- The module now tells Foundry it is made for dnd5e 6 (tested on 6.0.6) and verified on Foundry V14, with no upper limit, so a future Foundry version shows the usual "not verified" note instead of being refused.
+
+**Sync notices a dropped connection again.** Sync from package was meant to stop with a clear message when the connection to the server drops mid-write, and to wait for Foundry to reconnect before the next batch. It was listening in the wrong place, so neither happened: a cut-off write only ended after the five-minute timeout. It now listens to Foundry's game connection itself. To check in Forge, press F12 and type `game.socket.connected`; it should say `true`.
+
+If the import preview hits an error after you change the profile, a supersede choice, **Update existing** or **Update existing Actors**, the window now shows the error message instead of silently keeping the old preview.
+
+Removed an old sidebar hook that Foundry V13 and V14 no longer fire; the Manager button in the Items sidebar is unchanged. No settings or saved data change.
+
 ## 0.120.0 — 2026-11-28
 
 **Pull and Back up world use GitHub again.** The section on the Import tab is **Pull from GitHub** and the Export action is **Back up world to GitHub**; GitLab is no longer used and nothing is sent there. Enter the repository as `owner/name`. A campaign repository saved under its GitLab name (`ashen-gate-group/ashen-gate-supplement`) reads as its GitHub home `robbmcgaw/ashen-gate-supplement`, and the backup repository defaults to it. Tokens are GitHub fine-grained personal access tokens made for that one repository: Contents set to Read-only to pull, Contents set to Read and write to back up. Each is kept on this device only and sent to `api.github.com` only. **Each device needs its tokens pasted in once:** a GitLab token still saved on a device is cleared the first time a GM opens the world and is never used. The first Check for updates after this says nothing has been pulled yet; pull once and it compares as before. A backup is still one commit to a private repository, never to the default branch; it now writes every ticked file in that commit, and a backup where nothing changed makes no commit. The tidier Pull section of 0.118.0 (settings folded into one line once saved) stays.

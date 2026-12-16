@@ -18,6 +18,7 @@ import {openOptions, optionsClass} from './options.mjs';
 import {registerGmWhisperSettings, whisperPlayerRoll} from './gm-whisper.mjs';
 import {registerTurnLineSettings, installTurnLineHooks} from './turn-line.mjs';
 import {adoptDock} from './ag-dock-register.mjs';
+import {createRequestLimiter, socketMessageFits} from './write-guard-core.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 
@@ -35,8 +36,8 @@ function emitTo(msg, recipients) {
   game.socket.emit(SOCKET, msg, {recipients: to});
   return true;
 }
-/** A message that only a GM may originate (receipts): when Foundry names the sender, it must be a GM. */
-const fromGM = senderId => typeof senderId !== 'string' || game.users.get(senderId)?.isGM === true;
+/** A message that only a GM may originate (receipts): Foundry must name the sender, and it must be a GM. */
+const fromGM = senderId => typeof senderId === 'string' && game.users.get(senderId)?.isGM === true;
 /** One active GM client handles each request: the one with the lowest user id. */
 function coordinatorIsMe() { return [...game.users].filter(u => u.active && u.isGM).sort((a, b) => a.id.localeCompare(b.id))[0]?.id === game.user.id; }
 const pendingRequests = new Map();
@@ -60,15 +61,20 @@ const gmHandlers = {
   /** A player's successful save-ends roll: the GM client re-reads the save message, the effect and the Item, then removes the effect after a confirmation (or at once with auto-apply on). */
   [END_REQUEST]: async (msg, user) => executeEndRequest(msg, user)
 };
+/* 0.10.2: a GM client answers a few requests per player in a short window and ignores any oversized message, so no client can flood the GM (or,
+   through the GM's writes, the server). */
+const requestLimiter = createRequestLimiter();
+export const resetRequestLimiterForTests = () => requestLimiter.reset();
 async function onSocket(msg, senderId) {
   if (!msg || typeof msg !== 'object') return;
+  if (!socketMessageFits(msg)) { console.warn(`[${ID}] Ignored an oversized or malformed socket message${typeof senderId === 'string' ? ` from ${senderId}` : ''}.`); return; }
   if (msg.type === 'receipt') {
     const p = fromGM(senderId) && msg.userId === game.user?.id && pendingRequests.get(msg.requestId); if (!p) return;
     pendingRequests.delete(msg.requestId); clearTimeout(p.timer); msg.ok ? p.resolve(msg.message) : p.reject(Error(msg.message || 'The GM client rejected the request.')); return;
   }
   /** A player's finished action summary for a GM's history; kept only by a GM client with the switch on. No receipt: nothing is changed in the world. */
   if (msg.type === 'history-entry') {
-    if (isGM() && typeof senderId === 'string') {
+    if (isGM() && typeof senderId === 'string' && requestLimiter.allow(`history|${senderId}`)) {
       receiveRemote(msg, senderId);
       // 0.6.0: one GM client (the coordinator) turns the same summary into a one-line whisper to GMs when the world setting is on.
       const sender = game.users.get(senderId);
@@ -79,8 +85,10 @@ async function onSocket(msg, senderId) {
   const handler = gmHandlers[msg.type]; if (!handler || !isGM() || !coordinatorIsMe()) return;
   let ok = false, message = '';
   try {
-    // When Foundry supplies the sender's id, it must match the claimed requester.
-    if (typeof senderId === 'string' && senderId !== msg.userId) throw Error('Request sender mismatch.');
+    // Foundry must name the sender (as Cinders requires), and it must be the claimed requester.
+    if (typeof senderId !== 'string' || !senderId) throw Error('Request sender unknown.');
+    if (!requestLimiter.allow(senderId)) throw Error('Too many requests at once. Wait a few seconds and try again.');
+    if (senderId !== msg.userId) throw Error('Request sender mismatch.');
     const user = game.users.get(msg.userId); if (!user?.active) throw Error('Unknown requester.');
     message = await handler(msg, user); ok = true;
   } catch (e) { message = e?.message || String(e); console.warn(`[${ID}] Rejected ${msg.type} from ${msg.userId}: ${message}`); }

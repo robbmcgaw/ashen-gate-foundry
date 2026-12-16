@@ -13,7 +13,7 @@ import {FAVORITES_FLAG,favoritesOf,planFavorite,favoritesFirst,filterFavorites} 
 import {recipeTexts,cleanGpFlavor,gpText,normalizeText} from './recipe-text.mjs';
 import {launcherRoot,mountLauncher} from './ag-launchers.mjs';
 import {journalFolderId,backupsFolderId,migrateFolders,SETTING as FOLDER_SETTING} from './folder-nesting.mjs';
-import {confirmDialog,confirmDanger,formDialog,guardDirty,infoDialog} from './ag-dialogs.mjs';
+import {confirmDialog,confirmDanger,formDialog,guardDirty,infoDialog,helpDialog} from './ag-dialogs.mjs';
 import {windowSize,uiState,subTabs,tabPanelAttrs,bindTablist,bindRadioGroups,fold,bindFolds,fileButton,bindFileButtons,linkButton} from './ag-html.mjs';
 import {SKILL_IDS,SKILL_LABELS,MODE_LABELS,craftCheckPlan,professionKey,effectiveMapping,toolKeys,toolLabel,skillLabel,toolRef,requiredToolRef,toolRefLabel,heldTool,looseToolName,
   checkOption,rollModeFor,rollCheck,formatBonus,CROSSWALK_LISTS,DEFAULT_PROFESSION_TOOLS,DEFAULT_GATHER_SKILLS,migrateCheckMapping,compactCheckMapping,advantageToolsOf,advantageItemsOf,cleanItemList,
@@ -42,7 +42,7 @@ import {adoptDock} from './ag-dock-register.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const ID='ashen-gate-profession-ledger';
-const VERSION='0.51.1';
+const VERSION='0.52.0';
 const MAX_PROFESSION_LEVEL=16;
 /** Called on the GM client whenever a gather or craft chat card offers an XP award. Nothing listens yet:
  * this is the seam for later automation. Payload: {kind, actorId, professionId, professionName, suggested, messageId, ...};
@@ -4824,7 +4824,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
         if(!GATHER_TAB_IDS.includes(id))return;
         if(!await this._leaveNodes())return;
         this._ui.set('gatherTab',this.gatherTab=id);this.view='gathering';this.render();return;}
-      if(action==='help'){await infoDialog('Profession Ledger help',this._help());return;}
+      if(action==='help'){await helpDialog('Profession Ledger help',this._help(),{root:this.element,start:game.user.isGM?['<strong>Individual</strong>: pick a character to see professions, materials and recipes.','<strong>Recipe Catalog</strong> lists every recipe; drafts are marked and hidden from players.','<strong>Gathering</strong> &rarr; <strong>Gather</strong> opens a gather for the party.']:['<strong>Individual</strong>: your professions, materials, recipe items to <strong>Learn</strong> and recipes to <strong>Craft</strong>.','<strong>Party</strong>: everyone\'s materials and recipes.','<strong>Recipe Catalog</strong>: the recipes the party has found.']});return;}
       // 0.26.0 (PL-13): Cancel discards the GM Setup drafts and stays on GM Setup (the suite convention).
       if(action==='gm-cancel'){if(!game.user.isGM)throw Error('GM only');if(!await this._leaveGmSetup())return;this.baselinePreview=null;this.render();return;}
       if(action==='actor'||action==='open-individual'){if(!myCharacters().some(a=>a.id===id))throw Error('You can only open your own character');this.actorId=id;this.view='individual';this.render();return;}

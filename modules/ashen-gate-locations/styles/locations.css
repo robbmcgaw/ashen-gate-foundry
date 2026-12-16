@@ -10,11 +10,13 @@
 .agl-root > :where(.ag-header, .ag-tabs) { flex: 0 0 auto; }
 .agl-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
 /* Narrow window: the split stacks (kit) and the pane scrolls as one, so the editor is never squeezed. */
+/* 0.63.0: a tab with sub-tabs (Things) wraps its toolbar and body in a tab panel; it lays out exactly like the pane, so Things and People line up. */
+.agl-tabpanel { flex: 1 0 auto; min-height: 0; display: flex; flex-direction: column; }
 @container (max-width: 40rem) {
-  .agl-pane > .agl-body { flex: 0 0 auto; grid-template-rows: auto auto; }
+  .agl-pane > .agl-body, .agl-tabpanel > .agl-body { flex: 0 0 auto; grid-template-rows: auto auto; }
   .agl-pane .agl-detail { overflow: visible; }
 }
-.agl-pane > .ag-toolbar { margin: 0; padding: var(--ag-space-2) var(--ag-space-4); }
+.agl-pane > .ag-toolbar, .agl-tabpanel > .ag-toolbar { margin: 0; padding: var(--ag-space-2) var(--ag-space-4); }
 .agl-list { padding: var(--ag-space-3); }
 .agl-detail { padding-bottom: 0; }
 .agl-groups { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ag-space-2); }
@@ -43,7 +45,7 @@
 /* Long switch labels wrap (never clipped); only the short ones in the filter row stay on one line. */
 .agl-filters .agl-switch { white-space: nowrap; }
 /* 0.19.0: the filter row opened by Filters (n) sits under the toolbar's one row. */
-.agl-pane > .agl-filter-row { border-top: 0; padding-top: 0; }
+.agl-pane > .agl-filter-row, .agl-tabpanel > .agl-filter-row { border-top: 0; padding-top: 0; }
 .agl-switch input { margin: 0; }
 
 /* ----- editor and viewer ----- */
@@ -354,13 +356,14 @@
 .agl-ov-propose { display: flex; flex-wrap: wrap; gap: var(--ag-space-2); align-items: center; }
 
 /* ---------- 0.52.0 Codex > Things: lore cards ---------- */
-.agl-things--cards { display: grid; gap: var(--ag-space-3); padding: var(--ag-space-3); align-content: start; }
+.agl-things--cards, .agl-people--cards { display: grid; gap: var(--ag-space-3); padding: var(--ag-space-3) var(--ag-space-4); align-content: start; }
 .agl-things.agl-dragover, .agl-things [data-thing-drop].agl-dragover { outline: 2px dashed var(--ag-accent); outline-offset: -2px; }
-.agl-thing__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: var(--ag-space-3); align-items: start; }
+/* 0.63.0: one card grid for Things and People (the same column width, so the two tabs line up). */
+.agl-thing__grid, .agl-cardgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--ag-space-3); align-items: start; }
 .agl-thing__body { display: flow-root; }
 /* 0.58.11: the picture floats at the top left; the heading and first lines sit beside it and everything after (tables, text) uses the
    card's full width below it, instead of the picture holding a whole column. */
-.agl-thing__img { float: left; width: 4.5rem; height: 4.5rem; margin: 0 var(--ag-space-3) var(--ag-space-2) 0; object-fit: contain; border-radius: var(--ag-radius); background: var(--ag-surface-sunken); }
+.agl-thing__img { float: left; width: 3.5rem; height: 3.5rem; margin: 0 var(--ag-space-3) var(--ag-space-2) 0; object-fit: contain; border-radius: var(--ag-radius); background: var(--ag-surface-sunken); }
 .agl-thing__lore { min-width: 0; overflow-wrap: anywhere; }
 .agl-thing__lore > :first-child { margin-top: 0; }
 .agl-thing__lore > :last-child { margin-bottom: 0; }
@@ -378,6 +381,8 @@
 /* 0.54.0: Codex > People (lore cards for players, list + detail for the GM) */
 .agl-portrait { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; object-fit: cover; background: var(--ag-surface-sunken); color: var(--ag-text-muted); font-weight: 600; font-size: var(--ag-text-sm); }
 .agl-portrait--lg { width: 3.5rem; height: 3.5rem; }
+/* 0.63.0: a Thing's picture in its list row: the person portrait's size, square corners (items are not faces). */
+.agl-portrait--sq { border-radius: var(--ag-radius); object-fit: contain; }
 .agl-person__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--ag-space-3); align-items: start; }
 .agl-person__body { display: flex; gap: var(--ag-space-3); align-items: flex-start; }
 .agl-person__text { min-width: 0; flex: 1; }
@@ -400,6 +405,9 @@
 /* The People split: a list column of 17 to 22rem, the detail takes the rest and may shrink (min-width 0). */
 .agl-people--split { grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr); }
 @container (max-width: 40rem) { .agl-people--split { grid-template-columns: minmax(0, 1fr); } }
+/* 0.63.0: the Things split uses the same columns as People, so the list is the same width on both tabs. */
+.agl-things.ag-split { grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr); }
+@container (max-width: 40rem) { .agl-things.ag-split { grid-template-columns: minmax(0, 1fr); } }
 .agl-pdetail__head { display: flex; flex-wrap: wrap; gap: var(--ag-space-3); align-items: center; margin-bottom: var(--ag-space-3); }
 .agl-pdetail__title { flex: 1; min-width: 10rem; }
 .agl-preveals-head { display: flex; flex-wrap: wrap; gap: var(--ag-space-2); align-items: center; margin-bottom: var(--ag-space-3); }
@@ -452,15 +460,16 @@
 .agl-organize { margin: 0 0 var(--ag-space-2); }
 .agl-bulkbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-2); margin: 0 0 var(--ag-space-2); padding: var(--ag-space-2); border: var(--ag-border-w) solid var(--ag-border); border-radius: var(--ag-radius); background: var(--ag-surface-sunken); }
 .agl-bulkbar__n { font-weight: 600; margin-right: auto; }
-.agl-tree { display: flex; flex-direction: column; gap: var(--ag-space-1); min-height: 3rem; }
+/* 0.63.0: the shared folder tree (Things and People). Its box is .agl-ttree, not .agl-tree, which is the Places tree. */
+.agl-ttree { display: flex; flex-direction: column; gap: var(--ag-space-1); min-height: 3rem; }
 .agl-tlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ag-space-1); }
 .agl-tlist .agl-tlist { padding-left: var(--ag-space-3); border-left: var(--ag-border-w) solid var(--ag-border); margin-left: var(--ag-space-2); }
 .agl-tnode { border-radius: var(--ag-radius-sm); }
 .agl-tnode--tab > .agl-thead .agl-tname { font-weight: 600; }
-.agl-thead { display: flex; align-items: center; gap: var(--ag-space-1); min-width: 0; }
-.agl-ttoggle { display: flex; align-items: center; gap: var(--ag-space-2); flex: 1 1 auto; min-width: 0; padding: var(--ag-space-1) var(--ag-space-2); background: none; border: 0; border-radius: var(--ag-radius-sm); text-align: left; cursor: pointer; color: inherit; }
+.agl-thead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-space-1); min-width: 0; }
+.agl-ttoggle { display: flex; align-items: center; gap: var(--ag-space-2); flex: 1 1 8rem; min-width: 0; padding: var(--ag-space-1) var(--ag-space-2); background: none; border: 0; border-radius: var(--ag-radius-sm); text-align: left; cursor: pointer; color: inherit; }
 .agl-ttoggle:hover { background: var(--ag-surface-hover); }
-.agl-tname { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.agl-tname { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
 .agl-ttools { display: flex; flex-wrap: wrap; gap: 0; flex: 0 0 auto; }
 .agl-tbody { padding: var(--ag-space-1) 0 0 var(--ag-space-2); }
 .agl-tbody[hidden] { display: none; }
@@ -469,13 +478,20 @@
 .agl-titem > .agl-row { flex: 1 1 0; min-width: 0; }
 .agl-pick { display: inline-flex; align-items: center; flex: 0 0 auto; padding: var(--ag-space-1); }
 .agl-dragging { opacity: 0.5; }
-.agl-tnode.agl-dragover, .agl-tree.agl-dragover { outline: 2px dashed var(--ag-accent); outline-offset: -2px; }
+.agl-tnode.agl-dragover, .agl-ttree.agl-dragover { outline: 2px dashed var(--ag-accent); outline-offset: -2px; }
 .agl-folderfield__where { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .agl-flash { animation: agl-flash 1.6s ease-out 1; }
 @keyframes agl-flash { from { box-shadow: 0 0 0 calc(var(--ag-border-w) * 3) var(--ag-accent); } to { box-shadow: 0 0 0 calc(var(--ag-border-w) * 3) transparent; } }
 @media (prefers-reduced-motion: reduce) { .agl-flash { animation: none; outline: 2px solid var(--ag-accent); } }
-.agl-things--cards .agl-tlist { gap: var(--ag-space-3); }
-.agl-things--cards .agl-tbody { padding-left: 0; }
+:is(.agl-things--cards, .agl-people--cards) .agl-tlist { gap: var(--ag-space-3); }
+:is(.agl-things--cards, .agl-people--cards) .agl-tbody { padding-left: 0; }
+/* A folder head reads as one: chevron, folder icon and name in the text colour, the count as the kit's count pill beside the name (as the Places and Help folds). */
+.agl-ttoggle { font-weight: 600; min-height: var(--ag-control-h-sm); }
+.agl-ttoggle > .fa-solid { color: var(--ag-muted); flex: 0 0 auto; }
+.agl-ttoggle .agl-tname { flex: 0 1 auto; }
+.agl-ttoggle .agl-count { margin-right: auto; }
+.agl-titems { display: flex; flex-direction: column; gap: var(--ag-space-1); }
+.agl-titem > .agl-prow { flex: 1 1 0; min-width: 0; }
 
 /* ---------- 0.57.0: the location card (a pin's double-click) ----------
    Module-local serif for the card title and drop cap only (EB Garamond, OFL text beside the file); body text stays the kit font. Serif fallbacks keep the look if the file is missing.

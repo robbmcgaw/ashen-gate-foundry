@@ -11,7 +11,7 @@ import {readActions, multiattackProblems} from './foundry-world.mjs';
 import {summaryText, buildReport} from './report.mjs';
 import {fullReportText} from './report-text.mjs';
 import {windowSize, uiState, bindTablist, bindRadioGroups, bindFolds} from './ag-html.mjs';
-import {confirmDialog, confirmDanger, choiceDialog, formDialog, infoDialog, guardDirty, esc} from './ag-dialogs.mjs';
+import {confirmDialog, confirmDanger, choiceDialog, formDialog, infoDialog, helpDialog, guardDirty, esc} from './ag-dialogs.mjs';
 import {capture, restore} from './keep-view.mjs';
 import {helpHtml} from './help.mjs';
 import {decideSkin, readManagerSkin, readUseDefault, applySkinAttribute, watchManagerSkin, USE_DEFAULT_SETTING} from './skin.mjs';
@@ -246,7 +246,7 @@ export class BattleSimApp extends Base {
     const scene = this.scene(), api = this.api();
     const g = this.env.game;
     switch (action) {
-      case 'help': return infoDialog('Battle Sim help', helpHtml());
+      case 'help': return helpDialog('Battle Sim help', helpHtml(), {root: this.element});
       case 'retry': return this.redraw();
       case 'select-token': this.selectedToken = data.token; return this.redraw();
       case 'speed': return this.setSpeed(data.speed);

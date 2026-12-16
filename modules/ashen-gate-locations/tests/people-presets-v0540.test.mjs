@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {mergeFlag} from './foundry-mock.mjs'; // setFlag merges like Foundry (0.61.2)
 import fs from 'node:fs';
 import {createPeopleService} from '../scripts/people-service.mjs';
 const CODEX_ACCESS_SETTING = 'codexPlayerAccess';
@@ -13,7 +14,7 @@ function world({isGM = true, failWrite = false} = {}) {
   const flags = new Map();
   const mira = {id: 'mira', uuid: 'Actor.mira', name: 'Mira', type: 'npc',
     getFlag: (m, k) => k === 'source' ? {definition: def()} : flags.get(k) ?? null,
-    setFlag: async (m, k, v) => { if (failWrite) throw new Error('Write refused'); flags.set(k, structuredClone(v)); }};
+    setFlag: async (m, k, v) => { if (failWrite) throw new Error('Write refused'); flags.set(k, mergeFlag(flags.get(k), v)); }};
   const pc = (id, name) => ({id, name, type: 'character', hasPlayerOwner: true, getFlag: () => null, testUserPermission: () => false});
   const game = {user: {id: 'gm', isGM}, actors: {contents: [mira, pc('a1', '[TEST] Ash')]}, users: new Map(), modules: new Map(), settings: {get: () => true}};
   return {flags, svc: createCodexService({game, moduleId: 'ashen-gate-manager'})};

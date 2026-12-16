@@ -67,3 +67,9 @@ test('audit: the only socket emit in the Hub is inside emitTo, and it names reci
   for (const f of readdirSync(dir).filter(x => x.endsWith('.mjs'))) for (const x of readFileSync(new URL(f, dir), 'utf8').matchAll(/socket\??\.emit\??\.?\(([^;]*)/g)) found.push({f, text: x[1]});
   assert.deepEqual(found.map(x => x.f), ['marks.mjs']); assert.match(found[0].text, /recipients/);
 });
+
+test('0.79.2: a request type that is not a handler of its own (constructor, toString, __proto__) is ignored, with no receipt', async () => {
+  const {sent} = world({user: users.gm, gm2: false});
+  for (const type of ['constructor', 'toString', 'hasOwnProperty', '__proto__', 'valueOf']) await m.onSocket({type, requestId: `r-${type}`, userId: 'owner'}, 'owner');
+  assert.equal(sent.length, 0);
+});

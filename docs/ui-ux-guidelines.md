@@ -313,8 +313,11 @@ device to Comfortable.
 3. Tooltips appear on focus as well as hover, and only on focusable elements. Never put a tooltip on a plain `div` or an
    `aria-hidden` icon as the only place information lives. [WCAG 1.4.13]
 4. No errors, warnings or status in tooltips; use an inline notice. [MS Tooltips] [Carbon Notifications]
-5. **Help** (header button, `infoDialog`) is grouped by topic with headings or `<details>` sections, not one long list. It
-   uses the same names as the UI and is updated in the same release as the UI it describes. **Ours**
+5. **Help** (header button, `helpDialog` since kit 2.7.0) is grouped by topic with `<h3>` headings or `<details>` sections, not
+   one long list. `helpDialog(title, html, {root, start})` shows each topic as a fold, opens the topics whose titles start
+   with the selected tab's label (so name topics after tabs, e.g. "Places: who sees it"), opens a "Getting started" /
+   "Quick start" / "What it does" topic or the `start` steps first, and adds a Search help box. It uses the same names as
+   the UI and is updated in the same release as the UI it describes. **Ours**
 6. **Hints**: one line in place. Paragraphs of explanation on a working screen move into Help or a "How this works"
    disclosure. **Ours** [Carbon Forms]
 

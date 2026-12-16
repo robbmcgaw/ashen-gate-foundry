@@ -11,7 +11,7 @@ import {isTestPlayer} from './ag-test-players.mjs';
 import {PLAYER_ACCESS_CONTRACT,PLAYER_ACCESS_SETTING,playerAccessAllowed,assertPlayerAccess,accessState,setPlayerAccess} from './player-access.mjs';
 import {lookupWorldDefinition} from './definition-lookup.mjs';
 import {launcherRoot,mountLauncher} from './ag-launchers.mjs';
-import {confirmDialog,confirmDanger,guardDirty,infoDialog,formDialog,choiceDialog,esc} from './ag-dialogs.mjs';
+import {confirmDialog,confirmDanger,guardDirty,infoDialog,helpDialog,formDialog,choiceDialog,esc} from './ag-dialogs.mjs';
 import {orbArt,strainTone,ringModel,orbitModel,ART_FOLDER} from './orb.mjs';
 import {windowSize,uiState,subTabs,tabPanelAttrs,bindTablist,bindFolds,fileButton,bindFileButtons} from './ag-html.mjs';
 import {draftFromConfig,draftDirty,setDraftField,addBand,removeBand,checkDraft,editorView} from './strain-editor.mjs';
@@ -23,7 +23,7 @@ import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 
 const MODULE='ashen-gate-cinders';
-const VERSION='0.19.5';
+const VERSION='0.20.0';
 const SOCKET=`module.${MODULE}`;
 const TREES_ID='ashen-gate-skill-trees';
 const ACCOUNTS_CONTRACT='ag-tree-accounts/1';
@@ -462,7 +462,7 @@ class CindersApp extends HandlebarsApplicationMixin(ApplicationV2){
       <ul><li><strong>General:</strong> Player Access, the Cinder limits, the Strain chip, Cinder art rotation and the Push offer.</li>
         <li><strong>Strain:</strong> the Strain editor (bands, Backfire chances, rest recovery). <strong>Export Strain config</strong> and <strong>Reset Strain to defaults…</strong> work on the saved config.</li>
         <li>Both save with one <strong>Save Changes</strong>.</li></ul>`:'';
-    await infoDialog('Cinders help',`<h3>Strain</h3>
+    await helpDialog('Cinders help',`<h3>Strain</h3>
       <ul><li>One number per character. Pushes, crafting, hazards, items and spells can change it.</li>
         <li>A long rest removes ${cfg.rest_recovery.long}.</li>
         <li>The band name and Backfire chance come from the GM’s Strain settings.</li></ul>
@@ -488,7 +488,10 @@ class CindersApp extends HandlebarsApplicationMixin(ApplicationV2){
         <li>If the GM locked the sockets, you cannot attach or swap.</li></ul>
       <h3>On this device</h3>
       <ul><li>Under the orb: <em>Rotate the art on this device</em> and <em>Offer a Push when I use the signature ability on this device</em>.</li>
-        <li>These save at once and affect only your browser.</li></ul>${gm}`);
+        <li>These save at once and affect only your browser.</li></ul>${gm}`,{root:this.element,start:[
+      '<strong>Strain</strong> is one number per character; a long rest takes some away.',
+      'Unlock a Cinder\'s powers in the Skill Trees window. Only its bearer can.',
+      '<strong>Push</strong> (Cinders tab): pick a power and a Push mode.']});
   }
   async _push(instanceId,powerId,modeId){
     const actor=this.actor;if(!actor)throw Error('Choose a character');
@@ -664,7 +667,7 @@ Hooks.once('init',()=>{
   strain.register();
   chip.register(rerender);
   cinders.register();
-  game.settings.register(MODULE,PLAYER_ACCESS_SETTING,{name:'Player Access — Cinders',hint:'GM only: show or hide the Cinders window and launcher for players. Strain and Cinders are unchanged.',scope:'world',config:true,type:Boolean,default:true,
+  game.settings.register(MODULE,PLAYER_ACCESS_SETTING,{name:'Player Access — Cinders',hint:'GM only: show or hide the Cinders window and launcher for players. Strain and Cinders are unchanged.',scope:'world',config:false,type:Boolean,default:true,
     onChange:()=>{const d=globalThis.ui?.actors;if(d?.element)addDirectoryLauncher(d,d.element);if(!game.user?.isGM&&!playerAccess()){globalThis.document?.querySelectorAll?.(`[data-ag-launcher="${MODULE}"]`)?.forEach(b=>b.remove());app?.close?.();}rerender();}});
   // 1 once Cinders has filed its own journal under Ashen Gate (folder-nesting.mjs); config:false.
   game.settings.register(MODULE,FOLDER_SETTING,{scope:'world',config:false,type:String,default:''});

@@ -36,8 +36,10 @@
   font-size: var(--ag-text-md);
   box-shadow: var(--ag-shadow);
 }
-/* 0.94.0: minimized keeps the old layering (an open window may cover the small handle). */
-.agm-dock[data-minimized="true"] { z-index: 30; }
+/* 0.2.20: a minimized dock stays in the dock tier. It used to drop to z-index 30, under Foundry's interface and every window, so the small handle
+   could vanish behind the scene navigation or an open window with no way back. Window clearance (0.2.7) already keeps windows off a collapsed dock.
+   `html body` outranks the older equal-specificity rule General Manager's own player-dock.css still carries (it is loaded while the Dock is active). */
+html body .agm-dock[data-minimized="true"] { z-index: var(--agm-dock-z, 5000); }
 /* Foundry's own dialogs (DialogV2 and Confirm/Prompt, class "dialog") share the window counter, so a tier alone cannot put them
    above the dock: give them one step above it. Tooltips (9999), notifications (99999) and context menus stay above both. */
 body[data-agm-dock-corner] .application.dialog { z-index: calc(var(--agm-dock-z, 5000) + 1) !important; }

@@ -29,7 +29,8 @@ function specificity(sel) {
 const cmp = (p, q) => { for (let i = 0; i < 3; i++) if (p[i] !== q[i]) return p[i] - q[i]; return 0; };
 
 const dockRules = parse(read('../styles/player-dock.css'), 'dock');
-const managerRules = parse(read('../../ashen-gate-manager/styles/player-dock.css'), 'manager');
+// General Manager 0.121.0 no longer ships a player dock sheet; an older General Manager (up to 0.120.0) may still load next to the Dock, so its last sheet is kept as a fixture.
+const managerRules = parse(read('./fixtures/manager-0.120-player-dock.css'), 'manager');
 
 function evaluate(expr, vars) {
   const resolve = text => {

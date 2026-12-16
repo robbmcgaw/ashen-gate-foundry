@@ -2,6 +2,7 @@
 // Mocked Foundry and CSS text checks: proves logic and wiring, not the live V14 stacking. Synthetic [TEST] data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {mergeFlag} from './foundry-mock.mjs'; // setFlag merges like Foundry (0.61.2)
 import fs from 'node:fs';
 import {createPeopleService, querySenderId} from '../scripts/people-service.mjs';
 const CODEX_ACCESS_SETTING = 'codexPlayerAccess';
@@ -15,7 +16,7 @@ function world({access = true} = {}) {
   const flags = new Map();
   const mira = {id: 'mira', uuid: 'Actor.mira', name: 'Mira', img: 'm.webp', type: 'npc',
     getFlag: (m, k) => k === 'source' ? {sourceId: 'NPC-TEST-MIRA', definition: def()} : flags.get(k) ?? null,
-    setFlag: async (m, k, v) => { flags.set(k, structuredClone(v)); }};
+    setFlag: async (m, k, v) => { flags.set(k, mergeFlag(flags.get(k), v)); }};
   const ash = {id: 'a1', name: '[TEST] Ash', type: 'character', hasPlayerOwner: true, getFlag: () => null, testUserPermission: u => u.id === 'u1'};
   const bo = {id: 'a2', name: '[TEST] Bo', type: 'character', hasPlayerOwner: true, getFlag: () => null, testUserPermission: u => u.id === 'u2'};
   const users = new Map([['u1', {id: 'u1', isGM: false}], ['u2', {id: 'u2', isGM: false}], ['gm', {id: 'gm', isGM: true}]]);

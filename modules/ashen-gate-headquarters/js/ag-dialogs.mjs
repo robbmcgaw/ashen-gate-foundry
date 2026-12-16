@@ -9,6 +9,7 @@
  * skins style it; buttons are always [cancel, confirm|ok] so Cancel sits bottom-left.
  * choiceDialog (kit 2.1.0) adds 'ag-dialog--choice': [cancel, ...choices], Cancel left, choices right.
  * Kit 2.2.0 adds confirmDanger (Cancel is the default button) and guardDirty (ask before unsaved edits are lost).
+ * Kit 2.7.0 adds helpDialog: a module's Help as labelled folds, opened at the current tab, with Getting started and search.
  * confirmDialog is unchanged.
  */
 const dialogV2 = () => globalThis.foundry?.applications?.api?.DialogV2;
@@ -94,6 +95,174 @@ export async function infoDialog(title, html, {close = 'Close'} = {}) {
   const fn = native('alert');
   if (fn) fn(String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
   return undefined;
+}
+
+// ---------- Help window (kit 2.7.0) ----------
+const HELP_VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+const helpText = html => String(html ?? '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+const helpWords = text => String(text ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+// A fold never holds another fold: a <details> inside a section becomes a sub-heading and its text.
+const unfold = html => String(html ?? '').replace(/<details\b[^>]*>/gi, '<div class="ag-help__sub">').replace(/<\/details>/gi, '</div>')
+  .replace(/<summary\b[^>]*>([\s\S]*?)<\/summary>/gi, '<h4>$1</h4>');
+
+// Help wrapped in one outer <div> (e.g. <div class="x-help">…</div>) is read from inside it.
+function unwrapHelp(src) {
+  for (;;) {
+    const open = src.match(/^\s*<div\b[^>]*>/i);
+    if (!open) return src;
+    let depth = 0, end = -1;
+    for (const m of src.matchAll(/<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b[^>]*?(\/?)>/g)) {
+      const name = m[2].toLowerCase();
+      if (HELP_VOID.has(name) || m[3]) continue;
+      depth += m[1] ? -1 : 1;
+      if (depth === 0) { end = m.index; break; }
+    }
+    if (end < 0 || src.slice(src.indexOf('>', end) + 1).trim()) return src;
+    src = src.slice(open[0].length, end);
+  }
+}
+
+/**
+ * Splits a module's help HTML at its top-level headings (pure). Returns [{kind, title, html}]:
+ *   'fold'  — an <h3> and what follows it (heading: true; the title stays an <h3> inside the fold's summary), or a top-level <details> not under an <h3> (its <summary> is the title);
+ *   'group' — an <h2> (a plain heading over the folds after it);
+ *   'plain' — text before the first heading, or after a top-level <details>.
+ * Nested <details> inside a section are flattened to sub-headings (never a fold in a fold). One outer wrapping <div> is unwrapped.
+ */
+export function helpSections(html) {
+  const src = unwrapHelp(String(html ?? ''));
+  const cuts = [];
+  let depth = 0;
+  for (const m of src.matchAll(/<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b[^>]*?(\/?)>/g)) {
+    const [, close, raw, self] = m;
+    const name = raw.toLowerCase();
+    // A top-level <details> under an <h3> stays part of that section (flattened); elsewhere it is a section of its own.
+    if (!close && depth === 0 && (name === 'h2' || name === 'h3' || (name === 'details' && cuts.at(-1)?.kind !== 'h3'))) cuts.push({at: m.index, kind: name});
+    if (HELP_VOID.has(name) || self) continue;
+    depth = Math.max(0, depth + (close ? -1 : 1));
+  }
+  const out = [];
+  const plain = text => { if (helpText(text) || /<(img|hr)\b/i.test(text)) out.push({kind: 'plain', title: '', html: unfold(text.trim())}); };
+  plain(src.slice(0, cuts[0]?.at ?? src.length));
+  cuts.forEach((cut, i) => {
+    const chunk = src.slice(cut.at, cuts[i + 1]?.at ?? src.length);
+    if (cut.kind === 'details') {
+      const end = chunk.toLowerCase().lastIndexOf('</details>');
+      const inner = end < 0 ? chunk : chunk.slice(0, end);
+      const head = inner.match(/^<details\b[^>]*>\s*(?:<summary\b[^>]*>([\s\S]*?)<\/summary>)?/i);
+      out.push({kind: 'fold', title: (head?.[1] ?? '').trim(), html: unfold(unwrapHelp(inner.slice(head?.[0].length ?? 0).trim()))});
+      if (end >= 0) plain(chunk.slice(end + '</details>'.length));
+      return;
+    }
+    const head = chunk.match(new RegExp(`^<${cut.kind}\\b[^>]*>([\\s\\S]*?)</${cut.kind}>`, 'i'));
+    const title = (head?.[1] ?? '').trim();
+    const rest = chunk.slice(head?.[0].length ?? 0);
+    if (cut.kind === 'h2') { out.push({kind: 'group', title, html: ''}); plain(rest); }
+    else out.push({kind: 'fold', title, html: unfold(rest.trim()), heading: true});
+  });
+  return out;
+}
+
+/** True when a help section title belongs to a tab label: "Places" matches "Places: who sees it" and "Places". */
+export function helpTitleMatches(title, tab) {
+  const t = helpWords(helpText(title)), want = helpWords(tab);
+  if (!t || !want) return false;
+  return t === want || t.startsWith(`${want} `) || ` ${t} `.includes(` ${want} `);
+}
+
+/**
+ * The help window's content (pure): an optional "Getting started" fold (start: an array of HTML steps, or an
+ * HTML string), the sections of `html` as folds, and a search box when there are three folds or more.
+ * Opens Getting started (start, or the module's own "Getting started" / "Quick start" / "What it does" fold) and every
+ * fold whose title matches `tab` (a label or several);
+ * with neither, the first fold. A fold that matches the tab carries data-ag-help-current for scrolling.
+ */
+export function helpContent(html, {tab, start} = {}) {
+  const tabs = (Array.isArray(tab) ? tab : [tab]).filter(Boolean);
+  const sections = helpSections(html);
+  const steps = Array.isArray(start) ? (start.length ? `<ol>${start.map(s => `<li>${s}</li>`).join('')}</ol>` : '') : String(start ?? '');
+  if (steps) {
+    const lead = sections.findIndex(s => s.kind !== 'plain');
+    sections.splice(lead < 0 ? sections.length : lead, 0, {kind: 'fold', title: 'Getting started', html: steps, start: true});
+  }
+  // A module's own overview fold ("Getting started", "Quick start", "What it does") always opens, like start.
+  for (const s of sections) if (s.kind === 'fold' && /^(getting started|quick start|what it does)$/.test(helpWords(helpText(s.title)))) s.start = true;
+  const folds = sections.filter(s => s.kind === 'fold');
+  const current = new Set(folds.filter(s => !s.start && tabs.some(t => helpTitleMatches(s.title, t))));
+  const anyOpen = folds.some(s => s.start) || current.size;
+  let n = 0;
+  const body = sections.map(sec => {
+    if (sec.kind === 'group') return `<h2 class="ag-help__group">${sec.title}</h2>`;
+    if (sec.kind === 'plain') return `<div class="ag-help__plain">${sec.html}</div>`;
+    const i = n++;
+    const open = sec.start || current.has(sec) || (!anyOpen && i === 0);
+    return `<details class="ag-fold ag-help__fold"${open ? ' open' : ''}${current.has(sec) ? ' data-ag-help-current="true"' : ''}><summary class="ag-fold__summary">${sec.heading ? `<h3>${sec.title}</h3>` : `<span class="ag-fold__title">${sec.title || 'More'}</span>`}</summary><div class="ag-fold__body">${sec.html}</div></details>`;
+  }).join('');
+  const search = folds.length >= 3
+    ? `<div class="ag-help__search"><input type="search" class="ag-help__query" placeholder="Search help" aria-label="Search help" autocomplete="off"></div><p class="ag-help__empty" role="status" hidden>No help matches that search.</p>`
+    : '';
+  return `<div class="ag-help">${search}${body}</div>`;
+}
+
+/**
+ * Wires the help window's search under root and scrolls the first current-tab fold into view. Typing shows only the
+ * folds (and plain text) that hold every word, opened; clearing it puts every fold back as it was. Returns an unbind function.
+ */
+export function bindHelp(root) {
+  const help = root?.classList?.contains?.('ag-help') ? root : root?.querySelector?.('.ag-help');
+  if (!help || help.dataset?.agHelpBound) return () => {};
+  if (help.dataset) help.dataset.agHelpBound = 'true';
+  help.querySelector?.('[data-ag-help-current]')?.scrollIntoView?.({block: 'nearest'});
+  const input = help.querySelector('.ag-help__query');
+  if (!input?.addEventListener) return () => {};
+  const blocks = [...help.querySelectorAll('.ag-help__fold, .ag-help__plain, .ag-help__group')];
+  const empty = help.querySelector('.ag-help__empty');
+  const wasOpen = new Map(blocks.map(b => [b, Boolean(b.open)]));
+  const run = () => {
+    const words = helpWords(input.value).split(' ').filter(Boolean);
+    let shown = 0;
+    for (const b of blocks) {
+      if (!words.length) { b.hidden = false; if (wasOpen.has(b) && b.classList.contains('ag-help__fold')) b.open = wasOpen.get(b); continue; }
+      const text = helpWords(helpText(b.innerHTML ?? b.textContent));
+      const hit = !b.classList.contains('ag-help__group') && words.every(w => text.includes(w));
+      b.hidden = !hit;
+      if (b.classList.contains('ag-help__fold')) b.open = hit;
+      if (hit) shown++;
+    }
+    if (empty) empty.hidden = !words.length || shown > 0;
+  };
+  // The dialog content sits in a form: Enter in the search box must not submit (close) the window.
+  const keep = event => { if (event.key === 'Enter') event.preventDefault?.(); };
+  input.addEventListener('input', run);
+  input.addEventListener('keydown', keep);
+  return () => { input.removeEventListener('input', run); input.removeEventListener('keydown', keep); };
+}
+
+/** The labels of the selected tabs (top tabs and sub-tabs, role="tab" aria-selected="true") under root, without their counts. */
+export function selectedTabLabels(root) {
+  return [...(root?.querySelectorAll?.('[role="tab"][aria-selected="true"]') ?? [])]
+    .map(t => String(t.textContent ?? '').replace(/\s+/g, ' ').replace(/\s*\(?\d+\)?$/, '').trim()).filter(Boolean);
+}
+
+/**
+ * A module's Help window (kit 2.7.0): `title` (e.g. "Codex help"), the module's help HTML, and
+ * {root: the module window's element (its selected tabs pick the folds to open), tab: label(s) instead of root,
+ *  start: Getting started steps, close}. See helpContent and bindHelp.
+ */
+export async function helpDialog(title, html, {root, tab, start, close = 'Close'} = {}) {
+  tab ??= selectedTabLabels(root);
+  const D = dialogV2();
+  const content = helpContent(html, {tab, start});
+  if (D?.prompt) {
+    // The render callback has not always fired in Forge (see Profession Ledger 0.35.1), so the render hook wires it too; bindHelp runs once.
+    const H = globalThis.Hooks;
+    const hookId = H?.on?.('renderDialogV2', (app, element) => bindHelp(element ?? app?.element));
+    try {
+      return await D.prompt({classes: [...classes(), 'ag-dialog--help'], window: {title, resizable: true}, position: {width: 640},
+        content, ok: {label: close}, rejectClose: false, render: (event, dialog) => { bindHelp(dialog?.element ?? event?.target?.element); }});
+    } finally { if (hookId !== undefined) H?.off?.('renderDialogV2', hookId); }
+  }
+  return infoDialog(title, html, {close});
 }
 
 /**

@@ -238,6 +238,6 @@ html[data-ag-skin="ag-broadsheet"] :is(#ashen-gate-launchers > .ag-launcher, .ag
 html[data-ag-skin="ag-broadsheet"] .application.ag-dialog .form-footer { border-top: var(--ag-border-w) solid var(--agx-rule); padding-top: var(--ag-space-3); }
 
 /* ---------- Kit parts that keep the kit look in this skin ----------
- * .ag-app .ag-btn-group .ag-card-grid .ag-cluster .ag-dialog .ag-file .ag-form-grid .ag-hotbar .ag-list .ag-orb .ag-pad .ag-picker .ag-pips .ag-portrait .ag-rarity-edge .ag-reflist .ag-scroll .ag-search .ag-slot .ag-split .ag-sr-only .ag-stack .ag-window .ag-toolbar
+ * .ag-app .ag-btn-group .ag-card-grid .ag-cluster .ag-dialog .ag-file .ag-form-grid .ag-hotbar .ag-list .ag-orb .ag-pad .ag-picker .ag-pips .ag-portrait .ag-rarity-edge .ag-reflist .ag-scroll .ag-search .ag-slot .ag-split .ag-sr-only .ag-stack .ag-window .ag-toolbar .ag-help
  * (the parts listed above read the skin tokens; only the rules in this file differ)
  */

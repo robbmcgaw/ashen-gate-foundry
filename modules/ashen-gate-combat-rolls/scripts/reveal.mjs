@@ -3,6 +3,7 @@
    the combat, never an AC value, and only a GM client writes it: a player's client asks the active GM client, which checks the hit against the chat message
    (verifyReveal). With no combat running the reveal is kept in this client's memory until the page reloads.
    Action marker: a flag on the actor saying its Action was used this round of the combat; it is read against the current round, so nothing has to clear it. */
+import {guardedWrite} from './write-guard.mjs';
 import {ID} from './constants.mjs';
 import {REVEAL_FLAG, revealKey, revealedKeys, verifyReveal} from './visibility-core.mjs';
 
@@ -24,7 +25,7 @@ export async function writeReveal(targetUuid) {
   const combat = safe(() => game.combat, null);
   if (!combat || !safe(() => game.user.isGM === true, false)) return false;
   if (combat.flags?.[ID]?.[REVEAL_FLAG]?.[key] === true) return true;
-  await combat.update({[`flags.${ID}.${REVEAL_FLAG}.${key}`]: true});
+  await guardedWrite('reveal AC', () => combat.update({[`flags.${ID}.${REVEAL_FLAG}.${key}`]: true}));
   return true;
 }
 /** The GM client's side of a player's request (main.mjs calls this once the sender is known). */
@@ -32,7 +33,7 @@ export async function executeRevealAc(msg, user) {
   const key = await verifyReveal(msg, user, {getMessage: async id => { for (let i = 0; i < 4; i++) { const m = game.messages.get(id); if (m) return m; await new Promise(r => setTimeout(r, 400)); } return null; }});
   const combat = safe(() => game.combat, null);
   memory.add(key);
-  if (combat && combat.flags?.[ID]?.[REVEAL_FLAG]?.[key] !== true) await combat.update({[`flags.${ID}.${REVEAL_FLAG}.${key}`]: true});
+  if (combat && combat.flags?.[ID]?.[REVEAL_FLAG]?.[key] !== true) await guardedWrite('reveal AC', () => combat.update({[`flags.${ID}.${REVEAL_FLAG}.${key}`]: true}));
   return 'Revealed.';
 }
 export function installRevealHooks() {
@@ -51,6 +52,8 @@ export function actionUsed(actor) {
 /** Marks the Action as used for this round of the running combat; nothing outside combat. */
 export async function markActionUsed(actor) {
   const c = inCombat(); if (!c || typeof actor?.update !== 'function') return false;
-  await actor.update({[`flags.${ID}.${ACTION_FLAG}`]: {combat: c.id, round: c.round}});
+  // 0.10.2: already marked for this round: no write (each actor update wakes every module's updateActor hook on every client).
+  if (actionUsed(actor) === true) return true;
+  await guardedWrite('Action marker', () => actor.update({[`flags.${ID}.${ACTION_FLAG}`]: {combat: c.id, round: c.round}}));
   return true;
 }

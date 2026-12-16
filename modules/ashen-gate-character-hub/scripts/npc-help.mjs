@@ -1,4 +1,4 @@
-import {infoDialog} from './ag-dialogs.mjs';
+import {helpDialog} from './ag-dialogs.mjs';
 import {fold} from './ag-html.mjs';
 import {aboutHtml} from './help.mjs';
 
@@ -47,5 +47,5 @@ export function npcHelpHtml(isGM = false) {
   return '<p>Start with <em>Getting started</em>. Click a group title to open or close it.</p>' + groups.map(([title, items, gm], i) => fold({title: gm ? `${title} (GM)` : title, open: i === 0, body: li(items)})).join('');
 }
 export function showNpcHelp() {
-  return infoDialog('NPC Sheet Help', npcHelpHtml(globalThis.game?.user?.isGM === true) + aboutHtml(), {close: 'Close'});
+  return helpDialog('NPC Sheet Help', npcHelpHtml(globalThis.game?.user?.isGM === true) + aboutHtml(), {close: 'Close'});
 }

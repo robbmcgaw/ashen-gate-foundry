@@ -1,6 +1,6 @@
 import {ID,VERSION,isPlayerCharacter,overlayCards,overlayControlState,sharedConditionChoices,analyzeConditionChoices,unknownStatusLabel,statusIsToggleable,manualStatusEntries,friendlyStatusError,cleanConditionIcons,conditionIconChange,resolveConditionIcon,isLevelBackup,LEVEL_BACKUP_REFUSAL,SKILL_IDS,escapeHTML as E,createSession,summary,acceptRoll,skipRoll,resolveNow,cancelSession,projectSession,MAX_HISTORY,formatBonus,skillBonus,skillRollMode,tallyHTML,describeTableResult,resolveStatusSources,removeUnknownStatus,removeNativeStatus,isUnlocked,withUnlocked,removalDecision,applyDecision,isController,withController,OVERLAY_OPACITY_DEFAULT,clampOverlayOpacity,overlayBackground,statusEntries,resolveStatusId,conditionGroups,hasStatus,isReadOnlyStatus,READ_ONLY_STATUS_HINT,rollFormSession,normalizeTab,rollPrefill,ROLL_OPEN_MODES} from './core.mjs';
 import {launcherRoot,mountLauncher} from './ag-launchers.mjs';
-import {confirmDialog,confirmDanger,guardDirty,infoDialog} from './ag-dialogs.mjs';
+import {confirmDialog,confirmDanger,guardDirty,infoDialog,helpDialog} from './ag-dialogs.mjs';
 import {windowSize,subTabs,tabPanelAttrs,bindTablist,bindRadioGroups,fold,bindFolds,linkButton,uiState} from './ag-html.mjs';
 import {button,emptyState,rowHTML,rowsHTML,focusKey,restoreFocus,refocusSoon,guardKeys,stopActivationKeys} from './ui-parts.mjs';
 import {pickerHTML,bindPicker,closePicker} from './condition-picker.mjs';
@@ -454,7 +454,7 @@ class UtilitiesApp extends ApplicationV2 {
    const session=await startRolls({mode:checked('agu-mode')[0]??this.rollMode??'group',title:val('#agu-title'),actors:checked('agu-participant'),skills:[...root.querySelectorAll('.agu-skill[aria-pressed="true"]')].map(x=>x.dataset?.skill??x.value),rollsPerActor:val('#agu-roll-count')??1,dc:val('#agu-dc')??''});
    this.rollPrefill=null;this.startOpen=undefined;ui.notifications.info(`${sessionKind(session)} sent to selected players.`);return;
   }
-  if(action==='help'){await infoDialog('Utilities Help',helpHtml());return;}
+  if(action==='help'){await helpDialog('Utilities Help',helpHtml(),{root,start:isGM()?['<strong>Rolls</strong>: pick characters and skills, then send a group check or a roll request.','<strong>Conditions</strong>: apply or remove a condition; everyone sees it on the token.','<strong>GM Setup</strong> &rarr; <strong>Features</strong> turns each part on or off.']:undefined});return;}
   if(action==='roll'){await rollFromActor(root);return;}
   if(action==='clear-result'){if(!isGM())throw Error('GM only.');await game.settings.set(ID,'lastResult',{});return;}
   if(action==='skip'||action==='resolve'||action==='cancel'){

@@ -212,11 +212,19 @@ const heldResult=(actor,resultId)=>Array.from(actor?.items??[]).find(i=>{
 });
 
 /**
+ * Every craft and enchantment that uses up materials on this client runs one at a time, and each reads the
+ * quantities when its turn comes. Two crafts on the GM client that draw on the same character's materials (two players using a
+ * third character's stock) can no longer both read the same amount and both succeed: the second finds too little and is refused.
+ */
+let materialQueue=Promise.resolve();
+export const queueMaterials=run=>{const next=materialQueue.then(run);materialQueue=next.catch(()=>{});return next;};
+/**
  * Consume verified ingredients, then produce the result. Every step is checked first;
  * if any write fails, earlier writes are reversed so no Items are lost or duplicated.
  * `canWrite(actor)` is the caller's ownership check (OWNER, or the GM acting for approved owners).
  */
-export async function executeCraft({crafter,recipe,allocations,resultData,resultId,actorOf,canWrite,feeGp=0,coinConfig}){
+export function executeCraft(args){return queueMaterials(()=>craftNow(args));}
+async function craftNow({crafter,recipe,allocations,resultData,resultId,actorOf,canWrite,feeGp=0,coinConfig}){
   if(!crafter||!recipe)throw Error('Choose a character and a recipe');
   if(!canWrite(crafter))throw Error(`You need to own ${crafter.name} to craft with them`);
   const rows=consumptionRows(allocations);
@@ -288,7 +296,8 @@ export async function executeCraft({crafter,recipe,allocations,resultData,result
  * every row is checked before anything is written, and if a write fails the earlier writes are reversed. The caller (the GM
  * client, when the GM presses Done) has already re-planned the allocations from the crafter's current inventory.
  */
-export async function executeConsume({crafter,recipe,allocations,actorOf,canWrite}){
+export function executeConsume(args){return queueMaterials(()=>consumeNow(args));}
+async function consumeNow({crafter,recipe,allocations,actorOf,canWrite}){
   if(!crafter||!recipe)throw Error('Choose a character and a recipe');
   if(!canWrite(crafter))throw Error(`You need to own ${crafter.name} to use their materials`);
   const rows=consumptionRows(allocations);

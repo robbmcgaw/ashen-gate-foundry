@@ -66,7 +66,6 @@ import {registerTestPlayersSetting, setTestPlayers, cleanTestPlayerIds, testPlay
   testPlayersApi, TEST_PLAYERS_SETTING, TEST_PLAYERS_HINT} from '../scripts/test-players.js';
 import {readGmSetupForm, saveGmSetup} from '../scripts/gm-setup.js';
 import {moduleCards, TEST_PLAYERS_NOTE} from '../scripts/module-cards.js';
-import {evaluateDockExtras} from '../scripts/player-dock.js';
 
 const read = p => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 const aria = {id: 'u-aria', name: 'Aria [TEST]', isGM: false};
@@ -156,13 +155,6 @@ test('Modules tab: a Test players note on player-facing cards while the list is 
   assert.deepEqual(moduleCards(launchers, access, 0).map(c => c.testPlayersNote), ['', '', '']);
   assert.deepEqual(moduleCards(launchers, access).map(c => c.testPlayersNote), ['', '', '']);
   assert.match(read('../templates/manager.hbs'), /\{\{#if testPlayersNote\}\}[^]*?\{\{testPlayersNote\}\}/);
-});
-
-test('player dock: a Test player is offered a gated module whose Player Access is off', async () => {
-  const mods = new Map([['ashen-gate-utilities', {active: true, api: {conditions: {toggleOverlay() {}}, playerAccess: {contract: 'ag-player-access/1', getState: () => ({contract: 'ag-player-access/1', audience: 'player', playerAccessEnabled: false})}}}]]);
-  const idsFor = async user => { globalThis.game = {...makeGame(), user}; return [...(await evaluateDockExtras({modules: mods, isGM: false})).ids]; };
-  assert.deepEqual(await idsFor(tester), ['conditions']);
-  assert.deepEqual(await idsFor(normal), []);
 });
 
 // ---- Boot: the setting is registered in init, the write guard is hooked, the NPC Codex menu follows a Test player ----

@@ -1,5 +1,5 @@
 import {MODULE_ID,emptyState,applyOperation,activeLock,site,rankConfig,slotsUsed,stageFor,facilities,decorations,findDef,placedDecoration,decorationsIn,freeDecorSpot,migrateDecorations,owned,planFacilityImport,planFacilityUpdate,roomRemovalSummary,costText,freeSpot,unlockSources,facilityCopies} from './logic.mjs';
-import {confirmDialog,confirmDanger,guardDirty,infoDialog,choiceDialog,formDialog} from './ag-dialogs.mjs';
+import {confirmDialog,confirmDanger,guardDirty,infoDialog,helpDialog,choiceDialog,formDialog} from './ag-dialogs.mjs';
 import {buildStateExport} from './state-export.mjs';
 import {createVaultRecovery} from './vault-recovery.mjs';
 import {facilitiesPanel,updatePreviewHtml,facilityRow,decorationRow,listFacilitiesTab,plural,SUB_TABS,DEFAULT_VIEW as FAC_VIEW} from './facilities-tab.mjs';
@@ -616,7 +616,7 @@ class HeadquartersApp extends HandlebarsApplicationMixin(ApplicationV2){
  if(tab){if(GM_TABS.includes(tab)&&!game.user.isGM)return allowedOpsError('Hirelings, Facilities and GM Setup require GM permissions.');await this.selectTab(tab);return;}
  if(room){this.selectedRoom=room;this.selectedCopy='';this.render();return;}
   const op=btn.dataset.action;if(!op)return;event.preventDefault();
- if(op==='help'){await infoDialog('Headquarters help',this.help());return;}
+ if(op==='help'){await helpDialog('Headquarters help',this.help(),{root:this.element,start:game.user.isGM?['Activate the Guildhall once, on the <strong>Activation</strong> tab.','Unlock and acquire facilities on <strong>Facilities</strong>, then place them in the <strong>Guildhall Builder</strong>.','<strong>Personal Quarters</strong> &rarr; <strong>Create missing player rooms</strong> gives each player a room.']:['The <strong>Guildhall Builder</strong> shows the party\'s hall.','<strong>Personal Quarters</strong> is your own room.','<strong>Benefits</strong> lists what the facilities give and whether each is active.']});return;}
  if(op==='unlock-group'){if(setGroupChecked(btn,btn.dataset.mode==='all'))this.setupGuard.markDirty();return;}
  if(op==='cancel-setup'){this.setupGuard.markClean();this.render();return;}
  if(op==='zoom-in'||op==='zoom-out'){this.zoom=Math.max(.5,Math.min(1.75,this.zoom+(op==='zoom-in'?.15:-.15)));this.render();return;}
@@ -906,14 +906,19 @@ Hooks.once('ready',async()=>{
   const JournalEntryClass=foundry?.documents?.JournalEntry ?? globalThis.JournalEntry ?? game.journal?.documentClass;
   privateStore=createPrivateStateStore({game,JournalEntryClass});
   if(game.user?.isGM){
-   await privateStore.initialize();
-   await migrateDecorationState();
-   // File the loaded vault under Ashen Gate (only its folder changes; a failure here never affects the vault).
-   void migrateFolders().catch(e=>console.warn('Headquarters: could not file the vault under Ashen Gate',e));
+   // 0.21.5: only the primary GM creates the vault, repairs its settings and migrates; any other GM only loads it.
+   const primary=(primaryGM()?.id??game.user.id)===game.user.id;
+   await privateStore.initialize({primary});
+   if(primary){
+    await migrateDecorationState();
+    // File the loaded vault under Ashen Gate (only its folder changes; a failure here never affects the vault).
+    void migrateFolders().catch(e=>console.warn('Headquarters: could not file the vault under Ashen Gate',e));
+   }
   }
  }catch(error){
   // A vault problem the GM can fix gets one plain dialog and one console note (no stack); anything else stays a console error and a toast.
-  if(offerRecovery())warnOnce('vault-console','Headquarters: the private vault Journal is missing or can\'t be used. A recovery dialog is available: open Headquarters (Actors sidebar, or Shift+H) as GM. Nothing has been changed.',true);
+  if(error?.code==='vault-pending')warnOnce('vault-pending',`Headquarters: ${error.message}`,true);
+  else if(offerRecovery())warnOnce('vault-console','Headquarters: the private vault Journal is missing or can\'t be used. A recovery dialog is available: open Headquarters (Actors sidebar, or Shift+H) as GM. Nothing has been changed.',true);
   else{
    console.error('Headquarters private vault initialization failed',error);
    ui.notifications?.error?.(`Headquarters private save initialization failed: ${friendly(error)}. Open button remains available; GM editing is blocked until recovery.`);

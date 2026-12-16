@@ -1,6 +1,7 @@
 /**
  * Sync from package (0.70.1): survives a dropped connection without hanging. Pure; the Foundry socket is passed in
- * (`game.socket.io`: on / off / connected), so the Node suite drives it with a fake.
+ * (`game.socket`, the socket.io Socket: on / off / connected and its 'connect' / 'disconnect' events; not `game.socket.io`, the
+ * socket.io Manager, which has no `connected` and emits 'open' / 'close' instead), so the Node suite drives it with a fake.
  *
  * A write that was sent just before the socket dropped never gets an answer from the server, so awaiting it alone would hang the
  * window for ever. `race(promise)` settles with ConnectionLost the moment the socket drops, or with SyncTimeout when no answer

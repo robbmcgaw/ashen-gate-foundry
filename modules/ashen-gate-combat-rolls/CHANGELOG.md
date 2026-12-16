@@ -1,3 +1,20 @@
+## 0.11.0 — 2026-12-12
+
+- **Help is easier to find your way around.** Each topic is a fold you can open or close, the topics for the tab you are on open by themselves, and a **Search help** box at the top shows only the topics that mention what you type (shared kit 2.7.0).
+- The module now tells Foundry it is made for dnd5e 6 (tested on 6.0.6) and verified on Foundry V14, with no upper limit, so a future Foundry version shows the usual "not verified" note instead of being refused.
+
+Safety limits after a game crashed during a player's weapon attack. The server log was not available, so the exact cause is not confirmed; these limits make sure Combat Rolls can never flood the game with changes, whatever the cause was. No settings or saved data change, and normal play stays far below every limit.
+- **Change budget.** Every change this module makes to the world (the Action marker, once-per-turn markers, used bonus dice, revealed AC, applied effects, ended effects, and its whispered cards) counts against one budget per browser: 30 changes in 10 seconds. Past that, the module stops making changes for a minute and shows one error saying so. Rolls are dnd5e's own and keep working.
+- **Fewer writes per attack.** The Action marker is written only when it changes, not on every use in the same round. Every actor change wakes the other Ashen Gate modules on every connected browser.
+- **GM requests limited.** The GM's browser answers at most 12 requests from one player in 10 seconds (the rest are refused with "Too many requests at once"), and ignores any module message that is oversized or malformed.
+- Tests are mocked Foundry; they prove the limits, not the live Forge.
+
+**Save-ends prompts now reach the creatures they should.** At the end of a creature's turn, its owner is asked to roll the save to end an effect such as Paralyzed. Two cases were missed: a player was never asked when the GM pressed Next Turn (only when the player ended their own turn), and NPCs on unlinked tokens were never asked at all, because the effect sits on the token while Combat Rolls looked at the world actor. Both now work. To check in Forge: give an unlinked NPC a save-ends effect (for example Hold Person), let its turn end, and the GM sees "Roll Wisdom save DC … to end Paralyzed?"; do the same with a player's character while the GM advances the turn, and the player sees it.
+
+During a Battle Sim run with chat cards on, the sim's attack cards no longer open **Effects to apply** or apply effects automatically; the sim already applies its own.
+
+Safer requests to the GM: a request or answer that Foundry cannot name a sender for is refused, and ending a one-time effect such as Guiding Bolt's needs an attack roll, not some other roll message. No settings or saved data change.
+
 ## 0.10.1 — 2026-11-28
 
 Updates now come from GitHub again: the manifest and download addresses point at `github.com/robbmcgaw/ashen-gate-foundry` (GitLab is no longer used). Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.

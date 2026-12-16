@@ -130,6 +130,13 @@ async function queueBackup(actor, snapshot, meta) {
 }
 export const readQueue = actor => (Array.isArray(actor?.flags?.[MODULE_ID]?.[QUEUE_FLAG]) ? actor.flags[MODULE_ID][QUEUE_FLAG] : []).filter(e => e && typeof e === 'object' && e.opId && e.snapshot);
 
+/**
+ * 0.79.2: an Actor update that added to the backup queue should be flushed by a GM client (flushQueue only works there,
+ * and checks for the coordinator itself). Up to 0.79.1 the check was inverted, so the queue waited for the GM's reload.
+ * The GM's own write (what is left after a flush) never starts another flush, so a copy that keeps failing cannot loop.
+ */
+export const queueNeedsFlush = (changes, userId = null, user = globalThis.game?.user) => !!user?.isGM && userId !== user.id && Array.isArray(changes?.flags?.[MODULE_ID]?.[QUEUE_FLAG]) && changes.flags[MODULE_ID][QUEUE_FLAG].length > 0;
+
 /** Coordinating GM: makes the queued copies and clears each character's queue. Re-runnable (opId). */
 export async function flushQueue(actors = globalThis.game?.actors ?? []) {
   if (!isGM() || !isCoordinator()) return 0;

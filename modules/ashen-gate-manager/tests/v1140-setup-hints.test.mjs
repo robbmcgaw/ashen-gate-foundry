@@ -49,20 +49,8 @@ test('the proposed one-line hints are in place', () => {
     'Also turns off Foundry\'s colored glow around the screen edges.',
     'Applies to Items Manager creates or updates from now on. Existing Items are not changed.',
     "Reload that player's browser tab after saving if a launcher does not appear.",
-    'The Dock module now sets what players see on their own screen.',
-    'Sets the player dock and what players see on their own screen. You always see the normal screen.',
-    'A small button group in the corner you pick. GMs never see the dock.',
-    "Puts the players' tools in one row under the dock. Needs the player dock.",
-    "Moves the players' scene navigation left, beside the dock or the scene controls.",
-    'Unticked tabs disappear for players. Chat is always kept.',
     'Players see only Items in a folder named Player Handouts.',
     'Players see only Actors in a folder named Players.',
-    'Hides the players, latency and FPS panel at the bottom left for players.',
-    'Collapses the sidebar once when a player loads the game. Takes effect on their next load.',
-    'Closes the sidebar chat or Settings after this many seconds unused. 0 turns it off.',
-    'Players with the dock do not also see the Ashen Gate buttons at the top of the Actors tab.',
-    'The Dock module now sets the GM dock. Your saved choices return if you turn it off.',
-    'A small button group on your screen. It adds buttons and hides nothing.',
     'Load example package puts the demonstration on the Import tab. Nothing changes until you Import.',
     'Exports all tagged world Items. Check copyright and hidden GM details before you upload.',
     'Only adds layers and never removes any. Leave the seed empty for a new one.',
@@ -78,22 +66,18 @@ test('Help holds what the hints gave up', () => {
   for (const text of [
     'Foundry\\\'s colored glow around the screen edges is switched off too', 'Pause glow',
     'Journals and Actors keep their own rule', "helpSec('Test players'", '<strong>Developer Tools</strong>', '<code>template_ref</code>', '<code>foundry.folder_path</code>',
-    'is never saved in the world or shown to players', 'Conditions and Quest Log show only when', 'Foundry centers the scene navigation bar',
-    'any click, key press or mouse movement restarts the count', 'A roll adds one weather and up to two other layers', 'Use No weather if that happens',
-    'Nothing was removed.', 'GM Setup then has no <em>Player Dock</em> or <em>GM Dock</em> sub-tab'
+    'is never saved in the world or shown to players', 'A roll adds one weather and up to two other layers', 'Use No weather if that happens',
+    // 0.121.0: the player-dock topics left with General Manager's own dock; the Dock module's Help has them.
+    'come from Ashen Gate | Dock'
   ]) assert.ok(main.includes(text), text);
   assert.doesNotMatch(main.match(/const MANAGER_HELP=\[[\s\S]*?\.join\(''\);/)[0], /centre|coloured|—/, 'US spelling, no em dashes');
 });
 
-test('GM Setup sub-tabs: Dock sub-tabs are left out only while the Dock hosts its settings, and the directory filters are always in General', () => {
-  assert.match(main, /const DOCK_SETUP_TABS=\['screen','gmdock'\];/);
-  assert.match(main, /dockHosted\?SETUP_TABS\.filter\(t=>!DOCK_SETUP_TABS\.includes\(t\.id\)\):SETUP_TABS/);
-  assert.match(main, /if\(dockHosted&&DOCK_SETUP_TABS\.includes\(this\.setupTab\)\)this\.setupTab='general';/);
+test('GM Setup sub-tabs (0.121.0): General, Core sources and Developer Tools in every Dock state; the directory filters are in General', () => {
+  assert.doesNotMatch(main, /DOCK_SETUP_TABS/);
   const panelsOf = html => ['general', 'screen', 'gmdock', 'sources', 'developer'].filter(id => html.includes(`{{{setupPanels.${id}}}}`));
-  assert.deepEqual(panelsOf(withoutDock(tpl)), ['general', 'screen', 'gmdock', 'sources', 'developer']);
-  assert.deepEqual(panelsOf(withDock(tpl)), ['general', 'screen', 'gmdock', 'sources', 'developer'], 'an older Dock keeps its Open Dock settings… sub-tabs');
-  assert.deepEqual(panelsOf(withDockHosted(tpl)), ['general', 'sources', 'developer']);
   for (const html of [withoutDock(tpl), withDock(tpl), withDockHosted(tpl)]) {
+    assert.deepEqual(panelsOf(html), ['general', 'sources', 'developer']);
     const general = html.slice(html.indexOf('{{{setupPanels.general}}}'), html.indexOf('{{{setupPanels.sources}}}'));
     assert.ok(general.indexOf('aria-label="Directory filters"') > 0 && general.includes('data-ag-setup-handouts-only') && general.includes('data-ag-setup-players-only'));
   }

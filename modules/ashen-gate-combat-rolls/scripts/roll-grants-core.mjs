@@ -183,6 +183,7 @@ export const consumeRequests = (r, done = new Set()) => (r?.consume ?? []).filte
 export async function verifyConsume(msg, user, deps) {
   const message = await deps.getMessage(String(msg?.messageId ?? ''));
   if (!message) throw new Error('That attack message was not found.');
+  if (message.type !== 'attack') throw new Error('Only an attack roll can end that effect.');
   if ((message.author?.id ?? message.user?.id) !== user?.id) throw new Error('Only the player who rolled the attack can end its effect.');
   if (!(message.rolls?.length)) throw new Error('That message has no attack roll.');
   const effect = await deps.resolveEffect(String(msg?.effectUuid ?? ''));

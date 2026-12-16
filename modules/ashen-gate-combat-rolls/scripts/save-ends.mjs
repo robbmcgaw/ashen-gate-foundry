@@ -3,6 +3,7 @@
    written without that click. A success removes the effect after a GM confirmation, or at once only when "Apply effects automatically from Combat Rolls" is on. A player's
    success reaches the GM as a request naming ids only; the GM client re-reads the save message, the effect and the Item and checks game.user.isGM inside the function.
    Strength and Dexterity saves of a paralyzed, stunned, unconscious or petrified creature get an "Automatically fails" notice (dnd5e.preRollSavingThrowV2). */
+import {guardedWrite} from './write-guard.mjs';
 import {ID} from './constants.mjs';
 import {itemSnapshot} from './effects-core.mjs';
 import {FAIL_AUTO, END_REQUEST, sourceEffectId, savePrompts, promptHere, endSaveResult, verifyEndRequest, autoFailNotice, autoFailMode, autoFailLine, ABILITY_NAMES} from './save-ends-core.mjs';
@@ -18,11 +19,16 @@ export function registerSaveEndsSettings() {
 }
 
 /* ---------- the end-of-turn prompt ---------- */
-const prev = new Map();
-/** preUpdateCombat: remember whose turn is ending (the combatant that is current before the update). */
-export function onPreUpdateCombat(combat, changes) {
-  if (!changes || !('turn' in changes || 'round' in changes)) return;
-  prev.set(combat.id, {actorId: safe(() => combat.combatant?.actorId ?? null, null), round: combat.round});
+/** Whose turn just ended, read in updateCombat from `combat.previous` ({round, turn, combatantId, tokenId}), which Foundry sets on every client before the
+ *  hook fires (preUpdateCombat runs only on the client that made the update, so a player's client never saw it when the GM pressed Next Turn).
+ *  The creature is the combatant's own actor: for an unlinked token that is the token's synthetic actor, which carries the effects. */
+export function endedTurn(combat) {
+  const p = safe(() => combat?.previous ?? null, null);
+  if (!p || !Number.isFinite(p.round)) return null;
+  const combatant = safe(() => (p.combatantId ? combat.combatants?.get?.(p.combatantId) : null) ?? (Number.isInteger(p.turn) ? combat.turns?.[p.turn] : null) ?? null, null);
+  const actor = safe(() => combatant?.actor ?? null, null);
+  if (!actor) return null;
+  return {actor, actorId: safe(() => combatant.actorId ?? actor.id ?? null, null), round: p.round};
 }
 const itemOfEffect = effect => {
   const uuid = effect?.system?.origin?.activity ?? effect?.origin ?? effect?.system?.origin?.item;
@@ -46,10 +52,10 @@ const activeNonGmOwner = actor => safe(() => [...game.users].some(u => u.active 
 /** updateCombat on every client: at the end of a creature's own turn, its owner here is asked about each save-ends effect that is due. */
 export async function onUpdateCombat(combat, changes) {
   if (!changes || !('turn' in changes || 'round' in changes)) return;
-  const p = prev.get(combat.id); prev.delete(combat.id);
+  const p = endedTurn(combat);
   if (!p?.actorId) return;
-  const actor = safe(() => game.actors.get(p.actorId), null) ?? safe(() => combat.combatants.find(c => c.actorId === p.actorId)?.actor, null);
-  if (!actor || !promptHere({isGM: isGM(), isOwner: safe(() => actor.isOwner === true, false), activeNonGmOwner: activeNonGmOwner(actor)})) return;
+  const actor = p.actor;
+  if (!promptHere({isGM: isGM(), isOwner: safe(() => actor.isOwner === true, false), activeNonGmOwner: activeNonGmOwner(actor)})) return;
   const {prompts, problems} = duePrompts(actor, combat, p.actorId, p.round);
   for (const m of problems) bridge.warn(`Save ends ignored (needs data): ${m}`);
   for (const d of prompts) await runPrompt(actor, d);
@@ -76,7 +82,7 @@ async function endEffect(effect, message) {
 export async function endEffectAsGM(effect, {confirm = true, ask = confirmDialog} = {}) {
   if (!isGM()) throw Error('Only a GM can remove an effect from a creature.');
   if (confirm && !(await ask(`${effect.parent?.name ?? 'The creature'} made the save. Remove ${effect.name}?`, {title: 'Remove effect', yes: 'Remove', no: 'Keep'}))) return 'kept';
-  await effect.delete();
+  await guardedWrite('save ends', () => effect.delete());
   return `${effect.name} ended on ${effect.parent?.name ?? 'the creature'}.`;
 }
 /** The GM client's side of a player's request (main.mjs calls this once the sender is known). */
@@ -112,8 +118,8 @@ export function failClass(original, {notice, actor, ability, message, ask = conf
 export async function postAutoFail(actor, ability, status, message) {
   const origin = safe(() => message?.data?.system?.origin ?? null, null);
   const token = safe(() => actor.getActiveTokens?.()[0]?.document ?? actor.token, null);
-  return ChatMessage.create({speaker: ChatMessage.getSpeaker({actor}), content: `<p>${autoFailLine(actor.name, ability, status)}</p>`,
-    flags: {[ID]: {autoFail: {origin: typeof origin === 'string' ? origin : origin?.id ?? null, ability, status, token: token?.uuid ?? null}}}});
+  return guardedWrite('automatic failed save', () => ChatMessage.create({speaker: ChatMessage.getSpeaker({actor}), content: `<p>${autoFailLine(actor.name, ability, status)}</p>`,
+    flags: {[ID]: {autoFail: {origin: typeof origin === 'string' ? origin : origin?.id ?? null, ability, status, token: token?.uuid ?? null}}}}));
 }
 /** dnd5e.preRollSavingThrowV2(config, dialog, message): the "roll step" of a save. */
 export function onPreRollSave(config, dialog, message) {
@@ -129,7 +135,6 @@ export function onPreRollSave(config, dialog, message) {
   } catch (e) { bridge.warn(`Automatic failure notice skipped: ${e?.message ?? e}`); }
 }
 export function installSaveEndsHooks() {
-  Hooks.on('preUpdateCombat', onPreUpdateCombat);
   Hooks.on('updateCombat', (c, ch) => { onUpdateCombat(c, ch).catch(e => bridge.warn(`Save ends: ${e?.message ?? e}`)); });
   Hooks.on('dnd5e.preRollSavingThrowV2', onPreRollSave);
 }

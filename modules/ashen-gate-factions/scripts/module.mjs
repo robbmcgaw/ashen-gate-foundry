@@ -2,7 +2,7 @@
 import {MODULE_ID,SCHEMA_VERSION,TEST_FACTIONS_DEMO,UNKNOWN_FACTION,OTHER_FOLDER,makeFaction,upgradeFaction,groupStateDefaults,sourceDefinition,validateFaction,blankStanding,adjustStanding,progressFor,milestoneProjection,discoverable,projectedFolders,grantAutoKnowledge,secureEntryPreview,claimEligible,chooseOneEligible,rewardUnlocked,makeGroupRecord,makePersonalRecord,keyFor,overlayCampaign,extractCampaignDiscovery,fieldDisclosure,disclosedField,FIELD_KEYS,liveFolderKey,newFolderKey,removeFolder,deleteFolderText} from './core.mjs';
 import {accessHtml,buildAccessMatrix,replaceKeepingView,stageCell,stageMany,stageEveryone,toggleKeys,rowKeys,columnKeys,rangeKeys,planChanges,removalCount,validateAccessChanges,applyAccessToEntity,cellKey,splitKey,DEFAULT_FILTERS as ACCESS_FILTERS} from './access-matrix.mjs';
 import {setDeityKnown,showLabel,isPartyMember,isMember,memberActorIds,hasAnyMember,setKnown,setMember,hidingRemovesMembership,hasMembershipField,membershipFromDiscovery,blankMembership,recruitChip,recruitBadge,scopeStatus,KNOWN_NOT_RECRUITED} from './membership.mjs';
-import {confirmDialog,confirmDanger,guardDirty,formDialog,promptText,infoDialog,esc,checklistDialog} from './ag-dialogs.mjs';
+import {confirmDialog,confirmDanger,guardDirty,formDialog,promptText,infoDialog,helpDialog,esc,checklistDialog} from './ag-dialogs.mjs';
 import {launcherRoot,mountLauncher} from './ag-launchers.mjs';
 import {isTestPlayer} from './ag-test-players.mjs';
 import {addObjectiveRef,removeObjectiveRef,objectiveRefs,auditObjectiveRefs,objectiveKind,objectiveRecords,objectiveName} from './objective-refs.mjs';
@@ -336,12 +336,21 @@ function buildPlayerPayload(user){
     known:folder.known.map(f=>f.id),unknown_count:folder.unknown.length}));
   return{version:SCHEMA_VERSION,groupLabel:groupLabel(),folders:shown,factions:visibleFactions,deities:buildDeityPayload(user,actorIds),deityPlaceholders:buildDeityPlaceholders(actorIds)};
 }
-async function projectAll(){assertGM();if(activeGM()?.id!==game.user.id)return;for(const user of game.users.filter(u=>!u.isGM)){const doc=await ensureView(user),record=structuredClone(getView(doc));record.payload=buildPlayerPayload(user);const ownership={default:NONE,[user.id]:OBS};await doc.update({ownership,[`flags.${MODULE_ID}.playerView`]:record});}
+// 0.30.5: a view whose payload and ownership already match is not rewritten (each write goes to every client and re-renders it).
+const sameOwnership=(doc,user)=>{const o=doc?.ownership??{};return Object.keys(o).length===2&&o.default===NONE&&o[user.id]===OBS;};
+async function projectAll(){assertGM();if(activeGM()?.id!==game.user.id)return;for(const user of game.users.filter(u=>!u.isGM)){const doc=await ensureView(user),old=getView(doc),record=structuredClone(old);record.payload=buildPlayerPayload(user);if(sameOwnership(doc,user)&&JSON.stringify(old)===JSON.stringify(record))continue;const ownership={default:NONE,[user.id]:OBS};await doc.update({ownership,[`flags.${MODULE_ID}.playerView`]:record});}
   // The refresh ping carries no data (a player's dashboard re-reads its own view document), so it goes to every other connected user.
   emitTo({type:'refresh'},[...game.users].filter(u=>u.active&&u.id!==game.user.id).map(u=>u.id));
 }
-let projecting=false;
-async function reproject(){if(!game.user.isGM||activeGM()?.id!==game.user.id||projecting)return;projecting=true;try{await projectAll()}catch(e){notifyError(e)}finally{projecting=false;}}
+// 0.30.5: a refresh asked for while one is running is not dropped: one more run follows (any number of requests coalesce into it),
+// and every caller's promise settles after a run that started after its request.
+let projecting=null,projectAgain=false;
+function reproject(){
+  if(!game.user.isGM||activeGM()?.id!==game.user.id)return Promise.resolve();
+  if(projecting){projectAgain=true;return projecting;}
+  projecting=(async()=>{try{do{projectAgain=false;try{await projectAll()}catch(e){notifyError(e)}}while(projectAgain);}finally{projecting=null;}})();
+  return projecting;
+}
 /** 0.25.0, one time and re-runnable: carries the 0.24.0 switch into the new setting. An explicit OFF (show everything) becomes 'Show everything'; anything else becomes the default. */
 async function migrateLockedRanks(){
   if(game.settings.get(MODULE_ID,LOCKED_RANKS_MIGRATED_SETTING)===true)return;
@@ -1017,7 +1026,9 @@ class Dashboard extends HandlebarsApplicationMixin(ApplicationV2){
       sec('How it works',[
         'A world that had turned off the old locked-ranks switch starts on <em>Show everything</em>.'])
     );
-    infoDialog('Renown Help',parts.join(''));
+    const start=game.user.isGM?['<strong>Factions</strong>: pick a faction to edit it, reveal it or award Renown.','<strong>Manage access</strong> sets who can see each faction and pantheon.','<strong>Group</strong>, <strong>Character</strong> and <strong>Pantheon</strong> show what players see.']
+      :['<strong>Group</strong>: the party\'s Renown with each faction it knows.','<strong>Character</strong>: your own Renown, rewards to claim and <strong>Share with party</strong>.','<strong>Pantheon</strong>: the deities and your character\'s standing.'];
+    helpDialog('Renown Help',parts.join(''),{root:this.element,start});
   }
   static async seed(){try{assertGM();if(!await confirmDialog('Adds four synthetic [TEST] factions for trying Renown out. Existing names are skipped.',{title:'Add four [TEST] factions?',yes:'Add factions'}))return;let count=0;for(const g of TEST_FACTIONS_DEMO){if(defs().some(d=>getFaction(d).name.toLowerCase()===g.name.toLowerCase()))continue;const f=makeFaction({...idPair(),...g,initialBenefit:g.initial_benefit,source:'Synthetic [TEST] demo data'});const d=await JournalEntry.create({name:f.name,folder:(await ensureStorageFolder()).id,ownership:{default:NONE},flags:{[MODULE_ID]:{faction:f}}});await ensureGroup(d);count++;}await reproject();ui.notifications.info(`${plural(count,'[TEST] faction')} added.`);await this.render({force:true});}catch(e){notifyError(e)}}
   /** Profile sub-tab: name, leader, description, folder, tags and both rank tracks. Discovery is on Visibility. */

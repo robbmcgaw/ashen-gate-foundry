@@ -7,7 +7,7 @@ import { make } from './dock-core.js';
 import { MODULE_ID, VERSION } from './config.js';
 import { createSetupForm } from './setup-form.js';
 import { HELP_HTML } from './help.js';
-import { infoDialog } from './ag-dialogs.mjs';
+import { infoDialog,helpDialog } from './ag-dialogs.mjs';
 
 const label = (doc, tag, attrs, value) => { const el = make(doc, tag, attrs); el.textContent = value; return el; };
 
@@ -46,7 +46,7 @@ export function getSetupWindowClass(api = globalThis.foundry?.applications?.api)
         const d = this.deps;
         this.#shell = createSetupShell(d.doc ?? document, {
           ...d, tab: this.startTab, onCancel: () => this.close(),
-          onHelp: () => infoDialog('Dock help', HELP_HTML), onMaintenance: () => d.openMaintenance?.()
+          onHelp: () => helpDialog('Dock help', HELP_HTML, {root: this.element}), onMaintenance: () => d.openMaintenance?.()
         });
       }
       return this.#shell.root;

@@ -1,3 +1,12 @@
+## 0.63.0 — 2026-12-12
+
+- **Help is easier to find your way around.** Each topic is a fold you can open or close, the topics for the tab you are on open by themselves, a short **Getting started** comes first, and a **Search help** box at the top shows only the topics that mention what you type (shared kit 2.7.0).
+- The module now tells Foundry it is made for dnd5e 6 (tested on 6.0.6) and verified on Foundry V14, with no upper limit, so a future Foundry version shows the usual "not verified" note instead of being refused.
+- **People: Revert to pack text works again.** Reverting an edited field, or typing a field back to the pack text and saving, now really removes your edit. Before, Foundry kept the old edit, so the field still showed your text and the *Edited in your world* badge. Edits you reverted before this version may still be stored: revert them once more and they are gone. Nothing else in your saved data changes.
+- **Things folders fold for players.** A player's Things tab was never wired up, so its folders, search box, tabs and filters did nothing (People search and its deity links were affected the same way). They all work now.
+- **Things and People look and work the same.** People groups are now folders like Things folders: a chevron, the folder name and a count, opened and closed in place, remembered for you, opened by a search, and Up/Down/Left/Right move through them. People with no group sit at the top, as loose Things do. List rows on both tabs show a picture, the name, then badges: a Thing's state (Hidden, Unidentified, Revealed) is now a labelled badge, in the same colours as a person's *Whole party* / *Hidden*. Both lists are the same width, and players' cards use the same grid and picture size.
+- **Codex spacing.** The Things toolbar and filter row no longer touch the window edge, players' People cards have the same margins as Things cards, the People toolbar shows a count like Things, and the Places tree (Tree view) no longer picks up extra gaps from the Things list. Long folder names wrap at spaces; folder buttons move under the name when the list is narrow.
+
 ## 0.61.1 — 2026-11-28
 
 Updates now come from GitHub again: the manifest and download addresses point at `github.com/robbmcgaw/ashen-gate-foundry` (GitLab is no longer used). Reinstall the module once from its new manifest URL (Forge → Setup → Add-on Modules); after that, updates are offered as usual. No settings or saved data change.

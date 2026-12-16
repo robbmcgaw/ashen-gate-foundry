@@ -1,4 +1,4 @@
-/* ag-ui kit 2.6.0 */
+/* ag-ui kit 2.7.0 */
 /*
  * Ashen Gate UI kit (ag-ui.css)
  * Every Ashen Gate module ships an identical copy of this file; scripts/check.mjs fails if
@@ -20,6 +20,7 @@
  * Kit 2 is additive: every kit-1 class and token keeps working.
  * 2.1.0: tone "ink" tokens and --ag-muted-strong for 4.5:1 text on tinted fills, [hidden] guard,
  * .ag-sr-only, disabled rows, .ag-search grows only in a toolbar, choice dialogs.
+ * 2.7.0: the Help window (.ag-dialog--help, .ag-help): sections as folds, Getting started, a search box (helpDialog in ag-dialogs.mjs).
  * 2.6.0: personal-appearance tokens (ag-appearance/1 additions, docs/ui-ux-guidelines.md section 13a). Spacing, control height, radius, border width, shadow
  *        strength, body and heading size, line height and letter spacing are multiplied by unitless scale tokens that default to 1, so with no
  *        override every computed value is the same as in 2.5.1. Size sets (Compact, Comfortable) still define the base numbers; the scales multiply on top.
@@ -863,6 +864,19 @@ button.ag-row { width: 100%; justify-content: flex-start; text-align: left; bord
 .ag-fold__count { padding: 0 var(--ag-space-2); border-radius: var(--ag-radius-control); background: var(--ag-surface-sunken); color: var(--ag-muted); font-size: var(--ag-text-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
 .ag-fold__hint { flex: 1 1 12rem; min-width: 0; color: var(--ag-muted); font-size: var(--ag-text-sm); font-weight: 400; }
 .ag-fold__body { padding: var(--ag-space-3); }
+
+/* ---------- Help window: helpDialog (ag-dialogs.mjs) puts a module's Help in folds under a search box ---------- */
+.application.ag-dialog--help > .window-content { max-height: 80vh; overflow-y: auto; }
+.ag-help { display: flex; flex-direction: column; gap: var(--ag-space-2); }
+.ag-help .ag-fold + .ag-fold { margin-top: 0; }
+.ag-help__search { position: sticky; top: 0; z-index: 1; padding-bottom: var(--ag-space-1); background: var(--ag-surface); }
+.ag-help__query { width: 100%; }
+.ag-help__empty { margin: 0; color: var(--ag-muted); }
+.ag-help__group { margin: var(--ag-space-2) 0 0; font-size: var(--ag-text-lg); }
+.ag-help__plain > :first-child, .ag-help .ag-fold__body > :first-child { margin-top: 0; }
+.ag-help .ag-fold__body > :last-child { margin-bottom: 0; }
+.ag-help__sub > h4 { margin: var(--ag-space-2) 0 var(--ag-space-1); }
+.ag-help__fold > .ag-fold__summary > h3 { min-width: 0; margin: 0; border: 0; padding: 0; overflow-wrap: anywhere; font-size: inherit; font-weight: inherit; }
 
 /* ---------- File button: a real button; its input is visually hidden, never display:none (fileButton) ---------- */
 .ag-file { position: relative; display: inline-flex; align-items: center; }
