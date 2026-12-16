@@ -301,7 +301,7 @@ test('GM client keeps a received summary only with the switch on, takes the send
 test('main wires the socket: GM-only handler, recipients are the GM ids, no receipt; labels', () => {
   const main = readFileSync(new URL('../scripts/main.mjs', import.meta.url), 'utf8');
   const options = readFileSync(new URL('../scripts/options.mjs', import.meta.url), 'utf8');
-  assert.match(main, /msg\.type === 'history-entry'\) \{\s*if \(isGM\(\) && typeof senderId === 'string'\) \{\s*receiveRemote\(msg, senderId\);/);
+  assert.match(main, /msg\.type === 'history-entry'\) \{\s*if \(isGM\(\) && typeof senderId === 'string'(?: && requestLimiter\.allow\([^)]*\))?\) \{\s*receiveRemote\(msg, senderId\);/);
   assert.match(main, /emitTo\(\{type: 'history-entry', entry\}, gmIds\)/);
   assert.match(main, /registerHistorySettings\(\)/); assert.match(options, /Show everyone\\'s rolls to me/);
   assert.match(options, /'Use the Combat Rolls panel'/); assert.doesNotMatch(options, /Use the Attack and Damage panel/);

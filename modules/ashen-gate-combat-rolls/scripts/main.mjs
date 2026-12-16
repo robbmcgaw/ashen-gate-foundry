@@ -18,6 +18,7 @@ import {openOptions, optionsClass} from './options.mjs';
 import {registerGmWhisperSettings, whisperPlayerRoll} from './gm-whisper.mjs';
 import {registerTurnLineSettings, installTurnLineHooks} from './turn-line.mjs';
 import {adoptDock} from './ag-dock-register.mjs';
+import {createRequestLimiter, socketMessageFits} from './write-guard-core.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 
@@ -60,15 +61,20 @@ const gmHandlers = {
   /** A player's successful save-ends roll: the GM client re-reads the save message, the effect and the Item, then removes the effect after a confirmation (or at once with auto-apply on). */
   [END_REQUEST]: async (msg, user) => executeEndRequest(msg, user)
 };
+/* 0.10.2: a GM client answers a few requests per player in a short window and ignores any oversized message, so no client can flood the GM (or,
+   through the GM's writes, the server). */
+const requestLimiter = createRequestLimiter();
+export const resetRequestLimiterForTests = () => requestLimiter.reset();
 async function onSocket(msg, senderId) {
   if (!msg || typeof msg !== 'object') return;
+  if (!socketMessageFits(msg)) { console.warn(`[${ID}] Ignored an oversized or malformed socket message${typeof senderId === 'string' ? ` from ${senderId}` : ''}.`); return; }
   if (msg.type === 'receipt') {
     const p = fromGM(senderId) && msg.userId === game.user?.id && pendingRequests.get(msg.requestId); if (!p) return;
     pendingRequests.delete(msg.requestId); clearTimeout(p.timer); msg.ok ? p.resolve(msg.message) : p.reject(Error(msg.message || 'The GM client rejected the request.')); return;
   }
   /** A player's finished action summary for a GM's history; kept only by a GM client with the switch on. No receipt: nothing is changed in the world. */
   if (msg.type === 'history-entry') {
-    if (isGM() && typeof senderId === 'string') {
+    if (isGM() && typeof senderId === 'string' && requestLimiter.allow(`history|${senderId}`)) {
       receiveRemote(msg, senderId);
       // 0.6.0: one GM client (the coordinator) turns the same summary into a one-line whisper to GMs when the world setting is on.
       const sender = game.users.get(senderId);
@@ -79,6 +85,7 @@ async function onSocket(msg, senderId) {
   const handler = gmHandlers[msg.type]; if (!handler || !isGM() || !coordinatorIsMe()) return;
   let ok = false, message = '';
   try {
+    if (!requestLimiter.allow(typeof senderId === 'string' ? senderId : msg.userId)) throw Error('Too many requests at once. Wait a few seconds and try again.');
     // When Foundry supplies the sender's id, it must match the claimed requester.
     if (typeof senderId === 'string' && senderId !== msg.userId) throw Error('Request sender mismatch.');
     const user = game.users.get(msg.userId); if (!user?.active) throw Error('Unknown requester.');

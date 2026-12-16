@@ -3,6 +3,7 @@
    written without that click. A success removes the effect after a GM confirmation, or at once only when "Apply effects automatically from Combat Rolls" is on. A player's
    success reaches the GM as a request naming ids only; the GM client re-reads the save message, the effect and the Item and checks game.user.isGM inside the function.
    Strength and Dexterity saves of a paralyzed, stunned, unconscious or petrified creature get an "Automatically fails" notice (dnd5e.preRollSavingThrowV2). */
+import {guardedWrite} from './write-guard.mjs';
 import {ID} from './constants.mjs';
 import {itemSnapshot} from './effects-core.mjs';
 import {FAIL_AUTO, END_REQUEST, sourceEffectId, savePrompts, promptHere, endSaveResult, verifyEndRequest, autoFailNotice, autoFailMode, autoFailLine, ABILITY_NAMES} from './save-ends-core.mjs';
@@ -76,7 +77,7 @@ async function endEffect(effect, message) {
 export async function endEffectAsGM(effect, {confirm = true, ask = confirmDialog} = {}) {
   if (!isGM()) throw Error('Only a GM can remove an effect from a creature.');
   if (confirm && !(await ask(`${effect.parent?.name ?? 'The creature'} made the save. Remove ${effect.name}?`, {title: 'Remove effect', yes: 'Remove', no: 'Keep'}))) return 'kept';
-  await effect.delete();
+  await guardedWrite('save ends', () => effect.delete());
   return `${effect.name} ended on ${effect.parent?.name ?? 'the creature'}.`;
 }
 /** The GM client's side of a player's request (main.mjs calls this once the sender is known). */
@@ -112,8 +113,8 @@ export function failClass(original, {notice, actor, ability, message, ask = conf
 export async function postAutoFail(actor, ability, status, message) {
   const origin = safe(() => message?.data?.system?.origin ?? null, null);
   const token = safe(() => actor.getActiveTokens?.()[0]?.document ?? actor.token, null);
-  return ChatMessage.create({speaker: ChatMessage.getSpeaker({actor}), content: `<p>${autoFailLine(actor.name, ability, status)}</p>`,
-    flags: {[ID]: {autoFail: {origin: typeof origin === 'string' ? origin : origin?.id ?? null, ability, status, token: token?.uuid ?? null}}}});
+  return guardedWrite('automatic failed save', () => ChatMessage.create({speaker: ChatMessage.getSpeaker({actor}), content: `<p>${autoFailLine(actor.name, ability, status)}</p>`,
+    flags: {[ID]: {autoFail: {origin: typeof origin === 'string' ? origin : origin?.id ?? null, ability, status, token: token?.uuid ?? null}}}}));
 }
 /** dnd5e.preRollSavingThrowV2(config, dialog, message): the "roll step" of a save. */
 export function onPreRollSave(config, dialog, message) {

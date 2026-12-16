@@ -4,6 +4,7 @@
    the user does not own are written by a GM client only: a player's client sends a request naming ids (see main.mjs), the GM client re-derives the plan from the
    message and the Item, and the write function checks game.user.isGM itself. dnd5e's own apply path (EffectApplicationElement#_applyEffectToActor) is used when it
    exists and no status has to be left out; otherwise the effect is created from buildEffectData. */
+import {guardedWrite} from './write-guard.mjs';
 import {ID, escapeHTML as E} from './constants.mjs';
 import {effectLinks, conditionImmunities, autoFailSave} from './ag-rules-conditions.mjs';
 import {AUTO_APPLY, REQUEST, itemSnapshot, attackResult, outcomesFrom, buildRows, overrideImmunity, decide, mayApply, verifyApplyRequest, createQueue, buildEffectData, parseRowId} from './effects-core.mjs';
@@ -119,7 +120,7 @@ export async function applyRow(rowOrId, {override = false} = {}) {
   if (native) {
     const el = globalThis.document.createElement('effect-application');
     el.chatMessage = origin;
-    await el._applyEffectToActor(effect, actor);
+    await guardedWrite('apply effect', () => el._applyEffectToActor(effect, actor));
   } else {
     const activity = c?.activity;
     const changes = safe(() => activity?.getAppliedEffectChanges?.(effect, {chatMessage: origin, target: actor}), {}) ?? {};
@@ -127,8 +128,8 @@ export async function applyRow(rowOrId, {override = false} = {}) {
     const data = buildEffectData({source: effect.toObject(), applies: row.applies, duplicateSource: effect.uuid, changes,
       origin: {activity: activity?.uuid, item: item?.uuid, message: origin?.uuid, concentration, scaling: origin?.system?.scaling, level: origin?.system?.level, profile: row.effectId}});
     const existing = [...actor.effects].find(e => e._stats?.duplicateSource === effect.uuid);
-    if (existing) await existing.update({...data, _id: existing.id, disabled: false});
-    else await ActiveEffect.implementation.create(data, {parent: actor});
+    if (existing) await guardedWrite('apply effect', () => existing.update({...data, _id: existing.id, disabled: false}));
+    else await guardedWrite('apply effect', () => ActiveEffect.implementation.create(data, {parent: actor}));
   }
   return `${row.effectName} applied to ${row.targetName}.`;
 }
@@ -158,7 +159,7 @@ const cardRows = () => queue.pending().map(r => `<li data-ag-fx-row="${E(r.id)}"
 export async function postCard() {
   const gm = safe(() => [...game.users].filter(u => u.isGM).map(u => u.id), []);
   if (!gm.length || !queue.pending().length) return null;
-  return safe(() => ChatMessage.create({whisper: gm, content: `<div class="agcr-fx-card"><p><strong>Effects to apply</strong></p><ul>${cardRows()}</ul></div>`, flags: {[ID]: {effectsCard: true}}}), null);
+  return safe(() => guardedWrite('Effects to apply card', () => ChatMessage.create({whisper: gm, content: `<div class="agcr-fx-card"><p><strong>Effects to apply</strong></p><ul>${cardRows()}</ul></div>`, flags: {[ID]: {effectsCard: true}}})), null);
 }
 /** Clicks on the whispered card's buttons. */
 export function bindCard(html) {
