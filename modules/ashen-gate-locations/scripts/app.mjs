@@ -1899,6 +1899,10 @@ export class LocationsApp extends Base {
     for (const sel of root.querySelectorAll('[data-tr-role]')) sel.addEventListener('change', () => this.travelDo(`#${sel.id}`, s => s.setTableRole(sel.dataset.id, sel.dataset.trRole, sel.value || null)));
     root.querySelector('#agl-pv-reached')?.addEventListener('change', e => this.travelPreviewSet({reached: e.target.value}, '#agl-pv-reached'));
     root.querySelector('#agl-pv-ovc')?.addEventListener('change', e => this.travelPreviewSet({override: e.target.value ? {condition: e.target.value, severity: this.travelPreview?.override?.severity ?? 1} : null, cost: null}, '#agl-pv-ovc'));
+    // 0.63.0: the Things and People tabs bind for everyone. They sat below the GM-only return, so a player's Things folders, search, tabs and filters
+    // (and People search) did nothing. Each pane re-checks who may do what.
+    if (this.tab === 'things') this.things.bind(root);
+    if (this.tab === 'people') this.people.bind(root);
     if (!this.gm) return;
     for (const el of root.querySelectorAll('[data-travel-scene]')) el.addEventListener('change', () => {
       const set = new Set(this.draft.travelSceneUuids ?? []);
@@ -1934,8 +1938,6 @@ export class LocationsApp extends Base {
       this.override(from, ckey)[field] = el.value; this.touch();
     });
     this.bindReorder(root);
-    if (this.tab === 'things') this.things.bind(root);
-    if (this.tab === 'people') this.people.bind(root);
     for (const el of root.querySelectorAll('[data-action-change^="audience-"]')) el.addEventListener('change', () => this.onAudience(el).catch(notifyError));
     // AshenGateLocation places a pin when dropped on the canvas; AshenGateLocationMove (representative-only) only moves it into a folder.
     for (const row of root.querySelectorAll('.agl-row[draggable]')) row.addEventListener('dragstart', e => {

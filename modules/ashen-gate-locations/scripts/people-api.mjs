@@ -7,7 +7,8 @@
  */
 import {PEOPLE_CONTRACT, REVEAL_KEYS, REVEAL_PRESETS, REVEAL_FIELDS, GM_FIELDS, STATUS_VALUES} from './people.mjs';
 import {renderPlayerPeopleHtml} from './people-render.mjs';
-import {bindFolds, uiState} from './ag-html.mjs';
+import {uiState} from './ag-html.mjs';
+import {bindTree, openKey} from './things-tree-ui.mjs';
 
 export function createPeopleApi(deps) {
   const svc = () => { if (!deps.people) throw new Error('People are unavailable.'); return deps.people; };
@@ -71,11 +72,13 @@ export function createPeopleApi(deps) {
     openDeity(id) { return svc().openDeity(id); },
     /** Draws the read-only list into an element (e.g. a Character Hub tab). Resolves a refresh function. */
     async mount(element) {
+      let unbind = null;   // 0.63.0: the folders are the shared tree (same as the Codex window)
       const draw = async () => {
         let entries = [], message = '';
         try { entries = await svc().forPlayer(); } catch (e) { message = e.message; }
-        element.innerHTML = renderPlayerPeopleHtml(entries, {message, deityLink: svc().deityLinks()});
-        try { bindFolds(element, uiState('ashen-gate-locations')); } catch { /* folds keep their rendered state */ }
+        const state = uiState('ashen-gate-locations');
+        element.innerHTML = renderPlayerPeopleHtml(entries, {message, deityLink: svc().deityLinks(), isOpen: id => state.get(openKey(id), true) !== false});
+        try { unbind?.(); unbind = bindTree(element, {state}); } catch { /* the folders stay as drawn */ }
         element.querySelectorAll?.('[data-people-deity]').forEach(el => el.addEventListener('click', e => { e.preventDefault(); try { svc().openDeity(el.dataset.peopleDeity); } catch (err) { globalThis.ui?.notifications?.warn?.(err.message); } }));
       };
       await draw();
