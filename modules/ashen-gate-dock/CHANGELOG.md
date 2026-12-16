@@ -1,8 +1,10 @@
-## 0.3.0 — 2026-12-06
+## 0.3.0 — 2026-12-12
 
 - **Help is easier to find your way around.** Each topic is a fold you can open or close, the topics for the tab you are on open by themselves, and a **Search help** box at the top shows only the topics that mention what you type (shared kit 2.7.0).
 - General Manager 0.121.0 and later no longer has its own dock to fall back to: the Dock is the only place the player dock, GM dock and player-screen settings live. Nothing changes in this module.
 - The module now tells Foundry it is made for dnd5e 6 (tested on 6.0.6) and verified on Foundry V14, with no upper limit, so a future Foundry version shows the usual "not verified" note instead of being refused.
+
+**Fix: a minimized dock no longer disappears.** Minimizing the GM dock (or the player dock) dropped its small handle to a low layer, under Foundry's own interface (the scene navigation at the top left) and every open window, so it could vanish with no way to bring the dock back. The handle now stays in the dock's own layer, above windows and below dialogs, tooltips and notifications, like the expanded dock; window clearance already keeps windows off a collapsed dock. Minimizing the GM dock also re-measures the layout at once, as the player dock already did, so docked scene controls and the scene navigation close up behind the handle. No settings or saved data change. Tests are mocked (CSS text and mocked DOM); in Forge, minimize the GM dock with the scene navigation showing and a window open at the top left, and check the handle stays visible and restores the dock.
 
 ## 0.2.19 — 2026-11-28
 
