@@ -1,7 +1,12 @@
-## 0.5.0 — 2026-12-06
+## 0.5.0 — 2026-12-12
 
 - **Help is easier to find your way around.** Each topic is a fold you can open or close, the topics for the tab you are on open by themselves, a short **Getting started** comes first, and a **Search help** box at the top shows only the topics that mention what you type (shared kit 2.7.0).
 - The module now tells Foundry it is made for dnd5e 6 (tested on 6.0.6) and verified on Foundry V14, with no upper limit, so a future Foundry version shows the usual "not verified" note instead of being refused.
+- **The stash can no longer duplicate an item.** Two moves of the same item at nearly the same moment (a double drop, a drop on the sheet and on the list, or the GM's Take at the same time as a player's) could leave two copies. Every stash move (Add to stash, Take, Delete) now runs one at a time on the GM's client, and each one checks again that the item is still there; the second move is refused ("That item is no longer there") instead of making a copy. A player's Take still waits for the party vote first, so a vote never holds up anyone else.
+- **The right GM answers.** With two GM-level users connected, Party Fund now uses the same GM client as Downtime and the Profession Ledger (Foundry's active GM: a full GM before an Assistant GM), so every write to the purse goes through one queue.
+- **Clearer timeout message.** When the GM's client doesn't answer in time, the message no longer says "Nothing was changed" (the GM may still finish). It now says the result is not known yet and asks you to check the purse, the stash and History before trying again.
+
+No settings or saved data change.
 
 ## 0.4.1 — 2026-11-28
 

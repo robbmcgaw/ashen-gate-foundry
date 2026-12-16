@@ -906,14 +906,19 @@ Hooks.once('ready',async()=>{
   const JournalEntryClass=foundry?.documents?.JournalEntry ?? globalThis.JournalEntry ?? game.journal?.documentClass;
   privateStore=createPrivateStateStore({game,JournalEntryClass});
   if(game.user?.isGM){
-   await privateStore.initialize();
-   await migrateDecorationState();
-   // File the loaded vault under Ashen Gate (only its folder changes; a failure here never affects the vault).
-   void migrateFolders().catch(e=>console.warn('Headquarters: could not file the vault under Ashen Gate',e));
+   // 0.21.5: only the primary GM creates the vault, repairs its settings and migrates; any other GM only loads it.
+   const primary=(primaryGM()?.id??game.user.id)===game.user.id;
+   await privateStore.initialize({primary});
+   if(primary){
+    await migrateDecorationState();
+    // File the loaded vault under Ashen Gate (only its folder changes; a failure here never affects the vault).
+    void migrateFolders().catch(e=>console.warn('Headquarters: could not file the vault under Ashen Gate',e));
+   }
   }
  }catch(error){
   // A vault problem the GM can fix gets one plain dialog and one console note (no stack); anything else stays a console error and a toast.
-  if(offerRecovery())warnOnce('vault-console','Headquarters: the private vault Journal is missing or can\'t be used. A recovery dialog is available: open Headquarters (Actors sidebar, or Shift+H) as GM. Nothing has been changed.',true);
+  if(error?.code==='vault-pending')warnOnce('vault-pending',`Headquarters: ${error.message}`,true);
+  else if(offerRecovery())warnOnce('vault-console','Headquarters: the private vault Journal is missing or can\'t be used. A recovery dialog is available: open Headquarters (Actors sidebar, or Shift+H) as GM. Nothing has been changed.',true);
   else{
    console.error('Headquarters private vault initialization failed',error);
    ui.notifications?.error?.(`Headquarters private save initialization failed: ${friendly(error)}. Open button remains available; GM editing is blocked until recovery.`);

@@ -1,7 +1,8 @@
-## 0.62.0 — 2026-12-06
+## 0.62.0 — 2026-12-12
 
 - **Help is easier to find your way around.** Each topic is a fold you can open or close, the topics for the tab you are on open by themselves, a short **Getting started** comes first, and a **Search help** box at the top shows only the topics that mention what you type (shared kit 2.7.0).
 - The module now tells Foundry it is made for dnd5e 6 (tested on 6.0.6) and verified on Foundry V14, with no upper limit, so a future Foundry version shows the usual "not verified" note instead of being refused.
+- **People: Revert to pack text works again.** Reverting an edited field, or typing a field back to the pack text and saving, now really removes your edit. Before, Foundry kept the old edit, so the field still showed your text and the *Edited in your world* badge. Edits you reverted before this version may still be stored: revert them once more and they are gone. Nothing else in your saved data changes.
 
 ## 0.61.1 — 2026-11-28
 

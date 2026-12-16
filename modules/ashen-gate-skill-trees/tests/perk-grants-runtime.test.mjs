@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 // Mocked Foundry: proves the unlock/refund logic and checks, not the live Foundry UI.
 class FakeApplication {static DEFAULT_OPTIONS={};constructor(){this.rendered=false;}render(){this.rendered=true;return this;}async _prepareContext(){return {};}async _onRender(){}}
-const oneTime=new Map(),saved=new Map(),socketHandlers=[],emitted=[];
+const oneTime=new Map(),saved=new Map(),socketHandlers=[],emitted=[],emitOptions=[];
 globalThis.Hooks={once:(e,fn)=>oneTime.set(e,fn),on:()=>{}};
 globalThis.foundry={applications:{api:{ApplicationV2:FakeApplication,HandlebarsApplicationMixin:B=>B,DialogV2:{confirm:async()=>true}}},utils:{escapeHTML:x=>x,randomID:()=>Math.random().toString(36).slice(2)}};
 const MOD='ashen-gate-skill-trees';
@@ -30,7 +30,7 @@ globalThis.game={modules:new Map([[MOD,{id:MOD,active:true}]]),
   journal:{contents:[journal]},items:{contents:[perk('W1','PERK-PT-A','[TEST] Steady Hands'),perk('W2','PERK-PT-A2','[TEST] Secret Perk')]},
   actors:{contents:[],get(id){return this.contents.find(a=>a.id===id)??null;}},
   user:gm,users:{contents:[gm,player,other],get:id=>[gm,player,other].find(u=>u.id===id),activeGM:gm},
-  socket:{on:(_n,fn)=>socketHandlers.push(fn),emit:(_n,msg)=>emitted.push(msg)}};
+  socket:{on:(_n,fn)=>socketHandlers.push(fn),emit:(_n,msg,options)=>{emitted.push(msg);emitOptions.push(options);}}};
 globalThis.ui={actors:null,notifications:{info:()=>{},error:()=>{}}};
 await import('../scripts/main.js');
 oneTime.get('init')();oneTime.get('ready')();
@@ -97,11 +97,29 @@ test('player client sends a request and shows the GM answer; with no GM online i
   asUser(player);emitted.length=0;
   const pending=api.unlock(a,'PT-TREE-T','NODE-A');
   const req=emitted.at(-1);assert.equal(req.type,'unlock-request');assert.equal(req.nodeId,'NODE-A');
-  socketHandlers[0]({type:'unlock-result',requestId:req.requestId,userId:'player1',ok:false,message:'Need 1 more point(s)'});
+  socketHandlers[0]({type:'unlock-result',requestId:req.requestId,userId:'player1',ok:false,message:'Need 1 more point(s)'},'gm');
   await assert.rejects(pending,/Need 1 more/);
   game.users.activeGM=null;
   await assert.rejects(()=>api.unlock(a,'PT-TREE-T','NODE-A'),/A GM must be logged in/);
   game.users.activeGM=gm;asUser(gm);
+});
+test('0.29.6: the GM answers only the requesting player; a reply that no GM sent is ignored',async()=>{
+  const a=await fresh('PL3');await api.publish();
+  asUser(gm);emitted.length=0;emitOptions.length=0;
+  await socketHandlers[0]({type:'unlock-request',requestId:'q-addr',userId:'player1',actorId:a.id,treeId:'PT-TREE-T',nodeId:'NODE-G'},'player1');
+  const i=emitted.findIndex(m=>m.type==='unlock-result'&&m.requestId==='q-addr');
+  assert.ok(i>=0);assert.deepEqual(emitOptions[i],{recipients:['player1']},'the reply is addressed to the requester only');
+  asUser(player);emitted.length=0;
+  let settled=null;const pending=api.unlock(a,'PT-TREE-T','NODE-A').then(r=>{settled={ok:true,r};},e=>{settled={ok:false,e};});
+  const req=emitted.at(-1);assert.equal(req.type,'unlock-request');
+  // Forged by another player (and one with no sender at all): ignored, the request still waits.
+  socketHandlers[0]({type:'unlock-result',requestId:req.requestId,userId:'player1',ok:true,message:'forged'},'player2');
+  socketHandlers[0]({type:'unlock-result',requestId:req.requestId,userId:'player1',ok:false,message:'forged'});
+  await new Promise(r=>setImmediate(r));assert.equal(settled,null,'a forged reply does not settle the request');
+  // The GM's real answer settles it.
+  socketHandlers[0]({type:'unlock-result',requestId:req.requestId,userId:'player1',ok:false,message:'Need 2 more point(s)'},'gm');
+  await pending;assert.equal(settled.ok,false);assert.match(settled.e.message,/Need 2 more/);
+  asUser(gm);
 });
 test('give missing perks backfills unlocks recorded without an Item, and is safe to re-run',async()=>{
   const a=makeActor('OLD');game.actors.contents.push(a);

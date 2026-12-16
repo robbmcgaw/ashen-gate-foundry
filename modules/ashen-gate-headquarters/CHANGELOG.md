@@ -1,7 +1,8 @@
-## 0.22.0 — 2026-12-06
+## 0.22.0 — 2026-12-12
 
 - **Help is easier to find your way around.** Each topic is a fold you can open or close, the topics for the tab you are on open by themselves, a short **Getting started** comes first, and a **Search help** box at the top shows only the topics that mention what you type (shared kit 2.7.0).
 - The module now tells Foundry it is made for dnd5e 6 (tested on 6.0.6) and verified on Foundry V14, with no upper limit, so a future Foundry version shows the usual "not verified" note instead of being refused.
+- **Only one GM sets up the save.** When more than one GM is connected, only the main GM now creates Headquarters' private save journal, carries old saves forward and tidies its settings on load. Before, every connected GM did, and two GMs loading a fresh world at the same moment could end up with two save journals, which stops Headquarters until one is deleted. Another GM just loads the existing save. With one GM nothing changes.
 
 ## 0.21.4 — 2026-11-28
 

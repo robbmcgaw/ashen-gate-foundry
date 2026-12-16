@@ -336,12 +336,21 @@ function buildPlayerPayload(user){
     known:folder.known.map(f=>f.id),unknown_count:folder.unknown.length}));
   return{version:SCHEMA_VERSION,groupLabel:groupLabel(),folders:shown,factions:visibleFactions,deities:buildDeityPayload(user,actorIds),deityPlaceholders:buildDeityPlaceholders(actorIds)};
 }
-async function projectAll(){assertGM();if(activeGM()?.id!==game.user.id)return;for(const user of game.users.filter(u=>!u.isGM)){const doc=await ensureView(user),record=structuredClone(getView(doc));record.payload=buildPlayerPayload(user);const ownership={default:NONE,[user.id]:OBS};await doc.update({ownership,[`flags.${MODULE_ID}.playerView`]:record});}
+// 0.30.5: a view whose payload and ownership already match is not rewritten (each write goes to every client and re-renders it).
+const sameOwnership=(doc,user)=>{const o=doc?.ownership??{};return Object.keys(o).length===2&&o.default===NONE&&o[user.id]===OBS;};
+async function projectAll(){assertGM();if(activeGM()?.id!==game.user.id)return;for(const user of game.users.filter(u=>!u.isGM)){const doc=await ensureView(user),old=getView(doc),record=structuredClone(old);record.payload=buildPlayerPayload(user);if(sameOwnership(doc,user)&&JSON.stringify(old)===JSON.stringify(record))continue;const ownership={default:NONE,[user.id]:OBS};await doc.update({ownership,[`flags.${MODULE_ID}.playerView`]:record});}
   // The refresh ping carries no data (a player's dashboard re-reads its own view document), so it goes to every other connected user.
   emitTo({type:'refresh'},[...game.users].filter(u=>u.active&&u.id!==game.user.id).map(u=>u.id));
 }
-let projecting=false;
-async function reproject(){if(!game.user.isGM||activeGM()?.id!==game.user.id||projecting)return;projecting=true;try{await projectAll()}catch(e){notifyError(e)}finally{projecting=false;}}
+// 0.30.5: a refresh asked for while one is running is not dropped: one more run follows (any number of requests coalesce into it),
+// and every caller's promise settles after a run that started after its request.
+let projecting=null,projectAgain=false;
+function reproject(){
+  if(!game.user.isGM||activeGM()?.id!==game.user.id)return Promise.resolve();
+  if(projecting){projectAgain=true;return projecting;}
+  projecting=(async()=>{try{do{projectAgain=false;try{await projectAll()}catch(e){notifyError(e)}}while(projectAgain);}finally{projecting=null;}})();
+  return projecting;
+}
 /** 0.25.0, one time and re-runnable: carries the 0.24.0 switch into the new setting. An explicit OFF (show everything) becomes 'Show everything'; anything else becomes the default. */
 async function migrateLockedRanks(){
   if(game.settings.get(MODULE_ID,LOCKED_RANKS_MIGRATED_SETTING)===true)return;

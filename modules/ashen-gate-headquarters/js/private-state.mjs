@@ -91,8 +91,10 @@ export function createPrivateStateStore({game,JournalEntryClass,settings=game?.s
   await settings.set(MODULE_ID,'state',projectPublicState(owned));
   return {state_revision:owned.state_revision};
  }
- async function adopt(target,full,pointer){
+ async function adopt(target,full,pointer,{repair=true}={}){
   authoritative=clone(full);document=target;
+  // 0.21.5: only the primary GM repairs the pointer and the public copy; another GM only loads the vault.
+  if(!repair){initialized=true;lastFailure=null;return {migrated:false,reconciled:false};}
   if(settings.get(MODULE_ID,VAULT_POINTER)!==pointer)await settings.set(MODULE_ID,VAULT_POINTER,pointer);
   initialized=true;lastFailure=null;
   // Repair interrupted migration or a stale public snapshot. Never restore
@@ -172,11 +174,12 @@ export function createPrivateStateStore({game,JournalEntryClass,settings=game?.s
   await settings.set(MODULE_ID,'state',projectPublicState(next));
   return {migrated:false,created:true,state_revision:next.state_revision};
  }
- async function initialize(){
-  try{return await initializeInner();}
+ /** primary:false (another GM is the primary GM) loads an existing vault read-only: it never creates one, migrates or repairs settings. */
+ async function initialize({primary=true}={}){
+  try{return await initializeInner(primary);}
   catch(error){lastFailure=error?.code??'other';throw error;}
  }
- async function initializeInner(){
+ async function initializeInner(primary=true){
   gmOnly(game.user);
   if(initialized)return {migrated:false};
   let pointer=String(settings.get(MODULE_ID,VAULT_POINTER)||'');
@@ -190,8 +193,9 @@ export function createPrivateStateStore({game,JournalEntryClass,settings=game?.s
    requirePrivateVaultPermissions(target,game.users);
    const full=target.getFlag?.(MODULE_ID,VAULT_FLAG)??target.flags?.[MODULE_ID]?.[VAULT_FLAG];
    if(!full||full.format!==FORMAT)throw vaultError('Headquarters private vault is empty or incompatible; refusing destructive recovery.','vault-incompatible');
-   return adopt(target,full,pointer);
+   return adopt(target,full,pointer,{repair:primary});
   }
+  if(!primary)throw vaultError('The primary GM has not created the Headquarters private vault yet. Reload once they have opened the world.','vault-pending');
   const old=settings.get(MODULE_ID,'state')??emptyState();
   if(old.format!==FORMAT)throw Error('Unsupported legacy Headquarters save; state not changed.');
   // A restricted Journal is a server-authorized store. Do not set non-GM rights.

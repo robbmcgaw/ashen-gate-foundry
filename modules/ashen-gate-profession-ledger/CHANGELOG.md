@@ -1,7 +1,10 @@
-## 0.52.0 — 2026-12-06
+## 0.52.0 — 2026-12-12
 
 - **Help is easier to find your way around.** Each topic is a fold you can open or close, the topics for the tab you are on open by themselves, a short **Getting started** comes first, and a **Search help** box at the top shows only the topics that mention what you type (shared kit 2.7.0).
 - The module now tells Foundry it is made for dnd5e 6 (tested on 6.0.6) and verified on Foundry V14, with no upper limit, so a future Foundry version shows the usual "not verified" note instead of being refused.
+- **Shared materials can't be used twice.** When two crafts used the same character's materials at nearly the same moment (for example two players both drawing on a third character's stock, handled by the GM's client), both could read the same amount and both succeed, using the materials only once. Crafts and enchantments now use up materials one at a time, and each checks the amounts again when its turn comes; if there isn't enough left, that craft is refused and nothing is used.
+
+No settings or saved data change.
 
 ## 0.51.1 — 2026-11-28
 

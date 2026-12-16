@@ -58,14 +58,17 @@ function socketHtml(box, socket, choices, off) {
     ${off || !choices.length ? '' : `<select data-edit="companion-gear" data-kind="${kind}"${slotAttr(box)} data-socket="${esc(socket.key)}" aria-label="Add gear to the ${esc(socket.name)} socket"><option value="">Add gear…</option>${group(`Marked as ${n.lower} ${n.gear}`, marked)}</select>`}</li>`;
 }
 
-/** Inline editor for the player's own name and description. The draft lives on the window until Save or Cancel. */
+/**
+ * Inline editor for the player's own name and description. The draft lives on the window until Save or Cancel.
+ * 0.79.2: a plain group, not a <form> (the sheet is already a form, and the browser drops a nested one).
+ */
 function labelForm(e, edit) {
   const dirty = edit.name !== e.customName || edit.description !== e.description;
-  return `<form class="agch-labelform" data-label-form onsubmit="return false">
+  return `<div class="agch-labelform" data-label-form role="group" aria-label="Name and description">
     <label class="agch-cbox__pick"><span>Name</span><input type="text" maxlength="${LABEL_NAME_MAX}" value="${esc(edit.name)}" placeholder="${esc(e.actorName)}" data-edit="companion-label-field" data-field="name" autofocus></label>
     <label class="agch-cbox__pick"><span>Description</span><textarea rows="3" maxlength="${LABEL_DESCRIPTION_MAX}" data-edit="companion-label-field" data-field="description">${esc(edit.description)}</textarea></label>
     <p class="agch-muted agch-cbox__unsaved" role="status">${dirty ? 'Unsaved changes' : ''}</p>
-    <div class="agch-cbox__buttons">${btn('companion-label-cancel', 'Cancel', {kind: 'ghost', extra: 'ag-btn--sm'})}${btn('companion-label-save', 'Save changes', {kind: 'primary', extra: 'ag-btn--sm'})}</div></form>`;
+    <div class="agch-cbox__buttons">${btn('companion-label-cancel', 'Cancel', {kind: 'ghost', extra: 'ag-btn--sm'})}${btn('companion-label-save', 'Save changes', {kind: 'primary', extra: 'ag-btn--sm'})}</div></div>`;
 }
 
 /** Small portrait, name, one-line stats strip from the Actor, Open sheet and Remove. Nothing from a denied Actor shows. */

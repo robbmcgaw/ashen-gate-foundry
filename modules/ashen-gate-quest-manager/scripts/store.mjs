@@ -108,11 +108,12 @@ export async function removeRecord(id){
   await doc.delete();
   return true;
 }
-const questPlan=(payload,mode)=>{assertGM(game.user);return planQuestImport(payload,new Set(allPrivate().map(x=>x.source.id)),{mode});};
+const questPlan=(payload,mode)=>{assertGM(game.user);const all=allPrivate();return planQuestImport(payload,new Set(all.map(x=>x.source.id)),{mode,existing:new Map(all.map(x=>[x.source.id,x]))});};
 /** GM-only preview for another module's import hand-off. Writes nothing. */
 export function previewQuestImport(payload,{mode='skip'}={}){
   const {errors,rows}=questPlan(payload,mode);
-  return {errors,warnings:unboundRewardWarnings(rows.filter(r=>r.action!=='skip').map(r=>r.source)),rows:rows.map(({id,name,action,reason})=>({id,name,action,reason}))};
+  return {errors,warnings:[...rows.filter(r=>r.blocked).map(r=>`${r.name||r.id}: ${r.reason}`),...unboundRewardWarnings(rows.filter(r=>r.action!=='skip').map(r=>r.source))],
+    rows:rows.map(({id,name,action,reason,blocked})=>({id,name,action,reason,...(blocked?{blocked:true}:{})}))};
 }
 /** Item rewards whose ITEM/REC/MAT id has no world Item yet (the quest still imports; the row shows Missing until the item arrives). */
 function unboundRewardWarnings(sources){
@@ -127,6 +128,8 @@ export async function importQuests(payload,{mode='skip'}={}){
   const report={created:[],updated:[],skipped:[],failed:[],warnings:unboundRewardWarnings(rows.filter(r=>r.action!=='skip').map(r=>r.source))};
   for(const row of rows){
     if(row.action==='skip'){report.skipped.push({id:row.id,reason:row.reason});continue;}
+    // Same outcome as before (the kept state would fail validState, nothing is written), with the preview's plain reason.
+    if(row.blocked){report.failed.push({id:row.id,reason:row.reason});continue;}
     try{
       await saveRecord(row.source,{replace:row.action==='update'});
       (row.action==='update'?report.updated:report.created).push(row.id);
@@ -147,6 +150,13 @@ export async function savePersonalNote(id,actorId,text){
 // Actor ownership changes and deletions must revoke obsolete Journal grants on the GM client.
 export async function reconcileActorAudience(actorId=null){
   assertGM(game.user);for(const {source,state} of allPrivate()){if(state.scope==='individual'&&(!actorId||state.actorId===actorId))await publish(source,state);}
+}
+/** 0.35.2 Re-share every quest's player view and Character Notes with the current Actor owners (online or not). Derived data only:
+ *  unchanged views are not rewritten. One bad quest is reported and skipped; the rest still publish. */
+export async function republishAll(){
+  assertGM(game.user);const failed=[];
+  for(const {source,state} of allPrivate()){try{await publish(source,state);}catch(error){failed.push({id:source?.id,reason:String(error?.message??error)});}}
+  return failed;
 }
 function preflightAudience(source,state){
   if(state.scope==='individual'&&isLevelBackup(game.actors.get(state.actorId)))throw new Error(LEVEL_BACKUP_ERROR);

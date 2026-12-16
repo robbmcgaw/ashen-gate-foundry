@@ -108,8 +108,8 @@ test('save ends, whole path on a player-owned creature: combat turn change -> pr
   const actor = {id: 'a', name: 'Orc', uuid: 'Actor.a', statuses: new Set(['paralyzed']), isOwner: true, system: {attributes: {hp: {value: 5}}}, effects: Object.assign([eff], {get: id => (id === 'f1' ? eff : undefined)}),
     testUserPermission: (u) => u.id === 'p1', rollSavingThrow: async () => [{total, parent: {id: 'sv1'}}]};
   eff.parent = actor; docs['Actor.a'] = actor; game.actors.get = id => (id === 'a' ? actor : null);
-  const combat = {id: 'c1', round: 2, combatant: {actorId: 'a'}, turns: [{actorId: 'caster'}, {actorId: 'a'}], combatants: []};
-  SE.onPreUpdateCombat(combat, {turn: 2});
+  const combat = {id: 'c1', round: 2, combatant: {actorId: 'a'}, turns: [{actorId: 'caster'}, {actorId: 'a'}], combatants: [], previous: {round: 2, turn: 1, combatantId: null}};
+  assert.equal(SE.endedTurn(combat)?.actorId, undefined, 'no combatant resolved from an empty combatant list: nothing is prompted');
   const {prompts, problems} = SE.duePrompts(actor, combat, 'a', 2);
   assert.deepEqual(problems, []); assert.equal(prompts.length, 1); assert.equal(prompts[0].effectId, 'f1');
   const asks = []; const ask = async m => { asks.push(m); return m.startsWith('Roll'); };
@@ -126,6 +126,42 @@ test('save ends, whole path on a player-owned creature: combat turn change -> pr
   assert.equal(deleted, 1, 'the effect was removed by the GM client'); const receipt = emitted.at(-1); assert.equal(receipt[1].type, 'receipt'); assert.equal(receipt[1].ok, true); assert.deepEqual(receipt[2], {recipients: ['p1']});
   game.user = p1; await M.__socket.onSocket(receipt[1], 'gm');
   assert.match(await done, /Paralyzed ended on Orc/);
+});
+/* ---------- 0.10.2: whose turn ended, on every client, for unlinked tokens too ---------- */
+function turnChangeFixture({unlinked = false} = {}) {
+  const item = mkItem(); docs['Act'] = {item};
+  const eff = {id: 'f1', name: 'Paralyzed', statuses: new Set(['paralyzed']), disabled: false, _stats: {duplicateSource: 'Item.i.ActiveEffect.e1'}, system: {origin: {activity: 'Act'}}, start: {combat: 'c1', round: 2, turn: 0}};
+  const mk = effects => ({id: 'orc', name: 'Orc', statuses: new Set(['paralyzed']), system: {attributes: {hp: {value: 5}}}, effects,
+    get isOwner() { return game.user.isGM || game.user.id === 'p1'; }, testUserPermission: u => u.id === 'p1'});
+  const base = mk([]), token = mk([eff]); // the effect lives on the token's own actor
+  const linked = mk([eff]);
+  const bearer = unlinked ? token : linked;
+  game.actors.get = id => (id === 'orc' ? (unlinked ? base : linked) : null);
+  const combatants = new Map([['cb0', {id: 'cb0', actorId: 'caster', actor: null}], ['cb1', {id: 'cb1', actorId: 'orc', actor: bearer}]]);
+  // The GM pressed Next Turn: this client never saw preUpdateCombat, but Foundry set combat.previous before updateCombat.
+  const combat = {id: 'c1', round: 3, turn: 0, combatant: combatants.get('cb0'), turns: [...combatants.values()], combatants, previous: {round: 2, turn: 1, combatantId: 'cb1', tokenId: 't1'}};
+  return {combat, bearer};
+}
+async function withDialog(fn) {
+  const asked = [], api = globalThis.foundry.applications.api;
+  api.DialogV2 = {wait: async o => { asked.push(o.content); return false; }};
+  try { await fn(); } finally { delete api.DialogV2; }
+  return asked;
+}
+test('save ends: a turn the GM advanced still prompts the owning player (read from combat.previous, not this client\'s preUpdateCombat)', async () => {
+  reset(); game.user = p1; const {combat} = turnChangeFixture();
+  const asked = await withDialog(() => SE.onUpdateCombat(combat, {turn: 0, round: 3}));
+  assert.equal(asked.length, 1); assert.match(asked[0], /Roll Wisdom save DC 14 to end Paralyzed\?/);
+  game.user = gm;
+  assert.equal((await withDialog(() => SE.onUpdateCombat(combat, {turn: 0, round: 3}))).length, 0, 'the GM is not asked while the owning player is active');
+});
+test('save ends: an unlinked token is prompted from its own actor\'s effects, not the base world actor\'s', async () => {
+  reset(); game.user = p1; const {combat, bearer} = turnChangeFixture({unlinked: true});
+  assert.equal(SE.endedTurn(combat).actor, bearer);
+  const asked = await withDialog(() => SE.onUpdateCombat(combat, {turn: 0, round: 3}));
+  assert.equal(asked.length, 1); assert.match(asked[0], /end Paralyzed/);
+  assert.equal((await withDialog(() => SE.onUpdateCombat(combat, {name: 'x'}))).length, 0, 'not a turn change');
+  assert.equal((await withDialog(() => SE.onUpdateCombat({...combat, previous: null}, {turn: 0}))).length, 0, 'no previous turn (combat start)');
 });
 test('save ends: a roll that misses the DC is refused by the GM client even if the player asks (the Item\'s DC wins)', async () => {
   reset(); game.user = gm; docs['Act'] = {item: mkItem()};
@@ -177,6 +213,16 @@ test('Ask the GM to apply: a miss, a target that is not in the attack, and an im
   const r = emitted.at(-1)[1]; assert.equal(r.ok, false); assert.match(r.message, /nothing to apply/i); assert.doesNotMatch(r.message, /mmune/, 'the refusal never says why'); assert.equal(E.queue.list().length, 0);
   reset(); mkTarget('Scene.s.Token.g'); const miss = playerHit(); miss.rolls[0].total = 5;
   await M.__socket.onSocket({type: X.REQUEST, requestId: 'r4', userId: 'p1', messageId: 'hit1', targetToken: 'Scene.s.Token.g'}, 'p1'); assert.equal(emitted.at(-1)[1].ok, false); assert.equal(E.queue.list().length, 0);
+});
+test('0.10.2: a Battle Sim run\'s attack card (flagged with its runId) opens no tray and applies nothing, even with auto-apply on; a normal GM attack still does', async () => {
+  reset(); mkTarget('Scene.s.Token.g'); settings.set(`${ID}.${X.AUTO_APPLY}`, true); game.user = gm;
+  const sim = playerHit(); sim.author = gm; sim.flags = {'ashen-gate-battle-sim': {runId: 'Scene.sim'}};
+  assert.equal(E.isSimRunMessage(sim), true);
+  await E.onCreateMessage(sim);
+  assert.equal(created.length, 0); assert.equal(E.queue.list().length, 0); assert.equal(bridges.opened, 0);
+  reset(); mkTarget('Scene.s.Token.g'); settings.set(`${ID}.${X.AUTO_APPLY}`, true);
+  const live = playerHit(); live.author = gm; assert.equal(E.isSimRunMessage(live), false);
+  await E.onCreateMessage(live); assert.equal(created.length, 1, 'a live GM attack is still applied');
 });
 test('Ask the GM to apply: no GM connected says so in words; a timeout leaves the button usable (the error text is shown, nothing is stuck)', async () => {
   reset(); game.user = p1; gm.active = false;

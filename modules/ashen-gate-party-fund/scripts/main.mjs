@@ -11,7 +11,7 @@ import {electrumOn} from './electrum.mjs';
 import {isGM, accessFor, fundActor, stashActor, fundEnabled, fundVisible, stashEnabled, stashVoteRequired, purseVoteRequired, fundLog, clearFundLog, queuePurse, logFund} from './state.mjs';
 import {fundBody, purseTotals, depositCoins, takeCoins, adjustPurse, payFromPurse, undoPurseEntry, adjustPurseDialog, convertElectrum, undoElectrumConvert, convertElectrumDialog, executePurseDeposit, executePurseTake} from './fund.mjs';
 import {exchange, quoteExchange, executeExchange, fundFee, FUND_FEE_MAX, FUND_SLOW, fundRequest, bindExchange} from './party-fund.mjs';
-import {onSocket, SOCKET, gmHandlers, pollHandlers, POLL_HANDLER_CODE} from './socket.mjs';
+import {onSocket, SOCKET, gmHandlers, pollHandlers, POLL_HANDLER_CODE, coordinatorIsMe} from './socket.mjs';
 import {mountEmbed, EMBED_MODES, refreshEmbeds} from './embed.mjs';
 import {firstLegacyImport, previewLegacyImport, runLegacyImport, hasLegacyData, legacyFundLive} from './legacy-import.mjs';
 import {setStashEnabled, setStashVoteRequired, createStash, stashHistory, clearStashHistory, listStashItems, depositItem, withdrawItem, deleteItem, executeDeposit, executeWithdraw, executeDelete,
@@ -310,7 +310,7 @@ Hooks.once('ready', () => {
   Hooks.on('dropActorSheetData', onSheetDrop);
   installItemTips();
   // The first time only: adopt what Utilities saved (the stash's and the purse's settings and histories). One GM writes. Later copies are the GM's choice.
-  if (isGM() && [...game.users].filter(u => u.active && u.isGM).sort((a, b) => a.id.localeCompare(b.id))[0]?.id === game.user.id) {
+  if (isGM() && coordinatorIsMe()) {
     void firstLegacyImport().then(r => { if (r && !r.nothing) ui.notifications?.info(`Party Fund: copied ${r.summary} from Utilities.`); }).catch(e => console.warn(`[${ID}] Could not copy from Utilities: ${e?.message ?? e}`));
   }
   console.info(`${ID} ${VERSION} initialized.`);
