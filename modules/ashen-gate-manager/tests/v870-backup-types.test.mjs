@@ -143,7 +143,7 @@ test('the confirmation has one tick box per available type, remembered ones tick
 
 test('wiring: dialog is a form dialog with Back up as the action, choice saved on confirm only, help and setting updated', () => {
   const main = fs.readFileSync(new URL('../scripts/main.js', import.meta.url), 'utf8');
-  assert.match(main, /formDialog\('Back up world to GitHub',backupConfirmFields\(everything,target\.config,remembered\),\{ok:'Back up'\}\)/);
+  assert.match(main, /formDialog\(BACKUP_TITLE,backupConfirmFields\(everything,target\.config,remembered\),\{ok:'Back up'\}\)/);
   assert.match(main, /BACKUP_SETTINGS\.types,\{[^}]*scope:"client"/);
   assert.ok(main.indexOf("if(!form)return;\n      const picked") > 0, 'cancel returns before anything is saved or sent');
   assert.match(main, /not written and not removed/);

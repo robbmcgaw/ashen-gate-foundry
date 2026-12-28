@@ -394,11 +394,17 @@ export function setupHtml(c) {
 }
 
 // ---------- window ----------
+/** Why Submit to GM is disabled: shown beside the button and as its tooltip. */
+export const SUBMIT_WHY_EMPTY = 'Add an activity first.';
+export const SUBMIT_WHY_LOCKED = 'The GM has locked your plan.';
 export function footerHtml(c) {
   const status = `<span class="ag-footer__status" role="status">${c.dirty ? 'Unsaved changes' : ''}</span>`;
+  // A disabled Submit says why, in words beside it and in its tooltip (a tooltip alone does not show on a phone).
+  // The reason always shows; with unsaved changes it follows them (a locked plan with drafts is dirty too).
+  const why = text => `<span class="ag-footer__status" role="status">${c.dirty ? `Unsaved changes. ${text}` : text}</span>`;
   if (c.tab === 'setup') return `<footer class="ag-footer">${btn('setup-cancel', 'Cancel')}${status}${btn('setup-save', 'Save Changes', {kind: 'primary'})}</footer>`;
-  if (c.tab === 'downtime' && c.model.role === 'player' && c.model.period && c.model.characters.find(x => x.actorId === c.actorId)?.locked) return `<footer class="ag-footer"><span></span>${status}${btn('plan-submit', 'Submit to GM', {kind: 'primary', disabled: true})}</footer>`;
-  if (c.tab === 'downtime' && c.model.role === 'player' && c.model.period) return `<footer class="ag-footer">${btn('plan-cancel', 'Cancel', {disabled: !c.drafts.length})}${status}${btn('plan-submit', c.drafts.length ? `Submit to GM (${c.drafts.length})` : 'Submit to GM', {kind: 'primary', disabled: !c.drafts.length})}</footer>`;
+  if (c.tab === 'downtime' && c.model.role === 'player' && c.model.period && c.model.characters.find(x => x.actorId === c.actorId)?.locked) return `<footer class="ag-footer"><span></span>${why(SUBMIT_WHY_LOCKED)}${btn('plan-submit', 'Submit to GM', {kind: 'primary', disabled: true, tip: SUBMIT_WHY_LOCKED})}</footer>`;
+  if (c.tab === 'downtime' && c.model.role === 'player' && c.model.period) return `<footer class="ag-footer">${btn('plan-cancel', 'Cancel', {disabled: !c.drafts.length})}${c.drafts.length ? status : why(SUBMIT_WHY_EMPTY)}${btn('plan-submit', c.drafts.length ? `Submit to GM (${c.drafts.length})` : 'Submit to GM', {kind: 'primary', disabled: !c.drafts.length, tip: c.drafts.length ? '' : SUBMIT_WHY_EMPTY})}</footer>`;
   if (c.tab === 'period' && !c.model.period) return `<footer class="ag-footer">${btn('period-reset', 'Cancel')}${status}${btn('period-create', 'Set up downtime', {kind: 'primary', disabled: extendedBad(c.periodDraft)})}</footer>`;
   if (c.tab === 'requests') return `<footer class="ag-footer"><span></span>${status}${btn('release', c.unreleased ? `Release results (${c.unreleased})` : 'Release results', {kind: 'primary', disabled: !c.unreleased, ic: 'fa-solid fa-paper-plane'})}</footer>`;
   return '';

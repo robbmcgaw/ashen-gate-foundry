@@ -412,8 +412,8 @@ test('a healing activity whose formula has a bracketed count shows Average heali
 });
 
 /* ================= roll history for players ================= */
-test('the Dock entry is "Roll History", offered to players and the GM with no gating, and opens the History through the api', async () => {
-  const e = DOCK_ENTRIES[0]; assert.equal(e.label, 'Roll History'); assert.equal(e.audience, 'both'); assert.equal(e.gating, 'none'); assert.equal(e.id, 'combat-rolls');
+test('the Dock entry carries the History window\'s own title, offered to players and the GM with no gating, and opens the History through the api', async () => {
+  const e = DOCK_ENTRIES[0]; const windowTitle = readFileSync(new URL('../scripts/action-history.mjs', import.meta.url), 'utf8').match(/window: \{title: '([^']+)'/)[1]; assert.equal(e.label, windowTitle); assert.equal(e.audience, 'both'); assert.equal(e.gating, 'none'); assert.equal(e.id, 'combat-rolls');
 });
 test('a player sees only their own rolls; the GM sees only their own unless the show-everyone switch is on', () => {
   fresh(); Object.assign(game.user, PLAYER);

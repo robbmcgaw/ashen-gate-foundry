@@ -46,7 +46,7 @@ export function getSetupWindowClass(api = globalThis.foundry?.applications?.api)
         const d = this.deps;
         this.#shell = createSetupShell(d.doc ?? document, {
           ...d, tab: this.startTab, onCancel: () => this.close(),
-          onHelp: () => helpDialog('Dock help', HELP_HTML, {root: this.element}), onMaintenance: () => d.openMaintenance?.()
+          onHelp: () => helpDialog('Dock Help', HELP_HTML, {root: this.element}), onMaintenance: () => d.openMaintenance?.()
         });
       }
       return this.#shell.root;

@@ -2,7 +2,7 @@
  * World records: every Ashen Gate tagged world document plus the definitions the other modules expose through their public
  * GM-only APIs, read by the Browse index (collectModuleSections); contentHash is Sync's change detector. Definitions only: no actor progress, stash, party
  * notes or quest status. (The old "Export everything", "Back up before play" and "changed since last export" files were removed
- * in 0.113.0; Back up world now… and Export edited records… replace them.) Pure logic with injected Foundry globals.
+ * in 0.113.0; Back up content to GitHub… and Export edited records… replace them.) Pure logic with injected Foundry globals.
  */
 /** Legacy stored setting (the old "changed since last export" baseline). Nothing reads or writes it any more; it stays registered so the saved value is kept untouched. */
 export const SNAPSHOT_SETTING = 'worldExportSnapshot';

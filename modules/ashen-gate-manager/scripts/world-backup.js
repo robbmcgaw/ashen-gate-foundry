@@ -1,5 +1,5 @@
 /**
- * Back up world to GitHub (0.86.0; GitLab only from 0.118.0 to 0.119.0, GitHub only since 0.120.0): writes the GM's current content state, as pretty JSON, to a branch of a PRIVATE GitHub
+ * Back up content to GitHub (0.86.0; GitLab only from 0.118.0 to 0.119.0, GitHub only since 0.120.0): writes the GM's current content state, as pretty JSON, to a branch of a PRIVATE GitHub
  * repository, so it can be read from GitHub without pasting exports. GM only: every exported function checks the user itself
  * (hiding the button is not the guard).
  *

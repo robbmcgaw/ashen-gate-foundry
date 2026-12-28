@@ -5,7 +5,7 @@ const ul = items => `<ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
 export const helpHtml = () => `<div class="bsim-help">`
   + sec('Quick start', `<p>Battle Sim plays out a fight on a sim scene with real dnd5e rolls. GM only.</p><ol>
 <li><strong>Setup → Scene:</strong> get a sim scene.</li>
-<li><strong>Setup → Sides</strong> and <strong>Creatures:</strong> say who fights whom, then <strong>Save setup</strong>.</li>
+<li><strong>Setup → Sides</strong> and <strong>Creatures:</strong> say who fights whom, then <strong>Save Changes</strong>.</li>
 <li><strong>Run:</strong> pick a speed and press <strong>Run simulation</strong>.</li>
 <li><strong>Results:</strong> read who won and why.</li></ol>`, true)
   + sec('Setup → Scene: a safe place to fight', ul([
@@ -59,7 +59,7 @@ export const helpHtml = () => `<div class="bsim-help">`
     'One banner per side, winner first: Winner, Defeated, Fled, Draw or Stopped, with damage, kills, rounds survived, first to fall and each creature\'s health.',
     'Below: per-creature tables, <strong>Round timeline</strong>, <strong>Objective progress</strong>, <strong>Conditions and effects</strong> (applied, refused, ended) and <strong>Skipped actions and non-combat features</strong>.',
     '<strong>Copy summary</strong> is the short version. <strong>Copy full report</strong> and <strong>Download report</strong> give everything, including Setup and the whole log with every Why. If the clipboard is refused, the text shows in a box.',
-    '<strong>Post summary to chat (GM only)…</strong> whispers a short summary to the GMs.']))
+    '<strong>Post summary to chat…</strong> whispers a short summary to the GMs.']))
   + sec('What the sim plays', ul([
     '<strong>Conditions and effects:</strong> a hit or failed save applies the linked effects to the target\'s copy (not to immune targets); they end on their own turn edge. 2024 condition rules apply. A held creature escapes only with a numeric escape DC in the data.',
     '<strong>Save ends</strong> effects roll again at the end of each of the affected creature\'s turns and end on a success. <strong>Concentration:</strong> a damaged caster rolls a Constitution save (DC 10 or half the damage); on a failure its effects end.',

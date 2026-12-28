@@ -45,7 +45,9 @@
 .ag-utilities button.agu-roll-large {min-width:calc(var(--ag-control-h) * 6);min-height:calc(var(--ag-control-h) * 1.5);margin-top:var(--ag-space-3);font-size:var(--ag-text-lg);}
 .ag-utilities .agu-who {display:flex;flex-direction:column;gap:var(--ag-space-1);min-width:0;}
 .ag-utilities .agu-source {color:var(--ag-muted);font-size:var(--ag-text-sm);line-height:calc(1.4 * var(--ag-line-scale));}
+/* The check bar is a display, not a tap target: on touch it keeps its mouse height instead of the 44px control height. */
 .ag-utilities .agu-checkbar {display:flex;gap:var(--ag-space-1);width:100%;height:var(--ag-control-h-sm);margin:var(--ag-space-3) 0 var(--ag-space-4);padding:var(--ag-space-1);box-sizing:border-box;border:var(--ag-border-w) solid var(--ag-border);border-radius:var(--ag-radius);background:var(--ag-surface-sunken);}
+@media (pointer: coarse) {.ag-utilities .agu-checkbar {height:calc(1.75rem * var(--ag-control-scale));}}
 .ag-utilities .agu-checkbar-seg {flex:1 1 0;min-width:var(--ag-space-2);border-radius:var(--ag-radius-sm);background:var(--ag-border);opacity:.55;transition:background var(--ag-dur) var(--ag-ease),opacity var(--ag-dur) var(--ag-ease),transform var(--ag-dur) var(--ag-ease);}
 .ag-utilities .agu-checkbar-seg.accepted {background:var(--ag-accent);opacity:1;box-shadow:0 0 var(--ag-space-3) var(--ag-accent);animation:agu-seg-pop .45s ease-out;}
 .ag-utilities .agu-checkbar-seg.skipped {background:var(--ag-muted);opacity:.5;}

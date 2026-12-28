@@ -218,7 +218,7 @@ export class DowntimeApp extends Base {
     switch (action) {
       case 'retry': return this.redraw();
       case 'open-camp': return this.openCamp();
-      case 'help': return helpDialog('Downtime help', helpHtml(), {root: this.element});
+      case 'help': return helpDialog('Downtime Help', helpHtml(), {root: this.element});
       // ----- player plan -----
       case 'plan-add': return this.planAdd();
       case 'plan-remove': this.drafts.splice(Number(data.index), 1); return this.redraw();

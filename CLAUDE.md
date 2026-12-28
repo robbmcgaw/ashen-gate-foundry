@@ -24,7 +24,7 @@ No work queues, handoff docs, delivery receipts, evidence files, SHA files or pe
 ## Hosting (GitHub again since 2026-11-27)
 The repos live on GitHub: `github.com/robbmcgaw/ashen-gate-foundry` (this one, public) and `github.com/robbmcgaw/ashen-gate-supplement` (private). `origin` is GitHub. GitLab (`gitlab.com/ashen-gate-group`, used 2026-11-09 to 2026-11-27) is retired (Robb, 2026-11-27): never push or link there. A `gitlab` remote may remain in a clone for reference, with pushing disabled.
 
-Forge reads each `module.json` from `main` (`https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/<id>/module.json`) and downloads the zip from the `releases` branch, both as raw file URLs of this public repo. `scripts/release.sh` builds the zips with `git archive` (it needs only git and node, so it runs in Git Bash on Windows and on Linux); there is no CI release job. General Manager's Pull and Back up world talk to the GitHub API (GitHub only since Manager 0.120.0).
+Forge reads each `module.json` from `main` (`https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/<id>/module.json`) and downloads the zip from the `releases` branch, both as raw file URLs of this public repo. `scripts/release.sh` builds the zips with `git archive` (it needs only git and node, so it runs in Git Bash on Windows and on Linux); there is no CI release job. General Manager's Pull and Back up content talk to the GitHub API (GitHub only since Manager 0.120.0).
 
 `.gitattributes` keeps every text file LF in the working tree on every OS: the tests and the release zips read the files as they are.
 

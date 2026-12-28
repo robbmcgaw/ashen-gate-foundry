@@ -3,6 +3,8 @@ import test from 'node:test';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import path from 'node:path';
 import { readFileSync as readManifestFile } from 'node:fs';
+import {readFileSync as readJsonForHelp} from 'node:fs';
+const helpTitle=()=>JSON.parse(readJsonForHelp(new URL('../module.json',import.meta.url),'utf8')).title.split('| ').pop()+' Help'; // the module's own name, one place
 const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 const hooks={},errors=[],values={partyRoster:['a'],libraryData:{schema:'ag-ledger/0.1',recipes:[],materials:[]}};
@@ -47,7 +49,7 @@ test('Recipe Catalog tab: GM gets the Manager shortcut and the Advanced import, 
  app.view='catalog';
  let html=(await app._prepareContext({})).html;
  // 0.26.0 (PL-05): the older Ledger import is a closed fold at the end, a kit file button (keyboard reachable).
- assert.match(html,/<details class="ag-fold" data-ag-fold-key="catalog-import"><summary class="ag-fold__summary"><span class="ag-fold__title">Advanced: import here, or use General Manager<\/span><\/summary>/);
+ assert.match(html,/<details class="ag-fold" data-ag-fold-key="catalog-import"><summary class="ag-fold__summary"><span class="ag-fold__title">Import recipe catalog…<\/span><\/summary>/);
  assert.match(html,/<span class="ag-file" data-agl-file="catalog"><button type="button" class="ag-btn" data-ag-file-button>.*Import Ledger recipe\/material JSON…<\/button>/);
  assert.ok(html.indexOf('catalog-import')>html.indexOf('agl-no-matches'),'after the recipe list');
  assert.match(html,/data-action="manager" disabled/,'Missing optional Manager has truthful disabled button');
@@ -87,7 +89,7 @@ test('Help opens as a dialog with one Close button and the kit classes; the view
  const help=prompts.at(-1);
  assert.equal(help.ok.label,'Close');
  assert.ok(help.classes.includes('ag-app')&&help.classes.includes('ag-dialog'));
- assert.equal(help.window.title,'Profession Ledger help');
+ assert.equal(help.window.title,helpTitle());
  assert.match(help.content,/Recipe Catalog/);
 });
 

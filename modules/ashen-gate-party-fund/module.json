@@ -2,7 +2,7 @@
   "id": "ashen-gate-party-fund",
   "title": "Ashen Gate | Party Fund",
   "description": "The party's shared purse and stash: Purse (Deposit, Take with a party vote, Change coins at the standard rates, the GM's Adjust and Award Gold), Items (the shared stash with drag-and-drop and party consent for taking items out) and History. Works on its own with the dnd5e system; the purse is the coins of the stash character.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "authors": [
     {
       "name": "Ashen Gate project"
@@ -35,5 +35,5 @@
   "readme": "README.md",
   "url": "https://github.com/robbmcgaw/ashen-gate-foundry",
   "manifest": "https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/main/modules/ashen-gate-party-fund/module.json",
-  "download": "https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/releases/ashen-gate-party-fund-v0.5.0/ashen-gate-party-fund.zip"
+  "download": "https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry/releases/ashen-gate-party-fund-v0.5.1/ashen-gate-party-fund.zip"
 }

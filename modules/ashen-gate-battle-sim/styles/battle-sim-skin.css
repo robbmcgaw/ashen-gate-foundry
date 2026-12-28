@@ -86,6 +86,10 @@
   --ag-control-h:38px; --ag-control-h-sm:32px; --ag-row-h:40px; --ag-slot:2.6rem;
   font-variant-numeric:lining-nums tabular-nums;
 }
+/* Touch (kit 2.8.0): the ledger look sets the size tokens on the window, which beats the kit's :root touch values, so repeat them here. */
+@media (pointer:coarse){
+  .bsim-app[data-bsim-skin="ledger"]{--ag-control-h:max(44px,calc(44px * var(--ag-control-scale))); --ag-control-h-sm:max(44px,calc(44px * var(--ag-control-scale))); --ag-row-h:calc(48px * var(--ag-control-scale));}
+}
 .bsim-app[data-bsim-skin="ledger"] .bsim-skin-only{display:revert}
 .bsim-app[data-bsim-skin="ledger"] .bsim-kit-only{display:none!important}
 

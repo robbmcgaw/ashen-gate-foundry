@@ -243,10 +243,16 @@ export function resultsHtml(c) {
   return `<div class="bsim-kit-only">${head}</div>${verdictHtml(rep)}${needs}<div class="bsim-banners-kit bsim-kit-only">${banners}</div>${ledgersHtml(rep)}${writes}<div class="bsim-kit-only">${tables}</div>${effectsTable}${skippedTable}${progress}${timeline}`;
 }
 
+/** Why the Results buttons are disabled, and the label of the chat button (one place; tests and Help read them from here). */
+export const NO_REPORT_WHY = 'Run a simulation first: there is nothing to copy or post yet.';
+export const POST_SUMMARY_LABEL = 'Post summary to chat…';
 export function footerHtml(c) {
-  if (c.tab === 'setup') return `<footer class="ag-footer">${btn('cancel-setup', 'Cancel')}<span class="ag-footer__status" role="status">${c.dirty ? 'Unsaved changes' : ''}</span><span class="ag-cluster">${btn('save-setup', 'Save setup')}${btn('run', 'Run simulation', {kind: 'primary', ic: 'fa-solid fa-play', disabled: c.running})}</span></footer>`;
-  if (c.tab === 'run') return `<footer class="ag-footer"><span></span><span class="ag-footer__status" role="status">${c.runBlocked ? esc(c.runBlocked.split('\n')[0]) : ''}</span>${btn('run', 'Run simulation', {kind: 'primary', ic: 'fa-solid fa-play', disabled: c.running})}</footer>`;
-  return `<footer class="ag-footer"><span class="ag-cluster">${btn('copy-summary', 'Copy summary', {disabled: !c.report})}${btn('copy-full', 'Copy full report', {disabled: !c.report, tip: 'Setup, roster, results and the whole running log'})}${btn('download-report', 'Download report', {disabled: !c.report, ic: 'fa-solid fa-download'})}</span><span class="ag-footer__status" role="status"></span>${btn('post-summary', 'Post summary to chat (GM only)…', {kind: 'primary', ic: 'fa-solid fa-comment', disabled: !c.report})}</footer>`;
+  const blocked = c.runBlocked ? c.runBlocked.split('\n')[0] : '';
+  // Why Run cannot work yet is said on every tab that offers Run, in words (the button stays clickable; its tooltip repeats the reason).
+  if (c.tab === 'setup') return `<footer class="ag-footer">${btn('cancel-setup', 'Cancel')}<span class="ag-footer__status" role="status">${esc([c.dirty ? 'Unsaved changes' : '', blocked ? `Run blocked: ${blocked}` : ''].filter(Boolean).join(' · '))}</span><span class="ag-cluster">${btn('save-setup', 'Save Changes')}${btn('run', 'Run simulation', {kind: 'primary', ic: 'fa-solid fa-play', disabled: c.running, tip: blocked})}</span></footer>`;
+  if (c.tab === 'run') return `<footer class="ag-footer"><span></span><span class="ag-footer__status" role="status">${esc(blocked)}</span>${btn('run', 'Run simulation', {kind: 'primary', ic: 'fa-solid fa-play', disabled: c.running, tip: blocked})}</footer>`;
+  const none = c.report ? '' : NO_REPORT_WHY;
+  return `<footer class="ag-footer"><span class="ag-cluster">${btn('copy-summary', 'Copy summary', {disabled: !c.report, tip: none})}${btn('copy-full', 'Copy full report', {disabled: !c.report, tip: none || 'Setup, roster, results and the whole running log'})}${btn('download-report', 'Download report', {disabled: !c.report, ic: 'fa-solid fa-download', tip: none})}</span><span class="ag-footer__status" role="status">${esc(none)}</span>${btn('post-summary', POST_SUMMARY_LABEL, {kind: 'primary', ic: 'fa-solid fa-comment', disabled: !c.report, tip: none})}</footer>`;
 }
 
 /** The whole window body. */

@@ -246,7 +246,7 @@ export class BattleSimApp extends Base {
     const scene = this.scene(), api = this.api();
     const g = this.env.game;
     switch (action) {
-      case 'help': return helpDialog('Battle Sim help', helpHtml(), {root: this.element});
+      case 'help': return helpDialog('Battle Sim Help', helpHtml(), {root: this.element});
       case 'retry': return this.redraw();
       case 'select-token': this.selectedToken = data.token; return this.redraw();
       case 'speed': return this.setSpeed(data.speed);

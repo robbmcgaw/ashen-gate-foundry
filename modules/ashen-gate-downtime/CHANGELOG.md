@@ -1,3 +1,17 @@
+## 0.8.1 — 2026-12-28
+
+- **Touch sizes (kit 2.8.0).** On a phone or tablet (coarse pointer) buttons, inputs, tabs, row actions and icon buttons now have a 44px target. Mouse devices are unchanged. The same kit change ships in every module.
+
+- **Touch sizes win in every skin.** On a phone or tablet the 44px minimum now also holds with General Manager's Broadsheet, Chrome 98, Hairline, Pane, Slab and Tiles looks, and in Battle Sim's Battle Ledger look and Character Hub's comfortable size, which used to set smaller sizes of their own. The personal control size still scales the result.
+
+- **Icons keep their size on touch.** Decorative icons (row icons, icon chips, the orb, item and condition pictures) no longer grow to 44px on a phone or tablet; only controls and row actions do.
+
+- **Wording.** The Help window is titled "Downtime Help" (capital H), the same form in every module.
+
+- **Submit to GM says why it is disabled.** With an empty plan the footer reads "Add an activity first.", and with a locked plan "The GM has locked your plan.", beside the button and in its tooltip.
+
+- **A locked plan always says so.** With drafts in the plan the footer showed only "Unsaved changes" and the lock reason was in the button's tooltip alone. The footer now reads "Unsaved changes. The GM has locked your plan."
+
 ## 0.8.0 — 2026-12-06
 
 - **Help is easier to find your way around.** Each topic is a fold you can open or close, the topics for the tab you are on open by themselves, and a **Search help** box at the top shows only the topics that mention what you type (shared kit 2.7.0).

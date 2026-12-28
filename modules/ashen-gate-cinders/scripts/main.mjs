@@ -23,7 +23,7 @@ import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 
 const MODULE='ashen-gate-cinders';
-const VERSION='0.20.0';
+const VERSION='0.20.1';
 const SOCKET=`module.${MODULE}`;
 const TREES_ID='ashen-gate-skill-trees';
 const ACCOUNTS_CONTRACT='ag-tree-accounts/1';
@@ -462,7 +462,7 @@ class CindersApp extends HandlebarsApplicationMixin(ApplicationV2){
       <ul><li><strong>General:</strong> Player Access, the Cinder limits, the Strain chip, Cinder art rotation and the Push offer.</li>
         <li><strong>Strain:</strong> the Strain editor (bands, Backfire chances, rest recovery). <strong>Export Strain config</strong> and <strong>Reset Strain to defaults…</strong> work on the saved config.</li>
         <li>Both save with one <strong>Save Changes</strong>.</li></ul>`:'';
-    await helpDialog('Cinders help',`<h3>Strain</h3>
+    await helpDialog('Cinders Help',`<h3>Strain</h3>
       <ul><li>One number per character. Pushes, crafting, hazards, items and spells can change it.</li>
         <li>A long rest removes ${cfg.rest_recovery.long}.</li>
         <li>The band name and Backfire chance come from the GM’s Strain settings.</li></ul>

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {makeTable, presented} from './fake-world.mjs';
 import {StrictApplicationV2} from './strict-appv2.mjs';
 import {standardStepHtml} from '../scripts/outcome-view.mjs';
+import {footerHtml, SUBMIT_WHY_EMPTY, SUBMIT_WHY_LOCKED} from '../scripts/view.mjs';
 import {helpHtml} from '../scripts/help.mjs';
 
 // A DialogV2 stand-in that answers with what the test queued, and records what it was asked.
@@ -64,6 +65,7 @@ test('the GM table offers Mark as done picking… and Unlock…; a locked player
   const p = await appFor(t.p1)._renderHTML();
   assert.match(p, /The GM has locked your plan for this downtime/);
   assert.match(p, /data-action="plan-submit" disabled/);
+  assert.ok(p.includes(`<span class="ag-footer__status" role="status">${SUBMIT_WHY_LOCKED}</span>`), 'the footer says why Submit is disabled');
   assert.doesNotMatch(p, /data-action="plan-add"/);
 });
 
@@ -281,4 +283,25 @@ test('N7: the Requests tab and the camp drawer show the result step on the row; 
   const p = appFor(t.p1);
   assert.doesNotMatch(await p._renderHTML(), /data-action="req-(craft|recipe|xp|spell)"/);
   await assert.rejects(t.p1.service.craftNow(fresh.id), /Only the GM/);
+});
+
+test('0.8.1: a disabled Submit to GM says why, in the footer and in its tooltip (not by colour alone)', () => {
+  const ctx = drafts => ({tab: 'downtime', actorId: 'A', dirty: false, drafts, model: {role: 'player', period: {id: 'P'}, characters: [{actorId: 'A', locked: false}]}});
+  const empty = footerHtml(ctx([]));
+  assert.match(empty, /data-action="plan-submit" disabled/);
+  assert.ok(empty.includes(`role="status">${SUBMIT_WHY_EMPTY}</span>`));
+  assert.ok(empty.includes(`data-tooltip="${SUBMIT_WHY_EMPTY}"`));
+  const ready = footerHtml(ctx([{id: 'd1'}]));
+  assert.doesNotMatch(ready, /data-action="plan-submit" disabled/);
+  assert.ok(!ready.includes(SUBMIT_WHY_EMPTY));
+});
+
+test('a locked plan that is also dirty still shows the lock reason as text (not only in the tooltip)', () => {
+  const ctx = {tab: 'downtime', actorId: 'A', dirty: true, drafts: [{id: 'd1'}], model: {role: 'player', period: {id: 'P'}, characters: [{actorId: 'A', locked: true}]}};
+  const html = footerHtml(ctx);
+  assert.match(html, /data-action="plan-submit" disabled/);
+  assert.ok(html.includes(`role="status">Unsaved changes. ${SUBMIT_WHY_LOCKED}</span>`), html);
+  assert.ok(html.includes(`data-tooltip="${SUBMIT_WHY_LOCKED}"`));
+  const clean = footerHtml({...ctx, dirty: false});
+  assert.ok(clean.includes(`role="status">${SUBMIT_WHY_LOCKED}</span>`));
 });

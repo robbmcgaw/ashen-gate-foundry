@@ -1,6 +1,6 @@
 import {migrateFolders,SETTING as FOLDER_SETTING} from './folder-nesting.mjs';
 import {MOD,assertGM,assertUI,isPlayerCharacter,cleanText,publicView,validSource,initialState,exportPackage,STATUSES,WORK_ORDER_DOMAINS} from './core.mjs';
-import {safeButton,options,questCards,questsToolbar,questsSubnav,bulkBar,bulkHint,questsAdvanced,filterLabel,editorSection,setupPanel,resolveOpenTracker,emptyState,statusBadge,progressMeter} from './gm-panels.mjs';
+import {safeButton,options,questCards,questsToolbar,questsSubnav,bulkBar,bulkHint,questsAdvanced,QUESTS_IMPORT_TITLE,filterLabel,editorSection,setupPanel,resolveOpenTracker,emptyState,statusBadge,progressMeter} from './gm-panels.mjs';
 import {filterActive,openStates,readStored,setAll,storeKey,domKey,toolbarState} from './group-folds.mjs';
 import {DEFAULT_VIEW,KIND_LABELS,listQuestsTab,gmViewState,filterCount,hideIds,UNTITLED,statusChip,isPlayerVisible} from './quests-tab.mjs';
 import {planBulk,runBulk,confirmText,backupPackage} from './bulk.mjs';
@@ -33,7 +33,7 @@ import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const cardsMatching=(cards,search)=>cards.filter(c=>matchesCard(c,search)).length;
 
-const VERSION='0.36.0';
+const VERSION='0.36.1';
 let instance=null;
 let objectiveConsumer=null;
 let questDefinitionReader=null;
@@ -509,7 +509,7 @@ class QuestLogApplication extends Base {
     'Objective progress and rewards are yours to set; nothing is granted automatically. Drafts stay GM only.',
     'Item rewards save as you change them (<em>Applies now</em>). Delegated assignments have their own section and <em>Save assignment</em>.',
     'Deleting a quest or an assignment, or leaving a quest with unsaved changes, asks first.',
-    '<strong>Import:</strong> General Manager is the usual way. Quest Log\'s own <em>Import JSON…</em> is in the <em>Advanced</em> fold at the end of the list; it shows what a file adds before writing anything.']),
+    '<strong>Import:</strong> General Manager is the usual way. Quest Log\'s own <em>Import JSON…</em> is in the <em>'+QUESTS_IMPORT_TITLE+'</em> fold at the end of the list; it shows what a file adds before writing anything.']),
    sec('Quests: change several at once',[
     'Tick quests, or narrow the list and click <em>Select all N shown</em> (Search, <em>Filters</em> → Type, Location, Source pack, <em>Id starts with</em> and the rest). A bar above the list counts the selection and holds the actions: set status, hide, reveal, duplicate or delete. Drafts are never revealed this way.',
     '<strong>Archive…</strong> lists the quests, then takes them off the list and away from players. Status, progress, notes and rewards are kept. <em>Undo</em> shows for 30 seconds; in the <strong>Archived</strong> view, <strong>Restore…</strong> brings them back exactly as they were.',

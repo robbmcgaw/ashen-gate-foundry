@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {capture, restore, focusSelector} from '../scripts/keep-view.mjs';
-import {windowHtml, logHtml, lineHtml} from '../scripts/view.mjs';
+import {windowHtml, logHtml, lineHtml, POST_SUMMARY_LABEL, NO_REPORT_WHY} from '../scripts/view.mjs';
 import {normalizeSetup} from '../scripts/plan.mjs';
 import {MODULE_ID} from '../scripts/constants.mjs';
 import {creature, fakeWorld, setupFor} from './fake-world.mjs';
@@ -88,7 +88,7 @@ test('the running report shows lines with a collapsed Why, and results show the 
   assert.match(log, /vs AC 12, hit/);
   const html = windowHtml(baseCtx({tab: 'results', report: buildReport(events)}));
   assert.match(html, /Side A wins/);
-  assert.match(html, /Post summary to chat \(GM only\)…/);
+  assert.ok(html.includes(POST_SUMMARY_LABEL));
   assert.match(html, /<th scope="row">\[TEST\] Bran<\/th>/);
   assert.equal(lineHtml({kind: 'plan', text: 'x'}), '');
 });
@@ -141,4 +141,15 @@ test('rules tab: the five AI priorities are folds in priority order, each with i
   const titles = [...rules.matchAll(/<span class="ag-fold__title">(Priority \d: [A-Za-z]+)<\/span>/g)].map(m => m[1]);
   assert.deepEqual(titles, ['Priority 1: Survive', 'Priority 2: Rescue', 'Priority 3: Heal', 'Priority 4: Stabilize', 'Priority 5: Attack']);
   assert.doesNotMatch(rules, /<details class="ag-fold"[^>]* open/, 'with every switch on its default, every group starts closed');
+});
+
+test('0.12.1: disabled buttons say why: Results before a run, and Run when it is blocked (on Setup too)', () => {
+  const none = windowHtml(baseCtx({tab: 'results', report: null}));
+  assert.ok(none.includes(`role="status">${NO_REPORT_WHY}</span>`));
+  assert.match(none, /data-action="post-summary"[^>]*disabled[^>]*data-tooltip=/);
+  const blocked = 'View a sim scene to run.';
+  const setup = windowHtml(baseCtx({tab: 'setup', runBlocked: blocked, dirty: true}));
+  assert.ok(setup.includes(`role="status">Unsaved changes · Run blocked: ${blocked}</span>`));
+  assert.match(setup, /Save Changes<\/button>/); assert.doesNotMatch(setup, /Save setup/);
+  assert.ok(!windowHtml(baseCtx({tab: 'setup', runBlocked: ''})).includes('Run blocked'));
 });

@@ -1,6 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 // Strain (moved from Skill Trees 0.15.0). Pure rules (strain.mjs) and the api.strain door with mocked Foundry globals: proves logic, not the live UI.
 import {DEFAULT_CONFIG,defaultConfig,validateConfig,normalizeConfig,bandFor,chanceFor,applyChange,normalizeState,restRecovery,summarize,STRAIN_SCOPE,STRAIN_HISTORY_LIMIT} from '../scripts/strain.mjs';
+import {readFileSync as readJsonForHelp} from 'node:fs';
+const helpTitle=()=>JSON.parse(readJsonForHelp(new URL('../module.json',import.meta.url),'utf8')).title.split('| ').pop()+' Help'; // the module's own name, one place
 
 const SRC={module:'ashen-gate-test',kind:'hazard',ref:'LOC-TEST-PIT'};
 const add=(state,amount,extra={})=>applyChange(state,null,{op:'add',amount,source:SRC,reason:'[TEST] hazard',...extra});
@@ -159,7 +161,7 @@ test('Help opens through helpDialog with one Close button; Reset to defaults is 
   const app=game.modules.get(MOD).api.open();
   let seen;api.DialogV2={prompt:async o=>{seen=o;}};
   await app._act({dataset:{act:'help'}});
-  assert.equal(seen.ok.label,'Close');assert.ok(seen.classes.includes('ag-app'));assert.equal(seen.window.title,'Cinders help');
+  assert.equal(seen.ok.label,'Close');assert.ok(seen.classes.includes('ag-app'));assert.equal(seen.window.title,helpTitle());
   assert.match(seen.content,/Manage → Cinders \(GM\)/);
   game.user=owner;try{await app._help();}finally{game.user=gm;}
   assert.match(seen.content,/<h3>Push<\/h3>/);
@@ -257,4 +259,22 @@ test('the window opens at the kit size: Comfortable is 1.2x, Compact unchanged; 
   game.modules.get(MOD).version='9.9.9-test';
   assert.equal((await (await reopen(null))._prepareContext({})).version,'9.9.9-test');
   delete game.modules.get(MOD).version;globalThis.document=prevDoc;globalThis.innerWidth=prevW;globalThis.innerHeight=prevH;
+});
+test('0.20.1: every Strain change gives the GM a toast with the old and new value; a repeat of the same operation stays quiet',async()=>{
+  game.user=gm;const toasts=[],was=ui.notifications.info;ui.notifications.info=m=>toasts.push(m);
+  try{
+    const start=strain.get(villain).value;
+    const src={source:{module:'ashen-gate-test',kind:'gm'},reason:'[TEST] toast'};
+    await strain.add(villain,2,src);
+    await strain.remove(villain,1,src);
+    await strain.set(villain,start,src);
+    await strain.set(villain,start,src); // already there: nothing changes
+    await strain.add(villain,1,{...src,opId:'toast-op'});await strain.add(villain,1,{...src,opId:'toast-op'});
+    assert.deepEqual(toasts,[
+      `Strain ${start} → ${start+2} for ${villain.name}.`,
+      `Strain ${start+2} → ${start+1} for ${villain.name}.`,
+      `Strain ${start+1} → ${start} for ${villain.name}.`,
+      `Strain for ${villain.name} stays at ${start}.`,
+      `Strain ${start} → ${start+1} for ${villain.name}.`],toasts.join(' | '));
+  }finally{ui.notifications.info=was;}
 });

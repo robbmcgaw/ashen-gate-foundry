@@ -42,7 +42,7 @@ import {adoptDock} from './ag-dock-register.mjs';
 import {DOCK_ENTRIES} from './dock-entries.mjs';
 adoptDock(DOCK_ENTRIES); // registers this module's Ashen Gate | Dock entry; does nothing when the Dock is absent
 const ID='ashen-gate-profession-ledger';
-const VERSION='0.52.0';
+const VERSION='0.52.1';
 const MAX_PROFESSION_LEVEL=16;
 /** Called on the GM client whenever a gather or craft chat card offers an XP award. Nothing listens yet:
  * this is the seam for later automation. Payload: {kind, actorId, professionId, professionName, suggested, messageId, ...};
@@ -3088,10 +3088,10 @@ async function openHandoutDialog(roundId){
   try{
     const {dialog,attach}=actionDialog({id:`agl-handout-${roundId}`,title:'Hand out loot',content,buttons:[{action:'close',label:'Close',icon:'fa-solid fa-xmark',default:true}],
       handlers:{'agl-handout-give':data=>openGiveDialog(roundId,data.actor)}});
-    gatherDialogs.set(key,dialog);
     await dialog.render({force:true});attach(dialog);
+    gatherDialogs.set(key,dialog); // only once it rendered: a stale entry would be re-opened (and toast the error again) after every Give
     return dialog;
-  }catch(err){console.error(`[${ID}] hand-out dialog`,err);return null;}
+  }catch(err){gatherDialogs.delete(key);console.error(`[${ID}] hand-out dialog`,err);say('Profession Ledger: Could not open the Hand out loot window. Try again; if it keeps failing, press F12 and look at the console for the reason.',true);return null;}
 }
 /** GM pop-up: pick a material for one character (Add per material). Stays open so several can be added. */
 async function openGiveDialog(roundId,actorId){
@@ -3671,7 +3671,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
    * General Manager is the documented import path. */
   _catalogAdvanced(){
     if(!game.user.isGM)return '';
-    return fold({key:'catalog-import',title:'Advanced: import here, or use General Manager',body:`<p class="agl-sub">General Manager imports recipes, materials and the items recipes make; use it for new content. This import is only for older player-safe Ledger JSON catalogs, and it replaces the previous Ledger catalog. It never creates or changes Items, XP or inventories.</p>
+    return fold({key:'catalog-import',title:'Import recipe catalog…',body:`<p class="agl-sub">General Manager imports recipes, materials and the items recipes make; use it for new content. This import is only for older player-safe Ledger JSON catalogs, and it replaces the previous Ledger catalog. It never creates or changes Items, XP or inventories.</p>
       <div class="ag-btn-group">${fileButton({label:'Import Ledger recipe/material JSON…',accept:'application/json,.json',data:{aglFile:'catalog'}})}</div>`});
   }
   /** 0.40.0 (GM): the recipe facts the catalog list filters, groups and sorts by. Reads Foundry; the rules are in catalog-list.mjs. */
@@ -4824,7 +4824,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
         if(!GATHER_TAB_IDS.includes(id))return;
         if(!await this._leaveNodes())return;
         this._ui.set('gatherTab',this.gatherTab=id);this.view='gathering';this.render();return;}
-      if(action==='help'){await helpDialog('Profession Ledger help',this._help(),{root:this.element,start:game.user.isGM?['<strong>Individual</strong>: pick a character to see professions, materials and recipes.','<strong>Recipe Catalog</strong> lists every recipe; drafts are marked and hidden from players.','<strong>Gathering</strong> &rarr; <strong>Gather</strong> opens a gather for the party.']:['<strong>Individual</strong>: your professions, materials, recipe items to <strong>Learn</strong> and recipes to <strong>Craft</strong>.','<strong>Party</strong>: everyone\'s materials and recipes.','<strong>Recipe Catalog</strong>: the recipes the party has found.']});return;}
+      if(action==='help'){await helpDialog('Profession Ledger Help',this._help(),{root:this.element,start:game.user.isGM?['<strong>Individual</strong>: pick a character to see professions, materials and recipes.','<strong>Recipe Catalog</strong> lists every recipe; drafts are marked and hidden from players.','<strong>Gathering</strong> &rarr; <strong>Gather</strong> opens a gather for the party.']:['<strong>Individual</strong>: your professions, materials, recipe items to <strong>Learn</strong> and recipes to <strong>Craft</strong>.','<strong>Party</strong>: everyone\'s materials and recipes.','<strong>Recipe Catalog</strong>: the recipes the party has found.']});return;}
       // 0.26.0 (PL-13): Cancel discards the GM Setup drafts and stays on GM Setup (the suite convention).
       if(action==='gm-cancel'){if(!game.user.isGM)throw Error('GM only');if(!await this._leaveGmSetup())return;this.baselinePreview=null;this.render();return;}
       if(action==='actor'||action==='open-individual'){if(!myCharacters().some(a=>a.id===id))throw Error('You can only open your own character');this.actorId=id;this.view='individual';this.render();return;}
@@ -5502,7 +5502,7 @@ async function migrateMapping(){
 }
 /** Open Ledger on the Actors directory for both GM and players; idempotent across renders. */
 function addActorDirectoryLauncher(application, renderedElement){
-  mountLauncher(launcherRoot(application,renderedElement),{moduleId:ID,label:'Professions',title:'Profession Ledger',icon:'fa-solid fa-book-open',
+  mountLauncher(launcherRoot(application,renderedElement),{moduleId:ID,label:'Profession Ledger',title:'Profession Ledger',icon:'fa-solid fa-book-open',
     onClick:()=>game.modules.get(ID)?.api?.open(),visible:canOpenLedger()});
 }
 Hooks.on('closeApplicationV2',app=>openLedgerWindows.delete(app));

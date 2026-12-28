@@ -83,7 +83,7 @@ test('HQ-09: Facilities and Decorations are kit sub-tabs; the Facilities list ho
 test('HQ-07: the second importer is demoted to a labelled Advanced fold, with Open General Manager when it can open',()=>{
  const html=facilitiesPanel({},listFacilitiesTab(rows),{importHtml:'<span data-test-import></span>',manager:true});
  assert.ok(!/ag-toolbar__end/.test(html.slice(html.indexOf('<div class="ag-toolbar">'),html.indexOf('ag-toolbar__count'))),'no importer in the toolbar');
- assert.match(html,/<details class="ag-fold" data-ag-fold-key="facility-import"><summary class="ag-fold__summary"><span class="ag-fold__title">Advanced: import here, or use General Manager<\/span><\/summary>.*<span data-test-import><\/span>.*data-action="open-manager"/s);
+ assert.match(html,/<details class="ag-fold" data-ag-fold-key="facility-import"><summary class="ag-fold__summary"><span class="ag-fold__title">Import facilities…<\/span><\/summary>.*<span data-test-import><\/span>.*data-action="open-manager"/s);
  assert.ok(!facilitiesPanel({},listFacilitiesTab(rows),{manager:false}).includes('open-manager'),'no Manager button when Manager is missing');
  assert.match(code,/importHtml:fileButton\(\{label:'Import facility definitions…',accept:'\.json,application\/json'/);
  assert.match(code,/bindFileButtons\(node,async\(\[file\],wrap\)=>.*this\.updateFile\(file\):this\.importFile\(file\)\)/);
