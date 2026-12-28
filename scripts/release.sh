@@ -10,8 +10,20 @@
 # Forge reads module.json from main and downloads the zip from the releases branch (raw.githubusercontent.com, public repo).
 # Never re-release a version: an existing folder is left alone.
 #
-# Usage: scripts/release.sh            (run from the repo root on a clean main)
+# Before anything is built it fetches origin, then refuses (non-zero exit) when local main differs from origin/main, when the local
+# `releases` branch is ahead of or has diverged from origin/releases, or when a tag it would create already exists.
+# The `releases` branch used is origin's (the local one is moved forward to it).
+#
+# Usage: scripts/release.sh [--dry-run]   (run from the repo root on a clean main)
+#   --dry-run: fetch and run the origin checks, list what would be released, then stop without building, tagging or committing.
 set -euo pipefail
+
+dry=0
+case "${1:-}" in
+  "") ;;
+  --dry-run) dry=1 ;;
+  *) echo "usage: scripts/release.sh [--dry-run]" >&2; exit 2 ;;
+esac
 
 root=$(git rev-parse --show-toplevel)
 cd "$root"
@@ -21,16 +33,63 @@ cd "$root"
 dirty="$(git status --porcelain --untracked-files=all | grep -v '^?? ' || true)$(git status --porcelain --untracked-files=all -- modules | grep '^?? ' || true)"
 [ -z "$dirty" ] || { echo "release.sh: working tree not clean:" >&2; echo "$dirty" | head -20 >&2; exit 1; }
 
+git fetch --quiet --tags origin || { echo "release.sh: git fetch origin failed" >&2; exit 1; }
+head=$(git rev-parse HEAD)
+git show-ref --verify --quiet refs/remotes/origin/main || { echo "release.sh: origin/main not found" >&2; exit 1; }
+if [ "$head" != "$(git rev-parse origin/main)" ]; then
+  echo "release.sh: local main is not equal to origin/main (push or pull main first):" >&2
+  echo "  ahead $(git rev-list --count origin/main..main), behind $(git rev-list --count main..origin/main)" >&2
+  exit 1
+fi
+
+# Which commit says what is already released: origin's releases branch, else a local one that was never pushed.
+relref=""
+if git show-ref --verify --quiet refs/remotes/origin/releases; then
+  relref=origin/releases
+  if git show-ref --verify --quiet refs/heads/releases && ! git merge-base --is-ancestor releases origin/releases; then
+    echo "release.sh: local releases has commits that origin/releases lacks (unpushed or diverged); push or reconcile it first" >&2
+    exit 1
+  fi
+elif git show-ref --verify --quiet refs/heads/releases; then
+  relref=releases
+fi
+
+pending=()
+existing=()
+for dir in modules/*/; do
+  id=$(basename "$dir")
+  version=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).version' "$dir/module.json")
+  tag="$id-v$version"
+  if [ -n "$relref" ] && [ -n "$(git ls-tree --name-only "$relref" -- "$tag")" ]; then
+    continue
+  fi
+  pending+=("$tag")
+  if git show-ref --verify --quiet "refs/tags/$tag"; then existing+=("$tag"); fi
+done
+if [ ${#existing[@]} -gt 0 ]; then
+  echo "release.sh: tag(s) already exist but are not on the releases branch; refusing (never re-release a version):" >&2
+  printf '  %s\n' "${existing[@]}" >&2
+  exit 1
+fi
+if [ $dry -eq 1 ]; then
+  echo "Dry run: all checks passed. Would release ${#pending[@]}: ${pending[*]:-nothing}"
+  exit 0
+fi
+
 node scripts/check.mjs
 
-head=$(git rev-parse HEAD)
 wt=$(mktemp -d)
 trap 'git worktree remove --force "$wt" >/dev/null 2>&1 || true; rm -rf "$wt"' EXIT
 
-if git show-ref --verify --quiet refs/heads/releases; then
+if [ "$relref" = origin/releases ]; then
+  if git show-ref --verify --quiet refs/heads/releases; then
+    git branch -f releases origin/releases
+    git worktree add --quiet "$wt" releases
+  else
+    git worktree add --quiet -b releases "$wt" origin/releases
+  fi
+elif [ "$relref" = releases ]; then
   git worktree add --quiet "$wt" releases
-elif git show-ref --verify --quiet refs/remotes/origin/releases; then
-  git worktree add --quiet -b releases "$wt" origin/releases
 else
   git worktree add --quiet --detach "$wt"
   (cd "$wt" && git checkout --quiet --orphan releases && git rm -rq --cached . && git clean -fdxq)
@@ -57,11 +116,7 @@ for dir in modules/*/; do
   mkdir -p "$wt/$tag"
   git archive --format=zip -o "$wt/$tag/$id.zip" "$head:modules/$id" -- . ':(exclude)tests' ':(exclude)test' ':(exclude)qa' ':(exclude)package.json' "${extra[@]}"
   cp "$dir/module.json" "$wt/$tag/module.json"
-  if git show-ref --verify --quiet "refs/tags/$tag"; then
-    echo "  tag $tag already exists; left as is"
-  else
-    git tag "$tag" "$head"
-  fi
+  git tag "$tag" "$head"
   released+=("$tag")
 done
 
