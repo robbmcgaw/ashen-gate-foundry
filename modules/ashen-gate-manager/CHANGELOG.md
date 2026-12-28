@@ -2,6 +2,8 @@
 
 - **Touch sizes (kit 2.8.0).** On a phone or tablet (coarse pointer) buttons, inputs, tabs, row actions and icon buttons now have a 44px target. Mouse devices are unchanged. The same kit change ships in every module.
 
+- **Touch sizes win in every skin.** On a phone or tablet the 44px minimum now also holds with General Manager's Broadsheet, Chrome 98, Hairline, Pane, Slab and Tiles looks, and in Battle Sim's Battle Ledger look and Character Hub's comfortable size, which used to set smaller sizes of their own. The personal control size still scales the result.
+
 - **Wording.** The Help windows read "General Manager Help", "My Appearance Help" and "Default Look Help". The Dock shows "General Manager" and "My Appearance", the names of the windows they open. The content backup is called **Back up content to GitHub…** in the Export tab, its confirmation dialog and Help (it copies Ashen Gate content, not the whole world).
 
 ## 0.121.0 — 2026-12-12

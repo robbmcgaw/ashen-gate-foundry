@@ -755,6 +755,12 @@
   --ag-text-xs: 11px; --ag-text-sm: 12.5px; --ag-text-md: 14px; --ag-text-lg: 17px; --ag-text-xl: 21px;
   --ag-space-1: 4px; --ag-space-2: 8px; --ag-space-3: 12px; --ag-space-4: 16px; --ag-space-5: 24px; --ag-space-6: 32px;
   --ag-control-h: 36px; --ag-control-h-sm: 30px; --ag-icon-btn: 32px; --ag-icon: 14px; --ag-icon-chip: 32px; --ag-slot: 48px; --ag-portrait: 84px; --ag-row-h: 44px; }
+/* Touch (kit 2.8.0): this density sets the size tokens on the window, which beats the kit's :root touch values, so repeat them here. */
+@media (pointer: coarse) {
+  .application.ag-app.agch-app[data-agch-density="comfortable"] {
+    --ag-control-h: max(44px, calc(44px * var(--ag-control-scale))); --ag-control-h-sm: max(44px, calc(44px * var(--ag-control-scale)));
+    --ag-icon-btn: max(44px, calc(44px * var(--ag-control-scale))); --ag-row-h: calc(48px * var(--ag-control-scale)); }
+}
 
 /* 0.34.0: Compact's GM Strain pill carries − and + (no Strain row in Compact). */
 .agch-app .agch-pill--strain .ag-btn { color: var(--ag-text); }

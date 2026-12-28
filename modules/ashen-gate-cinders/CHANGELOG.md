@@ -2,6 +2,8 @@
 
 - **Touch sizes (kit 2.8.0).** On a phone or tablet (coarse pointer) buttons, inputs, tabs, row actions and icon buttons now have a 44px target. Mouse devices are unchanged. The same kit change ships in every module.
 
+- **Touch sizes win in every skin.** On a phone or tablet the 44px minimum now also holds with General Manager's Broadsheet, Chrome 98, Hairline, Pane, Slab and Tiles looks, and in Battle Sim's Battle Ledger look and Character Hub's comfortable size, which used to set smaller sizes of their own. The personal control size still scales the result.
+
 - **Every Strain change shows a message.** Add, Remove, Set, a Push and a rest all show "Strain 4 → 6 for <name>." on the GM's screen (or that Strain stayed where it was), so a tap on a phone is never a guess.
 
 - **Wording.** The Help window is titled "Cinders Help" (capital H), the same form in every module.

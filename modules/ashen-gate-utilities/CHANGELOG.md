@@ -2,6 +2,8 @@
 
 - **Touch sizes (kit 2.8.0).** On a phone or tablet (coarse pointer) buttons, inputs, tabs, row actions and icon buttons now have a 44px target. Mouse devices are unchanged. The same kit change ships in every module.
 
+- **Touch sizes win in every skin.** On a phone or tablet the 44px minimum now also holds with General Manager's Broadsheet, Chrome 98, Hairline, Pane, Slab and Tiles looks, and in Battle Sim's Battle Ledger look and Character Hub's comfortable size, which used to set smaller sizes of their own. The personal control size still scales the result.
+
 - **Closing the roll dialog is not an error.** A player who cancels the dnd5e roll dialog from the Rolls tab no longer gets a red "Native roll cancelled." message; nothing is counted and nothing is shown.
 
 - **Wording.** The header button reads "My Appearance", the name of General Manager's window (it said "Appearance").
