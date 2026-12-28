@@ -761,3 +761,19 @@ test('0.41.1: the node editor shows the quiet permission line only when a materi
  const gmOnly=matDoc('MAT-TG-B4','[TEST] Secret Moss',{},{visibility:'gm'});
  await withWorld([gmOnly],async()=>{const h=await editor(['MAT-TG-B4']);assert.ok(!h.includes(LINE));assert.match(h,/Unreleased/);app.nodeDraft=null;});
 });
+
+test('0.52.1: when the Hand out loot window cannot be built, the GM sees an error toast (not only the console)',async()=>{
+ game.user=gm;chats.length=0;dialogs.length=0;errors.length=0;_test.setExoticRoll(noRoll);
+ Object.assign(app.gather,{source:'adhoc',professions:['fishing'],tiers:[1],dc:'10',label:''});
+ await app._click('gather-start');
+ const round=_test.openRound();
+ _test.recordRoll(round.id,{actorId:'gus',total:14});
+ const W=foundry.applications.api.DialogV2,orig=W.prototype.render,log=console.error;
+ W.prototype.render=()=>{throw Error('boom');};console.error=()=>{};
+ try{
+  await app._click('gather-reveal',round.id);
+  const out=await _test.openHandoutDialog(round.id);
+  assert.equal(out,null);
+  assert.ok(errors.some(e=>/Could not open the Hand out loot window/.test(e)),JSON.stringify(errors));
+ }finally{W.prototype.render=orig;console.error=log;_test.cancelRound(round.id);}
+});

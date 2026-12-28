@@ -3091,7 +3091,7 @@ async function openHandoutDialog(roundId){
     gatherDialogs.set(key,dialog);
     await dialog.render({force:true});attach(dialog);
     return dialog;
-  }catch(err){console.error(`[${ID}] hand-out dialog`,err);return null;}
+  }catch(err){console.error(`[${ID}] hand-out dialog`,err);say('Profession Ledger: Could not open the Hand out loot window. Try again; if it keeps failing, press F12 and look at the console for the reason.',true);return null;}
 }
 /** GM pop-up: pick a material for one character (Add per material). Stays open so several can be added. */
 async function openGiveDialog(roundId,actorId){
