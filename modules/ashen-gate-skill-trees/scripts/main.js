@@ -791,8 +791,11 @@ async function handleUnlockRequest(message,senderId){
     reply(true,`${node.name} unlocked for ${actor.name}.`);
   }catch(error){reply(false,String(error?.message??error));}
 }
+const NO_GM_MESSAGE='A GM must be logged in to unlock perks (the GM client adds the perk to the sheet).';
+/** A player's unlock needs a GM client to add the perk, so check it before asking the player to confirm (0.30.1). */
+function assertGMOnline(){if(!game.users?.activeGM)throw Error(NO_GM_MESSAGE);}
 function requestUnlock(actor,treeId,nodeId){
-  if(!game.users?.activeGM)return Promise.reject(Error('A GM must be logged in to unlock perks (the GM client adds the perk to the sheet).'));
+  if(!game.users?.activeGM)return Promise.reject(Error(NO_GM_MESSAGE));
   const requestId=foundry.utils.randomID(16);
   return new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>{pendingRequests.delete(requestId);reject(Error('No answer from the GM client. Check that a GM is connected and try again.'));},20000);
@@ -1724,6 +1727,7 @@ class SkillTreeApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const ok=publicAvailability(this.tree,readProgress(actor,this.tree),n?.id,{level:professionLevel(actor,this.tree),siblings:walletSiblings(actor,this.tree),
       access:await accessCheck(actor,this.tree),accessLabel:proficiencyLabel});
     if(!ok.ok)throw Error(ok.reason);
+    assertGMOnline();
     if(!await confirm(`Spend ${plural(n.cost??1,'point')} to unlock ${n.name} for ${actor.name}?\nThe perk is added to the character sheet. Only the GM can undo it.`,{title:'Unlock this perk?',yes:'Unlock perk'}))return;
     const result=await requestUnlock(actor,this.tree.id,n.id);
     notify(result.message);
@@ -2104,6 +2108,7 @@ async function embedUnlock(actor,treeId,nodeId){
   if(!actor.isOwner)throw Error('You do not own the selected character');
   const n=stored.nodes.find(x=>x.id===nodeId);
   const ok=publicAvailability(stored,readProgress(actor,stored),n?.id,{level,siblings:walletSiblings(actor,stored),access:await accessCheck(actor,stored),accessLabel:proficiencyLabel});if(!ok.ok)throw Error(ok.reason);
+  assertGMOnline();
   if(!await confirm(`Spend ${plural(n.cost??1,'point')} to unlock ${n.name} for ${actor.name}?\nThe perk is added to the character sheet. Only the GM can undo it.`,{title:'Unlock this perk?',yes:'Unlock perk'}))return null;
   const result=await requestUnlock(actor,stored.id,n.id);
   return result.message;

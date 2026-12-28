@@ -94,3 +94,19 @@ test('player request for an unreleased perk gets the actionable sentence',async(
     assert.equal(res.message,'The GM has not released this perk to players yet.');
   }finally{item.ownership.default=2;item.testUserPermission=was;}
 });
+
+test('0.30.1: a player unlocking from the card with no GM online is told before the confirm opens, not after it',async()=>{
+  game.user=gm;await api.publish();game.user=owner;notes.length=0;emitted.length=0;
+  const D=foundry.applications.api.DialogV2,was=D.confirm;let asked=0;
+  D.confirm=async(...a)=>{asked++;return was(...a);};
+  game.users.activeGM=null;
+  try{
+    const el=fakeElement();const view=api.embed.mount(el,{actorId:'hero'});
+    await click(el,{agstEmbed:'unlock',tree:'TP-PROF',node:'P2'});
+    const err=notes.find(([k])=>k==='error');
+    assert.ok(err,JSON.stringify(notes));assert.match(err[1],/A GM must be logged in/);
+    assert.equal(asked,0,'the "Unlock this perk?" dialog never opened');
+    assert.equal(emitted.length,0);
+    view.unmount();
+  }finally{game.users.activeGM=gm;game.user=gm;D.confirm=was;}
+});
