@@ -30,6 +30,18 @@ export function trayHTML(rows, {auto = false, gm = true} = {}) {
     + `<footer class="ag-footer">${button('fx-clear', 'Clear finished', {kind: 'ghost', disabled: !rows.some(r => r.state !== 'pending')})}<span class="ag-footer__status" role="status"></span>${button('fx-all', n ? `Apply all (${n})` : 'Apply all', {kind: 'primary', disabled: !n || !gm})}</footer></div>`;
 }
 
+/**
+ * "Apply all" (pure apart from `act`): tries every pending row that can be applied and says what happened. Rows that cannot be applied from here
+ * (immune, or waiting on a decision) are skipped and stay in the tray; a row whose apply throws stays pending with its note and counts as failed.
+ */
+export async function applyAllRows(pending, act = trayAction) {
+  const todo = pending.filter(r => r.apply), skipped = pending.length - todo.length;
+  let applied = 0, failed = 0;
+  for (const r of todo) { try { await act('apply', r.id); applied++; } catch { failed++; /* the row keeps its note */ } }
+  if (!applied && !skipped && !failed) return 'Nothing to apply.';
+  return [`Applied ${applied}.`, skipped ? `Skipped ${skipped} (needs your decision).` : '', failed ? `Failed ${failed} (see the note on the row).` : ''].filter(Boolean).join(' ');
+}
+
 let Cls = null, instance = null;
 export function trayClass() {
   if (Cls) return Cls;
@@ -57,7 +69,7 @@ export function trayClass() {
         if (a === 'fx-apply') await this.run('apply', id);
         else if (a === 'fx-override') await this.run('override', id);
         else if (a === 'fx-refuse') await this.run('dismiss', id);
-        else if (a === 'fx-all') { for (const r of queue.pending().filter(x => x.apply)) { try { await trayAction('apply', r.id); } catch { /* the row keeps its note */ } } await this.render(); }
+        else if (a === 'fx-all') { const note = await applyAllRows(queue.pending()); await this.render(); this.say(note); }
         else if (a === 'fx-clear') { queue.clearDone(); if (queue.list().length) await this.render(); else await this.close(); }
         else if (a === 'fx-help') infoDialog('Combat Rolls Help', '<h3>Effects to apply</h3><ul><li>Each row is one effect on one target, proposed after a hit or a failed save.</li><li><em>Apply</em> creates the effect; <em>Refuse</em> drops it.</li><li>An immune target is skipped; <em>Apply anyway</em> overrides that.</li><li><em>Apply effects automatically from Combat Rolls</em> in the options skips this step for rows that pass every check.</li></ul>');
       });

@@ -171,3 +171,13 @@ test('Don\'t ask again is session-only: memory, never a saved setting', async ()
 test('the shared rules files are untouched and effects files stay out of the shared pure set', () => {
   assert.doesNotMatch(readFileSync(new URL('../scripts/effects-core.mjs', import.meta.url), 'utf8'), /\bgame\.|\bCONFIG\b|\bHooks\b|getFlag\(/);
 });
+test('0.11.1: "Apply all" says how many rows were applied, skipped and failed', async () => {
+  const T = await import('../scripts/effects-tray.mjs');
+  const calls = [], act = async (a, id) => { calls.push([a, id]); if (id === 'bad') throw Error('no token'); };
+  const rows = [{id: 'a', apply: true}, {id: 'b', apply: true}, {id: 'bad', apply: true}, {id: 'imm', apply: false}];
+  assert.equal(await T.applyAllRows(rows, act), 'Applied 2. Skipped 1 (needs your decision). Failed 1 (see the note on the row).');
+  assert.deepEqual(calls.map(c => c[1]), ['a', 'b', 'bad'], 'a row that cannot be applied is never tried');
+  assert.equal(await T.applyAllRows([{id: 'a', apply: true}], act), 'Applied 1.');
+  assert.equal(await T.applyAllRows([], act), 'Nothing to apply.');
+  assert.equal(await T.applyAllRows([{id: 'imm', apply: false}], act), 'Applied 0. Skipped 1 (needs your decision).');
+});

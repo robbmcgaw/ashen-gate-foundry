@@ -2,6 +2,8 @@
 
 - **Touch sizes (kit 2.8.0).** On a phone or tablet (coarse pointer) buttons, inputs, tabs, row actions and icon buttons now have a 44px target. Mouse devices are unchanged. The same kit change ships in every module.
 
+- **"Apply all" says what happened.** After pressing Apply all in the effects tray, the footer tells you how many effects were applied, skipped (they need your decision) and failed (the row keeps its note).
+
 ## 0.11.0 — 2026-12-12
 
 - **Help is easier to find your way around.** Each topic is a fold you can open or close, the topics for the tab you are on open by themselves, and a **Search help** box at the top shows only the topics that mention what you type (shared kit 2.7.0).
