@@ -181,3 +181,17 @@ test('0.11.1: "Apply all" says how many rows were applied, skipped and failed', 
   assert.equal(await T.applyAllRows([], act), 'Nothing to apply.');
   assert.equal(await T.applyAllRows([{id: 'imm', apply: false}], act), 'Applied 0. Skipped 1 (needs your decision).');
 });
+test('the tray\'s Apply all button is wired: it applies the pending rows, re-renders and reports in the footer', async () => {
+  const T = await import('../scripts/effects-tray.mjs');
+  E.queue.clear(); game.user = gm; addTarget('Scene.s.Token.g');
+  E.queue.add(E.deriveRows(attackMsg())[0]);
+  const before = created.length, win = new (T.trayClass())();
+  const status = {textContent: ''}; win.element = {querySelector: sel => (sel === '.ag-footer__status' ? status : null)};
+  const btn = {dataset: {action: 'fx-all'}, addEventListener(_e, fn) { this.fn = fn; }};
+  win.bind({querySelectorAll: sel => (sel === '[data-action]' ? [btn] : [])});
+  await btn.fn();
+  assert.equal(created.length, before + 1, 'the effect was created on the target');
+  assert.equal(status.textContent, 'Applied 1.');
+  assert.equal(win.rendered, true, 'the window re-rendered');
+  assert.equal(E.queue.pending().length, 0, 'the row left the pending list');
+});
