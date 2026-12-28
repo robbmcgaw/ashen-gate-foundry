@@ -8,6 +8,8 @@ export const STRAIN_SETTING='strainConfig';
 export const STRAIN_HOOK='ashenGateStrain.changed';
 const CONFIG_ROW={id:'STRAIN-CONFIG',name:'Strain config'};
 
+/** The plain sentence for one Strain change: "Strain 4 → 6 for Ash.", or that nothing changed. */
+export const strainToast=(actor,{from,to,changed})=>changed?`Strain ${from} → ${to} for ${actor.name}.`:`Strain for ${actor.name} stays at ${to}.`;
 export function createStrain({module,onConfigChange=()=>{},recoveryBonus=()=>0,blocked=()=>null}){
   const config=()=>normalizeConfig(game.settings.get(module,STRAIN_SETTING));
   const readState=actor=>normalizeState(actor?.flags?.[STRAIN_SCOPE]?.state);
@@ -35,6 +37,8 @@ export function createStrain({module,onConfigChange=()=>{},recoveryBonus=()=>0,b
       // One update writes the value and its history entry together: the change is saved whole or not at all.
       // setFlag only accepts active module ids, so the own-scope flag is written with a plain update.
       if(result.changed)await actor.update({[`flags.${STRAIN_SCOPE}.state`]:state});
+      // Every Strain change on the GM's client says what happened (0.20.1); a repeated operation (same opId) says nothing.
+      if(!result.duplicate)try{ui.notifications?.info?.(strainToast(actor,result));}catch{/* a toast never blocks the change */}
       return result;
     });
   }

@@ -2,6 +2,8 @@
 
 - **Touch sizes (kit 2.8.0).** On a phone or tablet (coarse pointer) buttons, inputs, tabs, row actions and icon buttons now have a 44px target. Mouse devices are unchanged. The same kit change ships in every module.
 
+- **Every Strain change shows a message.** Add, Remove, Set, a Push and a rest all show "Strain 4 → 6 for <name>." on the GM's screen (or that Strain stayed where it was), so a tap on a phone is never a guess.
+
 ## 0.20.0 — 2026-12-06
 
 - **Help is easier to find your way around.** Each topic is a fold you can open or close, the topics for the tab you are on open by themselves, a short **Getting started** comes first, and a **Search help** box at the top shows only the topics that mention what you type (shared kit 2.7.0).

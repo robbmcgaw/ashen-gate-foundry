@@ -258,3 +258,21 @@ test('the window opens at the kit size: Comfortable is 1.2x, Compact unchanged; 
   assert.equal((await (await reopen(null))._prepareContext({})).version,'9.9.9-test');
   delete game.modules.get(MOD).version;globalThis.document=prevDoc;globalThis.innerWidth=prevW;globalThis.innerHeight=prevH;
 });
+test('0.20.1: every Strain change gives the GM a toast with the old and new value; a repeat of the same operation stays quiet',async()=>{
+  game.user=gm;const toasts=[],was=ui.notifications.info;ui.notifications.info=m=>toasts.push(m);
+  try{
+    const start=strain.get(villain).value;
+    const src={source:{module:'ashen-gate-test',kind:'gm'},reason:'[TEST] toast'};
+    await strain.add(villain,2,src);
+    await strain.remove(villain,1,src);
+    await strain.set(villain,start,src);
+    await strain.set(villain,start,src); // already there: nothing changes
+    await strain.add(villain,1,{...src,opId:'toast-op'});await strain.add(villain,1,{...src,opId:'toast-op'});
+    assert.deepEqual(toasts,[
+      `Strain ${start} → ${start+2} for ${villain.name}.`,
+      `Strain ${start+2} → ${start+1} for ${villain.name}.`,
+      `Strain ${start+1} → ${start} for ${villain.name}.`,
+      `Strain for ${villain.name} stays at ${start}.`,
+      `Strain ${start} → ${start+1} for ${villain.name}.`],toasts.join(' | '));
+  }finally{ui.notifications.info=was;}
+});
