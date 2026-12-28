@@ -4,6 +4,8 @@
 
 - **Wording.** The Help window is titled "Battle Sim Help" (capital H), the same form in every module.
 
+- **Disabled buttons say why.** Before a run, the Results footer says "Run a simulation first…" beside Copy, Download and Post (and in their tooltips). When Run is blocked, the reason also shows on the Setup tab and in Run's tooltip. Wording: **Save Changes** (was Save setup) and **Post summary to chat…** (was Post summary to chat (GM only)…).
+
 ## 0.12.0 — 2026-12-06
 
 - **Help is easier to find your way around.** Each topic is a fold you can open or close, the topics for the tab you are on open by themselves, and a **Search help** box at the top shows only the topics that mention what you type (shared kit 2.7.0).

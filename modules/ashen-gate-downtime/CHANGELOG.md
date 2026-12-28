@@ -4,6 +4,8 @@
 
 - **Wording.** The Help window is titled "Downtime Help" (capital H), the same form in every module.
 
+- **Submit to GM says why it is disabled.** With an empty plan the footer reads "Add an activity first.", and with a locked plan "The GM has locked your plan.", beside the button and in its tooltip.
+
 ## 0.8.0 — 2026-12-06
 
 - **Help is easier to find your way around.** Each topic is a fold you can open or close, the topics for the tab you are on open by themselves, and a **Search help** box at the top shows only the topics that mention what you type (shared kit 2.7.0).

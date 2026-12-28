@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {decideSkin, skinStatusText, registerSkinSetting, readUseDefault, readManagerSkin, applySkinAttribute, watchManagerSkin, SKIN, USE_DEFAULT_SETTING, MANAGER_DEFAULT_SKIN} from '../scripts/skin.mjs';
-import {windowHtml, runHtml, sideScores, objectiveRows, verdictHtml, ledgersHtml, matchMvp, setupHtml} from '../scripts/view.mjs';
+import {windowHtml, runHtml, sideScores, objectiveRows, verdictHtml, ledgersHtml, matchMvp, setupHtml, POST_SUMMARY_LABEL} from '../scripts/view.mjs';
 import {normalizeSetup} from '../scripts/plan.mjs';
 import {MODULE_ID, VERSION} from '../scripts/constants.mjs';
 import {creature, fakeWorld, setupFor} from './fake-world.mjs';
@@ -228,7 +228,7 @@ test('Results: verdict with Match MVP (damage only), banners winner first, a sta
   assert.match(ledger, /data-label="Hit\/Miss">\d+\/\d+</);
   const full = windowHtml(ctx({tab: 'results', report}));
   assert.match(full, /<div class="bsim-kit-only"><p class="ag-notice/, 'the default look keeps its result notice, banners and tables');
-  assert.match(full, /<th scope="row">\[TEST\] Bran<\/th>/); assert.match(full, /Post summary to chat \(GM only\)…/);
+  assert.match(full, /<th scope="row">\[TEST\] Bran<\/th>/); assert.ok(full.includes(POST_SUMMARY_LABEL));
 });
 
 test('Setup: an Appearance sub-tab with the setting, an Applies now badge and a status line; it works without a sim scene', () => {
