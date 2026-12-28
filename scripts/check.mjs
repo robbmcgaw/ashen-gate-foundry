@@ -2,7 +2,7 @@
 //   - module.json is valid and its manifest/download URLs match its id and version
 //   - CHANGELOG.md starts with this version, and any hard-coded VERSION/BUILD_VERSION constant matches it
 //   - a module stylesheet's relative url(...) files exist, and a font folder carries its OFL licence text
-//   - every runtime script parses
+//   - every runtime script parses, and its relative imports resolve to a file that exports each named import (scripts/link-rules.mjs)
 //   - styles/ag-ui.css is listed first and identical in every module; shared helpers (ag-launchers.mjs,
 //     ag-dialogs.mjs, ag-html.mjs, ag-item-drop.mjs) are identical wherever they ship; so are the shared pure rules
 //     (ag-rules-conditions/contracts/multiattack.mjs and tests/ag-rules.test.mjs), which must also mention no Foundry global
@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { runUiLint } from './ui-lint.mjs';
 import { locationsVersionCompare, relationshipProblems } from './version-rules.mjs';
 import { ownLookProblems } from './appearance-rules.mjs';
+import { linkProblems } from './link-rules.mjs';
 
 const RAW_URL = 'https://raw.githubusercontent.com/robbmcgaw/ashen-gate-foundry';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -100,6 +101,9 @@ for (const id of ids) {
     if (r.status !== 0) fail(id, `syntax error in ${path.relative(dir, file)}\n${r.stderr}`);
   }
 
+  // Every relative import resolves to a file and every named import is an export of it (else Foundry fails to load the module).
+  for (const file of runtime) for (const problem of linkProblems(file, fs.readFileSync(file, 'utf8'))) fail(id, `${path.relative(dir, file)}: ${problem}`);
+
   // A hard-coded VERSION / BUILD_VERSION constant (shown in headers and logs) must match module.json.
   for (const file of runtime.filter(f => !/[\\/](tests?|vendor)[\\/]/.test(f))) {
     for (const [, name, found] of fs.readFileSync(file, 'utf8').matchAll(/\bconst\s+((?:BUILD_)?VERSION)\s*=\s*['"](\d+\.\d+\.\d+)['"]/g)) {
@@ -149,6 +153,9 @@ if (!wanted.length) {
   const ar = spawnSync(process.execPath, ['--test', path.join(root, 'scripts/appearance-rules.test.mjs')], { cwd: root, encoding: 'utf8' });
   console.log(`appearance rules: ${(ar.stdout.match(/^# (pass|fail) \d+$/gm) ?? []).join(', ')}`);
   if (ar.status !== 0) fail('appearance-rules', `tests failed\n${ar.stdout.split('\n').filter(x => /^not ok/.test(x)).join('\n')}`);
+  const lr = spawnSync(process.execPath, ['--test', path.join(root, 'scripts/link-rules.test.mjs')], { cwd: root, encoding: 'utf8' });
+  console.log(`link rules: ${(lr.stdout.match(/^# (pass|fail) \d+$/gm) ?? []).join(', ')}`);
+  if (lr.status !== 0) fail('link-rules', `tests failed\n${lr.stdout.split('\n').filter(x => /^not ok/.test(x)).join('\n')}`);
   const l = spawnSync(process.execPath, ['--test', path.join(root, 'scripts/ui-lint.test.mjs')], { cwd: root, encoding: 'utf8' });
   console.log(`ui lint rules: ${(l.stdout.match(/^# (pass|fail) \d+$/gm) ?? []).join(', ')}`);
   if (l.status !== 0) fail('ui-lint', `tests failed\n${l.stdout.split('\n').filter(x => /^not ok/.test(x)).join('\n')}`);
