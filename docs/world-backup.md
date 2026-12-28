@@ -1,6 +1,6 @@
 # World backup to GitHub (General Manager 0.102.0)
 
-General Manager, Items > Export > **Back up world now…** (GM only). It writes the GM's current state to a branch of a **private** repository (default branch `world-backup`) in one commit, so it can be read from GitHub without pasting exports. Settings (repository, branch, write token) are in GM Setup > General > World backup; the token stays on the GM's browser. A public repository or the repository's default branch is refused before anything is sent. Unticked types are not written and their earlier file stays on the branch.
+General Manager, Items > Export > **Back up content to GitHub…** (GM only). It writes the GM's current state to a branch of a **private** repository (default branch `world-backup`) in one commit, so it can be read from GitHub without pasting exports. Settings (repository, branch, write token) are in GM Setup > General > World backup; the token stays on the GM's browser. A public repository or the repository's default branch is refused before anything is sent. Unticked types are not written and their earlier file stays on the branch.
 
 ## Files (all under `world-backup/`)
 

@@ -14,6 +14,8 @@
 
 - **A failed Hand out loot window is forgotten.** When the window could not open, the Ledger kept it and tried to open it again, with the same error message, after every Give. It is now kept only once it has opened.
 
+- **Wording.** The old catalog importer fold is called "Import recipe catalog…" (it was "Advanced: import here, or use General Manager"), like Quest Log's "Import quests…".
+
 ## 0.52.0 — 2026-12-12
 
 - **Help is easier to find your way around.** Each topic is a fold you can open or close, the topics for the tab you are on open by themselves, a short **Getting started** comes first, and a **Search help** box at the top shows only the topics that mention what you type (shared kit 2.7.0).

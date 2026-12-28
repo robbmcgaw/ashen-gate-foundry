@@ -7,7 +7,7 @@ Taken by the Studio session while Robb was away, under his standing instruction 
 - **CH-06:** the Hub keeps its built-in light/dark and density choice when Manager is absent (shipped in Hub 0.31.0).
 - **CH-05:** keep the name "Compact".
 - **HQ-02:** move Create Missing Player Rooms and Set Rank out of GM Setup into a management tab. GM Setup is settings only.
-- **Second importers (PL-05 Ledger, HQ-07 Headquarters, QL-13 Quest Log):** keep them, demoted to a secondary place labelled "Advanced: import here, or use General Manager". General Manager is the documented primary path. No removal.
+- **Second importers (PL-05 Ledger, HQ-07 Headquarters, QL-13 Quest Log):** keep them, demoted to a closed fold at the end of the tab, named for what it imports (2026-12: "Import recipe catalog…", "Import facilities…", "Import quests…"; it was "Advanced: import here, or use General Manager"). General Manager is the documented primary path. No removal.
 - **UT-07:** the stash toggle becomes a read-only status badge that links to GM Setup. Revoke stays as an action with a confirmation.
 - **FR-08:** use "Faction" everywhere, not "Organization".
 - **QL-08:** one name, "Quest Log" (module title, tab, launcher, docs). Keep the module id.

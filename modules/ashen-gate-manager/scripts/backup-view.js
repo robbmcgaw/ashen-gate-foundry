@@ -1,5 +1,5 @@
 /**
- * Back up world to GitHub (0.86.0; GitHub only again since 0.120.0): the HTML text of the GM Setup settings section, the Export-tab action section and the
+ * Back up content to GitHub (0.86.0; GitHub only again since 0.120.0): the HTML text of the GM Setup settings section, the Export-tab action section and the
  * confirmation dialog's fields (0.87.0: one tick box per type), so the Node suite can check what the GM is told. The token field never carries a value, and a saved
  * token is only ever shown masked.
  */
@@ -70,7 +70,7 @@ export function typeLabel(t) {
 }
 
 /**
- * The fields of the "Back up world to GitHub" confirmation (a form dialog: Cancel on the left, Back up on the right).
+ * The fields of the "Back up content to GitHub" confirmation (a form dialog: Cancel on the left, Back up on the right).
  * plan: collectBackup result for every type; target: {repo, branch}; selection: ticked type ids (the remembered choice).
  */
 export function confirmFields(plan, target, selection = []) {

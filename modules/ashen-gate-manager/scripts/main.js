@@ -2024,7 +2024,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
       this.errors=[`${message} Enable or update it.`];
       this.importReports=pushReport(this.importReports,buildBlockedReport({file:fileLabel,module:spec.label,message}));
       await this.render();return;}
-    const yes=auto || await confirmDialog(`${rows.length} ${plural(spec.kind.toLowerCase(), 'record')} will be passed to ${spec.label}, which stores and owns them.\n${updatesExisting(kind,api)&&this.updateExisting?(kind==='factions'?'Factions and deities already in the world have their definitions replaced from the file (Renown saves a snapshot of the old ones first); standings, claims, requests, choices and what the party learned are kept. Definitions you edited in Renown since their last import are kept as they are.':'Records already in the world are replaced; their progress and state are kept.'):'Records already in the world are kept as they are.'} Make a safety copy first (Items > Export > Back up world now…).`,
+    const yes=auto || await confirmDialog(`${rows.length} ${plural(spec.kind.toLowerCase(), 'record')} will be passed to ${spec.label}, which stores and owns them.\n${updatesExisting(kind,api)&&this.updateExisting?(kind==='factions'?'Factions and deities already in the world have their definitions replaced from the file (Renown saves a snapshot of the old ones first); standings, claims, requests, choices and what the party learned are kept. Definitions you edited in Renown since their last import are kept as they are.':'Records already in the world are replaced; their progress and state are kept.'):'Records already in the world are kept as they are.'} Make a safety copy first (Items > Export > Back up content to GitHub…).`,
       {title:`Import into ${spec.label}?`,yes:'Import'});
     if(!yes)return;
     this.applyRan=true;
@@ -3089,7 +3089,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     const docRows=targetRows.filter(r=>r.kind!=='Location'&&r.kind!=='Route'&&!isShopRecord({entity_type:r.kind}));
     const actorUpdates=docRows.filter(r=>r.kind==='Actor'&&r.action==='update');
     const wantsScriptMacros=targetRows.some(r=>this.pkg.records.find(rec=>rec.id===r.id)?.foundry?.document_type==='Macro' && this.pkg.records.find(rec=>rec.id===r.id)?.foundry?.data?.type==='script');
-    const decision = auto || await confirmDialog(`${plural(docRows.length, 'document')}${locRows.length?` and ${plural(locRows.length, 'location')} (passed to Codex, after the documents)`:''}${routeRows.length?` and ${plural(routeRows.length, 'route')} (passed to Codex, after the locations)`:''}${shopRows.length?` and ${plural(shopRows.length, 'shop, service or merchant list', 'shops, services or merchant lists')} (passed to Utilities, after the Items)`:''} will be created or updated in this world.${cycleNotice?`\n${cycleNotice}`:''}\nMake a safety copy first (Items > Export > Back up world now…). If anything fails part way, the changes already made stay.\nActors: ${actorUpdates.length?`${plural(actorUpdates.length, 'existing Actor')} will have their definition updated (you confirm this separately next).`:'only new NPC/character definitions; existing Actors are not changed.'} HP, XP, level, conditions and player items are never replaced.${wantsScriptMacros?' Warning: this import installs untrusted Script Macro source as GM-only, but never runs it.':''}\n${this.uploadZipArtwork&&this.zipMedia.size?`${this.zipMedia.size} bundled assets may be uploaded to the current world before importing documents.`:'ZIP artwork will not be uploaded. If actor images reference missing world paths, upload them manually.'}`,
+    const decision = auto || await confirmDialog(`${plural(docRows.length, 'document')}${locRows.length?` and ${plural(locRows.length, 'location')} (passed to Codex, after the documents)`:''}${routeRows.length?` and ${plural(routeRows.length, 'route')} (passed to Codex, after the locations)`:''}${shopRows.length?` and ${plural(shopRows.length, 'shop, service or merchant list', 'shops, services or merchant lists')} (passed to Utilities, after the Items)`:''} will be created or updated in this world.${cycleNotice?`\n${cycleNotice}`:''}\nMake a safety copy first (Items > Export > Back up content to GitHub…). If anything fails part way, the changes already made stay.\nActors: ${actorUpdates.length?`${plural(actorUpdates.length, 'existing Actor')} will have their definition updated (you confirm this separately next).`:'only new NPC/character definitions; existing Actors are not changed.'} HP, XP, level, conditions and player items are never replaced.${wantsScriptMacros?' Warning: this import installs untrusted Script Macro source as GM-only, but never runs it.':''}\n${this.uploadZipArtwork&&this.zipMedia.size?`${this.zipMedia.size} bundled assets may be uploaded to the current world before importing documents.`:'ZIP artwork will not be uploaded. If actor images reference missing world paths, upload them manually.'}`,
       {title:'Apply this import to the world?',yes:'Import'});
     if (!decision) return;
     if (actorUpdates.length && !auto) {
@@ -3356,7 +3356,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
     const verb=`${action[0].toUpperCase()}${action.slice(1)}`;
     // Archive and delete use the kit danger confirm (Cancel is the default); restore is a plain confirm.
     const first=await (action==='restore'?confirmDialog:confirmDanger)(`${plural(accepted.length, 'managed world document')} will be ${action}d.${warning}
-Existing Actor items, player progress and unmanaged content are not changed. A JSON snapshot downloads first.${action==='delete'?'\nThis deletes permanently. Only archived documents that nothing refers to can be deleted. Make a safety copy first (Items > Export > Back up world now…).':''}`,
+Existing Actor items, player progress and unmanaged content are not changed. A JSON snapshot downloads first.${action==='delete'?'\nThis deletes permanently. Only archived documents that nothing refers to can be deleted. Make a safety copy first (Items > Export > Back up content to GitHub…).':''}`,
       {title:`${verb} managed content?`,yes:action==='delete'?'Continue':`${verb} ${plural(accepted.length, 'record')}`});
     if(!first)return;
     if(action==='delete') {
@@ -3977,7 +3977,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
     }
     await this.render();
   }
-  // ---------- Back up world to GitHub (0.86.0; GitHub only again since 0.120.0) ----------
+  // ---------- Back up content to GitHub (0.86.0; GitHub only again since 0.120.0) ----------
   // The write token lives in a client-scope setting and is read only inside world-backup.js; this window never holds it beyond what the GM types.
   #backupSettingsHtml() {
     if(!game.user?.isGM)return '';
@@ -3997,7 +3997,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
     const r=await backup.clearBackupToken(game.user,{store:this.#ghStore()});
     this.setupMessage=r.message;toast(r.message,!r.ok);await this.render();
   }
-  /** Back up world now…: gather, confirm (what is sent, where), then one commit. Nothing in the world is written. */
+  /** Back up content to GitHub…: gather, confirm (what is sent, where), then one commit. Nothing in the world is written. */
   async #backupRun() {
     const store=this.#ghStore();
     const say=(tone,text,url=null)=>{this.backupMessage={tone,text,url};toast(text,tone==='danger');};

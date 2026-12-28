@@ -8,6 +8,8 @@
 
 - **Wording.** The Help window is titled "Headquarters Help" (capital H), the same form in every module.
 
+- **Wording.** The importer fold is called "Import facilities…" (it was "Advanced: import here, or use General Manager"), like Quest Log's "Import quests…".
+
 ## 0.22.0 — 2026-12-12
 
 - **Help is easier to find your way around.** Each topic is a fold you can open or close, the topics for the tab you are on open by themselves, a short **Getting started** comes first, and a **Search help** box at the top shows only the topics that mention what you type (shared kit 2.7.0).

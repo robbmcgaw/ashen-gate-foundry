@@ -16,7 +16,7 @@ Battle Sim plays a fight out on a **sim scene** with real dnd5e rolls. Tokens mo
 
 - **Setup**: Scene (copy, mark, baseline, reset), Sides (the disposition-to-side table, side names, death saves, defaults), Creatures (follow the disposition, pick a side or sit out, per-creature overrides, Add creature…), Rules, Appearance (see below).
 - **Run**: a view switch (**Ladder**, **Armies**, **Table**) and a speed switch (**1x**, **3x**, **10x**, **Instant**), both kept per user on this device and changeable mid-fight, then Pause, Step and Stop. Every view has the round, whose turn it is, a Now acting / Last action strip, each creature's hit points, AC, initiative and conditions as text, and an objectives row. The running log is at the bottom, latest first, and collapses (**Hide log** / **Show log**); open "Why" on a line to see the choice.
-- **Results**: a banner per side (winner first), the per-creature tables, Skipped actions, Writes to real actors, **Copy summary**, **Copy full report**, **Download report**, **Post summary to chat (GM only)…**.
+- **Results**: a banner per side (winner first), the per-creature tables, Skipped actions, Writes to real actors, **Copy summary**, **Copy full report**, **Download report**, **Post summary to chat…**.
 
 ## The Battle Ledger look
 
@@ -210,5 +210,5 @@ Batch runs, legendary and lair actions, summons, repeat saves and other effect r
 2. View a live scene that has a few tokens. Open Battle Sim → Setup → Scene → **Make a test copy of this scene…**. You land on "[Sim] name"; the original is unchanged.
 3. Setup → Creatures: put tokens on a side (the Sides table already maps token dispositions: Friendly is Side A, Hostile is Side B) or let them sit out. Use **Add creature…** for an actor that has no token.
 4. Run → **Run simulation**. At 1x the tokens walk and act; the log fills in. Try Pause, Step, Stop and each speed.
-5. Results: read the report, then **Post summary to chat (GM only)…** (players see nothing).
+5. Results: read the report, then **Post summary to chat…** (players see nothing).
 6. Confirm the real actors are unchanged (HP, slots), and that the test copy has the damage. **Reset scene…** brings the tokens back; **Discard test scene…** deletes the copy.

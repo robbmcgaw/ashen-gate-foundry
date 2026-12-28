@@ -8,6 +8,8 @@
 
 - **Wording.** The Help windows read "General Manager Help", "My Appearance Help" and "Default Look Help". The Dock shows "General Manager" and "My Appearance", the names of the windows they open. The content backup is called **Back up content to GitHub…** in the Export tab, its confirmation dialog and Help (it copies Ashen Gate content, not the whole world).
 
+- **Wording.** Three confirmation dialogs that said to make a safety copy with "Back up world now…" now name the button as it is called, **Back up content to GitHub…**. README and code comments use the same name.
+
 ## 0.121.0 — 2026-12-12
 
 - **Help is easier to find your way around.** Each topic is a fold you can open or close, the topics for the tab you are on open by themselves, and a **Search help** box at the top shows only the topics that mention what you type (shared kit 2.7.0).

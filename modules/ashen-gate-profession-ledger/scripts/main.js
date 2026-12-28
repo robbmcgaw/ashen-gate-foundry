@@ -3671,7 +3671,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
    * General Manager is the documented import path. */
   _catalogAdvanced(){
     if(!game.user.isGM)return '';
-    return fold({key:'catalog-import',title:'Advanced: import here, or use General Manager',body:`<p class="agl-sub">General Manager imports recipes, materials and the items recipes make; use it for new content. This import is only for older player-safe Ledger JSON catalogs, and it replaces the previous Ledger catalog. It never creates or changes Items, XP or inventories.</p>
+    return fold({key:'catalog-import',title:'Import recipe catalog…',body:`<p class="agl-sub">General Manager imports recipes, materials and the items recipes make; use it for new content. This import is only for older player-safe Ledger JSON catalogs, and it replaces the previous Ledger catalog. It never creates or changes Items, XP or inventories.</p>
       <div class="ag-btn-group">${fileButton({label:'Import Ledger recipe/material JSON…',accept:'application/json,.json',data:{aglFile:'catalog'}})}</div>`});
   }
   /** 0.40.0 (GM): the recipe facts the catalog list filters, groups and sorts by. Reads Foundry; the rules are in catalog-list.mjs. */

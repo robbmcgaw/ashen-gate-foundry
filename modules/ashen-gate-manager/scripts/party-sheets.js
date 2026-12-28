@@ -1,5 +1,5 @@
 /**
- * Party characters (0.93.0): a slim, readable copy of the players' character sheets for Back up world now… (`world-backup/party.json`).
+ * Party characters (0.93.0): a slim, readable copy of the players' character sheets for Back up content to GitHub… (`world-backup/party.json`).
  * PLAY STATE, not content: its own schema string, `ag-party-sheets-export/0.1`, which the content reconcile lists and skips.
  *
  *  - GM only: the builder checks the user itself.

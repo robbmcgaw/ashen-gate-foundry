@@ -49,7 +49,7 @@ test('Recipe Catalog tab: GM gets the Manager shortcut and the Advanced import, 
  app.view='catalog';
  let html=(await app._prepareContext({})).html;
  // 0.26.0 (PL-05): the older Ledger import is a closed fold at the end, a kit file button (keyboard reachable).
- assert.match(html,/<details class="ag-fold" data-ag-fold-key="catalog-import"><summary class="ag-fold__summary"><span class="ag-fold__title">Advanced: import here, or use General Manager<\/span><\/summary>/);
+ assert.match(html,/<details class="ag-fold" data-ag-fold-key="catalog-import"><summary class="ag-fold__summary"><span class="ag-fold__title">Import recipe catalog…<\/span><\/summary>/);
  assert.match(html,/<span class="ag-file" data-agl-file="catalog"><button type="button" class="ag-btn" data-ag-file-button>.*Import Ledger recipe\/material JSON…<\/button>/);
  assert.ok(html.indexOf('catalog-import')>html.indexOf('agl-no-matches'),'after the recipe list');
  assert.match(html,/data-action="manager" disabled/,'Missing optional Manager has truthful disabled button');
