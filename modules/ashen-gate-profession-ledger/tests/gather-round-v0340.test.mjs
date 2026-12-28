@@ -777,3 +777,24 @@ test('0.52.1: when the Hand out loot window cannot be built, the GM sees an erro
   assert.ok(errors.some(e=>/Could not open the Hand out loot window/.test(e)),JSON.stringify(errors));
  }finally{W.prototype.render=orig;console.error=log;_test.cancelRound(round.id);}
 });
+
+test('a failed Hand out loot window is not kept: a later Give does not try to re-open it or toast the error again',async()=>{
+ game.user=gm;chats.length=0;dialogs.length=0;errors.length=0;_test.setExoticRoll(noRoll);
+ Object.assign(app.gather,{source:'adhoc',professions:['fishing'],tiers:[1],dc:'10',label:''});
+ await app._click('gather-start');
+ const round=_test.openRound();
+ _test.recordRoll(round.id,{actorId:'gus',total:14});
+ const W=foundry.applications.api.DialogV2,orig=W.prototype.render,log=console.error;
+ W.prototype.render=function(...a){if(this.opts?.window?.title==='Hand out loot')throw Error('boom');return orig.apply(this,a);};console.error=()=>{};
+ try{
+  await app._click('gather-reveal',round.id);
+  const failed=errors.filter(e=>/Could not open the Hand out loot window/.test(e)).length;
+  assert.equal(failed,1,'the first failure toasts once');
+  const had=of(gus,'MAT-TG-H1');
+  const picker=await _test.openGiveDialog(round.id,'gus');
+  const el={dataset:{action:'agl-give-material',material:'MAT-TG-H1'},closest:()=>el};
+  picker.opts.actions['agl-give-material']({preventDefault(){}},el);await flush();await flush();
+  assert.equal(of(gus,'MAT-TG-H1'),had+1,'the Give itself worked');
+  assert.equal(errors.filter(e=>/Could not open the Hand out loot window/.test(e)).length,1,'no second toast after the Give');
+ }finally{W.prototype.render=orig;console.error=log;_test.cancelRound(round.id);}
+});

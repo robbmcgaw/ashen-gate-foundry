@@ -3088,10 +3088,10 @@ async function openHandoutDialog(roundId){
   try{
     const {dialog,attach}=actionDialog({id:`agl-handout-${roundId}`,title:'Hand out loot',content,buttons:[{action:'close',label:'Close',icon:'fa-solid fa-xmark',default:true}],
       handlers:{'agl-handout-give':data=>openGiveDialog(roundId,data.actor)}});
-    gatherDialogs.set(key,dialog);
     await dialog.render({force:true});attach(dialog);
+    gatherDialogs.set(key,dialog); // only once it rendered: a stale entry would be re-opened (and toast the error again) after every Give
     return dialog;
-  }catch(err){console.error(`[${ID}] hand-out dialog`,err);say('Profession Ledger: Could not open the Hand out loot window. Try again; if it keeps failing, press F12 and look at the console for the reason.',true);return null;}
+  }catch(err){gatherDialogs.delete(key);console.error(`[${ID}] hand-out dialog`,err);say('Profession Ledger: Could not open the Hand out loot window. Try again; if it keeps failing, press F12 and look at the console for the reason.',true);return null;}
 }
 /** GM pop-up: pick a material for one character (Add per material). Stays open so several can be added. */
 async function openGiveDialog(roundId,actorId){
