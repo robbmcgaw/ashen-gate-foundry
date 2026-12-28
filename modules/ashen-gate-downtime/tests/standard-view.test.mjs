@@ -295,3 +295,13 @@ test('0.8.1: a disabled Submit to GM says why, in the footer and in its tooltip 
   assert.doesNotMatch(ready, /data-action="plan-submit" disabled/);
   assert.ok(!ready.includes(SUBMIT_WHY_EMPTY));
 });
+
+test('a locked plan that is also dirty still shows the lock reason as text (not only in the tooltip)', () => {
+  const ctx = {tab: 'downtime', actorId: 'A', dirty: true, drafts: [{id: 'd1'}], model: {role: 'player', period: {id: 'P'}, characters: [{actorId: 'A', locked: true}]}};
+  const html = footerHtml(ctx);
+  assert.match(html, /data-action="plan-submit" disabled/);
+  assert.ok(html.includes(`role="status">Unsaved changes. ${SUBMIT_WHY_LOCKED}</span>`), html);
+  assert.ok(html.includes(`data-tooltip="${SUBMIT_WHY_LOCKED}"`));
+  const clean = footerHtml({...ctx, dirty: false});
+  assert.ok(clean.includes(`role="status">${SUBMIT_WHY_LOCKED}</span>`));
+});

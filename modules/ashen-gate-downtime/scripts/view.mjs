@@ -400,7 +400,8 @@ export const SUBMIT_WHY_LOCKED = 'The GM has locked your plan.';
 export function footerHtml(c) {
   const status = `<span class="ag-footer__status" role="status">${c.dirty ? 'Unsaved changes' : ''}</span>`;
   // A disabled Submit says why, in words beside it and in its tooltip (a tooltip alone does not show on a phone).
-  const why = text => `<span class="ag-footer__status" role="status">${c.dirty ? 'Unsaved changes' : text}</span>`;
+  // The reason always shows; with unsaved changes it follows them (a locked plan with drafts is dirty too).
+  const why = text => `<span class="ag-footer__status" role="status">${c.dirty ? `Unsaved changes. ${text}` : text}</span>`;
   if (c.tab === 'setup') return `<footer class="ag-footer">${btn('setup-cancel', 'Cancel')}${status}${btn('setup-save', 'Save Changes', {kind: 'primary'})}</footer>`;
   if (c.tab === 'downtime' && c.model.role === 'player' && c.model.period && c.model.characters.find(x => x.actorId === c.actorId)?.locked) return `<footer class="ag-footer"><span></span>${why(SUBMIT_WHY_LOCKED)}${btn('plan-submit', 'Submit to GM', {kind: 'primary', disabled: true, tip: SUBMIT_WHY_LOCKED})}</footer>`;
   if (c.tab === 'downtime' && c.model.role === 'player' && c.model.period) return `<footer class="ag-footer">${btn('plan-cancel', 'Cancel', {disabled: !c.drafts.length})}${c.drafts.length ? status : why(SUBMIT_WHY_EMPTY)}${btn('plan-submit', c.drafts.length ? `Submit to GM (${c.drafts.length})` : 'Submit to GM', {kind: 'primary', disabled: !c.drafts.length, tip: c.drafts.length ? '' : SUBMIT_WHY_EMPTY})}</footer>`;

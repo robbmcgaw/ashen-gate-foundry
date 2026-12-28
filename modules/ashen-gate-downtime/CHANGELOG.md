@@ -10,6 +10,8 @@
 
 - **Submit to GM says why it is disabled.** With an empty plan the footer reads "Add an activity first.", and with a locked plan "The GM has locked your plan.", beside the button and in its tooltip.
 
+- **A locked plan always says so.** With drafts in the plan the footer showed only "Unsaved changes" and the lock reason was in the button's tooltip alone. The footer now reads "Unsaved changes. The GM has locked your plan."
+
 ## 0.8.0 — 2026-12-06
 
 - **Help is easier to find your way around.** Each topic is a fold you can open or close, the topics for the tab you are on open by themselves, and a **Search help** box at the top shows only the topics that mention what you type (shared kit 2.7.0).
