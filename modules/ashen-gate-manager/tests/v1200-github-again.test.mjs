@@ -11,6 +11,7 @@ import {migrateRepo, CAMPAIGN_REPO, OLD_GITLAB_PROJECT} from '../scripts/repo-na
 import {pullView} from '../scripts/pull-view.js';
 import {settingsView, exportView} from '../scripts/backup-view.js';
 import {readGmSetupForm} from '../scripts/gm-setup.js';
+import {BACKUP_TITLE} from '../scripts/backup-view.js';
 
 const MODULE_VERSION = JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 const GM = {isGM: true}, PLAYER = {isGM: false};
@@ -114,7 +115,7 @@ test('screens: GitHub only; once a repository and token are saved the settings f
   assert.match(setup, /Backup repository \(owner\/name\)/); assert.match(setup, /Contents set to Read and write/);
   assert.doesNotMatch(setup, /data-ag-setup-backup-host|GitLab|api scope|Developer role/);
   const exp = exportView({target: {repo: REPO, branch: 'world-backup'}, message: {tone: 'ok', text: 'Done.', url: 'https://github.com/o/r/commit/x'}});
-  assert.match(exp, /Back up world to GitHub/); assert.match(exp, /fa-github/); assert.match(exp, /View the commit on GitHub/);
+  assert.ok(exp.includes(BACKUP_TITLE)); assert.match(exp, /fa-github/); assert.match(exp, /View the commit on GitHub/);
   assert.doesNotMatch(exp, /GitLab|fa-gitlab/);
   const els = {'[data-ag-setup-backup-repo]': {value: REPO}, '[data-ag-setup-backup-branch]': {value: 'bk'}, '[data-ag-setup-backup-token]': {value: ''}};
   assert.deepEqual(readGmSetupForm({querySelector: s => els[s] ?? null, querySelectorAll: () => []}).backup, {repo: REPO, branch: 'bk', token: ''});
@@ -128,7 +129,7 @@ test('wiring: both tokens and the two cleared GitLab tokens are client scope; no
   assert.equal(bk.BACKUP_SETTINGS.token, 'backupToken'); assert.equal(bk.BACKUP_SETTINGS.oldGitlabToken, 'backupTokenGitlab');
   assert.match(main, /clearOldGitlabToken\(game\.user,\{store\}\);void backup\.clearOldGitlabBackupToken\(game\.user,\{store\}\)/);
   assert.match(main, /case "gh-edit"/); assert.match(main, /case "gh-edit-cancel"/);
-  assert.match(main, /helpSec\('Pull from GitHub'/); assert.match(main, /<strong>Back up world to GitHub:<\/strong>/);
+  assert.match(main, /helpSec\('Pull from GitHub'/); assert.ok(main.includes("'<strong>'+BACKUP_TITLE+':</strong>"));
   // Every mention of GitLab left in the runtime scripts is the one-time clean-up of 0.120.0 (comments, setting ids and helper names).
   const dir = new URL('../scripts/', import.meta.url);
   for (const name of fs.readdirSync(dir).filter(n => /\.m?js$/.test(n))) {

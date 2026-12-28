@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MOD} from '../scripts/core.mjs';
+import {QUESTS_IMPORT_TITLE} from '../scripts/gm-panels.mjs';
 import { readFileSync as readManifestFile } from 'node:fs';
 const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
@@ -63,7 +64,7 @@ test('GM Setup is settings-only and the Quests tab holds the authoring form',asy
  assert.match(questsHtml,/data-action="save-quest"[^>]*>Create quest/);
  assert.match(questsHtml,/Advanced: source JSON/);
  assert.match(questsHtml,/Reveal when GM approves/);
- assert.match(questsHtml,/Advanced: import here, or use General Manager[\s\S]*data-ag-file-button[^>]*>.*Import JSON…/,'Quest Log\'s own importer sits under Advanced (QL-13)');
+ assert.ok(questsHtml.indexOf(QUESTS_IMPORT_TITLE)>=0&&/data-ag-file-button[^>]*>.*Import JSON…/.test(questsHtml.slice(questsHtml.indexOf(QUESTS_IMPORT_TITLE))),'Quest Log\'s own importer sits under Advanced (QL-13)');
  assert.match(questsHtml,/data-action="export"/);
  assert.doesNotMatch(questsHtml,/save-setup|ag-player-access/);
 });

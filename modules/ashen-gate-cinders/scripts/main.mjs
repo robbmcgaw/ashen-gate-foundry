@@ -462,7 +462,7 @@ class CindersApp extends HandlebarsApplicationMixin(ApplicationV2){
       <ul><li><strong>General:</strong> Player Access, the Cinder limits, the Strain chip, Cinder art rotation and the Push offer.</li>
         <li><strong>Strain:</strong> the Strain editor (bands, Backfire chances, rest recovery). <strong>Export Strain config</strong> and <strong>Reset Strain to defaults…</strong> work on the saved config.</li>
         <li>Both save with one <strong>Save Changes</strong>.</li></ul>`:'';
-    await helpDialog('Cinders help',`<h3>Strain</h3>
+    await helpDialog('Cinders Help',`<h3>Strain</h3>
       <ul><li>One number per character. Pushes, crafting, hazards, items and spells can change it.</li>
         <li>A long rest removes ${cfg.rest_recovery.long}.</li>
         <li>The band name and Backfire chance come from the GM’s Strain settings.</li></ul>

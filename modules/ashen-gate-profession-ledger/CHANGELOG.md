@@ -4,6 +4,10 @@
 
 - **Hand out loot tells you when it fails.** If the Hand out loot window cannot be built, the GM now gets an error message instead of nothing happening.
 
+- **Wording.** The Help window is titled "Profession Ledger Help" (capital H), the same form in every module.
+
+- **Wording.** The Dock and the Actors-sidebar button read "Profession Ledger", the name of the window.
+
 ## 0.52.0 — 2026-12-12
 
 - **Help is easier to find your way around.** Each topic is a fold you can open or close, the topics for the tab you are on open by themselves, a short **Getting started** comes first, and a **Search help** box at the top shows only the topics that mention what you type (shared kit 2.7.0).

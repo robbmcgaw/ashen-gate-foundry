@@ -1,11 +1,16 @@
 // This module registers its own Ashen Gate | Dock entry (ag-dock/1). Mocked Foundry: logic, not the live dock.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {DOCK_ENTRIES} from '../scripts/dock-entries.mjs';
 import {validateEntry} from '../../ashen-gate-dock/scripts/registry.js';
 import {ashenFallbackEntries} from '../../ashen-gate-dock/scripts/presets/ashen-fallback.js';
 
 const IDS = ['manager', 'appearance'];
+// The Dock label is the window's name: read it from the window titles in main.js and module.json, not from a second copy here.
+const mainSource = readFileSync(new URL('../scripts/main.js', import.meta.url), 'utf8');
+const APPEARANCE_NAME = mainSource.match(/title:'Ashen Gate \| (My Appearance)'/)[1];
+const MANAGER_NAME = JSON.parse(readFileSync(new URL('../module.json', import.meta.url), 'utf8')).title.split('| ').pop();
 // Appearance is registered by Manager alone (0.111.0); the Dock's fallback table does not carry it.
 const NO_FALLBACK = ['appearance'];
 const FIELDS = ['id', 'moduleId', 'label', 'icon', 'tooltip', 'group', 'placement', 'audience', 'gating', 'order', 'gmOrder'];
@@ -43,7 +48,7 @@ test('open() calls the module\'s own api.open() and says so; a missing or inacti
 test('Appearance entry: everyone sees it, ungated, in Setup; open() calls api.appearance.openMyAppearance and never throws without it', async () => {
   const entry = DOCK_ENTRIES.find(e => e.id === 'appearance');
   const real = validateEntry(entry);
-  assert.deepEqual([real.moduleId, real.label, real.audience, real.gating, real.group, real.placement], ['ashen-gate-manager', 'Appearance', 'both', 'none', 'setup', 'menu']);
+  assert.deepEqual([real.moduleId, real.label, real.audience, real.gating, real.group, real.placement], ['ashen-gate-manager', APPEARANCE_NAME, 'both', 'none', 'setup', 'menu']);
   let opened = 0;
   globalThis.game = {modules: new Map([['ashen-gate-manager', {active: true, api: {appearance: {openMyAppearance: () => { opened++; }}}}]])};
   assert.equal(await entry.open(), true); assert.equal(opened, 1);
@@ -53,4 +58,9 @@ test('Appearance entry: everyone sees it, ungated, in Setup; open() calls api.ap
   assert.equal(await entry.open(), false);
   assert.equal(opened, 1);
   delete globalThis.game;
+});
+
+test('the Dock label of the manager entry is the window name from module.json (not a short form)', () => {
+  assert.equal(DOCK_ENTRIES.find(e => e.id === 'manager').label, MANAGER_NAME);
+  assert.equal(fallback.get('manager').label, MANAGER_NAME);
 });

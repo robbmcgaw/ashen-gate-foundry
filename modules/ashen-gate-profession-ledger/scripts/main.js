@@ -4824,7 +4824,7 @@ class LedgerApp extends HandlebarsApplicationMixin(ApplicationV2){
         if(!GATHER_TAB_IDS.includes(id))return;
         if(!await this._leaveNodes())return;
         this._ui.set('gatherTab',this.gatherTab=id);this.view='gathering';this.render();return;}
-      if(action==='help'){await helpDialog('Profession Ledger help',this._help(),{root:this.element,start:game.user.isGM?['<strong>Individual</strong>: pick a character to see professions, materials and recipes.','<strong>Recipe Catalog</strong> lists every recipe; drafts are marked and hidden from players.','<strong>Gathering</strong> &rarr; <strong>Gather</strong> opens a gather for the party.']:['<strong>Individual</strong>: your professions, materials, recipe items to <strong>Learn</strong> and recipes to <strong>Craft</strong>.','<strong>Party</strong>: everyone\'s materials and recipes.','<strong>Recipe Catalog</strong>: the recipes the party has found.']});return;}
+      if(action==='help'){await helpDialog('Profession Ledger Help',this._help(),{root:this.element,start:game.user.isGM?['<strong>Individual</strong>: pick a character to see professions, materials and recipes.','<strong>Recipe Catalog</strong> lists every recipe; drafts are marked and hidden from players.','<strong>Gathering</strong> &rarr; <strong>Gather</strong> opens a gather for the party.']:['<strong>Individual</strong>: your professions, materials, recipe items to <strong>Learn</strong> and recipes to <strong>Craft</strong>.','<strong>Party</strong>: everyone\'s materials and recipes.','<strong>Recipe Catalog</strong>: the recipes the party has found.']});return;}
       // 0.26.0 (PL-13): Cancel discards the GM Setup drafts and stays on GM Setup (the suite convention).
       if(action==='gm-cancel'){if(!game.user.isGM)throw Error('GM only');if(!await this._leaveGmSetup())return;this.baselinePreview=null;this.render();return;}
       if(action==='actor'||action==='open-individual'){if(!myCharacters().some(a=>a.id===id))throw Error('You can only open your own character');this.actorId=id;this.view='individual';this.render();return;}
@@ -5502,7 +5502,7 @@ async function migrateMapping(){
 }
 /** Open Ledger on the Actors directory for both GM and players; idempotent across renders. */
 function addActorDirectoryLauncher(application, renderedElement){
-  mountLauncher(launcherRoot(application,renderedElement),{moduleId:ID,label:'Professions',title:'Profession Ledger',icon:'fa-solid fa-book-open',
+  mountLauncher(launcherRoot(application,renderedElement),{moduleId:ID,label:'Profession Ledger',title:'Profession Ledger',icon:'fa-solid fa-book-open',
     onClick:()=>game.modules.get(ID)?.api?.open(),visible:canOpenLedger()});
 }
 Hooks.on('closeApplicationV2',app=>openLedgerWindows.delete(app));

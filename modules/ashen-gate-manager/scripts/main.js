@@ -70,7 +70,7 @@ import * as github from './pack-pull.js';
 import {updateSummary, cleanToken, tokenProblem} from './pack-paths.js';
 import {pullView, rowsTable, defaultSelection} from './pull-view.js';
 import * as backup from './world-backup.js';
-import {settingsView as backupSettingsView, exportView as backupExportView, confirmFields as backupConfirmFields} from './backup-view.js';
+import {settingsView as backupSettingsView, exportView as backupExportView, confirmFields as backupConfirmFields, BACKUP_TITLE} from './backup-view.js';
 import {runPreSessionCheck,preSessionView} from './pre-session-check.js';
 import {readGmSetupForm, saveGmSetup, applyTabPreset, describeTabChoice} from './gm-setup.js';
 import {registerTestPlayersSetting, readTestPlayers, testPlayerRows, testPlayersApi, guardTestPlayersWrite, TEST_PLAYERS_HINT} from './test-players.js';
@@ -460,8 +460,8 @@ const MANAGER_HELP=['<p><strong>General Manager</strong> brings Ashen Gate conte
     '<em>Missing art</em> lists records with no image or a generic one.'
   ]),
   helpSec('Items: Export and back up',[
-    '<em>Back up world now…</em> is the main safety copy. <em>Export edited records…</em> saves one file of just your edits for the content pack (tick records under Records first to export only those).',
-    '<strong>Back up world to GitHub:</strong> copies your content to a branch of a private GitHub repository. The confirmation has one tick box per type and writes only the ones you tick: edited Items, Journals, Actors, Roll Tables and Macros; Locations; Quests, Orders and Contracts; Factions and deities; Shops; Renown standings and claims; Portrait and token art; Party characters; Skill Trees layouts and progress; Cinders instances and Strain; Profession Ledger state; Headquarters state.',
+    '<em>'+BACKUP_TITLE+'…</em> is the main safety copy. <em>Export edited records…</em> saves one file of just your edits for the content pack (tick records under Records first to export only those).',
+    '<strong>'+BACKUP_TITLE+':</strong> copies your content to a branch of a private GitHub repository. The confirmation has one tick box per type and writes only the ones you tick: edited Items, Journals, Actors, Roll Tables and Macros; Locations; Quests, Orders and Contracts; Factions and deities; Shops; Renown standings and claims; Portrait and token art; Party characters; Skill Trees layouts and progress; Cinders instances and Strain; Profession Ledger state; Headquarters state.',
     'All are ticked the first time; this device remembers your last choice. A type you leave unticked is not written and not removed: its earlier file stays on the branch.',
     'A module that is missing, inactive or too old to offer its export is not offered, and the dialog says why. Quest progress is not included, and a backup changes nothing in your world.',
     'GitHub is asked first whether the repository is private; a public repository or the default branch is refused.',
@@ -1649,7 +1649,7 @@ class AshenGateManager extends HandlebarsApplicationMixin(ApplicationV2) {
         break;
       }
       case "help": {
-        await helpDialog('General Manager help',MANAGER_HELP,{root:this.element});
+        await helpDialog('General Manager Help',MANAGER_HELP,{root:this.element});
         break;
       }
       case "preview": await this.#preview(); break;
@@ -4011,7 +4011,7 @@ Foundry links, other fields and Actor inventories are kept. JSON snapshots downl
       const everything=backup.collectBackup(game);
       if(!everything.ok){say('danger',everything.message);return;}
       const shown=new Set(everything.types.filter(t=>t.available).map(t=>t.id));
-      const form=await formDialog('Back up world to GitHub',backupConfirmFields(everything,target.config,remembered),{ok:'Back up'});
+      const form=await formDialog(BACKUP_TITLE,backupConfirmFields(everything,target.config,remembered),{ok:'Back up'});
       if(!form)return;
       const picked=Array.isArray(form.types)?form.types.filter(id=>shown.has(id)):[];
       if(!picked.length){say('danger','Tick at least one type to back up. Nothing was sent.');return;}
@@ -4774,7 +4774,7 @@ class AshenGateMyAppearance extends HandlebarsApplicationMixin(ApplicationV2) {
         if(result.ok)await this.render();
       },
       onDone:()=>void this.close(),
-      onHelp:()=>void infoDialog(this.mode==='world'?'Default look help':'My Appearance help',this.mode==='world'
+      onHelp:()=>void infoDialog(this.mode==='world'?'Default Look Help':'My Appearance Help',this.mode==='world'
         ?`<h3>Default look for everyone</h3><ul>
         <li>Changes are saved for everyone as you release a slider; there is no Save button. <em>Done</em> closes the window.</li>
         <li>Players who have not changed a value see yours. A player\u2019s own values always win.</li>

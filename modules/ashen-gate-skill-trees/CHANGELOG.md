@@ -4,6 +4,8 @@
 
 - **Unlock asks for a GM first.** A player who taps Unlock on a perk with no GM online is told so straight away, before the "Unlock this perk?" question, not after they confirm.
 
+- **Wording.** The Help window is titled "Skill Trees Help" (capital H), the same form in every module.
+
 ## 0.30.0 — 2026-12-12
 
 - **Help is easier to find your way around.** Each topic is a fold you can open or close, the topics for the tab you are on open by themselves, a short **Getting started** comes first, and a **Search help** box at the top shows only the topics that mention what you type (shared kit 2.7.0).

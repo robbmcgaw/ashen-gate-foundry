@@ -5,5 +5,5 @@
 import {launcherEntry} from './ag-dock-register.mjs';
 
 export const DOCK_ENTRIES = [
-  launcherEntry({id: 'professions', moduleId: 'ashen-gate-profession-ledger', label: 'Professions', icon: 'fa-solid fa-book-open', tooltip: 'Open the Profession Ledger', group: 'prep', order: 30, gmOrder: 80}),
+  launcherEntry({id: 'professions', moduleId: 'ashen-gate-profession-ledger', label: 'Profession Ledger', icon: 'fa-solid fa-book-open', tooltip: 'Open the Profession Ledger', group: 'prep', order: 30, gmOrder: 80}),
 ];

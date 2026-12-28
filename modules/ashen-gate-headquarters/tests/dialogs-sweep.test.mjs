@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {emptyState,applyOperation} from '../js/logic.mjs';
 import { readFileSync as readManifestFile } from 'node:fs';
+import {readFileSync as readJsonForHelp} from 'node:fs';
+const helpTitle=()=>JSON.parse(readJsonForHelp(new URL('../module.json',import.meta.url),'utf8')).title.split('| ').pop()+' Help'; // the module's own name, one place
 const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const hooks={once:{},on:{}};
@@ -66,7 +68,7 @@ test('Help opens as a dialog with one Close button and the kit classes; the tab 
   await app.click({target:{closest:sel=>sel==='button'?btn:null},preventDefault(){}},{querySelector:()=>null});
   assert.equal(dialog.ok.label,'Close');
   assert.ok(dialog.classes.includes('ag-app')&&dialog.classes.includes('ag-dialog'));
-  assert.equal(dialog.window.title,'Headquarters help');
+  assert.equal(dialog.window.title,helpTitle());
   assert.match(dialog.content,/Guildhall Builder/);
   assert.equal(app.tab,'builder');
 });

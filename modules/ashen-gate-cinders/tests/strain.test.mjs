@@ -1,6 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 // Strain (moved from Skill Trees 0.15.0). Pure rules (strain.mjs) and the api.strain door with mocked Foundry globals: proves logic, not the live UI.
 import {DEFAULT_CONFIG,defaultConfig,validateConfig,normalizeConfig,bandFor,chanceFor,applyChange,normalizeState,restRecovery,summarize,STRAIN_SCOPE,STRAIN_HISTORY_LIMIT} from '../scripts/strain.mjs';
+import {readFileSync as readJsonForHelp} from 'node:fs';
+const helpTitle=()=>JSON.parse(readJsonForHelp(new URL('../module.json',import.meta.url),'utf8')).title.split('| ').pop()+' Help'; // the module's own name, one place
 
 const SRC={module:'ashen-gate-test',kind:'hazard',ref:'LOC-TEST-PIT'};
 const add=(state,amount,extra={})=>applyChange(state,null,{op:'add',amount,source:SRC,reason:'[TEST] hazard',...extra});
@@ -159,7 +161,7 @@ test('Help opens through helpDialog with one Close button; Reset to defaults is 
   const app=game.modules.get(MOD).api.open();
   let seen;api.DialogV2={prompt:async o=>{seen=o;}};
   await app._act({dataset:{act:'help'}});
-  assert.equal(seen.ok.label,'Close');assert.ok(seen.classes.includes('ag-app'));assert.equal(seen.window.title,'Cinders help');
+  assert.equal(seen.ok.label,'Close');assert.ok(seen.classes.includes('ag-app'));assert.equal(seen.window.title,helpTitle());
   assert.match(seen.content,/Manage → Cinders \(GM\)/);
   game.user=owner;try{await app._help();}finally{game.user=gm;}
   assert.match(seen.content,/<h3>Push<\/h3>/);

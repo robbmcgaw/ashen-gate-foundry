@@ -41,14 +41,16 @@ export function settingsView(state) {
   </section>`;
 }
 
+/** The one name of this action: the Export-tab section, its button (with "…"), the confirmation dialog and Help all use it. It copies Ashen Gate content, not the whole world. */
+export const BACKUP_TITLE = 'Back up content to GitHub';
 /** state: {configured, target:{repo, branch}, busy, lastLabel, message:{tone, text, url}|null} */
 export function exportView(state) {
   const m = state.message;
-  return `<section class="ag-section" aria-label="Back up world to GitHub">
-    <div class="ag-section__head"><h3 class="ag-section__title">Back up world to GitHub</h3></div>
+  return `<section class="ag-section" aria-label="${BACKUP_TITLE}">
+    <div class="ag-section__head"><h3 class="ag-section__title">${BACKUP_TITLE}</h3></div>
     <p class="agmanager-tiny">Sends the types you tick (edited Items, Journals, Actors, Roll Tables and Macros, Locations, Quests, Orders and Contracts, Factions and deities, Shops, Renown standings and claims, Party characters, and Skill Trees, Cinders, Profession Ledger and Headquarters state) to the ${esc(state.target?.branch ?? '')} branch of a private repository, in the same files each module’s own Export writes. A type you leave unticked is not written and its earlier file stays on the branch. Your last choice is remembered on this device. Nothing in your world changes. The repository, branch and token are set in GM Setup, World backup.</p>
     <div class="ag-cluster">
-      <button type="button" class="ag-btn" data-ag-action="backup-run" ${state.busy ? 'disabled' : ''}><i class="fa-brands fa-github" aria-hidden="true"></i> Back up world now…</button>
+      <button type="button" class="ag-btn" data-ag-action="backup-run" ${state.busy ? 'disabled' : ''}><i class="fa-brands fa-github" aria-hidden="true"></i> ${BACKUP_TITLE}…</button>
       ${state.lastLabel ? `<span class="agmanager-tiny">Last backed up on this device: ${esc(state.lastLabel)}</span>` : ''}</div>
     ${m ? `<div class="ag-notice ag-notice--${esc(m.tone)}" role="${m.tone === 'danger' ? 'alert' : 'status'}"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span>${esc(m.text)}${m.url ? ` <a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">View the commit on GitHub</a>` : ''}</span></div>` : ''}
   </section>`;

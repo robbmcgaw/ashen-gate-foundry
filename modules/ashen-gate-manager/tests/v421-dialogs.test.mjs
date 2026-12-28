@@ -6,6 +6,8 @@ import {confirmDialog, infoDialog} from '../scripts/ag-dialogs.mjs';
 
 const read = rel => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
 const main = read('../scripts/main.js');
+/** The module's own name from module.json is the one place the Help title comes from: "<Module> Help". */
+const HELP_TITLE = `${JSON.parse(read('../module.json')).title.split('| ').pop()} Help`;
 
 function mockDialog(choose) {
   const calls = [];
@@ -18,9 +20,9 @@ function mockDialog(choose) {
 
 test('Help opens through helpDialog (kit 2.7.0) with one Close button and the kit classes', async () => {
   const at = main.indexOf('case "help"');
-  assert.match(main.slice(at, at + 120), /await helpDialog\('General Manager help'/);
+  assert.match(main.slice(at, at + 120), new RegExp(`await helpDialog\\('${HELP_TITLE}'`));
   const calls = mockDialog(() => undefined);
-  await infoDialog('General Manager help', '<p>x</p>');
+  await infoDialog(HELP_TITLE, '<p>x</p>');
   assert.equal(calls[0].ok.label, 'Close');
   assert.ok(calls[0].classes.includes('ag-app') && calls[0].classes.includes('ag-dialog'));
 });

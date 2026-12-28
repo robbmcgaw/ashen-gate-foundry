@@ -7,6 +7,7 @@ import {planVisibility, applyVisibility, VISIBILITY_KINDS, KIND_CHOICES} from '.
 import {scanWorldEdits, previewHtml} from '../scripts/world-edits.js';
 import * as worldExport from '../scripts/world-export.js';
 import {moduleCards} from '../scripts/module-cards.js';
+import {BACKUP_TITLE} from '../scripts/backup-view.js';
 
 const read = p => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 const main = read('../scripts/main.js'), tpl = read('../templates/manager.hbs');
@@ -89,7 +90,7 @@ test('Items > Export: Back up world now… first, Export edited records… secon
   assert.ok(exportAt > 0);
   const section = tpl.slice(tpl.indexOf('{{#if libraryExportActive}}'), tpl.indexOf('{{#if organizeActive}}'));
   assert.ok(section.indexOf('{{{backupExportHtml}}}') < section.indexOf('data-ag-action="world-edits-export"'), 'backup comes first');
-  assert.match(read('../scripts/backup-view.js'), /data-ag-action="backup-run"[^>]*>[\s\S]*Back up world now…/);
+  assert.match(read('../scripts/backup-view.js'), /data-ag-action="backup-run"[^>]*>[\s\S]*\$\{BACKUP_TITLE\}…/); // the button is the one name (BACKUP_TITLE) plus "…"
 });
 
 test('Export edited records: "selected only" lists just the ticked records, edited or not; players are refused', () => {

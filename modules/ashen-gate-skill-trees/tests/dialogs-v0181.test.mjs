@@ -1,5 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import {readFileSync as readJsonForHelp} from 'node:fs';
+const helpTitle=()=>JSON.parse(readJsonForHelp(new URL('../module.json',import.meta.url),'utf8')).title.split('| ').pop()+' Help'; // the module's own name, one place
 
 // 0.18.1: Help and confirmations go through the shared ag-dialogs.mjs helper (mocked DialogV2).
 class FakeApplication{static DEFAULT_OPTIONS={};render(){return this;}async _prepareContext(){return {};}async _onRender(){}}
@@ -21,7 +23,7 @@ test('Help opens through infoDialog with one Close button and the kit classes',a
   await app._help();
   assert.equal(seen.ok.label,'Close');
   assert.ok(seen.classes.includes('ag-app')&&seen.classes.includes('ag-dialog'));
-  assert.equal(seen.window.title,'Skill Trees help');
+  assert.equal(seen.window.title,helpTitle());
   assert.match(seen.content,/Edit a tree \(GM\)/);
 });
 

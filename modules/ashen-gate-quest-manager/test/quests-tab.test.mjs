@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {initialState} from '../scripts/core.mjs';
 import {statusChip,questRow,filterRows,sortRows,groupRows,listQuestsTab,CONTENT_ACTIONS,SETUP_ACTIONS,CHIPS} from '../scripts/quests-tab.mjs';
-import {setupPanel,questsToolbar,questCards,safeButton,questsAdvanced,filterLabel} from '../scripts/gm-panels.mjs';
+import {setupPanel,questsToolbar,questCards,safeButton,questsAdvanced,filterLabel,QUESTS_IMPORT_TITLE} from '../scripts/gm-panels.mjs';
 import {filterCount} from '../scripts/quests-tab.mjs';
 import {publicView} from '../scripts/core.mjs';
 const src=(id,name,o={})=>({id,entity_type:'Objective',objective_kind:id.startsWith('ORDER')?'work_order':id.startsWith('CONTRACT')?'contract':'quest',status:'approved',version:'1',provenance:{sources:['[TEST]']},visibility:'reveal_gated',refs:[],name,public_summary:'',source:{},objectives:[{key:'a',goal:'g',visibility:'player'}],locations:[],parameters:{},outcomes:{},...(id.startsWith('ORDER')?{work_order_domain:'crafting'}:{}),...o});
@@ -63,7 +63,7 @@ test('Quests tab toolbar offers New quest; Import and Export sit under Advanced;
  const html=questsToolbar({},[]);
  assert.match(html,/data-action="new"/);assert.doesNotMatch(html,/data-action="(import|export)"/);
  const adv=questsAdvanced();
- assert.match(adv,/<details class="ag-fold" data-ag-fold-key="quests-import"><summary class="ag-fold__summary"><span class="ag-fold__title">Advanced: import here, or use General Manager<\/span>/);
+ assert.ok(adv.includes(`<details class="ag-fold" data-ag-fold-key="quests-import"><summary class="ag-fold__summary"><span class="ag-fold__title">${QUESTS_IMPORT_TITLE}</span>`));
  assert.match(adv,/<span class="ag-file"><button type="button" class="ag-btn ag-btn--sm" data-ag-file-button>[^<]*<i[^>]*><\/i> Import JSON…<\/button><input type="file" class="ag-file__input ag-sr-only" tabindex="-1" aria-hidden="true" accept="\.json,application\/json">/,'a real button opens a visually hidden input');
  assert.match(adv,/data-action="export"/);
  const g=listQuestsTab(data).groups;

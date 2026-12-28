@@ -4,6 +4,8 @@
 
 - **Closing the roll dialog is not an error.** A player who cancels the dnd5e roll dialog from the Rolls tab no longer gets a red "Native roll cancelled." message; nothing is counted and nothing is shown.
 
+- **Wording.** The header button reads "My Appearance", the name of General Manager's window (it said "Appearance").
+
 ## 0.52.0 — 2026-12-06
 
 - **Help is easier to find your way around.** Each topic is a fold you can open or close, the topics for the tab you are on open by themselves, a short **Getting started** comes first, and a **Search help** box at the top shows only the topics that mention what you type (shared kit 2.7.0).

@@ -6,6 +6,7 @@ import * as bk from '../scripts/world-backup.js';
 import {settingsView, exportView, confirmFields} from '../scripts/backup-view.js';
 import {readGmSetupForm, saveGmSetup} from '../scripts/gm-setup.js';
 import { readFileSync as readManifestFile } from 'node:fs';
+import {BACKUP_TITLE} from '../scripts/backup-view.js';
 const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 
 const TOKEN = 'github_pat_TESTBACKUP0123456789abcdef';
@@ -212,9 +213,9 @@ test('the action lives in the Export area and the settings in GM Setup; help exp
   assert.match(hbs, /\{\{\{backupSettingsHtml\}\}\}/); assert.match(hbs, /\{\{\{backupExportHtml\}\}\}/);
   assert.ok(hbs.indexOf('backupSettingsHtml') < hbs.indexOf('setupPanels.sources'));
   assert.match(main, /case "backup-run"/); assert.match(main, /case "backup-token-clear"/);
-  assert.match(main, /Back up world to GitHub:<\/strong>/);
+  assert.ok(main.includes("'<strong>'+BACKUP_TITLE+':</strong>"));
   const view = exportView({target: {branch: 'world-backup'}, lastLabel: '2 hours ago', message: {tone: 'ok', text: 'Done.', url: 'https://github.com/o/r/commit/x'}});
-  assert.match(view, /Back up world now…/); assert.match(view, /2 hours ago/); assert.match(view, /rel="noopener/);
+  assert.ok(view.includes(`${BACKUP_TITLE}…</button>`)); assert.match(view, /2 hours ago/); assert.match(view, /rel="noopener/);
   assert.doesNotMatch(settingsView({}) + view + JSON.stringify(confirmFields({types: []}, {repo: 'a/b', branch: 'c'})), /\b(Alpha|Beta|Preview)\b/);
   assert.equal(JSON.parse(fs.readFileSync(new URL('../module.json', import.meta.url), 'utf8')).version, MODULE_VERSION);
 });

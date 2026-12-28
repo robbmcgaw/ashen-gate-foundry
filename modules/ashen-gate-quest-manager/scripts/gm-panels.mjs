@@ -116,8 +116,10 @@ export function bulkHint(count,shown){
  return `<div class="agq-bulk agq-bulk--idle" id="ag-gm-bulkhint"><span class="ag-field__hint">Tick quests to change several at once.</span>${shown?safeButton(`Select all ${shown} shown`,'bulk-all',{sm:true,kind:'ghost'}):''}</div>`;
 }
 /** Quest Log's own importer, demoted under General Manager's (decision QL-13): a fold at the end of the list column. */
+/** The fold's title: what it does, in the same words as its button (the one place; tests read it from here). */
+export const QUESTS_IMPORT_TITLE='Import quests…';
 export function questsAdvanced(){
- return fold({key:'quests-import',title:'Advanced: import here, or use General Manager',body:`<p class="ag-field__hint">General Manager's importer is the usual way to bring in quest files. Import here shows what a file adds first; quests already in this world are kept as they are.</p>
+ return fold({key:'quests-import',title:QUESTS_IMPORT_TITLE,body:`<p class="ag-field__hint">General Manager's importer is the usual way to bring in quest files. Import here shows what a file adds first; quests already in this world are kept as they are.</p>
  <div class="ag-btn-group">${fileButton({label:'Import JSON…',accept:'.json,application/json',className:'ag-btn ag-btn--sm'})}${safeButton('Export JSON','export',{sm:true,icon:'fa-file-export',title:'Download every quest source as a JSON file'})}</div>`});
 }
 /** A collapsible editor section (the kit's fold); its open state is kept per user in the gmView flag (data-section). */

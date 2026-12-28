@@ -53,7 +53,7 @@ export function ashenFallbackEntries(modules) {
   return [
     launcher('quest-log', 'ashen-gate-quest-manager', 'Quest Log', 'fa-solid fa-scroll', 10, 50, 'run', 'Open the Quest Log'),
     launcher('renown', 'ashen-gate-factions', 'Renown', 'fa-solid fa-shield-halved', 20, 60, 'run', 'Open Renown'),
-    launcher('professions', 'ashen-gate-profession-ledger', 'Professions', 'fa-solid fa-book-open', 30, 80, 'prep', 'Open the Profession Ledger'),
+    launcher('professions', 'ashen-gate-profession-ledger', 'Profession Ledger', 'fa-solid fa-book-open', 30, 80, 'prep', 'Open the Profession Ledger'),
     launcher('skill-trees', 'ashen-gate-skill-trees', 'Skill Trees', 'fa-solid fa-diagram-project', 40, 90, 'prep', 'Open Skill Trees'),
     launcher('codex', 'ashen-gate-locations', 'Codex', 'fa-solid fa-map-location-dot', 50, 30, 'run', 'Open the Codex'),
     launcher('headquarters', 'ashen-gate-headquarters', 'Headquarters', 'fa-solid fa-building', 60, 110, 'prep', 'Open Headquarters'),
@@ -62,7 +62,7 @@ export function ashenFallbackEntries(modules) {
     launcher('downtime', 'ashen-gate-downtime', 'Downtime', 'fa-solid fa-campground', 80, 115, 'prep', 'Open Downtime'),
     launcher('utilities', 'ashen-gate-utilities', 'Utilities', 'fa-solid fa-dice-d20', 100, 40, 'run', 'Open Utilities: group rolls, roll tables and conditions'),
     launcher('battle-sim', 'ashen-gate-battle-sim', 'Battle Sim', 'fa-solid fa-chess-knight', 110, 70, 'run', 'Open Battle Sim', 'gm', 'none'),
-    launcher('manager', 'ashen-gate-manager', 'Manager', 'fa-solid fa-book-skull', 120, 120, 'setup', 'Open General Manager', 'gm', 'none'),
+    launcher('manager', 'ashen-gate-manager', 'General Manager', 'fa-solid fa-book-skull', 120, 120, 'setup', 'Open General Manager', 'gm', 'none'),
     {
       id: 'conditions', moduleId: 'ashen-gate-utilities', label: 'Conditions', icon: 'fa-solid fa-heart-pulse', tooltip: 'Show or hide the conditions window',
       group: 'run', placement: 'button', audience: 'both', gating: 'player-access', order: 30, gmOrder: 20,

@@ -3,6 +3,8 @@ import test from 'node:test';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import path from 'node:path';
 import { readFileSync as readManifestFile } from 'node:fs';
+import {readFileSync as readJsonForHelp} from 'node:fs';
+const helpTitle=()=>JSON.parse(readJsonForHelp(new URL('../module.json',import.meta.url),'utf8')).title.split('| ').pop()+' Help'; // the module's own name, one place
 const MODULE_VERSION = JSON.parse(readManifestFile(new URL('../module.json', import.meta.url), 'utf8')).version; // this module's current version (module.json), so a bump needs no test edit
 const MODULE_VERSION_RE = MODULE_VERSION.replaceAll('.', '\\.');
 const hooks={},errors=[],values={partyRoster:['a'],libraryData:{schema:'ag-ledger/0.1',recipes:[],materials:[]}};
@@ -87,7 +89,7 @@ test('Help opens as a dialog with one Close button and the kit classes; the view
  const help=prompts.at(-1);
  assert.equal(help.ok.label,'Close');
  assert.ok(help.classes.includes('ag-app')&&help.classes.includes('ag-dialog'));
- assert.equal(help.window.title,'Profession Ledger help');
+ assert.equal(help.window.title,helpTitle());
  assert.match(help.content,/Recipe Catalog/);
 });
 

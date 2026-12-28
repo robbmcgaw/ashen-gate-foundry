@@ -1379,7 +1379,7 @@ class SkillTreeApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
   async _help(){
     const gm=game.user.isGM;
-    await helpDialog('Skill Trees help',`
+    await helpDialog('Skill Trees Help',`
       <h3>Read a tree</h3>
       <ul><li><strong>Professions</strong> and <strong>Cinders</strong> show a character’s trees. Cinders shows the Cinder trees of the chosen character.</li>
         <li>A tree that needs a tool proficiency you don’t have is hidden until you have it.</li>

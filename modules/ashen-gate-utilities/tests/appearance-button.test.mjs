@@ -52,3 +52,10 @@ test('no Appearance API at all: kit defaults, no button, nothing thrown', async 
     assert.doesNotMatch(await render(), /data-open-appearance/);
   }
 });
+
+test('0.52.1: the button is named My Appearance, the same as General Manager\'s window',async()=>{
+  modules.set('ashen-gate-manager',{active:true,api:{appearance:{openMyAppearance:()=>{}}}});
+  const html=await render();
+  assert.match(html,/data-open-appearance[^>]*>\s*<i[^>]*><\/i> My Appearance<\/button>/);
+  assert.doesNotMatch(html,/> Appearance<\/button>/);
+});
