@@ -874,7 +874,11 @@
 .agch-app .agch-crows.agch-cards { display: grid; }
 .agch-app .agch-crows { min-width: 24rem; }
 .agch-app .agch-crows--combat, .agch-app .agch-crows--features { --agch-ic-lead: max(var(--ag-icon-chip), var(--ag-control-h-sm)); --agch-ic-track: calc(4.25rem + var(--ag-space-2)); }
-.agch-app .agch-crows--inventory { --agch-ic-lead: calc(2 * var(--ag-control-h-sm) + var(--ag-space-1)); --agch-ic-track: calc(4rem + 5.25rem + 5.25rem + var(--ag-control-h-sm) + 3 * var(--ag-space-1) + var(--ag-space-2)); min-width: 26rem; }
+/* --agch-sq: the width of a square action button. It follows the control height with a mouse; on touch the buttons stay 44px high (the kit's
+   --ag-control-h-sm) but keep a narrow width, so the inventory action column does not grow by about 80px and force sideways scroll. */
+.agch-app { --agch-sq: var(--ag-control-h-sm); }
+@media (pointer: coarse) { .agch-app { --agch-sq: calc(2rem * var(--ag-control-scale)); } }
+.agch-app .agch-crows--inventory { --agch-ic-lead: calc(2 * var(--agch-sq) + var(--ag-space-1)); --agch-ic-track: calc(4rem + 5.25rem + 5.25rem + var(--agch-sq) + 3 * var(--ag-space-1) + var(--ag-space-2)); min-width: 26rem; }
 .agch-app .agch-crows.agch-cards > li:not(.agch-contents) { --agch-row-bg: var(--ag-surface); display: grid; grid-template-columns: subgrid; align-items: center; column-gap: var(--ag-space-1); padding-inline: var(--ag-space-2); background: var(--agch-row-bg); }
 .agch-app .agch-crows.agch-cards > li.is-alt { --agch-row-bg: color-mix(in srgb, var(--ag-text) 5%, var(--ag-surface)); }
 .agch-app .agch-crows.agch-cards > li:not(.agch-contents, .agch-card__headrow):hover { --agch-row-bg: var(--ag-surface-hover); }
@@ -897,7 +901,7 @@ html[data-ag-size="comfortable"] .agch-app .agch-crows .agch-card__main { overfl
 .agch-app .agch-crows .agch-act { flex: none; box-sizing: border-box; }
 .agch-app .agch-crows .agch-act--equip, .agch-app .agch-crows .agch-act--attune { width: 5.25rem; }
 .agch-app .agch-crows .agch-act.ag-btn { padding-inline: var(--ag-space-2); justify-content: center; white-space: nowrap; }
-.agch-app .agch-crows .agch-act--stash.ag-btn { width: var(--ag-control-h-sm); padding-inline: 0; }
+.agch-app .agch-crows .agch-act--stash.ag-btn { width: var(--agch-sq); padding-inline: 0; }
 .agch-app .agch-crows span.agch-act { display: block; min-height: var(--ag-control-h-sm); visibility: hidden; }
 .agch-app .agch-crows .agch-qty { flex-wrap: nowrap; gap: var(--ag-space-1); }
 .agch-app .agch-crows .agch-qty input { width: 3rem; min-width: 0; padding-inline: var(--ag-space-1); }
@@ -953,8 +957,8 @@ html[data-ag-size="comfortable"] .agch-app .agch-crows .agch-card__main { overfl
 }
 @container agch-body (max-width: 775px) {
   /* Inventory: Equip / Attune / Use become icons (aria-label and tooltip kept) */
-  .agch-app .agch-crows--inventory { --agch-ic-track: calc(4 * var(--ag-control-h-sm) + 3 * var(--ag-space-1) + var(--ag-space-2)); }
-  .agch-app .agch-crows--inventory .agch-act { width: var(--ag-control-h-sm); }
+  .agch-app .agch-crows--inventory { --agch-ic-track: calc(4 * var(--agch-sq) + 3 * var(--ag-space-1) + var(--ag-space-2)); }
+  .agch-app .agch-crows--inventory .agch-act { width: var(--agch-sq); }
   .agch-app .agch-crows--inventory .agch-act.ag-btn > span, .agch-app .agch-crows--inventory .agch-use > span { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* ag-lint-allow: visually hidden label, the same idiom as .ag-sr-only */
   .agch-app .agch-crows--inventory .agch-act.ag-btn { padding-inline: 0; justify-content: center; }
 }

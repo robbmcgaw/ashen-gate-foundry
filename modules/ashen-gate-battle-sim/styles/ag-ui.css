@@ -138,13 +138,12 @@ html[data-ag-size="comfortable"] {
    Same token names as the size sets, so every kit control follows; the personal control scale still multiplies on top.
    !important: every General Manager skin sets these same tokens on html[data-ag-skin="..."], which is a stronger selector than :root,
    so without it a skin would cancel the touch minimum. Modules that set them on their own window (Battle Sim's ledger look, Character Hub's
-   comfortable density) repeat the touch values in their own coarse block. */
+   comfortable density) repeat the touch values in their own coarse block. --ag-icon-chip is left out on purpose: it sizes decoration, not a tap target. */
 @media (pointer: coarse) {
   :root, html[data-ag-size="comfortable"] {
     --ag-control-h: max(44px, calc(44px * var(--ag-control-scale))) !important;
     --ag-control-h-sm: max(44px, calc(44px * var(--ag-control-scale))) !important;
     --ag-icon-btn: max(44px, calc(44px * var(--ag-control-scale))) !important;
-    --ag-icon-chip: max(44px, calc(44px * var(--ag-control-scale))) !important;
     --ag-row-h: calc(48px * var(--ag-control-scale)) !important;
   }
 }

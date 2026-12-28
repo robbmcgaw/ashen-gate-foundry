@@ -108,7 +108,7 @@ test('the CSS container queries match the step constants, in order, per tab', ()
     assert.deepEqual(found.map(f => f.width), ITEM_STEPS[t].map(s => s.width), `${t}: CSS widths = constant, in order`);
     ITEM_STEPS[t].forEach((s, i) => {
       const id = COL_ID[s.hides] ?? s.hides;
-      if (s.hides === 'action-labels') { assert.match(found[i].body, /--agch-ic-track: calc\(4 \* var\(--ag-control-h-sm\) \+ 3 \* var\(--ag-space-1\) \+ var\(--ag-space-2\)\)/); assert.match(found[i].body, /agch-act\.ag-btn > span/); }
+      if (s.hides === 'action-labels') { assert.match(found[i].body, /--agch-ic-track: calc\(4 \* var\(--agch-sq\) \+ 3 \* var\(--ag-space-1\) \+ var\(--ag-space-2\)\)/); assert.match(found[i].body, /agch-act\.ag-btn > span/); }
       else assert.match(found[i].body, new RegExp(`\\.agch-crows--${t} \\.agch-ic-${id} \\{ display: none; \\}`), `${t}: ${s.hides} hidden at ${s.width}`);
     });
   }
@@ -128,7 +128,7 @@ test('fixed grid templates: every set ends in the actions track; hidden columns 
   assert.equal(ITEM_MIN_LIST * 1, 24 * 16); assert.match(css56, /\.agch-app \.agch-crows \{ min-width: 24rem; \}/);
   assert.match(css56, /grid-template-columns: var\(--agch-ic-lead\) var\(--agch-icon-size\) minmax\(5rem, 1fr\) 5\.5rem 3rem 4\.5rem 6rem var\(--agch-ic-track\)/, 'Combat weapons: Dice, To hit, Range, Properties');
   assert.match(css56, /--agch-ic-track: calc\(4\.25rem \+ var\(--ag-space-2\)\);/);
-  assert.match(css56, /--agch-ic-track: calc\(4rem \+ 5\.25rem \+ 5\.25rem \+ var\(--ag-control-h-sm\) \+ 3 \* var\(--ag-space-1\) \+ var\(--ag-space-2\)\); min-width: 26rem;/);
+  assert.match(css56, /--agch-ic-track: calc\(4rem \+ 5\.25rem \+ 5\.25rem \+ var\(--agch-sq\) \+ 3 \* var\(--ag-space-1\) \+ var\(--ag-space-2\)\); min-width: 26rem;/);
   assert.match(css56, /\.agch-crows\.agch-cards > li:not\(\.agch-contents\) \{[^}]*display: grid; grid-template-columns: subgrid;[^}]*padding-inline: var\(--ag-space-2\);/, 'rows are subgrids with inner padding at the right edge');
   assert.doesNotMatch(css56, /flex-wrap: wrap|overflow-x/);
 });
@@ -216,7 +216,7 @@ test('Inventory actions: four fixed slots (Use, Equip toggle, Attune toggle, Mov
   for (const part of [cloak, ring, actionsOf(pot)]) for (const m of part.matchAll(/<button [^>]*>/g)) { assert.match(m[0], /aria-label="[^"]+"/); assert.match(m[0], /data-tooltip="[^"]+"/); }
   // icon mode: the word is visually hidden at the first step; the toggles keep aria-pressed, the label and the tooltip
   const icons = css56.slice(css56.indexOf(`max-width: ${INVENTORY_STEPS[0].width}px`));
-  assert.match(icons, /\.agch-act \{ width: var\(--ag-control-h-sm\); \}/);
+  assert.match(icons, /\.agch-act \{ width: var\(--agch-sq\); \}/);
   assert.match(icons, /agch-act\.ag-btn > span, [^{]*agch-use > span \{ position: absolute; width: 1px; height: 1px;/);
   assert.match(css56, /\.agch-crows span\.agch-act \{ display: block; min-height: var\(--ag-control-h-sm\); visibility: hidden; \}/);
 });
@@ -259,7 +259,7 @@ test('container fold toggle, star and nested contents list keep working in the n
   const pack = rowOf(b, 'pack');
   assert.match(pack, /agch-card__lead"><button[^>]*data-action="section-toggle" data-key="container:pack"[^>]*aria-expanded="true"/, 'fold toggle is the first control of the lead');
   assert.match(b, /<li class="agch-contents" data-sec-body="container:pack"><ul class="ag-list agch-cards agch-crowlist agch-crowlist--nested agch-crows agch-crows--inventory agch-set-all"[\s\S]*\[TEST\] Rope/);
-  assert.match(css56, /--agch-ic-lead: calc\(2 \* var\(--ag-control-h-sm\) \+ var\(--ag-space-1\)\);/, 'room for the fold toggle and the star');
+  assert.match(css56, /--agch-ic-lead: calc\(2 \* var\(--agch-sq\) \+ var\(--ag-space-1\)\);/, 'room for the fold toggle and the star');
   assert.match(CSS, /\.agch-app \.agch-cards > li\.agch-contents \{ display: block;/, 'the contents row is not turned into a grid row');
   assert.match(css56, /li:not\(\.agch-contents\)/);
   assert.match(CSS, /\.agch-app \.agch-crowlist:not\(\.agch-crowlist--nested\) > \.agch-card__headrow \{ position: sticky;/, 'sticky headings kept');

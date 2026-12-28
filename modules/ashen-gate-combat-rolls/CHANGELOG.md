@@ -4,6 +4,8 @@
 
 - **Touch sizes win in every skin.** On a phone or tablet the 44px minimum now also holds with General Manager's Broadsheet, Chrome 98, Hairline, Pane, Slab and Tiles looks, and in Battle Sim's Battle Ledger look and Character Hub's comfortable size, which used to set smaller sizes of their own. The personal control size still scales the result.
 
+- **Icons keep their size on touch.** Decorative icons (row icons, icon chips, the orb, item and condition pictures) no longer grow to 44px on a phone or tablet; only controls and row actions do.
+
 - **"Apply all" says what happened.** After pressing Apply all in the effects tray, the footer tells you how many effects were applied, skipped (they need your decision) and failed (the row keeps its note).
 
 - **Wording.** The Dock entry reads "Combat Rolls History", the name of the window it opens (it said "Roll History").

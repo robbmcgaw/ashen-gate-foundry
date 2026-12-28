@@ -4,6 +4,8 @@
 
 - **Touch sizes win in every skin.** On a phone or tablet the 44px minimum now also holds with General Manager's Broadsheet, Chrome 98, Hairline, Pane, Slab and Tiles looks, and in Battle Sim's Battle Ledger look and Character Hub's comfortable size, which used to set smaller sizes of their own. The personal control size still scales the result.
 
+- **Icons keep their size on touch.** Decorative icons (row icons, icon chips, the orb, item and condition pictures) no longer grow to 44px on a phone or tablet; only controls and row actions do.
+
 - **Wording.** The Help window is titled "Battle Sim Help" (capital H), the same form in every module.
 
 - **Disabled buttons say why.** Before a run, the Results footer says "Run a simulation first…" beside Copy, Download and Post (and in their tooltips). When Run is blocked, the reason also shows on the Setup tab and in Run's tooltip. Wording: **Save Changes** (was Save setup) and **Post summary to chat…** (was Post summary to chat (GM only)…).

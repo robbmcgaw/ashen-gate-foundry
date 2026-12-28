@@ -17,6 +17,10 @@ test('kit has a (pointer: coarse) block that raises controls to 44px', () => {
 test('the coarse block only sets size tokens, so a mouse device is untouched', () => {
   const decls = [...block.matchAll(/(--[\w-]+)\s*:/g)].map(m => m[1]);
   assert.ok(decls.length > 0);
-  assert.ok(decls.every(d => /^--ag-(control-h|control-h-sm|icon-btn|icon-chip|row-h)$/.test(d)), decls.join());
+  assert.ok(decls.every(d => /^--ag-(control-h|control-h-sm|icon-btn|row-h)$/.test(d)), decls.join());
   assert.equal(css.split('@media (pointer: coarse)').length - 1, 1, 'one coarse query only');
+});
+
+test('the coarse block leaves --ag-icon-chip alone (decoration, not a tap target)', () => {
+  assert.doesNotMatch(block, /--ag-icon-chip/);
 });

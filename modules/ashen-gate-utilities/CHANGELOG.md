@@ -4,6 +4,10 @@
 
 - **Touch sizes win in every skin.** On a phone or tablet the 44px minimum now also holds with General Manager's Broadsheet, Chrome 98, Hairline, Pane, Slab and Tiles looks, and in Battle Sim's Battle Ledger look and Character Hub's comfortable size, which used to set smaller sizes of their own. The personal control size still scales the result.
 
+- **Icons keep their size on touch.** Decorative icons (row icons, icon chips, the orb, item and condition pictures) no longer grow to 44px on a phone or tablet; only controls and row actions do.
+
+- **Phone width.** The check bar keeps its normal height on touch (it is a display, not a button), and condition icons, including the map overlay, keep their size.
+
 - **Closing the roll dialog is not an error.** A player who cancels the dnd5e roll dialog from the Rolls tab no longer gets a red "Native roll cancelled." message; nothing is counted and nothing is shown.
 
 - **Wording.** The header button reads "My Appearance", the name of General Manager's window (it said "Appearance").
